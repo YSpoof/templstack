@@ -1,0 +1,11 @@
+package toggletempl
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Toggle has a name that rx exported for generated code before those
+// names moved to rx/ref: under the dot import it no longer collides.
+templ Toggle() {
+	{{ open := State(ctx, false) }}
+	<button { on.Click(func() { open.Set(!open.Get()) })... }>{ If(open.Get(), "close", "open") }</button>
+}

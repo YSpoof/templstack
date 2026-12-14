@@ -1,0 +1,16 @@
+package toggleplaces
+
+import . "github.com/yspoof/templstack/rx"
+
+templ btn(a templ.Attributer) {
+	<button class="btn" { a... }>x</button>
+}
+
+templ Places() {
+	{{ on := State(ctx, true) }}
+	<div { Attr("class", If(on.Get(), "a", "b"))... } { Class("a", "on", on.Get())... }></div>
+	{{ c := Class("", "on", on.Get()) }}
+	<div class="b" { c... }></div>
+	@btn(Class("", "on", on.Get()))
+	@btn(Style("", "width", If(on.Get(), "1px", "")))
+}

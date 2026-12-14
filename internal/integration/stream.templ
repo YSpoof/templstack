@@ -1,0 +1,30 @@
+package integration
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Stream shows a stream: the words that contain the query arrive one by
+// one and are added as they come; "done" shows when the stream has ended.
+//
+//templstack:page
+templ Stream() {
+	{{ found := State(ctx, "") }}
+	{{ done := State(ctx, false) }}
+	<section class="card" id="stream">
+		<h1>A stream of words</h1>
+		<input
+			type="text"
+			class="query"
+			placeholder="Search the words"
+			{ on.Input(func(e Event) {
+			found.Set("")
+			done.Set(false)
+			wordStream.Each(e.Value(), func(word string) { found.Set(found.Get() + word + " ") })
+			done.Set(true)
+		})... }
+		/>
+		<span class="reading" hidden?={ !wordStream.Pending() }>reading…</span>
+		<p class="found">{ found.Get() }</p>
+		<p class="done">{ If(done.Get(), "done", "") }</p>
+	</section>
+}

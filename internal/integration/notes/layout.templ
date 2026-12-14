@@ -1,0 +1,17 @@
+package notes
+
+import "github.com/yspoof/templstack/internal/integration/links"
+
+// Layout wraps the pages of notes, inside the root layout. Its tab bar
+// replaces the history entry: switching tabs adds none.
+//
+//templstack:layout
+templ Layout() {
+	<section class="card notes">
+		<nav class="tabs" data-templstack-replace>
+			<a class="tab-list" href={ links.NotesIndex() }>List</a>
+			<a class="tab-edit" href={ links.NotesEdit() }>Write</a>
+		</nav>
+		{ children... }
+	</section>
+}

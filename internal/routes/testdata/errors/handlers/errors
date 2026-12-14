@@ -1,0 +1,12 @@
+app.go:9:1: //templstack:handler takes HTTP methods in upper case, each once, and last the word open for an endpoint that other sites may call, such as //templstack:handler GET POST or //templstack:handler POST open; without methods every method reaches the handler
+app.go:12:1: //templstack:handler takes HTTP methods in upper case, each once, and last the word open for an endpoint that other sites may call, such as //templstack:handler GET POST or //templstack:handler POST open; without methods every method reaches the handler
+app.go:16:6: handler NoRequest must be func(w http.ResponseWriter, r *http.Request, path parameters...), with no result
+app.go:19:6: handler Result must be func(w http.ResponseWriter, r *http.Request, path parameters...), with no result
+app.go:24:1: //templstack:handler GET open: open lets other sites send requests that change state, and GET, HEAD and OPTIONS reach the handler from any site anyway: leave open out
+app.go:27:1: //templstack:handler takes HTTP methods in upper case, each once, and last the word open for an endpoint that other sites may call, such as //templstack:handler GET POST or //templstack:handler POST open; without methods every method reaches the handler
+more.go:6:6: handler Generic must be func(w http.ResponseWriter, r *http.Request, path parameters...), with no result
+more.go:10:1: //templstack:handler marks a method; it must mark a function
+stats.go:13:6: URL /stats of handler StatsAPI conflicts with URL /stats of page Stats at stats.go:10: a page and a handler cannot share a URL
+twice/twice.go:9:6: pattern POST /twice/twice of handler Second conflicts with pattern POST /twice/twice of handler First at twice/twice.go:6: http.ServeMux cannot tell which one serves the requests both match
+x/new.go:9:6: pattern /x/new of handler New conflicts with pattern GET /x/{id} of page Item at x/item.go:6: http.ServeMux cannot tell which one serves the requests both match
+y/y.go:6:6: handler hidden must be exported: the route handler calls it from the root package

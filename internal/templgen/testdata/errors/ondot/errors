@@ -1,0 +1,1 @@
+dot.templ:4:2: import github.com/yspoof/templstack/on by its name, not with a dot: as bare names its functions Click, Input, Change, ... would meet the names of this package; write import "github.com/yspoof/templstack/on" and on.Click(...)

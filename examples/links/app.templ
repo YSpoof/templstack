@@ -1,0 +1,47 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/examples/links/colors"
+	"github.com/yspoof/templstack/examples/links/links"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page of the tree: the document and a navigation whose
+// links are functions of package links.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Typed links</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href={ links.Home() }>Home</a> · <a href={ links.PostsIndex() }>Posts</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: a link to a page of each kind, with the values its
+// parameters take.
+//
+//templstack:page
+templ Home() {
+	{{ portuguese := "pt" }}
+	<h1>Typed links</h1>
+	<ul>
+		<li><a href={ links.PostsPost(2) }>a post, an int</a></li>
+		<li><a href={ links.TagsTag("go") }>a tag, a string</a></li>
+		<li><a href={ links.TagsTag("a b?#%é") }>a tag the URL has to escape</a></li>
+		<li><a href={ links.TagsNew() }>the page beside the tag pages</a></li>
+		<li><a href={ links.ColorsColor(colors.Hex("e8590c")) }>a colour, a type of the application</a></li>
+		<li><a href={ links.Docs(nil) }>the docs, without the optional language</a></li>
+		<li><a href={ links.Docs(&portuguese) }>the docs in Portuguese</a></li>
+		<li><a href={ links.Files() }>files, no rest</a></li>
+		<li><a href={ links.Files("guides", "routing") }>files, a rest of two segments</a></li>
+	</ul>
+}

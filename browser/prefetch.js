@@ -1,0 +1,362 @@
+// Fetching pages ahead, for both drivers (navigatePage.js): the cache of
+// fetched pages, the triggers that fill it (add-prefetch-triggers) and their
+// limits. The numbers and the rules of the values are pinned by
+// testdata/preload.json.
+
+import { call, get, getAttribute, hasAttribute, listen, localName, ownerDocument } from "./dom.js";
+
+const preloadAttribute = "data-templstack-preload";
+export const prefetchDelay = 80; // ms a pointer or a keyboard focus rests on a link
+export const visibleDelay = 200; // ms a visible link stays in the viewport
+export const prefetchConcurrent = 2; // prefetches under way at once
+export const visiblePerPage = 8; // visible prefetches per page shown
+const cacheSize = 8;
+const cacheLifetime = 30_000; // ms
+
+/**
+ * withoutHash returns url as a string without its fragment.
+ */
+export const withoutHash = (url) => url.href.replace(/#.*$/, "");
+
+/**
+ * preloadOf returns the data-templstack-preload that applies to el: "off"
+ * when el or any ancestor carries off, else the value on the nearest element
+ * that carries the attribute, or null. Off cannot be undone below it: data
+ * inside a part of the page marked off could carry hover.
+ */
+export const preloadOf = (el) => {
+  if (call(el, "closest", `[${preloadAttribute}=off]`) !== null) return "off";
+  const found = call(el, "closest", `[${preloadAttribute}]`);
+  return found === null ? null : getAttribute(found, preloadAttribute);
+};
+
+const intent = ["pointer", "touch", "focus"];
+const slowConnections = ["slow-2g", "2g"];
+
+/**
+ * triggersOf returns what fetches a link with the preload value ahead on
+ * connection (navigator.connection, which only some browsers have): a
+ * resting pointer, a touch start and a keyboard focus for hover; those and
+ * the viewport for visible, except on a slow connection; nothing for any
+ * other value, nor when the visitor asked to save data.
+ */
+export const triggersOf = (value, connection) => {
+  if (connection?.saveData === true) return [];
+  switch (value) {
+    case "hover":
+      return intent;
+    case "visible":
+      return slowConnections.includes(connection?.effectiveType) ? intent : [...intent, "viewport"];
+    default:
+      return [];
+  }
+};
+
+/**
+ * createCache holds prefetched pages by URL: at most cacheSize entries, each
+ * for cacheLifetime ms and for one use. now is the clock, in ms.
+ */
+export const createCache = (now = Date.now) => {
+  const entries = new Map(); // url -> { at, value }, oldest first
+  const fresh = (url) => {
+    const entry = entries.get(url);
+    if (entry && now() - entry.at <= cacheLifetime) return entry;
+    entries.delete(url);
+    return undefined;
+  };
+  return {
+    has: (url) => fresh(url) !== undefined,
+    put(url, value) {
+      entries.delete(url); // re-inserted as the newest
+      entries.set(url, { at: now(), value });
+      if (entries.size > cacheSize) entries.delete(entries.keys().next().value);
+    },
+    take(url) {
+      const entry = fresh(url);
+      entries.delete(url);
+      return entry?.value;
+    },
+    /**
+     * drop removes url's entry if it still holds value.
+     */
+    drop(url, value) {
+      if (entries.get(url)?.value === value) entries.delete(url);
+    },
+    clear() {
+      entries.clear();
+    },
+  };
+};
+
+/**
+ * caches holds the cache of fetched pages of each document navigation runs
+ * in.
+ */
+const caches = new WeakMap();
+
+/**
+ * forgetPages empties the cache of fetched pages of document: a procedure
+ * call or a shard request may change what the server renders (a sign-in, a
+ * sign-out), so a page fetched before it must be asked for again. The
+ * document becoming visible again does the same (createPrefetch).
+ */
+export const forgetPages = (document) => caches.get(document)?.clear();
+
+/**
+ * watched holds, per document, the links with preload visible that the
+ * walk found and whose owner is not released, and, once navigation runs,
+ * the viewport watch of createPrefetch: { observe(el), unobserve(el) }.
+ */
+const watched = new WeakMap();
+
+const watchedIn = (document) => {
+  if (!watched.has(document)) watched.set(document, { links: new Set(), watch: null });
+  return watched.get(document);
+};
+
+/**
+ * observeLink watches el while owner lives when it is a link whose preload
+ * is visible: the runtime's walk hands it every element of a page and of a
+ * shard's new content.
+ */
+export const observeLink = (el, owner) => {
+  if (localName(el) !== "a" && localName(el) !== "area") return;
+  if (!hasAttribute(el, "href") || preloadOf(el) !== "visible") return;
+  const document = ownerDocument(el);
+  if (document === null) return;
+  const state = watchedIn(document);
+  state.links.add(el);
+  state.watch?.observe(el);
+  owner.onDispose(() => {
+    state.links.delete(el);
+    state.watch?.unobserve(el);
+  });
+};
+
+/**
+ * createPrefetch fetches links of document ahead and keeps what it fetched.
+ * active resolves once links are followed in place at all; linkOf(target)
+ * returns the link an event happened in, or null; prefetchable(link) whether
+ * it may be fetched ahead; fetchPage(url, signal, priority) fetches a page.
+ * It returns take(url, signal), the prefetched page of url or else a fetch
+ * of it; cancel(), for a navigation that starts: nothing waiting is fetched;
+ * rearm(), for one that ended with the page still on screen; and reset(),
+ * for a new page on screen.
+ */
+export const createPrefetch = (document, { active, linkOf, prefetchable, fetchPage }) => {
+  const window = get(document, "defaultView");
+  const cache = createCache();
+  caches.set(document, cache);
+  // A sign-in or sign-out in another tab changes what the server renders:
+  // the pages fetched before the tab was hidden are asked for again.
+  listen(document, "visibilitychange", () => {
+    if (get(document, "visibilityState") === "visible") cache.clear();
+  });
+  let hovered = null; // the link under the pointer
+  let hoverTimer = 0;
+  let focusTimer = 0;
+  const visibleTimers = new Map(); // link element -> its timer in the viewport
+  let waiting = []; // { element, visible }: intent first, then visible
+  const running = new Set(); // { page, visible, controller, taken }, oldest first
+  const visibleFetched = new Set(); // URLs fetched for visible on this page
+  const inView = new Set(); // watched links in the viewport
+
+  /**
+   * allowed returns the link of element when trigger may fetch it ahead now,
+   * or null. Checked when a trigger arms and again when it fires: an href
+   * may change, the page list may load, the connection may change.
+   */
+  const allowed = (element, trigger) => {
+    const link = linkOf(element);
+    if (link === null || !prefetchable(link)) return null;
+    return triggersOf(link.preload, window.navigator.connection).includes(trigger) ? link : null;
+  };
+
+  const start = (link, visible) => {
+    const url = new URL(link.href);
+    const key = withoutHash(url);
+    const controller = new AbortController();
+    const page = fetchPage(url, controller.signal, visible ? "low" : "auto");
+    const entry = { page, key, visible, controller, taken: false };
+    if (visible) visibleFetched.add(key);
+    running.add(entry);
+    // One that has not answered within the cache's lifetime would never be
+    // used: it gives up its slot, unless a navigation waits for it.
+    const stalled = setTimeout(() => entry.taken || controller.abort(), cacheLifetime);
+    // An answer that is to load as a document stays for the prefetch's
+    // lifetime, so the click goes straight to the document load instead of
+    // asking again; any other failure (the network, a prefetch the server
+    // declined) is dropped and asked again by the click.
+    page
+      .catch((error) => error.loadsAsDocument || cache.drop(key, page))
+      .finally(() => {
+        clearTimeout(stalled);
+        running.delete(entry);
+        pump();
+      });
+    cache.put(key, page);
+  };
+
+  /**
+   * pump starts waiting prefetches while fewer than prefetchConcurrent are
+   * under way.
+   */
+  const pump = () => {
+    while (running.size < prefetchConcurrent && waiting.length > 0) {
+      const { element, visible } = waiting.shift();
+      // The triggers from intent are allowed together: pointer stands for
+      // them.
+      const link = allowed(element, visible ? "viewport" : "pointer");
+      if (link !== null && !cache.has(withoutHash(new URL(link.href))) && !(visible && spent(link))) start(link, visible);
+    }
+  };
+
+  /**
+   * spent reports whether link may not be fetched for visible any more on
+   * this page: it was, or visiblePerPage links were. A link counts when it
+   * is fetched, so one dropped while it waited may come again.
+   */
+  const spent = (link) => visibleFetched.has(withoutHash(new URL(link.href))) || visibleFetched.size >= visiblePerPage;
+
+  /**
+   * fire queues the link of element for trigger: a prefetch from intent
+   * before the visible ones waiting, a visible one once per page and at
+   * most visiblePerPage of them.
+   */
+  const fire = (element, trigger) => {
+    const link = allowed(element, trigger);
+    if (link === null) return;
+    const key = withoutHash(new URL(link.href));
+    if (cache.has(key)) return;
+    const visible = trigger === "viewport";
+    if (visible && spent(link)) return;
+    // A link that waits already keeps its place, unless intent moves a
+    // visible one up.
+    const queued = waiting.find((w) => w.element === link.element);
+    if (queued !== undefined && (visible || !queued.visible)) return;
+    waiting = waiting.filter((w) => w !== queued);
+    const at = visible ? -1 : waiting.findIndex((w) => w.visible);
+    waiting.splice(at === -1 ? waiting.length : at, 0, { element: link.element, visible });
+    // A touch is about to become a click: when visible prefetches take
+    // every slot, the oldest makes room, unless a navigation uses it.
+    const [oldest] = running;
+    if (trigger === "touch" && running.size >= prefetchConcurrent && [...running].every((r) => r.visible && !r.taken)) {
+      running.delete(oldest);
+      visibleFetched.delete(oldest.key); // never fetched: it does not count
+      oldest.controller.abort();
+    }
+    pump();
+  };
+
+  /**
+   * cancel drops what waits: the timers of the triggers and the queue.
+   */
+  const cancel = () => {
+    clearTimeout(hoverTimer);
+    clearTimeout(focusTimer);
+    for (const timer of visibleTimers.values()) clearTimeout(timer);
+    visibleTimers.clear();
+    waiting = [];
+  };
+  /**
+   * rearm arms again the watched links in the viewport, whose timers cancel
+   * cleared: a navigation that stopped leaves the page on screen, and the
+   * observer reports no link that stayed in view.
+   */
+  const rearm = () => {
+    for (const element of inView) arm(element);
+  };
+  /**
+   * reset also forgets the link under the pointer, whose page is gone, and
+   * starts the count of visible prefetches anew.
+   */
+  const reset = () => {
+    cancel();
+    hovered = null;
+    visibleFetched.clear();
+  };
+
+  listen(document, "pointerover", (event) => {
+    const link = linkOf(event.target);
+    if (link?.element === hovered) return;
+    clearTimeout(hoverTimer);
+    hovered = link?.element ?? null;
+    if (allowed(event.target, "pointer") !== null) hoverTimer = setTimeout(() => fire(link.element, "pointer"), prefetchDelay);
+  });
+
+  listen(document, "pointerout", (event) => {
+    if (hovered !== null && event.relatedTarget && call(hovered, "contains", event.relatedTarget)) return; // moved within the link
+    clearTimeout(hoverTimer);
+    hovered = null;
+  });
+
+  // A touch is about to become a click: no delay.
+  listen(document, "touchstart", (event) => fire(event.target, "touch"), { passive: true });
+
+  // Only a focus the keyboard gave: a pointer's is followed by its click.
+  listen(document, "focusin", (event) => {
+    clearTimeout(focusTimer);
+    const link = allowed(event.target, "focus");
+    if (link !== null && call(link.element, "matches", ":focus-visible")) focusTimer = setTimeout(() => fire(link.element, "focus"), prefetchDelay);
+  });
+  listen(document, "focusout", () => clearTimeout(focusTimer));
+
+  // The viewport: an observer with threshold 0 and no margin; a link armed
+  // when it enters and disarmed when it leaves or its owner is released,
+  // which also drops its visible prefetch if it still waits.
+  const disarm = (element) => {
+    clearTimeout(visibleTimers.get(element));
+    visibleTimers.delete(element);
+    waiting = waiting.filter((w) => !(w.visible && w.element === element));
+  };
+  const arm = (element) => {
+    // Nothing more to fetch on this page: not even linkOf runs.
+    if (visibleFetched.size >= visiblePerPage) return;
+    if (visibleTimers.has(element) || allowed(element, "viewport") === null) return;
+    visibleTimers.set(
+      element,
+      setTimeout(() => {
+        visibleTimers.delete(element);
+        fire(element, "viewport");
+      }, visibleDelay),
+    );
+  };
+  const seen = (entries) => {
+    for (const { target, isIntersecting } of entries) {
+      disarm(target);
+      if (isIntersecting) inView.add(target);
+      else inView.delete(target);
+      if (isIntersecting) arm(target);
+    }
+  };
+  active.then(() => {
+    if (typeof window.IntersectionObserver !== "function") return;
+    const observer = new window.IntersectionObserver(seen);
+    const state = watchedIn(document);
+    state.watch = {
+      observe: (el) => observer.observe(el),
+      unobserve: (el) => {
+        observer.unobserve(el);
+        inView.delete(el);
+        disarm(el);
+      },
+    };
+    for (const el of state.links) observer.observe(el);
+  });
+
+  /**
+   * take returns the prefetched page of url, or else a fetch of it; a
+   * prefetch the server declined (fetchPage) is no page: the click fetches.
+   */
+  const take = (url, signal) => {
+    const page = cache.take(withoutHash(url));
+    for (const entry of running) if (entry.page === page) entry.taken = true;
+    if (page === undefined) return fetchPage(url, signal);
+    return page.catch((error) => {
+      if (error.declined) return fetchPage(url, signal);
+      throw error;
+    });
+  };
+
+  return { take, cancel, rearm, reset };
+};

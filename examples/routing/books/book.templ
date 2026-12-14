@@ -1,0 +1,21 @@
+package books
+
+import (
+	"net/http"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// Book is the page for /books/{id}: its parameter takes the file's segment.
+// An id that is not an integer names no page; an integer without a book
+// fails with 404. Both get the error page.
+//
+//templstack:page
+templ Book(id int) {
+	if b, ok := find(id); ok {
+		<h1 class="title">{ b.Title }</h1>
+		<p class="author">by { b.Author }</p>
+	} else {
+		@ui.Fail(http.StatusNotFound)
+	}
+}

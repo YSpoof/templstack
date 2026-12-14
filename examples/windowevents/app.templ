@@ -1,0 +1,41 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// WindowEvents is the page for /: the last key pressed anywhere, whether the
+// browser is online, and how many times the tab was hidden or shown.
+//
+// on.Window and on.Document wrap one handler of package on and bind it to
+// the window or the document. They are spread on any element, and the
+// listener lives as long as that element's part of the page.
+//
+//templstack:page
+templ WindowEvents() {
+	{{ lastKey := State(ctx, "") }}
+	{{ online := State(ctx, true) }}
+	{{ changes := State(ctx, 0) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Window events</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Window events</h1>
+			<section
+				{ on.Window(on.KeyDown(func(e Event) { lastKey.Set(e.Key()) }))... }
+				{ on.Window(on.Offline(func() { online.Set(false) }))... }
+				{ on.Window(on.Online(func() { online.Set(true) }))... }
+				{ on.Document(on.VisibilityChange(func() { changes.Set(changes.Get() + 1) }))... }
+			>
+				<p>Press a key anywhere on the page. The last one: <kbd class="lastKey">{ If(lastKey.Get() == "", "none yet", lastKey.Get()) }</kbd></p>
+				<p>The browser is <strong class="network">{ If(online.Get(), "online", "offline") }</strong>.</p>
+				<p>The tab was hidden or shown <span class="changes">{ changes.Get() }</span> times.</p>
+			</section>
+		</body>
+	</html>
+}

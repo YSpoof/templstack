@@ -1,0 +1,165 @@
+// Effects written by the user: <!--ts! COMPUTE APPLY [[...], [...]]-->. The
+// compute expression gives a value and is tracked; the apply expression
+// gives a function of that value, run untracked, possibly asynchronous. The
+// server rendered the page from the same state, so apply is not called at
+// start, only after a change that gives a value other than the one apply
+// last saw. Calls never overlap: changes during an awaited call collapse into
+// one more call with the latest value.
+
+import { precedes } from "./dom.js";
+import { reportFailure } from "./handlers.js";
+import { withRun } from "./optimistic.js";
+import { afterBindings, runLimit, sameValue, untracked } from "./reactive.js";
+import { check, own, payloadScope, reference, resolve } from "./wire.js";
+import { reportSkipped } from "./signalTable.js";
+
+/**
+ * noStartValue stands for an effect's value before one has computed; it
+ * equals no value an expression gives.
+ */
+const noStartValue = Symbol("no start value");
+
+export const bindEffect = (anchor, spec, ctx) => {
+  const [computeRef, applyRef = ""] = spec.split(" ", 2);
+  try {
+    check(reference.test(computeRef) && reference.test(applyRef), "the effect needs two references");
+    const payload = JSON.parse(spec.slice(computeRef.length + applyRef.length + 2));
+    check(Array.isArray(payload) && payload.length === 2, "payload must hold two capture arrays");
+    // One payload: a short reference in the second part may name a derived
+    // value the first declared.
+    const scope = payloadScope();
+    const [compute, computeCaptures] = resolve(computeRef, payload[0], ctx, scope);
+    const [makeApply, applyCaptures] = resolve(applyRef, payload[1], ctx, scope);
+    // The function's signal captures are its own: their writes are recorded
+    // for this effect, from wherever in the function they come (before or
+    // after any await). A handler or another effect has its own captures,
+    // so their writes never count here. A write is recorded only when it
+    // leaves the watched value other than at its last evaluation: a write
+    // of the value a signal holds, or one the value does not show (a list
+    // behind a derived count > 0, a status the value does not read), is no
+    // change of the effect's own. ownWrite says whether the function's
+    // writes since that evaluation changed the value; every evaluation
+    // clears it.
+    let ownWrite = false;
+    const changesValue = () => {
+      try {
+        return !sameValue(untracked(() => compute(...computeCaptures)), latest);
+      } catch {
+        return false;
+      }
+    };
+    const ownCapture = (capture) =>
+      typeof capture?.set === "function" && typeof capture?.get === "function"
+        ? {
+            get: () => capture.get(),
+            set: (next) => {
+              capture.set(next);
+              ownWrite = changesValue();
+            },
+            optimistic: (next, run) => {
+              capture.optimistic(next, run);
+              ownWrite = changesValue();
+            },
+          }
+        : capture;
+    const apply = makeApply(...applyCaptures.map(ownCapture));
+    check(typeof apply === "function", "apply expression did not give a function");
+
+    // seen is the value apply last saw, or the one at start. When the start
+    // evaluation throws (browser and server disagree), there is no start
+    // value: the first value that computes later counts as a change. An
+    // evaluation that throws later changes nothing: latest keeps the last
+    // good value, and the failure is reported by the effect.
+    let first = true;
+    let latest = noStartValue;
+    let seen = noStartValue;
+    let busy = false;
+    // A function that changes the value its effect watches calls itself
+    // again. In one update the run limit stops that; an async function's next
+    // call comes in a later update, so the effect counts its calls in a row
+    // whose function changed that value itself. A change is the function's
+    // own when the function wrote one of its own signal captures (see
+    // ownCapture above) that the value expression reads. Only a call whose function made no own change
+    // resets the count; an outside change does not. From runLimit own calls
+    // in a row on, the effect is slowed to one call per second, said once,
+    // until a call makes no own change. Whatever the guard does, the latest
+    // value is always handled: a later call is always scheduled for it.
+    let madeOwnChange = false; // the last call's function changed the watched value
+    let ownCalls = 0;
+    let slowed = false;
+    let lastCallAt = -Infinity;
+    let timer = null;
+    ctx.owner.onDispose(() => clearTimeout(timer));
+    /**
+     * call runs the function once, with the value computed in this update.
+     * An async function is not called again until it settles; a change
+     * meanwhile calls it once more after that, with the latest value, in a
+     * later update.
+     */
+    const call = () => {
+      if (busy || timer !== null || ctx.owner.disposed || sameValue(latest, seen)) return;
+      ownCalls = madeOwnChange ? ownCalls + 1 : 0;
+      madeOwnChange = false;
+      if (ownCalls < runLimit) slowed = false;
+      else {
+        if (!slowed) console.error(`templstack: effect ${computeRef} keeps changing the value it watches; slowed to one run per second`);
+        slowed = true;
+        const wait = lastCallAt + 1000 - Date.now();
+        if (wait > 0) {
+          ownCalls--; // counted again when the call happens
+          madeOwnChange = true;
+          timer = setTimeout(() => {
+            timer = null;
+            call();
+          }, wait);
+          return;
+        }
+      }
+      lastCallAt = Date.now();
+      seen = latest;
+      const value = seen;
+      busy = true;
+      const result = withRun((run) => reportFailure(applyRef, () => untracked(() => apply(value, run))));
+      if (result === undefined) {
+        busy = false;
+        return;
+      }
+      // A promise that never settles would block the effect silently.
+      const stuck = setTimeout(
+        () => console.error(`templstack: effect ${computeRef}: its function has not finished after 30 seconds; the effect stays blocked until it does`),
+        30_000,
+      );
+      result.finally(() => {
+        clearTimeout(stuck);
+        busy = false;
+        if (!sameValue(latest, seen)) afterBindings(task);
+      });
+    };
+    // The function runs after the bindings of the same update, so it sees
+    // the page updated; effects run in document order (their comments').
+    const task = {
+      anchor,
+      before: (other) => precedes(anchor, other.anchor),
+      run: call,
+    };
+    own(
+      ctx,
+      () => {
+        const isFirst = first;
+        first = false;
+        latest = compute(...computeCaptures);
+        const wroteOwn = ownWrite;
+        ownWrite = false;
+        if (isFirst) seen = latest;
+        else if (!sameValue(latest, seen)) {
+          // Changed by the function's own writes since the last evaluation.
+          if (wroteOwn) madeOwnChange = true;
+          afterBindings(task);
+        }
+      },
+      computeRef,
+    );
+  } catch (error) {
+    reportSkipped(`templstack: binding ${computeRef} skipped`, error);
+  }
+};

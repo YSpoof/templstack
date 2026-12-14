@@ -1,0 +1,50 @@
+package rx
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+
+	"github.com/yspoof/templstack/internal/render"
+)
+
+func init() {
+	render.BindingOf = func(c any) []any {
+		if s, ok := c.(interface{ urlBinding() []any }); ok {
+			return s.urlBinding()
+		}
+		return nil
+	}
+}
+
+func (s Signal[T]) urlBinding() []any { return s.state.binding }
+
+// Query returns a signal of the render, like State, whose value lives in the
+// page URL's query under key: {{ q := Query(ctx, "q", "") }}. The server
+// starts it from the page request's URL when exactly one pair carries key
+// and its value is in the type's text form (an int or a float64 in
+// canonical form, a bool as true or false), else from initial; the browser
+// writes changes back to the address, replacing the entry, and back and
+// forward set it again. key is an ASCII letter, then ASCII letters, digits,
+// "-", "_" and ".", at most 32 bytes, declared once per page. URL state
+// belongs to the page render: inside a shard Query panics; declare it in
+// the page and pass the signal to the shard as an argument.
+func Query[T int | float64 | string | bool](ctx context.Context, key string, initial T) Signal[T] {
+	if !render.ValidStateKey(key) {
+		panic(fmt.Sprintf("Query: key %q is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes", key))
+	}
+	s := State(ctx, initial)
+	rc := s.state.rc
+	if s.state.id.Instance != "" || rc.ShardRender {
+		panic(fmt.Sprintf("Query declares URL state %q inside shard instance %s; declare it in the page and pass the signal as an argument", key, s.state.id.Instance))
+	}
+	if !rc.DeclareState("q", key) {
+		panic(fmt.Sprintf("Query: key %q declared twice in this page; declare it once and pass the signal", key))
+	}
+	if rc.Request != nil {
+		s.state.value = render.ReadQuery(rc.Request.URL.RawQuery, key, initial)
+	}
+	entry, _, _ := render.ScalarEntry(reflect.ValueOf(initial))
+	s.state.binding = []any{"q", key, entry}
+	return s
+}

@@ -1,0 +1,2 @@
+spreads.templ:7:43: <div> has Class or Style, and this spread could carry a class or style attribute of its own, which HTML would keep instead; spread only the forms of github.com/yspoof/templstack/rx here
+spreads.templ:8:9: <div> has Class or Style, and this spread could carry a class or style attribute of its own, which HTML would keep instead; spread only the forms of github.com/yspoof/templstack/rx here

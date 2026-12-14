@@ -1,0 +1,30 @@
+package implicit
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Panel uses plain templ expressions; those that read state become
+// reactive, the others stay as templ generates them.
+templ Panel(start int, label string) {
+	{{ count := State(ctx, start) }}
+	{{ open := State(ctx, false) }}
+	{{ price := State(ctx, 2.5) }}
+	<p class="count">{ count.Get() } and { start } and { label }</p>
+	<p>{ price.Get() * 2 + 1 }</p>
+	<button { on.Click(func() { count.Set(count.Get() + 1) })... } disabled?={ count.Get() > 9 } title={ If(open.Get(), "open", "closed") } data-n={ start }>+1</button>
+	<input type="text" value={ label } { on.Input(func(e Event) { open.Set(e.Value() != "") })... }/>
+	<a href={ templ.SafeURL("/x") }>static link</a>
+	<p hidden?={ open.Get() }>{ strings.ToUpper(label) }</p>
+	if count.Get() > 0 {
+		<p>positive</p>
+	}
+	for range count.Get() {
+		<i>x</i>
+	}
+	<p class={ If(open.Get(), "a", "b") }>class</p>
+	<p data-flag={ open.Get() }>bool attribute</p>
+}

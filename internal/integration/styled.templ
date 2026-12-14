@@ -1,0 +1,19 @@
+package integration
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Styled is styled with Tailwind's utility classes, from the stylesheet that
+// templstack generate builds out of styles/app.css. Its button toggles a
+// class with an arbitrary value, border-[#e8590c], which Class accepts like
+// any Tailwind name.
+//
+//templstack:page
+templ Styled() {
+	{{ framed := State(ctx, false) }}
+	<section id="styled" class="rounded-lg bg-sky-100 p-4 text-sky-900">
+		<h1 class="text-2xl font-bold">Styled</h1>
+		<p id="box" { Class("mt-2 border-4 p-2", "border-[#e8590c]", framed.Get())... }>A box with a frame that follows a signal.</p>
+		<button id="frame" class="mt-2 rounded bg-sky-700 px-3 py-1 text-white" { on.Click(func() { framed.Set(!framed.Get()) })... }>frame</button>
+	</section>
+}

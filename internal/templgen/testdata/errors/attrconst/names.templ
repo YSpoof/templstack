@@ -1,0 +1,26 @@
+package attrconst
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+type attrName string
+
+templ Names(dynamic any) {
+	{{ n := State(ctx, 1) }}
+	<p { Attrs(1, n.Get())... }></p>
+	<p { Attrs(attrName("title"), n.Get())... }></p>
+	<p { Attrs(dynamic, n.Get())... }></p>
+	<p { on.Event(eventName(), func() { n.Set(2) })... }></p>
+}
+
+func eventName() string { return "click" }
+
+templ Row(Group string, TextRef int) {
+	{{ n := State(ctx, 1) }}
+	<p title={ Group } { Attrs("hidden", n.Get() > 1)... }>@Text(n.Get())</p>
+}
+
+func helper(s Signal[int]) templ.Attributer { return Attr("hidden", s.Get() > 1) }

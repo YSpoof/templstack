@@ -1,0 +1,401 @@
+# Spec Delta
+
+## Purpose
+
+Lets the server tell open pages that a shard is stale, from any goroutine and
+without a request at hand, so every visible page that shows it asks for it
+again through an ordinary shard request.
+
+## ADDED Requirements
+
+### Requirement: Live shards at registration
+`ui.Live()` SHALL be a shard option that makes the shard live. It SHALL take
+a variadic list of `ui.LiveOption` values, of which this version defines
+none. The start comment of a live shard SHALL carry the word `live=GEN`, GEN
+the shard's generation when the comment was written.
+
+#### Scenario: Live shard placed
+- **WHEN** a program declares `ui.NewShard0("tool.cards", Cards, ui.Live())` and a page places it as instance 1 while its generation is 4294967300
+- **THEN** its start comment reads `ts# TOKEN tool.cards 1 live=4294967300 []`
+
+### Requirement: Generations of a live shard
+Each live shard SHALL have a generation: a whole number below 2^53 that
+starts at a random value per process and changes with every frame written
+for the shard, so a page can tell whether frames were written since it
+rendered.
+
+#### Scenario: Frame moves the generation
+- **WHEN** a frame is written for `tool.cards`
+- **THEN** a page rendered afterwards carries another generation for it than a page rendered before
+
+#### Scenario: Restart
+- **WHEN** the process restarts without any frame written
+- **THEN** pages rendered by the new process carry another generation for `tool.cards` than pages of the old one
+
+### Requirement: Invalidating a live shard
+`ui.Invalidate(s)` SHALL write a frame naming `s` to every open live
+connection that kept the name. It SHALL be safe from any goroutine, inside a
+request or not, and SHALL return without waiting for any connection. With no
+such connection, it SHALL still move the generation by the rate rule.
+
+#### Scenario: Job progress
+- **WHEN** a job's goroutine calls `ui.Invalidate(cards)` while two pages hold connections that kept `tool.cards`
+- **THEN** both connections receive a frame for `tool.cards`
+
+#### Scenario: Slow client
+- **WHEN** one connection's client stopped reading
+- **THEN** `ui.Invalidate` still returns at once and the other connections receive their frame
+
+### Requirement: Invalidate on a shard that is not live
+`ui.Invalidate` of a shard never created or registered without `ui.Live`
+SHALL panic in development mode and in a test binary, naming the shard and
+`ui.Live`. Otherwise it SHALL do nothing, log an error once per shard, and
+tell the error hook once with kind `live`, the shard's name, status 0 and a
+nil request.
+
+#### Scenario: Development mode
+- **WHEN** `ui.Invalidate(results)` is called in development mode for a shard registered without `ui.Live`
+- **THEN** it panics with a message naming `hello.results` and `ui.Live`
+
+#### Scenario: Production job goroutine
+- **WHEN** a job goroutine of a production build calls `ui.Invalidate(results)` twice on an error path
+- **THEN** the process keeps running, one error is logged, and the hook is told once with kind `live` and a nil request
+
+### Requirement: Rate of frames per shard
+The server SHALL write at most one frame per shard name per 100 ms. The
+first invalidation after a quiet interval SHALL be written at once; later
+ones within the interval SHALL make one more frame at its end, so the last
+invalidation is always followed by a frame.
+
+#### Scenario: Burst
+- **WHEN** a live shard is invalidated 10000 times in one second
+- **THEN** each connection receives at most 11 frames for it in that second, and one comes after the last call
+
+### Requirement: Only names travel
+A frame SHALL carry nothing but a shard name, its generation, or a
+connection event. The browser SHALL fetch content with an ordinary shard
+request, which passes the checks, the middleware and the render of a shard
+request for that visitor. Missed frames SHALL NOT be replayed.
+
+#### Scenario: Guarded shard after sign-out
+- **WHEN** a live shard behind a sign-in middleware is invalidated after the visitor's session ended, before the connection's maximum age
+- **THEN** the browser's shard request is answered by the middleware and no content of the shard reaches it
+
+### Requirement: The live connection request
+A connection SHALL be `POST /_templstack/live` with the checks of a shard
+request (405, 403, 412, 415) and a JSON body `{"shards": {NAME: GEN}}`: at
+most 64 names, GEN a whole number below 2^53, at most 64 KiB; another body
+SHALL get 400, a larger one 413. The answer SHALL be 200
+`application/x-ndjson`, `Cache-Control: no-cache, no-transform`,
+`X-Accel-Buffering: no`.
+
+#### Scenario: Missing header
+- **WHEN** a connection request arrives without `X-Templstack-Request: 1`
+- **THEN** the answer is 403 and no name is registered
+
+#### Scenario: Too many names
+- **WHEN** a connection request lists 65 names
+- **THEN** the answer is 400
+
+#### Scenario: Visible page of another build
+- **WHEN** a visible page of build `b1` connects to a server of build `b2`
+- **THEN** the answer is 412 and the page reloads as for any stale runtime request
+
+### Requirement: Frames of a live connection
+The answer SHALL be one JSON array per line: `["open", [KEPT...]]` first,
+`["refresh", NAME, GEN]` per frame, `["ping"]` every 15 s, `["reconnect"]`
+at the maximum age, `["shutdown"]` when the server stops. The browser SHALL
+treat a malformed line, a line over 4 KiB, or 45 s without a line as a lost
+connection.
+
+#### Scenario: Idle connection
+- **WHEN** a connection is open for 40 s without an invalidation
+- **THEN** it has received the open frame and two `["ping"]` frames
+
+#### Scenario: Unknown frame
+- **WHEN** a line reads `["content","<p>x</p>"]`
+- **THEN** the browser drops the connection as lost, and nothing is rendered from the line
+
+### Requirement: Frames for what moved
+Right after the open frame, the server SHALL write `["refresh", NAME, GEN]`
+for each kept name whose current generation differs from the one the request
+sent, and none for the others.
+
+#### Scenario: Shown after a change
+- **WHEN** a page whose marker carries generation 7 for `tool.cards` connects after frames moved it to 9
+- **THEN** the connection receives `["refresh","tool.cards",9]` after its open frame, and the card renders again once
+
+#### Scenario: Shown with nothing changed
+- **WHEN** a page connects with the current generations of all its names
+- **THEN** no refresh frame follows the open frame and no shard request is sent
+
+### Requirement: Who may listen
+At connect, each listed name SHALL pass the tree check and, once per name,
+the middleware chain of its shard for a request to that shard's own path,
+`/_templstack/shard/NAME`, with an empty body. A name that is unknown, not
+live, of another tree, refused by its chain, or whose chain panicked SHALL be
+left out of the open frame; the middleware's answer SHALL be discarded.
+
+#### Scenario: Signed-out visitor lists a guarded shard
+- **WHEN** a signed-out visitor connects listing `admin.stats`, behind a sign-in middleware, and `tool.cards`, public
+- **THEN** the open frame lists `tool.cards` only, and the connection never receives frames of `admin.stats`
+
+#### Scenario: Middleware panics for one name
+- **WHEN** the chain of `admin.stats` panics during the connect checks
+- **THEN** the panic is logged and told to the error hook, `admin.stats` is left out, and the connection serves the other names
+
+#### Scenario: Dropped names look alike
+- **WHEN** one connection lists an unknown name, a shard of another tree, a shard that is not live and a shard its chain refuses
+- **THEN** the four are left out of the open frame alike and the answer does not tell them apart
+
+### Requirement: Dropped names in the browser
+In development mode the browser SHALL report once per name each listed name
+the open frame leaves out. A page whose open frame keeps no name SHALL close
+the connection with the cause `refused`.
+
+#### Scenario: Shard behind a middleware that needs a body
+- **WHEN** a development page lists `admin.stats` and the open frame leaves it out
+- **THEN** the console names `admin.stats` once
+
+### Requirement: The connection sets no cookie
+Cookies that a chain sets during the connect checks SHALL be dropped after
+each run, except a deletion of the session cookie, which SHALL be sent with
+the connection's answer so a sign-out is never undone. The answer SHALL set
+no other cookie.
+
+#### Scenario: Middleware renews the session
+- **WHEN** a middleware calls `ui.StartSession` on every request it hands on and a page connects
+- **THEN** the connection's answer carries no `Set-Cookie`
+
+#### Scenario: Middleware ends the session
+- **WHEN** a middleware calls `ui.EndSession` for an expired session during the connect checks
+- **THEN** the connection's answer deletes the session cookie
+
+### Requirement: Session reads in a live shard are reported
+In development mode, a render of a live shard that reads the session SHALL
+log a warning once per shard: frames reach every listener of the name, and
+each frame costs a render in every connected page.
+
+#### Scenario: Per-visitor live shard
+- **WHEN** a live shard's component calls `ui.Session(ctx)` in development mode
+- **THEN** one warning names the shard
+
+### Requirement: Maximum connection age
+After 10 minutes plus a random part of up to a tenth, the server SHALL write
+`["reconnect"]` and close the connection. The browser SHALL connect again at
+once, so the checks of "Who may listen" run again; frames written in between
+SHALL reach the page through "Frames for what moved".
+
+#### Scenario: Session ended during a connection
+- **WHEN** a visitor's session ends while their connection kept `admin.stats`
+- **THEN** after at most 11 minutes the browser's new connection no longer receives frames of `admin.stats`
+
+### Requirement: Planned reconnects are not failures
+A reconnect after `["reconnect"]` SHALL start without a wait and SHALL
+write nothing to the console and dispatch no failure event. Only when the new
+connection fails SHALL it count as a lost connection.
+
+#### Scenario: Maximum age reached
+- **WHEN** a connection receives `["reconnect"]`, a frame is written for one of its names, and the new connection opens
+- **THEN** the console holds nothing new, and exactly that shard renders again once
+
+### Requirement: Total connection limit
+At most 1000 connections SHALL be open in a program. One more SHALL be
+answered 503 with `Retry-After: 60` after the request checks and before the
+body is read or any middleware runs; the first refusal in a minute SHALL be
+logged as a warning.
+
+#### Scenario: Limit reached
+- **WHEN** the program holds 1000 connections and another arrives
+- **THEN** the answer is 503 with `Retry-After: 60`, its body is not read and no middleware runs
+
+### Requirement: Dead clients
+A connection whose client is gone without closing SHALL end at the latest at
+its maximum age plus 10 s, and SHALL count toward the total limit until it
+ends. A frame write that blocks SHALL fail after 10 s, a deadline that
+replaces the server's `WriteTimeout`, and end the connection. The answer's
+end, written after the handler returns, SHALL have the same deadline.
+
+#### Scenario: Client vanished
+- **WHEN** a client's machine leaves the network without closing its connection
+- **THEN** the server ends that connection within its maximum age plus 10 s, and it counts toward the limit until then
+
+#### Scenario: Client stops reading before the answer's end
+- **WHEN** a connection's handler returns and its client no longer reads
+- **THEN** the write of the answer's end fails after at most 10 s
+
+### Requirement: Connections survive the read timeout
+A connection SHALL stay open past the server's `ReadTimeout` once its body
+was read.
+
+#### Scenario: Server with a read timeout
+- **WHEN** the server sets `ReadTimeout` to 1 s and a page holds a connection for 5 s
+- **THEN** the connection is still open and receives frames
+
+### Requirement: The body is read within a deadline
+A connection's body SHALL be read within 10 s, or the server's `ReadTimeout`
+when that is shorter, also on a server without `ReadTimeout`, over HTTP/1.1
+and HTTP/2. A body that does not arrive in time SHALL end the request and
+give back its place in the total count. The deadline SHALL be cleared once
+the body was read.
+
+#### Scenario: Stalled body
+- **WHEN** a client sends a connection's headers and half its body, then nothing, to a server without `ReadTimeout`
+- **THEN** the request ends within 10 s and the connection no longer counts toward the total limit
+
+### Requirement: Shutdown ends live connections
+When `http.Server.Shutdown` starts, every live connection of that server
+SHALL receive `["shutdown"]` and close, so `Shutdown` does not wait for
+them.
+
+#### Scenario: Server stopping
+- **WHEN** a program calls `server.Shutdown(ctx)` while three pages are connected
+- **THEN** each connection ends at once and `Shutdown` does not wait for them
+
+### Requirement: Causes of an end
+Every end of a connection SHALL have one cause of a closed list: `reconnect`,
+`capped`, `refused`, `shutdown`, `lost`, `hidden`. The `html` element SHALL
+carry `data-templstack-live` with `connecting`, `open` or the cause, and the
+server SHALL log each end with its cause at debug level.
+
+#### Scenario: Server shutting down
+- **WHEN** the server stops while a page is connected
+- **THEN** the page's `html` element carries `data-templstack-live="shutdown"` until a connection opens again, and the server's log names the cause `shutdown`
+
+### Requirement: Refusals by the checks are final
+A connection answered 400, 403, 404, 405, 413 or 415, or whose open frame
+keeps no name, SHALL NOT be retried by that page, also when it is shown
+again, and SHALL be reported once in the console. The page SHALL connect
+again only when its live names change.
+
+#### Scenario: Refused by a proxy rule
+- **WHEN** a connection is answered 403 and the page is later hidden and shown
+- **THEN** no further connection is attempted from that page and the console reports it once
+
+### Requirement: A full server is retried slowly
+A connection answered 429 or 503 SHALL end with the cause `capped` and SHALL
+be tried again after the `Retry-After` seconds, bounded to 1 s and 10
+minutes, or without that header after 60 s doubling up to 10 minutes.
+
+#### Scenario: Proxy answers 503 during a deploy
+- **WHEN** a connection is answered 503 without `Retry-After`, three times in a row
+- **THEN** the attempts come after about 60, 120 and 240 s, and the page connects when the server accepts
+
+### Requirement: Visible pages only
+A page SHALL hold its connection only while `document.visibilityState` is
+`visible`. When it turns `hidden`, and on `pagehide`, the page SHALL close
+its connection with the cause `hidden`; when it turns `visible`, or on a
+`pageshow` while visible, it SHALL connect again.
+
+#### Scenario: Tab hidden and shown
+- **WHEN** a connected page is hidden for a minute while its shard is invalidated, and then shown
+- **THEN** no connection is open while it is hidden, a connection opens when it is shown, and the shard renders again once
+
+#### Scenario: Opened in a background tab
+- **WHEN** a page with live shards is opened in a background tab
+- **THEN** it opens no connection and its shards stay as rendered until it is first shown, when it connects
+
+#### Scenario: Deploy while hidden
+- **WHEN** the server is deployed with a new build while a page is hidden
+- **THEN** the page does not reload until it is shown
+
+### Requirement: Back-forward cache
+A page left for another document SHALL hold no live connection, so the
+connection does not keep it out of the back-forward cache; a page restored
+from it SHALL connect again and render what moved.
+
+#### Scenario: Restored page
+- **WHEN** a connected page is left for another site and restored with the back button
+- **THEN** `pageshow` reports it as persisted, a connection opens, and only the shards whose generation moved render again
+
+### Requirement: Live names of a page
+A page SHALL list a live shard's name while it has a bound instance of it,
+a deferred or lazy one that has not loaded included, with the lowest
+generation of their markers raised by every frame received. A page with no
+live name SHALL open no connection. More than 64 names SHALL be cut to the
+first 64 in sorted order, reported once.
+
+#### Scenario: No live shard
+- **WHEN** a page without live shards loads
+- **THEN** no request to `/_templstack/live` is sent
+
+#### Scenario: New name after navigation
+- **WHEN** a connected page navigates in place to a page with a live shard it did not list
+- **THEN** the page connects again listing the new names, and closes the old connection
+
+### Requirement: Refresh on a frame
+A frame SHALL render every live instance of the named shard on the page
+again, as `Refresh()` does, as polls do: without counting toward the busy
+mark and without emptying navigation's cache. An instance with a request
+under way SHALL send one more when it ends, instead of aborting it; one with
+a request queued SHALL send nothing more.
+
+#### Scenario: Two instances
+- **WHEN** a page places `cards` twice with different arguments and a frame for `tool.cards` arrives
+- **THEN** each instance sends one request with its own arguments
+
+#### Scenario: Frame during a request
+- **WHEN** three frames arrive while a request of the instance is under way
+- **THEN** that request is not aborted and exactly one more request follows it
+
+#### Scenario: Lazy shard not seen
+- **WHEN** a frame names a live shard placed with `Lazy` that has not loaded
+- **THEN** no request is sent for it
+
+### Requirement: Requests caused by frames are bounded
+A page SHALL have at most 4 shard requests caused by frames under way at
+once; further ones SHALL wait, in document order.
+
+#### Scenario: Restart with many shards
+- **WHEN** a page with ten live instances reconnects to a restarted server and every generation moved
+- **THEN** at most 4 of their requests are under way at any time and all ten are sent
+
+### Requirement: Reconnecting after a lost connection
+After an end with the cause `lost`, the browser SHALL connect again after
+1 s, doubling up to 30 s, each plus a random part of up to a tenth. After
+`shutdown`, the first wait SHALL be uniform from 0 to 5 s, the later ones as
+after `lost`. The wait SHALL go back to 1 s only after a connection stayed
+open 30 s; a connection that opens and is cut sooner SHALL NOT reset it.
+
+#### Scenario: Server down
+- **WHEN** the server stays unreachable after a lost connection
+- **THEN** the attempts come after about 1, 2, 4, 8, 16, 30, 30 s
+
+#### Scenario: Cut after the open frame
+- **WHEN** a proxy cuts each connection right after its open frame, ten times
+- **THEN** the attempts come after about 1, 2, 4, 8, 16 s and then every 30 s
+
+#### Scenario: A lasting connection resets the wait
+- **WHEN** a connection stays open 30 s after earlier cuts and is then lost
+- **THEN** the next attempt comes after about 1 s
+
+#### Scenario: Restart
+- **WHEN** a thousand pages receive `["shutdown"]` at once
+- **THEN** their first attempts spread over 5 s
+
+### Requirement: A server that does not come back
+When the first attempt after a `lost` or `shutdown` end fails, the browser
+SHALL render every live instance again once, so each shard's `Failed()` and
+`templstack:error` show the failure.
+
+#### Scenario: Tool stopped
+- **WHEN** the server process ended and a visible page's first reconnection fails
+- **THEN** each live shard sends one request, its `Failed()` reads `network`, and a `templstack:error` is dispatched
+
+### Requirement: The console during reconnection
+The runtime SHALL write one warning when the first attempt after a `lost` or
+`shutdown` end fails, one when a connection is `capped`, and one message
+when a connection opens after a warning, and nothing per attempt.
+
+#### Scenario: Ten failed attempts
+- **WHEN** ten attempts in a row fail
+- **THEN** the runtime wrote one warning
+
+### Requirement: Live shards that are polled
+A shard registered with both `ui.Live` and `ui.Every` SHALL be polled and
+refreshed on frames; a request caused by a frame SHALL count as the
+instance's last request for the poll timer.
+
+#### Scenario: Frame resets the poll timer
+- **WHEN** a live shard with `ui.Every(10*time.Second)` renders again because of a frame 4 s after its last poll
+- **THEN** the next poll comes about 10 s after that request ended

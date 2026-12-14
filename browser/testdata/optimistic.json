@@ -1,0 +1,95 @@
+{
+  "method": "optimistic",
+  "runParameter": "run$",
+  "cases": [
+    {
+      "name": "a layer shows at once and changes no value",
+      "start": false,
+      "steps": [
+        { "do": "layer", "run": 1, "to": true, "shown": true, "value": false },
+        { "do": "end", "run": 1, "shown": false, "value": false }
+      ]
+    },
+    {
+      "name": "a set under a layer shows when the layer ends",
+      "start": false,
+      "steps": [
+        { "do": "layer", "run": 1, "to": true, "shown": true, "value": false },
+        { "do": "set", "to": true, "shown": true, "value": true },
+        { "do": "end", "run": 1, "shown": true, "value": true }
+      ]
+    },
+    {
+      "name": "a set of another value stays hidden until the layer ends",
+      "start": 10,
+      "steps": [
+        { "do": "layer", "run": 1, "to": 11, "shown": 11, "value": 10 },
+        { "do": "set", "to": 0, "shown": 11, "value": 0 },
+        { "do": "end", "run": 1, "shown": 0, "value": 0 }
+      ]
+    },
+    {
+      "name": "two runs: the newest layer shows, answers in order",
+      "start": false,
+      "steps": [
+        { "do": "layer", "run": 1, "to": true, "shown": true, "value": false },
+        { "do": "layer", "run": 2, "to": false, "shown": false, "value": false },
+        { "do": "set", "to": true, "shown": false, "value": true },
+        { "do": "end", "run": 1, "shown": false, "value": true },
+        { "do": "set", "to": false, "shown": false, "value": false },
+        { "do": "end", "run": 2, "shown": false, "value": false }
+      ]
+    },
+    {
+      "name": "the first run ends first: the second run's layer stays",
+      "start": 10,
+      "steps": [
+        { "do": "layer", "run": 1, "to": 11, "shown": 11, "value": 10 },
+        { "do": "layer", "run": 2, "to": 12, "shown": 12, "value": 10 },
+        { "do": "end", "run": 1, "shown": 12, "value": 10 },
+        { "do": "end", "run": 2, "shown": 10, "value": 10 }
+      ]
+    },
+    {
+      "name": "the newest run ends first: the older run's layer shows again",
+      "start": 10,
+      "steps": [
+        { "do": "layer", "run": 1, "to": 11, "shown": 11, "value": 10 },
+        { "do": "layer", "run": 2, "to": 12, "shown": 12, "value": 10 },
+        { "do": "end", "run": 2, "shown": 11, "value": 10 },
+        { "do": "end", "run": 1, "shown": 10, "value": 10 }
+      ]
+    },
+    {
+      "name": "a run that layers again replaces its layer and makes it the newest",
+      "start": "a",
+      "steps": [
+        { "do": "layer", "run": 1, "to": "b", "shown": "b", "value": "a" },
+        { "do": "layer", "run": 2, "to": "c", "shown": "c", "value": "a" },
+        { "do": "layer", "run": 1, "to": "d", "shown": "d", "value": "a" },
+        { "do": "end", "run": 1, "shown": "c", "value": "a" },
+        { "do": "end", "run": 2, "shown": "a", "value": "a" }
+      ]
+    },
+    {
+      "name": "clearing ends every layer of the signal; the runs end later without effect",
+      "start": "a",
+      "steps": [
+        { "do": "layer", "run": 1, "to": "b", "shown": "b", "value": "a" },
+        { "do": "layer", "run": 2, "to": "c", "shown": "c", "value": "a" },
+        { "do": "clear", "shown": "a", "value": "a" },
+        { "do": "set", "to": "x", "shown": "x", "value": "x" },
+        { "do": "end", "run": 1, "shown": "x", "value": "x" },
+        { "do": "end", "run": 2, "shown": "x", "value": "x" }
+      ]
+    },
+    {
+      "name": "a layer equal to the value and its end change nothing shown",
+      "start": 3,
+      "steps": [
+        { "do": "layer", "run": 1, "to": 3, "shown": 3, "value": 3 },
+        { "do": "end", "run": 1, "shown": 3, "value": 3 }
+      ]
+    }
+  ]
+}

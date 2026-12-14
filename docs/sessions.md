@@ -1,0 +1,386 @@
+# Cookies and sessions
+
+Server code sets and reads cookies through package `ui`, with safe flags that
+are not options, and starts sessions whose data the application stores.
+
+## Cookies
+
+```go
+func Cookie(ctx context.Context, name string) string
+func SetCookie(ctx context.Context, name, value string, maxAge time.Duration)
+```
+
+Every function here takes the context of a request the framework serves: the
+`ctx` of a component (page, layout, error page, shard), the `*ui.Cx` of a
+procedure (`Cx` is a `context.Context`, that of the request), or
+`r.Context()` in an endpoint or a middleware of a route tree, or behind
+`ui.Page` or `ui.Assets`. Any other context panics with a message that names
+the function.
+
+`internal/integration/theme.go` keeps a theme in a cookie, set by a form and read
+by the page:
+
+```go
+var setTheme = ui.NewForm("integration.theme", func(cx *ui.Cx, in ThemeInput) error {
+	if in.Theme != "light" && in.Theme != "dark" {
+		return ui.Invalid("Theme", "is light or dark")
+	}
+	ui.SetCookie(cx, "theme", in.Theme, 365*24*time.Hour)
+	return nil
+})
+
+func theme(ctx context.Context) string {
+	if ui.Cookie(ctx, "theme") == "dark" {
+		return "dark"
+	}
+	return "light"
+}
+```
+
+A cookie is set in a procedure or a form's function, not while a page
+renders: a page renders for a prefetch too (on hover, on focus, for a link
+in view), without the visitor asking for anything (see "GET changes
+nothing" below).
+
+- `maxAge` 0: a cookie that ends with the browser session; negative: deletes
+  the cookie; positive: its `Max-Age`, rounded up to whole seconds, at most
+  400 days, the browsers' own cap (a longer one is sent as 400 days).
+- The value is any text: it is percent-encoded on the way out and decoded on the
+  way in. A cookie whose value does not decode, was encoded otherwise, or is not
+  UTF-8 reads as `""`, as a missing one does.
+- A cookie set earlier in the same request is what `Cookie` returns, `""` once
+  deleted. A name set twice in a request is sent once, with the last value.
+- `Cookie` refuses the names `SetCookie` refuses, `session` and `flash` among
+  them: the session's token is read only through `Session`, which gives its
+  id, and a flash only through `Flashed` (below).
+- Program errors panic, naming the cookie: a name that is not an HTTP token,
+  one that starts with `__Host-` or `__Secure-` in any case, the reserved names
+  `session` and `flash`, a name (with its `__Host-` prefix) and encoded value over 4000
+  bytes together (a browser drops it without a word), and a cookie set after the answer's header was written or the
+  connection was taken over (`Hijack`, as a WebSocket upgrade does; the
+  cookies set before are not sent then).
+- A form's function (`docs/forms.md`) sets cookies as a procedure does: they
+  go out with its 303 or 204, and with its 422 too; only a 5xx drops them. A
+  flash is the exception: its cookie goes out only as "Flash messages" below
+  says.
+
+### Flags
+
+Every cookie gets `Path=/`, `HttpOnly`, `SameSite=Lax` and no `Domain`.
+Outside development mode it also gets `Secure` and its name the prefix
+`__Host-` (`theme` is `__Host-theme`), which a browser takes only with exactly
+these flags from a secure page: a subdomain or a plain `http` page cannot plant
+or overwrite it.
+
+```
+Set-Cookie: __Host-theme=dark; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax
+```
+
+In development mode (`TEMPLSTACK_DEV=1`, set by `templstack dev`) neither, so
+plain `http` works in every browser, on a LAN address too. The names differ by
+mode, so a cookie of development mode is never read in production. A
+production program served over plain `http` gets no cookie back (browsers
+treat `localhost` and `127.0.0.1` as secure): sign-in fails visibly instead of
+sending tokens in clear. Behind a TLS-terminating proxy nothing changes.
+
+### When cookies are sent
+
+The cookies go out with whatever answer the request gets: a page, a redirect
+(the 303 of a document, the 204 answer of the runtime), a procedure's result,
+a shard's content, an endpoint's own answer. They are dropped:
+
+- for a page render that fails (an error, a panic, `ui.Fail`, a page function
+  that names no page): the error page renders without them; its own cookies,
+  and those a middleware set before the page, are kept;
+- for any answer with a 5xx status: a failure sends no half-done change of the
+  visitor's state.
+
+One exception: the deletion of the session's cookie (`EndSession`) is sent
+with any answer, a 5xx or a failed render included, so a sign-out that fails
+after `EndSession` still signs out. Delete the session in the application's
+store first, then call `EndSession`. A session started in a failed request is
+not sent.
+
+A render that redirected keeps them (a preference set on the way out). A flash
+(below) is the one cookie not sent with every answer.
+Sign-in and sign-out are never pages: see "GET changes nothing" below.
+
+The generated route handler puts the request's record in its context before
+anything else, before the middleware too; `ui.Page` and `ui.Assets` do the same
+when no handler around them did. A site-wide wrapper around `Handler()` runs
+before that, so it cannot use these functions; it reads the cookie from
+`r.Cookie` itself.
+
+## Sessions
+
+```go
+func StartSession(ctx context.Context, maxAge time.Duration) (id string)
+func Session(ctx context.Context) (id string)
+func EndSession(ctx context.Context)
+```
+
+The session's cookie (`session`, `__Host-session` outside development mode)
+holds a token of 32 random bytes, 43 characters of base64url. The session's id
+is the token's SHA-256 in lower-case hexadecimal, 64 characters: the
+application stores its data (who signed in, until when) under the id, so a dump
+of its table or a log line holds no token that signs anyone in.
+
+- `StartSession(ctx, maxAge)` makes a new token, sets the cookie for `maxAge`
+  (0: until the browser closes) and returns the new id. It never keeps a token
+  the request carried, so a token planted before a sign-in (session fixation)
+  signs no one in.
+- `Session(ctx)` returns the id of the session started in this request, `""`
+  after `EndSession` in it, else the id of the request's cookie, else `""`. A
+  cookie that is not a token gives `""`. It does not look the id up: the
+  application does, and an id it does not know, or whose expiry passed, is no
+  one signed in.
+- `EndSession(ctx)` deletes the cookie; `Session` is `""` afterwards in the
+  request.
+
+Procedures and shard requests carry the page's cookies, so they see the same
+id; a shard rendered again reads its own request's cookie.
+
+### The application's store
+
+`examples/sessions/store.go`
+keeps sessions in memory, bounded in size.
+That is a stand-in: a real application keeps them in its database. The
+example's store holds at most 1000 sessions and forgets the one that ends
+first when full, so anyone who signs in repeatedly can push other visitors'
+sessions out, and a restart signs everyone out.
+
+```go
+func signIn(ctx context.Context, name string) {
+	old := ui.Session(ctx)
+	id := ui.StartSession(ctx, maxAge)
+	// ... delete old, store id → {name, now + maxAge}
+}
+
+func whoIs(ctx context.Context) string {
+	// ... look ui.Session(ctx) up; unknown or expired: ""
+}
+
+func signOut(ctx context.Context) {
+	// ... delete ui.Session(ctx)
+	ui.EndSession(ctx)
+}
+```
+
+- Rotation: a sign-in, or a change of privileges, starts a new session and
+  deletes the old id.
+- Expiry: the cookie's `Max-Age` bounds it in the browser; the store holds and
+  checks the real expiry. There is no sliding renewal: start a new session to
+  renew.
+- Sign-out everywhere: delete every id of the user from the store.
+- Data that needs no server state (a theme) goes in a plain cookie.
+
+### Pages of a signed-in visitor
+
+A page whose request read the session (`Session`, `StartSession`,
+`EndSession`, in the render or in a middleware before it) answers
+`Cache-Control: private, no-store`, replacing any `Cache-Control` set before
+(a middleware's `public, max-age=600` included), so no shared cache keeps a
+page of a session, and no browser keeps a signed-in page in its cache or its
+back-forward cache for after a sign-out. Other pages keep `private, no-cache`,
+or what the application set. Any other answer whose request read the session,
+an endpoint's or a middleware's own, gets `Cache-Control: private, no-store`
+when it sets none itself; one that sets its own keeps it.
+
+The runtime forgets the pages it fetched ahead when a procedure call or a
+shard request is sent and answered, and when the tab is shown again, which
+covers a sign-in or a sign-out in another tab (`docs/navigation.md`).
+
+### Guards belong in middleware
+
+A guard written in a layout (`ui.Redirect`, `ui.Fail`) covers the pages it
+wraps, not the procedures, shards or endpoints of the directory. A middleware
+(`//templstack:middleware`, `docs/routing.md`) covers all of them, and reads
+the session from the request's context:
+
+```go
+//templstack:middleware
+func RequireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := account.SignedIn(r.Context())
+		if name == "" {
+			http.Redirect(w, r, account.SignInLink(account.ReturnTo(r)), http.StatusSeeOther)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, name)))
+	})
+}
+
+// ReturnTo returns the page to come back to: the address of a GET or HEAD
+// request, the path alone of any other (a form's post).
+func ReturnTo(r *http.Request) string {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return r.URL.RequestURI()
+	}
+	return r.URL.EscapedPath()
+}
+
+// SignInLink returns the sign-in page with back, the page to return to, in
+// ?next=, or without next when it does not fit a redirect destination.
+func SignInLink(back string) string {
+	if link := "/signin?next=" + url.QueryEscape(back); ui.LocalPath(link) {
+		return link
+	}
+	return "/signin"
+}
+```
+
+A form's post reaches the guard too (pages accept them, `docs/forms.md`):
+its query names the form (`_form`), so `next` takes its path alone, never
+`r.URL.RequestURI()`, or the visitor would come back to an address that
+names a form. The framework leaves `next` as you build it: it cannot tell
+which of a destination's parameters are the application's own.
+
+Its redirect reaches every kind of request in the form that request needs, with
+the cookies the middleware set (`docs/server.md`).
+
+The page to return to comes from the request, and an ordinary address can be
+too long to carry: a `Query` signal holds up to 1024 bytes, a search term in
+another script is about three times that in the address, and escaping it
+again for `?next=` adds as much, past the 4096 bytes a redirect destination may
+hold. Check the link with `ui.LocalPath` and leave `next` out when it does not
+fit: the visitor signs in and lands on the default page, never a refusal. A
+destination over the limit that reaches the framework anyway is answered 414,
+not logged (`docs/server.md`); a form posted from a page whose address is
+longer than 4096 bytes is answered 414 the same way, before its function
+runs (`docs/forms.md`).
+
+### GET changes nothing
+
+A page is requested by more than the visitor's click: a page fetched ahead
+(on hover, keyboard focus or touch, and with `visible` merely on screen,
+`docs/navigation.md`) renders on the server, and any site can link to
+it (`SameSite=Lax` sends the cookies with a top-level `GET` from another site).
+A `GET` page must never change state: no sign-out page, no "delete" link. A
+sign-out page would sign the visitor out on a hover or from another site's
+link, and its redirect would not clear the pages the runtime fetched before.
+Sign-in and sign-out are procedure calls or form submissions (`POST`, behind
+the cross-site checks), which also clear the fetched pages. A cookie set on
+`GET` is for harmless things only (a preference).
+
+## Flash messages
+
+```go
+func Flash(ctx context.Context, kind, text string)
+func Flashed(ctx context.Context) (kind, text string)
+```
+
+A flash is one short message for the visitor, such as "Saved" after a form
+succeeds. `ui.Flash` is the one call for it, with or without JavaScript: the
+answer the request gets delivers it.
+
+```go
+var save = ui.NewForm("items.save", func(cx *ui.Cx, in ItemInput) error {
+	// ... store the item
+	ui.Flash(cx, "success", "Saved")
+	cx.Redirect("/items")
+	return nil
+})
+```
+
+```templ
+templ Layout() {
+	{{ kind, text := ui.Flashed(ctx) }}
+	if text != "" {
+		<p class={ "flash flash-" + kind } role="status">{ text }</p>
+	}
+	{ children... }
+}
+```
+
+How each answer delivers it, by the first rule that applies:
+
+| Answer | The flash |
+| --- | --- |
+| a 5xx, or a page render that failed | not sent; a flash the request carried stays for the next render |
+| a redirect: a 303 (or another 3xx but 304), or the runtime's 204 with `X-Templstack-Redirect` | the cookie `flash` (`__Host-flash` outside development mode), 60 seconds; the destination's render reads it with `Flashed` |
+| a procedure's result, or a form's stay or 422 in place (status 2xx or 422) | the header `X-Templstack-Flash`, no cookie; the runtime dispatches `templstack:flash` on the document, `detail: { kind, text }` |
+| a render that called `Flashed` and got it (a form's 422 page without JavaScript) | shown there, nothing more |
+| anything else (a page that set it and did not show it, a chosen failure status, an endpoint's own answer) | the cookie, for the next render |
+
+A template shows it without a script, with `on.Flash` (`docs/triggers.md`,
+Flash and failure handlers; a toast stack: `examples/toasts`):
+
+```templ
+{{ toast := State(ctx, on.FlashMessage{}) }}
+<p class="toast" role="status" hidden?={ toast.Get().Text == "" } { Attr("data-kind", toast.Get().Kind)... }
+	{ on.Flash(func(f on.FlashMessage) { toast.Set(f) })... }>{ toast.Get().Text }</p>
+```
+
+Do not keep such an element whole with `Keep()` across navigations: nothing
+inside a whole kept element is bound, so its handler never runs. Keep it by
+a list of names (`Keep("class")`) or let each page render it.
+
+A page's own script can listen to the event too:
+
+```js
+document.addEventListener("templstack:flash", (e) => {
+  const { kind, text } = e.detail;
+  // ... show text in a toast, styled by kind
+});
+```
+
+- `kind` is 1 to 32 bytes of `a` to `z`, `0` to `9` and `-` (a class name, a
+  case of a switch); `text` is 1 to 1024 bytes of UTF-8. Anything else panics
+  naming `ui.Flash`, without the text (it may hold the visitor's data): in a
+  form's function or a procedure a logged 500.
+- One flash per request: the last call wins.
+- Set the flash after the last point where the function can fail: a flash
+  set before `cx.Fail(403)` goes to the visitor's next render (the table
+  above) and reads there as if the function had succeeded.
+- `Flashed` returns the flash set earlier in the request, else the one the
+  request's cookie carried, else `""` and `""`. Its first call in a request
+  decides, and every later call returns the same, so a layout and its page
+  agree; a flash set after that first call is not shown by this render and
+  goes to the next one by cookie (or with the redirect the render ends in).
+  Set the flash in a form's function or a procedure, before any render.
+- When the request carried the cookie and `Flashed` was called, the answer
+  deletes it, unless it is a redirect (the flash goes on to the destination),
+  a 5xx, or the page's render failed: then the next render shows it. A
+  cookie that does not decode, or whose kind or text breaks the rules above,
+  reads as none and is deleted: in development mode another program on
+  `localhost` can plant a cookie.
+- While a flash waits in its cookie, no page is fetched ahead: a prefetch
+  (`docs/navigation.md`) whose cookie holds a flash gets `204 No Content`
+  with `Cache-Control: no-store`, the page not rendered and the cookie left
+  alone, and the runtime drops it. The click fetches the page, which shows
+  the flash once; a page never clicked takes nothing. A flash that no page
+  reads keeps pages from being fetched ahead until its cookie ends, 60
+  seconds after it was set. A cookie that holds no flash does not count.
+- The runtime checks the header's kind and text by the same rules; a value
+  that breaks them is reported in the console and fires no event.
+- A page whose render got a flash answers `Cache-Control: private, no-store`,
+  replacing any `Cache-Control` set before, as a page of a session does. A
+  call that found none leaves `Cache-Control` as it was, so a layout that
+  calls `Flashed` on every page keeps them cacheable.
+- `ui.Flash` panics in a stream and in a shard rendered on the runtime's
+  request: a shard renders again whenever its data changes, so its flash
+  would repeat, and a stream's answer is under way. A shard rendered as part
+  of a page is the page's render.
+- With a stay in place (`cx.Stay`, `docs/forms.md`) the flash comes after
+  the shards were asked for and before the events of `cx.Emit`.
+
+Where a flash does not reach:
+
+- Outside development mode a page over plain `http` gets no cookie (it is
+  `Secure`): a flash after a redirect, or for the next render, is lost on
+  such a listener. The event of a procedure's result or a form in place
+  needs no cookie and arrives.
+- A page behind a shared cache never reaches the server, so its flash is
+  neither shown nor deleted until a page that reaches it.
+- A flash cookie that no render reads within 60 seconds is gone: one set
+  before a redirect whose destination does not call `Flashed` does not
+  appear minutes later.
+- Two tabs share the cookie: a page loaded in the other tab within 60 seconds
+  can show it.
+- The back button may show an earlier page, flash included, from the
+  browser's back-forward cache.
+
+## Not there
+
+A sealed cookie carrying data, sliding expiry, a session store, more than one
+flash per request, rate limiting of sign-in.

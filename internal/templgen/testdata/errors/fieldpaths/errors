@@ -1,0 +1,5 @@
+fields.templ:16:15: reading o.Form through a pointer is not supported in a reactive expression; pass the struct by value, or the field itself as a parameter
+fields.templ:16:28: reading o.Name through a pointer is not supported in a reactive expression; pass the struct by value, or the field itself as a parameter
+fields.templ:16:46: reading o.Value through a pointer is not supported in a reactive expression; pass the struct by value, or the field itself as a parameter
+fields.templ:21:44: capturing outer.O of type fieldpaths.FieldOptions with the field Form of type ui.Form[fieldpaths.Signup] is not supported in a reactive expression; read a field of it, or pass a value, a signal, a form, a procedure, a shard or an element reference
+fields.templ:21:55: capturing outer.O of type fieldpaths.FieldOptions with the field Form of type ui.Form[fieldpaths.Signup] is not supported in a reactive expression; read a field of it, or pass a value, a signal, a form, a procedure, a shard or an element reference

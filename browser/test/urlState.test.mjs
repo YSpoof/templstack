@@ -1,0 +1,47 @@
+// URL state (add-url-state): the query rule of testdata/query.json, shared
+// with the server (internal/render/query_test.go), and which navigations
+// change only URL state (testdata/urlstate.json).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { onlyUrlState, queryText, readQuery, valueText, writeQuery } from "../urlState.js";
+import { decodeValue, parseValueType } from "../wire.js";
+
+const table = (name) => JSON.parse(readFileSync(new URL(`../testdata/${name}`, import.meta.url), "utf8"));
+
+// initialOf reads a value of the table, in its text form, as a value of
+// typeText.
+const initialOf = (typeText, text) => (typeText === "b" ? text === "true" : decodeValue(parseValueType(typeText), text));
+
+test("query values are read and written by the shared table", () => {
+  const { parse, write, ...rest } = table("query.json");
+  assert.deepEqual(Object.keys(rest), []);
+  assert.ok(parse.length >= 40 && write.length >= 10);
+  for (const c of parse) {
+    assert.deepEqual(Object.keys(c).sort(), ["initial", "key", "query", "type", "value", "why"]);
+    const got = readQuery(c.query, c.key, c.type, initialOf(c.type, c.initial));
+    assert.equal(valueText(c.type, got), c.value, `${c.why}: ${c.query}`);
+  }
+  for (const c of write) {
+    assert.deepEqual(Object.keys(c).sort(), ["text", "type", "value", "why"]);
+    assert.equal(queryText(c.value), c.text, c.why);
+  }
+});
+
+test("navigations that change only URL state follow the shared table", () => {
+  const { cases, ...rest } = table("urlstate.json");
+  assert.deepEqual(Object.keys(rest), []);
+  for (const c of cases) {
+    assert.deepEqual(Object.keys(c).sort(), ["current", "destination", "keys", "only", "why"]);
+    assert.equal(onlyUrlState(new URL(c.destination), new URL(c.current), c.keys), c.only, c.why);
+  }
+  for (const verdict of [true, false]) assert.ok(cases.filter((c) => c.only === verdict).length >= 5);
+});
+
+test("a write sets a key in place, appends it, or removes it, and keeps the rest", () => {
+  assert.equal(writeQuery("sort=new", "q", "go"), "sort=new&q=go");
+  assert.equal(writeQuery("q=a&sort=new&q=b", "q", "go"), "q=go&sort=new");
+  assert.equal(writeQuery("q=a&sort=new&q=b", "q", null), "sort=new");
+  assert.equal(writeQuery("x=%ZZ&q=a", "q", "b"), "x=%ZZ&q=b", "a skipped pair keeps its text");
+  assert.equal(writeQuery("", "q", null), "");
+});

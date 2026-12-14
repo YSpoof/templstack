@@ -1,0 +1,1 @@
+app.go:5:1: //templstack:page must be in the doc comment of a function declaration: directly above it, with no blank line between

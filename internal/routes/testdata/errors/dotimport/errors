@@ -1,0 +1,1 @@
+app.go:3:8: page Home: github.com/a-h/templ is imported as ., which is not supported: import it with a name, such as templ

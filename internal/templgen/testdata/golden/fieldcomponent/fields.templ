@@ -1,0 +1,37 @@
+package fieldcomponent
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// TextField is a field bound to a signal: its error text, its error class,
+// aria-invalid and aria-describedby follow the form's errors in the browser.
+// Its button's handler is written here, on the signal it received.
+templ TextField(f ui.Form[Signup], name string, label string, value Signal[string]) {
+	<label for={ name }>{ label }</label>
+	<input id={ name } name={ name } { Bind(value)... } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ If(f.Error(name) != "", name+"-error", "") }/>
+	<button type="button" { on.Click(func() { value.Set("") })... } disabled?={ f.Pending() }>Clear</button>
+	<p id={ name + "-error" } hidden?={ f.Error(name) == "" }>{ f.Error(name) }</p>
+}
+
+// PlainField is the same field without a signal: the value is the one
+// the server renders, from the form's Values after a failure.
+templ PlainField(f ui.Form[Signup], name string, label string, value string) {
+	<label for={ name }>{ label }</label>
+	<input id={ name } name={ name } value={ value } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ If(f.Error(name) != "", name+"-error", "") }/>
+	<p id={ name + "-error" } hidden?={ f.Error(name) == "" }>{ f.Error(name) }</p>
+}
+
+// Form renders three fields through the two components.
+templ Form() {
+	{{ v := signup.Values(Signup{}) }}
+	{{ email := State(ctx, v.Email) }}
+	<form { signup.Attrs()... }>
+		@TextField(signup, "Email", "Email", email)
+		@PlainField(signup, "Name", "Name", v.Name)
+		@PlainField(signup, "Address.City", "City", v.Address.City)
+		<button>Sign up</button>
+	</form>
+}

@@ -1,0 +1,9 @@
+package implicitplaces
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Places() {
+	{{ n := State(ctx, "") }}
+	<textarea>{ n.Get() }</textarea>
+	<iframe srcdoc={ n.Get() }></iframe>
+}

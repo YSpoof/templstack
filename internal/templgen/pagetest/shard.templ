@@ -1,0 +1,14 @@
+package pagetest
+
+import . "github.com/yspoof/templstack/rx"
+
+// Watch is the component of the shard watch: it reads its signal argument
+// in an if header, which the shard renders again when the signal changes,
+// and has an effect whose value panics on an empty slice.
+templ Watch(items Signal[[]int]) {
+	{{ seen := State(ctx, 0) }}
+	if len(items.Get()) > 0 {
+		<p class="some">some</p>
+	}
+	@Effect(items.Get()[0], func(v int) { seen.Set(v) })
+}

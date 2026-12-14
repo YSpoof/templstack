@@ -1,0 +1,17 @@
+package integration
+
+// Theme shows the theme kept in a cookie; each button submits the form,
+// which sets the cookie and comes back to this page.
+//
+//templstack:page
+templ Theme() {
+	<section class="card" id="theme">
+		<h1>Theme</h1>
+		<p class="current">This visitor's theme is { theme(ctx) }.</p>
+		<form { setTheme.Attrs()... }>
+			<button class="light" name="Theme" value="light">Light</button>
+			<button class="dark" name="Theme" value="dark">Dark</button>
+			<span class="theme-error">{ setTheme.Error("Theme") }</span>
+		</form>
+	</section>
+}

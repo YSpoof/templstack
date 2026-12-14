@@ -1,0 +1,17 @@
+package indirectstate
+
+import . "github.com/yspoof/templstack/rx"
+
+// Panel reads signals reached through a method and a slice in an if header
+// and a bool attribute.
+templ Panel() {
+	{{ s := newStore(ctx) }}
+	{{ sigs := []Signal[int]{State(ctx, 2)} }}
+	if s.Count().Get() > 0 {
+		<p>positive</p>
+	}
+	if sigs[0].Get() > 0 {
+		<p>positive</p>
+	}
+	<p data-a={ s.Count().Get() > 1 } data-b={ sigs[0].Get() > 1 }>x</p>
+}

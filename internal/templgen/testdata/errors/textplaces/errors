@@ -1,0 +1,8 @@
+places.templ:7:13: a reactive text cannot stand inside <textarea>, whose content the browser shows as text, comments included; bind the textarea with { Bind(s)... } and write { s.Get() } as its content, which then shows the first value as text
+places.templ:8:10: a reactive text cannot stand inside <title>, whose content the browser shows as text, comments included
+places.templ:9:10: a reactive text cannot stand directly inside <table>, from where the browser's parser moves it out
+places.templ:10:14: a reactive text cannot stand directly inside <tr>, from where the browser's parser moves it out
+places.templ:13:5: a reactive text cannot stand directly inside <select>, from where the browser's parser drops it
+places.templ:18:13: this holds a reactive text or an effect, which cannot stand inside <textarea>, whose content the browser shows as text, comments included
+places.templ:19:13: this holds a reactive text or an effect, which cannot stand inside <title>, whose content the browser shows as text, comments included
+places.templ:22:13: this holds a reactive text or an effect, which cannot stand inside <textarea>, whose content the browser shows as text, comments included

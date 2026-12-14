@@ -1,0 +1,17 @@
+package leavehook
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Note saves its draft when its page is left: on.Leave is a trigger,
+// written as TriggerRef with the name leave and no options.
+templ Note() {
+	{{ draft := State(ctx, "") }}
+	{{ saved := State(ctx, false) }}
+	<form { on.Leave(func() { saved.Set(SaveDraft.Call(draft.Get())) })... }>
+		<textarea { Bind(draft)... }></textarea>
+	</form>
+}

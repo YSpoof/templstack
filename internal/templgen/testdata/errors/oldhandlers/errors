@@ -1,0 +1,13 @@
+old.templ:12:20: undefined: On
+	a handler is now a function of package github.com/yspoof/templstack/on, spread on the element: { on.Click(func() { ... })... }, or { on.Event("my-event", func() { ... })... } for a custom event
+old.templ:13:12: undefined: On
+	a handler is now a function of package github.com/yspoof/templstack/on, spread on the element: { on.Click(func() { ... })... }, or { on.Event("my-event", func() { ... })... } for a custom event
+old.templ:14:12: undefined: OnClick
+	the function to write is now on.Click, spread on the element, of package github.com/yspoof/templstack/on
+old.templ:15:11: undefined: OnInput
+	the function to write is now on.Input, spread on the element, of package github.com/yspoof/templstack/on
+old.templ:15:47: undefined: OnChange
+	the function to write is now on.Change, spread on the element, of package github.com/yspoof/templstack/on
+old.templ:15:84: undefined: OnEvent
+	the function to write is now on.Event, spread on the element, of package github.com/yspoof/templstack/on
+old.templ:16:10: undefined: on.Clik

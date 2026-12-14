@@ -1,0 +1,51 @@
+# Forms
+
+A sign-up form that works without JavaScript and is submitted in place with
+it: typed input (a number, a checkbox, a nested field), errors next to the
+fields and one of the form's own, the typed values kept after a failure, and
+a welcome flash after the redirect. Below it, a shopping list whose dialog
+stays open for the next entry: the list is rendered again, a flash shows in
+a toast, an error goes away as you type, and the dialog opens without the
+errors of its last use.
+
+Run it from the repository's root and open <http://127.0.0.1:8080>:
+
+```sh
+scripts/capped.sh go run ./examples/forms
+```
+
+Try: press `Sign up` with the fields empty: the errors show next to the
+fields and focus moves to the first one. Type `abc` as the age: `is not a
+whole number`. Sign up as `ada`: the name is taken. Sign up as anyone else:
+the page shows `Welcome, ...!` once; reload and it is gone. Press `Add
+items`, then `Add` with the field empty: the error goes away as you type.
+Add `Tea`: the dialog stays open with the field empty, the list shows `Tea`
+and the toast `Added Tea.`. Add `Tea` again, close the dialog and open it:
+the error is gone, the text you typed is still there. Then turn JavaScript off
+in the browser and do the same: the browser posts the form, and the page
+comes back with status 422, the errors and what you typed. Post it by hand:
+
+```sh
+curl -i -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d 'Name=linus&Age=42&Address.City=Lisbon&Terms=on' 'http://127.0.0.1:8080/?_form=forms.signUp'
+```
+
+- `signup.go`: the input type and the form, `ui.NewForm`; its function
+  returns `ui.Invalid` errors, joined, or sets a flash with `ui.Flash` and
+  redirects with `cx.Redirect`.
+- `items.go`: the dialog's form, which stays with `cx.Stay()`, refreshes the
+  list's shard with `cx.Refresh`, emits `app:added` and sets a flash.
+- `app.templ`: `{ signUp.Attrs()... }` on the `<form>`, `signUp.Error(...)`
+  next to each field, `signUp.Values(...)` for the values after a failure,
+  `signUp.Pending()` and `signUp.Failed()` for a submission in place,
+  `ui.Flashed(ctx)` for the flash of a redirect, the toast, a signal that
+  `on.Flash` fills with the flash of an answer in place (no script of the
+  page's own), and the button whose handler calls `addItem.Reset()` before
+  it opens the dialog.
+- `forms_test.go`: both kinds of submission on the wire, the flash's cookie
+  and header, and what the framework refuses before the function runs;
+  `forms_e2e_test.go` drives the page in headless Chrome
+  (`scripts/e2e.sh -run TestFormsInTheBrowser`).
+
+Read `docs/forms.md`. After editing, regenerate:
+`go run ./cmd/templstack generate examples/forms`.

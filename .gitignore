@@ -1,0 +1,6 @@
+*.test
+*.out
+
+# Written by templstack dev and templstack generate.
+.templstack/
+.templstack-*.tmp

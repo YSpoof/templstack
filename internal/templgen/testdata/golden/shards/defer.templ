@@ -1,0 +1,15 @@
+package shards
+
+import . "github.com/yspoof/templstack/rx"
+
+// Board places a shard deferred, with a fallback and without one.
+templ Board() {
+	{{ filter := State(ctx, "") }}
+	@todoList.Defer(filter, Skeleton())
+	@results.Defer(filter, 5, nil)
+}
+
+// Skeleton is a fallback.
+templ Skeleton() {
+	<p>loading</p>
+}

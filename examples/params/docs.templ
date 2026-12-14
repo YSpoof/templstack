@@ -1,0 +1,27 @@
+package main
+
+import (
+	"net/http"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// greetings are the languages of the docs page; English is the default.
+var greetings = map[string]string{"en": "Hello", "pt": "Olá"}
+
+// Docs is the page for /docs and /docs/{lang}: its last parameter is a
+// pointer, so it may be left out and is nil then.
+//
+//templstack:page
+templ Docs(lang *string) {
+	{{ code := "en" }}
+	if lang != nil {
+		{{ code = *lang }}
+	}
+	if greeting, ok := greetings[code]; ok {
+		<h1 class="docs">{ greeting }</h1>
+		<p>Language: <code>{ code }</code></p>
+	} else {
+		@ui.Fail(http.StatusNotFound)
+	}
+}

@@ -1,0 +1,79 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Expressions is the page for /. The server computes every value once, in
+// Go; the browser computes it again on each change, in JavaScript that the
+// generator wrote from the same expression. The two agree, and the page
+// shows where JavaScript alone would not.
+//
+// a*b - c with a = 0.1, b = 10, c = 1 is 0 with separate roundings; a
+// processor that fuses the product and the subtraction into one operation
+// rounds once and gets 5.551115123125783e-17. The browser never fuses, and
+// the generator keeps the server from fusing, so the first render agrees.
+//
+//templstack:page
+templ Expressions() {
+	{{ big := State(ctx, 9223372036854775806) }}
+	{{ exact := State(ctx, 9007199254740993) }}
+	{{ quantity := State(ctx, 7) }}
+	{{ price := State(ctx, 19.99) }}
+	{{ small := State(ctx, 0.000001) }}
+	{{ a := State(ctx, 0.1) }}
+	{{ b := State(ctx, 10.0) }}
+	{{ c := State(ctx, 1.0) }}
+	{{ text := State(ctx, "héllo😀") }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Expressions</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Expressions</h1>
+			<h2>Integers are 64 bits</h2>
+			<p>
+				<code class="big">{ big.Get() }</code>
+				<button class="bigPlus" { on.Click(func() { big.Set(big.Get() + 1) })... }>+1</button>
+				wraps around like an int64.
+			</p>
+			<p>
+				<code class="exact">{ exact.Get() }</code>
+				<button class="exactPlus" { on.Click(func() { exact.Set(exact.Get() + 1) })... }>+1</button>
+				is above 2^53 and stays exact.
+			</p>
+			<h2>Division truncates toward zero</h2>
+			<p>
+				<button class="less" { on.Click(func() { quantity.Set(quantity.Get() - 1) })... }>-</button>
+				<span class="quantity">{ quantity.Get() }</span>
+				<button class="more" { on.Click(func() { quantity.Set(quantity.Get() + 1) })... }>+</button>
+				<span class="halves">{ quantity.Get() } / 2 = { quantity.Get() / 2 }, remainder { quantity.Get() % 2 }, as a float { float64(quantity.Get()) / 2 }</span>
+			</p>
+			<h2>Floats are written as JavaScript writes them</h2>
+			<p>
+				<code class="price">{ price.Get() }</code> × { quantity.Get() } =
+				<strong class="total">{ price.Get() * float64(quantity.Get()) }</strong>
+			</p>
+			<p>
+				<button class="smaller" { on.Click(func() { small.Set(small.Get() / 10) })... }>÷ 10</button>
+				<code class="small">{ small.Get() }</code>
+				<button class="larger" { on.Click(func() { small.Set(small.Get() * 10) })... }>× 10</button>
+				has an exponent below 0.000001.
+			</p>
+			<p>
+				{ a.Get() } × { b.Get() } − { c.Get() } =
+				<strong class="fused">{ a.Get()*b.Get() - c.Get() }</strong>
+				<button class="seven" { on.Click(func() { a.Set(0.7) })... }>a = 0.7</button>
+			</p>
+			<h2>Text is measured in bytes</h2>
+			<p>
+				<input type="text" class="text" { Bind(text)... }/>
+				<span class="bytes">{ len(text.Get()) }</span> bytes in UTF-8
+			</p>
+		</body>
+	</html>
+}

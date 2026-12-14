@@ -1,0 +1,1 @@
+photos/index.go:6:6: pattern POST /photos of handler Index conflicts with pattern POST /photos of handler Photos at photos.go:6: http.ServeMux cannot tell which one serves the requests both match

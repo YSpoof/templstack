@@ -1,0 +1,31 @@
+package handleroptions
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+const wait = 300 * time.Millisecond
+
+// Page has handlers with options, in any order, on the element and inside
+// the wrappers, on a custom event, and Bind with options; a handler without
+// options keeps the form it had.
+templ Page() {
+	{{ q := State(ctx, "") }}
+	{{ n := State(ctx, 0) }}
+	{{ open := State(ctx, false) }}
+	<form { on.Submit(func() { n.Set(n.Get() + 1) }, on.Prevent)... }>
+		<input type="search" { Bind(q, Debounce(wait))... } { on.KeyDown(func(e Event) { q.Set(e.Key()) }, on.Keys("enter", "shift"), on.Prevent, on.Stop)... }/>
+		<input type="number" { Bind(n, Lazy)... }/>
+		<textarea { Bind(q, Debounce(time.Second))... }>{ q.Get() }</textarea>
+	</form>
+	<div { on.Click(func() { open.Set(false) }, on.Once, (on.Outside), on.Throttle(time.Second))... } { on.Click(func() { n.Set(0) })... }>
+		<div { on.Click(func() { open.Set(false) }, on.Self, on.Capture)... }></div>
+	</div>
+	<p { on.Window(on.KeyDown(func() { open.Set(false) }, on.Keys("escape"))) ... } { on.Document(on.Scroll(func() { n.Set(1) }, on.Passive, on.Debounce(100*time.Millisecond)))... }></p>
+	<p { on.Document(on.Focus(func() { n.Set(4) }, on.Capture))... } { on.Window(on.Invalid(func() { n.Set(5) }, on.Capture))... } { on.Focus(func() { n.Set(6) }, on.Outside)... } { on.Document(on.Cancel(func() { n.Set(7) }))... }></p>
+	<p { on.Event("app:ping", func() { n.Set(2) }, on.Once)... } { on.Wheel[func()](func() { n.Set(3) }, on.Passive)... }></p>
+}

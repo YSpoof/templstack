@@ -1,0 +1,25 @@
+{
+ "cases": [
+  {"current": "https://site.test/posts", "destination": "https://site.test/posts?page=2", "keys": ["page"], "only": true, "why": "a declared key added"},
+  {"current": "https://site.test/posts?page=2", "destination": "https://site.test/posts", "keys": ["page"], "only": true, "why": "a declared key removed"},
+  {"current": "https://site.test/posts?page=2", "destination": "https://site.test/posts?page=3", "keys": ["page"], "only": true, "why": "a declared key changed"},
+  {"current": "https://site.test/posts?page=2", "destination": "https://site.test/posts?page=2", "keys": ["page"], "only": false, "why": "the same URL"},
+  {"current": "https://site.test/posts?page=2#top", "destination": "https://site.test/posts?page=2", "keys": ["page"], "only": true, "why": "the URL on screen with a fragment, without it"},
+  {"current": "https://site.test/posts", "destination": "https://site.test/posts?page=2#top", "keys": ["page"], "only": false, "why": "a fragment"},
+  {"current": "https://site.test/posts", "destination": "https://site.test/posts?page=2&tag=go", "keys": ["page"], "only": false, "why": "an undeclared key"},
+  {"current": "https://site.test/posts", "destination": "https://site.test/posts?%EF%BB%BFpage=2", "keys": ["page"], "only": false, "why": "a byte order mark leading a key makes another key"},
+  {"current": "https://site.test/posts?page=2", "destination": "https://site.test/posts?page=%EF%BB%BF3", "keys": ["page"], "only": true, "why": "a byte order mark leading a value is part of it"},
+  {"current": "https://site.test/posts?tag=go", "destination": "https://site.test/posts?tag=go&page=2", "keys": ["page"], "only": true, "why": "other pairs kept"},
+  {"current": "https://site.test/posts?tag=go&sort=new", "destination": "https://site.test/posts?sort=new&tag=go", "keys": ["page"], "only": false, "why": "other pairs in another order"},
+  {"current": "https://site.test/posts?tag=go", "destination": "https://site.test/posts?tag=%67o", "keys": ["page"], "only": false, "why": "other pairs compared as text"},
+  {"current": "https://site.test/posts?a=1&page=2&b=2", "destination": "https://site.test/posts?a=1&b=2&page=5", "keys": ["page"], "only": true, "why": "a declared key moved"},
+  {"current": "https://site.test/posts", "destination": "https://site.test/other?page=2", "keys": ["page"], "only": false, "why": "another path"},
+  {"current": "https://site.test/posts", "destination": "https://other.test/posts?page=2", "keys": ["page"], "only": false, "why": "another origin"},
+  {"current": "https://site.test/posts", "destination": "https://site.test/posts?page=2", "keys": [], "only": false, "why": "a page without URL state"},
+  {"current": "https://site.test/posts", "destination": "https://site.test/posts?q=a+b&page=2", "keys": ["q", "page"], "only": true, "why": "two declared keys"},
+  {"current": "https://site.test/posts", "destination": "https://site.test/posts?%70age=2", "keys": ["page"], "only": true, "why": "an escaped declared key"},
+  {"current": "https://site.test/posts?page=%ZZ", "destination": "https://site.test/posts", "keys": ["page"], "only": false, "why": "a malformed pair is another pair"},
+  {"current": "https://site.test/posts", "destination": "https://site.test/posts?page=2&&", "keys": ["page"], "only": true, "why": "empty parts are nothing"},
+  {"current": "https://site.test/posts", "destination": "https://site.test/posts?", "keys": ["page"], "only": true, "why": "an empty query: no pair differs, nothing is fetched"}
+ ]
+}

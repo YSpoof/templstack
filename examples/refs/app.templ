@@ -1,0 +1,45 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Refs is the page for /: a field that Edit focuses and selects, and a
+// dialog that a button opens as a modal and another closes. Escape closes
+// the dialog too; on.Close then sets the state, as the dialog's own button
+// does by itself.
+//
+//templstack:page
+templ Refs() {
+	{{ field := Ref(ctx) }}
+	{{ dialog := Ref(ctx) }}
+	{{ name := State(ctx, "Ada") }}
+	{{ open := State(ctx, false) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Element references</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Element references</h1>
+			<p>
+				<input type="text" class="name" { field.Attr()... } { Bind(name)... }/>
+				<button class="edit" { on.Click(func() { field.Focus(); field.Select() })... }>Edit</button>
+			</p>
+			<p>
+				<button class="open" { on.Click(func() { open.Set(true); dialog.ShowModal() })... }>Open the dialog</button>
+				Open: <span class="openState">{ open.Get() }</span>
+			</p>
+			<dialog class="dialog" { dialog.Attr()... } { on.Close(func() { open.Set(false) })... }>
+				<p>Hello, { name.Get() }.</p>
+				<button class="close" { on.Click(func() { dialog.Close(); open.Set(false) })... }>Close</button>
+			</dialog>
+		</body>
+	</html>
+}

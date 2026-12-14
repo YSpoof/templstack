@@ -1,0 +1,525 @@
+package ui
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"reflect"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/yspoof/templstack/ui/internal/link"
+)
+
+// The middleware of route trees. The generated handler registers a chain
+// for each directory at or below one with middleware (gen.Chain) and puts
+// its pages and endpoints behind it (gen.Behind). Procedures and shards are
+// not part of a tree: each is attributed to the packages of the code that
+// created it, read from the stack when it is created, and served behind the
+// chain of one of them: its own or that of the nearest registered package
+// above it (chainFor).
+
+// chainKey is the key of the request context that holds the chain the
+// request ran behind.
+type chainKey struct{}
+
+// targetKey is the key of the request context that holds what a procedure
+// call or shard request serves once its chain handed the request on.
+type targetKey struct{}
+
+// item names a procedure or shard: its kind, as procEndpoint.key or
+// shardEndpoint.key, and its name.
+type item struct{ kind, name string }
+
+// origin is what created a procedure or shard: the packages of the code on
+// the creating stack, and the chain it is served behind, nil for none.
+type origin struct {
+	pkgs  []string
+	chain *link.Middleware
+}
+
+// guards holds the registered chains by package and the origin of every
+// procedure and shard.
+var guards struct {
+	sync.RWMutex
+	byPkg map[string]*link.Middleware
+	items map[item]*origin
+	// composed holds, by chain, what returns the chain's middleware around
+	// the handler that serves a request's target, built once, so a
+	// middleware is constructed once per chain and not per route or
+	// request.
+	composed map[*link.Middleware]func() http.Handler
+}
+
+// conflicted is the chain of a procedure or shard whose creating code
+// belongs to packages of two chains: every request gets 500, as the
+// framework cannot tell which middleware guards it. The program panicked
+// when it was created; this only matters when the panic was recovered.
+var conflicted = &link.Middleware{Package: "two chains", Own: []func(http.Handler) http.Handler{
+	func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			logFailure(r, requestFailure(r, nil), "ui: refused: created by code of packages behind two chains", "path", r.URL.Path)
+			http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+		})
+	},
+}}
+
+// uiPkg is the import path of this package, as the runtime names its
+// functions.
+const uiPkg = "github.com/yspoof/templstack/ui"
+
+func init() {
+	link.Chain = registerChain
+	link.Behind = behind
+	link.RootPackage = rootPackage
+}
+
+// registerChain returns the chain of a directory, parent's middleware then
+// own, and registers it for the directory's package pkg: procedures and
+// shards created by code of pkg are served behind it. A package registered
+// again with other middleware panics.
+func registerChain(parent *link.Middleware, pkg string, own ...func(http.Handler) http.Handler) *link.Middleware {
+	m := &link.Middleware{Parent: parent, Package: pkg, Own: slices.Clone(own)}
+	guards.Lock()
+	defer guards.Unlock()
+	if old := guards.byPkg[pkg]; old != nil {
+		if !sameChain(old, m) {
+			panic(fmt.Sprintf("ui: package %s is registered twice with other middleware: two route trees cannot share a package", pkg))
+		}
+		return old
+	}
+	if conflict := addChain(pkg, m); conflict != "" {
+		panic(conflict)
+	}
+	return m
+}
+
+// addChain registers m for pkg and resolves again the procedures and
+// shards created before, in the initialization of the packages the root
+// imports, by code of pkg or below it. Each one is resolved before a
+// conflict is returned, so none is left without its chain. The caller holds
+// guards.
+func addChain(pkg string, m *link.Middleware) (conflict string) {
+	if guards.byPkg == nil {
+		guards.byPkg = map[string]*link.Middleware{}
+	}
+	guards.byPkg[pkg] = m
+	for it, o := range guards.items {
+		if slices.ContainsFunc(o.pkgs, func(p string) bool { return within(p, pkg) }) {
+			conflict = cmp.Or(conflict, resolve(it, o))
+		}
+	}
+	return conflict
+}
+
+// rootPackage proves that attribution works in this binary, for the root
+// package of a tree, registered as name and found at path: ui's functions
+// carry ui's import path, and the caller's, the root's, carry name or
+// path. A build that rewrites function names fails this and would
+// attribute nothing, serving every guarded procedure, shard and form
+// without middleware: it panics instead. The chain registered as main is
+// registered for path too: a test binary names a package main by its import
+// path, and a package below the root that the generator did not see takes
+// the root's chain through it (chainFor).
+func rootPackage(name, path string) {
+	names := callerPackages()
+	caller := ""
+	if i := slices.IndexFunc(names, func(p string) bool { return p != uiPkg && p != uiPkg+"/gen" }); i >= 0 {
+		caller = names[i]
+	}
+	if !slices.Contains(names, uiPkg) || caller != name && caller != path {
+		panic(fmt.Sprintf("ui: the route handler of %s runs as package %q: this build rewrites function names (an obfuscator?), "+
+			"so the framework cannot tell which middleware guards a procedure, shard or form; build without rewriting names", path, caller))
+	}
+	guards.Lock()
+	defer guards.Unlock()
+	if m := guards.byPkg["main"]; name == "main" && m != nil && guards.byPkg[path] == nil {
+		if conflict := addChain(path, m); conflict != "" {
+			panic(conflict)
+		}
+	}
+}
+
+// attribute records the packages of the code that is creating the
+// procedure or shard it, and finds its chain and its route tree (tree.go).
+// Called from registerProc and registerShard. An item refused for two
+// chains gets no tree either: no handler serves it.
+func attribute(kind, name string) {
+	pkgs, inits := callerOrigin()
+	guardItem(item{kind, name}, pkgs)
+	trees.add(item{kind, name}, pkgs, inits)
+}
+
+// guardItem records pkgs, the packages of the code creating it, and finds
+// its chain.
+func guardItem(it item, pkgs []string) {
+	o := &origin{pkgs: pkgs}
+	guards.Lock()
+	defer guards.Unlock()
+	if guards.items == nil {
+		guards.items = map[item]*origin{}
+	}
+	guards.items[it] = o
+	if conflict := resolve(it, o); conflict != "" {
+		panic(conflict)
+	}
+}
+
+// resolve sets the chain of o: the one chain of its packages, by chainFor,
+// or none. Two different chains refuse the item and return the message to
+// panic with, naming the item and both packages; otherwise it returns "".
+// The caller holds guards.
+func resolve(it item, o *origin) string {
+	var found *link.Middleware
+	for _, p := range o.pkgs {
+		m := chainFor(p)
+		switch {
+		case m == nil:
+		case found == nil:
+			found = m
+		case !sameChain(found, m):
+			o.chain = conflicted
+			return fmt.Sprintf("ui: %s %q is created by code of package %s and of package %s, which are behind other middleware, "+
+				"so it is not served: create it at package level in the package whose middleware should guard it", it.kind, it.name, found.Package, m.Package)
+		}
+	}
+	o.chain = found
+	return ""
+}
+
+// chainFor returns the chain registered for pkg or, without one, that of
+// the nearest registered package above it by path segments: a package
+// below a guarded directory is behind that guard, whether or not the
+// generator saw it (a file for another system or behind a build tag, a
+// directory its walk skips, a nested module). The caller holds guards.
+func chainFor(pkg string) *link.Middleware {
+	for {
+		if m := guards.byPkg[pkg]; m != nil {
+			return m
+		}
+		i := strings.LastIndexByte(pkg, '/')
+		if i < 0 {
+			return nil
+		}
+		pkg = pkg[:i]
+	}
+}
+
+// within reports whether pkg is dir or below it, by path segments.
+func within(pkg, dir string) bool {
+	rest, ok := strings.CutPrefix(pkg, dir)
+	return ok && (rest == "" || rest[0] == '/')
+}
+
+// chainOf returns the chain the procedure or shard is served behind, or
+// nil.
+func chainOf(kind, name string) *link.Middleware {
+	guards.RLock()
+	defer guards.RUnlock()
+	if o := guards.items[item{kind, name}]; o != nil {
+		return o.chain
+	}
+	return nil
+}
+
+// flatten lists the middleware of m, outermost first.
+func flatten(m *link.Middleware) []func(http.Handler) http.Handler {
+	var out []func(http.Handler) http.Handler
+	for ; m != nil; m = m.Parent {
+		out = append(slices.Clone(m.Own), out...)
+	}
+	return out
+}
+
+// sameChain reports whether a and b hold the same middleware in the same
+// order. Middleware compare as functions: the generated handler passes
+// declared functions, never closures.
+func sameChain(a, b *link.Middleware) bool {
+	fa, fb := flatten(a), flatten(b)
+	return len(fa) == len(fb) && startsWith(fa, fb)
+}
+
+// startsWith reports whether the middleware list ran starts with need.
+func startsWith(ran, need []func(http.Handler) http.Handler) bool {
+	if len(need) > len(ran) {
+		return false
+	}
+	for i, f := range need {
+		if reflect.ValueOf(f).Pointer() != reflect.ValueOf(ran[i]).Pointer() {
+			return false
+		}
+	}
+	return true
+}
+
+// guardOf names the package whose middleware is the innermost of m, for
+// messages.
+func guardOf(m *link.Middleware) string {
+	for ; m != nil; m = m.Parent {
+		if len(m.Own) > 0 {
+			return m.Package
+		}
+	}
+	return ""
+}
+
+// checkPlacement refuses to place the shard name in a render whose request
+// did not run every middleware of the shard's chain, as the start of its
+// own chain: the content would show what a request for the shard refuses.
+func checkPlacement(ctx context.Context, name string) error {
+	if err := notServedHere(ctx, shardEndpoint.key, name); err != nil {
+		return err
+	}
+	need := chainOf(shardEndpoint.key, name)
+	if need == nil {
+		return nil
+	}
+	ran, _ := ctx.Value(chainKey{}).(*link.Middleware)
+	if ran != nil && startsWith(flatten(ran), flatten(need)) {
+		return nil
+	}
+	return fmt.Errorf("ui: shard %q is behind the middleware of %s, which did not run for this request: place it on a page behind that middleware", name, guardOf(need))
+}
+
+// callerPackages returns the packages of the functions on the calling
+// goroutine's stack, inlined ones included, each once.
+func callerPackages() []string {
+	pkgs, _ := callerOrigin()
+	return pkgs
+}
+
+// callerOrigin returns callerPackages and, each once, the packages of the
+// package initializers on the stack (P.init, P.init.N): what runs during
+// package initialization has one, and nothing started later does, not even
+// a function literal or goroutine started by one (P.init.func1).
+func callerOrigin() (pkgs, inits []string) {
+	pcs := make([]uintptr, 64)
+	for {
+		n := runtime.Callers(1, pcs)
+		if n < len(pcs) {
+			pcs = pcs[:n]
+			break
+		}
+		pcs = make([]uintptr, 2*len(pcs))
+	}
+	frames := runtime.CallersFrames(pcs)
+	for more := true; more; {
+		var frame runtime.Frame
+		frame, more = frames.Next()
+		p := funcPackage(frame.Function)
+		if p != "" && !slices.Contains(pkgs, p) {
+			pkgs = append(pkgs, p)
+		}
+		if p != "" && isInitializer(frame.Function) && !slices.Contains(inits, p) {
+			inits = append(inits, p)
+		}
+	}
+	return pkgs, inits
+}
+
+// isInitializer reports whether the function named fn, as the runtime
+// names it, is a package initializer: P.init, or P.init.N for the N-th
+// init function of P.
+func isInitializer(fn string) bool {
+	slash := strings.LastIndexByte(fn, '/')
+	dot := strings.IndexByte(fn[slash+1:], '.')
+	if dot < 0 {
+		return false
+	}
+	rest := fn[slash+1+dot+1:]
+	if rest == "init" {
+		return true
+	}
+	n, ok := strings.CutPrefix(rest, "init.")
+	return ok && n != "" && strings.Trim(n, "0123456789") == ""
+}
+
+// funcPackage returns the import path of the package of the function named
+// fn as the runtime names it: up to the first dot after the last slash,
+// before any type arguments, with the escapes of the last element (a dot
+// is %2e) undone. "main.init" is in main; "example.com/a.(*T).M" and
+// "example.com/a.F[...].func1" in example.com/a.
+func funcPackage(fn string) string {
+	if i := strings.IndexByte(fn, '['); i >= 0 {
+		fn = fn[:i]
+	}
+	slash := strings.LastIndexByte(fn, '/')
+	dot := strings.IndexByte(fn[slash+1:], '.')
+	if dot < 0 {
+		return ""
+	}
+	pkg := fn[:slash+1+dot]
+	if p, err := url.PathUnescape(pkg); err == nil {
+		return p
+	}
+	return pkg
+}
+
+// behind returns h behind the middleware of m, outermost first, which
+// generated code calls as gen.Behind for pages and endpoints; nil m returns
+// h. Every route and unknown path behind m shares m's one composition. For
+// a page fetched for navigation in place, and for a form submission of the
+// runtime, a middleware's redirect becomes the redirect answer.
+func behind(m *link.Middleware, h http.Handler) http.Handler {
+	if m == nil {
+		return h
+	}
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		r, report := collectFailures(r)
+		defer report()
+		switch {
+		case (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.Header.Get(navigateHeader) == "1":
+			rw = &redirectWriter{ResponseWriter: rw, r: r, page: true}
+		case r.Method == http.MethodPost && r.Header.Get(requestHeader) == "1": // a form submission of the runtime
+			rw = &redirectWriter{ResponseWriter: rw, r: r}
+		}
+		serveChain(rw, r, m, h.ServeHTTP)
+	})
+}
+
+// compose returns serveTarget inside the middleware of m, the outermost
+// first. The innermost handler records m in the request's context, so the
+// chain counts as run only once every middleware handed the request on: a
+// page that a middleware renders to refuse does not place m's shards. Each
+// middleware runs inside removeParsed.
+func compose(m *link.Middleware) http.Handler {
+	inner := http.Handler(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		serveTarget(rw, r.WithContext(context.WithValue(r.Context(), chainKey{}, m)))
+	}))
+	for _, mw := range slices.Backward(flatten(m)) {
+		inner = removeParsed(mw(inner))
+	}
+	return inner
+}
+
+// serveBehind serves a checked procedure call or shard request through the
+// chain m, then serve with the request the chain handed on; without a
+// chain, serve alone.
+func serveBehind(rw http.ResponseWriter, r *http.Request, m *link.Middleware, serve http.HandlerFunc) {
+	if m == nil {
+		serve(rw, r)
+		return
+	}
+	serveChain(&redirectWriter{ResponseWriter: rw, r: r}, r, m, serve)
+}
+
+// serveChain serves r through m's composition, built on first use and
+// shared by every route, call and shard request behind m, so a middleware
+// is constructed once per chain; the innermost handler serves serve, which
+// the request's context carries.
+func serveChain(rw http.ResponseWriter, r *http.Request, m *link.Middleware, serve http.HandlerFunc) {
+	composed := compositionOf(m)() // outside guards: a constructor may create a procedure, or panic
+	composed.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), targetKey{}, &target{serve: serve})))
+}
+
+// target is what a request behind a chain serves once the chain handed it
+// on; used is set by the first run.
+type target struct {
+	serve http.HandlerFunc
+	used  atomic.Bool
+}
+
+// compositionOf returns the function that composes m's middleware once and
+// returns the composition; a constructor that panicked panics again for
+// every request behind m.
+func compositionOf(m *link.Middleware) func() http.Handler {
+	guards.Lock()
+	defer guards.Unlock()
+	f := guards.composed[m]
+	if f == nil {
+		f = sync.OnceValue(func() http.Handler { return compose(m) })
+		if guards.composed == nil {
+			guards.composed = map[*link.Middleware]func() http.Handler{}
+		}
+		guards.composed[m] = f
+	}
+	return f
+}
+
+// serveTarget serves what serveChain put in the request's context. A
+// middleware that handed on a request whose context does not derive from
+// the one it got lost it, and one that handed it on twice would run it
+// twice, the second time with the body read: 500, logged.
+func serveTarget(rw http.ResponseWriter, r *http.Request) {
+	t, ok := r.Context().Value(targetKey{}).(*target)
+	switch {
+	case !ok:
+		logFailure(r, Failure{Kind: "middleware", Status: http.StatusInternalServerError}, "ui: a middleware handed on a request whose context does not derive from the one it got", "path", r.URL.Path)
+	case t.used.Swap(true):
+		logFailure(r, Failure{Kind: "middleware", Status: http.StatusInternalServerError}, "ui: a middleware handed the request on twice; it runs once", "path", r.URL.Path)
+	default:
+		t.serve(rw, r)
+		return
+	}
+	http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+}
+
+// redirectWriter turns a redirect that a middleware answers to a request
+// of the runtime, a 3xx status with Location, into the redirect answer
+// that the runtime follows: fetch would follow a 3xx blindly or hide it.
+// The destination rule applies; a refused one is a 500, logged. Any other
+// answer passes unchanged. Document loads never get one. The handlers
+// inside never write a 3xx to a request of the runtime, so only a
+// middleware's answer is translated.
+type redirectWriter struct {
+	http.ResponseWriter
+	r *http.Request
+	// page is set for a page fetched for navigation in place, whose answer
+	// carries the page header; unset for a procedure call or a shard
+	// request.
+	page bool
+	// decided is set once the status is written; replaced once the
+	// answer is the translation, whose body the middleware may not add to.
+	decided, replaced bool
+}
+
+func (w *redirectWriter) WriteHeader(status int) {
+	if w.decided {
+		w.ResponseWriter.WriteHeader(status) // superfluous: net/http logs it
+		return
+	}
+	if status >= 100 && status < 200 && status != http.StatusSwitchingProtocols {
+		w.ResponseWriter.WriteHeader(status) // informational, as 103 Early Hints: the answer comes after
+		return
+	}
+	w.decided = true
+	h := w.Header()
+	to := h.Get("Location")
+	if status < 300 || status > 399 || to == "" {
+		w.ResponseWriter.WriteHeader(status)
+		return
+	}
+	w.replaced = true
+	for _, name := range []string{"Location", "Content-Type", "Content-Length"} {
+		h.Del(name)
+	}
+	h.Set("Cache-Control", "no-store")
+	if !redirectAllowed(to) {
+		refuseRedirect(w.ResponseWriter, w.r, to, "status", status)
+		return
+	}
+	build := ""
+	if w.page {
+		h.Add("Vary", navigateHeader)
+		build = currentBuild()
+	}
+	writeRedirectAnswer(w.ResponseWriter, to, build)
+}
+
+func (w *redirectWriter) Write(b []byte) (int, error) {
+	if !w.decided {
+		w.WriteHeader(http.StatusOK)
+	}
+	if w.replaced {
+		return len(b), nil
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+// Unwrap returns the writer underneath, for http.ResponseController.
+func (w *redirectWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }

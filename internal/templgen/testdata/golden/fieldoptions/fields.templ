@@ -1,0 +1,32 @@
+package fieldoptions
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// FieldOptions cannot be captured as a whole: it holds a form and a signal.
+type FieldOptions struct {
+	Form  ui.Form[Signup]
+	Name  string
+	Label string
+	Value Signal[string]
+}
+
+// TextField reads every option through its field path: o.Form, o.Name and
+// o.Value are each captured on their own.
+templ TextField(o FieldOptions) {
+	<label for={ o.Name }>{ o.Label }</label>
+	<input id={ o.Name } name={ o.Name } { Bind(o.Value)... } { Class("input", "input-error", o.Form.Error(o.Name) != "")... } aria-invalid={ If(o.Form.Error(o.Name) != "", "true", "false") } aria-describedby={ o.Name + "-error" }/>
+	<button type="button" { on.Click(func() { o.Value.Set("") })... } disabled?={ o.Value.Get() == "" }>Clear</button>
+	<p id={ o.Name + "-error" } hidden?={ o.Form.Error(o.Name) == "" }>{ o.Form.Error(o.Name) }</p>
+	<p>{ o.Value.Get() }</p>
+}
+
+templ Form() {
+	{{ email := State(ctx, "") }}
+	<form { signup.Attrs()... }>
+		@TextField(FieldOptions{Form: signup, Name: "Email", Label: "Email", Value: email})
+	</form>
+}

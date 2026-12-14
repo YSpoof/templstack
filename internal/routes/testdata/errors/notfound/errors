@@ -1,0 +1,1 @@
+app.go:5:1: //templstack:notfound is replaced by //templstack:error: write //templstack:error above templ Name(status int), which renders for a path that names no page (status 404) and for a page that fails (status 500)

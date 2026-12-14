@@ -1,0 +1,1 @@
+layout.go:6:6: a second layout in this directory, which already has layout Outer at app.go:6: a directory holds at most one layout

@@ -1,0 +1,20 @@
+package loadaddresses
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Addresses() {
+	{{ u := State(ctx, "") }}
+	<script { Attr("src", u.Get())... }></script>
+	<script { Attr("SRC", u.Get())... }></script>
+	<iframe { Attr("src", u.Get())... }></iframe>
+	<embed { Attr("src", u.Get())... }/>
+	<object { Attr("data", u.Get())... }></object>
+	<link { Attrs("rel", "stylesheet", "href", u.Get())... }/>
+	<base { Attr("href", u.Get())... }/>
+	<svg><script { Attr("href", u.Get())... }></script></svg>
+	<svg><script { Attr("xlink:href", u.Get())... }></script></svg>
+	<img { Attr("srcset", u.Get())... }/>
+	<img { Attr("src", u.Get())... }/>
+	<a { Attr("href", u.Get())... }>link</a>
+	<link { Attr("title", u.Get())... }/>
+}

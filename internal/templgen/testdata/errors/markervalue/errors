@@ -1,0 +1,3 @@
+values.templ:8:13: Text of github.com/yspoof/templstack/rx can only be called, with its arguments in the call; it cannot be used as a value
+values.templ:10:10: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>
+values.templ:12:16: Attr of github.com/yspoof/templstack/rx can only be called, with its arguments in the call; it cannot be used as a value

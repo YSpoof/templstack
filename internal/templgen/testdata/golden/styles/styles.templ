@@ -1,0 +1,9 @@
+package styles
+
+import . "github.com/yspoof/templstack/rx"
+
+// Styles has static parts with functions, and properties with digits.
+templ Styles() {
+	{{ on := State(ctx, true) }}
+	<p { Style("color: rgb(1, 2, 3); margin: calc(1px + 2%)", "--accent-2", If(on.Get(), "red", ""), "margin-top", If(on.Get(), "1px", "0"))... }></p>
+}

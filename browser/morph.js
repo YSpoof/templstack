@@ -1,0 +1,216 @@
+// Updating a shard's content in place (design of add-shard-morph): the old
+// nodes are compared with the server's new ones and only what differs
+// changes, so an element the visitor works in survives with its focus,
+// caret, selection, scroll and typed value. Bindings are not this module's
+// business: the runtime releases them before and binds the result after.
+//
+// After morph every node's type, name, attributes, text and comment data
+// equal the new content's, except the live state of form controls (value,
+// checked, selected, the selection are never written: HTML's dirty flags
+// decide whether a changed default shows) and liveAttributes.
+
+import { forgetMark, ownsMark } from "./current.js";
+import { keepElements, keyOf } from "./keep.js";
+import { attributeList, firstChild, get, getAttribute, getAttributeNS, insertBefore, localName, moveBefore, nextSibling, nodeType, removeAttributeNS, removeChild, setAttributeNS } from "./dom.js";
+
+const elementNode = 1;
+const textNode = 3;
+const htmlNamespace = "http://www.w3.org/1999/xhtml";
+
+/**
+ * liveAttributes are, per HTML element name, the attribute the browser
+ * changes on its own: a kept element keeps it as it is.
+ */
+const liveAttributes = new Map([
+  ["details", "open"],
+  ["dialog", "open"],
+]);
+
+const isHtml = (el) => get(el, "namespaceURI") === htmlNamespace;
+
+/**
+ * blank reports whether node is a text node of white space only.
+ */
+const blank = (node) => nodeType(node) === textNode && /^[ \t\n\f\r]*$/.test(node.data);
+
+const inputType = (el) => (getAttribute(el, "type") ?? "text").toLowerCase();
+
+/**
+ * frameAttributes decide what an iframe loads and under which sandbox and
+ * policy. Attributes are written in order and setting src or srcdoc starts
+ * the navigation, so a kept iframe could load the answer's document under
+ * the old, looser sandbox; and a policy changed alone does not apply to the
+ * document already loaded. An iframe is kept only when they are the same.
+ */
+const frameAttributes = ["sandbox", "allow", "allowfullscreen", "referrerpolicy", "credentialless", "src", "srcdoc"];
+
+/**
+ * declaresShadow reports whether el has a template child that declares a
+ * shadow root (shadowrootmode): the page's parser attached it to the old
+ * element, closed perhaps and then invisible to shadowRoot.
+ */
+const declaresShadow = (el) => {
+  for (let child = firstChild(el); child !== null; child = nextSibling(child)) {
+    if (nodeType(child) === elementNode && localName(child) === "template" && isHtml(child) && getAttribute(child, "shadowrootmode") !== null) return true;
+  }
+  return false;
+};
+
+/**
+ * sameKind reports whether old may be kept for next: the same node type,
+ * for an element the same name and namespace, for an input the same type. A
+ * template is never kept: its content is a fragment, replaced whole. A
+ * script (HTML or SVG) is never kept: one the page's parser left unstarted
+ * (another type, no text, no src) would run when it gained a type, a src or
+ * text, and replacement never runs one. An element hosting a shadow root is
+ * never kept: the morph does not reach shadow content, which would stay the
+ * old render's.
+ */
+const sameKind = (old, next) => {
+  const type = nodeType(old);
+  if (type !== nodeType(next)) return false;
+  if (type !== elementNode) return true;
+  if (localName(old) !== localName(next) || get(old, "namespaceURI") !== get(next, "namespaceURI")) return false;
+  const name = localName(old);
+  if (name === "script" || get(old, "shadowRoot") !== null || declaresShadow(next)) return false;
+  if (!isHtml(old)) return true;
+  if (name === "template") return false;
+  if (name === "iframe") return frameAttributes.every((a) => getAttribute(old, a) === getAttribute(next, a));
+  return name !== "input" || inputType(old) === inputType(next);
+};
+
+/**
+ * uniqueKeys reports whether no key repeats among nodes.
+ */
+const uniqueKeys = (nodes) => {
+  const seen = new Set();
+  for (const node of nodes) {
+    const key = keyOf(node);
+    if (key === null) continue;
+    if (seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
+};
+
+/**
+ * pair returns, for each new child, the old child it keeps, or null when
+ * the new one is inserted. With keyed, a new child with a key keeps the old
+ * one with that key, wherever it stands, and old children with a key are
+ * never taken by position. A child without a key takes the next free old
+ * one at the current place when it is of the same kind. When it is not, one
+ * step of look-ahead tells an insertion (the old one fits the next new
+ * child: it waits) from a removal (the next old one fits this child); else
+ * the old one is replaced. The look-ahead steps over text of white space
+ * only on both sides: templ writes " " between inline siblings, so an
+ * inserted or removed element comes with its space.
+ */
+const pair = (olds, news, keyed) => {
+  const used = new Set();
+  const byKey = new Map();
+  if (keyed) for (const old of olds) if (keyOf(old) !== null) byKey.set(keyOf(old), old);
+  const positional = (node) => !keyed || keyOf(node) === null;
+  let at = 0; // the current place among olds
+  const skip = () => {
+    while (at < olds.length && (used.has(olds[at]) || !positional(olds[at]))) at++;
+  };
+  const take = (old) => {
+    used.add(old);
+    return old;
+  };
+  return news.map((node, i) => {
+    if (!positional(node)) {
+      const old = byKey.get(keyOf(node));
+      return old !== undefined && !used.has(old) && sameKind(old, node) ? take(old) : null;
+    }
+    skip();
+    if (at === olds.length) return null;
+    const old = olds[at];
+    if (sameKind(old, node)) return take(old);
+    for (let ahead = i + 1; ahead < news.length; ahead++) {
+      const following = news[ahead];
+      if (positional(following) && sameKind(old, following)) return null;
+      if (!blank(following)) break;
+    }
+    at++;
+    skip();
+    for (let next = at; next < olds.length; next++) {
+      const candidate = olds[next];
+      if (used.has(candidate) || !positional(candidate)) continue;
+      if (sameKind(candidate, node)) {
+        at = next;
+        return take(candidate);
+      }
+      if (!blank(candidate)) break;
+    }
+    return null;
+  });
+};
+
+/**
+ * syncAttributes makes el's attributes next's, except a live attribute. An
+ * attribute is named by its namespace and local name, so a kept SVG element
+ * that gains xlink:href has it in the XLink namespace, as the parser gives it.
+ * The runtime's own marks (current.js: the pending link, aria-current) stay
+ * when the answer lacks them; one the answer writes is the application's.
+ */
+const syncAttributes = (el, next) => {
+  const live = isHtml(el) ? liveAttributes.get(localName(el)) : undefined;
+  const wanted = attributeList(next);
+  const id = (a) => `${a.namespaceURI ?? ""} ${a.localName}`;
+  const ids = new Set(wanted.map(id));
+  for (const a of attributeList(el)) {
+    const mark = a.namespaceURI === null && ownsMark(el, a.name);
+    if (a.name !== live && !mark && !ids.has(id(a))) removeAttributeNS(el, a.namespaceURI, a.localName);
+  }
+  for (const a of wanted) {
+    if (a.namespaceURI === null) forgetMark(el, a.name);
+    if (a.name !== live && getAttributeNS(el, a.namespaceURI, a.localName) !== a.value) setAttributeNS(el, a.namespaceURI, a.name, a.value);
+  }
+};
+
+/**
+ * update makes the kept node old equal to next. Text and comments are
+ * character data, whose data no markup can shadow.
+ */
+const update = (old, next, options) => {
+  if (nodeType(old) !== elementNode) {
+    if (old.data !== next.data) old.data = next.data;
+    return;
+  }
+  syncAttributes(old, next);
+  morph(old, null, null, Array.from(get(next, "childNodes")), options);
+};
+
+/**
+ * morph makes the children of parent between start and end (exclusive; null
+ * for the first and the last child) the new nodes, keeping the old nodes
+ * that match. Old nodes are moved only to reorder, with moveBefore where the
+ * browser has it. options.repeatedKey(parent) is called for a parent whose
+ * old or new children repeat a key: they match by position.
+ * options.keepReport(message) is told what data-templstack-keep does that
+ * the author may not expect (keep.js); options.token is the answer's token,
+ * against which the answer's marks are verified.
+ */
+export const morph = (parent, start, end, nodes, options = {}) => {
+  const first = () => (start === null ? firstChild(parent) : nextSibling(start));
+  const olds = [];
+  for (let node = first(); node !== end; node = nextSibling(node)) olds.push(node);
+  const keyed = uniqueKeys(olds) && uniqueKeys(nodes);
+  if (!keyed) options.repeatedKey?.(parent);
+  const kept = pair(olds, nodes, keyed);
+  const whole = keepElements(olds, nodes, kept, keyed, options); // data-templstack-keep
+  const keeping = new Set(kept);
+  for (const old of olds) if (!keeping.has(old)) removeChild(parent, old);
+  let at = first();
+  nodes.forEach((node, i) => {
+    const old = kept[i];
+    if (old === null) {
+      insertBefore(parent, node, at);
+      return;
+    }
+    if (old === at) at = nextSibling(old);
+    else moveBefore(parent, old, at);
+    if (!whole.has(i)) update(old, node, options);
+  });
+};

@@ -1,0 +1,16 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// NoSuch is a page whose data does not exist. ui.NotFound answers 404 with
+// the HTML of its own component, not the error page's.
+//
+//templstack:page
+templ NoSuch() {
+	@ui.NotFound(noSuch())
+}
+
+templ noSuch() {
+	<h1 class="noSuch">No such thing</h1>
+	<p>This page chose its 404 and its words.</p>
+}

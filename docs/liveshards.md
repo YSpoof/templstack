@@ -1,0 +1,297 @@
+# Live shards
+
+A live shard is rendered again when the server says so, from any goroutine,
+with no request at hand: a job's progress shown in every open window, a
+photo a phone uploaded shown on the desktop page. `docs/shards.md` covers
+shards in general; `examples/live` is a whole tool built this way.
+
+```go
+var cards = ui.NewShard0("tool.cards", Cards, ui.Live())
+
+func run(job *Job) {
+	for job.Step() {
+		ui.Invalidate(cards) // every visible page that shows the cards asks again
+	}
+}
+```
+
+## What it does
+
+[`ui/live.go`, `ui/livehub.go`, `ui/liveserve.go`, `browser/live.js`]
+
+- `ui.Live()` is a shard option, beside `ui.Debounce` and `ui.Every`; given
+  twice it panics when the program starts. It takes `...ui.LiveOption`, of
+  which this version defines none.
+- `ui.Invalidate(s)` tells every open page that shows `s` that it is stale.
+  It is safe from any goroutine, inside a request or not, and never waits for
+  a connection: a client that stopped reading holds neither the call nor the
+  other pages. A procedure of one route tree may invalidate a shard of
+  another: the call is the server's own, and it reaches the pages of every
+  handler.
+- The page then renders each instance of the shard again with an ordinary
+  shard request, with its own arguments, through the shard's middleware, as
+  `Refresh()` and polls do: no busy mark, navigation's prefetched pages kept.
+  A procedure that changed a live shard's data needs `ui.Invalidate` only;
+  `cx.Refresh(s)` as well makes the calling page ask twice.
+- `ui.Invalidate` of a shard registered without `ui.Live` (or never created)
+  is a mistake: it panics in development mode and in a test binary, naming
+  the shard and `ui.Live`; otherwise it does nothing, logs one error per
+  shard and tells the error hook once, with kind `live`, the shard's name,
+  status 0 and a nil request (`docs/server.md`, `ui.OnError`).
+- At most one frame per shard every 100 ms: the first invalidation after a
+  quiet interval goes out at once, later ones in the interval make one more
+  frame at its end, so the last call is always followed by a frame.
+- A live shard can also be polled (`ui.Every`): a request a frame causes
+  restarts the poll timer.
+
+## Visible pages only
+
+A page holds its connection only while it is visible. It closes it when
+`document.visibilityState` turns `hidden` and on `pagehide`, and connects
+again when it is shown (or on `pageshow` while visible). A page opened in a
+background tab connects when first shown; its live shards stay as rendered
+until then. Since a page with an open fetch may be kept out of the
+back-forward cache, the connection is closed before the page is left, and a
+page restored from that cache connects again. A hidden page sends no
+runtime request at all, so a deploy while it is hidden reloads it only when
+it is shown (its connection is answered 412, as any request of an older
+page).
+
+## Generations
+
+Each live shard has a generation, a whole number below 2^53: a random epoch
+per process times 2^32 plus a counter of the frames written for it, which
+starts at a random value per process, so a page of an earlier process holds
+the new generation by chance with a probability of about 2^-53. The shard's start
+comment carries it, `live=GEN`, written before the content renders, so a
+page never holds a generation newer than its content. The page lists each
+live name with the lowest generation of its instances, raised by every frame
+it receives; on connect the server sends a refresh frame for each name whose
+generation moved, and only those. So a page shown again, a reconnection
+after a loss and a planned reconnection all render exactly what changed
+meanwhile, once. A restart changes every epoch: every page renders every
+live shard once (spread as below). Missed frames are not replayed.
+
+## The connection on the wire
+
+`POST /_templstack/live`, with `X-Templstack-Request: 1`, the page's build
+in `X-Templstack-Page`, `Content-Type: application/json` and the body
+`{"shards": {"tool.cards": 4294967300}}`. The checks are those of a shard
+request: 405, 403 (header, cross-site, origin), 412 for a page of another
+build, 415. Then at most 1000 connections in the program (503,
+`Retry-After: 60`, one warning a minute), counted before the body is read
+and before any middleware runs; then the body, read within 10 s: at most 64
+names, each with a generation from 0 to 2^53 - 1, at most 64 KiB; another
+body, or one late, gets 400, a larger one 413.
+
+The answer is 200 `application/x-ndjson`, `Cache-Control: no-cache,
+no-transform`, `X-Accel-Buffering: no`, `X-Content-Type-Options: nosniff`,
+one JSON array per line:
+
+| Frame | When |
+| --- | --- |
+| `["open", ["tool.cards"]]` | first: the names kept |
+| `["refresh", "tool.cards", 4294967301]` | a name and its new generation |
+| `["ping"]` | every 15 s, whatever other frames were written |
+| `["reconnect"]` | at the maximum age, 10 min plus up to a tenth; the server closes |
+| `["shutdown"]` | when `http.Server.Shutdown` starts; the server closes |
+
+Only names and generations travel. The browser renders nothing from a frame:
+an unknown frame, a malformed line, a line over 4 KiB or 45 s without a line
+ends the connection as lost. In development mode the browser reports once
+each listed name that the open frame leaves out; an open frame that keeps no
+name ends the connection as refused.
+
+## Causes and retries
+
+Every end has a cause, shown on the `html` element as
+`data-templstack-live` (`connecting`, `open`, or the cause) and logged by
+the server at debug level:
+
+| Cause | When | Next |
+| --- | --- | --- |
+| `reconnect` | `["reconnect"]` | at once; nothing in the console |
+| `hidden` | the page is hidden or left | when it is shown |
+| `shutdown` | `["shutdown"]` | after a uniform 0 to 5 s, then as `lost` |
+| `lost` | network error, end without one of the two frames above, a bad line, 45 s of silence, another status | 1 s doubling to 30 s, plus up to a tenth; back to 1 s only after a connection stayed open 30 s |
+| `capped` | 429 or 503 | `Retry-After` (1 s to 10 min), else 60 s doubling to 10 min |
+| `refused` | 400, 403, 404, 405, 413, 415, an open frame that keeps nothing; a 412 of a page the visitor kept at a leave guard's question (a reload goes otherwise) | never again from that page, also when shown again, until its live names change |
+
+A full server or a proxy's 503 during a deploy is retried slowly, never
+given up. When the first attempt after a `lost` or `shutdown` end fails,
+each live instance renders once, so its `Failed()` reads `network` and
+`templstack:error` fires: that is how a page learns the server is gone. The
+console gets one warning when that attempt fails, one when capped, one
+message when a connection opens after a warning, and one error per refusal;
+nothing per attempt (the browser itself still logs each failed request).
+
+After a restart every page reconnects and every generation moved: at most 4
+frame-caused shard requests are under way per page, the others wait in
+document order. An instance that applied an answer since the page loaded
+sends its digest, and its answer is unchanged when its content is
+(`docs/shards.md`, "Unchanged answers"); one shown as the page rendered it
+sends none and gets the whole content. A frame for an instance with a request under way sends
+one more after it, never aborting it; one with a request queued, or a lazy
+shard not seen yet, sends nothing.
+
+## Who may listen
+
+At connect, after the checks above, each listed name is kept only when it is
+a live shard that the handler's route tree serves and its own middleware
+chain hands on a request for it: the chain runs once per name on a copy of
+the connection's request with the path `/_templstack/shard/NAME`, what a
+shard's middleware sees for a shard request (`docs/shards.md`, Middleware),
+and an empty body; its answer is discarded. A middleware that needs the
+request's body or a form value refuses here. Unknown names, names of another
+tree, shards that are not live and names the chain refuses are left out of
+the open frame alike, with the same answer: the frame tells nothing the
+shard endpoint does not tell the same visitor. A panic in one name's chain
+is logged and told to the error hook (kind `shard`), that name is left out,
+and the others are served.
+
+Access that ends during a connection (a sign-out, a revoked role) is bounded
+by the maximum age: frames of a name kept at connect may arrive until the
+next planned reconnection, after at most 11 minutes. A frame never carries
+content: the shard request it causes passes the middleware again, which
+refuses a signed-out visitor (`ui/live_test.go`, `TestLiveSignOut`).
+
+Cookies a chain sets during the checks are dropped after each run, but a
+deletion of the session cookie, which the connection's answer carries so a
+sign-out at the checks is never undone; the answer sets no other cookie. A
+store that slides a session's expiry on each request slides it once per
+listed name of its chain at each connect and once per frame-caused shard
+request. A chain cannot skip the checks by path, which is the shard's: it
+tells one by its empty body (`r.ContentLength == 0`). One that replaces the
+session's token on each request must skip them: the new cookie is dropped.
+
+## Frames are global per name
+
+A frame names a shard, not a visitor or an argument: every page that kept
+the name learns when it is invalidated, and each frame costs a render in
+every connected page that shows the shard. A live shard whose content
+depends on the visitor (it reads the session) turns one visitor's change
+into a render for every visitor, and tells each the timing of the others'
+changes. In development mode the first render of a live shard that reads
+the session logs a warning naming it. Use live shards for shared content;
+per-visitor live shards need an audience key, a later step.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| live connections in a program | 1000; one more gets 503 with `Retry-After: 60` |
+| names per connection | 64 (400 beyond; the browser lists the first 64 in sorted order and reports it once) |
+| connection body | 64 KiB (413), read within 10 s (400) |
+| a line, as the browser reads it | 4 KiB |
+| maximum age | 10 min plus up to a tenth |
+| ping | every 15 s; the browser gives up after 45 s without a line |
+| frames per shard | one per 100 ms, with a trailing frame |
+| frame-caused shard requests per page | 4 under way |
+| a frame's write deadline | 10 s |
+
+The limits are constants. Behind a reverse proxy, a per-client limit of the
+proxy (nginx `limit_conn`) is the defense per visitor: the total limit is
+counted before any authentication, so one client can fill it, and a full
+server answers 503, which pages retry slowly. A client that sends the
+headers and stalls the body gives its place back after 10 s, also on a
+server without `ReadTimeout`; one that sends its body holds its place as
+long as it reads frames, as any visitor. The connect checks run each listed
+name's chain, up to 64 runs, bounded only by the request's context: a
+middleware that blocks holds a counted place until the client leaves, so
+bounding its own waits is the application's middleware's duty.
+
+## Servers and proxies
+
+- Each frame is flushed through `http.ResponseController` with its own write
+  deadline of 10 s, cleared again after the flush: on HTTP/2 a deadline
+  left set resets the stream when it passes, though no write is pending.
+  A write that blocks on a full buffer fails after it and ends the
+  connection. The answer's end, which `net/http` writes after the handler
+  returns (HTTP/1.1's last chunk), gets the same deadline. The server's `WriteTimeout` does not apply: the connection
+  clears it before its checks, so checks slower than it (a slow
+  middleware) do not reset an HTTP/2 stream before the first frame, and a
+  held connection outlives it on HTTP/2 and HTTP/1.1
+  (`ui/livedeadline_test.go`).
+- `ReadTimeout`: the body has a read deadline of 10 s, or the server's
+  `ReadTimeout` when that is shorter, and is read to its end; the deadline
+  is cleared then, so a connection outlives the server's `ReadTimeout`
+  (`TestLiveNetReadTimeout`, `ui/livestall_test.go`).
+- A client gone without closing is not noticed by the pings, which never
+  fill a buffer: TCP notices it after minutes, or the server at the maximum
+  age, plus the write deadline at most. It counts toward the total until
+  then.
+- A response writer wrapper must have `Unwrap` for the flushes and the
+  deadlines; without them, and behind a proxy that buffers, frames arrive
+  late and the missing pings make the page reconnect. A wrapper that hides
+  the deadlines leaves the body to the server's `ReadTimeout`: without one,
+  a client that stalls its body holds its place. Proxies must pass the
+  answer through unbuffered (`X-Accel-Buffering: no` does it for nginx) and
+  allow an idle read of at least 15 s.
+- In development mode a page also holds the development event stream: with
+  plain HTTP/1.1 a browser holds at most six connections per host, which
+  several windows of one browser can reach.
+
+## Shutdown and quitting a local tool
+
+Live connections end when `http.Server.Shutdown` starts: each gets
+`["shutdown"]` and closes, so `Shutdown` does not wait for them
+(`TestLiveShutdown`). A connection whose request the server reads only
+after `Shutdown` began registers too late to hear it, as a stream does: it
+lasts until the shutdown's context ends. Streams end at `Shutdown` too
+(`docs/streams.md`); other requests may still hold it, so give `Shutdown` a
+context with a timeout. A local tool that quits on a button follows this
+recipe, built in `examples/live`:
+
+```go
+var (
+	stopping atomic.Bool
+	stopped  = make(chan struct{}) // closed once Shutdown returned
+)
+
+var stop = ui.NewProc0("tool.stop", func(cx *ui.Cx) string {
+	cx.Redirect("/stopped") // this page leaves at once
+	if stopping.Swap(true) {
+		return "" // called again: one quit, stopped is closed once
+	}
+	jobs.AbortAll()
+	ui.Invalidate(cards) // each live shard of the tool's pages
+	ui.Invalidate(log)
+	go func() {
+		time.Sleep(2 * time.Second) // visible pages ask and follow
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		server.Shutdown(ctx) // a timeout: a connection may still hold it
+		close(stopped)
+	}()
+	return ""
+})
+
+func main() {
+	// ...
+	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+	<-stopped // ListenAndServe returns when Shutdown starts, not when it ends
+}
+```
+
+Every live shard renders `@ui.Redirect("/stopped")` while `stopping` is set,
+and the recipe invalidates every live shard, since a page learns only
+through a shard it shows. A page whose live shards were not invalidated
+keeps its content until its connection ends with `shutdown` and its first
+reconnection fails, when its live shards fail with `network`. A page with no
+live shard learns at its next request. A page hidden through the grace
+period learns when it is shown: its connect fails, its live shards fail with
+`network`, and `data-templstack-live` reads `lost`.
+
+The stop procedure is called by anyone who can load the page, as any
+procedure: the tool of the example listens on a loopback address behind
+`ui.Hosts`. A tool reachable from other machines guards it with the
+middleware of its directory (`docs/security.md`, Procedures).
+
+## Later
+
+Not in this version, each possible without changing the API or the wire: a
+connection shared by the tabs of a browser, an audience key for per-visitor
+live shards, configurable limits, an idle pause, sharing the connection with
+the development event stream.

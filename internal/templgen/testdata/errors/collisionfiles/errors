@@ -1,0 +1,2 @@
+a.templ:7:7: Snapshot already declared through dot-import of package rx ("github.com/yspoof/templstack/rx"); rx imported with a dot brings Snapshot into each file that imports it so: rename this declaration, or import rx by its name in each of those files
+a.templ:11:7: Keep already declared through dot-import of package rx ("github.com/yspoof/templstack/rx"); rx imported with a dot brings Keep into each file that imports it so: rename this declaration, or import rx by its name in each of those files

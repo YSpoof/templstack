@@ -1,0 +1,3 @@
+about.go:6:24: layout Children takes a templ.Component, as the signatures before templ did; it must be func(path parameters...) templ.Component, which renders its children
+app.go:10:14: page Home takes a *ui.Cx, as the signatures before templ did; it must be func(path parameters...) templ.Component
+app.go:13:18: layout Layout takes a ui.View, as the signatures before templ did; it must be func(path parameters...) templ.Component, which renders its children

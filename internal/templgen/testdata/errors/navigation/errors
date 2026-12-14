@@ -1,0 +1,2 @@
+navigation.templ:12:23: navigating outside a handler is not supported in a reactive expression
+navigation.templ:13:29: navigating outside a handler is not supported in a reactive expression

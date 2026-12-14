@@ -1,0 +1,15 @@
+package leave
+
+import . "github.com/yspoof/templstack/rx"
+
+// message is the guard's text, computed on the server.
+func message(n int) string { return "Discard " + Format(n) + " changes?" }
+
+templ Edit(changes int) {
+	{{ dirty := State(ctx, false) }}
+	{{ name := State(ctx, "") }}
+	<form { ConfirmLeave(dirty.Get() && name.Get() != "", "Discard your changes?")... }>
+		<input type="text" { Bind(name)... }/>
+	</form>
+	<section { ConfirmLeave(changes > 0, message(changes))... }></section>
+}

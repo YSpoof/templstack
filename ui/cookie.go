@@ -1,0 +1,319 @@
+package ui
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/ui/internal/link"
+)
+
+// Cookies. Every entry of the framework installs the request record
+// (render.Request) in the request's context and wraps the response writer,
+// which adds the cookies set so far as Set-Cookie when the answer's header
+// is written. An answer with a 5xx status carries none of them: a failure
+// sends no half-done change of the visitor's state.
+
+const (
+	// hostPrefix starts the name of every cookie outside development
+	// mode: the browser accepts such a cookie only with Secure, Path=/
+	// and no Domain, from a secure page, so a subdomain or a plain http
+	// page cannot plant or overwrite it.
+	hostPrefix = "__Host-"
+	// maxCookieSize bounds a cookie's name, prefix included, and encoded
+	// value together: a browser drops a cookie of name and value over
+	// 4096 bytes without a word.
+	maxCookieSize = 4000
+)
+
+func init() { link.Install = install }
+
+// install returns rw and r with the request record, creating it when r
+// carries none: a framework entry inside another keeps the outer one's,
+// so a request has one record.
+func install(rw http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http.Request) {
+	if render.RequestFrom(r.Context()) != nil {
+		return rw, r
+	}
+	rec := render.NewRequest(r, wireName(sessionCookie))
+	return &cookieWriter{ResponseWriter: rw, rec: rec}, r.WithContext(render.WithRequest(r.Context(), rec))
+}
+
+// dropCookies, deferred with its result called, drops the cookies set
+// after the call when *err is set in the end: a render that failed sends
+// none of its own.
+func dropCookies(r *http.Request, err *error) func() {
+	rec := render.RequestFrom(r.Context())
+	if rec == nil {
+		return func() {}
+	}
+	saved := rec.Cookies()
+	return func() {
+		if *err != nil {
+			rec.Reset(saved)
+		}
+	}
+}
+
+// sessionCache sets Cache-Control: private, no-store on the header of a
+// page whose request read the session or got a flash (Flashed), whatever
+// was set before: no shared cache may keep a page of a session or of one
+// visitor's flash, and no browser cache or back-forward cache a signed-in
+// page for after a sign-out.
+func sessionCache(h http.Header, r *http.Request) {
+	rec := render.RequestFrom(r.Context())
+	if rec != nil && rec.SessionRead() {
+		h.Set("Cache-Control", "private, no-store")
+	}
+}
+
+// cookieWriter adds the record's cookies to the answer's header when it is
+// written.
+type cookieWriter struct {
+	http.ResponseWriter
+	rec *render.Request
+}
+
+// send adds the cookies to the header written with status, the flash as
+// sendFlash chooses, and, for a request that read the session or a flash,
+// Cache-Control: private, no-store when the answer sets none: an
+// endpoint's or a middleware's answer of a session is no more for a shared
+// cache than a page is (sessionCache). An informational status (1xx) is
+// not the answer and sends none yet.
+func (w *cookieWriter) send(status int) {
+	if status < 200 {
+		return
+	}
+	if h := w.Header(); w.rec.SessionRead() && h.Get("Cache-Control") == "" {
+		h.Set("Cache-Control", "private, no-store")
+	}
+	cookies, flash := w.rec.Write(status < 500)
+	for _, c := range cookies {
+		w.Header().Add("Set-Cookie", c.String())
+	}
+	sendFlash(w.Header(), status, flash)
+}
+
+func (w *cookieWriter) WriteHeader(status int) {
+	w.send(status)
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *cookieWriter) Write(b []byte) (int, error) {
+	w.send(http.StatusOK)
+	return w.ResponseWriter.Write(b)
+}
+
+// FlushError writes the header, with the cookies, when it is not written
+// yet, and flushes the writer underneath; http.ResponseController calls
+// it.
+func (w *cookieWriter) FlushError() error {
+	w.send(http.StatusOK)
+	return http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+// Flush is FlushError for code that asserts http.Flusher.
+func (w *cookieWriter) Flush() { _ = w.FlushError() }
+
+// Hijack hands the connection over, as a WebSocket upgrade asks, through
+// the writer underneath. The answer is then the handler's own: no cookie is
+// sent, and a later SetCookie panics instead of being lost.
+func (w *cookieWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	conn, buf, err := http.NewResponseController(w.ResponseWriter).Hijack()
+	if err == nil {
+		w.rec.Write(false)
+	}
+	return conn, buf, err
+}
+
+// Unwrap returns the writer underneath, for http.ResponseController.
+func (w *cookieWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// record returns the request record in ctx, and panics with a message that
+// names caller when there is none.
+func record(ctx context.Context, caller string) *render.Request {
+	rec := render.RequestFrom(ctx)
+	if rec == nil {
+		panic(caller + ": the context belongs to no request the framework serves; " +
+			"pass the ctx of a component, the *ui.Cx of a procedure or form, or the request context of a handler behind a generated route handler, ui.Page or ui.Assets")
+	}
+	return rec
+}
+
+// wireName returns the name a cookie has in the browser: with the
+// __Host- prefix outside development mode.
+func wireName(name string) string {
+	if render.Dev {
+		return name
+	}
+	return hostPrefix + name
+}
+
+// Cookie returns the value of the request's cookie name, as SetCookie set
+// it, or "" when the request carries none or its value does not decode. A
+// cookie set earlier in the same request is read instead, "" when it was
+// deleted. Outside development mode the cookie read is __Host-name, so a
+// cookie of development mode is never read in production. ctx is the ctx
+// of a component, the *ui.Cx of a procedure or form, or the request
+// context of a handler the framework serves; with another it panics. It
+// panics for the names SetCookie refuses, the session's among them: its
+// token is read only through Session.
+func Cookie(ctx context.Context, name string) string {
+	rec := record(ctx, "ui.Cookie")
+	checkCookieName("ui.Cookie", name)
+	value, _ := readCookie(rec, wireName(name))
+	return value
+}
+
+// readCookie returns the decoded value of the cookie wire set in this
+// request or else carried by it, and whether there is one.
+func readCookie(rec *render.Request, wire string) (string, bool) {
+	if c := rec.Lookup(wire); c != nil {
+		if c.MaxAge < 0 {
+			return "", false
+		}
+		return decodeCookie(c.Value)
+	}
+	raw, ok := rec.Incoming(wire)
+	if !ok {
+		return "", false
+	}
+	return decodeCookie(raw)
+}
+
+// decodeCookie decodes a value encodeCookie wrote. Anything else, a value
+// another encoding gives too or one that is not UTF-8, reads as none.
+func decodeCookie(raw string) (string, bool) {
+	value, err := url.QueryUnescape(raw)
+	if err != nil || !utf8.ValidString(value) || url.QueryEscape(value) != raw {
+		return "", false
+	}
+	return value, true
+}
+
+// SetCookie sets the cookie name to value on the answer of the request ctx
+// belongs to: a page, a redirect, a procedure's result, a shard's content,
+// a form's answer or an endpoint's own. The last value set for a name in a
+// request is sent, once. maxAge 0 makes a cookie that ends with the
+// browser session, a negative maxAge deletes the cookie, a positive one
+// keeps it that long, rounded up to whole seconds, at most 400 days (the
+// browsers' own cap).
+//
+// The flags are not options: Path=/, HttpOnly, SameSite=Lax, no Domain,
+// and outside development mode (TEMPLSTACK_DEV=1) Secure and the name
+// __Host-name, which a browser takes only from a secure page. value is any
+// text; it is percent-encoded. A cookie set during a page render that
+// fails, or on an answer with a 5xx status, is not sent.
+//
+// SetCookie panics, naming the cookie, for a name that is not an HTTP
+// token, that starts with __Host- or __Secure- in any case, or that is
+// reserved (session, flash), for a name (with the prefix of the mode) and
+// encoded value over 4000 bytes together, and when the answer's header is
+// already written. ctx is as for Cookie.
+func SetCookie(ctx context.Context, name, value string, maxAge time.Duration) {
+	rec := record(ctx, "ui.SetCookie")
+	checkCookieName("ui.SetCookie", name)
+	wire, encoded := wireName(name), url.QueryEscape(value)
+	if size := len(wire) + len(encoded); size > maxCookieSize {
+		panic(fmt.Sprintf("ui.SetCookie: cookie %q is %d bytes as written (%s=...), over %d", name, size, wire, maxCookieSize))
+	}
+	setCookie(rec, "ui.SetCookie", wire, encoded, maxAge)
+}
+
+// checkCookieName panics, naming caller, for a name Cookie and SetCookie
+// refuse: not an HTTP token, a prefix the framework adds by mode, the
+// session's, whose token only Session reads, or the flash's, which only
+// Flash and Flashed use.
+func checkCookieName(caller, name string) {
+	if problem := cookieNameProblem(name); problem != "" {
+		panic(caller + ": " + problem)
+	}
+	switch name {
+	case sessionCookie:
+		panic(fmt.Sprintf("%s: the cookie name %q is reserved for the session: use ui.StartSession, ui.Session and ui.EndSession", caller, name))
+	case flashCookie:
+		panic(fmt.Sprintf("%s: the cookie name %q is reserved for flash messages: use ui.Flash and ui.Flashed", caller, name))
+	}
+}
+
+// cookieNameProblem says why name is no cookie name of the application's
+// whatever the mode, "" when it is one: not an HTTP token, or a prefix the
+// framework adds by mode.
+func cookieNameProblem(name string) string {
+	lower := strings.ToLower(name)
+	if strings.HasPrefix(lower, "__host-") || strings.HasPrefix(lower, "__secure-") {
+		return fmt.Sprintf("the cookie name %q starts with a prefix the framework adds by mode", name)
+	}
+	if name == "" || strings.IndexFunc(name, func(c rune) bool { return !isTokenChar(c) }) >= 0 {
+		return fmt.Sprintf("the cookie name %q is not an HTTP token", name)
+	}
+	return ""
+}
+
+// isTokenChar reports whether c may appear in an HTTP token (RFC 9110).
+func isTokenChar(c rune) bool {
+	switch {
+	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		return true
+	}
+	return strings.ContainsRune("!#$%&'*+-.^_`|~", c)
+}
+
+// setCookie records the cookie wire with the framework's flags. caller
+// names the function in the panic of a header already written.
+func setCookie(rec *render.Request, caller, wire, encoded string, maxAge time.Duration) {
+	if !rec.Set(newCookie(wire, encoded, maxAge)) {
+		panic(caller + ": the answer's header is already written, so the cookie " + wire + " cannot be sent")
+	}
+}
+
+// newCookie returns the cookie wire with the framework's flags; a negative
+// maxAge makes its deletion.
+func newCookie(wire, encoded string, maxAge time.Duration) *http.Cookie {
+	c := &http.Cookie{Name: wire, Value: encoded, Path: "/", HttpOnly: true, Secure: !render.Dev, SameSite: http.SameSiteLaxMode}
+	switch {
+	case maxAge < 0:
+		c.Value, c.MaxAge = "", -1
+	case maxAge > 0:
+		c.MaxAge = maxAgeSeconds(maxAge)
+	}
+	return c
+}
+
+// maxCookieAge is the browsers' own cap of a cookie's life, 400 days.
+const maxCookieAge = 400 * 24 * time.Hour
+
+// maxAgeSeconds returns a positive maxAge in whole seconds, rounded up,
+// at most maxCookieAge, without overflow.
+func maxAgeSeconds(maxAge time.Duration) int {
+	if maxAge >= maxCookieAge {
+		return int(maxCookieAge / time.Second)
+	}
+	seconds := maxAge / time.Second
+	if maxAge%time.Second != 0 {
+		seconds++
+	}
+	return int(seconds)
+}
+
+// Cx is a context.Context: that of the request, so ui.Session(cx) and
+// ui.SetCookie(cx, ...) work in a procedure or a form's function.
+
+// Deadline is the request context's.
+func (cx *Cx) Deadline() (time.Time, bool) { return cx.ctx.Deadline() }
+
+// Done is the request context's.
+func (cx *Cx) Done() <-chan struct{} { return cx.ctx.Done() }
+
+// Err is the request context's.
+func (cx *Cx) Err() error { return cx.ctx.Err() }
+
+// Value is the request context's.
+func (cx *Cx) Value(key any) any { return cx.ctx.Value(key) }

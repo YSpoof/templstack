@@ -1,0 +1,220 @@
+# sessions Specification
+
+## Purpose
+
+Cookies and sessions let server code remember a visitor across requests, with
+safe cookie flags and a session token whose data the application stores.
+
+## Requirements
+
+### Requirement: Server code sets cookies
+`ui.SetCookie(ctx, name, value, maxAge)` SHALL set a cookie on the answer of
+the request that `ctx` belongs to, from a page, layout, error page or other
+component (its `ctx`), a shard, a procedure or form handler (`*ui.Cx` is a
+`context.Context`), and an endpoint or middleware of a generated handler.
+`maxAge` 0 SHALL make a cookie without `Max-Age`; a negative `maxAge` SHALL
+delete it; a positive one SHALL be its `Max-Age`, rounded up to whole seconds,
+at most 400 days.
+
+#### Scenario: Cookie from a component
+- **WHEN** a component of a page calls `ui.SetCookie(ctx, "theme", "dark", 365*24*time.Hour)`
+- **THEN** the page's answer carries a `Set-Cookie` for `theme`
+
+#### Scenario: Cookie from a procedure
+- **WHEN** a procedure calls `ui.SetCookie(cx, "theme", "dark", 0)`
+- **THEN** the call's answer carries the cookie without `Max-Age`
+
+#### Scenario: Cookie from middleware
+- **WHEN** a middleware of a generated route handler calls `ui.SetCookie(r.Context(), "next", "/admin", 0)` and redirects
+- **THEN** the redirect, the 303 of a document load and the 204 answer of the runtime alike, carries the cookie
+
+### Requirement: Cookie functions need a request
+`ui.SetCookie`, `ui.Cookie`, `ui.StartSession`, `ui.Session` and
+`ui.EndSession` called with a context of no request the framework serves SHALL
+panic with a message that names the function. `ui.SetCookie` called after the
+answer's header was written SHALL panic.
+
+#### Scenario: Outside a request
+- **WHEN** `ui.SetCookie(context.Background(), "a", "b", 0)` is called
+- **THEN** it panics naming `ui.SetCookie`
+
+#### Scenario: After the header
+- **WHEN** an endpoint writes its header and then calls `ui.SetCookie`
+- **THEN** it panics
+
+### Requirement: Server code reads cookies
+`ui.Cookie(ctx, name)` SHALL return the decoded value of the request's
+cookie of that name under the current mode's naming, or `""` when it is
+missing or does not decode. A cookie set earlier in the same request SHALL be
+returned instead.
+
+#### Scenario: Read back in the same request
+- **WHEN** code of a request sets `theme` to `dark` and later code of the same request reads `ui.Cookie(ctx, "theme")`
+- **THEN** it gets `dark`
+
+### Requirement: Cookies reach the answer
+Cookies set during a request SHALL be sent with its answer, once per name
+with the last value: with a page, a redirect answer, a procedure result, a
+shard response, a form submission's answer, and an endpoint's own answer. A
+flash (`flash-messages`) SHALL be the exception: a new one SHALL be sent as a
+cookie only as `flash-messages` says, with a redirect answer or for the next
+render.
+
+#### Scenario: Cookie with a redirect
+- **WHEN** a page render sets `theme` and renders `ui.Redirect("/")`
+- **THEN** the 303 carries the cookie
+
+#### Scenario: Sign-out by procedure
+- **WHEN** a procedure calls `ui.EndSession(cx)` and `cx.Redirect("/")`
+- **THEN** the 204 answer carries the deletion
+
+#### Scenario: Flash with a procedure result
+- **WHEN** a procedure sets `theme`, calls `ui.Flash(cx, "info", "x")` and returns a result without a redirect
+- **THEN** the 200 carries `theme`, no cookie `flash`, and the flash in `X-Templstack-Flash`
+
+### Requirement: Failed answers carry no cookies
+Cookies set during a page render that failed (an error, a panic, `ui.Fail`, a
+page function that names no page) SHALL NOT be sent; the error page's own and
+those a middleware set before the page SHALL. An answer with a 5xx status
+SHALL carry none of the cookies set through the framework. The deletion of the
+session's cookie by `ui.EndSession` SHALL be sent with any answer.
+
+#### Scenario: Sign-out that fails
+- **WHEN** a procedure sets `theme`, calls `ui.EndSession(cx)` and panics
+- **THEN** the 500 answer carries the session cookie's deletion and nothing else
+
+#### Scenario: Failed render
+- **WHEN** a component sets a cookie and a later component of the page fails
+- **THEN** the 500 answer carries no `Set-Cookie`
+
+#### Scenario: Error page after a refusal
+- **WHEN** a page sets a cookie and fails with `ui.Fail(403)`, and its error page sets another
+- **THEN** the 403 answer carries the error page's cookie only
+
+#### Scenario: Failed procedure
+- **WHEN** a procedure sets a cookie and panics
+- **THEN** the 500 answer carries no `Set-Cookie`
+
+### Requirement: Cookie flags
+Every cookie set by the framework SHALL have `Path=/`, `HttpOnly`,
+`SameSite=Lax` and no `Domain`. Outside development mode it SHALL also have
+`Secure` and its name the prefix `__Host-`. In development mode
+(`TEMPLSTACK_DEV=1`) it SHALL have neither.
+
+#### Scenario: Production
+- **WHEN** a program without `TEMPLSTACK_DEV` sets `theme`
+- **THEN** the header is `__Host-theme=...; Path=/; HttpOnly; Secure; SameSite=Lax`
+
+#### Scenario: Development over plain http
+- **WHEN** a program with `TEMPLSTACK_DEV=1` sets `theme`
+- **THEN** the cookie is named `theme` and has no `Secure`
+
+### Requirement: Cookie names and values
+A value SHALL be percent-encoded when set and decoded when read; a value that
+does not decode, that is not the encoding the framework writes, or that is not
+UTF-8 SHALL read as `""`. A name that is not an HTTP token, a name that starts
+with `__Host-` or `__Secure-` in any case, the reserved names `session` and
+`flash`, or a name (its prefix included) and encoded value over 4000 bytes together SHALL panic with a message that names the
+cookie; `ui.Cookie` SHALL refuse the same names.
+
+#### Scenario: Any text
+- **WHEN** a cookie is set to `a; b=é`
+- **THEN** `ui.Cookie` reads `a; b=é` back
+
+#### Scenario: Malformed value
+- **WHEN** the request's cookie holds `%zz`
+- **THEN** `ui.Cookie` reads `""`
+
+#### Scenario: Reading the session's cookie
+- **WHEN** `ui.Cookie(ctx, "session")` is called
+- **THEN** it panics naming the reserved name
+
+#### Scenario: Reserved name
+- **WHEN** `ui.SetCookie(ctx, "session", "x", 0)` is called
+- **THEN** it panics naming the reserved name
+
+#### Scenario: Flash's cookie
+- **WHEN** `ui.SetCookie(ctx, "flash", "x", 0)` or `ui.Cookie(ctx, "flash")` is called
+- **THEN** it panics naming the reserved name and `ui.Flash`
+
+### Requirement: Starting a session
+`ui.StartSession(ctx, maxAge)` SHALL make a new token of 32 random bytes,
+base64url without padding, set it in the reserved session cookie with the
+cookie flags and `maxAge`, and return the session's id: the lower-case
+hexadecimal SHA-256 of the token. It SHALL never reuse a token the request
+carried.
+
+#### Scenario: Sign-in
+- **WHEN** a form handler calls `ui.StartSession(cx, 30*24*time.Hour)`
+- **THEN** the answer sets the session cookie and the returned id is 64 hexadecimal characters that differ from the token
+
+#### Scenario: Fixation
+- **WHEN** a request carries a session cookie chosen by an attacker and the handler calls `ui.StartSession`
+- **THEN** the new cookie holds a different token
+
+### Requirement: Reading the session
+`ui.Session(ctx)` SHALL return the id of a session started in this request,
+`""` after `ui.EndSession` in this request, else the id of the request's
+session cookie, else `""`. A cookie that is not 43 base64url characters SHALL
+give `""`. Procedures, shards rendered again and form submissions SHALL see
+the id of their own request's cookie.
+
+#### Scenario: Malformed cookie
+- **WHEN** the session cookie holds `abc`
+- **THEN** `ui.Session(ctx)` is `""`
+
+#### Scenario: Same visitor in a procedure
+- **WHEN** a signed-in page calls a procedure that reads `ui.Session(cx)`
+- **THEN** it gets the same id as the page's render
+
+### Requirement: Ending a session
+`ui.EndSession(ctx)` SHALL delete the session cookie on the answer.
+
+#### Scenario: Sign-out
+- **WHEN** a form handler calls `ui.EndSession(cx)` and redirects
+- **THEN** the 303 deletes the session cookie and `ui.Session(cx)` is `""` afterwards in that request
+
+### Requirement: Session-dependent pages are not stored
+A page whose request called `ui.Session`, `ui.StartSession` or `ui.EndSession`,
+in its render or in a middleware before it, SHALL answer `Cache-Control:
+private, no-store`, replacing a `Cache-Control` the application set before.
+Any other answer whose request read the session SHALL carry `Cache-Control:
+private, no-store` when it sets no `Cache-Control` itself.
+
+#### Scenario: Public cache set by a middleware
+- **WHEN** a middleware sets `Cache-Control: public, max-age=600` and the page reads the session
+- **THEN** the answer carries `Cache-Control: private, no-store` only
+
+#### Scenario: Guarded by the session
+- **WHEN** a middleware reads `ui.Session(r.Context())` and hands the request on to a page that does not
+- **THEN** the page's answer carries `Cache-Control: private, no-store`
+
+#### Scenario: Signed-in page
+- **WHEN** a layout reads `ui.Session(ctx)` to show the user's name
+- **THEN** the page's answer carries `Cache-Control: private, no-store`
+
+#### Scenario: Endpoint that reads the session
+- **WHEN** an endpoint calls `ui.Session(r.Context())` and writes JSON without a `Cache-Control`
+- **THEN** the answer carries `Cache-Control: private, no-store`, and one that sets its own keeps it
+
+#### Scenario: Middleware's own answer
+- **WHEN** a middleware reads the session and answers 403 itself
+- **THEN** the answer carries `Cache-Control: private, no-store`
+
+#### Scenario: Page without the session
+- **WHEN** a page never reads the session
+- **THEN** its answer keeps `Cache-Control: private, no-cache`
+
+### Requirement: Cookies follow the host name, not the listener
+A cookie the framework sets SHALL be bound to the host name only, never to a
+port or listener: every listener of one host name, whatever its port, SHALL
+receive and may overwrite it. The documentation SHALL require one host name
+per listener.
+
+#### Scenario: Two ports of localhost
+- **WHEN** in development mode a visitor starts a session through `web.Handler()` on `localhost:8080`, then opens a page of `lan.Handler()` on `localhost:8081`
+- **THEN** `ui.Session` on the second listener reads the session started on the first
+
+#### Scenario: Attributes of a cookie
+- **WHEN** a handler on port 8081 sets `theme` outside development mode
+- **THEN** the `Set-Cookie` header carries no `Domain` and nothing that names the port

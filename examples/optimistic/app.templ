@@ -1,0 +1,51 @@
+package main
+
+import "strconv"
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Todos is the page for /: each item's button shows its new state at once
+// and the server's answer after it.
+//
+//templstack:page
+templ Todos() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Optimistic values</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Optimistic values</h1>
+			<ul>
+				for _, item := range items() {
+					@Item(item)
+				}
+			</ul>
+			@summary.Component()
+			<p class="failed">{ toggle.Failed() }</p>
+		</body>
+	</html>
+}
+
+// Item is one row: the button guesses the new state, then writes the
+// server's answer; after a failure the old state shows again.
+templ Item(item todo) {
+	{{ done := State(ctx, item.Done) }}
+	<li>
+		<button class="toggle" data-id={ strconv.Itoa(item.ID) } aria-pressed={ If(done.Get(), "true", "false") } { on.Click(func() {
+			done.SetOptimistic(!done.Get())
+			done.Set(toggle.Call(item.ID))
+		})... }>{ If(done.Get(), "Done", "To do") }</button>
+		{ item.Title }
+	</li>
+}
+
+// Summary is the shard the toggle refreshes: what the server counts.
+templ Summary() {
+	<p class="summary">{ doneCount() } of { len(items()) } done on the server</p>
+}

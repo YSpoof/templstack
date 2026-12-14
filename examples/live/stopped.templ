@@ -1,0 +1,22 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Stopped is the page every window of the tool ends on.
+//
+//templstack:page
+templ Stopped() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Stopped</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>The tool stopped</h1>
+			<p>You can close this window.</p>
+		</body>
+	</html>
+}

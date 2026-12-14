@@ -1,0 +1,37 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/rx/debug"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Signals is the page for /: two signals, a value derived from them and
+// the development list of all of them, which only development mode writes.
+//
+//templstack:page
+templ Signals() {
+	{{ count := State(ctx, 2) }}
+	{{ name := State(ctx, "Ada") }}
+	{{ double := Derived(ctx, count.Get()*2) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Development signals</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Development signals</h1>
+			<p>
+				<button class="plus" { on.Click(func() { count.Set(count.Get() + 1) })... }>+ 1</button>
+				<input type="text" class="name" { Bind(name)... }/>
+			</p>
+			<p>Hello, { name.Get() }: { count.Get() } and { double.Get() }.</p>
+			@debug.Signals()
+		</body>
+	</html>
+}

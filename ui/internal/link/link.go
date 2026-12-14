@@ -1,0 +1,149 @@
+// Package link connects package ui with its two users inside the module:
+// ui/gen, which holds what generated code calls, and ui/uitest, the test
+// helpers. Both import ui for its types; what they need of ui's unexported
+// parts, so that there is one registry of expressions, one page renderer
+// and one implementation of the wire format, ui gives through these
+// functions, which it sets when it is initialized. Nothing else may use
+// them.
+package link
+
+import (
+	"net/http"
+	"reflect"
+
+	"github.com/a-h/templ"
+)
+
+// Middleware is the middleware chain of a directory of a route tree: the
+// chain of the directory above it, Parent, then the directory's own
+// middleware, Own, outermost first. Package is the import path of the
+// directory's package, or main for a root package named main.
+type Middleware struct {
+	Parent  *Middleware
+	Package string
+	Own     []func(http.Handler) http.Handler
+}
+
+// TreeSpec describes a route tree as its generated handler registers it:
+// Name is the root package as its functions are named at run time (main
+// for a package main, else Path), Path its import path, Package its
+// package name, Pages its page list (pages.js) and Imports the packages
+// outside the tree that register expression tables and that the root
+// package imports, directly or not, in any module.
+type TreeSpec struct {
+	Name, Path, Package string
+	Pages, Imports      []string
+}
+
+// Tree is a registered route tree. Its identity is its pointer.
+type Tree struct{ Spec TreeSpec }
+
+// ErrorPages lists the error pages of a route for a status, nearest first.
+type ErrorPages = func(r *http.Request, status int) []func() templ.Component
+
+var (
+	// RegisterScript adds the expression table of a generated file.
+	RegisterScript func(key, source string)
+	// RegisterStyles sets the program's stylesheet.
+	RegisterStyles func(css string)
+	// Route serves a page of a route tree, with its error pages.
+	Route func(page func(r *http.Request) templ.Component, errorPages ErrorPages) http.Handler
+	// RouteNotFound serves a path that names no page.
+	RouteNotFound func(errorPages ErrorPages) http.Handler
+	// NoPage is the component a page function returns for a path that
+	// names no page.
+	NoPage templ.Component
+	// Protect puts a handler behind the cross-origin protection.
+	Protect func(h http.Handler) http.Handler
+	// Chain builds and registers the middleware chain of a directory.
+	Chain func(parent *Middleware, pkg string, own ...func(http.Handler) http.Handler) *Middleware
+	// RootPackage proves at start that attribution works, for the root
+	// package of a tree with middleware.
+	RootPackage func(name, path string)
+	// Behind puts a handler behind a chain.
+	Behind func(m *Middleware, h http.Handler) http.Handler
+	// FormPost puts a page's handler behind the checks of a form
+	// submission.
+	FormPost func(h http.Handler) http.Handler
+	// RefuseDevHost answers 403 to a request for a name development mode
+	// does not serve, and reports whether it did.
+	RefuseDevHost func(w http.ResponseWriter, r *http.Request) bool
+	// Install puts the request record in a request, once.
+	Install func(w http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http.Request)
+	// RegisterTree proves attribution from the root package and registers
+	// a route tree.
+	RegisterTree func(spec TreeSpec) *Tree
+	// InTree marks a request as served by the handler of t.
+	InTree func(r *http.Request, t *Tree) *http.Request
+	// Attach puts pkg and the packages below it in t, behind chain.
+	Attach func(t *Tree, chain *Middleware, pkg string)
+	// TreeWorker is the service worker wrapper of t.
+	TreeWorker func(t *Tree, next http.Handler, publicFiles []string, source string) http.Handler
+)
+
+// RequestKind is a kind of request the test helpers send, for
+// RequestHeaders.
+type RequestKind int
+
+// The kinds of requests of RequestHeaders.
+const (
+	DocumentLoad      RequestKind = iota // a page loaded as a document
+	Navigation                           // a page fetched by the runtime's navigation
+	CallRequest                          // a procedure call
+	ShardRequest                         // a shard rendered again
+	StreamRequest                        // a stream
+	Submission                           // a form submitted without JavaScript
+	SubmissionInPlace                    // a form submitted by the runtime
+)
+
+// What ui/uitest calls: the encoders of requests (ui/testwire.go) and the
+// readers of answers (ui/testread.go).
+var (
+	// EncodeCall returns the path and the body of a call of the declared
+	// procedure proc with args, checked against its parameters, and the
+	// type of its result.
+	EncodeCall func(proc any, args []any) (path string, body []byte, result reflect.Type, err error)
+	// EncodeStream is EncodeCall for a declared stream; the type is the one
+	// of its values.
+	EncodeStream func(stream any, args []any) (path string, body []byte, value reflect.Type, err error)
+	// EncodeShard returns the path and the body of a request of the shard
+	// name for its instance, from the placed arguments or args.
+	EncodeShard func(name, instance, placed string, args []any) (path string, body []byte, err error)
+	// FormTarget returns the URL the declared form posts to from page, and
+	// the form's name.
+	FormTarget func(page string, form any) (target, name string, err error)
+	// FormFiles returns the file fields of the form name.
+	FormFiles func(name string) []string
+	// RequestHeaders returns the headers of a request of kind from a page
+	// of origin.
+	RequestHeaders func(kind RequestKind, origin string) http.Header
+	// ReadToken returns the token of an answer's markers.
+	ReadToken func(h http.Header, body string) string
+	// ReadRedirect returns an answer's redirect destination, or "".
+	ReadRedirect func(status int, h http.Header) string
+	// ReadRefresh returns the shards an answer refreshes.
+	ReadRefresh func(h http.Header) []string
+	// ReadEmits returns an answer's events as [name, detail] pairs.
+	ReadEmits func(h http.Header) ([][2]string, error)
+	// ReadStay reports whether an answer stays, and keeps the values.
+	ReadStay func(status int, h http.Header) (stayed, keep bool)
+	// ReadFlash returns the flash an answer delivers.
+	ReadFlash func(status int, h http.Header) (kind, text string)
+	// ReadFormErrors returns the field errors of a submission's answer.
+	ReadFormErrors func(status int, h http.Header, body []byte) (map[string]string, error)
+	// ReadResult returns a call's result as a value of type t.
+	ReadResult func(status int, h http.Header, body []byte, t reflect.Type) (reflect.Value, error)
+	// ReadFrames returns a stream's values of type t and whether it failed
+	// (["fail"], or ["shutdown"]); cut allows a body without its last
+	// frame, read up to a value. IsValueFrame reports whether a line is
+	// a value frame.
+	ReadFrames   func(status int, h http.Header, body []byte, t reflect.Type, cut bool) (values []reflect.Value, failed bool, err error)
+	IsValueFrame func(line []byte) bool
+	// CookieName returns a cookie's name in the browser in this mode.
+	CookieName func(name string) (string, error)
+	// DecodeCookie decodes a cookie's value as ui.Cookie does.
+	DecodeCookie func(raw string) (string, bool)
+	// TestCookie returns the cookie name with value as ui.SetCookie writes
+	// it.
+	TestCookie func(name, value string) (*http.Cookie, error)
+)

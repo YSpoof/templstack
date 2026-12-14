@@ -1,0 +1,5 @@
+names.templ:13:13: the attribute name has to be a constant of type string, such as "title"
+names.templ:14:13: the attribute name has to be a constant of type string, such as "title"
+names.templ:15:13: the attribute name has to be a constant of type string, such as "title"
+names.templ:16:16: the event name has to be a constant of type string, such as "my-event"
+names.templ:26:54: this marker needs the template's ctx, of type context.Context, where it is called; call it inside a templ component

@@ -1,0 +1,11 @@
+package ondot
+
+import (
+	. "github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/rx"
+)
+
+templ Dot() {
+	{{ n := rx.State(ctx, 1) }}
+	<button { Click(func() { n.Set(2) })... }>dot</button>
+}

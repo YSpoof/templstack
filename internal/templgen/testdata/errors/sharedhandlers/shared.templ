@@ -1,0 +1,39 @@
+package sharedhandlers
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page(fn func(), rows []string) {
+	{{ typed := State(ctx, "") }}
+	{{ chosen := State(ctx, "") }}
+	<button { on.Click(fn)... }>param</button>
+	{{ again := func() { chosen.Set("a") } }}
+	{{ again = func() { chosen.Set("b") } }}
+	<button { on.Click(again)... }>again</button>
+	{{ twice := func() { chosen.Set("a") } }}
+	{{ twice, n := func() {}, 1 }}
+	{{ _ = n }}
+	<button { on.Click(func() { twice() })... }>twice</button>
+	{{ label := func() string { return typed.Get() } }}
+	<p>@Text(label())</p>
+	{{ d := Derived(ctx, label) }}
+	{{ _ = d }}
+	{{ shadow := func() { chosen.Set("x") } }}
+	if len(rows) > 0 {
+		{{ chosen := 1 }}
+		<button { on.Click(shadow)... }>{ Format(chosen) }</button>
+	}
+	{{ upper := func() { chosen.Set(strings.ToUpper(typed.Get())) } }}
+	<button { on.Click(upper)... }>upper</button>
+	<button { on.Click(func() { upper() })... }>upper</button>
+	{{ clearUp := func() { typed.Set(strings.ToUpper("x")) } }}
+	{{ chooseUp := func() { chosen.Set(typed.Get()); clearUp() } }}
+	<button { on.Click(func() { chooseUp() })... }>chain</button>
+	{{ submit := func(e Event) { chosen.Set(e.Value()) } }}
+	<p { on.Window(on.KeyDown(submit))... }></p>
+}

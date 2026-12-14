@@ -1,0 +1,27 @@
+package staff
+
+import (
+	"github.com/yspoof/templstack/internal/integration/links"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Oops is the error page of staff. Its status is 404 for a path that names
+// no page, 500 for a page that failed, or the status a page or layout chose
+// with ui.Fail, as the guard of /staff/admin does.
+//
+//templstack:error
+templ Oops(status int) {
+	switch status {
+		case 401:
+			<h2 class="refused">Sign in first</h2>
+			<p>The staff room is for the staff. <a href="/signin?next=/staff/admin">Sign in</a></p>
+		case 403:
+			<h2 class="refused">Staff only</h2>
+			<p>Only the lead of the team may enter <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+		case 404:
+			<h2 class="not-found">No such staff page</h2>
+		default:
+			<h2 class="failed">The staff pages could not be shown</h2>
+	}
+	<a class="team" href={ links.StaffIndex() }>The team</a>
+}

@@ -1,0 +1,12 @@
+// Package help is the directory /posts/help of the route tree.
+package help
+
+// Layout wraps the pages of /posts/help. Marked root, it skips the layouts
+// between itself and the root layout: the posts layout is left out.
+//
+//templstack:layout root
+templ Layout() {
+	<section class="help">
+		{ children... }
+	</section>
+}

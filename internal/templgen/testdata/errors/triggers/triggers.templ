@@ -1,0 +1,24 @@
+package triggers
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page(wait time.Duration) {
+	{{ n := State(ctx, 0) }}
+	<p { on.Window(on.Visible(func() { n.Set(1) }))... }></p>
+	<p { on.Visible(func() { n.Set(2) }, on.Prevent)... }></p>
+	<p { on.SizeChange(func(w, h int) { n.Set(w) }, on.Once)... }></p>
+	<p { on.SizeChange(func(w, h int) { n.Set(h) }, on.Debounce(time.Second), on.Throttle(time.Second))... }></p>
+	<p { on.Visible(func() { n.Set(3) }, on.Once, on.Once)... }></p>
+	<p { on.Interval(10*time.Millisecond, func() { n.Set(4) })... }></p>
+	<p { on.Interval(2*time.Hour, func() { n.Set(5) })... }></p>
+	<p { on.Interval(wait, func() { n.Set(6) })... }></p>
+	{{ v := on.Visible(func() { n.Set(7) }) }}
+	<p { v... }></p>
+	@Text(n.Get())
+}

@@ -1,0 +1,28 @@
+package p
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+import "github.com/yspoof/templstack/examples/listeners/features/share"
+
+// Page is the one page of the LAN listener.
+//
+//templstack:page
+templ Page(token string) {
+	{{ answer := State(ctx, "") }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>LAN</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Shared { token }</h1>
+			<button class="open" { on.Click(func() { answer.Set(share.Open.Call(token)) })... }>Open</button>
+			<p class="answer">{ answer.Get() }</p>
+			<p class="session">{ sessionState(ctx) }</p>
+		</body>
+	</html>
+}

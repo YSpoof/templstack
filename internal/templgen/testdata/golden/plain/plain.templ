@@ -1,0 +1,10 @@
+package plain
+
+// Greeting has no reactive content, so its generated file is what templ
+// generates.
+templ Greeting(name string, n int) {
+	<p class="greeting">Hello, { name }! You have { n } messages.</p>
+	if n > 9 {
+		<p>That is a lot.</p>
+	}
+}

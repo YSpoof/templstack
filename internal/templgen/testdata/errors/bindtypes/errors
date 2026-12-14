@@ -1,0 +1,4 @@
+bind.templ:10:11: []string does not satisfy ~string | ~bool | ~int | ~float64 ([]string missing in ~string | ~bool | ~int | ~float64)
+	Bind binds a form field, which holds a string, bool, int or float64: pass a signal of one of those types
+bind.templ:11:11: point does not satisfy ~string | ~bool | ~int | ~float64 (point missing in ~string | ~bool | ~int | ~float64)
+	Bind binds a form field, which holds a string, bool, int or float64: pass a signal of one of those types

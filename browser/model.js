@@ -1,0 +1,333 @@
+// Two-way bindings: data-ts-model="[SIGNAL]" or, on a radio button,
+// data-ts-model="[SIGNAL, VALUE]", or for the field of a row,
+// data-ts-model="[SIGNAL, KEY, FIELD]" (keyedModel.js). The signal follows the
+// field's live state and the field follows the signal, from the first run on.
+
+import { text } from "./expr.js";
+import { get, getAttribute, has, hasAttribute, localName, ownerDocument } from "./dom.js";
+import { check, decodeSignal, isScalarType, own, signalInfo } from "./wire.js";
+import { reportSkipped } from "./signalTable.js";
+import { clearLayers, hasLayers, untracked } from "./reactive.js";
+import { listenOwned, pendingWrites } from "./handlers.js";
+import { keyedTarget } from "./keyedModel.js";
+import { parseModelOptions } from "./options.js";
+
+const htmlNamespace = "http://www.w3.org/1999/xhtml";
+export const isHtml = (el) => (get(el, "namespaceURI") ?? htmlNamespace) === htmlNamespace;
+
+const textTypes = new Set(["text", "search", "email", "url", "tel", "password", "date", "time", "datetime-local", "month", "week", "color"]);
+
+const parseInt64 = (s) => {
+  if (!/^-?[0-9]+$/.test(s)) return undefined;
+  const n = BigInt(s);
+  return BigInt.asIntN(64, n) === n ? n : undefined;
+};
+
+const parseFloat64 = (s) => {
+  const n = s.trim() === "" ? NaN : Number(s);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/** The signal that holds the optimistic layers of s: the slice a keyed binding's view writes into. */
+const layered = (s) => s.slice ?? s;
+
+/**
+ * input writes what the visitor typed or chose into s, which ends its
+ * optimistic layers (add-optimistic): the field must not show a guess while
+ * the visitor types.
+ */
+const input = (s, value) => {
+  s.set(value);
+  clearLayers(layered(s));
+};
+
+/**
+ * setValue writes value into s and leaves its layers: a click that may still
+ * be cancelled.
+ */
+const setValue = (s, value) => s.set(value);
+
+/**
+ * clicking counts, per signal, the clicks on its checkboxes and radios whose
+ * outcome is not known yet (see afterClick); followers holds, per signal, the
+ * functions that write it into its fields.
+ */
+const clicking = new WeakMap();
+const followers = new WeakMap();
+
+/**
+ * waiting holds the fields with a waiting write (Lazy, Debounce): they show
+ * what is typed, whatever the signal shows meanwhile (a layer that ends).
+ */
+const waiting = new WeakSet();
+
+/**
+ * follow makes the field's property name show show(value) whenever the
+ * signal changes, written only when it differs. While a click on a field of
+ * the signal is under way the fields are left alone: the browser may still
+ * put the click back. With corrects the control may change what it is given
+ * (a range input moves a value into min and max, and the empty text becomes
+ * its default): the signal follows what the control shows, unless it shows a
+ * guess (add-optimistic); the run this causes finds the text equal.
+ */
+const follow = (el, name, s, ctx, show, corrects = false) => {
+  const write = () => {
+    if (waiting.has(el)) return;
+    const next = show(untracked(() => s.get()));
+    if (el[name] === next) return;
+    el[name] = next;
+    if (corrects && el[name] !== next && !hasLayers(layered(s))) s.set(el[name]);
+  };
+  if (!followers.has(s)) followers.set(s, new Set());
+  followers.get(s).add(write);
+  ctx.owner.onDispose(() => followers.get(s).delete(write));
+  own(ctx, () => {
+    s.get();
+    if (!clicking.get(s)) write();
+  }, "data-ts-model");
+};
+
+/**
+ * listenWrites runs write, which sets the signal from the field, on events.
+ * With options the write on input waits: lazy until change, debounce until
+ * the delay after the last input. A waiting write is made at once by
+ * change, before a handler of el runs (pendingWrites) and in the capture phase of the submit of the
+ * field's form, before any submit handler. When the field's owner is
+ * disposed it is made while the field is in the page, and dropped
+ * otherwise. The field shows what is typed meanwhile.
+ */
+const listenWrites = (el, ctx, write, events, options) => {
+  if (options === null) {
+    listenOwned(el, events, write, ctx.owner);
+    return;
+  }
+  let pending = false;
+  let timer;
+  const flush = () => {
+    clearTimeout(timer);
+    if (!pending) return;
+    pending = false;
+    waiting.delete(el);
+    write();
+  };
+  pendingWrites.set(el, flush);
+  ctx.owner.onDispose(() => {
+    // A shard rendered again disposes its content before the morph keeps
+    // the field: what was typed goes to the signal, which the new binding
+    // then shows. A field already gone takes its waiting write with it.
+    if (get(el, "isConnected") === true) flush();
+    clearTimeout(timer);
+    pending = false;
+    waiting.delete(el);
+    if (pendingWrites.get(el) === flush) pendingWrites.delete(el);
+  });
+  listenOwned(el, ["input"], () => {
+    pending = true;
+    waiting.add(el);
+    if (options.debounce) {
+      clearTimeout(timer);
+      timer = setTimeout(flush, options.debounce);
+    }
+  }, ctx.owner);
+  listenOwned(el, ["change"], () => {
+    pending = true;
+    flush();
+  }, ctx.owner);
+  const form = has(el, "form") ? get(el, "form") : null;
+  if (form) listenOwned(form, ["submit"], flush, ctx.owner, { capture: true });
+};
+
+/**
+ * Each model returns read, which writes the field's state into the signal
+ * (followReset).
+ */
+const textModel = (el, s, ctx, options) => {
+  // A number or range input corrects what is written to it.
+  const type = getAttribute(el, "type")?.toLowerCase();
+  follow(el, "value", s, ctx, (v) => v, type === "number" || type === "range");
+  const read = () => input(s, el.value);
+  listenWrites(el, ctx, read, ["input", "change"], options);
+  return read;
+};
+
+/**
+ * Checkboxes and radios update on click too: the element's state is new
+ * when click handlers run, before change fires, so a handler for click on
+ * the same element sees the signal updated. The change that follows writes
+ * the same value, which notifies nobody. A click whose default is prevented
+ * (by any listener, also one that runs later) has its state put back by the
+ * browser when the dispatch ends. So until a task after the click the fields
+ * are left alone; then a prevented click gives the signal the state put
+ * back, and any other leaves the fields showing the signal (a handler may
+ * have set it). Signal and box agree in the end; readers run once more only
+ * for a prevented click.
+ *
+ * A handler that reads the signal during a click that is then cancelled
+ * sees the clicked value, which is about to be put back.
+ *
+ * When the field's owner is disposed before that task, the click ends at
+ * once and writes nothing into the signal: its part of the page is gone.
+ *
+ * A click ends the signal's optimistic layers only once it sticks: until
+ * then it writes the value and the guess still shows (a click handler reads
+ * the guess). A cancelled click over a guess gives the value back and
+ * leaves the box as the browser put it back, showing the guess.
+ * update(put) writes the field's state with put(s, value).
+ */
+const afterClick = (s, update, owner) => (event) => {
+  /**
+   * The value before the click: a cancelled click on a radio of a group
+   * where none was checked leaves no radio to say so.
+   */
+  const before = untracked(() => s.value());
+  if (event.type !== "click") {
+    update(input);
+    return;
+  }
+  const guessed = hasLayers(layered(s));
+  update(setValue);
+  clicking.set(s, (clicking.get(s) ?? 0) + 1);
+  const timer = setTimeout(() => {
+    stop();
+    clicking.set(s, clicking.get(s) - 1);
+    if (event.defaultPrevented) {
+      s.set(before);
+      if (!guessed) update(setValue);
+    } else clearLayers(layered(s));
+    for (const write of followers.get(s) ?? []) write();
+  }, 0);
+  const stop = owner.onDispose(() => {
+    clearTimeout(timer);
+    clicking.set(s, clicking.get(s) - 1);
+    for (const write of followers.get(s) ?? []) write();
+  });
+};
+
+const checkboxModel = (el, s, ctx) => {
+  follow(el, "checked", s, ctx, (v) => v);
+  const update = (put) => put(s, el.checked === true);
+  listenOwned(el, ["click", "change"], afterClick(s, update, ctx.owner), ctx.owner);
+  return () => update(input);
+};
+
+/**
+ * radioGroups holds, per signal, its radio buttons and their values.
+ */
+const radioGroups = new WeakMap();
+
+const radioModel = (value) => (el, s, ctx) => {
+  follow(el, "checked", s, ctx, (v) => v === value);
+  if (!radioGroups.has(s)) radioGroups.set(s, new Map());
+  const group = radioGroups.get(s);
+  group.set(el, value);
+  ctx.owner.onDispose(() => group.delete(el));
+  // A click put back re-checks the radio that was checked before, without
+  // an event: the group's checked radio gives the value.
+  const update = (put) => {
+    for (const [radio, v] of group) if (radio.checked) put(s, v);
+  };
+  listenOwned(el, ["click", "change"], afterClick(s, update, ctx.owner), ctx.owner);
+  return () => update(input);
+};
+
+/**
+ * A number field shows the signal's text form, except while the visitor is
+ * typing in it and the text already means the signal's value: "1.50" stays
+ * as typed. Text that is empty or not a number leaves the signal alone.
+ */
+const numberModel = (code) => (el, s, ctx, options) => {
+  const parse = code === "i" ? parseInt64 : parseFloat64;
+  own(ctx, () => {
+    const value = s.get();
+    const doc = ownerDocument(el);
+    const typing = doc !== null && get(doc, "activeElement") === el && Object.is(parse(el.value), value);
+    if (typing || waiting.has(el) || el.value === text(value)) return;
+    el.value = text(value);
+    // The control may correct what it was given, to fit its step, min or
+    // max. The signal follows what the control shows; the run this causes
+    // finds the text equal and writes nothing. A guess shown is not
+    // corrected into the value (add-optimistic).
+    const shown = parse(el.value);
+    if (shown !== undefined && !Object.is(shown, value) && !hasLayers(layered(s))) s.set(shown);
+  }, "data-ts-model");
+  const write = () => {
+    const value = parse(el.value);
+    if (value !== undefined) input(s, value);
+  };
+  listenWrites(el, ctx, write, ["input"], options);
+  return write;
+};
+
+/**
+ * followReset makes the signal follow a reset of the field's form (the
+ * runtime's after a stay, a reset button, a script's form.reset()): the
+ * browser resets the fields without an input event, after the reset
+ * event's listeners ran, and a microtask may run between them, so the
+ * field is read a task later.
+ */
+const followReset = (el, read, ctx) => {
+  const form = has(el, "form") ? get(el, "form") : null;
+  if (form === null) return;
+  listenOwned(form, ["reset"], () => setTimeout(() => {
+    if (!ctx.owner.disposed) read();
+  }, 0), ctx.owner);
+};
+
+/**
+ * modelFor returns the setup for el and a signal of code, or null when the
+ * combination has no two-way binding.
+ */
+const modelFor = (el, code, radioValue) => {
+  const tag = isHtml(el) ? localName(el) : "";
+  const type = tag === "input" ? (getAttribute(el, "type") ?? "text").toLowerCase() : "";
+  if (radioValue !== undefined) return type === "radio" && code === "t" ? radioModel(radioValue) : null;
+  // A multiple select has a list of values, not one string.
+  if (tag === "select" && hasAttribute(el, "multiple")) return null;
+  // A string also takes a number or range input: the text the browser reports.
+  if (code === "t" && (tag === "textarea" || tag === "select" || textTypes.has(type) || type === "number" || type === "range")) return textModel;
+  if (code === "b" && type === "checkbox") return checkboxModel;
+  if ((code === "i" || code === "f") && (type === "number" || type === "range")) return numberModel(code);
+  return null;
+};
+
+/**
+ * waits reports whether the field el writes its signal while the visitor
+ * types, the fields where Lazy and Debounce apply: a text or number input,
+ * a textarea. A checkbox, a radio button or a select writes on one act.
+ */
+const waits = (el) => {
+  const tag = localName(el);
+  const type = (getAttribute(el, "type") ?? "text").toLowerCase();
+  return tag === "textarea" || (tag === "input" && type !== "checkbox" && type !== "radio");
+};
+
+/** plainTarget decodes the payload [SIGNAL] or [SIGNAL, VALUE]: the signal, its type code when a field can show it, and the radio button's value. */
+const plainTarget = ([entry, radioValue], ctx) => {
+  check(radioValue === undefined || typeof radioValue === "string", "a radio button's value must be a string");
+  const s = decodeSignal(entry, ctx);
+  const { type, typeText } = signalInfo.get(s);
+  // Two-way bindings hold scalars only; a struct or slice has no field to
+  // show it.
+  return { s, kind: isScalarType(type) ? type.kind : null, what: `${typeText} signal`, radioValue };
+};
+
+/**
+ * bindModel binds data-ts-model's value: PAYLOAD, or PAYLOAD OPTIONS. The
+ * payload is JSON and ends with ], which no option holds.
+ */
+export const bindModel = (el, value, ctx) => {
+  try {
+    const space = value.endsWith("]") ? -1 : value.lastIndexOf(" ");
+    const options = space < 0 ? null : parseModelOptions(value.slice(space + 1));
+    const payload = JSON.parse(space < 0 ? value : value.slice(0, space));
+    check(Array.isArray(payload) && payload.length >= 1 && payload.length <= 3, "payload must be [signal], [signal, value] or [signal, key, field]");
+    const { s, kind, what, radioValue } = payload.length === 3 ? keyedTarget(payload, ctx) : plainTarget(payload, ctx);
+    const setup = kind === null ? null : modelFor(el, kind, radioValue);
+    const type = getAttribute(el, "type");
+    check(setup !== null, `no two-way binding of a ${what} to ${localName(el)}${type ? ` type=${type}` : ""}`);
+    check(options === null || waits(el), "Lazy and Debounce apply to text and number fields");
+    followReset(el, setup(el, s, ctx, options), ctx);
+  } catch (error) {
+    reportSkipped("templstack: binding data-ts-model skipped", error);
+  }
+};

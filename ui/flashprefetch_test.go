@@ -1,0 +1,152 @@
+package ui
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/a-h/templ"
+)
+
+// prefetchWith gets /items from h as the runtime's prefetch does when
+// prefetch is set, else as its navigation does, with the cookie header
+// cookie.
+func prefetchWith(h http.Handler, method, cookie string, prefetch bool) *httptest.ResponseRecorder {
+	r := localRequest(method, "/items")
+	r.Header.Set(navigateHeader, "1")
+	if prefetch {
+		r.Header.Set(prefetchHeader, "1")
+	}
+	if cookie != "" {
+		r.Header.Set("Cookie", cookie)
+	}
+	rw := httptest.NewRecorder()
+	h.ServeHTTP(rw, r)
+	return rw
+}
+
+// countedFlashPage renders what Flashed returns and counts the runs of its
+// page function in runs.
+func countedFlashPage(runs *int) http.Handler {
+	return Page(func(*http.Request) templ.Component {
+		*runs++
+		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			k, t := Flashed(ctx)
+			_, err := io.WriteString(w, "<p>"+k+":"+t+"</p>")
+			return err
+		})
+	})
+}
+
+// Scenarios "Prefetch with a flash waiting", "The click shows the flash",
+// "Prefetch with a cookie that holds no flash" and "Prefetch without a
+// flash": a prefetch whose flash cookie holds a flash gets 204 No Content,
+// Cache-Control: no-store only, no body and no Set-Cookie, and the page
+// function does not run; the click's fetch then shows the flash and deletes
+// the cookie; with a cookie that holds no flash, or none, a prefetch is
+// answered with the page.
+func TestFlashPrefetchDeclined(t *testing.T) {
+	setDev(t, true)
+	var runs int
+	page := countedFlashPage(&runs)
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		runs = 0
+		rw := prefetchWith(public(page), method, "theme=dark; flash=success%3ASaved", true)
+		if rw.Code != http.StatusNoContent || rw.Body.Len() != 0 || len(setCookies(rw)) != 0 || runs != 0 ||
+			!slices.Equal(rw.Header().Values("Cache-Control"), []string{"no-store"}) || rw.Header().Get(pageHeader) != "" {
+			t.Errorf("%s: %d runs %d, %q %v", method, rw.Code, runs, rw.Body, rw.Header())
+		}
+	}
+	rw := prefetchWith(page, http.MethodGet, "flash=success%3ASaved", false)
+	if rw.Code != 200 || !strings.Contains(rw.Body.String(), "<p>success:Saved</p>") ||
+		flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" || rw.Header().Get("Cache-Control") != "private, no-store" {
+		t.Errorf("click: %d %q %q %v", rw.Code, rw.Body, setCookies(rw), rw.Header())
+	}
+	// A value under the flash's name that holds no flash, as another
+	// program on the host may plant: rendered, and the render deletes it.
+	for _, cookie := range []string{"flash=%zz", "theme=dark; flash="} {
+		runs = 0
+		rw := prefetchWith(page, http.MethodGet, cookie, true)
+		if rw.Code != 200 || runs != 1 || !strings.Contains(rw.Body.String(), "<p>:</p>") ||
+			flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" || rw.Header().Get(pageHeader) == "" {
+			t.Errorf("%q: %d runs %d %q %v", cookie, rw.Code, runs, rw.Body, rw.Header())
+		}
+	}
+	runs = 0
+	rw = prefetchWith(page, http.MethodGet, "theme=dark", true)
+	if rw.Code != 200 || runs != 1 || !strings.Contains(rw.Body.String(), "<p>:</p>") || len(setCookies(rw)) != 0 ||
+		rw.Header().Get(pageHeader) == "" || rw.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Errorf("without a flash: %d runs %d %q %v", rw.Code, runs, rw.Body, rw.Header())
+	}
+}
+
+// middlewareRead lists what flashedFirst read, for the test that sets it.
+var middlewareRead []string
+
+// flashedFirst is a middleware that reads the flash before the page. A
+// declared function: a chain is registered once per package, and compares
+// its middleware as functions.
+func flashedFirst(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		kind, text := Flashed(r.Context())
+		middlewareRead = append(middlewareRead, kind+":"+text)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// A middleware of the chain that read the flash before the page: the
+// declined prefetch still leaves the cookie, and the click shows it.
+func TestFlashPrefetchDeclinedAfterAMiddlewareRead(t *testing.T) {
+	setDev(t, true)
+	middlewareRead = nil
+	var runs int
+	chain := behind(registerChain(nil, "example.com/hook/flashed", flashedFirst), countedFlashPage(&runs))
+	// The route handler installs the record before any middleware.
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w, r = install(w, r)
+		chain.ServeHTTP(w, r)
+	})
+	rw := prefetchWith(h, http.MethodGet, "flash=success%3ASaved", true)
+	if rw.Code != http.StatusNoContent || flashOf(rw) != "" || runs != 0 {
+		t.Errorf("prefetch: %d runs %d %q", rw.Code, runs, setCookies(rw))
+	}
+	rw = prefetchWith(h, http.MethodGet, "flash=success%3ASaved", false)
+	if rw.Code != 200 || runs != 1 || !strings.Contains(rw.Body.String(), "<p>success:Saved</p>") ||
+		flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" {
+		t.Errorf("click: %d runs %d %q %q", rw.Code, runs, rw.Body, setCookies(rw))
+	}
+	if !slices.Equal(middlewareRead, []string{"success:Saved", "success:Saved"}) {
+		t.Errorf("the middleware read %q", middlewareRead)
+	}
+}
+
+// Outside development mode only the cookie __Host-flash, the one Flashed
+// reads, makes a prefetch declined: a plain flash cookie is no flash there.
+func TestFlashPrefetchDeclinedProduction(t *testing.T) {
+	setDev(t, false)
+	var runs int
+	page := countedFlashPage(&runs)
+	for _, test := range []struct {
+		cookie string
+		status int
+		runs   int
+	}{
+		{"__Host-flash=success%3ASaved", http.StatusNoContent, 0},
+		{"flash=success%3ASaved", http.StatusOK, 1},
+	} {
+		runs = 0
+		r := httptest.NewRequest(http.MethodGet, "/items", nil)
+		r.Header.Set(navigateHeader, "1")
+		r.Header.Set(prefetchHeader, "1")
+		r.Header.Set("Cookie", test.cookie)
+		rw := httptest.NewRecorder()
+		page.ServeHTTP(rw, r)
+		if rw.Code != test.status || runs != test.runs || len(setCookies(rw)) != 0 {
+			t.Errorf("%s: %d runs %d %q", test.cookie, rw.Code, runs, setCookies(rw))
+		}
+	}
+}

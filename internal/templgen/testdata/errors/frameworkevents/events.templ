@@ -1,0 +1,28 @@
+package frameworkevents
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page() {
+	{{ n := State(ctx, "") }}
+	<p { on.Flash(func(f on.FlashMessage) { n.Set(f.Text) }, on.Once)... }></p>
+	<p { on.Failure(func(f on.RequestFailure) { n.Set(f.Name) }, on.Debounce(time.Second))... }></p>
+	<p { on.Window(on.Flash(func(f on.FlashMessage) { n.Set(f.Text) }))... }></p>
+	<p { on.Document(on.Flash(func(f on.FlashMessage) { n.Set(f.Text) }))... }></p>
+	<p { on.Window(on.Failure(func(f on.RequestFailure) { n.Set(f.Name) }))... }></p>
+	<p { on.Document(on.Failure(func(f on.RequestFailure) { n.Set(f.Name) }))... }></p>
+	<p { on.Flash(func(f on.FlashMessage) { Dispatch("app:toast", f.Text) })... }></p>
+	<p { on.Failure(func(f on.RequestFailure) { Dispatch("app:down") })... }></p>
+	{{ onFailure := func(f on.RequestFailure) {} }}
+	<p { on.Flash(showFlash)... }></p>
+	<p { on.Failure(onFailure)... }></p>
+	{{ flash := State(ctx, lastFlash) }}
+	@Effect(flash.Get(), func(f on.FlashMessage) { signUp.Reset() })
+	<form { signUp.Attrs()... }></form>
+	@Text(n.Get())
+}

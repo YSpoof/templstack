@@ -1,0 +1,65 @@
+package rejected
+
+import "github.com/yspoof/templstack/rx"
+
+var eventName = "app:x"
+
+var eventCases = []any{
+	func(v int) { rx.Dispatch("app:x") },                   // want "dispatching outside a handler"
+	func() int { rx.Dispatch("app:x"); return 1 },          // want "dispatching outside a handler"
+	func() bool { rx.Dispatch("app:x"); return true }(),    // want "dispatching outside a handler"
+	func() { rx.Dispatch("click") },                        // want "rx.Dispatch of \"click\": an application event name"
+	func() { rx.Dispatch("toast") },                        // want "holds - : or ."
+	func() { rx.Dispatch("templstack:navigate") },          // want "does not start with templstack:"
+	func() { rx.Dispatch(eventName) },                      // want "the event name of rx.Dispatch must be a constant"
+	func() { rx.Dispatch("app:x", "a", "b") },              // want "at most one detail"
+	func() { rx.Dispatch("app:x", []string{"a", "b"}...) }, // want "at most one detail"
+}
+
+// preventCases call PreventDefault where it would run after the event was
+// handled.
+var preventCases = []any{
+	func(e rx.Event) { double.Call(1); e.PreventDefault() }, // want "e.PreventDefault() would run after the event was handled: the handler waits"
+	func(e rx.Event) { // want "the handler waits for a procedure call or a stream before it"
+		_ = double.Call(1) + 1
+		if true {
+			e.PreventDefault()
+		}
+	},
+	func(e rx.Event) { feed.Each("q", func(r string) {}); e.PreventDefault() }, // want "the handler waits for a procedure call or a stream before it"
+	// Source order decides, also when the wait is in another branch at run
+	// time: a branch that returns, an else, a loop that has ended.
+	func(e rx.Event) { // want "the handler waits for a procedure call or a stream before it"
+		if e.Key() == "x" {
+			double.Call(1)
+			return
+		}
+		e.PreventDefault()
+	},
+	func(e rx.Event) { // want "the handler waits for a procedure call or a stream before it"
+		if e.Key() == "x" {
+			double.Call(1)
+		} else {
+			e.PreventDefault()
+		}
+	},
+	func(e rx.Event) { // want "the handler waits for a procedure call or a stream before it"
+		for _, s := range []string{"a"} {
+			feed.Each(s, func(r string) {})
+		}
+		e.PreventDefault()
+	},
+	func(e rx.Event) { func() { e.PreventDefault() }() },                       // want "a nested function literal may run at any time"
+	func(e rx.Event) { feed.Each("q", func(r string) { e.PreventDefault() }) }, // want "a nested function literal may run at any time"
+	func(e rx.Event) { // want "the loop around it waits"
+		for _, s := range []string{"a", "b"} {
+			e.PreventDefault()
+			feed.Each(s, func(r string) {})
+		}
+	},
+	func(e rx.Event) { // want "the loop around it waits"
+		for i := 0; i < 2; e.PreventDefault() {
+			double.Call(i)
+		}
+	},
+}

@@ -1,0 +1,15 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// About is the page for /about. It replaces the title and the description.
+//
+//templstack:page
+templ About() {
+	@ui.Head() {
+		<title>About · Page head</title>
+		<meta name="description" content="A page with a title and a description of its own."/>
+	}
+	<h1>About</h1>
+	<p>This page has a title and a description of its own.</p>
+}

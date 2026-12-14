@@ -1,0 +1,18 @@
+events.templ:8:7: on.PopState binds popstate, which fires on the window, not on an element: write { on.Window(on.PopState(func() { ... }))... }
+events.templ:9:17: visibilitychange fires on the document, not on the window: write on.Document(on.VisibilityChange(func() { ... }))
+events.templ:10:19: resize fires on the window, not on the document: write on.Window(on.Resize(func() { ... }))
+events.templ:11:17: on.Play binds play, which fires only on elements and does not bubble, so it never reaches the window: spread { on.Play(func() { ... })... } on the element
+events.templ:12:17: on.Window takes one handler of package on, written inside it, as on.Window(on.KeyDown(func(e Event) { ... }))
+events.templ:13:19: on.Document takes one handler of package on, written inside it, as on.Document(on.VisibilityChange(func() { ... }))
+events.templ:14:48: e.Value() reads the element a handler is on, but a handler of on.Window listens on the window, which has no element to read; keep what it needs in state
+events.templ:15:53: e.Checked() reads the element a handler is on, but a handler of on.Document listens on the document, which has no element to read; keep what it needs in state
+events.templ:16:26: event "beforeunload" has no handler form: its handler must act synchronously on the event object (preventDefault, returnValue), which a handler cannot reach; to keep unsaved input, spread { ConfirmLeave(dirty.Get(), "Discard your changes?")... } on the form instead
+events.templ:17:28: event "DOMContentLoaded" has no handler form: it fires once while the document loads, before handlers are bound, and never on a page reached by navigation in place, so a handler would not run; render the page's starting state on the server
+events.templ:18:26: event "popstate" is a standard event: use on.PopState
+events.templ:19:16: event "readystatechange" has no handler form: it fires only while the document loads, before or while handlers are bound, and never on a page reached by navigation in place, so a handler would run sometimes or never; render the page's starting state on the server
+events.templ:20:28: event "popstate" is a standard event: popstate fires on the window, not on the document: write on.Window(on.PopState(func() { ... }))
+events.templ:21:26: event "play" is a standard event: on.Play binds play, which fires only on elements and does not bubble, so it never reaches the window: spread { on.Play(func() { ... })... } on the element
+events.templ:22:17: on.Command binds command, which fires only on elements and does not bubble, so it never reaches the window: spread { on.Command(func() { ... })... } on the element
+events.templ:23:60: e.Value() reads the element a handler is on, but a handler of on.Window listens on the window, which has no element to read; keep what it needs in state
+events.templ:25:26: the event name has to be a constant of type string, such as "my-event"
+events.templ:26:10: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>

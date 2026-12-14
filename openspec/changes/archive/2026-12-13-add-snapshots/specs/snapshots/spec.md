@@ -1,0 +1,161 @@
+## ADDED Requirements
+
+### Requirement: Declaring snapshot state
+`Snapshot(ctx, key, initial)` SHALL return a signal of the render, of any
+value type the codec carries, used like a signal of `State`, whose value is
+kept with the history entry. The key SHALL follow the key rule of URL state,
+be a constant, and be declared at most once per render; a second declaration
+SHALL fail the render with a message that names the key.
+
+#### Scenario: Draft box
+- **WHEN** a page declares `{{ draft := Snapshot(ctx, "draft", "") }}` and binds it to a `textarea`
+- **THEN** the field follows `draft` as for any bound signal
+
+#### Scenario: Key declared twice
+- **WHEN** a page declares `Snapshot(ctx, "draft", "")` twice
+- **THEN** the render fails with a message naming `draft`
+
+### Requirement: Where snapshot state is declared
+Snapshot state SHALL be declared in a page render outside every shard. A
+declaration in a shard's own render SHALL fail that render, and the generator
+SHALL refuse it in a shard component, with a message that says to declare it
+in the page and pass the signal as an argument.
+
+#### Scenario: Declared in a shard
+- **WHEN** a shard component declares `Snapshot(ctx, "draft", "")`
+- **THEN** generation fails with a message that says to pass the signal as an argument
+
+### Requirement: Snapshot bindings are checked strictly
+The browser SHALL treat a signal as snapshot state only from an entry inside a
+marker that carries the page's token and names a key by the rule. It SHALL
+refuse a second signal for the same key and an entry that binds a known
+signal differently; an entry without a binding SHALL reuse the signal.
+
+#### Scenario: Forged binding
+- **WHEN** content placed as data carries a marker without the token that binds a signal as snapshot `draft`
+- **THEN** that signal is never stored nor restored
+
+### Requirement: Values stored when the page is left
+When the page on screen is left by a navigation in place to another page, and
+when the document is hidden or unloaded, the runtime SHALL store the current
+value of each snapshot signal for the history entry of the page on screen,
+when that entry is one of the runtime's. Moves that keep the page (fragment
+links, navigations that change only URL state) SHALL store nothing.
+
+#### Scenario: Link after typing
+- **WHEN** a visitor types `half a comment` into the box bound to `draft` and follows a link to another page in place
+- **THEN** the value is stored for the entry left
+
+### Requirement: What a snapshot holds
+A snapshot SHALL hold the real value of each snapshot signal, never an
+optimistic guess shown over it. A kept element's own state and the fields of
+a form answered with 422 SHALL NOT be stored unless bound to a snapshot
+signal.
+
+#### Scenario: Guess while leaving
+- **WHEN** a handler set a guess on `draft` with `SetOptimistic` and the visitor follows a link before the answer
+- **THEN** the value stored is `draft`'s value, not the guess
+
+### Requirement: Values restored on back and forward
+When back or forward (`ui.Back` included) shows an entry in place, or loads it
+as a document that the back-forward cache did not keep, the runtime SHALL set
+each snapshot signal of the page from the entry's stored value after the page
+is bound, as an ordinary change: texts, fields, shards that take the signal
+as an argument and effects that watch it follow.
+
+#### Scenario: Back to the draft
+- **WHEN** the visitor of the previous scenario goes back
+- **THEN** the page is fetched again and the box shows `half a comment`
+
+#### Scenario: Typing before the restore
+- **WHEN** after a document load by back the visitor types into the draft before navigation runs
+- **THEN** the typed value is kept and the record's other values are restored
+
+#### Scenario: Back loaded as a document by the runtime
+- **WHEN** the page of the entry cannot be shown in place on back and the runtime loads it as a document
+- **THEN** the next document restores the entry's values once
+
+#### Scenario: Back from another site
+- **WHEN** the visitor leaves for another origin from the box with text and comes back with back, and the page is loaded as a document
+- **THEN** the box shows the text
+
+### Requirement: Fresh visits start from the server
+A link to the page, `ui.Go`, a redirect and a reload SHALL show the server's
+values. A reload SHALL remove the entry's stored values.
+
+#### Scenario: Link to the same page
+- **WHEN** a visitor left the draft page and follows a link to it again
+- **THEN** the box shows the value the server rendered
+
+#### Scenario: Reload
+- **WHEN** the visitor reloads the draft page and later comes back to that entry by back or forward
+- **THEN** the box shows the value the server rendered both times
+
+### Requirement: Stored values are decoded strictly
+The runtime SHALL treat stored values as untrusted: a record that is not
+well-formed, belongs to another build, or names another URL than the entry's
+SHALL be ignored; a value whose type differs from the declared type or that
+does not decode by the codec's strict rules and limits SHALL be ignored alone;
+a key the page does not declare SHALL be ignored. Nothing ignored SHALL stop
+the page.
+
+#### Scenario: Value of another type
+- **WHEN** the stored record holds `draft` as an `int` and the page declares it as `string`
+- **THEN** `draft` keeps the server's value and other keys of the record are applied
+
+#### Scenario: Record of another build
+- **WHEN** a deploy changed the build since the record was stored
+- **THEN** nothing is restored
+
+#### Scenario: Rebuilt program
+- **WHEN** the program was rebuilt and restarted, whatever changed, since the record was stored
+- **THEN** nothing is restored, since the build names the executable
+
+### Requirement: Pages name their visitor
+Every page SHALL name its visitor on the framework's script element
+(`data-templstack-visitor`): the first 16 hexadecimal digits of the SHA-256 of
+a fixed prefix and the session's id, or of the name `ui.SnapshotVisitor` gave,
+absent without either. Reading the session for it SHALL NOT change the
+answer's headers.
+
+#### Scenario: Page a shared cache may keep
+- **WHEN** the application set `Cache-Control: public, max-age=600` before the page's handler and the request carries a session cookie
+- **THEN** the page carries the tag `?`, and the runtime stores and restores nothing there and keeps the records
+
+#### Scenario: Own session cookie without a name
+- **WHEN** in development mode a page declares a `Snapshot` for a request with cookies but no framework session and no call of `ui.SnapshotVisitor`
+- **THEN** the log reports it once, naming `ui.SnapshotVisitor`
+
+#### Scenario: Session of the application's own
+- **WHEN** the application's middleware calls `ui.SnapshotVisitor(ctx, id)` with its session's id
+- **THEN** the page's tag is the digest of that id
+
+### Requirement: Snapshots belong to one visitor
+Each record SHALL carry the tag of the page that stored it and SHALL be
+restored only into a page of the same tag; a page of another tag, shown in
+place or loaded as a document, SHALL drop every record at once.
+
+#### Scenario: Another visitor in the tab
+- **WHEN** visitor A types a draft, signs out, visitor B signs in in the same tab and goes back to the entry
+- **THEN** B's page shows the server's value and A's records are gone from the storage
+
+### Requirement: Storage of snapshots
+Snapshots SHALL be kept in the tab's session storage, one record per history
+entry, at most 65 536 characters per record and 50 records, the oldest dropped
+first; a page whose values exceed the limit SHALL store nothing for that entry
+and report it once in the console. Without session storage, or once it
+refuses a write, the values SHALL be kept in memory for the document's life;
+a storage error SHALL NOT stop a navigation. Both navigation drivers SHALL
+store and restore alike.
+
+#### Scenario: Many entries
+- **WHEN** a visitor leaves 60 entries of pages with snapshots
+- **THEN** records exist for the 50 most recent entries only
+
+#### Scenario: Storage blocked
+- **WHEN** session storage throws and the visitor goes back in place
+- **THEN** the value is restored from memory
+
+#### Scenario: Storage refuses writes
+- **WHEN** the origin's storage is full and the visitor follows a link
+- **THEN** the page is shown in place and the value is kept in memory

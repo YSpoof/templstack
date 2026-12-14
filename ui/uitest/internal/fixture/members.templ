@@ -1,0 +1,24 @@
+package fixture
+
+import "github.com/yspoof/templstack/ui"
+
+// Members is the page for /members, behind a guard: a visitor who is not
+// signed in is redirected to the sign-in page.
+//
+//templstack:page
+templ Members() {
+	{{ name := whoIs(ctx) }}
+	if name == "" {
+		@ui.Redirect("/signin")
+	} else {
+		<!DOCTYPE html>
+		<html lang="en">
+			<head>
+				<title>Members</title>
+			</head>
+			<body>
+				<p class="who">{ name }</p>
+			</body>
+		</html>
+	}
+}

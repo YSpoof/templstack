@@ -1,0 +1,47 @@
+schema: spec-driven
+
+context: |
+  Public Go full-stack web framework modeled on Topcoat (tokio-rs).
+  Go 1.27 minimum. The one dependency the project chooses is
+  github.com/a-h/templ, for templates; github.com/a-h/parse and
+  github.com/fsnotify/fsnotify come with it and are imported by the generator
+  and the development loop. Nothing else, and no npm packages. Template code is templ, with
+  the reactive vocabulary of package rx written without a prefix. Browser
+  code is plain JavaScript ES modules with no build step.
+  JSON in Go uses encoding/json/v2, never encoding/json.
+  Every test, tool or program runs through the scripts in scripts/ (hard
+  memory, CPU and time cap). Never call `go test`, `go run` or `node` directly.
+  A reactive expression must give the same result in Go and in JavaScript.
+  Every expression feature needs a coherence test that runs both sides.
+  Prefer the simplest design. No source file above 800 lines.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

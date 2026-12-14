@@ -1,0 +1,12 @@
+package bindtypes
+
+import . "github.com/yspoof/templstack/rx"
+
+type point struct{ X, Y float64 }
+
+templ Fields() {
+	{{ tags := State(ctx, []string{"a"}) }}
+	{{ p := State(ctx, point{1, 2}) }}
+	<input { Bind(tags)... }/>
+	<input { Bind(p)... }/>
+}

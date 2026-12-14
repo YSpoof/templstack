@@ -1,0 +1,13 @@
+// Package posts is the directory /posts of the route tree.
+package posts
+
+import "github.com/yspoof/templstack/examples/links/links"
+
+// Index is the page for /posts. The link of a page: PostsIndex, its
+// directory path in CamelCase and the page's name.
+//
+//templstack:page
+templ Index() {
+	<h1>Posts</h1>
+	<p><a href={ links.PostsPost(1) }>The first post</a></p>
+}

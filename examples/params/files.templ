@@ -1,0 +1,15 @@
+package main
+
+// Files is the page for /files and everything below it: its last parameter,
+// a []string, takes the rest of the path, one element for each segment.
+//
+//templstack:page
+templ Files(path []string) {
+	<h1>Files</h1>
+	<ol class="segments">
+		for _, segment := range path {
+			<li>{ segment }</li>
+		}
+	</ol>
+	<p class="count">{ len(path) } segments</p>
+}

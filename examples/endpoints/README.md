@@ -1,0 +1,34 @@
+# Endpoints
+
+A function marked `//templstack:handler` answers requests at the URL its file
+gives, beside the pages of the tree and with no layout: here an image and a
+JSON feed.
+
+Run it from the repository's root and open <http://127.0.0.1:8080>:
+
+```sh
+scripts/capped.sh go run ./examples/endpoints
+```
+
+Try: open the feed, `/posts/feed`, and the image, `/swatches/e8590c`: each is
+loaded as a document, not shown in place, while `/posts/1` beside the feed is a
+page. `/swatches/E8590C` is a plain `404 page not found`, with none of the
+error page, since `Hex` takes lower case only. `curl -X POST` to either gets
+405 with `Allow: GET, HEAD`.
+
+| File | Role | URL |
+| --- | --- | --- |
+| `app.templ` | layout, `Home` with the image, error page `Missing` | `/` |
+| `posts/post.templ` | page `Post(id int)` | `/posts/{id}` |
+| `posts/feed.go` | endpoint `Feed`, `//templstack:handler GET` | `/posts/feed` |
+| `posts/posts.go` | the data | |
+| `swatches/swatch.go`, `hex.go` | endpoint `Swatch(w, r, hex Hex)`: a path parameter after the request | `/swatches/{hex}` |
+| `routes_templstack.go` | generated: `Handler()` | |
+
+The feed has a method list, which is what lets it stand beside the page
+`/posts/{id}`; the page list the browser reads marks it `!/posts/feed`, never a
+page. `endpoints_test.go` checks the answers, the 404 of a value the type
+refuses, the 405 with `Allow`, and that no endpoint answer is marked as a page.
+
+Read `docs/routing.md` (Endpoints). After editing, regenerate:
+`go run ./cmd/templstack generate examples/endpoints`.

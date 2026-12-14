@@ -1,0 +1,1 @@
+sub/app.go:1:1: directory sub is the root of another route tree, inside this one: a tree has one root

@@ -1,0 +1,171 @@
+package render
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"strings"
+)
+
+// The signal table of a page or shard answer (add-signal-table): each signal,
+// derived value and form that the render's markers capture is written once,
+// in one comment the render places at its end,
+//
+//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...]}-->
+//
+// and its markers refer to them: a signal or derived value as [id], a form
+// by its name. A signal entry is [id, TYPE, value] (with URL state's or a
+// snapshot's binding as a fourth member), a derived entry [id, "=", REF,
+// PAYLOAD] whose payload refers to the entries it captures. Each entry holds
+// the value of the render's first capture, in order of first capture. Only
+// renders that own the end of their output (ui.Page and a shard's render
+// again) keep a table; every other render writes captures inline, as
+// Payload documents.
+
+// table is the signal table a render records.
+type table struct {
+	// paused counts the renders into nothing (a discarded fallback) under
+	// way: their captures are written inline and not recorded.
+	paused int
+	// seen holds the identities (ID.Text) of the signals and derived values
+	// recorded, forms the names of the forms. Two signals of one identity
+	// (a forged shard request can name one twice) share the first's entry,
+	// as they are one signal in the browser: a table that declared an
+	// identity twice would be refused whole.
+	seen  map[string]bool
+	forms map[string]bool
+	// signals and formEntries are the entries, encoded, in order of first
+	// capture; a derived value's slot is reserved before its payload is
+	// written, so it precedes what it captures.
+	signals     []jsontext.Value
+	formEntries []jsontext.Value
+}
+
+// KeepTable makes rc a render that writes its captures as references to
+// its signal table, which SignalTable returns. Only the page render and a
+// shard's render again call it: they own the end of their output.
+func (rc *Context) KeepTable() {
+	rc.table = &table{seen: map[string]bool{}, forms: map[string]bool{}}
+}
+
+// PauseTable makes the captures of rc written until resume is called inline
+// and unrecorded, for output that is thrown away: a table entry no marker
+// refers to would still reach the browser.
+func (rc *Context) PauseTable() (resume func()) {
+	if rc == nil || rc.table == nil {
+		return func() {}
+	}
+	rc.table.paused++
+	return func() { rc.table.paused-- }
+}
+
+// recording returns the table the payloads of rc record into, or nil.
+func (rc *Context) recording() *table {
+	if rc == nil || rc.table == nil || rc.table.paused > 0 {
+		return nil
+	}
+	return rc.table
+}
+
+// SignalTable returns the comment of the render's signal table, escaped
+// with CommentEscaper, with the render's token while MarkerTokens is on;
+// "" when the render keeps no table or recorded nothing.
+func (rc *Context) SignalTable() string {
+	if rc == nil || rc.table == nil || len(rc.table.signals)+len(rc.table.formEntries) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("<!--ts= ")
+	if MarkerTokens {
+		b.WriteString(rc.Token() + " ")
+	}
+	b.WriteString("{")
+	writeMember(&b, "s", rc.table.signals)
+	if len(rc.table.signals) > 0 && len(rc.table.formEntries) > 0 {
+		b.WriteString(",")
+	}
+	writeMember(&b, "f", rc.table.formEntries)
+	b.WriteString("}-->")
+	return b.String()
+}
+
+// writeMember writes "name":[entries], escaped, for entries that are not
+// empty.
+func writeMember(b *strings.Builder, name string, entries []jsontext.Value) {
+	if len(entries) == 0 {
+		return
+	}
+	b.WriteString(`"` + name + `":[`)
+	for i, e := range entries {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		b.WriteString(CommentEscaper.Replace(string(e)))
+	}
+	b.WriteString("]")
+}
+
+// reference returns the [id] a marker holds for a signal or derived value
+// of identity id.
+func reference(id ID) []any { return []any{id.Wire()} }
+
+// recordSignal records the entry of a signal at its first capture, encoded
+// then, and returns the reference. entry is called only for the first.
+func (t *table) recordSignal(id ID, entry func() (any, error)) (any, error) {
+	key := id.Text()
+	if t.seen[key] {
+		return reference(id), nil
+	}
+	value, err := entry()
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(value, json.Deterministic(true))
+	if err != nil {
+		return nil, err
+	}
+	t.seen[key] = true
+	t.signals = append(t.signals, raw)
+	return reference(id), nil
+}
+
+// recordDerived records the entry of a derived value with a reference at
+// its first capture: its slot is taken first, then its payload is written,
+// which records what it captures after it.
+func (t *table) recordDerived(id ID, payload func() (any, error)) (any, error) {
+	key := id.Text()
+	if t.seen[key] {
+		return reference(id), nil
+	}
+	t.seen[key] = true
+	slot := len(t.signals)
+	t.signals = append(t.signals, nil)
+	value, err := payload()
+	var raw []byte
+	if err == nil {
+		raw, err = json.Marshal(value, json.Deterministic(true))
+	}
+	if err != nil {
+		// A component may swallow the error and render on: the table keeps
+		// no empty slot, and a later capture tries again.
+		delete(t.seen, key)
+		t.signals = append(t.signals[:slot], t.signals[slot+1:]...)
+		return nil, err
+	}
+	t.signals[slot] = raw
+	return reference(id), nil
+}
+
+// recordForm records the entry [NAME, ERRORS] of a form at its first
+// capture and returns the name.
+func (t *table) recordForm(name string, errs map[string]string) (any, error) {
+	if t.forms[name] {
+		return name, nil
+	}
+	raw, err := json.Marshal([]any{name, errs}, json.Deterministic(true)) // the errors in order
+	if err != nil {
+		return nil, err
+	}
+	t.forms[name] = true
+	t.formEntries = append(t.formEntries, raw)
+	return name, nil
+}

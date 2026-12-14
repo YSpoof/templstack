@@ -1,0 +1,468 @@
+// Forms submitted in place (add-forms): the state of each form of a page
+// (errors, pending, failed, the upload's progress), which expressions read
+// through a form capture ([NAME, ERRORS] in a payload), and the submission
+// of a <form> that carries the marker data-ts-form="[NAME]", or
+// "[NAME, LIMIT]" for a multipart form (form-uploads). The limits and the
+// answers are the server's (browser/testdata/forms.json).
+
+import { follow } from "./expr.js";
+import { withoutHash } from "./prefetch.js";
+import { announceFailure, announceFlash, emitOn, emittedEvents, flashOf } from "./appEvents.js";
+import { countRequest, handOver } from "./busy.js";
+import { refreshNames, refreshShards } from "./shardRefresh.js";
+import { staleAnswer, staleText } from "./stale.js";
+import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
+import { call, get, getAttribute, has, hasAttribute, listen, unlisten } from "./dom.js";
+import { tableForm } from "./signalTable.js";
+
+/**
+ * The limits of a submission, the server's. A multipart form's limit of its
+ * body comes with its marker.
+ */
+export const formLimits = { bodyBytes: 1048576, pairs: 1000, nameBytes: 256, fileNameBytes: 255, rows: 1000 };
+
+/**
+ * A field path: up to 8 exported ASCII identifiers joined by dots, with at
+ * most one row index (decimal without leading zeros, below formLimits.rows)
+ * between two of them, at most 256 bytes; "" names the form's own error.
+ */
+const segment = /^[A-Z][A-Za-z0-9_]*$/;
+const rowIndex = /^(0|[1-9][0-9]*)$/;
+export const isErrorKey = (key) => {
+  if (key === "") return true;
+  if (typeof key !== "string" || key.length > formLimits.nameBytes) return false;
+  const segments = key.split(".");
+  let index = -1; // the place of the row index, the one between two names
+  for (const [i, s] of segments.entries()) {
+    if (segment.test(s)) continue;
+    if (index >= 0 || i === 0 || i === segments.length - 1 || !rowIndex.test(s) || Number(s) >= formLimits.rows) return false;
+    index = i;
+  }
+  const names = index < 0 ? segments.length : segments.length - 1;
+  return names <= 8;
+};
+
+/**
+ * isErrors reports whether v is a map of error keys to messages.
+ */
+const isErrors = (v) =>
+  v !== null && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([key, message]) => isErrorKey(key) && typeof message === "string");
+
+/**
+ * formState returns the state of form name for the page of ctx, created by
+ * the first capture of it with the errors the server rendered; later
+ * captures (a shard's new content) never change it, and their bindings show
+ * it (runtimeState).
+ */
+const formState = (name, errors, ctx) => {
+  const known = ctx.forms.get(name);
+  if (known) return known;
+  const shown = runtimeState(signal(errors));
+  const sending = runtimeState(signal(0));
+  const failed = runtimeState(signal(""));
+  const pending = computed(() => sending.get() > 0, `form ${name}`);
+  /**
+   * sent and total are the bytes of the upload under way; controller
+   * aborts the request under way, until its answer was read.
+   */
+  const sent = runtimeState(signal(0));
+  const total = runtimeState(signal(0));
+  const state = { name, shown, sending, failed, pending, sent, total, controller: null };
+  ctx.forms.set(name, state);
+  return state;
+};
+
+/**
+ * clearErrors clears the errors and failed() of a form, in one batch.
+ */
+const clearErrors = (state) =>
+  bookkeeping(() => {
+    state.shown.set({});
+    state.failed.set("");
+  });
+
+/**
+ * form decodes a form capture [NAME, ERRORS], or NAME, whose errors the
+ * render's signal table holds (signalTable.js), into the object translated
+ * code reads: error(field), pending(), failed(), progress(), sent() and
+ * total(), and the handler statements reset() and cancel().
+ */
+export const form = (capture, ctx) => {
+  const value = typeof capture === "string" ? [capture, tableForm(ctx, capture)] : capture;
+  if (!Array.isArray(value) || value.length !== 2 || typeof value[0] !== "string" || value[0] === "" || !isErrors(value[1])) {
+    throw new Error("form capture expected, [NAME, ERRORS]");
+  }
+  const state = formState(value[0], value[1], ctx);
+  return {
+    error: (field) => {
+      const errors = state.shown.get();
+      return Object.hasOwn(errors, field) ? errors[field] : "";
+    },
+    pending: () => state.pending.get(),
+    failed: () => state.failed.get(),
+    /**
+     * f.Reset() in a handler: the errors and failed() only, the controls'
+     * values stay; a submission under way is not stopped.
+     */
+    reset: () => clearErrors(state),
+    /**
+     * The bytes are Go ints: BigInts, as translated code computes with.
+     */
+    progress: () => {
+      const total = state.total.get();
+      return total > 0 ? state.sent.get() / total : 0;
+    },
+    sent: () => BigInt(state.sent.get()),
+    total: () => BigInt(state.total.get()),
+    /**
+     * f.Cancel() in a handler: the request under way stops, and its
+     * submission ends without failing.
+     */
+    cancel: () => state.controller?.abort(),
+  };
+};
+
+/**
+ * leftToBrowser reports a submit the runtime leaves to the browser: one
+ * whose default was prevented, of a form whose method is not post, whose
+ * submitter names its own action, method (formmethod="get" included),
+ * encoding or target, or whose form has a target of its own.
+ */
+const leftToBrowser = (event, el) => {
+  if (get(event, "defaultPrevented")) return true;
+  // A form whose method is no longer post, such as a GET form of the
+  // navigation, is not one of these.
+  if ((getAttribute(el, "method") ?? "").toLowerCase() !== "post") return true;
+  const submitter = get(event, "submitter");
+  if (submitter && ["formaction", "formmethod", "formenctype", "formtarget"].some((name) => hasAttribute(submitter, name))) return true;
+  const target = getAttribute(el, "target");
+  return target !== null && target !== "" && target.toLowerCase() !== "_self";
+};
+
+/**
+ * crlf writes the line breaks of text as CRLF, as the browser does in a
+ * form it sends itself.
+ */
+const crlf = (text) => text.replace(/\r\n|\r|\n/g, "\r\n");
+
+/**
+ * entryPairs returns the entries of a form's data, [name, value] with value
+ * a string or a file, as the name-value pairs the browser sends for them
+ * itself: a file as its name, line breaks as CRLF.
+ */
+export const entryPairs = (entries) => entries.map(([name, value]) => [crlf(name), crlf(typeof value === "string" ? value : value.name)]);
+
+/**
+ * encode returns the body of the fields of el as the browser would send
+ * them itself, line breaks as CRLF and a file as its name, so the function
+ * gets the same text with JavaScript or without; null when it is over the
+ * limits.
+ */
+const encode = (el, submitter) => {
+  const params = new URLSearchParams(entryPairs([...new FormData(el, submitter ?? undefined)]));
+  const names = [...params.keys()];
+  const body = params.toString();
+  const tooLong = names.some((name) => new TextEncoder().encode(name).length > formLimits.nameBytes);
+  return tooLong || names.length > formLimits.pairs || body.length > formLimits.bodyBytes ? null : body;
+};
+
+/**
+ * partFraming is about the bytes of multipart framing around one entry:
+ * its boundary line, its Content-Disposition, Content-Type and blank lines,
+ * besides its name and file name. Browsers choose boundaries of 30 to 70
+ * characters.
+ */
+export const partFraming = 200;
+
+/**
+ * uploadBody returns the entries of el and submitter as FormData for a
+ * multipart submission, files included, or null when they are over the
+ * limits: the body's estimate (each entry's framing, name and file name,
+ * with the files and the text values) above limit, the text values above
+ * the limit of a body, more entries than pairs, or a name or a file's name
+ * too long. Text is counted as sent, UTF-8 with CRLF line breaks. The
+ * server stays the authority: a body its estimate puts just under the
+ * limit may still get a 413.
+ */
+const uploadBody = (el, submitter, limit) => {
+  const data = new FormData(el, submitter ?? undefined);
+  const bytes = (text) => new TextEncoder().encode(crlf(text)).length;
+  let entries = 0;
+  let text = 0;
+  let body = 0;
+  for (const [name, value] of data) {
+    entries++;
+    const named = bytes(name);
+    if (named > formLimits.nameBytes) return null;
+    body += partFraming + named;
+    if (typeof value === "string") {
+      text += bytes(value);
+      continue;
+    }
+    const fileName = bytes(value.name);
+    if (fileName > formLimits.fileNameBytes) return null;
+    body += fileName + value.size;
+  }
+  return entries > formLimits.pairs || text > formLimits.bodyBytes || body + text > limit ? null : data;
+};
+
+/**
+ * answerOf reads the answer of a submission: { go } for the redirect
+ * answer, { stay, keep, refresh } for the stay answer (keep when the
+ * controls keep their values, refresh, the shards to render again, each
+ * only when set), { errors } for a 422 with field errors; anything else
+ * throws an error whose short text failed() shows, with the answer's
+ * status.
+ */
+export const answerOf = async (response) => {
+  const short = (text) => Object.assign(new Error(text), { short: text, status: response.status });
+  if (response.status === 204) {
+    // Both headers are read by presence: a stay beside any redirect, the
+    // empty one included, is no answer the server writes.
+    const to = response.headers.get("X-Templstack-Redirect");
+    const stay = response.headers.get("X-Templstack-Stay");
+    if (stay !== null) {
+      if ((stay !== "1" && stay !== "keep") || to !== null) throw short("malformed response");
+      const answer = { stay: true };
+      if (stay === "keep") answer.keep = true;
+      const refresh = refreshNames(response);
+      if (refresh.length > 0) answer.refresh = refresh;
+      return answer;
+    }
+    if (to === null || to === "") throw short("malformed response");
+    return { go: to };
+  }
+  if (response.status === 422) {
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      throw short("malformed response");
+    }
+    const keys = body !== null && typeof body === "object" ? Object.keys(body) : [];
+    if (keys.length !== 1 || keys[0] !== "errors" || !isErrors(body.errors)) throw short("malformed response");
+    return { errors: body.errors };
+  }
+  // A page of another build the visitor kept (add-build-check).
+  if (staleAnswer(response)) throw short(staleText);
+  if (!response.ok) throw short(`status ${response.status}`);
+  throw short("malformed response");
+};
+
+/**
+ * focusFirst moves focus to the first control of el, in document order,
+ * whose name has an error, when focus is in el or on nothing in particular.
+ */
+const focusFirst = (el, errors) => {
+  const document = get(el, "ownerDocument");
+  const active = get(document, "activeElement");
+  if (active !== null && active !== get(document, "body") && !call(el, "contains", active)) return;
+  for (const control of get(el, "elements")) {
+    const name = getAttribute(control, "name");
+    if (name !== null && name !== "" && Object.hasOwn(errors, name)) {
+      call(control, "focus");
+      return;
+    }
+  }
+};
+
+/**
+ * withForm returns the document's URL without its hash, with _form set to
+ * name.
+ */
+const withForm = (location, name) => {
+  const url = new URL(location.href);
+  url.hash = "";
+  url.searchParams.set("_form", name);
+  return url.href;
+};
+
+/**
+ * bindForm makes the <form> el, whose marker value is ["NAME"], or
+ * ["NAME", LIMIT] for a multipart form, submit in place: the listener runs
+ * after the element's own submit handlers (the runtime binds the marker
+ * last) and leaves alone what is the browser's.
+ */
+export const bindForm = (el, value, ctx) => {
+  let name;
+  let limit = 0; // the upload limit of a multipart form
+  try {
+    const parsed = JSON.parse(value);
+    const ok = Array.isArray(parsed) && typeof parsed[0] === "string" && parsed[0] !== "";
+    if (!ok || (parsed.length !== 1 && (parsed.length !== 2 || !Number.isSafeInteger(parsed[1]) || parsed[1] <= 0))) {
+      throw new Error("[NAME] or [NAME, LIMIT] expected");
+    }
+    [name, limit = 0] = parsed;
+  } catch (error) {
+    console.error("templstack: binding data-ts-form skipped", error);
+    return;
+  }
+  const state = formState(name, {}, ctx);
+  /**
+   * failed sets failed() to reason and tells the page (templstack:error);
+   * status is the answer's, 0 when there was none. A page replaced in place
+   * meanwhile shows neither: its listeners are the next page's.
+   */
+  const failed = (reason, status) => {
+    if (ctx.page.disposed) return;
+    bookkeeping(() => state.failed.set(reason));
+    announceFailure(el, "form", name, status, reason);
+  };
+  const submit = async (event) => {
+    if (leftToBrowser(event, el)) return;
+    call(event, "preventDefault");
+    if (untracked(() => state.pending.get())) return; // one at a time
+    const submitter = get(event, "submitter");
+    const body = limit > 0 ? uploadBody(el, submitter, limit) : encode(el, submitter);
+    if (body === null) {
+      failed("too large", 0);
+      return;
+    }
+    /**
+     * One controller per submission: f.Cancel() and the page's release
+     * abort it until its answer was read. The page's, not the form
+     * element's owner: a shard that renders the form again leaves the
+     * submission going, and the new element shows its answer (the state is
+     * the page's).
+     */
+    const controller = new AbortController();
+    state.controller = controller;
+    const unwatch = ctx.page.onDispose(() => controller.abort());
+    /**
+     * drop ends what can abort the submission, once its answer was read.
+     */
+    const drop = () => {
+      unwatch();
+      if (state.controller === controller) state.controller = null;
+    };
+    bookkeeping(() => {
+      state.sending.set(state.sending.get() + 1);
+      state.sent.set(0);
+      state.total.set(0);
+    });
+    // The page's busy mark, until the submission ends, by its answer, a
+    // cancel or the page's release.
+    const done = countRequest(el);
+    const forget = ctx.page.onDispose(done);
+    let failure = null; // [reason, status], set after the bookkeeping
+    // end ends this submission, once: its pending count and its busy
+    // count. A stay ends it before its events are dispatched. The upload's
+    // bytes are 0 again once no submission is pending.
+    let sending = true;
+    const end = () => {
+      if (!sending) return;
+      sending = false;
+      bookkeeping(() => {
+        state.sending.set(state.sending.get() - 1);
+        if (state.sending.get() > 0) return;
+        state.sent.set(0);
+        state.total.set(0);
+      });
+      forget();
+      done();
+    };
+    // A multipart body is FormData, whose Content-Type with its boundary
+    // the browser writes; its progress is followed.
+    const init = {
+      method: "POST",
+      headers: limit > 0 ? { "X-Templstack-Request": "1" } : { "Content-Type": "application/x-www-form-urlencoded", "X-Templstack-Request": "1" },
+      body,
+      mode: "same-origin",
+      credentials: "same-origin",
+      redirect: "error",
+      signal: controller.signal,
+    };
+    if (limit > 0) {
+      init.onProgress = (sent, total) =>
+        bookkeeping(() => {
+          state.sent.set(sent);
+          state.total.set(total);
+        });
+    }
+    try {
+      let response;
+      try {
+        response = await ctx.fetch(withForm(get(get(el, "ownerDocument"), "defaultView").location, name), init);
+      } catch (error) {
+        if (controller.signal.aborted) throw error;
+        throw Object.assign(new Error("network"), { short: "network" });
+      }
+      const answer = await answerOf(response);
+      // Read whole: from here cancelling and the release do nothing.
+      drop();
+      // The page was released meanwhile (a navigation in place): its form
+      // is gone, so the answer changes and dispatches nothing.
+      if (ctx.page.disposed) return;
+      // The flash of a 422 or a stay (ui.Flash), dispatched once the form
+      // is no longer pending.
+      if (answer.errors !== undefined) {
+        bookkeeping(() => {
+          state.shown.set(answer.errors);
+          state.failed.set("");
+        });
+        focusFirst(el, answer.errors);
+        end();
+        announceFlash(el, flashOf(response));
+        return;
+      }
+      /**
+       * The events the form's function emitted (cx.Emit) come with a
+       * success, dispatched once its destination is shown, or after a stay
+       * once the form is no longer pending.
+       */
+      const events = emittedEvents(response, `form ${name}`);
+      clearErrors(state);
+      if (answer.stay) {
+        // The controls return to the values the page loaded with, unless
+        // the function asked to keep them (cx.Stay(ui.KeepValues)).
+        if (!answer.keep) call(el, "reset");
+        // The shards' requests are queued: pending from here, their new
+        // content arrives later.
+        refreshShards(ctx, answer.refresh ?? []);
+        end();
+        announceFlash(el, flashOf(response));
+        emitOn(ctx.view, events);
+        return;
+      }
+      // Pending until the destination is shown or, loaded as a document,
+      // until the page is left (follow).
+      const here = withoutHash(get(get(el, "ownerDocument"), "defaultView").location);
+      handOver(el, done); // the navigation's mark takes over
+      const shown = await follow(answer.go, { replace: new URL(answer.go, here).href === here, external: true, redirect: true });
+      // The events are for the destination: shown in place, it released
+      // this page. A document load, a destination that failed to load or a
+      // navigation another one superseded leaves this page on screen, whose
+      // handlers must not get them, as for a procedure's redirect.
+      if (shown === false) failure = ["redirect refused", response.status];
+      else if (shown !== "document" && ctx.page.disposed) emitOn(ctx.view, events);
+    } catch (error) {
+      // A submission cancelled or released is no failure.
+      if (!controller.signal.aborted) failure = [error?.short ?? "network", error?.status ?? 0];
+    } finally {
+      drop();
+      end();
+    }
+    if (failure !== null) failed(...failure);
+  };
+  // An edit of a control removes the error of its name, the others and the
+  // form's own ("") kept: they are about what was not edited. Only a
+  // control of this form counts: one inside it that names another form
+  // (form="id") is that form's, and a text node is no control.
+  const clearOnEdit = (event) => {
+    const target = get(event, "target");
+    if (!has(target, "form") || get(target, "form") !== el) return;
+    const field = getAttribute(target, "name");
+    const errors = untracked(() => state.shown.get());
+    if (field === null || field === "" || !Object.hasOwn(errors, field)) return;
+    const { [field]: _, ...rest } = errors;
+    bookkeeping(() => state.shown.set(rest));
+  };
+  listen(el, "submit", submit);
+  listen(el, "input", clearOnEdit);
+  listen(el, "change", clearOnEdit);
+  ctx.owner.onDispose(() => {
+    unlisten(el, "submit", submit);
+    unlisten(el, "input", clearOnEdit);
+    unlisten(el, "change", clearOnEdit);
+  });
+};

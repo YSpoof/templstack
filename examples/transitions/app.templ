@@ -1,0 +1,63 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout wraps both pages. data-templstack-transition on html makes every
+// navigation in place between them run in a view transition, of type
+// forward or back, which the style slides; the results shard opts in on
+// the section around it, of type shard, which the style fades.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en" data-templstack-transition>
+		<head>
+			<meta charset="utf-8"/>
+			<title>View transitions</title>
+			<link rel="icon" href="data:,"/>
+			<style>
+				html:active-view-transition-type(forward)::view-transition-new(root) { animation: 250ms ease-out both from-right; }
+				html:active-view-transition-type(back)::view-transition-new(root) { animation: 250ms ease-out both from-left; }
+				@keyframes from-right { from { transform: translateX(2rem); opacity: 0; } }
+				@keyframes from-left { from { transform: translateX(-2rem); opacity: 0; } }
+				html:active-view-transition-type(shard) .results { view-transition-name: results; }
+				::view-transition-old(results) { animation: 150ms ease-out both fade-out; }
+				::view-transition-new(results) { animation: 200ms ease-out both slide-in; }
+				@keyframes fade-out { to { opacity: 0; } }
+				@keyframes slide-in { from { opacity: 0; transform: translateY(0.5rem); } }
+			</style>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Search</a> · <a href="/about">About</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Search is the page for /: the results shard sits in an element with
+// data-templstack-transition, so each of its updates runs in a view
+// transition of type shard.
+//
+//templstack:page
+templ Search() {
+	{{ query := State(ctx, "") }}
+	<h1>View transitions</h1>
+	<input type="search" class="query" placeholder="Search the words" { Bind(query)... }/>
+	<section data-templstack-transition>
+		@results.Component(query)
+	</section>
+}
+
+// Results lists the words that contain query.
+templ Results(query Signal[string]) {
+	<ul class="results">
+		for _, w := range matches(query.Get()) {
+			<li>{ w }</li>
+		}
+	</ul>
+}

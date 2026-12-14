@@ -1,0 +1,9 @@
+triggers.templ:13:17: on.Visible is a trigger of its element, not an event of the window: spread { on.Visible(...)... } on the element
+triggers.templ:14:39: on.Visible takes the option on.Once only
+triggers.templ:15:50: on.SizeChange takes the options on.Debounce and on.Throttle only
+triggers.templ:16:76: on.Debounce and on.Throttle cannot stand together: a handler is delayed one way
+triggers.templ:17:48: on.Once is given twice
+triggers.templ:18:19: an interval is a whole number of milliseconds from 100ms to 1h, not 10ms
+triggers.templ:19:19: an interval is a whole number of milliseconds from 100ms to 1h, not 2h0m0s
+triggers.templ:20:19: the period of on.Interval has to be a constant, such as 5*time.Second
+triggers.templ:21:10: a trigger of package on can only be spread directly into an element, as <div { on.Visible(...)... }>

@@ -1,0 +1,61 @@
+package shards
+
+import (
+	"fmt"
+
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Results is a shard: what reads its arguments is current after every
+// render; what reads its own state, a procedure's or a shard's is not.
+templ Results(query Signal[string], limit int) {
+	{{ likes := State(ctx, 0) }}
+	{{ size := Derived(ctx, len(query.Get())) }}
+	{{ liked := Derived(ctx, likes.Get() > 0) }}
+	if query.Get() != "" {
+		<p>searching</p>
+	}
+	for i := range min(limit, size.Get()) {
+		<i>{ i }</i>
+	}
+	<p class={ If(query.Get() == "", "empty", "full") } data-empty={ query.Get() == "" }>{ fmt.Sprint(query.Get()) }</p>
+	if likes.Get() > 0 {
+		<p>liked</p>
+	}
+	if liked.Get() {
+		<p>liked</p>
+	}
+	if save.Pending() {
+		<p>saving</p>
+	}
+	if generic.Failed() != "" {
+		<p>failed</p>
+	}
+	@Row(query, "found")
+	@Mixed(query)
+}
+
+// Plain is the same template, not registered as a shard.
+templ Plain(query Signal[string]) {
+	if query.Get() != "" {
+		<p>searching</p>
+	}
+	@Mixed(query)
+}
+
+// Host registers Inline in its Go and places it, and calls Results
+// directly, which is still a shard.
+templ Host() {
+	{{ query := State(ctx, "") }}
+	{{ inline := ui.NewShard1("templgenTest.inline", Inline) }}
+	@inline.Component(query)
+	@Results(query, 5)
+}
+
+templ Inline(q Signal[string]) {
+	if q.Get() != "" {
+		<p>{ q.Get() }</p>
+	}
+}

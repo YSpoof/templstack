@@ -1,0 +1,722 @@
+# procedures Specification
+
+## Purpose
+
+Lets an event handler in the browser call a Go function on the server and use
+its result, without the application defining an API.
+
+## Requirements
+
+### Requirement: Declaring a procedure
+`ui.NewProc0` to `ui.NewProc3` SHALL create a procedure from a unique name and
+a function that takes `*ui.Cx` and zero to three arguments and returns one
+value. Arguments and result SHALL be values of the reactive vocabulary:
+`bool`, `int`, `float64`, `string`, structs and slices of those, or named
+types of these. Creating two procedures with the same name SHALL panic at
+start-up.
+
+#### Scenario: Declared at package level
+- **WHEN** a package declares `var double = ui.NewProc1("math.double", func(cx *ui.Cx, n int) int { return n * 2 })`
+- **THEN** the program has an endpoint for `math.double`
+
+#### Scenario: Duplicate name
+- **WHEN** two procedures are created with the name `math.double`
+- **THEN** the program panics while starting, naming the procedure
+
+### Requirement: Calling from a handler
+`Call` on a procedure inside an event handler SHALL send the arguments to the
+server, run the function there with a context for that request, and give the
+handler the result. Statements after the call SHALL run after the result has
+arrived. Values SHALL arrive exactly: an `int` above 2^53 and any `float64`
+including not-a-number SHALL be unchanged.
+
+#### Scenario: Result used
+- **WHEN** a handler runs `count.Set(double.Call(count.Get()))` with `count` holding `21`
+- **THEN** the server function receives `21` and `count` holds `42` afterwards
+
+#### Scenario: Large integer
+- **WHEN** a procedure returns `9007199254740993`
+- **THEN** the handler receives `9007199254740993`
+
+### Requirement: Failures
+When the request fails, the server function panics, or the server rejects the
+request, the handler SHALL stop at the call, the failure SHALL be reported in
+the browser's console, and the rest of the page SHALL keep working. The
+response SHALL NOT reveal the panic's message. A call that redirected is not
+a failure: it stops the handler with the rejection `redirected`, which SHALL
+NOT be reported in the console and SHALL NOT change `Failed()`.
+
+#### Scenario: Panic on the server
+- **WHEN** a procedure panics
+- **THEN** the response has status 500 without the panic text, the statements after the call do not run, and other handlers still work
+
+#### Scenario: Redirect is not a failure
+- **WHEN** a procedure calls `cx.Redirect("/account")`
+- **THEN** the statements after the call do not run and nothing is reported in the console
+
+### Requirement: Requests are checked
+The endpoint SHALL accept only `POST` with a JSON body, with the header
+`X-Templstack-Request: 1`, and SHALL reject a request whose `Sec-Fetch-Site`
+header is present and is neither `same-origin` nor `none`. Arguments that do
+not match the function's types or count SHALL be rejected with status 400
+before the function runs. The body size SHALL be limited.
+
+#### Scenario: Missing header
+- **WHEN** a request arrives without `X-Templstack-Request`
+- **THEN** the response has status 403 and the function does not run
+
+#### Scenario: Wrong argument type
+- **WHEN** a request gives text where the function takes an `int`
+- **THEN** the response has status 400 and the function does not run
+
+### Requirement: Structs and slices as arguments and results
+A procedure SHALL take and return structs and slices of value types. They
+SHALL travel as typed values, be decoded strictly by the function's types,
+and arrive exactly as sent.
+
+#### Scenario: Struct argument and result
+- **WHEN** a handler calls `save.Call(form.Get())` with `form` a `Signal[Profile]` and the procedure returns the stored `Profile`
+- **THEN** the server receives the struct field by field and the handler receives the returned struct
+
+#### Scenario: Slice argument with a forged element
+- **WHEN** a request gives a string element where the procedure takes `[]int`
+- **THEN** the response has status 400 and the function does not run
+
+### Requirement: Origin compared with Host
+A procedure request whose `Sec-Fetch-Site` header is absent SHALL be refused
+with status 403 when its `Origin` differs from the request's host, unless
+the application trusted that origin with `ui.TrustOrigin`. A trusted origin
+SHALL NOT admit a request that the browser marks as cross-site.
+
+#### Scenario: Foreign origin
+- **WHEN** a request without `Sec-Fetch-Site` carries `Origin: https://evil.example` to a server at `app.example`
+- **THEN** the response has status 403 and the function does not run
+
+#### Scenario: Behind a proxy that rewrites Host
+- **WHEN** the application called `ui.TrustOrigin("https://app.example")` and a request from that origin arrives with the proxy's internal host
+- **THEN** the function runs
+
+### Requirement: Types checked at start-up
+A procedure whose argument or result type cannot travel as a typed value
+SHALL be reported when the program starts: creating it SHALL panic with a
+message naming the procedure and the type.
+
+#### Scenario: Map argument
+- **WHEN** a package declares a procedure that takes a `map[string]int`
+- **THEN** the program panics while starting, naming the procedure and `map[string]int`
+
+### Requirement: Results are well-formed text
+A string in a procedure result that is not valid UTF-8 SHALL be sent with
+each invalid byte sequence replaced by U+FFFD, as in pages.
+
+#### Scenario: Invalid bytes in a result
+- **WHEN** a procedure returns a string holding the byte `0xff`
+- **THEN** the handler receives U+FFFD in its place
+
+### Requirement: Status codes of the endpoint
+The call endpoint SHALL answer 404 for an unknown name, 405 with
+`Allow: POST` for another method (a preflight too, with no CORS headers),
+415 for another content type and 413 for a body over the limit.
+
+#### Scenario: Unknown name
+- **WHEN** a call names a procedure that was never created
+- **THEN** the response has status 404
+
+#### Scenario: Preflight
+- **WHEN** an `OPTIONS` request arrives for a procedure
+- **THEN** the response has status 405, `Allow: POST`, and no CORS headers
+
+#### Scenario: Form body
+- **WHEN** a call is sent with `application/x-www-form-urlencoded`
+- **THEN** the response has status 415
+
+#### Scenario: Body too large
+- **WHEN** a call body is over the limit
+- **THEN** the response has status 413
+
+### Requirement: Answers are not cached
+Every answer of the call endpoint SHALL carry `Cache-Control: no-store`.
+
+#### Scenario: Successful call
+- **WHEN** a call succeeds
+- **THEN** the response carries `Cache-Control: no-store`
+
+### Requirement: What the log holds
+When a procedure panics, the log SHALL hold the panic and SHALL NOT hold the
+arguments of the call.
+
+#### Scenario: Panic with arguments
+- **WHEN** a procedure called with the text `secret` panics
+- **THEN** the log names the panic and does not contain `secret`
+
+### Requirement: Call on the server
+`Call` on a procedure on the server SHALL panic with a message that names the
+procedure.
+
+#### Scenario: Call in a render
+- **WHEN** server code calls `save.Call(1)`
+- **THEN** it panics and the message names `save`
+
+### Requirement: Procedure redirects
+`cx.Redirect(to)` inside a procedure SHALL make the call answer 204 with
+`X-Templstack-Redirect` holding the destination, `Cache-Control: no-store` and
+no body. The procedure SHALL still return its value, which SHALL be ignored.
+A second call of `cx.Redirect` SHALL replace the first. A destination the
+destination rule refuses SHALL give a 500 without detail, logged. A procedure
+that panics after calling `cx.Redirect` SHALL still give a 500.
+
+#### Scenario: Sign-in procedure
+- **WHEN** a procedure checks a password and calls `cx.Redirect("/account")`
+- **THEN** the response is a 204 with `X-Templstack-Redirect: /account`, `Cache-Control: no-store` and no body
+
+#### Scenario: Return value ignored
+- **WHEN** a procedure calls `cx.Redirect("/a")` and returns `7`
+- **THEN** the response holds no result
+
+#### Scenario: Refused destination
+- **WHEN** a procedure calls `cx.Redirect("//evil.example")`
+- **THEN** the response is a 500 without the destination in its body and the log names it
+
+#### Scenario: Panic after redirect
+- **WHEN** a procedure calls `cx.Redirect("/a")` and then panics
+- **THEN** the response is a 500
+
+### Requirement: Redirected calls in the browser
+A call whose answer carries `X-Templstack-Redirect` SHALL reject with an error
+named `redirected`, which stops the handler at the call and is neither
+reported nor sets `Failed()`. `Pending()` SHALL stay `true` until the
+destination is shown or, loaded as a document, until the page is left, as
+for a form ("Redirect after an enhanced submission" of forms). A destination
+the browser's check refuses SHALL end the call without navigation, with one
+console error, and `Pending()` SHALL then be `false`.
+
+#### Scenario: Handler stops
+- **WHEN** a handler runs `signIn.Call(u.Get(), p.Get()); done.Set(true)` and the procedure redirects
+- **THEN** `done` is not set and nothing is logged
+
+#### Scenario: Pending until the page changes
+- **WHEN** a procedure call answers with a redirect to a page that takes a moment to fetch
+- **THEN** `signIn.Pending()` is `true` until the destination is shown
+
+#### Scenario: Pending until a document load leaves the page
+- **WHEN** a call of a procedure with the drop policy redirects to a page that loads as a document, and the visitor clicks again before it arrives
+- **THEN** `Pending()` stays `true` until `pagehide` and the second call is not sent
+
+#### Scenario: Failure state untouched
+- **WHEN** a call redirects
+- **THEN** `signIn.Failed()` is unchanged
+
+#### Scenario: Refused destination in the browser
+- **WHEN** a call answers with `X-Templstack-Redirect: javascript:alert(1)`
+- **THEN** nothing navigates, one console error is logged, and `Pending()` is `false`
+
+### Requirement: Call redirects are trusted without the build header
+The redirect answer of the framework's own call endpoint, reached by a
+request that carries `X-Templstack-Request`, SHALL be followed without
+`X-Templstack-Page`; the destination's form SHALL still be checked again. The
+destination SHALL be handled by the one function of every navigation, with
+a new history entry.
+
+#### Scenario: No build header needed
+- **WHEN** a call answers 204 with `X-Templstack-Redirect: /account` and no `X-Templstack-Page`
+- **THEN** the browser goes to `/account`
+
+### Requirement: Procedure failures chosen by the application
+`cx.Fail(status)` inside a procedure SHALL make the call answer with that
+status, `Cache-Control: no-store`, and as body only the status text as Go's
+`http.StatusText` gives it, or the number when there is none, as
+`http.Error` writes it (`text/plain`, one line). The procedure
+SHALL still return its value, which SHALL be ignored. A later `cx.Fail` SHALL
+replace an earlier one, a `cx.Redirect` SHALL win over it, and a panic SHALL
+still give a 500. A chosen status SHALL NOT be logged.
+
+#### Scenario: Refused request
+- **WHEN** a procedure finds that the visitor may not delete a post and calls `cx.Fail(403)`
+- **THEN** the response has status 403, `Cache-Control: no-store` and the body `Forbidden`
+
+#### Scenario: Value ignored
+- **WHEN** a procedure calls `cx.Fail(409)` and returns `"saved"`
+- **THEN** the response does not contain `saved`
+
+#### Scenario: Redirect wins
+- **WHEN** a procedure calls `cx.Fail(401)` and then `cx.Redirect("/login")`
+- **THEN** the response is the redirect answer to `/login`
+
+#### Scenario: Panic after failure
+- **WHEN** a procedure calls `cx.Fail(403)` and then panics
+- **THEN** the response has status 500
+
+### Requirement: Chosen failures in the browser
+A call answered with a status chosen by `cx.Fail` SHALL fail in the browser as
+any call answered with an error status: the handler SHALL stop at the call,
+the failure SHALL be reported in the console, `p.Failed()` SHALL be
+`status N`, and no text of the server's choosing SHALL reach `Failed()`.
+
+#### Scenario: Forbidden call
+- **WHEN** a handler runs `remove.Call(id); done.Set(true)` and the procedure calls `cx.Fail(403)`
+- **THEN** `done` is not set, `remove.Pending()` is `false` and `remove.Failed()` is `status 403`
+
+### Requirement: Procedures behind middleware
+A procedure created by code of a package of a route tree, or of a package
+attached to a directory (`//templstack:attach`), SHALL be served behind the
+middleware chain of that directory, whatever its name and however the creating
+code reaches `ui.NewProcN` (directly, through a wrapper function, or from a
+function literal). A procedure created only by code outside those packages
+SHALL have no middleware; where it is served at all is `tree-isolation`'s.
+
+#### Scenario: Procedure in a guarded directory
+- **WHEN** `admin/procs.go` declares `var Ban = ui.NewProc1("admin.ban", ban)` and a signed-out visitor calls it
+- **THEN** the middleware of `admin` answers and `ban` does not run
+
+#### Scenario: Created through a wrapper
+- **WHEN** `admin` creates a procedure with `shared.Register("admin.purge", fn)`, a function of a package outside the tree that calls `ui.NewProc1`
+- **THEN** the procedure is served behind the middleware of `admin`
+
+#### Scenario: Name not a literal
+- **WHEN** `admin` creates a procedure whose name is built from a constant and a variable
+- **THEN** the procedure is served behind the middleware of `admin`
+
+#### Scenario: Second mount of the browser files
+- **WHEN** a program of a route tree also mounts `ui.Assets()` at `/_templstack/` on its own mux and a call to `admin.ban` arrives there
+- **THEN** the response is 404 and neither the middleware of `admin` nor `ban` runs
+
+#### Scenario: Procedure outside the tree
+- **WHEN** package `shared`, outside the route tree and attached by no directory, declares a procedure at package level
+- **THEN** a call through the tree's handler answers 404; in a program without route trees, calls reach it without middleware
+
+#### Scenario: Procedure of an attached package
+- **WHEN** `admin` attaches `features/ban`, whose `procs.go` declares procedure `ban.user`, and a signed-out visitor calls it
+- **THEN** the middleware of `admin` answers and the function does not run
+
+### Requirement: A procedure of two chains
+When the code that created a procedure belongs to packages of two different
+chains, the program SHALL panic at start-up with a message naming the
+procedure and the import paths of both directories' packages. Packages whose
+chains hold the same middleware SHALL count as one chain. When the panic is
+recovered, as for a procedure created while serving a request, every call
+of the procedure SHALL get 500.
+
+#### Scenario: Two chains
+- **WHEN** a function of `public`, which has middleware `Log`, creates a procedure on behalf of `admin`, which has `RequireAdmin`, from `admin`'s package initialization
+- **THEN** the program panics while starting, naming the procedure, `public` and `admin`
+
+#### Scenario: Panic recovered
+- **WHEN** the panic of a procedure of two chains was recovered and the procedure is called
+- **THEN** the response is 500 and neither chain's function runs
+
+### Requirement: Order of the call checks and middleware
+A call SHALL be checked for its name (404), method (405), content type (415),
+cross-origin protection and `X-Templstack-Request` (403) before the middleware
+runs, and SHALL have its body read and decoded (413, 400) only after the
+middleware handed the request on.
+
+#### Scenario: Forged call
+- **WHEN** a cross-site browser request calls `admin.ban`
+- **THEN** the response is 403 and the middleware does not run
+
+#### Scenario: Refused call is not decoded
+- **WHEN** the middleware refuses a call whose body is not valid JSON
+- **THEN** the response is the middleware's, not 400
+
+### Requirement: Values from middleware reach the procedure
+`cx.Context()` and `cx.Request()` SHALL be the context and request that the
+last middleware handed on, carrying the values middleware set.
+
+#### Scenario: Signed-in user in a procedure
+- **WHEN** the middleware of `admin` hands on a request whose context holds the user `u` and `ban` reads it from `cx.Context()`
+- **THEN** `ban` receives `u`
+
+### Requirement: Redirects from middleware to a call
+A redirect (a 3xx status with `Location`) that middleware answers to a
+procedure call SHALL become the procedure redirect answer: 204 with
+`X-Templstack-Redirect` holding the location, `Cache-Control: no-store` and no
+body; the browser SHALL treat it as a redirect from `cx.Redirect`. The
+destination rule SHALL apply; a refused destination SHALL give a 500 without
+detail, logged. Another refusal, such as 401 or 403, SHALL be a failed call.
+
+#### Scenario: Signed-out click
+- **WHEN** a signed-out visitor clicks a button whose handler calls `Ban.Call(id)` and the middleware answers `http.Redirect(w, r, "/signin", http.StatusSeeOther)`
+- **THEN** the response is 204 with `X-Templstack-Redirect: /signin`, the handler stops at the call without a console error, and the sign-in page is shown
+
+#### Scenario: Forbidden
+- **WHEN** the middleware answers 403 to a call
+- **THEN** the call fails as a rejected request does, and `Failed()` is set
+
+### Requirement: Procedures name stale shards
+`cx.Refresh(shards...)` inside a procedure SHALL make a successful answer
+carry the header `X-Templstack-Refresh` with the names of the shards, joined
+by `,`, each once, in the order of their first naming. Its parameter SHALL be
+`ui.Shard`, which only `ui.Shard0` to `ui.Shard3` implement. An answer of a
+call that did not name a shard, that failed, or that redirects SHALL NOT
+carry the header.
+
+#### Scenario: Two shards named
+- **WHEN** a procedure calls `cx.Refresh(todoList)`, then `cx.Refresh(summary, todoList)`
+- **THEN** the answer carries `X-Templstack-Refresh: todos.list,todos.summary`
+
+#### Scenario: No shard named
+- **WHEN** a procedure does not call `cx.Refresh`
+- **THEN** the answer has no `X-Templstack-Refresh` header
+
+#### Scenario: Panic after naming
+- **WHEN** a procedure calls `cx.Refresh(todoList)` and then panics
+- **THEN** the answer is a 500 without the header
+
+#### Scenario: Redirect wins
+- **WHEN** a procedure calls `cx.Refresh(todoList)` and `cx.Redirect("/done")`
+- **THEN** the answer is the redirect answer without the refresh header
+
+### Requirement: Call policy at declaration
+`ui.NewProc0` to `ui.NewProc3` SHALL take an optional last argument, the call
+policy: `ui.Overlap` (the default), `ui.Drop`, `ui.Latest` or `ui.Queue`.
+More than one policy, or a value that is none of the four, SHALL panic at
+start-up with a message naming the procedure.
+
+#### Scenario: Declared with a policy
+- **WHEN** a package declares `var pay = ui.NewProc1("shop.pay", payFn, ui.Drop)`
+- **THEN** the program starts and the procedure has the policy `ui.Drop`
+
+#### Scenario: Declared without a policy
+- **WHEN** a package declares a procedure without a policy
+- **THEN** the procedure has the policy `ui.Overlap`
+
+#### Scenario: Two policies
+- **WHEN** a procedure is declared with `ui.Drop, ui.Queue`
+- **THEN** the program panics while starting, naming the procedure
+
+### Requirement: The policy reaches the browser in the payload
+The payload entry of a procedure capture SHALL be its name for `ui.Overlap`
+and `[name, policy]` otherwise, with policy `drop`, `latest` or `queue`. The
+policy names SHALL be pinned for server and browser by
+`browser/testdata/procedures.json`.
+
+#### Scenario: Default policy
+- **WHEN** a handler that calls `double`, declared without a policy, is rendered
+- **THEN** its payload entry for the procedure is `"math.double"`
+
+#### Scenario: Drop policy
+- **WHEN** a handler that calls `pay`, declared with `ui.Drop`, is rendered
+- **THEN** its payload entry for the procedure is `["shop.pay","drop"]`
+
+### Requirement: The server does not enforce the policy
+The call endpoint SHALL serve every call it receives whatever the procedure's
+policy: the policy is a browser behaviour. The documentation SHALL say that a
+procedure whose effect must not happen twice has to enforce that on the
+server, and that a call the browser replaced may still run to its end.
+
+#### Scenario: Two calls of a dropping procedure
+- **WHEN** two requests for a procedure declared with `ui.Drop` arrive at once
+- **THEN** both run and both are answered
+
+### Requirement: Emitting events from a procedure
+`cx.Emit(name)` and `cx.Emit(name, detail)` inside a procedure SHALL add the
+event to the call's answer, in the order of the calls, in the header
+`X-Templstack-Emit`: a JSON array of `[name, detail]` pairs in printable
+ASCII, the detail the empty string when none was given. The header SHALL be
+written on the 200 answer and on the 204 redirect answer, and not when the
+procedure panics. A detail that is not valid UTF-8 SHALL be sent with each
+invalid sequence replaced by U+FFFD.
+
+#### Scenario: Toast from a procedure
+- **WHEN** a procedure calls `cx.Emit("app:toast", "saved")` and returns
+- **THEN** the answer carries `X-Templstack-Emit: [["app:toast","saved"]]`
+
+#### Scenario: Emit and redirect
+- **WHEN** a procedure calls `cx.Emit("app:toast", "welcome")` and `cx.Redirect("/account")`
+- **THEN** the 204 answer carries both headers
+
+#### Scenario: Invalid UTF-8 in a detail
+- **WHEN** a procedure emits a detail holding the byte `0xff`
+- **THEN** the header holds `\ufffd` in its place
+
+#### Scenario: Text outside ASCII
+- **WHEN** a procedure emits the detail `olá ✓`
+- **THEN** the header holds `ol\u00e1 \u2713`
+
+### Requirement: Emitted events are checked
+An emitted name SHALL follow the application event name rule: a valid event
+name of at most 64 bytes holding `-`, `:` or `.`, not starting with
+`templstack:` in any case. An answer SHALL hold at most
+8 events, details of at most 256 bytes and a header of at most 4096 bytes.
+Otherwise, and for a second detail, the call SHALL answer 500, logged with
+the procedure and the reason, never the detail.
+`browser/testdata/procedures.json` SHALL pin the rule and the limits.
+
+#### Scenario: Standard event name
+- **WHEN** a procedure calls `cx.Emit("click")`
+- **THEN** the answer is a 500 and the log names the procedure and the rule
+
+#### Scenario: Too many events
+- **WHEN** a procedure emits 9 events
+- **THEN** the answer is a 500
+
+#### Scenario: Detail too long
+- **WHEN** a procedure emits a detail of 257 bytes
+- **THEN** the answer is a 500 and the log does not hold the detail
+
+#### Scenario: Event of the framework
+- **WHEN** a procedure calls `cx.Emit("Templstack:navigate")`
+- **THEN** the answer is a 500 and the log names the rule
+
+### Requirement: Declaring a stream
+`ui.NewStream0` to `ui.NewStream3` SHALL create a stream from a name unique
+among procedures and streams and a function that takes `*ui.Cx`, zero to
+three arguments and `send func(V) error`, and returns an error. Options SHALL
+be at most one call policy, at most one `ui.StreamLimits` and at most one
+`ui.Restart`; anything else, and `ui.Restart` with `ui.Queue`, SHALL panic at
+start-up naming the stream.
+
+#### Scenario: Declared at package level
+- **WHEN** a package declares `var feed = ui.NewStream1("app.feed", feedFn, ui.Latest)`
+- **THEN** the program has a stream endpoint for `app.feed`
+
+#### Scenario: Name of a procedure
+- **WHEN** a stream is declared with the name of a procedure
+- **THEN** the program panics while starting, naming it
+
+#### Scenario: Restart with a queue
+- **WHEN** a stream is declared with `ui.Queue, ui.Restart`
+- **THEN** the program panics while starting, naming the stream
+
+### Requirement: Default policy of a stream
+A stream declared without a call policy SHALL have the policy `ui.Latest`,
+written in its payload entry as `[name, "latest"]`; `ui.Overlap` SHALL apply
+only when declared, written as the name alone.
+
+#### Scenario: Default policy of a stream
+- **WHEN** a package declares a stream without a policy
+- **THEN** its payload entry is `["app.feed","latest"]`, and a new `Each` aborts the one under way
+
+#### Scenario: Overlap declared
+- **WHEN** a package declares a stream with `ui.Overlap`
+- **THEN** its payload entry is `"app.feed"`
+
+### Requirement: The stream endpoint checks requests as a call
+`POST /_templstack/stream/NAME` SHALL pass the checks of the call endpoint
+through the same function, with the same statuses, before the function
+runs. The stream endpoint SHALL answer 404 for a procedure's name and the
+call endpoint 404 for a stream's name.
+
+#### Scenario: Missing header
+- **WHEN** a stream request arrives without `X-Templstack-Request`
+- **THEN** the response has status 403 and the function does not run
+
+#### Scenario: Procedure name
+- **WHEN** a stream request names a procedure
+- **THEN** the response has status 404
+
+### Requirement: Stream framing
+A stream SHALL answer 200 with `application/x-ndjson`, `Cache-Control:
+no-store` and `X-Accel-Buffering: no`, one JSON array per line:
+`["value", TYPE, VALUE]` per value, `["ping"]` after 15 s without a frame,
+then `["end"]` (returned `nil`), `["fail"]` (failed) or `["shutdown"]` (the
+server's shutdown), as `browser/testdata/procedures.json` pins them. Each
+frame SHALL be flushed, with a write deadline; a ping before the first value
+SHALL start the answer.
+
+#### Scenario: Three rows
+- **WHEN** a stream sends three values and returns `nil`
+- **THEN** the body holds three value frames and `["end"]`, in order
+
+#### Scenario: Error after a value
+- **WHEN** a stream sends a value and returns an error holding `secret`
+- **THEN** the body ends with `["fail"]`, does not hold `secret`, and the log does
+
+#### Scenario: Idle stream
+- **WHEN** a stream sends one value and then waits 40 seconds before it returns `nil`
+- **THEN** the body holds the value frame, two `["ping"]` frames and `["end"]`
+
+### Requirement: Stream limits
+A stream SHALL end with `["fail"]`, logged, when it runs past its duration,
+sends more values than its limit, or a frame over its byte limit; `send`
+SHALL return an error from then on and the request's context SHALL be
+cancelled. The defaults SHALL be 5 minutes, 10000 values and 1 MiB per frame,
+which is also the maximum. `ui.NoLimit` as `Duration` or `Values` SHALL lift
+that limit; for `ValueBytes`, and any other negative value, it SHALL panic.
+
+#### Scenario: Duration over
+- **WHEN** a stream with `ui.StreamLimits{Duration: time.Second}` keeps sending past one second
+- **THEN** `send` returns an error and the body ends with `["fail"]`
+
+#### Scenario: Value over the byte limit
+- **WHEN** a stream sends a value whose frame exceeds its byte limit
+- **THEN** `send` returns an error, the value is not written and the body ends with `["fail"]`
+
+#### Scenario: No time limit
+- **WHEN** a stream with `ui.StreamLimits{Duration: ui.NoLimit}` sends ten values 50 seconds apart and returns `nil`
+- **THEN** every `send` succeeds, three `["ping"]` frames precede each value and the body ends with `["end"]`
+
+#### Scenario: No limit on the frame size
+- **WHEN** a stream is declared with `ui.StreamLimits{ValueBytes: ui.NoLimit}`
+- **THEN** the program panics while starting, naming the stream
+
+### Requirement: A client that went away stops the stream
+When the client goes away, the request's context SHALL be cancelled and
+`send` SHALL return an error.
+
+#### Scenario: Aborted request
+- **WHEN** the browser aborts a stream request
+- **THEN** the next `send` returns an error
+
+### Requirement: Redirects and panics in a stream
+Before the first frame a stream SHALL answer a redirect and a panic as a
+call does (204 with `X-Templstack-Redirect`, 500). After the first frame a
+redirect SHALL be refused and logged, and a panic logged; both SHALL end the
+stream with `["fail"]`. `cx.Emit` in a stream SHALL end it as failed, logged.
+
+#### Scenario: Redirect before a value
+- **WHEN** a stream calls `cx.Redirect("/login")` and returns before sending
+- **THEN** the answer is 204 with `X-Templstack-Redirect: /login`
+
+#### Scenario: Redirect after a value
+- **WHEN** a stream sends a value and then calls `cx.Redirect("/login")` and returns
+- **THEN** the body ends with `["fail"]` and the log names the refused redirect
+
+### Requirement: Procedure failures reach the error hook
+The error hook SHALL be told, after the answer is written, of a procedure
+that panics, whose result fails to encode, whose redirect destination is
+refused, or that gives `cx.Fail` a status outside 400 to 599: kind
+`procedure`, the procedure's name, status 500. It SHALL NOT be told of a
+result, a redirect, a status chosen with `cx.Fail`, or a refused call (400,
+403, 404, 405, 413, 415). Nothing of the failure SHALL reach the browser
+beyond what the answer holds without a hook.
+
+#### Scenario: Panicking procedure
+- **WHEN** `hello.sign` panics with `boom`
+- **THEN** the answer is 500 without `boom`, and the hook is told once with kind `procedure`, name `hello.sign`, status 500 and the panic value `boom`
+
+#### Scenario: Chosen status
+- **WHEN** a procedure calls `cx.Fail(409)`
+- **THEN** the answer is 409 and the hook is not told
+
+#### Scenario: Refused call
+- **WHEN** a call arrives without `X-Templstack-Request: 1`, or with a body that does not decode
+- **THEN** the answer is 403 or 400 and the hook is not told
+
+#### Scenario: Refused destination
+- **WHEN** a procedure calls `cx.Redirect("javascript:alert(1)")`
+- **THEN** the answer is 500 and the hook is told once with kind `procedure` and an error that names the destination
+
+#### Scenario: Arguments stay out of the report
+- **WHEN** a procedure called with the text `secret` panics
+- **THEN** neither the failure's error nor its stack contains `secret`
+
+### Requirement: Stream failures reach the error hook
+The error hook SHALL be told, after the answer ends, of every stream failure
+the framework logs, with kind `stream`, the stream's name and the status of
+the answer: 500 before the first frame, 200 once the answer is a stream that
+ends with `["fail"]`. It SHALL NOT be told of a stream whose client went
+away, a redirect or a chosen status before the first frame, or a refused
+stream request.
+
+#### Scenario: Panic before the first frame
+- **WHEN** stream `hello.ticks` panics before it sends a value
+- **THEN** the answer is 500 and the hook is told once with kind `stream`, name `hello.ticks`, status 500 and the panic value
+
+#### Scenario: Failure after the first frame
+- **WHEN** a stream sends one value and then returns an error, breaks a limit, redirects or calls `cx.Fail(409)`
+- **THEN** the answer ends with `["fail"]` and the hook is told once with kind `stream` and status 200
+
+#### Scenario: Function that outlives its limit
+- **WHEN** a stream's function ignores its context past its duration and the grace, its client still there
+- **THEN** the hook is told once with kind `stream` and status 200
+
+#### Scenario: Function slow to notice the client left
+- **WHEN** the client of a stream goes away and the function, ignoring its context, outlives the grace
+- **THEN** the hook is not told and the log holds the line at debug level only
+
+#### Scenario: Client gone
+- **WHEN** the client of a stream goes away and the function returns
+- **THEN** the hook is not told
+
+#### Scenario: Chosen status before the first frame
+- **WHEN** a stream calls `cx.Fail(409)` before it sends a value
+- **THEN** the answer is 409 and the hook is not told
+
+### Requirement: Calls of another build are refused
+A procedure call or stream read whose `X-Templstack-Page` names another
+build than the server's SHALL be answered `412 Precondition Failed` with
+`X-Templstack-Page` naming the server's build and `Cache-Control: no-store`,
+after the request checks and before its body is read; the procedure and its
+middleware SHALL NOT run. A call without the header SHALL be served as
+before. The build SHALL change whenever the executable changes.
+
+#### Scenario: Old page
+- **WHEN** a call carries `X-Templstack-Page: b1` and the server's build is `b2`
+- **THEN** the answer is 412 with `X-Templstack-Page: b2` and the procedure did not run
+
+#### Scenario: No header
+- **WHEN** a call carries no `X-Templstack-Page`
+- **THEN** it is served as before
+
+### Requirement: Streams end at shutdown
+When the server of a stream starts `Shutdown`, or had started it when the
+stream begins, its context SHALL be cancelled and `send` SHALL fail; the
+answer SHALL end with `["shutdown"]`, logged at debug level and not told to
+the error hook, also when the function outlives the grace. A function that
+returned before SHALL end as it returned. A server SHALL be registered at its
+first request through the framework's assets handler.
+
+#### Scenario: Shutdown with an open stream
+- **WHEN** a server with an open stream declared with `ui.StreamLimits{Duration: ui.NoLimit}` is shut down
+- **THEN** `Shutdown` returns within a second, the function's context is cancelled and the body ends with `["shutdown"]`
+
+#### Scenario: Function that ignores its context
+- **WHEN** a stream's function ignores its context while its server shuts down
+- **THEN** after the grace the body ends with `["shutdown"]` and the error hook is not told
+
+#### Scenario: Stream after the shutdown began
+- **WHEN** a stream starts on a server whose shutdown began after an earlier request
+- **THEN** it ends at once with `["shutdown"]`
+
+#### Scenario: Function returned first
+- **WHEN** the shutdown begins after a stream's function returned `nil`
+- **THEN** the body ends with `["end"]`
+
+### Requirement: Read timeout and streams
+A server's `ReadTimeout` SHALL NOT cut a stream that stays open longer, over
+HTTP/1.1 or HTTP/2: the stream's body is read before its function runs.
+
+#### Scenario: Short read timeout
+- **WHEN** a server with a `ReadTimeout` of 200 ms serves a stream that sends a value after one second
+- **THEN** the value arrives and the function's context was not cancelled
+
+### Requirement: Frame write deadline
+The write deadline of a frame SHALL bound its write and be cleared once it
+is written, over HTTP/1.1 and HTTP/2: a client that stops reading is
+dropped, and a stream that writes nothing for longer is not cut.
+
+#### Scenario: Quiet stream over HTTP/2
+- **WHEN** a stream served over HTTP/2 sends a value, waits longer than the write deadline of a frame and sends another
+- **THEN** both values and `["end"]` arrive and the function's context was not cancelled
+
+#### Scenario: Client that never reads over HTTP/2
+- **WHEN** a client over HTTP/2 opens a stream that sends large values and never reads
+- **THEN** a write fails at its deadline and `send` returns an error
+
+### Requirement: Write timeout and streams
+A server's `WriteTimeout` SHALL NOT cut a stream that stays open longer, over
+HTTP/1.1 or HTTP/2, behind a response writer that supports write deadlines:
+the stream clears it when it starts, and each frame's write has a deadline
+of its own.
+
+#### Scenario: Short write timeout over HTTP/2
+- **WHEN** a server over HTTP/2 with a `WriteTimeout` of 150 ms serves a stream that sends a value after 400 ms and another 400 ms later
+- **THEN** both values and `["end"]` arrive and the function's context was not cancelled
+
+### Requirement: Restart reaches the browser in the payload
+The payload entry of a stream declared with `ui.Restart` SHALL be
+`[name, policy, "restart"]`, with policy `drop`, `latest` or, for
+`ui.Overlap`, `overlap`. A stream without it SHALL keep its entry.
+
+#### Scenario: Restarting stream
+- **WHEN** a handler reads `clock`, declared with `ui.Restart` and no policy
+- **THEN** its payload entry is `["app.clock","latest","restart"]`
+
+#### Scenario: Restarting stream side by side
+- **WHEN** a handler reads `prices`, declared with `ui.Overlap, ui.Restart`
+- **THEN** its payload entry is `["app.prices","overlap","restart"]`
+
+#### Scenario: Shared table
+- **WHEN** the entries of `restartEntries` in `browser/testdata/procedures.json` are read by the Go and the browser tests
+- **THEN** the server writes each valid one for its policy, and the runtime accepts the valid ones and refuses the others

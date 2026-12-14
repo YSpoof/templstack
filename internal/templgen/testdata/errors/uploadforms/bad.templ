@@ -1,0 +1,10 @@
+package uploadforms
+
+templ Bad() {
+	<form { upload.Attrs()... }>
+		<p>{ upload.Error("Avatr") }</p>
+		<p>{ upload.Error("Album") }</p>
+		<p>{ upload.Error("Avatar") }</p>
+	</form>
+	<form enctype="multipart/form-data" { upload.Attrs()... }></form>
+}

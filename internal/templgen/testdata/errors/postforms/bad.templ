@@ -1,0 +1,13 @@
+package postforms
+
+import "github.com/yspoof/templstack/on"
+
+templ Bad() {
+	<div { signup.Attrs()... }></div>
+	<form method="get" { signup.Attrs()... }></form>
+	<form { signup.Attrs()... } { signup.Attrs()... }></form>
+	<p>{ signup.Error("Emial") }</p>
+	<p>{ signup.Error("Address") }</p>
+	<button { on.Click(func() { _ = signup.Values(Signup{}) })... }>x</button>
+	<p>{ signup.Error("Address.City") }</p>
+}

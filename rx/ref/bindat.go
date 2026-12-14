@@ -1,0 +1,81 @@
+package ref
+
+import (
+	"context"
+	"reflect"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/rx"
+)
+
+// BindAtRef is the generated form of BindAt: the field's state from the row
+// of the first element of rows whose Key field equals key (the field's zero
+// value when none has it) and the marker data-ts-model="TOKEN [SIGNAL, KEY,
+// FIELD] OPTIONS". Go code outside a template, a helper that returns
+// attributes for example, calls it with its ctx where a template writes
+// BindAt. Like BindRef it writes the value attribute, or for a bool field
+// checked, which an element that writes its own would have twice: the
+// generator writes BindAtContentRef there, and a helper for such an element
+// calls that itself. It panics, naming BindAt, on a signal of another
+// render, a row that is not a struct or has no Key field of the key's type,
+// a field the row does not have, Key as the field, a field that is no
+// string, bool, int or float64, and options on a bool field.
+func BindAtRef[R any, K ~int | ~string](ctx context.Context, rows rx.Signal[[]R], key K, field string, options ...rx.BindOption) templ.Attributer {
+	v := rowField(rows.Get(), key, field)
+	if checkbox(bindAt, v, options) {
+		return templ.OrderedAttributes{{Key: "checked", Value: v.Bool()}, model(ctx, bindAt, nil, rows, key, field)}
+	}
+	return templ.OrderedAttributes{{Key: "value", Value: render.FormatValue(v)}, model(ctx, bindAt, options, rows, key, field)}
+}
+
+// BindAtContentRef is the generated form of BindAt on a textarea, a select,
+// an input that writes its own value attribute and a checkbox that writes
+// its own checked: the marker alone, as BindContentRef writes it.
+func BindAtContentRef[R any, K ~int | ~string](ctx context.Context, rows rx.Signal[[]R], key K, field string, options ...rx.BindOption) templ.Attributer {
+	checkbox(bindAt, rowField(rows.Get(), key, field), options) // panics on options for a checkbox
+	return templ.OrderedAttributes{model(ctx, bindAt, options, rows, key, field)}
+}
+
+// bindAt is the name of the binding in the messages.
+const bindAt = "rx.BindAt"
+
+// rowField returns the field named field of the first row whose Key equals
+// key, or the field's zero value when no row has the key. It panics, as
+// BindAtRef does, when R, K or field cannot make a keyed binding.
+func rowField[R any, K ~int | ~string](rows []R, key K, field string) reflect.Value {
+	t := reflect.TypeFor[R]()
+	if t.Kind() != reflect.Struct {
+		panic(bindAt + ": the rows must be structs, not " + t.String())
+	}
+	keyField, ok := ownField(t, "Key")
+	if !ok || keyField.Type != reflect.TypeFor[K]() {
+		panic(bindAt + ": " + t.String() + " needs a Key field of type " + reflect.TypeFor[K]().String() + " to be bound by key")
+	}
+	if field == "Key" {
+		panic(bindAt + ": the Key field cannot be bound: writing it would move the binding to another row")
+	}
+	target, ok := ownField(t, field)
+	if !ok {
+		panic(bindAt + ": " + t.String() + " has no field " + `"` + field + `"`)
+	}
+	switch target.Type.Kind() {
+	case reflect.String, reflect.Bool, reflect.Int, reflect.Float64:
+	default:
+		panic(bindAt + ": field " + `"` + field + `"` + " of " + t.String() + " has type " + target.Type.String() + ", which holds no string, bool, int or float64")
+	}
+	for _, row := range rows {
+		if v := reflect.ValueOf(row); v.Field(keyField.Index[0]).Interface().(K) == key {
+			return v.Field(target.Index[0])
+		}
+	}
+	return reflect.Zero(target.Type)
+}
+
+// ownField returns the exported field name of the struct type t that t
+// declares itself: not an embedded field, nor one promoted from it.
+func ownField(t reflect.Type, name string) (reflect.StructField, bool) {
+	f, ok := t.FieldByName(name)
+	return f, ok && f.IsExported() && !f.Anonymous && len(f.Index) == 1
+}

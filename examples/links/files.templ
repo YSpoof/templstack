@@ -1,0 +1,11 @@
+package main
+
+import "strings"
+
+// Files is the page for /files and everything below it; its link is
+// Files(path ...string), and none gives /files.
+//
+//templstack:page
+templ Files(path []string) {
+	<h1 class="files">Files { strings.Join(path, " / ") }</h1>
+}

@@ -1,0 +1,42 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Home is the page for /: a button that renders the panel again.
+//
+//templstack:page
+templ Home() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Kept elements</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Kept elements</h1>
+			<button class="again" { on.Click(func() { panel.Refresh() })... }>Render the panel again</button>
+			@panel.Component()
+		</body>
+	</html>
+}
+
+// Panel is the shard. The count follows every render. The notes are kept
+// whole: the first render's text and whatever the visitor did inside stay.
+// The badge keeps only its class as the visitor's browser has it; its text
+// follows the answer.
+templ Panel() {
+	{{ n := rendered() }}
+	<p class="count">Rendered { n } times.</p>
+	<div id="notes" { Keep()... }>
+		<p>First rendered as number { n }.</p>
+		<textarea placeholder="Notes that stay"></textarea>
+		<details><summary>More</summary>Opened or closed as you left it.</details>
+	</div>
+	<p id="badge" class="badge" { Keep("class")... }>Badge of render { n }.</p>
+}

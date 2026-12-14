@@ -1,0 +1,9 @@
+package a
+
+import . "github.com/yspoof/templstack/rx"
+
+// Page greets name, which the browser can change.
+templ Page(name string) {
+	{{ who := State(ctx, name) }}
+	<p>Hello, @Text(who.Get())!</p>
+}

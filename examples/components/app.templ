@@ -1,0 +1,48 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Components is the page for /: one Panel around two calls of Counter.
+//
+//templstack:page
+templ Components() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Components</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Components</h1>
+			@Panel("Two counters") {
+				@Counter("first", 3)
+				@Counter("second", -2)
+			}
+		</body>
+	</html>
+}
+
+// Panel is a component with children: what the caller writes between the
+// braces of @Panel(...) { ... } is rendered where { children... } stands.
+templ Panel(title string) {
+	<section class="panel">
+		<h2>{ title }</h2>
+		{ children... }
+	</section>
+}
+
+// Counter shows a number that buttons change in the browser. Each call
+// creates its own signal, so two counters on one page are independent.
+templ Counter(id string, start int) {
+	{{ count := State(ctx, start) }}
+	<div class="counter" id={ id }>
+		<p>Counter from { start }: <strong class="count">{ count.Get() }</strong></p>
+		<button class="minus" { on.Click(func() { count.Set(count.Get() - 1) })... }>-1</button>
+		<button class="plus" { on.Click(func() { count.Set(count.Get() + 1) })... }>+1</button>
+		<button class="reset" { on.Click(func() { count.Set(start) })... } disabled?={ count.Get() == start }>Reset</button>
+	</div>
+}

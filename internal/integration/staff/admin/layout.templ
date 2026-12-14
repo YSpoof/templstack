@@ -1,0 +1,27 @@
+package admin
+
+import (
+	"net/http"
+
+	"github.com/yspoof/templstack/internal/integration/account"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout guards every page under /staff/admin: a visitor who is not signed
+// in gets 401, one who is signed in but is not the lead 403. Nothing of the
+// page is sent: the error page of staff renders with the status, above this
+// layout, so the guard does not apply to it.
+//
+//templstack:layout
+templ Layout() {
+	switch account.SignedIn(ctx) {
+		case "":
+			@ui.Fail(http.StatusUnauthorized)
+		case lead:
+			<section class="card staff-room">
+				{ children... }
+			</section>
+		default:
+			@ui.Fail(http.StatusForbidden)
+	}
+}

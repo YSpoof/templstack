@@ -1,0 +1,8 @@
+package keep
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Panel() {
+	<video id="intro" src="/intro.mp4" { Keep()... }></video>
+	<nav id="menu" class="closed" { Keep("class", "aria-expanded", "data-tab")... }></nav>
+}

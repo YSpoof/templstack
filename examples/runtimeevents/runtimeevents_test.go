@@ -1,0 +1,55 @@
+package main
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/yspoof/templstack/ui/uitest"
+)
+
+// TestPage checks that the page loads its own script after the runtime's,
+// and holds the shard, the two buttons and the hidden message.
+func TestPage(t *testing.T) {
+	response := uitest.New(t, app()).Get("/")
+	if response.Status != http.StatusOK {
+		t.Fatalf("GET /: status %d", response.Status)
+	}
+	page := response.Body
+	for _, want := range []string{`<script type="module" src="/events.js"></script>`, `<p class="trouble" hidden></p>`, ` runtimeevents.stamp 1 []-->`, `data-stamp`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page lacks %s:\n%s", want, page)
+		}
+	}
+}
+
+// TestScript checks that events.js is served as JavaScript and listens to
+// the runtime's three events on the document.
+func TestScript(t *testing.T) {
+	response := uitest.New(t, app()).Get("/events.js")
+	if response.Status != http.StatusOK || !strings.HasPrefix(response.Header.Get("Content-Type"), "text/javascript") {
+		t.Fatalf("GET /events.js: %d %s", response.Status, response.Header.Get("Content-Type"))
+	}
+	body := response.Body
+	for _, want := range []string{`"templstack:shard"`, `"templstack:navigate"`, `"templstack:error"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("events.js does not listen to %s", want)
+		}
+	}
+}
+
+// TestRequests calls the procedure and the shard as the browser does: the
+// procedure answers 500, which the browser reports as templstack:error with
+// status 500; the shard renders again with the next stamp.
+func TestRequests(t *testing.T) {
+	c := uitest.New(t, app())
+	if response := c.Call(broken); response.Status != http.StatusInternalServerError {
+		t.Errorf("call: status %d, want 500", response.Status)
+	}
+	placement := c.Get("/").Shard(stamp, 1)
+	before := renders.Load()
+	response := c.Refresh(placement)
+	if response.Status != http.StatusOK || !strings.Contains(response.Body, `data-stamp`) || renders.Load() != before+1 {
+		t.Errorf("shard: %d %s, renders %d after %d", response.Status, response.Body, renders.Load(), before)
+	}
+}

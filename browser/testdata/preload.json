@@ -1,0 +1,34 @@
+{
+ "constants": {"prefetchDelay": 80, "visibleDelay": 200, "prefetchConcurrent": 2, "visiblePerPage": 8},
+ "chains": [
+  {"chain": [null], "value": null, "why": "no attribute anywhere"},
+  {"chain": ["hover"], "value": "hover", "why": "on the link"},
+  {"chain": ["visible"], "value": "visible", "why": "on the link"},
+  {"chain": ["off"], "value": "off", "why": "on the link"},
+  {"chain": ["hover", null, null], "value": "hover", "why": "on an ancestor"},
+  {"chain": ["visible", null], "value": "visible", "why": "on an ancestor"},
+  {"chain": ["hover", "visible"], "value": "visible", "why": "the nearest decides"},
+  {"chain": ["visible", "hover"], "value": "hover", "why": "the nearest decides"},
+  {"chain": ["off", "hover"], "value": "off", "why": "off above cannot be undone"},
+  {"chain": ["off", null, "visible"], "value": "off", "why": "off above cannot be undone"},
+  {"chain": ["hover", "off"], "value": "off", "why": "off below"},
+  {"chain": ["visible", "eager"], "value": "eager", "why": "an unknown value is the nearest"},
+  {"chain": ["hover", ""], "value": "", "why": "an empty value is the nearest"}
+ ],
+ "triggers": [
+  {"value": "hover", "connection": null, "triggers": ["pointer", "touch", "focus"]},
+  {"value": "visible", "connection": null, "triggers": ["pointer", "touch", "focus", "viewport"]},
+  {"value": "off", "connection": null, "triggers": []},
+  {"value": "eager", "connection": null, "triggers": []},
+  {"value": "", "connection": null, "triggers": []},
+  {"value": null, "connection": null, "triggers": []},
+  {"value": "visible", "connection": {"effectiveType": "4g"}, "triggers": ["pointer", "touch", "focus", "viewport"]},
+  {"value": "visible", "connection": {"effectiveType": "3g"}, "triggers": ["pointer", "touch", "focus", "viewport"]},
+  {"value": "visible", "connection": {"effectiveType": "2g"}, "triggers": ["pointer", "touch", "focus"]},
+  {"value": "visible", "connection": {"effectiveType": "slow-2g"}, "triggers": ["pointer", "touch", "focus"]},
+  {"value": "hover", "connection": {"effectiveType": "slow-2g"}, "triggers": ["pointer", "touch", "focus"]},
+  {"value": "hover", "connection": {"saveData": true}, "triggers": []},
+  {"value": "visible", "connection": {"saveData": true, "effectiveType": "4g"}, "triggers": []},
+  {"value": "visible", "connection": {"saveData": false, "effectiveType": "4g"}, "triggers": ["pointer", "touch", "focus", "viewport"]}
+ ]
+}

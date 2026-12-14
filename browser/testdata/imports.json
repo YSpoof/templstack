@@ -1,0 +1,453 @@
+{
+  "appEvents.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "bind.js": {
+    "static": [
+      "expr.js",
+      "dom.js",
+      "wire.js",
+      "handlers.js",
+      "model.js",
+      "triggers.js",
+      "refs.js",
+      "current.js",
+      "form.js",
+      "guard.js",
+      "urlState.js",
+      "procedure.js",
+      "appEvents.js",
+      "reactive.js"
+    ],
+    "dynamic": [
+      "debug.js"
+    ]
+  },
+  "busy.js": {
+    "static": [
+      "dom.js",
+      "appEvents.js",
+      "current.js"
+    ],
+    "dynamic": []
+  },
+  "current.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "debug.js": {
+    "static": [
+      "expr.js",
+      "dom.js",
+      "wire.js",
+      "reactive.js"
+    ],
+    "dynamic": []
+  },
+  "dev.js": {
+    "static": [
+      "dom.js",
+      "expr.js",
+      "procedure.js"
+    ],
+    "dynamic": []
+  },
+  "documentLoad.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "dom.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "effectMarker.js": {
+    "static": [
+      "dom.js",
+      "handlers.js",
+      "optimistic.js",
+      "reactive.js",
+      "wire.js",
+      "signalTable.js"
+    ],
+    "dynamic": []
+  },
+  "expr.js": {
+    "static": [
+      "appEvents.js",
+      "documentLoad.js"
+    ],
+    "dynamic": []
+  },
+  "form.js": {
+    "static": [
+      "expr.js",
+      "prefetch.js",
+      "appEvents.js",
+      "busy.js",
+      "shardRefresh.js",
+      "stale.js",
+      "reactive.js",
+      "dom.js",
+      "signalTable.js"
+    ],
+    "dynamic": []
+  },
+  "getForm.js": {
+    "static": [
+      "dom.js",
+      "form.js",
+      "navigatePage.js"
+    ],
+    "dynamic": []
+  },
+  "guard.js": {
+    "static": [
+      "dom.js",
+      "reactive.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
+  "handlers.js": {
+    "static": [
+      "dom.js",
+      "wire.js",
+      "options.js",
+      "optimistic.js"
+    ],
+    "dynamic": []
+  },
+  "keep.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "keepPage.js": {
+    "static": [
+      "dom.js",
+      "keep.js"
+    ],
+    "dynamic": []
+  },
+  "keyedModel.js": {
+    "static": [
+      "wire.js",
+      "reactive.js"
+    ],
+    "dynamic": []
+  },
+  "leave.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "live.js": {
+    "static": [
+      "dom.js",
+      "procedure.js"
+    ],
+    "dynamic": []
+  },
+  "model.js": {
+    "static": [
+      "expr.js",
+      "dom.js",
+      "wire.js",
+      "signalTable.js",
+      "reactive.js",
+      "handlers.js",
+      "keyedModel.js",
+      "options.js"
+    ],
+    "dynamic": []
+  },
+  "morph.js": {
+    "static": [
+      "current.js",
+      "keep.js",
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "navigate.js": {
+    "static": [
+      "dom.js",
+      "navigateApi.js",
+      "navigateHistory.js",
+      "navigatePage.js",
+      "navigateRules.js",
+      "prefetch.js"
+    ],
+    "dynamic": []
+  },
+  "navigateApi.js": {
+    "static": [
+      "dom.js",
+      "expr.js",
+      "navigatePage.js",
+      "getForm.js"
+    ],
+    "dynamic": []
+  },
+  "navigateDocument.js": {
+    "static": [
+      "dom.js",
+      "documentLoad.js",
+      "guard.js",
+      "navigateRules.js"
+    ],
+    "dynamic": []
+  },
+  "navigateHistory.js": {
+    "static": [
+      "dom.js",
+      "expr.js",
+      "navigatePage.js",
+      "getForm.js"
+    ],
+    "dynamic": []
+  },
+  "navigatePage.js": {
+    "static": [
+      "bind.js",
+      "noscript.js",
+      "current.js",
+      "dom.js",
+      "prefetch.js",
+      "guard.js",
+      "snapshot.js",
+      "urlState.js",
+      "keepPage.js",
+      "transition.js",
+      "busy.js",
+      "leave.js",
+      "documentLoad.js",
+      "navigateRules.js"
+    ],
+    "dynamic": []
+  },
+  "navigateRules.js": {
+    "static": [
+      "dom.js",
+      "prefetch.js"
+    ],
+    "dynamic": []
+  },
+  "noscript.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "optimistic.js": {
+    "static": [
+      "dom.js",
+      "reactive.js"
+    ],
+    "dynamic": []
+  },
+  "options.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "policy.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "prefetch.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "procedure.js": {
+    "static": [
+      "expr.js",
+      "appEvents.js",
+      "busy.js",
+      "policy.js",
+      "stream.js",
+      "streamRestart.js",
+      "reactive.js",
+      "shardRefresh.js",
+      "stale.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
+  "reactive.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "refs.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "runtime.js": {
+    "static": [
+      "expr.js",
+      "navigateDocument.js",
+      "dom.js",
+      "morph.js",
+      "bind.js",
+      "effectMarker.js",
+      "appEvents.js",
+      "busy.js",
+      "current.js",
+      "prefetch.js",
+      "shardMarker.js",
+      "keep.js",
+      "shardRequest.js",
+      "shardRefresh.js",
+      "live.js",
+      "shardTiming.js",
+      "shardDigest.js",
+      "transition.js",
+      "stale.js",
+      "upload.js",
+      "optimistic.js",
+      "reactive.js",
+      "procedure.js",
+      "wire.js",
+      "signalTable.js",
+      "reactive.js",
+      "bind.js"
+    ],
+    "dynamic": [
+      "exprs.js",
+      "navigate.js",
+      "pages.js",
+      "dev.js",
+      "workerRegister.js"
+    ]
+  },
+  "shardDigest.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "shardMarker.js": {
+    "static": [
+      "wire.js"
+    ],
+    "dynamic": []
+  },
+  "shardRefresh.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "shardRequest.js": {
+    "static": [
+      "dom.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
+  "shardTiming.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "signalTable.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "snapshot.js": {
+    "static": [
+      "dom.js",
+      "handlers.js",
+      "reactive.js",
+      "urlState.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
+  "stale.js": {
+    "static": [
+      "dom.js",
+      "documentLoad.js"
+    ],
+    "dynamic": []
+  },
+  "stream.js": {
+    "static": [
+      "procedure.js",
+      "wire.js",
+      "stale.js"
+    ],
+    "dynamic": []
+  },
+  "streamRestart.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "transition.js": {
+    "static": [
+      "dom.js",
+      "keep.js"
+    ],
+    "dynamic": []
+  },
+  "triggers.js": {
+    "static": [
+      "dom.js",
+      "wire.js",
+      "options.js",
+      "handlers.js",
+      "optimistic.js",
+      "leave.js",
+      "appEvents.js"
+    ],
+    "dynamic": []
+  },
+  "upload.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "urlState.js": {
+    "static": [
+      "dom.js",
+      "reactive.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
+  "wire.js": {
+    "static": [
+      "procedure.js",
+      "form.js",
+      "reactive.js",
+      "refs.js",
+      "shardRefresh.js",
+      "urlState.js",
+      "signalTable.js"
+    ],
+    "dynamic": []
+  },
+  "workerCache.js": {
+    "static": [],
+    "dynamic": []
+  },
+  "workerRegister.js": {
+    "static": [
+      "dom.js",
+      "procedure.js"
+    ],
+    "dynamic": []
+  },
+  "workerRemove.js": {
+    "static": [],
+    "dynamic": []
+  }
+}

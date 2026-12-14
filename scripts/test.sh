@@ -1,0 +1,38 @@
+#!/bin/sh
+# Checks formatting, builds, vets and tests the whole module. Every step that
+# runs a tool goes through capped.sh.
+#
+#   scripts/test.sh [go test flags]
+#   PKGS=./internal/transpile/... scripts/test.sh -run TestRejected
+#
+# PKGS limits vet and tests to some packages (default ./...).
+set -eu
+cd "$(dirname "$0")/.."
+export PKGS="${PKGS:-./...}"
+
+unformatted=$(gofmt -l .)
+if [ -n "$unformatted" ]; then
+	echo "not formatted with gofmt:"
+	echo "$unformatted"
+	exit 1
+fi
+
+for file in browser/*.js browser/e2e/*.js browser/test/*.mjs; do
+	scripts/capped.sh node --check "$file"
+done
+# Browser unit tests, when there are any. They need no browser.
+if ls browser/test/*.test.mjs >/dev/null 2>&1; then
+	scripts/capped.sh nice -n 5 node --test browser/test/
+fi
+
+# Compiling may need more memory than running, so it gets its own cap.
+# `go test -run '^$'` builds every test binary and runs no test.
+CAP_MEM=4G CAP_TIMEOUT=600 scripts/capped.sh nice -n 3 sh -c \
+	'go vet -p 4 $PKGS && go test -p 4 -run "^$" $PKGS >/dev/null'
+
+# The command's tests build and run small programs through the development
+# loop, which takes a couple of minutes on a busy machine: more than the
+# default time cap.
+# $PKGS is split on purpose: it may hold several patterns.
+# shellcheck disable=SC2086
+CAP_TIMEOUT="${CAP_TIMEOUT:-420}" scripts/capped.sh nice -n 5 go test -p 4 "$@" $PKGS

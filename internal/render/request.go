@@ -1,0 +1,217 @@
+package render
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"sync"
+)
+
+// Request is the record of one HTTP request the framework serves: the
+// cookies set so far, whether the answer's header is written, and whether
+// the request's code read the session. Every entry of the framework (a
+// generated route handler, ui.Page, ui.Assets) installs one, once: an
+// entry inside another finds the outer one's in the request's context.
+type Request struct {
+	mu sync.Mutex
+	// request is the request as it arrived, for its cookies.
+	request *http.Request
+	// kept names the cookie whose deletion is sent with any answer, a
+	// failed one included: the session's, so a sign-out that fails after
+	// ending the session still signs out.
+	kept string
+	// cookies are the cookies set so far, one per name, the last value,
+	// in the order their names were first set.
+	cookies []*http.Cookie
+	// written is set once the answer's header is written: a cookie set
+	// after it would be lost.
+	written bool
+	// sessionRead is set when code of the request read the session or a
+	// flash.
+	sessionRead bool
+	// flash is the request's flash (ui.Flash, ui.Flashed), apart from
+	// cookies, so a flash set and the deletion of the one read never
+	// overwrite each other.
+	flash FlashState
+	// visitor is the name ui.SnapshotVisitor gave the request's visitor,
+	// visitorNamed whether it was called.
+	visitor      string
+	visitorNamed bool
+}
+
+type requestKey struct{}
+
+// WithRequest returns ctx carrying rec.
+func WithRequest(ctx context.Context, rec *Request) context.Context {
+	return context.WithValue(ctx, requestKey{}, rec)
+}
+
+// RequestFrom returns the request record in ctx, or nil.
+func RequestFrom(ctx context.Context) *Request {
+	rec, _ := ctx.Value(requestKey{}).(*Request)
+	return rec
+}
+
+// NewRequest returns the record of r. The deletion of the cookie kept is
+// sent with any answer.
+func NewRequest(r *http.Request, kept string) *Request {
+	return &Request{request: r, kept: kept}
+}
+
+// keptDeletion returns the deletion of the kept cookie set so far, or nil.
+// The caller holds mu.
+func (rec *Request) keptDeletion() *http.Cookie {
+	for _, c := range rec.cookies {
+		if c.Name == rec.kept && c.MaxAge < 0 {
+			return c
+		}
+	}
+	return nil
+}
+
+// Incoming returns the value of the request's cookie named name as it
+// arrived, and whether there is one.
+func (rec *Request) Incoming(name string) (string, bool) {
+	c, err := rec.request.Cookie(name)
+	if err != nil {
+		return "", false
+	}
+	return c.Value, true
+}
+
+// Set records c, replacing a cookie of its name set before. It reports
+// false when the answer's header is already written.
+func (rec *Request) Set(c *http.Cookie) bool {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.written {
+		return false
+	}
+	rec.cookies = slices.DeleteFunc(rec.cookies, func(old *http.Cookie) bool { return old.Name == c.Name })
+	rec.cookies = append(rec.cookies, c)
+	return true
+}
+
+// Lookup returns the cookie named name set in this request, or nil.
+func (rec *Request) Lookup(name string) *http.Cookie {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	for _, c := range rec.cookies {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// Flash is a flash message: a kind and a text.
+type Flash struct{ Kind, Text string }
+
+// FlashState is the flash of a request. Package ui holds its rules
+// (ui/flash.go); the record keeps it under its lock, returns it with the
+// cookies when the header is written and saves and restores it with them.
+type FlashState struct {
+	// Set is the flash ui.Flash set last, nil for none; Shown reports that
+	// the render showed it (ui.Flashed returned it).
+	Set   *Flash
+	Shown bool
+	// Read is what the first ui.Flashed returned, nil for none, once
+	// ReadDone.
+	Read     *Flash
+	ReadDone bool
+	// Carried reports that ui.Flashed found the request's flash cookie,
+	// valid or not: the answer deletes it.
+	Carried bool
+	// Event reports an answer that carries a flash in a header: a
+	// procedure's, or a runtime form submission's.
+	Event bool
+	// Refused, when set, is the kind of request that cannot set a flash.
+	Refused string
+}
+
+// Flash calls fn with the request's flash state, under the record's lock,
+// and whether the answer's header is already written.
+func (rec *Request) Flash(fn func(f *FlashState, written bool)) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	fn(&rec.flash, rec.written)
+}
+
+// Saved is what Cookies returns and Reset restores: the cookies and the
+// flash set so far.
+type Saved struct {
+	cookies []*http.Cookie
+	flash   FlashState
+}
+
+// Cookies returns the cookies and the flash set so far, for Reset.
+func (rec *Request) Cookies() Saved {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	return Saved{cookies: slices.Clone(rec.cookies), flash: rec.flash}
+}
+
+// Reset makes the cookies and the flash set so far saved, as Cookies
+// returned them: those of a render that failed are dropped, but for a
+// deletion of the kept cookie.
+func (rec *Request) Reset(saved Saved) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	deletion := rec.keptDeletion()
+	rec.cookies = slices.Clone(saved.cookies)
+	rec.flash = saved.flash
+	if deletion != nil {
+		rec.cookies = slices.DeleteFunc(rec.cookies, func(c *http.Cookie) bool { return c.Name == rec.kept })
+		rec.cookies = append(rec.cookies, deletion)
+	}
+}
+
+// Write marks the answer's header as written and returns the cookies to
+// send with it, with the flash state: those set so far, or, when send is
+// false (a failed answer), only a deletion of the kept cookie and no flash.
+// Only the first call returns any.
+func (rec *Request) Write(send bool) ([]*http.Cookie, FlashState) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.written {
+		return nil, FlashState{}
+	}
+	rec.written = true
+	if send {
+		return slices.Clone(rec.cookies), rec.flash
+	}
+	if deletion := rec.keptDeletion(); deletion != nil {
+		return []*http.Cookie{deletion}, FlashState{}
+	}
+	return nil, FlashState{}
+}
+
+// ReadSession records that code of the request read the session or a
+// flash: its page is private, no-store.
+func (rec *Request) ReadSession() {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	rec.sessionRead = true
+}
+
+// SessionRead reports whether code of the request read the session or a
+// flash.
+func (rec *Request) SessionRead() bool {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	return rec.sessionRead
+}
+
+// SetVisitor names the request's visitor for snapshots (ui.SnapshotVisitor).
+func (rec *Request) SetVisitor(id string) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	rec.visitor, rec.visitorNamed = id, true
+}
+
+// Visitor returns the name SetVisitor gave, and whether it was called.
+func (rec *Request) Visitor() (string, bool) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	return rec.visitor, rec.visitorNamed
+}

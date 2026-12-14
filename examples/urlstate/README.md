@@ -1,0 +1,33 @@
+# URL state
+
+`Query` declares a signal that lives in the URL's query: here the search term
+`q` and the page number `page`. The server renders the state the URL names, the
+browser writes changes back to the address, and back and forward set them
+again.
+
+Run it from the repository's root and open <http://127.0.0.1:8080>:
+
+```sh
+scripts/capped.sh go run ./examples/urlstate
+```
+
+Try: type "a": 300 ms after the last key the address becomes `/?q=a`, without a
+new history entry, and the results render again. Follow the pager's "2": the
+address is `/?q=a&page=2` and an entry was added, with no request for the page
+in the network tab (only the shard's). Go back and forward: the term and the
+page follow the address. Reload, or open the address in another tab: the same
+state. Try `/?page=x` or `/?page=02`: page 1, never an error.
+
+- `app.templ`: `Search`, the page, which declares `q` and `page` and passes
+  them to the shard.
+- `results.templ`: `Results`, the shard with one page of matches and the pager;
+  `pageURL`, the pager's addresses.
+- `search.go`: the shard's registration, the words and the search.
+- `urlstate_test.go`: the state each address renders, and the binding to the
+  URL the page's signals carry.
+
+No browser test: the address follows only with input.
+
+Read `docs/reactivity.md` (the section "URL state") and `docs/navigation.md`
+("URL state"). After editing, regenerate: `go run ./cmd/templstack generate
+examples/urlstate`.

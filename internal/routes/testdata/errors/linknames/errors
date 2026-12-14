@@ -1,0 +1,7 @@
+2024/index.go:6:6: the typed link of page Index in 2024 would be named 2024Index, which is no exported Go name: give the directories names that start with a letter with an upper-case form
+app.go:6:6: the typed link of page PostsIndex is named PostsIndex, as the link of page Index at posts/index.go:6 is: rename one of them
+links/links.go:5:6: the links package declares PostsIndex, which the generated links_templstack.go declares as the link of page Index at posts/index.go:6: rename it
+links/links.go:7:5: the links package declares url, which the generated links_templstack.go imports: rename it
+links/links.go:9:6: the links package declares templstackHelper: names starting with templstack are reserved for generated code
+links/links.go:12:6: the links package declares PostsPostOK, which the generated links_templstack.go declares as the companion of the link of page Post at posts/post.go:6: rename it
+tags/tagok.go:6:6: the typed link of page TagOK is named TagsTagOK, as the companion of the link of page Tag at tags/tag.go:6 is: rename one of them

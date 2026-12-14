@@ -1,0 +1,1 @@
+posts/index.go:6:2: package posts imports the root package github.com/yspoof/templstack/internal/routes/testdata/errors/cycle, but the root package imports every route package for its handler, so the two would import each other: put shared components in a package outside the root

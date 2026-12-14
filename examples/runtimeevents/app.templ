@@ -1,0 +1,45 @@
+package main
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Events is the page for /: a shard rendered again by a button, a button
+// whose procedure fails slowly, the page's own script, events.js, which
+// hears the runtime's templstack:shard and templstack:error on the document,
+// and a bar styled on data-templstack-busy.
+//
+//templstack:page
+templ Events() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Events for scripts</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+			<script type="module" src="/events.js"></script>
+			<style>
+				html[data-templstack-busy]::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; background: royalblue; }
+			</style>
+		</head>
+		<body>
+			<h1>Events for scripts</h1>
+			<p class="trouble" hidden></p>
+			<button class="again" { on.Click(func() { stamp.Refresh() })... }>Render again</button>
+			<button class="break" { on.Click(func() { broken.Call() })... }>Call a failing procedure</button>
+			<div class="panel">
+				@stamp.Component()
+			</div>
+		</body>
+	</html>
+}
+
+// Stamp is the shard's component: the number of its render, in an element
+// the script sets up after every render.
+templ Stamp() {
+	<p class="stamp" data-stamp>render { strconv.FormatInt(renders.Add(1), 10) }</p>
+}

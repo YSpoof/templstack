@@ -1,0 +1,4 @@
+page.templ:12:7: in function lineTotal: using package variable rate is not supported in a reactive expression (at money.go:7:22)
+page.templ:13:7: in function lineTotal: using package variable rate is not supported in a reactive expression (at money.go:7:22)
+page.templ:14:7: in function tax: using package variable rate is not supported in a reactive expression (at other.templ:5:13)
+page.templ:15:7: in function half: using package variable rate is not supported in a reactive expression (at page.templ:7:13)

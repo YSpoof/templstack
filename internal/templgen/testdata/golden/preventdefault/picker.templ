@@ -1,0 +1,26 @@
+package preventdefault
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Picker has handlers that call e.PreventDefault(): they are written as
+// ActiveHandlerRef, with their options or none; a handler that does not
+// call it keeps the form it had.
+templ Picker() {
+	{{ open := State(ctx, false) }}
+	{{ chosen := State(ctx, 0) }}
+	<form { on.Submit(func() { chosen.Set(0) })... }>
+		<input { on.KeyDown(func(ev Event) {
+			if open.Get() && ev.Key() == "Enter" {
+				ev.PreventDefault()
+				chosen.Set(chosen.Get() + 1)
+				open.Set(false)
+			}
+		})... }/>
+		<input { on.KeyDown(func(e Event) { if open.Get() { e.PreventDefault() } }, on.Keys("arrowdown"), on.Stop)... }/>
+	</form>
+	<p { on.Window(on.KeyDown(func(e Event) { if open.Get() { e.PreventDefault(); open.Set(false) } }, on.Keys("escape")))... } { on.Wheel[func(Event)](func(e Event) { if open.Get() { e.PreventDefault() } })... }></p>
+}

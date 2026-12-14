@@ -1,0 +1,10 @@
+package posts
+
+import "strconv"
+
+// Post is the page for /posts/{id}; its link is PostsPost(id int).
+//
+//templstack:page
+templ Post(id int) {
+	<h1>Post { strconv.Itoa(id) }</h1>
+}

@@ -1,0 +1,16 @@
+package navigationdest
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+templ Bad() {
+	{{ n := State(ctx, 1) }}
+	{{ later := Derived(ctx, func() int { ui.Replace("/x"); return n.Get() }()) }}
+	<p>{ later.Get() }</p>
+	<button { on.Click(func() { ui.Go("//evil.example") })... }>a</button>
+	<button { on.Click(func() { ui.Replace("javascript:alert(1)") })... }>b</button>
+	<button { on.Click(func() { ui.Go("/a b") })... }>c</button>
+}

@@ -1,0 +1,40 @@
+package admin
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Index is the page for /admin. Purge calls a procedure and Refresh renders
+// the shard stats again; both are behind RequireUser, so once the cookie is
+// gone each lands on the home page instead.
+//
+//templstack:page
+templ Index() {
+	{{ result := State(ctx, "") }}
+	{{ refreshes := State(ctx, 0) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Admin</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Admin</h1>
+			<p>For <b class="who">{ User(ctx) }</b>.</p>
+			<button class="purge" disabled?={ purge.Pending() } { on.Click(func() { result.Set(purge.Call()) })... }>Purge</button>
+			<p class="result">{ result.Get() }</p>
+			<button class="refresh" { on.Click(func() { refreshes.Set(refreshes.Get() + 1) })... }>Refresh</button>
+			@stats.Component(refreshes)
+		</body>
+	</html>
+}
+
+// Stats shows the user of its request: the page's when placed, the shard
+// request's when rendered again.
+templ Stats(refreshes Signal[int]) {
+	<p class="stats">Stats for { User(ctx) }, refreshed { Format(refreshes.Get()) } times.</p>
+}

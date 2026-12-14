@@ -1,0 +1,8 @@
+package querytype
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Filters() {
+	{{ f := Query(ctx, "f", []string{}) }}
+	<p>{ len(f.Get()) }</p>
+}

@@ -1,0 +1,1 @@
+posts/post.go:6:6: page post must be exported: the route handler calls it from the root package

@@ -1,0 +1,14 @@
+package onrenamed
+
+import (
+	ev "github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/rx"
+)
+
+// Renamed imports package on under another name, and binds a standard and
+// a custom event with both handler signatures.
+templ Renamed() {
+	{{ n := rx.State(ctx, 1) }}
+	<input { ev.KeyDown(func(e rx.Event) { n.Set(len(e.Key())) })... } { ev.Event("app:refresh", func() { n.Set(0) })... }/>
+	<button { ev.DblClick(func() { n.Set(n.Get() + 1) })... }>{ n.Get() }</button>
+}

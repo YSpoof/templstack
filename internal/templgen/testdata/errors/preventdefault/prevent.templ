@@ -1,0 +1,24 @@
+package preventdefault
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+var save = ui.NewProc0("templgenTest.preventSave", func(cx *ui.Cx) int { return 1 })
+
+templ Page() {
+	{{ n := State(ctx, 0) }}
+	<p { on.KeyDown(func(e Event) { e.PreventDefault() }, on.Prevent)... }></p>
+	<p { on.Wheel(func(e Event) { e.PreventDefault() }, on.Passive)... }></p>
+	<p { on.Click(func(e Event) { e.PreventDefault() }, on.Outside)... }></p>
+	<p { on.Input(func(e Event) { e.PreventDefault() }, on.Debounce(time.Second))... }></p>
+	<p { on.Scroll(func(e Event) { e.PreventDefault() }, on.Throttle(time.Second))... }></p>
+	<p { on.Click(func(e Event) { n.Set(save.Call()); e.PreventDefault() })... }></p>
+	<p { on.Click(func(e Event) { later := func() { e.PreventDefault() }; later() })... }></p>
+	@Text(n.Get())
+}

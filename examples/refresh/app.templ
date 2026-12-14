@@ -1,0 +1,56 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Todos is the page for /: a field that adds an entry, and the list, a shard
+// that shows what the server holds. The page passes the shard no signal:
+// nothing changes in the browser that the list could depend on. It is
+// rendered again when the server says so.
+//
+//templstack:page
+templ Todos() {
+	{{ title := State(ctx, "") }}
+	{{ answer := State(ctx, "") }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Refresh</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Todos</h1>
+			<input type="text" class="title" placeholder="Something to do" { Bind(title)... }/>
+			<button class="add" { on.Click(func() { answer.Set(add.Call(title.Get())); if answer.Get() == "" { title.Set("") } })... } disabled?={ title.Get() == "" || add.Pending() }>Add</button>
+			<p class="answer">{ answer.Get() }</p>
+			<div class="list">
+				@list.Component()
+			</div>
+		</body>
+	</html>
+}
+
+// List renders the entries kept on the server. A checkbox calls the
+// procedure toggle and then asks for this shard to render again with
+// list.Refresh(), which is not awaited.
+templ List() {
+	{{ items := currentTasks() }}
+	if len(items) == 0 {
+		<p class="empty">Nothing to do yet.</p>
+	}
+	<ul class="tasks">
+		for _, item := range items {
+			<li class={ If(item.Done, "done", "open") }>
+				<label>
+					<input type="checkbox" checked?={ item.Done } { on.Change(func() { toggle.Call(item.ID); list.Refresh() })... }/>
+					{ item.Title }
+				</label>
+			</li>
+		}
+	</ul>
+}

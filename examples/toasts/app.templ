@@ -1,0 +1,74 @@
+package main
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout is around every page: the document and the toast stack.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Toasts</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			@Toasts()
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Toasts is the stack: the flash of a redirect as its first state, the
+// flash of an answer in place by on.Flash, a generic message for a failed
+// request by on.Failure. Each toast goes by its button or after its seconds,
+// counted down by one on.Interval. The stack renders maxToasts fixed slots,
+// hidden while empty.
+templ Toasts() {
+	{{ kind, text := ui.Flashed(ctx) }}
+	{{ toasts := State(ctx, firstToasts(kind, text)) }}
+	<ol
+		class="toasts"
+		aria-live="polite"
+		{ on.Flash(func(f on.FlashMessage) { toasts.Set(pushed(toasts.Get(), Toast{Kind: f.Kind, Text: f.Text, Left: 5})) })... }
+		{ on.Failure(func(on.RequestFailure) { toasts.Set(pushed(toasts.Get(), Toast{Kind: "error", Text: "Something went wrong. Try again.", Left: 8})) })... }
+		{ on.Interval(time.Second, func() { toasts.Set(ticked(toasts.Get())) })... }
+	>
+		for i := range maxToasts {
+			<li class="toast" hidden?={ len(toasts.Get()) <= i } { Attr("data-kind", at(toasts.Get(), i).Kind)... }>
+				<span class="text">{ at(toasts.Get(), i).Text }</span>
+				<button type="button" class="close" aria-label="Close" { on.Click(func() { toasts.Set(Without(toasts.Get(), i)) })... }>×</button>
+			</li>
+		}
+	</ol>
+}
+
+// Home is the page for /: a form that stays with a flash, a button whose
+// procedure fails, and a form that redirects with a flash.
+//
+//templstack:page
+templ Home() {
+	<h1>Toasts</h1>
+	<form class="note" { note.Attrs()... }>
+		<label>Note <input name="Text" autocomplete="off"/></label>
+		<button class="save">Save</button>
+		<span class="note-error">{ note.Error("Text") }</span>
+	</form>
+	<p><button type="button" class="break" { on.Click(func() { _ = broken.Call() })... }>Break something</button></p>
+	<form class="publish" { publish.Attrs()... }>
+		<label>Title <input name="Title" autocomplete="off"/></label>
+		<button class="publish-submit">Publish</button>
+		<span class="publish-error">{ publish.Error("Title") }</span>
+	</form>
+}

@@ -1,0 +1,6 @@
+bad.templ:6:9: signup.Attrs() can only be spread on a <form> element: <form { signup.Attrs()... }>
+bad.templ:7:23: a <form> with signup.Attrs() takes its method from it: remove the method attribute
+bad.templ:8:32: a <form> takes the attributes of one form only
+bad.templ:9:20: Signup has no field "Emial": Error takes "" for the form's own error or a field path such as "Email" or "Address.City"
+bad.templ:10:20: Signup has no field "Address": Error takes "" for the form's own error or a field path such as "Email" or "Address.City"
+bad.templ:11:34: signup.Values, which runs on the server only, is not supported in a reactive expression

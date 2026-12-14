@@ -1,0 +1,16 @@
+toggles.templ:10:13: the static part of Class has to be a constant of type string, such as "card"
+toggles.templ:11:21: the class name has to be a constant of type string, such as "active"
+toggles.templ:12:13: the static classes have to be distinct class names separated by single spaces; a class name is printable ASCII without space, quotes, backtick, backslash and <
+toggles.templ:13:17: "a<" is not a valid class name: a class name is printable ASCII without space, quotes, backtick, backslash and <
+toggles.templ:14:28: "active" is given twice in this Class
+toggles.templ:15:32: "a" is given twice in this Class
+toggles.templ:16:22: this value has type toggles.flag; Class takes a bool
+toggles.templ:17:7: Class takes its static part, then pairs of a name and a value
+toggles.templ:18:21: <p> has a class attribute of its own next to Class, which renders the whole attribute; put its content in the static part of Class
+toggles.templ:19:39: <p> has a second Class; one Class takes every class toggle of an element
+toggles.templ:20:13: static declaration "background: url(x.png)" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , without url(
+toggles.templ:21:17: "backgroundColor" is not a valid property name: a property name holds lower-case letters, digits and hyphens, starts with a letter, and may start with -- for a custom property
+toggles.templ:22:33: "width" is given twice in this Style
+toggles.templ:23:26: this value has type int; Style takes a string
+toggles.templ:24:26: <p> has a style attribute of its own next to Style, which renders the whole attribute; put its content in the static part of Style
+toggles.templ:25:12: attribute style: a reactive style is written with Style, which checks each value

@@ -1,0 +1,41 @@
+package posts
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/integration/links"
+	"github.com/yspoof/templstack/ui"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Post is the page of one post: its parameter id stands for the file's
+// segment, so the URL is /posts/{id}. It sets the document's title and
+// description from the post, over the root layout's. A post that does not
+// exist is the not-found page.
+//
+//templstack:page
+templ Post(id int) {
+	{{ p, ok := find(id) }}
+	if ok {
+		@ui.Head() {
+			<title>{ p.Title } · templstack example</title>
+			<meta name="description" content={ p.Body }/>
+		}
+		{{ likes := State(ctx, 0) }}
+		<article class="post" id={ "post-" + strconv.Itoa(p.ID) }>
+			<h3>{ p.Title }</h3>
+			<p>{ p.Body }</p>
+			<button class="like" { on.Click(func() { likes.Set(likes.Get() + 1) })... }>Like</button>
+			<span class="likes">{ likes.Get() }</span>
+		</article>
+		<a class="all-posts" href={ links.PostsIndex() }>All posts</a>
+	} else {
+		@ui.NotFound(missing(id))
+	}
+}
+
+templ missing(id int) {
+	<p class="no-post">There is no post { strconv.Itoa(id) }.</p>
+}

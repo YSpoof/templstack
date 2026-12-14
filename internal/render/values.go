@@ -1,0 +1,352 @@
+package render
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"reflect"
+	"strconv"
+	"strings"
+
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+)
+
+// Typed values of the wire format: scalars, structs and slices, described by
+// a type descriptor and encoded as JSON. browser/wire.js is the other side.
+//
+//	type  = "i" | "f" | "t" | "b"           int, float64, string, bool
+//	      | "[" type "]"                     slice
+//	      | "{" [ field { "," field } ] "}"  struct, fields in declaration order
+//	field = name ":" type
+//
+// An int is a decimal string, a float64 a number string as FloatEntry writes
+// it, a string a string, a bool a boolean, a slice an array (a nil slice
+// too) and a struct an object holding exactly its fields under their Go
+// names. Numbers travel as strings because JSON numbers lose 64-bit
+// integers and cannot say NaN.
+
+// maxValueDepth bounds how deeply structs and slices nest: at most this
+// many levels, an empty struct counting as one, as parseDescriptor and the
+// browser's descriptor parser allow. Types deeper than this are not part of
+// the vocabulary, and decoding never recurses further.
+const maxValueDepth = 8
+
+// Descriptor returns the type descriptor of t, the text the translator
+// writes in transpile.JS.Types for the same type. Named types are described
+// as their underlying type. It refuses every type outside the vocabulary.
+func Descriptor(t reflect.Type) (string, error) { return descriptorAt(t, 0) }
+
+func descriptorAt(t reflect.Type, depth int) (string, error) {
+	if depth == maxValueDepth && (t.Kind() == reflect.Slice || t.Kind() == reflect.Struct) {
+		return "", fmt.Errorf("%s nests structs and slices more than %d deep", t, maxValueDepth)
+	}
+	switch t.Kind() {
+	case reflect.Bool:
+		return "b", nil
+	case reflect.Int:
+		return "i", nil
+	case reflect.Float64:
+		return "f", nil
+	case reflect.String:
+		return "t", nil
+	case reflect.Slice:
+		elem, err := descriptorAt(t.Elem(), depth+1)
+		return "[" + elem + "]", err
+	case reflect.Struct:
+		fields := make([]string, t.NumField())
+		for i := range fields {
+			f := t.Field(i)
+			if !f.IsExported() || f.Anonymous || f.Tag != "" {
+				return "", fmt.Errorf("%s: field %s is unexported, embedded or tagged", t, f.Name)
+			}
+			d, err := descriptorAt(f.Type, depth+1)
+			if err != nil {
+				return "", err
+			}
+			fields[i] = f.Name + ":" + d
+		}
+		return "{" + strings.Join(fields, ",") + "}", nil
+	}
+	return "", fmt.Errorf("type %s is not a value of the reactive vocabulary%s", t, convertClause(t))
+}
+
+// convertClause names what to write instead of a sized or unsigned integer
+// type or float32, which no value, field or parameter may have: one integer
+// type keeps the Go and JavaScript sides identical. It is empty for any
+// other type.
+func convertClause(t reflect.Type) string {
+	switch t.Kind() {
+	case reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return "; use int and convert at the boundary, as int(id)"
+	case reflect.Float32:
+		return "; use float64"
+	}
+	return ""
+}
+
+// EncodeValue returns v in the encoded form, ready for json.Marshal. A struct
+// becomes a JSON object with its fields in declaration order. Invalid UTF-8
+// in a string becomes the replacement character, as JavaScript would show it.
+func EncodeValue(v reflect.Value) (any, error) {
+	if _, err := Descriptor(v.Type()); err != nil {
+		return nil, err
+	}
+	return encode(v)
+}
+
+// encode writes a value whose type Descriptor accepted.
+func encode(v reflect.Value) (any, error) {
+	switch v.Kind() {
+	case reflect.String:
+		return ValidUTF8(v.String()), nil
+	case reflect.Slice:
+		out := make([]any, v.Len())
+		for i := range out {
+			var err error
+			if out[i], err = encode(v.Index(i)); err != nil {
+				return nil, err
+			}
+		}
+		return out, nil
+	case reflect.Struct:
+		var b bytes.Buffer
+		b.WriteByte('{')
+		for i := range v.NumField() {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			field, err := encode(v.Field(i))
+			if err != nil {
+				return nil, err
+			}
+			pair, err := json.Marshal(map[string]any{v.Type().Field(i).Name: field})
+			if err != nil {
+				return nil, err
+			}
+			b.Write(pair[1 : len(pair)-1]) // "name":value without the braces
+		}
+		b.WriteByte('}')
+		return jsontext.Value(b.Bytes()), nil
+	}
+	entry, _, ok := ScalarEntry(v)
+	if !ok {
+		return nil, fmt.Errorf("type %s is not a value of the reactive vocabulary%s", v.Type(), convertClause(v.Type()))
+	}
+	return entry, nil
+}
+
+// TypedValue returns the pair [TYPE, value] of v, the form of a procedure
+// result and of a shard request's signal values. A signal entry is
+// [id, TYPE, value]: the same two elements after the identity.
+func TypedValue(v reflect.Value) ([]any, error) {
+	d, err := Descriptor(v.Type())
+	if err != nil {
+		return nil, err
+	}
+	value, err := encode(v)
+	if err != nil {
+		return nil, err
+	}
+	return []any{d, value}, nil
+}
+
+// maxValueElements bounds the slice elements and struct fields of one
+// decoded value, all levels together, so a body full of empty arrays
+// cannot make the server build millions of slices. The body itself is
+// limited by the caller: procedure calls and shard requests read at most
+// 1 MiB (maxBody in ui/endpoint.go).
+const maxValueElements = 100_000
+
+// DecodeValue reads raw as a value of type t. It is strict, as the browser
+// is: a JSON value of the wrong kind, null, a number that is not in the
+// canonical form or outside its type, a missing, unknown or repeated struct
+// field, invalid UTF-8 and data after the value are errors. Struct fields
+// may come in any order. An empty array is an empty, non-nil slice. The
+// value is read in one pass from one decoder; nesting is bounded by the
+// type, which Descriptor limits, and size by maxValueElements.
+func DecodeValue(raw jsontext.Value, t reflect.Type) (reflect.Value, error) {
+	if _, err := Descriptor(t); err != nil {
+		return reflect.Value{}, err
+	}
+	d := &decoder{reader: newReader(raw), empty: map[reflect.Type]reflect.Value{}}
+	out := reflect.New(t).Elem()
+	if err := d.value(out); err != nil {
+		return reflect.Value{}, err
+	}
+	if err := d.end(raw); err != nil {
+		return reflect.Value{}, err
+	}
+	return out, nil
+}
+
+var errNull = errors.New("null is not a value")
+
+// reader holds what decoder and validator share: the tokens of one value
+// and the budget of its elements and fields.
+type reader struct {
+	dec    *jsontext.Decoder
+	budget int // elements and fields still allowed
+}
+
+func newReader(raw jsontext.Value) reader {
+	return reader{dec: jsontext.NewDecoder(bytes.NewReader(raw)), budget: maxValueElements}
+}
+
+// count takes one element or field from the budget.
+func (r *reader) count() error {
+	if r.budget--; r.budget < 0 {
+		return fmt.Errorf("more than %d slice elements and struct fields in one value", maxValueElements)
+	}
+	return nil
+}
+
+// end checks that nothing follows the value that was read from raw.
+func (r *reader) end(raw jsontext.Value) error {
+	if _, err := r.dec.ReadToken(); err != io.EOF {
+		return fmt.Errorf("%.40q is not one complete JSON value", raw)
+	}
+	return nil
+}
+
+// decoder reads one value token by token.
+type decoder struct {
+	reader
+	// empty holds one empty, non-nil slice per type, which every empty
+	// array shares: its length and capacity are 0, so nothing can write
+	// through it.
+	empty map[reflect.Type]reflect.Value
+}
+
+// value sets out, settable and of a type Descriptor accepted, from the
+// next value.
+func (d *decoder) value(out reflect.Value) error {
+	tok, err := d.dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	kind := tok.Kind()
+	if kind == 'n' {
+		return errNull
+	}
+	switch out.Kind() {
+	case reflect.Bool:
+		if kind != 't' && kind != 'f' {
+			return fmt.Errorf("a boolean expected, got %.40s", tok)
+		}
+		out.SetBool(tok.Bool())
+		return nil
+	case reflect.Slice:
+		if kind != '[' {
+			return fmt.Errorf("an array expected, got %.40s", tok)
+		}
+		return d.slice(out)
+	case reflect.Struct:
+		if kind != '{' {
+			return fmt.Errorf("an object expected, got %.40s", tok)
+		}
+		return d.object(out)
+	}
+	if kind != '"' {
+		return fmt.Errorf("a string expected, got %.40s", tok)
+	}
+	s := tok.String()
+	switch out.Kind() {
+	case reflect.String:
+		out.SetString(s)
+	case reflect.Int:
+		n, err := parseInt(s, out.Type().Bits())
+		if err != nil {
+			return err
+		}
+		out.SetInt(n)
+	case reflect.Float64:
+		f, err := parseFloat(s)
+		if err != nil {
+			return err
+		}
+		out.SetFloat(f)
+	}
+	return nil
+}
+
+// A number is accepted only in the canonical form that both sides write,
+// the one it encodes back to: no leading zeros and no sign on an int zero,
+// and for a float64 the shortest digits as JavaScript's String writes them
+// (and -0), never a value outside the range.
+
+// parseInt reads an int of bits bits, the width of Go's int on the server.
+func parseInt(s string, bits int) (int64, error) {
+	n, err := strconv.ParseInt(s, 10, bits)
+	if err != nil || strconv.FormatInt(n, 10) != s {
+		return 0, fmt.Errorf("%.40q is not an integer of %d bits in canonical form", s, bits)
+	}
+	return n, nil
+}
+
+func parseFloat(s string) (float64, error) {
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || FloatEntry(f) != s {
+		return 0, fmt.Errorf("%.40q is not a float64 in canonical form", s)
+	}
+	return f, nil
+}
+
+// slice reads the elements of an array whose [ was read, growing out in
+// place.
+func (d *decoder) slice(out reflect.Value) error {
+	t := out.Type()
+	empty, ok := d.empty[t]
+	if !ok {
+		empty = reflect.MakeSlice(t, 0, 0)
+		d.empty[t] = empty
+	}
+	out.Set(empty)
+	for d.dec.PeekKind() != ']' {
+		if err := d.count(); err != nil {
+			return err
+		}
+		n := out.Len()
+		if n == out.Cap() {
+			out.Grow(max(n, 4)) // doubling: amortized growth
+		}
+		out.SetLen(n + 1)
+		if err := d.value(out.Index(n)); err != nil {
+			return fmt.Errorf("element %d: %w", n, err)
+		}
+	}
+	_, err := d.dec.ReadToken() // ]
+	return err
+}
+
+// object reads the fields of an object whose { was read. The decoder
+// refuses repeated names itself.
+func (d *decoder) object(out reflect.Value) error {
+	t := out.Type()
+	found := 0
+	for d.dec.PeekKind() != '}' {
+		if err := d.count(); err != nil {
+			return err
+		}
+		tok, err := d.dec.ReadToken()
+		if err != nil {
+			return err
+		}
+		name := tok.String()
+		f, ok := t.FieldByName(name)
+		if !ok || len(f.Index) != 1 {
+			return fmt.Errorf("unknown field %.40q", name)
+		}
+		if err := d.value(out.Field(f.Index[0])); err != nil {
+			return fmt.Errorf("field %.40s: %w", name, err)
+		}
+		found++
+	}
+	if found != out.NumField() {
+		return fmt.Errorf("%d of the %d fields of %s", found, out.NumField(), t)
+	}
+	_, err := d.dec.ReadToken() // }
+	return err
+}

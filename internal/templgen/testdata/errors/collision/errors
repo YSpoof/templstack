@@ -1,0 +1,1 @@
+collision.templ:5:5: State already declared through dot-import of package rx ("github.com/yspoof/templstack/rx"); rx imported with a dot brings State into each file that imports it so: rename this declaration, or import rx by its name in each of those files

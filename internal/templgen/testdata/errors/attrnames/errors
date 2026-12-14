@@ -1,0 +1,8 @@
+names.templ:7:17: attribute srcdoc: a reactive srcdoc would load a document the browser does not check
+names.templ:8:23: attribute to: a reactive to on <animate> could set an animation target such as a script URL
+names.templ:9:12: attribute from: a reactive from is refused at run time on every element, because the element is not known there
+names.templ:10:31: attribute onclick: an event handler is written with package on, { on.Click(...)... }, not as a reactive attribute
+names.templ:11:12: attribute data-ts-x: names starting with data-ts- are reserved for the bindings of templstack
+names.templ:12:12: attribute hx-on:click: an event handler is written with package on, { on.Click(...)... }, not as a reactive attribute
+names.templ:13:12: attribute data-hx-on:click: an event handler is written with package on, { on.Click(...)... }, not as a reactive attribute
+names.templ:14:12: attribute HX-ON::after-request: an event handler is written with package on, { on.Click(...)... }, not as a reactive attribute

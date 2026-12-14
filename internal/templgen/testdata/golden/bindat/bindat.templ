@@ -1,0 +1,28 @@
+package bindat
+
+import (
+	"time"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Fields binds each element a field of a row can have, an element that
+// writes its own value or checked, a string key and a field named by a
+// variable.
+templ Fields(key int, field string) {
+	{{ rows := State(ctx, []Row{{Key: 1}}) }}
+	{{ tags := State(ctx, []Tag{{Key: "a"}}) }}
+	<input { BindAt(rows, 1, "Note")... }/>
+	<input type="number" { BindAt(rows, key, "Cost")... }/>
+	<input type="number" { BindAt(rows, key, "Qty", Lazy)... }/>
+	<input type="range" { BindAt(rows, 1, "Price", Debounce(300*time.Millisecond))... }/>
+	<textarea { BindAt(rows, 1, "Note", Lazy)... }>{ rows.Get()[0].Note }</textarea>
+	<select { BindAt(rows, 1, "Note")... }><option value="a">a</option></select>
+	<input type="checkbox" { BindAt(rows, 1, "Done")... }/>
+	<input type="checkbox" checked { BindAt(rows, 1, "Done")... }/>
+	<input value="x" { BindAt(rows, 1, "Note")... }/>
+	<input { BindAt(tags, "a", "Name")... }/>
+	<input { BindAt(rows, key, field)... }/>
+	<input type="checkbox" checked { BindAt(rows, key, field)... }/>
+	<input value="x" { BindAt(rows, key, field)... }/>
+}

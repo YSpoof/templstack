@@ -1,0 +1,15 @@
+package implicitstate
+
+import (
+	"fmt"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Panel() {
+	{{ n := State(ctx, 1) }}
+	{{ total := Derived(ctx, n.Get() * 2) }}
+	<p>{ fmt.Sprint(total.Get()) }</p>
+	<p>{ fmt.Sprint(save.Failed()) }</p>
+	<p>{ fmt.Sprint(results.Failed()) }</p>
+}

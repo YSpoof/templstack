@@ -1,0 +1,4 @@
+reserved.templ:4:5: attribute data-ts-x: names starting with data-ts- are reserved for the bindings of templstack
+reserved.templ:4:19: attribute data-TS-y: names starting with data-ts- are reserved for the bindings of templstack
+reserved.templ:4:37: attribute data-ts-z: names starting with data-ts- are reserved for the bindings of templstack
+reserved.templ:7:4: attribute data-ts-w: names starting with data-ts- are reserved for the bindings of templstack

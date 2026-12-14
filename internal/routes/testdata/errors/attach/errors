@@ -1,0 +1,12 @@
+admin/admin.go:1:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/attachlib/featres/ban: no package of the module has this import path
+admin/admin.go:2:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/errors: the package is at or above the root github.com/yspoof/templstack/internal/routes/testdata/errors/attach, so the attachment would cover the tree itself
+admin/admin.go:3:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/attachlib/importsroot: the package imports the root (github.com/yspoof/templstack/internal/routes/testdata/attachlib/importsroot imports github.com/yspoof/templstack/internal/routes/testdata/errors/attach), so the root package cannot import it
+admin/admin.go:4:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/attachlib/cmd: the package is a command (package main), which cannot be imported
+admin/admin.go:5:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/attachlib/internal/x: the package is below an internal directory that does not hold the root, so the root package cannot import it
+admin/admin.go:6:1: //templstack:attach takes the import paths of the packages to attach: //templstack:attach example.com/app/features/share
+admin/attach_linux.go:1:1: //templstack:attach is in attach_linux.go, which a build constraint or its name leaves out of some builds: attachments may not depend on the build; move the directive to a file every build includes
+admin/decl.go:3:1: //templstack:attach must be above the package clause: put it in the comment above package admin
+admin/enterprise.go:3:1: //templstack:attach is in enterprise.go, which a build constraint or its name leaves out of some builds: attachments may not depend on the build; move the directive to a file every build includes
+app.go:1:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/errors/attach/admin: the package is already in the tree
+app.go:2:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/attachlib/share: the tree attaches it already at app.go:2
+staff/staff.go:1:1: //templstack:attach github.com/yspoof/templstack/internal/routes/testdata/attachlib/feat/rota: the tree attaches github.com/yspoof/templstack/internal/routes/testdata/attachlib/feat at admin/admin.go:7, which is above or below it: attach one of the two

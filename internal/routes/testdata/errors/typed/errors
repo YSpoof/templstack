@@ -1,0 +1,6 @@
+a/a.go:8:13: parameter s of page Page has type slug; the route handler names the type from the root package, so it must be exported
+b/b.go:6:13: parameter c of page Page has type kinds.Color; the file imports no package as kinds; if one of its imports is a package named kinds whose import path ends otherwise, name that import: import kinds "path"
+c/c.go:6:13: parameter m of page Page has type map[string]int; path parameters must be string, int or a named type whose pointer implements encoding.TextUnmarshaler; the last may also be []string (rest) or a pointer such as *string (optional)
+d/item/d.go:12:11: parameter c of page Page has type kinds.Plain, but is declared kinds.Color at d/item/d.go:9
+e/item/e.go:3:1: parameter c has type other.Color; the file imports no package as other; if one of its imports is a package named other whose import path ends otherwise, name that import: import other "path"
+f/item/f.go:3:1: parameter c has type bool; path parameters must be string, int or a named type whose pointer implements encoding.TextUnmarshaler

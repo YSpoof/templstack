@@ -1,0 +1,410 @@
+// Requests to the framework's endpoints and procedure calls: the POST every
+// endpoint takes, the limits of a shard request, and the object translated
+// code uses for a procedure, with the state its calls share on a page.
+
+import { follow } from "./expr.js";
+import { announceFailure, announceFlash, documentOf, emitOn, emittedEvents, flashOf } from "./appEvents.js";
+import { countRequest, handOver } from "./busy.js";
+import { callGate, procedureEntry } from "./policy.js";
+import { streamRequest } from "./stream.js";
+import { restarting } from "./streamRestart.js";
+import { bookkeeping, computed, runtimeState, signal } from "./reactive.js";
+import { refreshNames, refreshShards } from "./shardRefresh.js";
+import { staleAnswer, staleText } from "./stale.js";
+import { check, decodeValue, encodeArgument, parseValueType } from "./wire.js";
+
+/**
+ * serverUrl returns the absolute URL of the framework's path on the origin
+ * the runtime was loaded from. A path-only URL would resolve against the
+ * document's base, which a base element that data put in the page can point
+ * at another origin. This module sits next to runtime.js, so its URL has the
+ * runtime's origin.
+ */
+export const serverUrl = (path) => new URL(path, import.meta.url).href;
+
+/**
+ * post sends a JSON text to the server, to path on the runtime's origin. The
+ * header is what the server checks against cross-site requests: a form
+ * cannot set it. A request that would leave the page's origin fails instead
+ * of being sent. An HTTP redirect is an error: the endpoints never answer
+ * with one, and following one would send the body somewhere else. Their
+ * own redirect is the 204 answer that redirectOf reads.
+ * keepalive asks the request to outlive the document (a lasting call).
+ */
+export const post = (fetch, path, text, signal, keepalive = false) =>
+  fetch(serverUrl(path), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Templstack-Request": "1" },
+    mode: "same-origin",
+    credentials: "same-origin",
+    redirect: "error",
+    body: text,
+    signal,
+    keepalive,
+  });
+
+/**
+ * The limits the server puts on a shard request, which it refuses beyond
+ * them: maxBody in ui/endpoint.go (1 << 20 bytes, 413), MaxScopedSignals in
+ * internal/render/scope.go (signals in the scope, 400) and maxValueElements
+ * in internal/render/values.go and validvalue.go (slice elements and struct
+ * fields of one value, recursively, 400).
+ */
+export const shardLimits = { bytes: 1 << 20, signals: 4096, elements: 100_000 };
+
+/**
+ * elementCount counts a wire value's slice elements and struct fields,
+ * recursively, as the server's budget does: each element and each field
+ * takes one, whatever it holds.
+ */
+export const elementCount = (value) => {
+  if (Array.isArray(value)) return countItems(value);
+  if (typeof value === "object" && value !== null) return countItems(Object.values(value));
+  return 0;
+};
+const countItems = (items) => items.reduce((n, item) => n + 1 + elementCount(item), 0);
+
+const utf8 = new TextEncoder();
+
+/**
+ * shardLimitProblems checks a shard request body against shardLimits
+ * before it is sent. It returns its JSON text and the limits it exceeds,
+ * each as { kind, message }; the messages name identities and sizes, never
+ * values.
+ */
+export const shardLimitProblems = (body) => {
+  const text = JSON.stringify(body);
+  const problems = [];
+  // Each value with the identity it is known by: signals by id, arguments
+  // that are signals by id, the others by position.
+  const values = [
+    ...Object.entries(body.signals).map(([id, [, value]]) => [id, value]),
+    ...body.args.map((arg, i) => (Array.isArray(arg) ? [arg[0], arg[2]] : [`argument ${i + 1}`, arg])),
+  ];
+  let largest = { id: "", bytes: -1 };
+  for (const [id, value] of values) {
+    const elements = elementCount(value);
+    if (elements > shardLimits.elements) {
+      problems.push({ kind: `elements ${id}`, message: `signal ${id} holds ${elements} slice elements and struct fields, over the server's limit of ${shardLimits.elements} in one value` });
+    }
+    const bytes = utf8.encode(JSON.stringify(value)).length;
+    if (bytes > largest.bytes) largest = { id, bytes };
+  }
+  const signals = Object.keys(body.signals).length;
+  if (signals > shardLimits.signals) {
+    problems.push({ kind: "signals", message: `its scope holds ${signals} signals, over the server's limit of ${shardLimits.signals}; the largest is ${largest.id}` });
+  }
+  const bytes = utf8.encode(text).length;
+  if (bytes > shardLimits.bytes) {
+    problems.push({ kind: "bytes", message: `its request would be ${bytes} bytes, over the server's limit of ${shardLimits.bytes}; the largest signal is ${largest.id}` });
+  }
+  return { text, problems };
+};
+
+/**
+ * redirectOf returns the destination of the framework's redirect answer of
+ * a procedure or shard endpoint, 204 with X-Templstack-Redirect, or null.
+ * The answer comes from the framework's own endpoint, reached by a request
+ * that carries X-Templstack-Request and the page's build (stale.js); the
+ * navigation checks the destination's form again.
+ */
+export const redirectOf = (response) => (response.status === 204 ? response.headers.get("X-Templstack-Redirect") : null);
+
+const callPath = "/_templstack/call/";
+
+/**
+ * failure is the error of a failed call. short is what failed() shows,
+ * status the answer's HTTP status, 0 when there was none.
+ */
+export const failure = (name, reason, short, cause, status = 0) =>
+  Object.assign(new Error(`procedure ${name} failed: ${reason}`, { cause }), { short, status });
+
+/**
+ * keepaliveBytes is the budget browsers give the bodies of keepalive
+ * requests under way, all together; a request with keepalive beyond it
+ * fails with a TypeError.
+ */
+const keepaliveBytes = 64 * 1024;
+
+/**
+ * request sends one call of procedure name and returns its result, with the
+ * names of the shards its answer says are stale. A lasting call is sent with
+ * keepalive when its body fits keepaliveBytes; when the browser refuses it
+ * (the budget is used up by other requests under way), it is sent once more
+ * without.
+ */
+const request = async (fetch, name, body, signal, lasting = false) => {
+  let response;
+  try {
+    const text = JSON.stringify(body);
+    const path = callPath + encodeURIComponent(name);
+    const keepalive = lasting && utf8.encode(text).length <= keepaliveBytes;
+    response = await post(fetch, path, text, signal, keepalive).catch((error) => {
+      if (!keepalive || !(error instanceof TypeError)) throw error;
+      return post(fetch, path, text, signal);
+    });
+  } catch (error) {
+    throw failure(name, "network error", "network", error);
+  }
+  if (!response.ok) throw failure(name, `status ${response.status}`, staleAnswer(response) ? staleText : `status ${response.status}`, undefined, response.status);
+  const to = redirectOf(response);
+  /**
+   * The events the procedure emitted (add-app-events), dispatched by the
+   * caller when the answer is still wanted.
+   */
+  const events = emittedEvents(response, name);
+  if (to !== null) return { redirect: to, events };
+  try {
+    const result = await response.json();
+    check(Array.isArray(result) && result.length === 2, "not [TYPE, value]");
+    const [typeText, value] = result;
+    return { value: decodeValue(parseValueType(typeText), value), refresh: refreshNames(response), events, flash: flashOf(response) };
+  } catch (error) {
+    throw failure(name, `malformed response with status ${response.status}`, "malformed response", error, response.status);
+  }
+};
+
+/**
+ * disposed is the error a call rejects with when the owner it was made
+ * through is disposed while it is under way. It stops the awaiting handler
+ * or effect there; it is not a failure, so nothing reports it.
+ */
+const disposed = (name) => Object.assign(new Error(`procedure ${name}: its page part was released`), { disposed: true });
+
+/**
+ * redirected is the error a call rejects with when the server answered with
+ * a redirect: it stops the awaiting handler or effect there, and is not a
+ * failure either.
+ */
+const redirected = (name, to) => Object.assign(new Error(`procedure ${name} redirected to ${to}`), { redirected: true });
+
+/**
+ * abortSignalOf returns the signal that aborts the calls made through owner
+ * when it is disposed: one controller per owner.
+ */
+const controllers = new WeakMap();
+const abortSignalOf = (owner) => {
+  if (!controllers.has(owner)) {
+    const controller = new AbortController();
+    controllers.set(owner, controller);
+    owner.onDispose(() => controller.abort());
+  }
+  return controllers.get(owner).signal;
+};
+
+/**
+ * lasting holds the owners whose calls outlive the page (add-leave-hook):
+ * those of leave handlers. Such a call is not aborted when the page is
+ * released, and is sent with keepalive when it fits; its owner still stops
+ * the handler, so a released page ignores the answer.
+ */
+const lasting = new WeakSet();
+export const lastingOwner = (owner) => {
+  lasting.add(owner);
+  return owner;
+};
+
+/**
+ * described names a policy, with the restart of a stream declared with
+ * ui.Restart.
+ */
+const described = (policy, restart) => (restart ? `${policy} with ui.Restart` : policy);
+
+/**
+ * sharedProcedure holds the state of procedure name for one page: every
+ * expression that captures it sees the same pending and failed state, and
+ * its calls pass the same gate of its policy (policy.js). A stream with
+ * restart starts again after it ends or fails (streamRestart.js).
+ */
+const sharedProcedure = (name, policy, restart, ctx) => {
+  const known = ctx.procedures.get(name);
+  if (known) {
+    check(known.policy === policy && known.restart === restart, `procedure ${name} has the policy ${described(known.policy, known.restart)} on this page, not ${described(policy, restart)}`);
+    return known;
+  }
+  const calls = runtimeState(signal(0)); // under way or waiting
+  const failed = runtimeState(signal(""));
+  const pending = computed(() => calls.get() > 0, `procedure ${name}`);
+  const gate = callGate(name, policy);
+  const shared = {
+    policy,
+    restart,
+    call(args, owner) {
+      return shared.run("procedure", args, owner, (body, signal) => request(ctx.fetch, name, body, signal, lasting.has(owner)));
+    },
+    /**
+     * each reads the stream name (stream.js), calling fn with each value.
+     * Unlike a call's, a stream's request ends with the handler's part of
+     * the page (own): a stream names no stale shards, and nobody reads it.
+     */
+    each(args, fn, owner) {
+      return shared.run("stream", args, owner, (body, signal, halted, own, opened) => streamRequest(ctx.fetch, name, body, AbortSignal.any([signal, own]), fn, halted, opened));
+    },
+    /**
+     * run sends one call or stream read, kind "procedure" or "stream":
+     * send(body, signal, halted, own, opened) makes the request and returns
+     * the answer, { value, refresh, events } or { redirect, events }; signal
+     * is the page's (and the policy's), own the handler's part's; a stream
+     * calls opened once its answer is a stream. A restarting stream sends
+     * again until it stops for good, within the same turn and pending state.
+     */
+    async run(kind, args, owner, send) {
+      const body = args.map((arg, i) => {
+        try {
+          return encodeArgument(arg);
+        } catch (error) {
+          throw failure(name, `argument ${i + 1}: ${error.message}`, "invalid argument");
+        }
+      });
+      // A call through a released owner is refused. Intended, and the only
+      // guard after a release: code after an awaited call may still run its
+      // synchronous statements once, when the answer and a replace of its
+      // part of the page land in the same tick (JavaScript resumes an await
+      // one microtask after the value is delivered, and the release may fall
+      // in it). Its next call then stops here.
+      const abort = abortSignalOf(owner);
+      if (abort.aborted) throw disposed(name);
+      // A dropped call throws here, before it counts as pending. The
+      // request belongs to the page: releasing the handler's part of it (a
+      // render of the shard it is in) must not drop an answer that names
+      // stale shards; the handler still stops (halted).
+      // A lasting call's request outlives the page: it gets a signal of its
+      // own.
+      const lasts = lasting.has(owner);
+      const turn = gate.begin(lasts ? new AbortController().signal : abortSignalOf(ctx.page ?? ctx.owner));
+      /**
+       * halted returns the error of a call that is no longer wanted: its
+       * owner was released, or the policy dropped or replaced it.
+       */
+      const halted = () => (abort.aborted ? disposed(name) : turn.stopped());
+      // A call may start inside an effect's apply; its bookkeeping is not a
+      // read of that effect.
+      bookkeeping(() => calls.set(calls.get() + 1));
+      let done = countRequest(ctx.root); // the page's busy mark, also while a turn waits
+      if (lasts) {
+        // A leave handler's call runs while its page is left: the
+        // navigation's pending mark takes over from the busy mark, and the
+        // released page's count ends with it.
+        handOver(ctx.root, done);
+        owner.onDispose(() => done());
+      }
+      let failedWith = null; // told to scripts once the bookkeeping is done
+      let answered = null; // the answer of a success, whose flash and events are told then too
+      try {
+        if (turn.ready !== null) await turn.ready;
+        let stop = halted();
+        if (stop) throw stop;
+        const answer = await (kind === "stream" && restart
+          ? restarting({
+              attempt: (opened) => send(body, turn.signal, halted, abort, opened),
+              halted,
+              signal: AbortSignal.any([turn.signal, abort]),
+              doc: documentOf(ctx.root),
+              /**
+               * An open restarting stream, or one waiting, is no request the
+               * visitor waits for: it counts only while it connects.
+               */
+              busy: {
+                on: () => (done = countRequest(ctx.root)),
+                off: () => done(),
+              },
+              failed: (text) => bookkeeping(() => failed.set(text)),
+              announce: (error) => announceFailure(ctx.root, kind, name, error.status ?? 0, error.short, owner),
+            })
+          : send(body, turn.signal, halted, abort));
+        // In a microtask: after the code that awaits the call wrote its
+        // values, in the same update, and outside this call's success.
+        if (answer.refresh?.length > 0) queueMicrotask(() => refreshShards(ctx, answer.refresh));
+        stop = halted();
+        if (stop) throw stop;
+        // A leave handler's call answered with a redirect is done: its page
+        // is being left already, and following it would replace the
+        // visitor's destination and wait for this very handler.
+        if (answer.redirect !== undefined && lasts) {
+          bookkeeping(() => failed.set(""));
+          throw redirected(name, answer.redirect);
+        }
+        if (answer.redirect !== undefined) {
+          turn.redirected();
+          // Pending until the destination is shown or the page is left;
+          // the failure state stays as it was. The navigation's mark takes
+          // over from the busy mark.
+          handOver(ctx.root, done);
+          const shown = await follow(answer.redirect, { replace: false, external: true, redirect: true });
+          // Shown in place, the destination released this page part. A
+          // refused destination (shown false), a document load or an
+          // aborted navigation leave the page as it is: its handlers must
+          // not get the events, which are lost then. A call its policy
+          // replaced meanwhile is ignored, its events too: the turn's own
+          // stop, not the owner's release.
+          if (shown !== false && shown !== "document" && abort.aborted && turn.stopped() === null) emitOn(ctx.view, answer.events);
+          throw redirected(name, answer.redirect);
+        }
+        bookkeeping(() => failed.set(""));
+        answered = answer;
+        return answer.value;
+      } catch (error) {
+        if (error?.redirected || error?.disposed) throw error;
+        const stop = halted();
+        if (stop) throw stop;
+        // An error of the stream's own function is the handler's, not a
+        // failure of the call.
+        if (error?.short !== undefined) {
+          bookkeeping(() => failed.set(error.short));
+          // A restarting stream announced its run of failures already.
+          if (!error.announced) failedWith = error;
+        }
+        throw error;
+      } finally {
+        turn.end();
+        bookkeeping(() => calls.set(calls.get() - 1));
+        done();
+        // After the bookkeeping: a listener sees the call ended and may call
+        // again. The owner tells whether a flash or failure handler made it.
+        if (failedWith !== null) announceFailure(ctx.root, kind, name, failedWith.status ?? 0, failedWith.short, owner);
+        // The flash (ui.Flash) before the procedure's own events, both
+        // before the code that awaits the call resumes.
+        if (answered !== null) {
+          announceFlash(ctx.root, answered.flash, owner);
+          emitOn(ctx.view, answered.events);
+        }
+      }
+    },
+    pending: () => pending.get(),
+    failed: () => failed.get(),
+  };
+  ctx.procedures.set(name, shared);
+  return shared;
+};
+
+/**
+ * procedure returns the object translated code uses for procedure name:
+ * (await p.call(a, b)), p.pending() and p.failed(). The state is the page's;
+ * the object is the owner's, so a call knows whose disposal aborts it.
+ *
+ * The name comes from the payload, unchecked against what the expression
+ * expects. That is safe only because a payload cannot be forged: on a page
+ * with a token every marker, attribute and comment, carries it, and data
+ * cannot know it. Without the token a page's data could make a handler call
+ * any procedure of the application with arguments of its choosing.
+ */
+const views = new WeakMap(); // owner -> name -> object
+export const procedure = (entry, ctx) => {
+  const { name, policy, restart } = procedureEntry(entry);
+  // Asked each time, so an entry with another policy fails here.
+  const shared = sharedProcedure(name, policy, restart, ctx);
+  if (!views.has(ctx.owner)) views.set(ctx.owner, new Map());
+  const byName = views.get(ctx.owner);
+  if (!byName.has(name)) {
+    byName.set(name, {
+      call: (...args) => shared.call(args, ctx.owner),
+      /**
+       * Each translates to each(args..., fn).
+       */
+      each: (...args) => shared.each(args.slice(0, -1), args.at(-1), ctx.owner),
+      pending: shared.pending,
+      failed: shared.failed,
+    });
+  }
+  return byName.get(name);
+};

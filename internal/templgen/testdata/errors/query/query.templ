@@ -1,0 +1,22 @@
+package query
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+var results = ui.NewShard1("templgenTest.queryErrors", Results)
+
+templ Results(q Signal[string]) {
+	{{ page := Query(ctx, "page", 1) }}
+	<p>@Text(q.Get()) @Text(page.Get())</p>
+}
+
+templ Search(name string) {
+	{{ a := Query(ctx, name, "") }}
+	{{ b := Query(ctx, "_form", "") }}
+	{{ c := Query(ctx, "9lives", 0) }}
+	<p>@Text(a.Get()) @Text(b.Get()) @Text(c.Get())</p>
+	@results.Component(a)
+}

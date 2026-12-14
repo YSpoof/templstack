@@ -1,0 +1,5 @@
+keep.templ:8:21: Keep cannot keep the attribute "href": it keeps class, hidden, open, aria-* but aria-current, and data-* but the framework's (data-ts..., data-templstack...)
+keep.templ:9:30: Keep cannot keep the attribute "data-templstack": it keeps class, hidden, open, aria-* but aria-current, and data-* but the framework's (data-ts..., data-templstack...)
+keep.templ:10:21: the attribute name of Keep has to be a constant of type string, such as "class"
+keep.templ:11:26: Keep takes its attribute names written out, as Keep("class", "open"), not a slice
+keep.templ:12:13: Keep can only be spread directly into an element, as <video id="intro" { Keep()... }>

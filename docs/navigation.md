@@ -1,0 +1,688 @@
+# Client navigation
+
+How links between pages of a route tree (`docs/routing.md`) are followed in the
+browser (`browser/navigatePage.js`, `browser/navigateRules.js`,
+`openspec/specs/client-navigation/`).
+
+A link to a page of the application is followed without loading a new document,
+with nothing written on it: `<a href="/posts">Posts</a>`. The browser learns the
+pages from the generated list `/_templstack/pages.js`, the patterns of the route tree
+(`/posts/{}` for a parameter, `/files/{...}` for a rest parameter). An entry
+that starts with `!` names paths that are never pages: a route tree writes one
+for each endpoint that a page pattern covers (`!/posts/feed` beside `/posts/{}`,
+`golden/endpoints`), so a link to it loads as a document and the endpoint is
+requested once. Among the entries that cover a path, the most specific decides,
+as on the server: per segment a literal before `{}` before `{...}`, then a
+pattern without `{...}` before one with it, then the `!` entry. Until the list
+has loaded, links load as documents. Before the page is ready
+(`data-templstack="ready"`, set once `navigate.js` is installed or failed to
+load), links and GET forms load as documents, and a redirect answer or
+`ui.Go` loads its destination as a document, so a form submitted that early
+still ends on its destination (`browser/navigateDocument.js`). Generated routes register the list; a
+program without them (one page served with `ui.Page`) calls `ui.RegisterPages`
+itself, or has no in-place navigation. Each route tree's handler serves its own
+tree's list: in a program of two trees on two listeners, a link from a page of
+one to a page of the other matches no pattern, so it is neither fetched ahead
+nor in place and loads as a document, which that handler answers with its 404
+(`browser/test/navigate.test.mjs`: "a page of another route tree is neither fetched
+ahead nor in place"; `ui/internal/treetest`: `TestPageListOfATree`).
+
+When `exprs.js`, `pages.js` or `navigate.js` fails to load at start, as on a
+page of the previous runtime after a deploy that upgraded the framework
+(`docs/serviceworker.md`, Updates and deploys), the page reloads once,
+through the leave guard; a hidden page waits until it is shown, and a page
+whose document load is under way (a redirect answer that came first) does
+not reload. A second such failure within a minute, or a page without
+`sessionStorage`, stays, and the console says what failed. Without
+`navigate.js` the bindings work, and links, GET forms, `ui.Go` and redirect
+answers load documents. Without `pages.js` the bindings work and every link
+loads as a document. Without `exprs.js` nothing is bound: the page is plain
+HTML, its links and forms work as without JavaScript, and the console reports
+`templstack: start failed` once. `dev.js` and the service worker's module never
+reload the page (`browser/test/runtime.gone.test.mjs`). A page that stays
+without them tells the visitor nothing, and the application gets no event
+to listen to: for the runtime the page is plain HTML.
+Avoid the case instead: roll a framework upgrade out with session affinity
+or cut over at once (`docs/server.md`, Deploying).
+
+A click fetches the destination and replaces the document's head region (its
+title and description) and body, when its head digest matches the current one. The address bar shows the destination, a
+history entry is added, and the markers in the new body are bound as after a normal
+load; those in the head are not bound again, and scripts in the destination's body
+do not run (such a page needs `data-templstack-reload` or another head). A path that
+is not a page (a file, an endpoint) loads as a document, and every link works
+without JavaScript. `data-templstack-reload` on a link or ancestor always means a
+normal load (`examples/navigation/app.templ`); no value turns navigation back on. Use it
+for a page whose response needs its own headers (a security policy, a download), and
+for a path a page pattern matches but another handler serves.
+
+Back and forward show the earlier page in place, at its earlier scroll position;
+a new navigation scrolls to the top or to its fragment. The runtime leaves a
+click to the browser when a modifier key is held, for a non-primary button, a
+`download` link, a `target` other than `_self`, `rel="external"`, another
+origin, or a URL that differs only in its fragment.
+
+A page of this application is a response with the header `X-Templstack-Page: BUILD`,
+sent for `GET` and `HEAD`; its script element has `data-templstack-build="BUILD"`.
+The runtime shows a fetched page in place only when the header equals its own
+build: another handler's HTML, or a page of a newer build after a deploy, loads
+as a document. BUILD hashes the runtime modules, `exprs.js` and `pages.js`, every
+route tree's too, and the program's digest, so a late `ui.RegisterPages` changes
+it; it is one value for every handler of the program, so a page of one tree is
+never refused as stale by its own handler (`TestOneBuildValueForEveryHandler`).
+
+A page that announces the service worker (`docs/serviceworker.md`) registers it
+only where the browser offers service workers: on plain HTTP other than
+`localhost`, `navigator.serviceWorker` is absent and the page registers nothing
+and reports nothing (`browser/test/workerRegister.test.mjs`: "a page on plain HTTP,
+where the browser offers no service workers, registers nothing and reports
+nothing").
+
+Prefetch is off by default. `data-templstack-preload="hover"` on a link or an
+ancestor fetches the destination when the pointer rests on the link for 80 ms or
+on touch start; a click within 30 seconds uses it; nothing is fetched when the
+visitor asked to save data. `data-templstack-preload="off"` on a link or any
+ancestor turns it off; a `hover` below it does not turn it on again. A procedure
+call or shard request empties the fetched pages, when sent and when answered,
+and so does the tab shown again (`visibilitychange`): a sign-in or sign-out,
+here or in another tab, is never hidden by a page fetched before it
+(`docs/sessions.md`).
+
+`hover` also fetches when the keyboard gives the link focus and the link keeps
+it for 80 ms (`:focus-visible`; a focus a pointer gave does not count, its click
+follows anyway). `data-templstack-preload="visible"` fetches on all of those and
+also once the link has been in the viewport for 200 ms, at most once per page
+shown, with low request priority where the browser has it; links in a shard's
+new content are watched too. Any other value, empty included, fetches nothing.
+At most 2 prefetches are under way at once, those of a pointer, a touch or a
+focus before the waiting `visible` ones, and at most 8 `visible` ones per page
+shown; what still waits is dropped when a navigation starts. On a connection
+the browser reports as `slow-2g` or `2g`, `visible` acts as `hover`. Nothing is
+fetched ahead for a link to the URL on screen, whose click must get a fresh
+page, nor for a link that is not followed in place when its trigger arms or
+fires (a `data-templstack-reload` added meanwhile, say). A prefetch runs the
+page on the server as a click would, so pages must be safe to fetch (`GET`), and
+`visible` multiplies the requests: keep it for obvious next steps, such as a
+list of results.
+
+A prefetch carries `X-Templstack-Prefetch: 1` beside `X-Templstack-Navigate: 1`,
+so a server can leave it out of its page views, analytics and rate limits. It
+must not answer it differently: a prefetched answer is shown as the page when
+the visitor clicks. The one exception is `204 No Content` without
+`X-Templstack-Redirect`: "not fetched ahead". The runtime drops it, reports
+nothing, and the click fetches the page. The framework gives this answer to
+a prefetch while a flash message waits in its cookie (`docs/sessions.md`,
+"Flash messages"): it does not render the page and leaves the cookie alone.
+The click then fetches the page, which shows the message. A prefetch that has not answered within 30 seconds is
+aborted.
+
+A `GET` page must never change state: a prefetch runs it without a click, and
+with `visible` without any intent, and pages fetched ahead are kept for up to
+30 seconds, also after a page shown in place changed the session. Sign-out and
+every other change are procedure calls or form submissions
+(`docs/sessions.md`). Whether a link is watched for `visible` is decided once,
+when its part of the page is bound: a `data-templstack-preload="visible"` that
+a binding sets later on the link or an ancestor is not watched; hover, focus
+and touch read the attribute when they happen.
+
+The destination loads as a document when the network fails, the response is not
+HTML, its body holds a `noscript` (parsed with scripting off, as navigation
+parses, its content would be markup that a load reads as text; a `noscript` in
+the head is removed from the text first), or it answers with an HTTP redirect (never followed: the target might be
+an endpoint that must run once; a page's own redirect is the 204 answer
+described under Redirects, which is followed). An HTML response with an error status, such as the
+error page, is shown in place. That holds for any status of a rendered page:
+404, 500, or the one a page or layout chose with `ui.Fail(403)`
+(`docs/server.md`); the error page carries the page header, so it is shown in
+place with the link's URL in the address and a new history entry, under both
+drivers. A plain answer, sent when no error page renders, carries none and
+loads as a document, which shows its status text
+[`browser/test/navigate.fail.test.mjs`; the integration application's staff room,
+`internal/integration/drivers/more.js`]. The runtime uses the Navigation API where it can
+intercept navigations, else the History API, with the same behavior
+(`openspec/changes/archive/2026-12-12-add-navigation/design.md`): the fetch comes before the
+address changes (Chrome 141, Firefox 147 and later) or, without that (Safari
+26.2), after it, and a failure then reloads the page. The versions are those of
+MDN's browser compatibility data: the Navigation API from Chrome 102 (`intercept()`
+from 105), Firefox 147 and Safari 26.2; the precommit handler from Chrome 141 and
+Firefox 147, in no Safari (Chrome's release notes for 141 name it). Run: headless
+Chrome, once with each driver; Firefox and Safari only read from documentation.
+
+Limits: an application mounted under a path prefix (`http.StripPrefix`) gets no
+in-place navigation, since the page list holds paths without the prefix: its
+links load documents. State is not kept across pages. A navigation copies the
+`html` element's attributes (`lang`) but not `data-ts-*` ones, nor the
+runtime's marks `data-templstack`, `data-templstack-pending` and
+`data-templstack-busy`; bindings on
+the `html` element are not supported.
+
+The head region is what the server writes at the end of the head between
+`<!--ts^ TOKEN-->` and `<!--/ts^ TOKEN-->`: the page's `title` and descriptive
+`meta` elements and what `ui.Head` set (`docs/templates.md`). When the live head
+and the destination's each hold one well-formed region (one start and one end
+marker, in that order, both direct children of `head`, each with its own page's
+token), the live region, markers included, is replaced with the destination's
+and nothing else in the head changes, so what scripts added stays. Otherwise,
+as when a layout writes body content in its head and the parser puts the region
+in the body, only the title is copied (`browser/test/navigate.head.test.mjs`).
+
+Whether a page is shown in place or loaded as a document is decided by a digest of
+its head. The server writes it on the framework's script element
+(`data-templstack-head`, `ui/head.go`); two pages swap in place when their digests
+are equal; the runtime does not inspect the head. In the digest: script sources,
+`base`, inline `style` and `script`, stylesheet links, some `meta` elements, and
+the values of the response headers `Content-Security-Policy` (without `'nonce-…'`
+sources) and `X-Frame-Options`. Left out: `title`, comments, white space between
+elements, other links, descriptive `meta`, and the value of a `nonce` on `script`,
+`style` and `link`. So pages that set other titles and descriptions with
+`ui.Head` swap in place. Attribute order and white space inside a tag count; a reactive
+attribute on a head element does not change the digest.
+
+A `meta` element counts unless it has no `http-equiv` and all of its `name`,
+`property` and `itemprop` attributes only describe the page (`description`,
+`keywords`, `author`, `generator`, `robots`, `title`, `application-name`,
+`google-site-verification`, `apple-mobile-web-app-title`, any `itemprop`, and
+names starting with `og:`, `twitter:`, `article:`, `profile:`, `book:`,
+`music:`, `video:`, `product:`, `citation_`, `dc.`, `dcterms.` or
+`msapplication-`). So a Content-Security-Policy, a refresh and `viewport` count.
+A `link` counts when it loads a stylesheet: its `rel` holds `stylesheet`, it has
+`as="style"`, or an event attribute such as `onload`; icons, `canonical`,
+`manifest`, `modulepreload` and preloads of scripts or fonts do not. A page
+without a head element has no digest and loads as a document.
+
+The head of a page should be the same on every request: inline script or style
+text that differs per request (a timestamp, a per-user value) gives every page
+another digest, so links to it always load a new document. Put per-request data
+in the body.
+
+So pages that share a layout swap in place (`examples/layouts`: all but the `bare`
+print page, which has head resources of its own). Styles or scripts that other
+code, a tag manager or an extension adds to the live page change nothing.
+
+Without the Navigation API, an entry pushed through a reference to `pushState`
+taken before the framework's script loaded cannot be told apart from another
+page's entry: back or forward to it loads the document. Entries your own code
+makes with `pushState` and `replaceState` belong to the page that was shown and
+are left to your code on back and forward. The framework adds a member `templstack`
+to plain-object history state and never touches other state: do not use it.
+
+## Replacing entries and keeping the scroll position
+
+`data-templstack-replace` on a link, a GET form or an ancestor, with any value:
+the navigation in place replaces the current history entry instead of adding
+one (a tab bar, a filter), and a fallback document load replaces it too.
+`data-templstack-noscroll`: the destination is shown at the current scroll
+position instead of the top or its fragment (a pager); going back to the entry
+it left restores that entry's own position. No value turns either off below,
+and both act on navigations shown in place only.
+
+## GET forms
+
+A `<form method="get">`, or one without a method, whose action is a page of the
+list is followed in place: its fields become the action's query
+(`application/x-www-form-urlencoded`, a file as its name, line breaks as CRLF,
+the action's fragment kept), the submitter's `formaction`, `formmethod` and `formtarget` counting
+first, as in browsers. An entry is added, or the current one replaced for the
+URL on screen or with `data-templstack-replace`, and the form carries
+`data-templstack-pending` while the destination loads. The browser keeps POST
+and `dialog` forms, a target other than `_self`, a form with
+`data-templstack-reload` on it or above (use it for a form whose answer is a
+download), a submission the application cancelled, a submit event a script
+dispatched (`requestSubmit` is followed), and an action that is not a
+page of this origin
+[`browser/getForm.js`, `browser/testdata/getforms.json`]. The runtime takes a
+GET form, and a link with `data-templstack-replace`, on the window after the
+handlers of the element and the document: a cancel there is honoured, one by
+a window-level listener registered after the runtime comes too late.
+
+## Leave guard
+
+`{ ConfirmLeave(dirty.Get(), "Discard your changes?")... }`, spread directly on
+any element, guards the page while that element's part of the page lives and
+the condition is true. The message is rendered once on the server (it can be
+localized; it cannot read state). With several guards true, the first in
+document order gives the message.
+
+| Navigation | Navigation API driver | History driver |
+| --- | --- | --- |
+| link, GET form, `ui.Go`, `ui.Replace` | `confirm(message)` first; Cancel keeps page, address and history | the same |
+| back, forward, `ui.Back` | asked when the browser makes the `navigate` event cancelable | never asked: `popstate` comes after the address changed |
+| link with `data-templstack-reload`, another origin, a reload, closing the tab | the browser's own `beforeunload` dialog | the same |
+| redirect of a procedure, a shard or a form | never asked, also when it loads a document | the same |
+| fragment link | not asked: the page stays | the same |
+
+The condition is read when the navigation starts: a handler that runs
+`dirty.Set(false)` and then `ui.Go("/posts")` is not asked. It reads what the
+signal shows, an optimistic guess included (`docs/reactivity.md`): a guess
+of `true` guards the page until the guess is taken back. `ui.Go` resolves to
+false when the visitor kept the page. The window has the runtime's
+`beforeunload` listener only while a guard is true, since in some browsers a
+page with one never enters the back-forward cache.
+
+What cannot be stopped: back and forward under the History driver; a traversal
+the browser does not let be cancelled (a same-document back is cancelable at
+most once per user activation, and some traversals across documents never are);
+a document unload in a browser that shows no dialog (no user activation since
+the page loaded, many mobile browsers); the page discarded by the browser. A
+document load the runtime starts itself (the fallback of a navigation the
+visitor accepted, a redirect, a reload because the address already moved) is
+not asked again; when its answer keeps the document (a download, a 204, a
+load the visitor stopped), the browser's dialog is back at the next pointer
+press or key on the page, or the next navigation in place. The runtime's
+callers that follow a server's redirect pass `redirect: true` to `go`
+(`browser/expr.js`), which never asks.
+
+## Leaving a page
+
+Something can run before a page is left in place, while its elements and
+signals still exist, without asking anything: keeping an unfinished form as a
+draft, say (`examples/leave`). `templstack:navigate` fires after the swap,
+when the form is gone, and a navigation in place unloads no document, so the
+browser's `pagehide` does not fire either.
+
+```templ
+<form { on.Leave(func() { saveDraft.Call(draft.Get()) })... }>
+	<textarea { Bind(draft)... }></textarea>
+</form>
+```
+
+- When: a link, a GET form, `ui.Go`, `ui.Replace`, a redirect of a
+  procedure, a shard or a form, back, forward and `ui.Back`, under both
+  drivers; after the leave guards let the navigation go, before the swap.
+  Not for a prefetch, a move that keeps the page (a fragment, a URL-state
+  change, back or forward between entries of the page on screen), a visitor
+  who stayed at a guard's question, nor a document that goes away. A
+  redirect after the page's own submit (a procedure that calls
+  `cx.Redirect`, a form that redirects) leaves the page too: a draft handler
+  would keep as a draft the text just submitted, so it skips the save while
+  the submit is under way (`examples/leave` layers a signal with
+  `SetOptimistic` for that).
+- First the runtime fires `templstack:leave` on `document`, a `CustomEvent`
+  with `detail: { url }`, the destination, that does not bubble and cannot be
+  cancelled (`ConfirmLeave` is the way to keep a page). Then the page's
+  `on.Leave` handlers start, all together. A handler may read and write
+  signals and call procedures; it takes no event and no options.
+- The destination is fetched at once; only the swap waits, until every leave
+  handler has finished or 2 seconds have passed since the leave began,
+  whatever their outcome. A navigation the visitor stops, or a newer one
+  replaces, stops waiting at once. The pending marks cover the wait: a leave
+  call counts toward the busy mark (`data-templstack-busy`) until the
+  navigation's own mark goes on the `html` element 200 ms after it started,
+  in the same task, so the two never show together and leave no gap; the
+  released page's count ends at the swap at the latest, also for a call
+  still under way. A failure (a
+  procedure that fails, a throw) is reported in the console as for any
+  handler and never stops the navigation. Since the destination may render
+  before the save, show what a leave handler saves on the page the visitor
+  comes back to, not on the destination.
+- Once per leave: a second navigation started during the wait replaces the
+  destination and runs nothing again. A navigation that ends with the page
+  still on screen (Stop, a refused redirect destination, a download) ends the
+  leave; the next navigation is a new one.
+- A procedure call a leave handler made is not aborted when the page goes:
+  the server completes it also after the limit. Once the page is released
+  its answer is ignored (no events, no `templstack:error`, `Failed()`
+  unchanged), and a call the handler had not sent yet (after an awaited one)
+  is not sent.
+- `keepalive`: such a call is sent with it when its body is at most 64 KiB,
+  so it also survives a document load. Browsers give all `keepalive`
+  requests under way in a document one budget of 64 KiB together: a body
+  over it is sent without `keepalive`, and a call the browser refuses
+  because other requests use the budget up is sent once more without it.
+  Either way it is not aborted at the release, but a document load (the
+  fallback, closing the window) ends it.
+- A redirect answer to a leave handler's call is not followed: the call is
+  done, the handler stops there, and the navigation keeps the destination
+  the visitor chose.
+- Call policies: under `ui.Drop` a leave handler's call made while another
+  call of the procedure is under way is dropped at once, silently; under
+  `ui.Queue` one queued behind a call that follows a redirect waits out the
+  limit and is then dropped. A procedure a leave handler uses takes the
+  default policy and is called once.
+- When the destination loads as a document (another build or head, not a
+  page, a network failure), the order is: the event, the handlers, the fetch
+  that fails, the wait, the document load.
+- Back and forward: the address already shows the destination during the
+  wait, under both drivers (with the Navigation API also for links in
+  browsers without a precommit handler); the old page stays on screen until
+  the swap. A page restored from the back-forward cache, or an entry loaded
+  as a document, is no leave in place.
+- A handler belongs to its element's part of the page: an element a shard
+  render removed does not run it. An element kept whole with `Keep()` is
+  never bound, so a leave handler on or inside it never runs; an element of
+  the list form (`Keep("open")`) is bound on each page, and its handler runs
+  when the page that bound it is left.
+
+A document that goes away (a reload, closing the window, a link with
+`data-templstack-reload` or to another origin) fires neither: that is the
+browser's `pagehide`, where only `navigator.sendBeacon` or a `keepalive`
+fetch can still send anything. A hand-written script that wants both listens
+to both:
+
+```js
+const save = () => navigator.sendBeacon("/drafts", new FormData(document.querySelector("#note")));
+document.addEventListener("templstack:leave", save); // left in place
+addEventListener("pagehide", save); // the document goes away
+```
+
+## URL state
+
+A link, a GET form, `ui.Go` or `ui.Replace` to the page on screen whose URL
+differs only in the keys the page declared with `Query` (`docs/reactivity.md`)
+is not fetched: an entry is added (or the current one replaced), the signals
+are set from the destination, the scroll position stays, nothing is
+prefetched, no pending mark is set and the leave guard does not ask, since the
+document stays; `templstack:navigate` fires. Back and forward between such
+entries set the signals again and restore each entry's position, without a
+fetch. Any other destination, one that changes another parameter too, is
+navigated as before. In both drivers "the page on screen" is the URL without
+its fragment and without the page's URL-state keys.
+
+Such a navigation fetches nothing, so the server's `if`s and loops on the
+value do not run again: a page shows URL state through reactive bindings
+(texts, attributes, fields) and shards that take the signal as an argument,
+never through structure the server rendered once.
+
+## Snapshots
+
+Back and forward fetch the page again, so its state starts fresh; values
+declared with `Snapshot` (`docs/reactivity.md`) come back. They are stored for
+the history entry of the page on screen when it is left in place or the
+document is hidden, under both drivers alike (the entry's key: the Navigation
+API's, or the History driver's own mark; an entry the application made with
+`pushState` stores nothing), and restored after the page is bound when back or
+forward shows it, in place or as a document the back-forward cache did not
+keep, also when the runtime had to load it as a document (a page it could not
+show in place: a one-shot mark in the session storage tells the next document
+it came by back or forward). After a document load the server's values show
+until navigation runs (the page list loaded); a value the visitor changed
+meanwhile is kept. A link, `ui.Go`, a redirect and a reload show the server's values; a
+reload drops the entry's record. Moves that keep the page (fragment links,
+URL-state changes) store nothing.
+
+## View transitions
+
+A navigation in place can be animated from CSS alone. Opt in with
+`data-templstack-transition`:
+
+```templ
+<html lang="en" data-templstack-transition>
+```
+
+```css
+html:active-view-transition-type(forward)::view-transition-new(root) { animation: 250ms both from-right; }
+html:active-view-transition-type(back)::view-transition-new(root) { animation: 250ms both from-left; }
+@keyframes from-right { from { transform: translateX(2rem); opacity: 0; } }
+@keyframes from-left { from { transform: translateX(-2rem); opacity: 0; } }
+```
+
+- Who decides: a navigation started by a link or a GET form, the link (form)
+  and its ancestors, `html` included; one without (back, forward, `ui.Go`,
+  `ui.Replace`, `ui.Back`, a redirect), the `html` element. Any value but
+  `off` turns it on; `off` on the element or an ancestor wins. The page being
+  left decides; the destination's `html` decides its own later navigations.
+- The runtime runs the swap inside `document.startViewTransition` with the
+  type `back` for a traversal to an earlier entry (`ui.Back` included) and
+  `forward` for any other navigation, under both drivers (the History driver
+  records each entry's order in its mark). It names nothing but kept
+  elements; CSS names and animates (`view-transition-name`,
+  `::view-transition-*`, `:active-view-transition-type()`).
+- Nothing is animated without the API, when the visitor prefers reduced
+  motion, in a hidden tab, when the browser animated the traversal itself (a
+  swipe back), for moves that keep the page (a fragment), and for every
+  document load (a page of another build, a failed fetch, the reload of a
+  stale page). A transition the browser does not start within 500 ms (no
+  frame rendered: headless Chrome under a virtual time budget, a minimised
+  window) is abandoned, and the page is shown without it.
+- The leave guard asks before anything starts. Inside the transition's update
+  the runtime swaps the page, binds it, ends the loading marks and scrolls, so
+  the new state is captured complete. The navigation is done when the update
+  ran, not when the animation ends: `templstack:navigate` fires and the next
+  click may start at once, which skips the running animation.
+- The new page is live during the animation; `::view-transition` takes the
+  pointer's clicks meanwhile, so long animations want `::view-transition {
+  pointer-events: none; }`.
+- An element kept across the navigation (`data-templstack-keep`) gets a
+  temporary `view-transition-name`, `templstack-keep-N`, unless it has its own:
+  the browser moves it from its old place to its new one instead of fading it
+  with the page.
+- Browsers without transition types (Chrome 111 to 124, Safari 18.0 and
+  18.1) run the transition untyped: CSS under
+  `:active-view-transition-type()` does not apply and the browser's default
+  cross-fade plays.
+- A shard's update during the animation starts its own transition, which
+  cancels the navigation's animation.
+- Transitions between documents (a link that loads one) are the browser's own,
+  in CSS: `@view-transition { navigation: auto; }`.
+
+## Loading and current-page marks
+
+The runtime marks the page so that loading and active states need only CSS
+(`browser/navigatePage.js`, `browser/current.js`,
+`openspec/specs/client-navigation/spec.md`):
+
+- `data-templstack-pending` (empty) on the `a` or `area` element being followed
+  in place, from the click until the destination is shown, the navigation
+  fails, a newer one replaces it, or it turns into a document load;
+- `data-templstack-pending` (empty) on the `html` element while a navigation in
+  place is under way, set only once it has lasted 200 ms, so a fast one does
+  not flash. Back and forward shown in place count (they mark no link);
+  prefetches and moves between entries of the page on screen do not. A second
+  navigation moves the link mark to its link and keeps the document's timer or
+  mark;
+- `aria-current="page"` on every link to the page on screen.
+
+Both pending marks are removed after the destination is shown and before
+`templstack:navigate` fires, before any document load (a download, a page of
+another build, a refused redirect destination stays on the page and loses them
+too), when the visitor stops the navigation, and when a page comes back from
+the back-forward cache. Both drivers set and remove them at the same points.
+
+```css
+/* A loading bar: only for navigations that last 200 ms or more. */
+html[data-templstack-pending]::before {
+  content: ""; position: fixed; inset: 0 0 auto 0; height: 3px;
+  background: currentColor; animation: loading 1s ease-in-out infinite;
+}
+/* The link being followed. */
+a[data-templstack-pending] { cursor: progress; opacity: 0.6; }
+/* The page on screen. */
+nav a[aria-current="page"] { font-weight: bold; }
+```
+
+CSS can lengthen the 200 ms (`transition-delay` or `animation-delay` on the
+bar), not shorten it; the delay is fixed.
+
+A link is current when it is an `a` or `area` with `href` of the page's origin
+and scheme `http` or `https`, with no `#` in its URL, and its path, compared
+segment by segment with each segment percent-decoded (`/café` is
+`/caf%C3%A9`), is the path on screen. The query is ignored (`/posts` is current
+on `/posts?page=2`); `/posts/` and `/posts` are different paths.
+`data-templstack-current` on the link or an ancestor chooses how: `exact` (the
+default), `prefix` for a section link that is current on the path and every
+path below it by whole segments (`/posts` covers `/posts/7`, not `/postsx`;
+`/` covers every path), `off` for no mark. The nearest attribute decides, but
+`off` on the link or any ancestor wins, and any other value counts as `off`:
+
+```templ
+<nav data-templstack-current="prefix">
+	<a href="/">Home</a>  <!-- "/" in prefix mode: current everywhere -->
+	<a href="/posts">Posts</a>
+</nav>
+<a href="/" data-templstack-current="exact">Home</a>
+```
+
+Links are marked where the runtime binds: on the loaded page, on a page shown
+in place, on a shard's new content, and on a link whose `href` a reactive
+attribute changed; a link that stops being current loses the mark the runtime
+set. Limits: links that code adds to the page are marked at the next
+navigation or shard render, and so are links after `history.pushState` to
+another path.
+
+The runtime never sets, changes or removes `aria-current` or
+`data-templstack-pending` on an element that had the attribute before it: an
+`aria-current="step"` the template wrote stays, and a mark whose value the
+application changed is left. The server writes none of the marks, so the HTML
+and the head digest do not change, and without JavaScript nothing is marked.
+A page without its token (`docs/security.md`) gets no `aria-current` either.
+Existing styles keyed on `[aria-current]` now match the marked links too.
+
+## Redirects
+
+A page that redirects (`ui.Redirect`, `ui.Moved`, `docs/server.md`) is followed
+in place. The runtime fetches a page with `X-Templstack-Navigate: 1`; the
+server answers such a fetch with 204 and the destination in
+`X-Templstack-Redirect`, beside `X-Templstack-Page`, instead of a 303 or 308
+that `fetch` would follow blindly or hide. The runtime follows that answer only
+when `X-Templstack-Page` equals its own build, as for any page; without it, or
+with another build, the link loads as a document. An HTTP redirect (3xx) of
+another handler is still never followed: that link loads as a document, which
+the browser then redirects once.
+
+The destination goes through the one function every navigation uses, `go`
+(`browser/navigatePage.js`, `navigateApi.js`, `navigateHistory.js`): a page of
+the list with the same head digest is shown in place; a path that is not a page,
+another head digest, a build mismatch or a network error loads it as a
+document; an absolute `http` or `https` URL (the server admitted its origin,
+`docs/security.md`) loads with `location.assign`. Before that the runtime checks
+the destination's form again, by the rule of `browser/testdata/redirects.json`:
+anything but a path that starts with exactly one `/` or an absolute `http(s)`
+URL is refused with one console error, and nothing navigates.
+
+History: a link that meets a redirect uses its own pending entry, so
+`/private` never appears in history, as with an HTTP redirect; the entry holds
+the destination. A procedure redirect (`cx.Redirect`) and `ui.Go` push an
+entry; a shard redirect and `ui.Replace` replace the current one; `ui.Back`
+goes one entry back. A redirect met on back or forward shows the destination in
+place and that entry then holds it. Scroll and focus are as for any new
+navigation. Both drivers behave alike; the Navigation API driver gives the
+destination to the browser before the commit where it can
+(`NavigationPrecommitController.redirect`), else after the navigation
+finished.
+
+A chain of redirect answers is followed in place at most 10 times; after the
+tenth the last destination loads as a document, where the browser's own limit
+applies. A prefetched destination whose answer is a redirect keeps that answer
+for 30 seconds and one click, and its destination is not fetched ahead: a hover
+then a click cost one request for the link. A procedure call that redirects
+keeps `Pending()` true until the destination is shown or its document load
+starts (`docs/server.md`).
+
+Browser code navigates from an event handler or the function of an `Effect`
+(`examples/navigation/app.templ` and `about.templ`):
+
+```templ
+<button class="go" { on.Click(func() { ui.Go("/about") })... }>ui.Go</button>
+<button class="back" { on.Click(func() { ui.Back() })... }>ui.Back</button>
+```
+
+`ui.Go(to)` adds an entry, `ui.Replace(to)` replaces the current one,
+`ui.Back()` goes back one; each starts the navigation and returns, so the
+statements after it run. In any other reactive expression they are refused
+with "navigating outside a handler"; on the server they panic. An external
+URL is accepted only as a constant, which the generator checks
+(`ui.Go("https://pay.example/checkout")`); a value computed in the browser must
+be a path, and the runtime refuses anything else with one console error.
+
+Without JavaScript a page redirect is a plain 303 or 308 and works; procedure
+and shard redirects need JavaScript, as the calls themselves do. A page that
+is open when a deploy brings redirects runs the older runtime, which treats the
+204 answers of procedures and shards as failures until it reloads.
+
+## Kept elements
+
+`Keep()`, the mark that keeps an element through a shard's
+update (`docs/shards.md`), also keeps it across a navigation in place
+(`browser/keepPage.js`; isolated: `examples/keepnav/`). The classic case, a
+player in the layout that keeps playing from page to page:
+
+```templ
+<audio id="radio" src="/radio.mp3" controls { Keep()... }></audio>
+```
+
+The rule: an element with a key (`data-templstack-key`, else `id`) marked
+with `Keep()` stays the same node, untouched and never bound,
+when the destination has an element with the same key and name marked the
+same way. The node moves to the destination element's place, which may be
+elsewhere in the page (a panel beside the content on one page, below it on the
+next); the destination's own element is dropped without ever being connected,
+so its frame never loads and its media never plays. A destination that drops
+the element or the mark wins. A mark counts only with the token of its
+render: on the page left, as it was bound; on the destination, the token it
+announces. A `data-templstack-keep` that user HTML writes, or one written by
+hand, keeps nothing.
+
+- Matching is by key anywhere in the body. A key that any element repeats in
+  either body, marked or not, keeps nothing; neither does an empty key, an
+  element of another name or namespace, or the attribute on `body` or `html`.
+  A kept element inside another kept element goes with the outer one.
+- The list form works too: `<details id="menu" { Keep("open")... }>`
+  on the destination takes the listed values (or their absence) from the
+  element with that key on the page left, which must be marked with `Keep`
+  too (either form); the element itself is the
+  destination's, bound as usual. The same names as in a shard are kept
+  (`class`, `hidden`, `open`, `aria-*` but `aria-current`, `data-*` but the
+  framework's); others are refused by `templstack generate`.
+- Nothing inside a kept element is bound, before or after the move: no
+  handler, signal, effect, procedure, trigger, element reference or shard runs
+  there, links inside it get no `aria-current` and are not fetched ahead when
+  visible (they still are on hover, and are still followed in place). The
+  author's own scripts and custom elements keep working: their listeners and
+  properties live on the nodes. Data the element needs from the server comes
+  from a shard outside it.
+- Every kind of navigation in place keeps: links, back and forward, `ui.Go`,
+  `ui.Replace`, redirect answers (against the final destination) and error
+  pages shown in place. Nothing is kept when the destination loads as a
+  document (another head or build, not a page, an HTTP redirect, a network
+  failure), on a reload, or by a navigation superseded before its swap. A
+  page restored from the back-forward cache is the whole old document anyway.
+- Back and forward show the kept element as it is now, not as it was when
+  that entry was left: it is the visitor's element, not the entry's.
+- Ids inside a kept element travel with it. When the destination renders an
+  element with the same `id` outside its kept element, the kept one comes
+  first in tree order wherever it stands before it: the fragment of the
+  address (`#comments`) scrolls to it and `getElementById` finds it, not the
+  destination's own. On the next navigation those keys repeat in the page and
+  nothing is kept for them, silently in production (development mode says
+  so). Give elements inside a kept element ids the rest of the site does not
+  use.
+- Focus inside a kept element does not survive a navigation, under either
+  driver: focus starts anew, as on any new page, and the next Tab starts from
+  the top of the page. The page's scroll rules do
+  not change. The kept element's own `scrollTop` and `scrollLeft` are written
+  back after the move.
+
+What survives depends on `Element.moveBefore` (Chrome and Edge 133, Firefox
+144; not Safari as of December 2026). Without it the runtime removes and
+inserts the node in the same task. Measured in headless Chrome
+(`browser/e2e/keepnav_e2e_test.go`) for the first rows; the rest as the browsers
+document `moveBefore`:
+
+| State | With `moveBefore` | Without |
+| --- | --- | --- |
+| the node, its attributes, children, properties, listeners | kept | kept |
+| typed text and other form control state | kept | kept |
+| a media element's position (and playback) | kept | kept |
+| the kept element's own scroll offsets | kept | kept (written back) |
+| scroll offsets of containers inside it | kept | reset |
+| an `iframe`'s document | kept | reloaded |
+| focus inside it | reset by the navigation | reset |
+| CSS animations, open popover or modal dialog, fullscreen | kept | restarted or closed |
+| custom elements | `connectedMoveCallback` if defined, else disconnected and connected | disconnected and connected |
+
+In development mode the console says, once per document, when a kept element
+holding an `iframe`, `object` or `embed` was moved without `moveBefore`, and
+once per navigation for each reason why an element was not kept. Script that
+must react (seek an embedded player again) tests
+`"moveBefore" in Element.prototype` itself.
+
+During the swap, within one task, the document briefly holds the new body
+before the old one: a `MutationObserver` sees the new body added before the
+old one is removed, and `document.body` is already the new body while kept
+nodes move (a custom element's callbacks then see the page that stays).
+Nothing paints in between. With view transitions, give a
+kept element its own `view-transition-name` so it moves from its old place to
+its new one instead of fading with the page.
+
+Data shown in a page can carry the attribute too: see `docs/security.md`
+(Kept elements) before keeping an element on a page that shows user HTML.

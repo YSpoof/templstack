@@ -1,0 +1,297 @@
+package transpile
+
+import (
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"slices"
+	"strings"
+)
+
+func (t *translator) expr(e ast.Expr) string {
+	if tv := t.info.Types[e]; tv.Value != nil {
+		return t.constant(e, tv)
+	}
+	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return t.expr(e.X)
+	case *ast.Ident:
+		return t.ident(e)
+	case *ast.UnaryExpr:
+		return t.unary(e)
+	case *ast.BinaryExpr:
+		return t.binary(e)
+	case *ast.CallExpr:
+		return t.call(e)
+	case *ast.FuncLit:
+		return t.funcLit(e)
+	case *ast.CompositeLit:
+		return t.compositeLit(e)
+	case *ast.IndexExpr:
+		if kindOf(t.typeOf(e.X)) == sliceKind {
+			return t.index(e)
+		}
+		t.reject(e.Pos(), "indexing a "+typeName(t.typeOf(e.X)))
+	case *ast.SliceExpr:
+		t.reject(e.Pos(), "slicing a "+typeName(t.typeOf(e.X)))
+	case *ast.SelectorExpr:
+		if v, ok := t.info.Uses[e.Sel].(*types.Var); ok && !v.IsField() && t.packageVar(e.Pos(), types.ExprString(e)) {
+			// A variable of another package, pkg.V.
+			break
+		}
+		if js, ok := t.pathRead(e); ok {
+			return js
+		}
+		if js, ok := t.fieldRead(e); ok {
+			return js
+		}
+		if isProc(t.typeOf(e)) {
+			t.reject(e.Pos(), "using the procedure "+types.ExprString(e)+" except to call Call")
+			break
+		}
+		if isShard(t.typeOf(e)) {
+			t.reject(e.Pos(), "using the shard "+types.ExprString(e)+" except to read Pending or Failed or to call Refresh")
+			break
+		}
+		if isForm(t.typeOf(e)) {
+			t.reject(e.Pos(), "using the form "+types.ExprString(e)+" except to read Error, Pending, Failed, Progress, Sent or Total or to call Reset or Cancel")
+			break
+		}
+		t.reject(e.Pos(), "selector "+types.ExprString(e))
+	default:
+		t.reject(e.Pos(), describe(e))
+	}
+	return ""
+}
+
+func (t *translator) ident(id *ast.Ident) string {
+	switch obj := t.info.Uses[id].(type) {
+	case *types.Var:
+		if obj.IsField() {
+			break
+		}
+		if t.rejectHandle(id.Pos(), id.Name, obj.Type()) {
+			return ""
+		}
+		if t.inside(obj) && isEvent(obj.Type()) {
+			// An event exists only during its handler in the browser, so it
+			// must not be stored, passed on or compared.
+			t.reject(id.Pos(), "using the event "+id.Name+" except to call Value, Checked, Key, Detail or PreventDefault")
+			return ""
+		}
+		if t.inside(obj) {
+			return t.name(obj)
+		}
+		if isFunc(obj.Type()) && t.current() == nil {
+			return t.sharedValue(id, obj)
+		}
+		return t.capture(id, obj)
+	case *types.Nil:
+		t.reject(id.Pos(), "nil")
+		return ""
+	case *types.Func:
+		if _, ok := t.declOf(obj); ok {
+			t.reject(id.Pos(), "using function "+id.Name+" except to call it")
+			return ""
+		}
+	}
+	t.reject(id.Pos(), "identifier "+id.Name)
+	return ""
+}
+
+// rejectHandle rejects using name, of type typ, as a value when it is a
+// procedure, an element reference, a shard or a form: handles that the
+// browser only uses through their methods. It reports whether it did.
+func (t *translator) rejectHandle(pos token.Pos, name string, typ types.Type) bool {
+	switch {
+	case isProc(typ):
+		// A procedure is a name the server knows; the browser can only
+		// call it.
+		t.reject(pos, "using the procedure "+name+" except to call Call")
+	case isRef(typ):
+		// A ref names an element only the browser has; it has no value.
+		t.reject(pos, "using the element reference "+name+" except to call its methods")
+	case isShard(typ):
+		// A shard's state is the browser's; the value itself has no use
+		// there.
+		t.reject(pos, "using the shard "+name+" except to read Pending or Failed or to call Refresh")
+	case isForm(typ):
+		t.reject(pos, "using the form "+name+" except to read Error, Pending, Failed, Progress, Sent or Total or to call Reset or Cancel")
+	default:
+		return false
+	}
+	return true
+}
+
+// capture turns a variable declared outside the expression into a
+// parameter. Only values that can travel to the browser qualify: a function
+// has no wire form.
+func (t *translator) capture(id *ast.Ident, v *types.Var) string {
+	if t.packageVar(id.Pos(), id.Name) {
+		return ""
+	}
+	if k := kindOf(v.Type()); !k.value() && k != signalKind {
+		t.rejectType(id.Pos(), fmt.Sprintf("capturing %s of type ", v.Name()), v.Type())
+		return ""
+	}
+	return t.addCapture(id.Pos(), v, id.Name)
+}
+
+// addCapture records v with goExpr, the Go expression that names it at the
+// expression's place, at pos. Every capture passes here or through
+// capturePath, so packageVar refuses each one inside a called function.
+func (t *translator) addCapture(pos token.Pos, v *types.Var, goExpr string) string {
+	if t.packageVar(pos, goExpr) || !t.sameAtUse(pos, goExpr, v) {
+		return ""
+	}
+	if !slices.Contains(t.captures, v) {
+		t.captures = append(t.captures, v)
+		t.captureExprs = append(t.captureExprs, goExpr)
+		t.params = append(t.params, t.name(v))
+	}
+	return t.name(v)
+}
+
+func (t *translator) unary(e *ast.UnaryExpr) string {
+	switch k := kindOf(t.typeOf(e.X)); {
+	case e.Op == token.ADD && (k == intKind || k == floatKind):
+		return t.expr(e.X)
+	case e.Op == token.SUB && k == intKind:
+		return "$.neg(" + t.expr(e.X) + ")"
+	case e.Op == token.SUB && k == floatKind:
+		return "(-" + t.expr(e.X) + ")"
+	case e.Op == token.NOT && k == boolKind:
+		return "(!" + t.expr(e.X) + ")"
+	}
+	t.reject(e.Pos(), "operator "+e.Op.String()+" on "+typeName(t.typeOf(e.X)))
+	return ""
+}
+
+func (t *translator) binary(e *ast.BinaryExpr) string {
+	before := len(t.errs)
+	x, y := t.expr(e.X), t.expr(e.Y)
+	if len(t.errs) > before {
+		// The operand error already explains the problem.
+		return ""
+	}
+	operand := t.operandType(e)
+	if js, ok := structEqual(e.Op, operand, x, y); ok {
+		return js
+	}
+	js, ok := operator(e.Op, kindOf(operand), x, y)
+	if !ok {
+		t.reject(e.OpPos, "operator "+e.Op.String()+" on "+typeName(operand))
+	}
+	if e.Op == token.MUL && kindOf(operand) == floatKind {
+		// Constant products never get here: expr writes them as literals.
+		switch {
+		case t.current() != nil && !t.wrapped[e]:
+			// The generator rewrites the expression, not the function's
+			// file, so the product must stand in a conversion already.
+			t.fail(e.OpPos, "multiplying float64 values outside float64(...)"+notSupported+"; write float64("+types.ExprString(e)+")")
+		case t.current() == nil && !t.sharing():
+			// A shared body runs as a handler only, in the browser:
+			// nothing compares it with a render.
+			t.products = append(t.products, e)
+		}
+	}
+	return js
+}
+
+// operandType is the type both operands share. An untyped operand takes
+// the type of the other one, as in Go.
+func (t *translator) operandType(e *ast.BinaryExpr) types.Type {
+	x := t.typeOf(e.X)
+	if b, ok := x.(*types.Basic); ok && b.Info()&types.IsUntyped != 0 {
+		if y := t.typeOf(e.Y); y != nil {
+			return y
+		}
+	}
+	return x
+}
+
+var intHelpers = map[token.Token]string{
+	token.ADD: "add",
+	token.SUB: "sub",
+	token.MUL: "mul",
+	token.QUO: "div",
+	token.REM: "rem",
+}
+
+// operator maps a Go binary operator on operands of kind k to JavaScript.
+// Every infix result is parenthesized, so no precedence table is needed.
+func operator(op token.Token, k kind, x, y string) (string, bool) {
+	infix := func(js string) string { return "(" + x + " " + js + " " + y + ")" }
+	switch op {
+	case token.LAND, token.LOR:
+		if k == boolKind {
+			return infix(op.String()), true
+		}
+	case token.EQL:
+		if k.scalar() {
+			return infix("==="), true
+		}
+	case token.NEQ:
+		if k.scalar() {
+			return infix("!=="), true
+		}
+	case token.LSS, token.LEQ, token.GTR, token.GEQ:
+		switch k {
+		case intKind, floatKind:
+			return infix(op.String()), true
+		case stringKind:
+			// JavaScript orders strings by UTF-16 unit, Go by byte.
+			return "($.cmp(" + x + ", " + y + ") " + op.String() + " 0)", true
+		}
+	case token.ADD, token.SUB, token.MUL, token.QUO, token.REM:
+		switch {
+		case k == intKind:
+			return "$." + intHelpers[op] + "(" + x + ", " + y + ")", true
+		case k == floatKind && op != token.REM, k == stringKind && op == token.ADD:
+			return infix(op.String()), true
+		}
+	}
+	return "", false
+}
+
+// describe names a construct that has no case of its own.
+func describe(n ast.Node) string {
+	switch n := n.(type) {
+	case *ast.CompositeLit:
+		return "composite literal"
+	case *ast.StarExpr:
+		return "pointer dereference"
+	case *ast.TypeAssertExpr:
+		return "type assertion"
+	case *ast.IndexListExpr:
+		return "generic instantiation"
+	case *ast.ArrayType, *ast.MapType, *ast.ChanType, *ast.FuncType,
+		*ast.StructType, *ast.InterfaceType:
+		return "type expression"
+	case *ast.SwitchStmt:
+		return "switch statement"
+	case *ast.TypeSwitchStmt:
+		return "type switch statement"
+	case *ast.SelectStmt:
+		return "select statement"
+	case *ast.RangeStmt:
+		return "range loop"
+	case *ast.DeferStmt:
+		return "defer statement"
+	case *ast.GoStmt:
+		return "go statement"
+	case *ast.SendStmt:
+		return "send statement"
+	case *ast.LabeledStmt:
+		return "label"
+	case *ast.BranchStmt:
+		if n.Label != nil && n.Tok != token.GOTO {
+			return "labeled " + n.Tok.String()
+		}
+		return n.Tok.String() + " statement"
+	case *ast.GenDecl:
+		return n.Tok.String() + " declaration"
+	}
+	return strings.TrimPrefix(fmt.Sprintf("%T", n), "*ast.")
+}

@@ -1,0 +1,14 @@
+package stringer
+
+import . "github.com/yspoof/templstack/rx"
+
+// Status prints as its String method writes it, which the browser cannot
+// run, so expressions of this type stay with templ.
+type Status int
+
+func (s Status) String() string { return [...]string{"off", "on"}[s] }
+
+templ Panel() {
+	{{ s := State(ctx, Status(1)) }}
+	<p title={ s.Get() }>{ s.Get() }</p>
+}

@@ -1,0 +1,11 @@
+{
+ "bodyBytes": 1048576,
+ "elementsPerValue": 100000,
+ "signalsPerScope": 4096,
+ "valueDepth": 8,
+ "fieldsPerStruct": 64,
+ "descriptorBytes": 4096,
+ "queryValueBytes": 1024,
+ "snapshotBytes": 65536,
+ "snapshotEntries": 50
+}

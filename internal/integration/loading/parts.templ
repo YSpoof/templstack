@@ -1,0 +1,23 @@
+package loading
+
+// sections is a navigation whose links are current on their page and every
+// page below it; pages is one whose links are current on their page only.
+templ sections() {
+	<nav class="sections" data-templstack-current="prefix">
+		<a class="section" href="/loading">Loading demo</a>
+		<a class="search" href="/searching">Search with state</a>
+	</nav>
+	<nav class="pages">
+		<a class="index" href="/loading">Overview</a>
+		<a class="slow" href="/loading/slow">A slow page</a>
+	</nav>
+}
+
+// slowPage is what /loading/slow shows once its render is done.
+templ slowPage() {
+	<section class="card" id="slowPage">
+		@sections()
+		<h1>A slow page</h1>
+		<p>The server took a second to render this page: the link you followed and the bar at the top showed it.</p>
+	</section>
+}

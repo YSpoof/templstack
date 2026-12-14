@@ -1,0 +1,57 @@
+package shards
+
+import (
+	"fmt"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Row is called only from the shard Results, with the shard's query: it
+// is rendered again with the shard, so it reads q like the shard does. Its
+// own state and label are not arguments.
+templ Row(q Signal[string], label string) {
+	{{ mine := State(ctx, 0) }}
+	if q.Get() != "" {
+		<p>{ label } { fmt.Sprint(q.Get()) }</p>
+	}
+	if mine.Get() > 0 {
+		<p>mine</p>
+	}
+	@Cell(q)
+}
+
+// Cell is called only from the helper Row: a helper of a helper.
+templ Cell(q Signal[string]) {
+	if q.Get() == "" {
+		<i>empty</i>
+	}
+}
+
+// Mixed is called from the shard Results and from Plain, which is no
+// shard: it renders once there, so it warns.
+templ Mixed(q Signal[string]) {
+	if q.Get() != "" {
+		<p>mixed</p>
+	}
+}
+
+// Generic is registered as a shard through an instance, Wrapped through a
+// wrapper function and Foreign from another package: none is recognized,
+// on purpose, so each warns with the rule.
+templ Generic[T comparable](q Signal[T]) {
+	if fmt.Sprint(q.Get()) != "" {
+		<p>generic</p>
+	}
+}
+
+templ Wrapped(q Signal[string]) {
+	if q.Get() != "" {
+		<p>wrapped</p>
+	}
+}
+
+templ Foreign(q Signal[string]) {
+	if q.Get() != "" {
+		<p>foreign</p>
+	}
+}

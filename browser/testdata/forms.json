@@ -1,0 +1,410 @@
+{
+ "limits": {
+  "bodyBytes": 1048576,
+  "pairs": 1000,
+  "nameBytes": 256,
+  "fileNameBytes": 255,
+  "uploadBytes": 8388608,
+  "rows": 1000
+ },
+ "multipart": [
+  {
+   "case": "good",
+   "parts": [
+    {"name": "Title", "value": "Holiday"},
+    {"name": "Year", "value": "2026"},
+    {"name": "Avatar", "file": "me.png", "size": 3},
+    {"name": "Photos", "file": "a.jpg", "size": 5},
+    {"name": "Photos", "file": "b.jpg", "size": 7}
+   ],
+   "status": 204,
+   "reaction": {"go": "/forms/upload"}
+  },
+  {
+   "case": "empty file inputs",
+   "parts": [
+    {"name": "Title", "value": "Holiday"},
+    {"name": "Avatar", "file": "", "size": 0},
+    {"name": "Photos", "file": "", "size": 0}
+   ],
+   "status": 204,
+   "reaction": {"go": "/forms/upload"}
+  },
+  {
+   "case": "number",
+   "parts": [
+    {"name": "Year", "value": "abc"},
+    {"name": "Avatar", "file": "me.png", "size": 3}
+   ],
+   "status": 422,
+   "reaction": {"errors": {"Year": "is not a whole number"}}
+  },
+  {
+   "case": "file for a text field",
+   "parts": [{"name": "Title", "file": "t.txt", "size": 3}],
+   "status": 400,
+   "reaction": {"failed": "status 400"}
+  },
+  {
+   "case": "text for a file field",
+   "parts": [{"name": "Avatar", "value": "x"}],
+   "status": 400,
+   "reaction": {"failed": "status 400"}
+  },
+  {
+   "case": "two files for one",
+   "parts": [
+    {"name": "Avatar", "file": "a.png", "size": 3},
+    {"name": "Avatar", "file": "b.png", "size": 3}
+   ],
+   "status": 400,
+   "reaction": {"failed": "status 400"}
+  },
+  {
+   "case": "unknown name",
+   "parts": [{"name": "Avatr", "file": "a.png", "size": 3}],
+   "status": 400,
+   "reaction": {"failed": "status 400"}
+  },
+  {
+   "case": "file name of 255 bytes",
+   "parts": [{"name": "Avatar", "file": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééx", "size": 3}],
+   "status": 204,
+   "reaction": {"go": "/forms/upload"}
+  },
+  {
+   "case": "file name too long",
+   "parts": [{"name": "Avatar", "file": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé", "size": 3}],
+   "status": 400,
+   "reaction": {"failed": "too large"}
+  },
+  {
+   "case": "too many parts",
+   "parts": [{"name": "Tags", "value": "x", "count": 1001}],
+   "status": 413,
+   "reaction": {"failed": "too large"}
+  },
+  {
+   "case": "too much text",
+   "parts": [{"name": "Title", "size": 2097152}],
+   "status": 413,
+   "reaction": {"failed": "too large"}
+  },
+  {
+   "case": "body over the limit",
+   "parts": [{"name": "Avatar", "file": "big.bin", "size": 9437184}],
+   "status": 413,
+   "reaction": {"failed": "too large"}
+  }
+ ],
+ "errorKeys": [
+  {"value": "", "valid": true},
+  {"value": "Email", "valid": true},
+  {"value": "Address.City", "valid": true},
+  {"value": "A.B.C.D.E.F.G.H", "valid": true},
+  {"value": "Tags_2", "valid": true},
+  {"value": "email", "valid": false},
+  {"value": "_Email", "valid": false},
+  {"value": "Email.", "valid": false},
+  {"value": ".Email", "valid": false},
+  {"value": "Address..City", "valid": false},
+  {"value": "A.B.C.D.E.F.G.H.I", "valid": false},
+  {"value": "E mail", "valid": false},
+  {"value": "Émail", "valid": false},
+  {"value": "Email-2", "valid": false},
+  {"value": "1Email", "valid": false},
+  {"value": "Items.0.Description", "valid": true},
+  {"value": "Items.999.Price", "valid": true},
+  {"value": "Order.Items.12.Price", "valid": true},
+  {"value": "A.B.C.D.E.F.G.0.H", "valid": true},
+  {"value": "Items.0", "valid": false},
+  {"value": "0.Items", "valid": false},
+  {"value": "Items.01.Price", "valid": false},
+  {"value": "Items.1000.Price", "valid": false},
+  {"value": "Items.-1.Price", "valid": false},
+  {"value": "Items.0.1.Price", "valid": false},
+  {"value": "Items..0.Price", "valid": false},
+  {"value": "Items.#.Price", "valid": false},
+  {"value": "A.B.C.D.E.F.G.H.0.I", "valid": false},
+  {"value": "0.Items.0.Price", "valid": false},
+  {"value": "Items.0.Price.0", "valid": false},
+  {"value": "Items.5.A.5", "valid": false},
+  {"value": "Items.0.PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP", "valid": true},
+  {"value": "Items.0.PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP", "valid": false}
+ ],
+ "entries": [
+  {"typed": "plain", "file": false, "sent": "plain"},
+  {"typed": "one\ntwo", "file": false, "sent": "one\r\ntwo"},
+  {"typed": "one\rtwo\r\nthree", "file": false, "sent": "one\r\ntwo\r\nthree"},
+  {"typed": "report.pdf", "file": true, "sent": "report.pdf"},
+  {"typed": "re\nport.pdf", "file": true, "sent": "re\r\nport.pdf"}
+ ],
+ "answers": [
+  {
+   "case": "redirect",
+   "request": "runtime",
+   "status": 204,
+   "headers": {"X-Templstack-Redirect": "/welcome", "Cache-Control": "no-store", "Content-Type": null},
+   "body": "",
+   "reaction": {"go": "/welcome"}
+  },
+  {
+   "case": "again",
+   "request": "runtime",
+   "status": 204,
+   "headers": {"X-Templstack-Redirect": "/forms/table", "Cache-Control": "no-store"},
+   "body": "",
+   "reaction": {"go": "/forms/table"}
+  },
+  {
+   "case": "invalid",
+   "request": "runtime",
+   "status": 422,
+   "headers": {"Content-Type": "application/json", "Cache-Control": "no-store"},
+   "body": "{\"errors\":{\"\":\"try again\",\"Email\":\"is taken\"}}",
+   "reaction": {"errors": {"": "try again", "Email": "is taken"}}
+  },
+  {
+   "case": "number",
+   "request": "runtime",
+   "status": 422,
+   "headers": {"Content-Type": "application/json", "Cache-Control": "no-store"},
+   "body": "{\"errors\":{\"Age\":\"is not a whole number\"}}",
+   "reaction": {"errors": {"Age": "is not a whole number"}}
+  },
+  {
+   "case": "fail",
+   "request": "runtime",
+   "status": 403,
+   "headers": {"Cache-Control": "no-store", "X-Templstack-Redirect": null},
+   "body": "Forbidden\n",
+   "reaction": {"failed": "status 403"}
+  },
+  {
+   "case": "error",
+   "request": "runtime",
+   "status": 500,
+   "headers": {"Cache-Control": "no-store", "X-Templstack-Redirect": null},
+   "body": "500 internal server error\n",
+   "reaction": {"failed": "status 500"}
+  },
+  {
+   "case": "unknown field",
+   "request": "runtime",
+   "status": 400,
+   "headers": {"Cache-Control": "no-store"},
+   "body": "400 bad request\n",
+   "reaction": {"failed": "status 400"}
+  },
+  {
+   "case": "redirect",
+   "request": "document",
+   "status": 303,
+   "headers": {"Location": "/welcome", "Cache-Control": "no-store", "X-Templstack-Redirect": null},
+   "body": null,
+   "reaction": null
+  },
+  {
+   "case": "again",
+   "request": "document",
+   "status": 303,
+   "headers": {"Location": "/forms/table", "Cache-Control": "no-store"},
+   "body": null,
+   "reaction": null
+  },
+  {
+   "case": "invalid",
+   "request": "document",
+   "status": 422,
+   "headers": {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Templstack-Page": null},
+   "body": "<p>try again|is taken|ann@example.com</p>",
+   "reaction": null
+  },
+  {
+   "case": "error",
+   "request": "document",
+   "status": 500,
+   "headers": {"Cache-Control": "no-store"},
+   "body": "500 internal server error\n",
+   "reaction": null
+  },
+  {
+   "case": "stay",
+   "request": "runtime",
+   "status": 204,
+   "headers": {"X-Templstack-Stay": "1", "Cache-Control": "no-store", "X-Templstack-Redirect": null, "X-Templstack-Emit": null, "X-Templstack-Refresh": null},
+   "body": "",
+   "reaction": {"stay": true}
+  },
+  {
+   "case": "stay keep",
+   "request": "runtime",
+   "status": 204,
+   "headers": {"X-Templstack-Stay": "keep", "Cache-Control": "no-store", "X-Templstack-Redirect": null},
+   "body": "",
+   "reaction": {"stay": true, "keep": true}
+  },
+  {
+   "case": "stay with events",
+   "request": "runtime",
+   "status": 204,
+   "headers": {"X-Templstack-Stay": "1", "Cache-Control": "no-store", "X-Templstack-Emit": "[[\"app:added\",\"Ann\"]]", "X-Templstack-Redirect": null},
+   "body": "",
+   "reaction": {"stay": true}
+  },
+  {
+   "case": "stay with refresh",
+   "request": "runtime",
+   "status": 204,
+   "headers": {"X-Templstack-Stay": "1", "Cache-Control": "no-store", "X-Templstack-Refresh": "items", "X-Templstack-Redirect": null},
+   "body": "",
+   "reaction": {"stay": true, "refresh": ["items"]}
+  },
+  {
+   "case": "stay",
+   "request": "document",
+   "status": 303,
+   "headers": {"Location": "/forms/table", "Cache-Control": "no-store", "X-Templstack-Stay": null},
+   "body": null,
+   "reaction": null
+  },
+  {
+   "case": "stay keep",
+   "request": "document",
+   "status": 303,
+   "headers": {"Location": "/forms/table", "X-Templstack-Stay": null},
+   "body": null,
+   "reaction": null
+  },
+  {
+   "case": "stay with events",
+   "request": "document",
+   "status": 303,
+   "headers": {"Location": "/forms/table", "X-Templstack-Stay": null, "X-Templstack-Emit": null},
+   "body": null,
+   "reaction": null
+  },
+  {
+   "case": "stay with refresh",
+   "request": "document",
+   "status": 303,
+   "headers": {"Location": "/forms/table", "X-Templstack-Stay": null, "X-Templstack-Refresh": null},
+   "body": null,
+   "reaction": null
+  },
+  {
+   "case": "stay and redirect",
+   "request": "runtime",
+   "server": false,
+   "status": 204,
+   "headers": {"X-Templstack-Stay": "1", "X-Templstack-Redirect": "/x"},
+   "body": "",
+   "reaction": {"failed": "malformed response"}
+  },
+  {
+   "case": "stay and empty redirect",
+   "request": "runtime",
+   "server": false,
+   "status": 204,
+   "headers": {"X-Templstack-Stay": "1", "X-Templstack-Redirect": ""},
+   "body": "",
+   "reaction": {"failed": "malformed response"}
+  },
+  {
+   "case": "stay marker not 1",
+   "request": "runtime",
+   "server": false,
+   "status": 204,
+   "headers": {"X-Templstack-Stay": "yes"},
+   "body": "",
+   "reaction": {"failed": "malformed response"}
+  },
+  {
+   "case": "not JSON",
+   "request": "runtime",
+   "server": false,
+   "status": 422,
+   "headers": {"Content-Type": "application/json"},
+   "body": "<html>",
+   "reaction": {"failed": "malformed response"}
+  },
+  {
+   "case": "errors not an object",
+   "request": "runtime",
+   "server": false,
+   "status": 422,
+   "headers": {"Content-Type": "application/json"},
+   "body": "{\"errors\":[\"x\"]}",
+   "reaction": {"failed": "malformed response"}
+  },
+  {
+   "case": "bad error key",
+   "request": "runtime",
+   "server": false,
+   "status": 422,
+   "headers": {"Content-Type": "application/json"},
+   "body": "{\"errors\":{\"email\":\"x\"}}",
+   "reaction": {"failed": "malformed response"}
+  },
+  {
+   "case": "message not text",
+   "request": "runtime",
+   "server": false,
+   "status": 422,
+   "headers": {"Content-Type": "application/json"},
+   "body": "{\"errors\":{\"Email\":1}}",
+   "reaction": {"failed": "malformed response"}
+  },
+  {
+   "case": "204 without destination",
+   "request": "runtime",
+   "server": false,
+   "status": 204,
+   "headers": {},
+   "body": "",
+   "reaction": {"failed": "malformed response"}
+  },
+  {
+   "case": "200",
+   "request": "runtime",
+   "server": false,
+   "status": 200,
+   "headers": {"Content-Type": "text/html"},
+   "body": "<p>ok</p>",
+   "reaction": {"failed": "malformed response"}
+  },
+  {
+   "case": "shown again",
+   "request": "runtime",
+   "status": 422,
+   "headers": {"Content-Type": "application/json", "Cache-Control": "no-store"},
+   "body": "{\"errors\":{}}",
+   "reaction": {"errors": {}}
+  },
+  {
+   "case": "shown again",
+   "request": "document",
+   "status": 422,
+   "headers": {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Templstack-Page": null},
+   "body": "<p>||shown@example.com</p>",
+   "reaction": null
+  },
+  {
+   "case": "row error",
+   "request": "runtime",
+   "status": 422,
+   "headers": {"Content-Type": "application/json", "Cache-Control": "no-store"},
+   "body": "{\"errors\":{\"Items.1.Quantity\":\"must be positive\"}}",
+   "reaction": {"errors": {"Items.1.Quantity": "must be positive"}}
+  },
+  {
+   "case": "two indexes",
+   "request": "runtime",
+   "server": false,
+   "status": 422,
+   "headers": {"Content-Type": "application/json"},
+   "body": "{\"errors\":{\"Items.0.1.Quantity\":\"x\"}}",
+   "reaction": {"failed": "malformed response"}
+  }
+ ]
+}

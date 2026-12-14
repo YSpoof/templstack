@@ -1,0 +1,15 @@
+package procs
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/golden/procs/procpkg"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Buttons call a procedure of another package and one of this package with
+// the same name: the captures keep their qualifiers.
+templ Buttons() {
+	{{ count := State(ctx, 1) }}
+	<button { on.Click(func() { count.Set(procpkg.Double.Call(count.Get()) + Double.Call(1)) })... }>double</button>
+}

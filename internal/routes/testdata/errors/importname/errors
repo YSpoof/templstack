@@ -1,0 +1,1 @@
+app.go:12:13: parameter v of page Home has type odd.T; the file imports no package as odd; if one of its imports is a package named odd whose import path ends otherwise, name that import: import odd "path"

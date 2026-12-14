@@ -1,0 +1,511 @@
+// Reactive core: signals hold values, computeds derive values from them, and
+// effects run when what they read changes. Owners group the effects and
+// listeners of one part of the page so they can be released together.
+//
+// Changes propagate in two steps. A write marks its readers stale at once:
+// direct readers dirty, readers further down "check". The work happens in
+// one flush per microtask, where each scheduled effect first brings the
+// computeds it read up to date and runs only if one of them really changed.
+// So a computed whose value stays the same does not re-run its readers, and
+// a computed read by many bindings evaluates once per change.
+//
+// The functions of the page's effects run after the bindings: within one
+// update every scheduled binding is brought up to date first, then the
+// deferred tasks (afterBindings) run in the order their before() gives (the
+// runtime's: document order). What one writes is brought to the bindings
+// before the next runs; the run limit counts each node's runs over all
+// rounds.
+
+/**
+ * An effect that keeps scheduling itself would hang the page; it is stopped
+ * after this many runs in one flush.
+ */
+export const runLimit = 100;
+
+const clean = 0;
+const check = 1; // a computed it read may have changed
+const dirty = 2; // something it read changed
+
+let running = null; // the computed or effect whose reads are being tracked
+let nextId = 0; // creation order of effects
+const pending = new Set(); // effects scheduled for the next flush
+const deferred = new Set(); // tasks to run once the bindings are up to date
+let flushQueued = false;
+
+/**
+ * track records that the running computation read source.
+ */
+const track = (source) => {
+  if (running === null) return;
+  source.subscribers.add(running);
+  running.sources.add(source);
+};
+
+const unsubscribe = (node) => {
+  for (const source of node.sources) source.subscribers.delete(node);
+  node.sources.clear();
+};
+
+/**
+ * mark tells node that something it read may have changed. A computed passes
+ * "check" on to its own readers; only pulling it shows whether it changed.
+ */
+const mark = (node, state) => {
+  const was = node.state;
+  if (was >= state) return;
+  node.state = state;
+  if (was !== clean) return; // already passed on
+  if (node.kind === "effect") schedule(node);
+  else for (const reader of node.subscribers) mark(reader, check);
+};
+
+/**
+ * refresh brings node up to date: a computed is evaluated again and an
+ * effect runs, but only when one of their sources really changed.
+ */
+const refresh = (node) => {
+  if (node.state === check) {
+    for (const source of node.sources) {
+      if (source.kind === "computed") refresh(source);
+      if (node.state === dirty) break;
+    }
+    if (node.state === check) node.state = clean;
+  }
+  if (node.state === dirty) node.update();
+};
+
+/**
+ * readAs runs fn with reader as the computation whose reads are tracked
+ * (null: none).
+ */
+const readAs = (reader, fn) => {
+  const outer = running;
+  running = reader;
+  try {
+    return fn();
+  } finally {
+    running = outer;
+  }
+};
+
+/**
+ * runTracked runs fn with node as the reader, after dropping node's previous
+ * sources: a value read only in a branch no longer taken stops counting.
+ */
+const runTracked = (node, fn) => {
+  unsubscribe(node);
+  return readAs(node, fn);
+};
+
+/**
+ * untracked runs fn without recording its reads.
+ */
+export const untracked = (fn) => readAs(null, fn);
+
+/**
+ * bookkeeping writes the runtime's own state of a request (a call, a shard
+ * request, a form's submission): not a read of an effect it starts in.
+ */
+export const bookkeeping = (fn) => untracked(fn);
+
+/**
+ * canonical writes a value as tagged data: a struct's fields in name order,
+ * so two decodes of equal data, or a struct built anew from the same values,
+ * compare equal. Anything that is not a value of the reactive vocabulary
+ * throws.
+ */
+const canonical = (v) => {
+  switch (typeof v) {
+    case "bigint":
+      return ["i", v.toString()];
+    case "number":
+      return ["f", Object.is(v, -0) ? "-0" : String(v)];
+    case "string":
+      return ["t", v];
+    case "boolean":
+      return ["b", v];
+  }
+  if (Array.isArray(v)) return ["[", ...v.map(canonical)];
+  const proto = v === null || typeof v !== "object" ? undefined : Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) throw new Error("not a value");
+  return ["{", ...Object.keys(v).sort().map((name) => [name, canonical(v[name])])];
+};
+
+/**
+ * sameValue reports whether two values are equal: primitives by Object.is,
+ * structs and slices by content. Translated code makes a new object for
+ * every change, so equal content means no change.
+ */
+export const sameValue = (a, b) => {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  try {
+    return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+  } catch {
+    return false;
+  }
+};
+
+const nodeOf = new WeakMap(); // signal -> its node
+
+const notify = (node) => {
+  for (const reader of node.subscribers) mark(reader, dirty);
+};
+
+/**
+ * A signal shows its value, or the newest of its optimistic layers
+ * (add-optimistic): get() reads what it shows, value() its value, each
+ * tracked on a node of its own. A layer is an entry { run, value }, owned by
+ * the run of the handler or Effect function that set it; set() writes the
+ * value under the layers.
+ */
+export const signal = (initial) => {
+  let value = initial;
+  const node = { kind: "signal", subscribers: new Set(), layers: [] }; // what it shows
+  const base = { kind: "signal", subscribers: new Set() }; // its value
+  const shown = () => (node.layers.length > 0 ? node.layers.at(-1).value : value);
+  // relayer replaces the layers; the readers of what it shows run when
+  // that changed.
+  node.relayer = (layers) => {
+    const before = shown();
+    node.layers = layers;
+    if (!sameValue(before, shown())) notify(node);
+  };
+  const s = {
+    get() {
+      track(node);
+      return shown();
+    },
+    value() {
+      track(base);
+      return value;
+    },
+    set(next) {
+      if (sameValue(value, next)) return;
+      value = next;
+      notify(base);
+      if (node.layers.length === 0) notify(node);
+    },
+    /**
+     * optimistic shows next over the value until run ends; a run that sets
+     * the signal again replaces its layer and makes it the newest.
+     */
+    optimistic(next, run) {
+      if (!runs.has(run)) throw new Error("SetOptimistic works only in an event handler or an Effect function");
+      run.signals.add(s);
+      layeredRuns.add(run);
+      node.relayer([...node.layers.filter((layer) => layer.run !== run), { run, value: next }]);
+    },
+  };
+  nodeOf.set(s, node);
+  return s;
+};
+
+const runs = new WeakSet();
+const layeredRuns = new Set(); // the runs with a layer on some signal
+
+/**
+ * createRun returns a run: one invocation of a handler or execution of an
+ * Effect function, which owns the layers it sets.
+ */
+export const createRun = () => {
+  const run = { signals: new Set() };
+  runs.add(run);
+  return run;
+};
+
+/**
+ * endRun removes the layers of run from every signal it set.
+ */
+export const endRun = (run) => {
+  for (const s of run.signals) {
+    const node = nodeOf.get(s);
+    node.relayer(node.layers.filter((layer) => layer.run !== run));
+  }
+  run.signals.clear();
+  layeredRuns.delete(run);
+};
+
+/**
+ * endLayeredRuns removes the layers of every run.
+ */
+export const endLayeredRuns = () => {
+  for (const run of [...layeredRuns]) endRun(run);
+};
+
+/**
+ * clearLayers removes every layer of signal s.
+ */
+export const clearLayers = (s) => nodeOf.get(s).relayer([]);
+
+/**
+ * hasLayers reports whether signal s shows an optimistic layer.
+ */
+export const hasLayers = (s) => nodeOf.get(s).layers.length > 0;
+
+/**
+ * reads reports whether the computation running now has read a node for
+ * which wanted is true, directly or through computeds.
+ */
+const reads = (wanted) => {
+  const visited = new Set();
+  const visit = (node) => {
+    for (const source of node.sources) {
+      if (wanted(source)) return true;
+      if (source.kind === "computed" && !visited.has(source)) {
+        visited.add(source);
+        if (visit(source)) return true;
+      }
+    }
+    return false;
+  };
+  return running !== null && visit(running);
+};
+
+/**
+ * readsAny reports whether the computation running now has read one of the
+ * signals in targets, directly or through computeds.
+ */
+export const readsAny = (targets) => {
+  const wanted = new Set(Array.from(targets, (s) => nodeOf.get(s)));
+  return reads((node) => wanted.has(node));
+};
+
+/**
+ * readsLayered reports whether the computation running now has read a
+ * signal that shows an optimistic layer, directly or through computeds.
+ */
+export const readsLayered = () => reads((node) => node.layers?.length > 0);
+
+/**
+ * runtimeState marks signal s as the runtime's own state of a page (a
+ * form's, a procedure's, a shard's), which only the browser knows: the
+ * server renders it at rest. It returns s.
+ */
+const runtimeNodes = new WeakSet();
+export const runtimeState = (s) => {
+  runtimeNodes.add(nodeOf.get(s));
+  return s;
+};
+
+/**
+ * readsRuntimeState reports whether the computation running now has read a
+ * signal of runtimeState, directly or through computeds.
+ */
+export const readsRuntimeState = () => reads((node) => runtimeNodes.has(node));
+
+/**
+ * computed returns a value derived by fn, with get() only. It is lazy: fn
+ * runs on the first read and again only after something it read changed. A
+ * computed that throws is reported and keeps its last value. label names it
+ * in reports.
+ */
+export const computed = (fn, label = "computed") => {
+  let value;
+  let computing = false;
+  const node = {
+    kind: "computed",
+    state: dirty,
+    sources: new Set(),
+    subscribers: new Set(),
+    update() {
+      node.state = clean;
+      computing = true;
+      try {
+        const next = runTracked(node, fn);
+        if (sameValue(next, value)) return;
+        value = next;
+        for (const reader of node.subscribers) if (reader.state === check) reader.state = dirty;
+      } catch (error) {
+        console.error(`templstack: ${label} failed`, error);
+      } finally {
+        computing = false;
+      }
+    },
+  };
+  return {
+    get() {
+      if (computing) throw new Error(`${label} reads itself`);
+      refresh(node);
+      track(node);
+      return value;
+    },
+  };
+};
+
+/**
+ * effect runs fn now and again whenever a value it read in its last run
+ * changes. label names it in error reports. It returns stop: after stop the
+ * effect never runs again.
+ */
+export const effect = (fn, label = "effect") => {
+  const node = {
+    kind: "effect",
+    id: nextId++,
+    state: dirty,
+    sources: new Set(),
+    stopped: false,
+    update() {
+      node.state = clean;
+      if (node.stopped) return;
+      try {
+        runTracked(node, fn);
+      } catch (error) {
+        console.error(`templstack: ${label} failed`, error);
+      }
+      // An effect that stopped itself must not keep what it read meanwhile.
+      if (node.stopped) unsubscribe(node);
+    },
+    label,
+  };
+  node.update();
+  return () => {
+    node.stopped = true;
+    unsubscribe(node);
+    pending.delete(node);
+  };
+};
+
+/**
+ * Writes are collected until the current task's synchronous code is done, so
+ * several writes in one handler lead to one run of each affected effect.
+ */
+const schedule = (node) => {
+  pending.add(node);
+  queueFlush();
+};
+
+const queueFlush = () => {
+  if (flushQueued) return;
+  flushQueued = true;
+  queueMicrotask(flush);
+};
+
+const byCreation = (a, b) => a.id - b.id;
+
+/**
+ * afterBindings runs task.run() in the current update once every scheduled
+ * binding is up to date, ordered among the other tasks by task.before(other).
+ * A task asked for twice in one round runs once.
+ */
+export const afterBindings = (task) => {
+  if (!deferred.has(task)) {
+    deferred.add(task);
+    added = true;
+  }
+  queueFlush();
+};
+let added = false; // a task was deferred since the last sort
+
+const byPosition = (a, b) => (a.before(b) ? -1 : 1);
+
+/**
+ * flush runs the scheduled effects in rounds, each round in creation order.
+ * An effect scheduled again after its turn runs in a later round. Once none
+ * is left, the deferred tasks run in their order, sorted once per round and
+ * again only when a task was added meanwhile. After each one, what it wrote
+ * brings the bindings and the values of the tasks not yet run up to date
+ * first, so a later task runs once, with the latest value. A task asked for
+ * again after it ran waits for the next round.
+ * Whatever throws, a later write queues a flush again.
+ */
+const flush = () => {
+  try {
+    const runs = new Map();
+    for (;;) {
+      runBindings(runs);
+      if (deferred.size === 0) break;
+      const ran = new Set();
+      let order = [];
+      added = true;
+      for (;;) {
+        if (added) {
+          order = [...deferred].filter((task) => !ran.has(task)).sort(byPosition);
+          added = false;
+        }
+        const task = order.shift();
+        if (task === undefined) break;
+        deferred.delete(task);
+        ran.add(task);
+        try {
+          task.run();
+        } catch (error) {
+          console.error("templstack: an effect failed", error);
+        }
+        runBindings(runs);
+      }
+    }
+  } finally {
+    flushQueued = false;
+    for (const fn of flushed.splice(0)) {
+      try {
+        fn();
+      } catch (error) {
+        console.error("templstack: a task after an update failed", error);
+      }
+    }
+  }
+};
+
+/**
+ * whenFlushed runs fn once the current update, or the next one, is over:
+ * every binding and deferred task has run.
+ */
+const flushed = [];
+export const whenFlushed = (fn) => {
+  flushed.push(fn);
+  queueFlush();
+};
+
+const runBindings = (runs) => {
+  while (pending.size > 0) {
+    for (const node of [...pending].sort(byCreation)) {
+      pending.delete(node);
+      const count = (runs.get(node) ?? 0) + 1;
+      runs.set(node, count);
+      if (count <= runLimit) refresh(node);
+      else {
+        // Dropped for this flush; a later change schedules it again. A
+        // computed it read is brought up to date first: left stale, it would
+        // pass no later change on, and the effect would never run again.
+        for (const source of node.sources) if (source.kind === "computed") refresh(source);
+        node.state = clean;
+        if (count === runLimit + 1) {
+          console.error(`templstack: ${node.label} ran ${runLimit} times in one update and was stopped`);
+        }
+      }
+    }
+  }
+};
+
+/**
+ * createOwner returns the owner of the bindings of one part of the page.
+ * dispose stops its effects, removes its listeners and disposes its child
+ * owners, so a replaced part leaves nothing running. Signals stay: another
+ * part may share them.
+ */
+export const createOwner = (signals, parent = null) => {
+  const cleanups = new Set();
+  let detach = null;
+  const owner = {
+    signals,
+    disposed: false,
+    /**
+     * onDispose runs fn when the owner is disposed, at once if it is already.
+     */
+    onDispose(fn) {
+      if (owner.disposed) fn();
+      else cleanups.add(fn);
+      return () => cleanups.delete(fn);
+    },
+    dispose() {
+      if (owner.disposed) return;
+      owner.disposed = true;
+      for (const fn of cleanups) fn();
+      cleanups.clear();
+      detach?.(); // the parent need not keep a disposed child
+    },
+  };
+  detach = parent?.onDispose(owner.dispose) ?? null;
+  return owner;
+};

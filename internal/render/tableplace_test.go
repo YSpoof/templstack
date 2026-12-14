@@ -1,0 +1,84 @@
+package render
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// PlaceTable puts the table before the first end tag of the body or the
+// document that a browser with scripting on parses as one, else at the end;
+// raw text, comments (also those "<!-->", "<!--->" and "--!>" end),
+// attribute values and templates hold no end tag, and nothing after a
+// plaintext start tag is one. Raw text ends at its element's end tag only:
+// "</stylex" is text.
+func TestPlaceTable(t *testing.T) {
+	const tbl = "<!--ts= T {}-->"
+	for _, c := range []struct{ name, page, want string }{
+		{"body", `<html><body><p>x</p></body></html>`, `<html><body><p>x</p>` + tbl + `</body></html>`},
+		{"upper case", `<BODY><p>x</p></BODY ></HTML>`, `<BODY><p>x</p>` + tbl + `</BODY ></HTML>`},
+		{"script", `<body><script>"</body>"</script></body>`, `<body><script>"</body>"</script>` + tbl + `</body>`},
+		{"script after the end tag", `<body></body><script>"</body>"</script>`, `<body>` + tbl + `</body><script>"</body>"</script>`},
+		{"style", `<body><style>/*</body>*/</style></body>`, `<body><style>/*</body>*/</style>` + tbl + `</body>`},
+		{"textarea", `<body><textarea></body></textarea></body>`, `<body><textarea></body></textarea>` + tbl + `</body>`},
+		{"title", `<body><title></body></title></body>`, `<body><title></body></title>` + tbl + `</body>`},
+		{"noscript", `<body><noscript></body></noscript></body>`, `<body><noscript></body></noscript>` + tbl + `</body>`},
+		{"xmp", `<body><xmp></body></xmp></body>`, `<body><xmp></body></xmp>` + tbl + `</body>`},
+		{"iframe", `<body><iframe></body></iframe></body>`, `<body><iframe></body></iframe>` + tbl + `</body>`},
+		{"noembed", `<body><noembed></body></noembed></body>`, `<body><noembed></body></noembed>` + tbl + `</body>`},
+		{"noframes", `<body><noframes></body></noframes></body>`, `<body><noframes></body></noframes>` + tbl + `</body>`},
+		{"comment", `<body><!-- </body> --></body>`, `<body><!-- </body> -->` + tbl + `</body>`},
+		{"attribute value", `<body><p title="</body>">x</p></body>`, `<body><p title="</body>">x</p>` + tbl + `</body>`},
+		{"unclosed element", `<body><div><p>x</body></html>`, `<body><div><p>x` + tbl + `</body></html>`},
+		{"content after it", `<body><p>x</p></body>` + "\n<p>late</p>", `<body><p>x</p>` + tbl + `</body>` + "\n<p>late</p>"},
+		{"two end tags", `<body></body><p>y</p></body>`, `<body>` + tbl + `</body><p>y</p></body>`},
+		{"two end tags in a row", `<body><p>x</p></body></body>`, `<body><p>x</p>` + tbl + `</body></body>`},
+		{"empty comment", `<body><p>x</p><!--></body></html>`, `<body><p>x</p><!-->` + tbl + `</body></html>`},
+		{"empty comment with a dash", `<body><p>x</p><!---></body></html>`, `<body><p>x</p><!--->` + tbl + `</body></html>`},
+		{"comment ended by --!>", `<body><!-- x --!></body></html>`, `<body><!-- x --!>` + tbl + `</body></html>`},
+		{"template", `<body><template></body></template></body>`, `<body><template></body></template>` + tbl + `</body>`},
+		{"html end tag first", `<body><p>x</p></html></body>`, `<body><p>x</p>` + tbl + `</html></body>`},
+		{"no body end tag", `<html><body><p>x</p></html>`, `<html><body><p>x</p>` + tbl + `</html>`},
+		{"neither", `<p>x</p>`, `<p>x</p>` + tbl},
+		{"plaintext", `<body><plaintext></body></html>`, `<body><plaintext></body></html>` + tbl},
+		{"plaintext after the end tag", `<body></body><plaintext></body>`, `<body>` + tbl + `</body><plaintext></body>`},
+		{"comment not closed", `<body><!-- </body>`, `<body><!-- </body>` + tbl},
+		{"unclosed raw text", `<body><script>x</body>`, `<body><script>x</body>` + tbl},
+		{"raw text, end tag of a longer name", `<body><style>a</stylex></body></style></body>`, `<body><style>a</stylex></body></style>` + tbl + `</body>`},
+		{"textarea, end tag of a longer name", `<body><textarea></TEXTAREAS></body></textarea ></body>`, `<body><textarea></TEXTAREAS></body></textarea >` + tbl + `</body>`},
+		{"raw text, end tag with a slash", `<body><title></title/></body>`, `<body><title></title/>` + tbl + `</body>`},
+		{"raw text, end tag cut", `<body><xmp></body></xmp`, `<body><xmp></body></xmp` + tbl},
+	} {
+		if got := string(PlaceTable([]byte(c.page), tbl)); got != c.want {
+			t.Errorf("%s:\n%s\nwant\n%s", c.name, got, c.want)
+		}
+	}
+	if got := string(PlaceTable([]byte(`<body></body>`), "")); got != `<body></body>` {
+		t.Errorf("no table: %s", got)
+	}
+}
+
+// A page of many comments that "--!>" ends, with no "-->" after them, is
+// placed in time linear in its size: each comment's end was searched for
+// through the rest of the page, 9 seconds for this page of 1.2 MB.
+func TestPlaceTableManyComments(t *testing.T) {
+	page := "<body>" + strings.Repeat("<!-- --!>", 1<<17) + "</body>"
+	start := time.Now()
+	got := string(PlaceTable([]byte(page), "<!--ts= T {}-->"))
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("placed in %v", took)
+	}
+	if !strings.HasSuffix(got, "--!><!--ts= T {}--></body>") {
+		t.Errorf("the table is not before the end tag: %s", got[len(got)-60:])
+	}
+	// The first of the two ends counts, whichever it is.
+	for text, want := range map[string]string{
+		"<!-- a --> b --!>": " a ", "<!-- a --!> b -->": " a ", "<!----->": "-", "<!----!>": "", "<!-- a -- b - -> --!-->": " a -- b - -> --!",
+		"<!-- a --": "", "<!-- a --!": "", "<!--->x-->": "", "<!-- - -- ! > -->": " - -- ! > ",
+	} {
+		data, _, closed := commentAt(text)
+		if data != want || closed != strings.HasSuffix(text, ">") {
+			t.Errorf("%s: %q %v, want %q", text, data, closed, want)
+		}
+	}
+}

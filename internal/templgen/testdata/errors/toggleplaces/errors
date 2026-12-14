@@ -1,0 +1,4 @@
+places.templ:11:14: attribute class: a reactive class is written with Class, which toggles each name and owns the attribute
+places.templ:12:10: Class can only be spread directly into an element, as <div { Class(...)... }>
+places.templ:14:7: Class can only be spread directly into an element, as <div { Class(...)... }>
+places.templ:15:7: Style can only be spread directly into an element, as <div { Style(...)... }>

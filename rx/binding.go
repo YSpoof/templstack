@@ -1,0 +1,80 @@
+package rx
+
+import (
+	"time"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/render"
+)
+
+// Bind binds a form field to a signal in both directions, spread into the
+// element: <input type="text" { Bind(name)... }/>. The browser picks the
+// binding by the element and the signal's type: a text input, textarea or
+// select with a string signal, a checkbox with a bool signal, a number or
+// range input with an int or float64 signal. The field follows the signal
+// and the signal follows what the user enters; text that does not parse as
+// the signal's number type leaves the signal unchanged. A string signal
+// also binds to a number or range input: it holds the text the browser
+// reports, "" while the text is not a number. The server writes
+// the field's state: value with the text form of the signal's value, or
+// checked for a true bool signal. On a textarea and a select the value
+// attribute has no effect: write the initial content there yourself, the
+// text between the textarea's tags or the selected option, from the same
+// value the signal starts with. `templstack generate` rewrites Bind to ref.BindRef,
+// which takes the template's ctx; unrewritten it fails the render.
+//
+// On a text input, a textarea, a number or a range input, one option makes
+// the write to the signal wait: Bind(q, Debounce(300*time.Millisecond)) or
+// Bind(q, Lazy). The field shows what the visitor types at once.
+func Bind[T ~string | ~bool | ~int | ~float64](s Signal[T], options ...BindOption) templ.Attributer {
+	return unrewritten("rx.Bind")
+}
+
+// BindAt binds a form field to one field of a row of a slice signal, in both
+// directions, spread into the element: <input { BindAt(items, key,
+// "Price")... }/>. The row is the first whose Key field equals key, found at
+// every read and every write, never by its position, so the binding follows
+// its row when rows are added, removed or renumbered. Key is an int or a
+// string, and key has its type. The field is named by a string: a field of
+// the row that is a string, bool, int or float64 other than Key. Elements,
+// options and parse rules are Bind's for a signal of the field's type. A
+// write replaces that one row in a new slice and sets the signal. A key that
+// no row has shows the field's zero value, and what is written to it is
+// dropped. The server writes the field's state from the row, as Bind does.
+// `templstack generate` rewrites BindAt to ref.BindAtRef and checks a
+// constant field name against the row type; unrewritten it fails the render.
+func BindAt[R any, K ~int | ~string](rows Signal[[]R], key K, field string, options ...BindOption) templ.Attributer {
+	return unrewritten("rx.BindAt")
+}
+
+// BindGroup binds a radio button to a string signal: the button is checked
+// while the signal equals value, and checking it sets the signal to value.
+// <input type="radio" name="size" { BindGroup(size, "small")... }/>
+// `templstack generate` rewrites it to ref.BindGroupRef.
+func BindGroup(s Signal[string], value string) templ.Attributer { return unrewritten("rx.BindGroup") }
+
+// BindOption makes the write of a two-way binding to its signal wait. A
+// pending write is made before a handler of the same element runs and
+// before the field's form is submitted, and dropped when the element's part
+// of the page is released.
+type BindOption struct{ text string }
+
+// String returns the option as the binding's marker carries it: "lazy" or
+// "debounce:300".
+func (o BindOption) String() string { return o.text }
+
+// Lazy writes the signal when the field reports a change (on leaving it, or
+// on Enter in a text input), not on each keystroke.
+var Lazy = BindOption{"lazy"}
+
+// Debounce writes the signal d after the visitor stopped typing, and at
+// once when the field reports a change. d is a whole number of
+// milliseconds from 1ms to an hour.
+func Debounce(d time.Duration) BindOption {
+	ms, err := render.DelayText(d)
+	if err != nil {
+		return BindOption{"debounce:" + d.String()} // refused by ref.BindRef
+	}
+	return BindOption{"debounce:" + ms}
+}

@@ -1,0 +1,59 @@
+package sharedhandlers
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Row is a row of the table.
+type Row struct{ ID string }
+
+templ Card() {
+	<div class="card">
+		{ children... }
+	</div>
+}
+
+// Page shares handler functions: a field and a button run choose, a
+// handler calls it with logic of its own, a button in a children block
+// and the rows use shared functions, as do a trigger, a leave handler and
+// an Effect function.
+templ Page(rows []Row) {
+	{{ typed := State(ctx, "") }}
+	{{ chosen := State(ctx, "") }}
+	{{ last := State(ctx, 0) }}
+	{{ seen := State(ctx, 0) }}
+	{{ a := State(ctx, 1.5) }}
+	{{ b := State(ctx, 2.0) }}
+	{{ x := State(ctx, 0.0) }}
+	{{ choose := func() { chosen.Set(typed.Get()); typed.Set("") } }}
+	{{ submit := func(e Event) { e.PreventDefault(); chosen.Set(e.Value()) } }}
+	{{ var markSeen = func() { seen.Set(seen.Get() + 1) } }}
+	{{ scale := func() { x.Set(a.Get() * b.Get()) } }}
+	<form>
+		<input type="text" { Bind(typed)... } { on.KeyDown(choose, on.Keys("enter"), on.Prevent)... }/>
+		<input type="text" { on.KeyDown(func(e Event) { if e.Key() == "Enter" { e.PreventDefault(); choose() } })... } { on.Change(submit)... }/>
+		<button type="button" { on.Click(choose)... }>choose</button>
+		<button type="button" { on.Click(func() { chosen := 1; _ = chosen; choose() })... }>own</button>
+	</form>
+	@Card() {
+		<button type="button" { on.Click(choose)... }>in card</button>
+	}
+	for _, row := range rows {
+		{{ pick := func() { chosen.Set(row.ID) } }}
+		<button type="button" { on.Click(pick)... }>{ row.ID }</button>
+	}
+	{{ n := 0 }}
+	{{ show := func() { last.Set(n) } }}
+	for i := range 3 {
+		{{ n = i }}
+		<button type="button" { on.Click(show)... }>show</button>
+	}
+	<div { on.Visible(markSeen)... } { on.Leave(func() { markSeen() })... }></div>
+	@Effect(chosen.Get(), func(c string) { markSeen() })
+	<button type="button" { on.Click(scale)... }>scale</button>
+	<p>{ chosen.Get() } { last.Get() } { seen.Get() } { x.Get() }</p>
+	{{ label := func() string { return typed.Get() } }}
+	<p>{ label() }</p>
+}

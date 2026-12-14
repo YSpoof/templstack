@@ -1,0 +1,1 @@
+g/docs/guide.go:1:1: directory g/docs has the URL /docs, as directory docs has, but other error pages serve the paths below it, so which one an unknown path below /docs gets would depend on the directories' names: put the error page in a directory above both, or give one of them another URL

@@ -1,0 +1,1 @@
+text.templ:10:21: label is a shared handler function: only handlers may use it; a reactive value may call a package function instead

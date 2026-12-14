@@ -1,0 +1,9 @@
+places.templ:7:8: a reactive text cannot stand inside <xmp>, whose content the browser shows as text, comments included
+places.templ:8:14: a reactive text cannot stand inside <plaintext>, whose content the browser shows as text, comments included
+places.templ:9:11: a reactive text cannot stand inside <iframe>, whose content the browser reads as text, comments included, and does not show
+places.templ:10:12: a reactive text cannot stand inside <noembed>, whose content the browser reads as text, comments included, and does not show
+places.templ:11:13: a reactive text cannot stand inside <noframes>, whose content the browser reads as text, comments included, and does not show
+places.templ:12:13: a reactive text cannot stand inside <noscript>, whose content the browser reads as text, comments included, while scripts run
+places.templ:13:16: a reactive text cannot stand inside <noscript>, whose content the browser reads as text, comments included, while scripts run
+places.templ:15:8: this holds a reactive text or an effect, which cannot stand inside <xmp>, whose content the browser shows as text, comments included
+places.templ:17:13: this holds a reactive text or an effect, which cannot stand inside <noscript>, whose content the browser reads as text, comments included, while scripts run

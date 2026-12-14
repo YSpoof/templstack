@@ -1,0 +1,14 @@
+package frameworkeventtypes
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page() {
+	{{ n := State(ctx, 0) }}
+	<p { on.Flash(func(e Event) { e.PreventDefault(); n.Set(1) })... }></p>
+	<p { on.Failure(func(e Event) { n.Set(2) })... }></p>
+	@Text(n.Get())
+}

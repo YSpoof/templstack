@@ -1,0 +1,24 @@
+package main
+
+import "strconv"
+
+// Failures is the page for /failures: the last failures the hook kept,
+// the newest first. A real application keeps such a page behind a guard.
+//
+//templstack:page
+templ Failures() {
+	<h1>Last failures</h1>
+	<table class="failures">
+		<tr><th>Kind</th><th>Name</th><th>Status</th><th>Request</th><th>Error</th></tr>
+		for _, f := range lastFailures() {
+			<tr class="failure">
+				<td class="kind">{ f.Kind }</td>
+				<td class="name">{ f.Name }</td>
+				<td class="status">{ strconv.Itoa(f.Status) }</td>
+				<td class="request">{ f.Method } { f.Path }</td>
+				<td class="error">{ f.Error }</td>
+			</tr>
+		}
+	</table>
+	<p><a href="/">Home</a></p>
+}

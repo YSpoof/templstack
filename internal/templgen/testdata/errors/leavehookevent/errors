@@ -1,0 +1,1 @@
+leave.templ:11:16: cannot use (func(e Event) literal) (value of type func(e rx.Event)) as func() value in argument to on.Leave

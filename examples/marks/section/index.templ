@@ -1,0 +1,11 @@
+// Package section is the directory /section of the route tree.
+package section
+
+// Index is the page for /section. Its link is in prefix mode: current here
+// and on every page below.
+//
+//templstack:page
+templ Index() {
+	<h1 class="section">A section</h1>
+	<p><a href="/section/inner">A page in the section</a></p>
+}

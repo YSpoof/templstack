@@ -1,0 +1,48 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Events is the page for /: one handler of each kind. A handler runs in the
+// browser each time its event fires, never on the server.
+//
+//templstack:page
+templ Events() {
+	{{ clicks := State(ctx, 0) }}
+	{{ typed := State(ctx, "") }}
+	{{ key := State(ctx, "") }}
+	{{ checked := State(ctx, false) }}
+	{{ added := State(ctx, 0) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Events</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Events</h1>
+			<p>
+				<button class="click" { on.Click(func() { clicks.Set(clicks.Get() + 1) })... }>Click</button>
+				<span class="clicks">{ clicks.Get() }</span> clicks
+			</p>
+			<p>
+				<input type="text" class="input" placeholder="Type here" { on.Input(func(e Event) { typed.Set(e.Value()) })... }/>
+				You typed <q class="typed">{ typed.Get() }</q>
+			</p>
+			<p>
+				<input type="text" class="keydown" placeholder="Press a key" { on.KeyDown(func(e Event) { key.Set(e.Key()) })... }/>
+				The last key was <kbd class="key">{ If(key.Get() == "", "none", key.Get()) }</kbd>
+			</p>
+			<p>
+				<label><input type="checkbox" class="check" { on.Change(func(e Event) { checked.Set(e.Checked()) })... }/> Check me</label>
+				The box is <b class="checked">{ If(checked.Get(), "checked", "not checked") }</b>
+			</p>
+			<p class="custom" { on.Event("item-added", func() { added.Set(added.Get() + 1) })... }>
+				<span class="added">{ added.Get() }</span> item-added events
+			</p>
+		</body>
+	</html>
+}

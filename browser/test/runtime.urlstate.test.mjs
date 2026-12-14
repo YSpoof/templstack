@@ -1,0 +1,215 @@
+// URL state in the page (add-url-state): the binding member of signal
+// entries, checked strictly, registered per page and released with it;
+// writes back to the address, with a fake clock.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { setImmediate as settle } from "node:timers/promises";
+import { bound, comment, fakeFetch, h, makeDocument, withWindow } from "./fakeDom.mjs";
+import { start } from "./testStart.mjs";
+import { start as startRuntime } from "../runtime.js";
+import { applyUrl, dropWrites, flushWrites, queryWriteDelay, queryWriteGap, setAddressWriter, urlKeys } from "../urlState.js";
+
+const table = { a: [[(s) => s.get(), "s"]] };
+const read = (n) => ({ a: Array.from({ length: n }, () => table.a[0]) });
+
+// page builds a document at href whose elements carry the given attributes
+// and binds it. It records console errors and the writes of the address.
+const page = (t, href, attributes, options = {}) => {
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args);
+  t.after(() => (console.error = original));
+  const doc = makeDocument(h("html", {}, h("body", {}, ...attributes.map((a) => h("p", a)))));
+  const window = withWindow(doc, href);
+  window.history = { state: null, replaceState: (state, _, url) => (window.location = new URL(url)) };
+  const owner = start(doc, read(attributes.length), options);
+  return { doc, window, owner, errors };
+};
+const q = (id, type, value, binding) => bound("title", `a.${id}`, [[id, type, value, ...(binding ? [binding] : [])]]);
+
+// Scenarios "Shard content" and a page's release.
+test("a bound signal is registered per page and released with it; an entry without a binding reuses it", (t) => {
+  const s = page(t, "https://site.test/search?q=go", [q(0, "t", "go", ["q", "q", ""]), q(0, "t", "ignored")]);
+  assert.deepEqual(urlKeys(s.doc), ["q"]);
+  assert.deepEqual(s.errors, []);
+  s.owner.dispose();
+  assert.deepEqual(urlKeys(s.doc), []);
+});
+
+test("bindings are checked strictly: one signal per key, one binding per signal", (t) => {
+  const s = page(t, "https://site.test/", [
+    q(0, "t", "", ["q", "q", ""]),
+    q(1, "t", "", ["q", "q", ""]), // the same key, another signal
+    q(0, "t", "", ["q", "other", ""]), // another binding of a bound signal
+    q(2, "t", "", ["q", "_form", ""]), // the key rule
+    q(3, "t", "", ["q", "n", 5]), // an initial value not of the type
+    q(4, "t", "", ["x", "k", ""]), // an unknown kind
+    q(5, "i", "1", ["q", "page", "1", "extra"]),
+  ]);
+  assert.deepEqual(urlKeys(s.doc), ["q"]);
+  assert.equal(s.errors.length, 6, s.errors.map((e) => String(e[1])).join("\n"));
+});
+
+// Scenario "Forged binding".
+test("a marker without the page's token binds nothing", (t) => {
+  const doc = makeDocument(h("html", {}, h("body", {}, h("p", { "data-ts-a.0": `FORGED b title ${JSON.stringify([[0, "t", "", ["q", "q", ""]]])}` }))));
+  withWindow(doc, "https://site.test/");
+  startRuntime(doc, table, { token: "T" });
+  assert.deepEqual(urlKeys(doc), []);
+});
+
+// Scenarios "Typing" and "Back to the initial value".
+test("a change is written 300 ms after the last one, replacing the entry; the initial value removes the key", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const s = page(t, "https://site.test/search?sort=new", [q(0, "t", "", ["q", "q", ""]), q(1, "i", "1", ["q", "page", "1"])]);
+  const written = [];
+  setAddressWriter(s.doc, (url) => {
+    written.push(url.href);
+    s.window.location = url;
+  });
+  const [text, pageNumber] = [s.owner.signals.get("0"), s.owner.signals.get("1")];
+  text.set("g");
+  await settle();
+  t.mock.timers.tick(200);
+  text.set("go lang");
+  await settle();
+  t.mock.timers.tick(queryWriteDelay - 1);
+  assert.deepEqual(written, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(written, ["https://site.test/search?sort=new&q=go+lang"]);
+  pageNumber.set(2n);
+  text.set("");
+  await settle();
+  t.mock.timers.tick(queryWriteGap); // a second after the last write
+  assert.deepEqual(written.at(-1), "https://site.test/search?sort=new&page=2");
+  pageNumber.set(1n);
+  await settle();
+  t.mock.timers.tick(queryWriteGap);
+  assert.equal(written.at(-1), "https://site.test/search?sort=new");
+  t.mock.timers.tick(1000);
+  assert.equal(written.length, 3, "nothing written when nothing changed");
+});
+
+// Scenario "Link right after typing", and the drop on a traversal.
+test("a waiting write is made at once by flushWrites, forgotten by dropWrites", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const s = page(t, "https://site.test/search", [q(0, "t", "", ["q", "q", ""])]);
+  s.owner.signals.get("0").set("a");
+  await settle();
+  flushWrites(s.doc);
+  assert.equal(s.window.location.href, "https://site.test/search?q=a");
+  s.owner.signals.get("0").set("b");
+  await settle();
+  dropWrites(s.doc);
+  t.mock.timers.tick(1000);
+  assert.equal(s.window.location.href, "https://site.test/search?q=a");
+});
+
+test("a value longer than the limit is not written and is reported once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const s = page(t, "https://site.test/search?q=old", [q(0, "t", "old", ["q", "q", ""])]);
+  for (const value of ["a".repeat(1025), "b".repeat(1025)]) {
+    s.owner.signals.get("0").set(value);
+    await settle();
+    t.mock.timers.tick(queryWriteDelay);
+  }
+  assert.equal(s.window.location.href, "https://site.test/search?q=old");
+  assert.equal(s.errors.length, 1);
+  assert.equal(s.owner.signals.get("0").get(), "b".repeat(1025), "the signal keeps it");
+});
+
+test("applyUrl sets the signals from a URL, the initial value where it holds none", (t) => {
+  const s = page(t, "https://site.test/search?q=a&page=3", [q(0, "t", "a", ["q", "q", ""]), q(1, "i", "3", ["q", "page", "1"])]);
+  applyUrl(s.doc, new URL("https://site.test/search?page=x"));
+  assert.deepEqual([s.owner.signals.get("0").get(), s.owner.signals.get("1").get()], ["", 1n]);
+});
+
+// Scenario "Shard content": a shard rendered again writes its argument's
+// entry without the binding.
+test("a shard's new content reuses the bound signal", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] }); // no write
+  const { fetch, requests } = fakeFetch(() => [200, "text/html", "<p>"]);
+  const doc = makeDocument(h("html", {}, h("body", {}, h("p", q(0, "t", "", ["q", "q", ""])), comment(`ts# results 1 ${JSON.stringify([[0, "t", ""]])}`), comment("/ts#"))));
+  withWindow(doc, "https://site.test/");
+  doc.fragments.set("<p>", () => h("p", q(0, "t", "")));
+  const owner = start(doc, table, { fetch });
+  owner.signals.get("0").set("x");
+  for (let i = 0; i < 5; i++) await settle();
+  assert.equal(requests.length, 1, "rendered again");
+  assert.deepEqual(urlKeys(doc), ["q"]);
+});
+
+// With optimistic writes (add-optimistic) the URL gets the real value: a
+// guess never travels in a link, and a guess taken back changes nothing.
+test("a guess is never written to the URL; the real value is", async (t) => {
+  const { createRun, endRun } = await import("../reactive.js");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const s = page(t, "https://site.test/search", [q(0, "t", "", ["q", "q", ""])]);
+  const signal = s.owner.signals.get("0");
+  const run = createRun();
+  signal.optimistic("guess", run);
+  await settle();
+  t.mock.timers.tick(queryWriteDelay);
+  assert.equal(s.window.location.href, "https://site.test/search", "the guess is not written");
+  endRun(run);
+  await settle();
+  t.mock.timers.tick(queryWriteDelay);
+  assert.equal(s.window.location.href, "https://site.test/search", "taken back: nothing written");
+  const second = createRun();
+  signal.optimistic("guess", second);
+  signal.set("real");
+  await settle();
+  t.mock.timers.tick(queryWriteDelay);
+  assert.equal(s.window.location.href, "https://site.test/search?q=real", "the real value under a guess");
+  endRun(second);
+});
+
+// A shard answer carries the argument's entry with the server's value: the
+// URL-state signal is the page's, so it keeps its value and the address
+// stays.
+test("a shard answer does not change a URL-state signal", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { fetch, requests } = fakeFetch(() => [200, "text/html", "<p>"]);
+  const doc = makeDocument(h("html", {}, h("body", {}, h("p", q(0, "t", "a", ["q", "q", ""])), comment(`ts# results 1 ${JSON.stringify([[0, "t", "a"]])}`), comment("/ts#"))));
+  const window = withWindow(doc, "https://site.test/?q=a");
+  window.history = { state: null, replaceState: (state, _, url) => (window.location = new URL(url)) };
+  doc.fragments.set("<p>", () => h("p", q(0, "t", "from the server")));
+  const owner = start(doc, table, { fetch });
+  owner.signals.get("0").set("b");
+  for (let i = 0; i < 5; i++) await settle();
+  t.mock.timers.tick(queryWriteDelay);
+  assert.equal(requests.length, 1, "rendered again");
+  assert.deepEqual([owner.signals.get("0").get(), window.location.href], ["b", "https://site.test/?q=b"]);
+});
+
+// Review finding 7: a browser that refuses a write (its limit on
+// replaceState) is reported once and stops nothing; writes are at least a
+// second apart, so a value that changes every 400 ms stays far below
+// Safari's 100 writes in 30 s.
+test("a refused write is reported once; writes are spaced a second apart", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const s = page(t, "https://site.test/search", [q(0, "t", "", ["q", "q", ""])]);
+  const written = [];
+  setAddressWriter(s.doc, (url) => {
+    written.push(url.href);
+    s.window.location = url;
+  });
+  const signal = s.owner.signals.get("0");
+  for (let i = 1; i <= 10; i++) {
+    signal.set(`v${i}`);
+    await settle();
+    t.mock.timers.tick(400);
+  }
+  t.mock.timers.tick(2000);
+  assert.ok(written.length <= 5, `${written.length} writes in 6 s`);
+  assert.equal(written.at(-1), "https://site.test/search?q=v10", "the last value is written");
+  setAddressWriter(s.doc, () => {
+    throw new DOMException("too many calls", "SecurityError");
+  });
+  for (const value of ["x", "y"]) {
+    signal.set(value);
+    await settle();
+    t.mock.timers.tick(2000);
+  }
+  assert.equal(s.errors.length, 1, "reported once");
+});

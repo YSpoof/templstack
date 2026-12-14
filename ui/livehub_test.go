@@ -1,0 +1,302 @@
+package ui
+
+import (
+	"encoding/json/v2"
+	"os"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+)
+
+// fakeClock is a hub's clock in tests: timers run when advance passes
+// their time.
+type fakeClock struct {
+	mu     sync.Mutex
+	now    time.Time
+	timers []fakeTimer
+}
+
+type fakeTimer struct {
+	at time.Time
+	f  func()
+}
+
+func (c *fakeClock) time() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) afterFunc(d time.Duration, f func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.timers = append(c.timers, fakeTimer{c.now.Add(d), f})
+}
+
+// advance moves the clock by d, running each timer that comes due, in
+// order of time.
+func (c *fakeClock) advance(d time.Duration) {
+	c.mu.Lock()
+	end := c.now.Add(d)
+	c.mu.Unlock()
+	for {
+		c.mu.Lock()
+		next := -1
+		for i, tm := range c.timers {
+			if !tm.at.After(end) && (next < 0 || tm.at.Before(c.timers[next].at)) {
+				next = i
+			}
+		}
+		if next < 0 {
+			c.now = end
+			c.mu.Unlock()
+			return
+		}
+		tm := c.timers[next]
+		c.timers = append(c.timers[:next], c.timers[next+1:]...)
+		c.now = tm.at
+		c.mu.Unlock()
+		tm.f()
+	}
+}
+
+// fakeHub returns a hub on a fake clock.
+func fakeHub() (*liveHub, *fakeClock) {
+	clock := &fakeClock{now: time.Unix(1_000_000, 0)}
+	return newLiveHub(clock.time, clock.afterFunc), clock
+}
+
+// drain reads every frame marked for c, counting a wake as one write.
+func drain(h *liveHub, c *liveConn) []liveRefresh {
+	select {
+	case <-c.wake:
+		return h.take(c)
+	default:
+		return nil
+	}
+}
+
+// Scenario "Burst": 10000 calls in one second write at most 11 frames, one
+// after the last call; each frame is a generation the connection sees.
+func TestLiveHubBurst(t *testing.T) {
+	h, clock := fakeHub()
+	c := h.register(map[string]uint64{"tool.cards": h.generation("tool.cards")})
+	start := h.generation("tool.cards")
+	var frames []liveRefresh
+	var lastCall time.Time
+	for range 10000 {
+		lastCall = clock.time()
+		h.invalidate("tool.cards")
+		clock.advance(100 * time.Microsecond)
+		frames = append(frames, drain(h, c)...)
+	}
+	clock.advance(time.Second)
+	frames = append(frames, drain(h, c)...)
+	written := h.generation("tool.cards") - start
+	if written > 11 || written < 10 {
+		t.Errorf("%d frames in one second", written)
+	}
+	if h.mu.Lock(); h.names["tool.cards"].last.Before(lastCall) {
+		t.Error("no frame after the last call")
+	}
+	h.mu.Unlock()
+	if len(frames) == 0 || frames[len(frames)-1].gen != h.generation("tool.cards") {
+		t.Errorf("the connection's last frame %v is not the last generation %d", frames, h.generation("tool.cards"))
+	}
+	clock.advance(time.Second)
+	if drain(h, c) != nil {
+		t.Error("a frame after the trailing one")
+	}
+}
+
+// The first call after a quiet interval writes at once.
+func TestLiveHubFirstAtOnce(t *testing.T) {
+	h, clock := fakeHub()
+	before := h.generation("x.a")
+	h.invalidate("x.a")
+	if h.generation("x.a") == before {
+		t.Fatal("the first call wrote no frame at once")
+	}
+	clock.advance(50 * time.Millisecond)
+	h.invalidate("x.a")
+	second := h.generation("x.a")
+	clock.advance(49 * time.Millisecond)
+	if h.generation("x.a") != second {
+		t.Fatal("a frame before the interval's end")
+	}
+	clock.advance(time.Millisecond)
+	if h.generation("x.a") == second {
+		t.Fatal("no trailing frame at the interval's end")
+	}
+	clock.advance(time.Second)
+	third := h.generation("x.a")
+	h.invalidate("x.a")
+	if h.generation("x.a") == third {
+		t.Error("a call after a quiet interval waited")
+	}
+}
+
+// Scenario "Frame moves the generation", also with no connection; a frame
+// of one name leaves the others.
+func TestLiveHubGeneration(t *testing.T) {
+	h, _ := fakeHub()
+	a, b := h.generation("x.a"), h.generation("x.b")
+	h.invalidate("x.a")
+	if h.generation("x.a") == a || h.generation("x.b") != b {
+		t.Errorf("generations %d→%d, %d→%d", a, h.generation("x.a"), b, h.generation("x.b"))
+	}
+	if g := h.generation("x.a"); g > liveGenMax {
+		t.Errorf("generation %d beyond 2^53-1", g)
+	}
+}
+
+// Scenario "Restart": two processes start in two epochs; and a counter
+// that wraps takes another epoch, so the generation never repeats.
+func TestLiveHubRestart(t *testing.T) {
+	one, _ := fakeHub()
+	two, _ := fakeHub()
+	if one.generation("tool.cards") == two.generation("tool.cards") {
+		t.Error("two processes give one generation")
+	}
+	// Two processes whose random epochs collide still start in two
+	// places: the frame counter starts at a random value too.
+	three, _ := fakeHub()
+	three.epoch = one.epoch
+	if one.generation("tool.cards") == three.generation("tool.cards") {
+		t.Error("two processes with one epoch give one generation")
+	}
+	h, _ := fakeHub()
+	h.mu.Lock()
+	n := h.name("x.wrap")
+	n.counter = 1<<32 - 1
+	epoch := n.epoch
+	h.mu.Unlock()
+	before := h.generation("x.wrap")
+	h.invalidate("x.wrap")
+	if g := h.generation("x.wrap"); g == before || g>>32 == epoch || g > liveGenMax {
+		t.Errorf("after the wrap: %d (epoch %d), before %d", g, g>>32, before)
+	}
+}
+
+// Scenario "Slow client": a connection that never takes its frames does
+// not hold Invalidate or the other connections.
+func TestLiveHubSlowClient(t *testing.T) {
+	h, clock := fakeHub()
+	slow := h.register(map[string]uint64{"x.a": 0})
+	fast := h.register(map[string]uint64{"x.a": 0})
+	drain(h, slow)
+	drain(h, fast)
+	got := 0
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 100 {
+			h.invalidate("x.a")
+			clock.advance(time.Second)
+			if drain(h, fast) != nil {
+				got++
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Invalidate waited for a connection")
+	}
+	if got != 100 {
+		t.Errorf("the other connection got %d frames, want 100", got)
+	}
+	if len(slow.pending) != 1 {
+		t.Errorf("the slow connection holds %d names", len(slow.pending))
+	}
+}
+
+// Registration marks the names whose generation moved since the page saw
+// it, and only those; a released connection gets nothing more.
+func TestLiveHubRegister(t *testing.T) {
+	h, _ := fakeHub()
+	seen := h.generation("x.a")
+	h.invalidate("x.a")
+	c := h.register(map[string]uint64{"x.a": seen, "x.b": h.generation("x.b")})
+	frames := drain(h, c)
+	if len(frames) != 1 || frames[0].name != "x.a" || frames[0].gen != h.generation("x.a") {
+		t.Errorf("frames at registration: %v", frames)
+	}
+	if !h.acquire() {
+		t.Fatal("acquire refused")
+	}
+	h.release(c)
+	h.invalidate("x.b")
+	if drain(h, c) != nil {
+		t.Error("a released connection was marked")
+	}
+}
+
+// The total count: liveMaxConns connections, then none until one ends.
+func TestLiveHubCount(t *testing.T) {
+	h, _ := fakeHub()
+	for range liveMaxConns {
+		if !h.acquire() {
+			t.Fatal("refused below the limit")
+		}
+	}
+	if h.acquire() {
+		t.Fatal("accepted beyond the limit")
+	}
+	h.release(nil)
+	if !h.acquire() {
+		t.Error("refused after a release")
+	}
+}
+
+// Invalidate from many goroutines at once, with connections coming and
+// going: run under the race detector.
+func TestLiveHubConcurrent(t *testing.T) {
+	h := newLiveHub(time.Now, func(d time.Duration, f func()) { time.AfterFunc(d, f) })
+	var wg sync.WaitGroup
+	for g := range 8 {
+		wg.Go(func() {
+			for i := range 200 {
+				h.invalidate([]string{"x.a", "x.b"}[(g+i)%2])
+			}
+		})
+		wg.Go(func() {
+			for range 50 {
+				if h.acquire() {
+					c := h.register(map[string]uint64{"x.a": 0, "x.b": 0})
+					drain(h, c)
+					h.release(c)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if h.conns != 0 {
+		t.Errorf("%d connections counted after all ended", h.conns)
+	}
+}
+
+// The frames of a live connection are those of browser/testdata/shards.json,
+// ping and shutdown spelled as a stream's (procedures.json).
+func TestLiveFrames(t *testing.T) {
+	var table struct {
+		LiveFrames []string `json:"liveFrames"`
+	}
+	data, err := os.ReadFile("../browser/testdata/shards.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &table); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{liveFrameOpen, liveFrameRefresh, framePing, liveFrameReconnect, frameShutdown}; !slices.Equal(table.LiveFrames, want) {
+		t.Errorf("live frames: the table %v, the server %v", table.LiveFrames, want)
+	}
+	streams := readProcedures(t).StreamFrames
+	for _, kind := range []string{framePing, frameShutdown} {
+		if !slices.Contains(streams, kind) {
+			t.Errorf("%s is not a stream frame of the shared table %v", kind, streams)
+		}
+	}
+}

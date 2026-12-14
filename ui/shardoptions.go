@@ -1,0 +1,116 @@
+package ui
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/a-h/templ"
+)
+
+// The limits of the options, those of browser/testdata/shards.json, which
+// the browser checks again when it reads a marker.
+const (
+	debounceMax = 10 * time.Second
+	everyMin    = time.Second
+	everyMax    = 24 * time.Hour
+)
+
+// ShardOption says when the browser asks the server for a shard. Debounce,
+// Every and Live make one; pass them after the function to NewShard0 to
+// NewShard3.
+type ShardOption struct {
+	word string // the marker word's name
+	ms   int64  // its number, in milliseconds
+}
+
+// Debounce makes a change of a signal argument wait d without a further
+// change before the request is sent, so a burst of keystrokes in a field
+// bound to the argument sends one request. The signal updates at once; the
+// shard's Pending is true from the change. Refresh, a deferred or lazy load
+// and polling do not wait. d is rounded to milliseconds and must be from
+// 1 ms to 10 s.
+func Debounce(d time.Duration) ShardOption {
+	d = d.Round(time.Millisecond)
+	if d < time.Millisecond || d > debounceMax {
+		panic(fmt.Sprintf("ui: Debounce(%v): the delay must be from 1ms to %v", d, debounceMax))
+	}
+	return ShardOption{word: "debounce", ms: d.Milliseconds()}
+}
+
+// Every renders each instance of the shard on the page again d after its
+// last request ended, so requests never overlap. No poll is sent while the
+// document is hidden; one that came due is sent when it shows again. After
+// a failure the wait doubles, up to 8 times d. d is rounded to milliseconds
+// and must be from 1 s to 24 h.
+func Every(d time.Duration) ShardOption {
+	d = d.Round(time.Millisecond)
+	if d < everyMin || d > everyMax {
+		panic(fmt.Sprintf("ui: Every(%v): the interval must be from %v to %v", d, everyMin, everyMax))
+	}
+	return ShardOption{word: "every", ms: d.Milliseconds()}
+}
+
+// optionWords returns the marker words of the options of shard name, in the
+// order debounce, every, and whether it is live, whose word placedWords
+// adds, and panics on a kind given twice or an option not made by
+// Debounce, Every or Live.
+func optionWords(name string, options []ShardOption) (words []string, live bool) {
+	byWord := map[string]ShardOption{}
+	for _, o := range options {
+		if o.word == "" {
+			panic(fmt.Sprintf("ui: shard %q: an option not made by ui.Debounce, ui.Every or ui.Live", name))
+		}
+		if _, ok := byWord[o.word]; ok {
+			panic(fmt.Sprintf("ui: shard %q: the option %s is given twice", name, o.word))
+		}
+		byWord[o.word] = o
+	}
+	for _, word := range []string{"debounce", "every"} {
+		if o, ok := byWord[word]; ok {
+			words = append(words, word+"="+strconv.FormatInt(o.ms, 10))
+		}
+	}
+	_, live = byWord[liveWord]
+	return words, live
+}
+
+// placedWords returns the option words of shard name, none for a shard that
+// was never created; a live shard's last word is live=GEN, its generation
+// now, read before its content renders.
+func placedWords(name string) []string {
+	sh := lookupShard(name)
+	switch {
+	case sh == nil:
+		return nil
+	case sh.live:
+		return append(slices.Clip(sh.words), liveWord+"="+strconv.FormatUint(hub.generation(name), 10))
+	default:
+		return sh.words
+	}
+}
+
+// Lazy places the shard as Defer does, but the browser loads it when its
+// fallback comes near the viewport: give the fallback an element with the
+// height the content will have. Without an element in the fallback, or in a
+// browser without IntersectionObserver, it loads when the page is bound.
+// Inside a shard's render again, Lazy renders like Component.
+func (s Shard0) Lazy(fallback templ.Component) templ.Component {
+	return placeShardAs(s.name, nil, s.fn, &deferral{"lazy", fallback})
+}
+
+// Lazy places the shard, loaded when seen. See Shard0.Lazy.
+func (s Shard1[A]) Lazy(a A, fallback templ.Component) templ.Component {
+	return placeShardAs(s.name, []any{a}, func() templ.Component { return s.fn(a) }, &deferral{"lazy", fallback})
+}
+
+// Lazy places the shard, loaded when seen. See Shard0.Lazy.
+func (s Shard2[A, B]) Lazy(a A, b B, fallback templ.Component) templ.Component {
+	return placeShardAs(s.name, []any{a, b}, func() templ.Component { return s.fn(a, b) }, &deferral{"lazy", fallback})
+}
+
+// Lazy places the shard, loaded when seen. See Shard0.Lazy.
+func (s Shard3[A, B, C]) Lazy(a A, b B, c C, fallback templ.Component) templ.Component {
+	return placeShardAs(s.name, []any{a, b, c}, func() templ.Component { return s.fn(a, b, c) }, &deferral{"lazy", fallback})
+}

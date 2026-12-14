@@ -1,0 +1,1101 @@
+# templ-integration Specification
+
+## Purpose
+
+Lets reactive expressions be written in templ files as ordinary Go marker
+calls, generates the Go for those files in one command, and reports every
+error at its place in the `.templ` file.
+
+## Requirements
+
+### Requirement: Template files are plain templ
+A template file SHALL be a templ file (`name.templ`) that templ's own parser
+accepts as it is. Reactive expressions SHALL be written as calls of the
+framework's marker functions in places where templ accepts a component call
+or an attribute spread. templ's formatter SHALL leave the marker calls
+unchanged.
+
+#### Scenario: templ tools accept the file
+- **WHEN** `templ fmt` runs on a template file that holds marker calls
+- **THEN** it reports no error and the marker calls are unchanged
+
+### Requirement: Reactive text
+`@Text(expr)` SHALL render the text form of the expression's value and keep
+it up to date: when a signal the expression read changes in the browser, the
+expression SHALL run again and the text SHALL be replaced. A variable other
+than a signal that the expression uses SHALL keep the value it had at render
+time.
+
+#### Scenario: Counter
+- **WHEN** a component renders `@Text(count.Get())` with `count` holding `1` and a handler sets `count` to `2`
+- **THEN** the page first shows `1` and then `2`
+
+#### Scenario: Captured variable fixed at render
+- **WHEN** a component renders `@Text(count.Get() * step)` with `step` equal to `10` and `count` changes from `1` to `2`
+- **THEN** the text changes from `10` to `20`
+
+### Requirement: Reactive attribute
+`{ Attr(name, expr)... }` in an opening tag SHALL set the attribute `name`
+from the expression and keep it up to date. A `bool` value SHALL add the
+attribute when true and leave it out when false; any other value SHALL be
+written as its text form. `{ Attrs(name, expr, ...)... }` SHALL do the same
+for several name and value pairs.
+
+#### Scenario: Hidden toggled
+- **WHEN** `<p { Attr("hidden", !open.Get())... }>` is rendered with `open` false and `open` then becomes true
+- **THEN** the element is first hidden and then shown
+
+#### Scenario: Several attributes
+- **WHEN** `<b { Attrs("hidden", n.Get() == 0, "title", If(on.Get(), "a", "b"))... }/>` is rendered with `n` holding `0` and `on` true
+- **THEN** the element has the attributes `hidden` and `title="a"`
+
+### Requirement: Event handler
+An event SHALL be bound in exactly one way, a direct spread on the element
+of a function of package `github.com/yspoof/templstack/on`, imported by name:
+`{ on.Click(fn)... }`. `fn` SHALL be a function literal or shared function
+of type `func()` or `func(Event)`, run in the browser each time the event
+fires on the element.
+It SHALL never run on the server and SHALL still be type-checked when the
+application is built. It MAY call a procedure, also one declared in another
+package.
+
+#### Scenario: Click handler
+- **WHEN** `<button { on.Click(func() { count.Set(count.Get() + 1) })... }>` is clicked twice with `count` holding `0`
+- **THEN** `count` holds `2` and the handler never ran during the server render
+
+#### Scenario: Handler taking the event
+- **WHEN** `<input { on.KeyDown(func(e Event) { last.Set(e.Key()) })... }/>` receives the key `Enter`
+- **THEN** `last` holds `Enter`
+
+#### Scenario: Procedure of another package
+- **WHEN** a handler calls `store.Save.Call(name.Get())` where `Save` is a procedure declared in package `store`
+- **THEN** the handler calls that procedure in the browser
+
+#### Scenario: Shared function as the handler
+- **WHEN** a template declares `{{ reset := func() { count.Set(0) } }}` and writes `<button { on.Click(reset)... }>`
+- **THEN** the handler's generated entry equals the entry of `on.Click(func() { count.Set(0) })`
+
+### Requirement: One function per standard event
+Package `on` SHALL have one function per standard element event, generated
+from one list that follows the HTML standard's global event handlers
+(including `command`), and one function per event that fires only on the
+window or the document (the HTML standard's window event handlers, the
+document's `visibilitychange`, and `prerenderingchange`), generated from a
+second list that records each event's target, except for the events without
+a handler form.
+
+#### Scenario: Misspelled event
+- **WHEN** a template writes `{ on.Clik(func() { ... })... }`
+- **THEN** the Go compiler and the editor report `on.Clik` as undefined
+
+#### Scenario: Window-only event
+- **WHEN** a template looks for `on.PopState`
+- **THEN** the function exists and binds `popstate` inside `on.Window`
+
+#### Scenario: Event without a handler form
+- **WHEN** a template looks for `on.BeforeUnload` or `on.DOMContentLoaded`
+- **THEN** no such function exists
+
+### Requirement: Custom events
+`on.Event(name, fn)` SHALL bind a custom event. A name holding `-`, `:`, `.`
+or an upper-case letter SHALL be bound as written. An unknown all-lower-case
+name SHALL be bound as written with a warning. A name within two edits of a
+standard event SHALL be an error with the suggestion. A standard name in any
+case SHALL be an error naming the function to use; outside a wrapper, a
+window or document event SHALL be an error that shows the wrapper to write.
+
+#### Scenario: Custom event
+- **WHEN** a template writes `{ on.Event("item-added", func() { ... })... }`
+- **THEN** generation succeeds and the handler runs when an `item-added` event fires on the element
+
+#### Scenario: Unknown lower-case name
+- **WHEN** a template writes `{ on.Event("zzzzzz", func() { ... })... }`
+- **THEN** generation succeeds with a warning that the event is not known and is bound as written
+
+#### Scenario: Misspelled standard name
+- **WHEN** a template writes `{ on.Event("clcik", func() { ... })... }`
+- **THEN** generation fails at the name with `did you mean on.Click?`
+
+#### Scenario: Standard name through Event
+- **WHEN** a template writes `{ on.Event("click", func() { ... })... }`
+- **THEN** generation fails at the name, naming `on.Click`
+
+#### Scenario: Window event through Event
+- **WHEN** a template writes `{ on.Event("popstate", func() { ... })... }`
+- **THEN** generation fails at the name, saying `popstate` fires on the window and showing `on.Window(on.PopState(...))`
+
+#### Scenario: Window event through Event inside the wrapper
+- **WHEN** a template writes `{ on.Window(on.Event("popstate", func() { ... }))... }`
+- **THEN** generation fails at the name, naming `on.PopState`
+
+### Requirement: Valid event names
+An event name given to `on.Event` SHALL be a string constant of visible ASCII
+characters, without space and without `"`, `'`, `` ` ``, `<`, `>`, `/`, `=`
+and `&`.
+
+#### Scenario: Invalid name
+- **WHEN** a template writes `{ on.Event("my event.x", func() { ... })... }`
+- **THEN** generation fails, saying an event name holds visible ASCII characters only
+
+### Requirement: One handler form
+A function of `on` outside a direct spread on an element SHALL be an error at
+generation, and a dot import of `on` SHALL be refused. `rx.On`, `Do`,
+`OnEvent`, `OnClick`, `OnInput`, `OnChange` and the attribute form with a
+wrapper (`onclick={ ... }`) SHALL NOT exist. The generated form `OnRef`
+SHALL stay for Go helpers.
+
+#### Scenario: Handler outside a spread
+- **WHEN** a template writes `{{ h := on.Click(func() {}) }}`
+- **THEN** generation fails at the call, saying a handler is a spread on an element
+
+#### Scenario: Dot import of on
+- **WHEN** a template file has `import . "github.com/yspoof/templstack/on"`
+- **THEN** generation fails at the import, saying `on` is imported by name
+
+### Requirement: Old handler forms name the new one
+The old attribute form and `On(...)` SHALL be an error that shows the form to
+write. The `OnClick`-style names SHALL give the compiler's `undefined` error
+followed by a line naming the function to write (`on.Click`, `on.Input`,
+`on.Change`, `on.Event`).
+
+#### Scenario: Old string form
+- **WHEN** a template writes `<button { On("click", func() { n.Set(0) })... }>`
+- **THEN** generation fails at the call, and the message shows `{ on.Click(func() { ... })... }`
+
+#### Scenario: Old OnClick name
+- **WHEN** a template writes `{ OnClick(func() {})... }`
+- **THEN** generation fails with `undefined: OnClick` and a line saying the function to write is now `on.Click`
+
+### Requirement: Generated-only names live apart
+Names that exist only for generated code SHALL live in package
+`github.com/yspoof/templstack/rx/ref`, not in `rx`, so they do not collide with names of a package
+that imports `rx` with a dot.
+
+#### Scenario: Component named Toggle
+- **WHEN** a package that imports `. "github.com/yspoof/templstack/rx"` declares `templ Toggle()`
+- **THEN** generation succeeds without a collision
+
+### Requirement: Generated code imports from the generated-only package
+Names of package `ui` that exist only for generated code SHALL live in
+`github.com/yspoof/templstack/ui/gen`, and the exported set of `ui` SHALL be pinned by a test, so
+application code and the generated code do not collide.
+
+#### Scenario: Generated file imports gen
+- **WHEN** `templstack generate` writes a file that registers its expressions
+- **THEN** the file imports `github.com/yspoof/templstack/ui/gen` and not a generated-only name of `ui`
+
+### Requirement: Attribute names refused alike on both sides
+The browser SHALL refuse exactly the reactive attribute names that the server
+refuses, and the limits SHALL agree; a shared table of names and limits SHALL
+be read by the tests of both sides.
+
+#### Scenario: Name in the shared table
+- **WHEN** the shared table lists a reactive attribute name as refused
+- **THEN** the server refuses it at render and the browser refuses it when binding
+
+### Requirement: Static expressions have no binding
+A reactive text or attribute whose expression captures no signal SHALL be
+rendered as its value only, with no binding and no script reference in the
+HTML.
+
+#### Scenario: Text from a parameter
+- **WHEN** a component renders `@Text(title)` with `title` a `string` parameter
+- **THEN** the HTML holds the escaped title as plain text and no binding marker
+
+### Requirement: Names with and without prefix
+The template vocabulary SHALL be usable without a package prefix through
+`import . "github.com/yspoof/templstack/rx"` and with the prefix through the ordinary import. Both
+spellings SHALL generate the same behavior.
+
+#### Scenario: Prefix-free
+- **WHEN** a template imports `. "github.com/yspoof/templstack/rx"` and writes `@Text(count.Get())`
+- **THEN** generation succeeds and the page shows the count reactively
+
+#### Scenario: Prefixed
+- **WHEN** a template imports `"github.com/yspoof/templstack/rx"` and writes `@rx.Text(count.Get())`
+- **THEN** generation succeeds and the page behaves as the prefix-free one
+
+### Requirement: State from the component context
+`State(ctx, initial)` SHALL create a signal from templ's implicit `ctx` with
+the given initial value. The signal SHALL belong to the render that `ctx`
+comes from; two renders SHALL never share a signal. Components SHALL need no
+framework parameter.
+
+#### Scenario: Signal in a component
+- **WHEN** `templ Counter(start int)` holds `{{ count := State(ctx, start) }}` and renders `@Text(count.Get())` with `start` equal to `5`
+- **THEN** the page shows `5` and the browser can change it
+
+#### Scenario: Two requests
+- **WHEN** two visitors load the same page and one changes a signal
+- **THEN** the other visitor's page does not change
+
+### Requirement: State outside a page render
+`State` called with a context that carries no render context SHALL panic
+with a message that names `ui.Page`.
+
+#### Scenario: Plain context
+- **WHEN** a component that calls `State` is rendered with `context.Background()`
+- **THEN** the render panics and the message names `ui.Page`
+
+### Requirement: One generate command
+`templstack generate [directory...]` SHALL process every given directory and its
+subdirectories that hold `.templ` files, the current directory when none is
+given. It SHALL write `name_templ.go` beside each `name.templ`, holding the
+Go of the component and the JavaScript of its reactive expressions. Running
+`templ generate` SHALL NOT be needed. Exit status SHALL be 0 on success and
+non-zero otherwise.
+
+#### Scenario: Two packages
+- **WHEN** the command runs on a tree with `.templ` files in two directories
+- **THEN** each `.templ` file has its `_templ.go` file beside it and both packages build with `go build`
+
+#### Scenario: No extra files at run time
+- **WHEN** an application built with `go build` from the generated files is started
+- **THEN** its pages are interactive without any file beside the binary
+
+### Requirement: Output equal to templ's for files without markers
+For a `.templ` file that holds no marker call, the generated file SHALL be
+byte-for-byte equal to what templ's own `templ generate` writes for it when
+run at the root of the file's module, at the pinned templ version, in any
+directory of the module. The template's name in templ's run-time errors
+SHALL therefore be its path relative to the module's root, whatever
+directories `templstack generate` is given.
+
+#### Scenario: Plain templ file
+- **WHEN** a `.templ` file without markers is generated by `templstack generate` and by `templ generate` run at the module's root
+- **THEN** the two `_templ.go` files are identical
+
+#### Scenario: Nested directory
+- **WHEN** a `.templ` file without markers two directories below a package of the module is generated by both
+- **THEN** the two `_templ.go` files are identical, both naming the template by its path from the module's root
+
+#### Scenario: Other directories given
+- **WHEN** `templstack generate` runs once at the module's root and once on two of its subdirectories
+- **THEN** the second run changes no file
+
+### Requirement: Repeatable generation
+Generating twice from the same input SHALL give identical bytes, and a
+generated file whose content did not change SHALL NOT be written again.
+
+#### Scenario: Second run
+- **WHEN** `templstack generate` runs twice without a change to any source file
+- **THEN** the second run modifies no file
+
+### Requirement: Errors point into the templ file
+Every error SHALL be reported as `file.templ:line:column: message`, with the
+position in the `.templ` file. This SHALL hold for templ syntax errors, Go
+type errors in the template, reactive expressions outside the vocabulary,
+and name collisions caused by the dot import.
+
+#### Scenario: Translator rejection
+- **WHEN** a template writes `@Text(strings.ToUpper(name.Get()))`
+- **THEN** the error names the `.templ` file, the line and column of the call, and says that the call is not supported in a reactive expression
+
+#### Scenario: Go type error
+- **WHEN** a template writes `@Text(nme.Get())` and `nme` is not declared
+- **THEN** the error is `page.templ:LINE:COLUMN: undefined: nme` with the position of `nme`
+
+#### Scenario: Name collision from the dot import
+- **WHEN** a package that imports `. "github.com/yspoof/templstack/rx"` also declares its own `Text`
+- **THEN** the error names a `.templ` or `.go` position of the colliding declaration and generation fails
+
+#### Scenario: templ syntax error
+- **WHEN** a template has an element that is never closed
+- **THEN** the error names the `.templ` file and the position templ reports
+
+### Requirement: Nothing written for a package with an error
+When any file of a package has an error, no generated file of that package
+SHALL be created or changed, its whole route tree SHALL stay unwritten, and
+packages outside the tree that import an unwritten package, also those of a
+second tree, SHALL NOT be written either. The command SHALL exit non-zero.
+Packages unrelated to the failure SHALL still be generated.
+
+#### Scenario: Importer outside the tree
+- **WHEN** a package of a route tree fails and a package outside the tree imports another package of it
+- **THEN** neither the route file nor the importer's generated files are written, and an unrelated package is generated
+
+#### Scenario: Error in one of two files
+- **WHEN** a package holds `a.templ` without errors and `b.templ` with an error, and both have generated files from before
+- **THEN** neither `a_templ.go` nor `b_templ.go` changes and the command exits non-zero
+
+### Requirement: Packages generated in import order
+The directories of one run SHALL be generated in the order of the module's
+own imports, also through packages that hold no templates, so a package is
+type-checked against the generated code of every package it imports. An
+import cycle SHALL be an error that names the packages of the cycle.
+
+#### Scenario: Component from another package
+- **WHEN** one run generates `app` and `app/widgets`, and a template in `app` uses a component of `app/widgets` that exists only in a `.templ` file
+- **THEN** `app/widgets` is generated first and `app` generates without a type error
+
+#### Scenario: Through a package without templates
+- **WHEN** a fresh clone has `blog` importing the plain package `lib`, which imports `widgets` that holds only templates, and one run generates the module
+- **THEN** `widgets` is generated first, then `lib` is read against it, then `blog`, and the run succeeds
+
+#### Scenario: Cycle
+- **WHEN** two directories of one run import each other
+- **THEN** the command fails with an error naming both packages and writes nothing for them
+
+### Requirement: Build constraints are honored
+A Go file excluded by its build constraints for the current platform SHALL
+NOT be read for type-checking.
+
+#### Scenario: File for another platform
+- **WHEN** a package holds `win.go` with `//go:build windows` that declares a name also declared in `unix.go`, and the command runs on Linux
+- **THEN** generation succeeds without a redeclaration error
+
+### Requirement: Stray generated-looking files are ordinary Go
+A file whose name ends in `_templ.go` SHALL be treated as ordinary Go when no
+`.templ` file of the same name stands beside it and it does not start with
+the generator's header. Such a file SHALL be neither rewritten nor deleted.
+
+#### Scenario: Hand-written file with the suffix
+- **WHEN** a package holds `helpers_templ.go` without the header and no `helpers.templ`
+- **THEN** the command type-checks it with the package and leaves it unchanged
+
+### Requirement: Markers not rewritten fail at run time
+A marker call that `templstack generate` did not rewrite, as in output of plain
+`templ generate`, SHALL make the render fail with a message that names
+`templstack generate`. It SHALL NOT render a page without its bindings.
+
+#### Scenario: Generated by templ alone
+- **WHEN** a page with `@Text(count.Get())` was generated with `templ generate` and is requested
+- **THEN** the response has status 500 and the reported error names `templstack generate`
+
+### Requirement: Reactive text only where the browser keeps it
+Generation SHALL reject reactive text inside `textarea`, `title`, `script`
+or `style`, and as a direct child of `table`, `thead`, `tbody`, `tfoot`,
+`tr`, `colgroup` or `select`, with the position of the marker. Reactive text
+inside a `td` or other element that allows text SHALL be accepted.
+
+#### Scenario: Inside textarea
+- **WHEN** a template writes `<textarea>@Text(s.Get())</textarea>`
+- **THEN** generation fails with an error at the marker
+
+#### Scenario: Directly inside a table row
+- **WHEN** a template writes `<tr>@Text(n.Get())</tr>`
+- **THEN** generation fails with an error at the marker
+
+#### Scenario: Inside a cell
+- **WHEN** a template writes `<tr><td>@Text(n.Get())</td></tr>`
+- **THEN** generation succeeds
+
+### Requirement: Reserved and dangerous attribute names
+Generation SHALL reject, with the template position, an attribute written in
+the template whose name starts with `data-ts-`, and a reactive attribute whose
+name is `srcdoc`, `to`, `from`, `values` or `by` on any element, starts with
+`on`, belongs to the `hx-on` families in any case, or is `class` or `style`.
+
+#### Scenario: Reactive event attribute
+- **WHEN** a template writes `<p { Attr("onclick", code.Get())... }>`
+- **THEN** generation fails with an error at the marker
+
+#### Scenario: Reserved name
+- **WHEN** a template writes `<p data-ts-x="1">`
+- **THEN** generation fails with an error at the attribute
+
+#### Scenario: Reactive srcdoc
+- **WHEN** a template writes `<iframe { Attr("srcdoc", html.Get())... }>`
+- **THEN** generation fails with an error at the marker
+
+#### Scenario: Animation target
+- **WHEN** a template writes `<animate { Attr("to", u.Get())... }/>`
+- **THEN** generation fails with an error at the marker
+
+#### Scenario: htmx event attribute
+- **WHEN** a template writes `<p { Attr("HX-ON::after-request", s.Get())... }>`
+- **THEN** generation fails at the marker, saying an event handler is written with package `on`
+
+#### Scenario: Reactive class
+- **WHEN** a template writes `<p { Attr("class", c.Get())... }>`
+- **THEN** generation fails at the marker, pointing to `Class`
+
+### Requirement: Names built at run time are checked when rendering
+The name of a reactive attribute SHALL be checked when it renders, so a name
+built at run time is covered too. The render SHALL fail for a name that is
+not a valid attribute name, that starts with `on` or `data-ts-`, or that is
+`srcdoc`, `to`, `from`, `values` or `by` on any element, since the element is
+not known there.
+
+#### Scenario: Name from a variable
+- **WHEN** a component renders `Attr(name, v.Get())` with `name` holding `srcdoc`
+- **THEN** the render fails and the response has status 500
+
+### Requirement: Floating-point products protected against fusion
+The Go that evaluates a reactive expression on the server SHALL compute every
+non-constant `float64` product with its own rounding, so the processor cannot
+fuse it with an addition. Floating-point code outside reactive expressions
+SHALL be left as written.
+
+#### Scenario: Product before a subtraction
+- **WHEN** `@Text(a*b - c)` is rendered with `a = 0.1`, `b = 10`, `c = 1` on a processor where Go may fuse multiply and add
+- **THEN** the server writes `0`, the same text as the browser computes
+
+### Requirement: Pages are templ components
+`ui.Page(render)` SHALL take a function from the request to a
+`templ.Component` and return an HTTP handler that creates the render context
+for the request, renders the component into a buffer and responds with
+`text/html; charset=utf-8` only when the render succeeded.
+
+#### Scenario: Successful page
+- **WHEN** a request reaches `ui.Page(func(r *http.Request) templ.Component { return Home() })`
+- **THEN** the response has status 200 and the rendered HTML
+
+### Requirement: Status from the render
+A page SHALL have status 200, unless the rendered component was wrapped by
+`ui.NotFound`, which SHALL give status 404 with the component's HTML, or the
+render rendered `ui.Fail(status)`, which SHALL give that status with the
+error page and none of the page's HTML.
+
+#### Scenario: Not found
+- **WHEN** a page renders `ui.NotFound(Missing())`
+- **THEN** the response has status 404 and the HTML of `Missing`
+
+#### Scenario: Fail
+- **WHEN** a page renders `ui.Fail(403)`
+- **THEN** the response has status 403 and none of the page's HTML
+
+### Requirement: Failed render
+When a component returns an error or panics, the response SHALL have status
+500 and hold none of the page's HTML. The panic message and the error text
+SHALL NOT be sent to the browser.
+
+#### Scenario: Component returns an error
+- **WHEN** a component's render returns an error after some HTML was written
+- **THEN** the response has status 500 and none of that HTML
+
+### Requirement: Binding attributes do not depend on the bound name
+The information that announces a reactive attribute or a handler on an
+element SHALL be carried so that the name of the bound attribute neither
+changes how templ treats that information nor loses its letter case. The
+bound attribute itself SHALL still be written under its own name and treated
+by templ as that name.
+
+#### Scenario: SVG attribute with capitals
+- **WHEN** `<svg { Attr("viewBox", box.Get())... }>` is rendered and `box` changes
+- **THEN** the browser updates the attribute `viewBox`, with its capital letter, and the drawing changes
+
+#### Scenario: Reactive src sanitized by its own name
+- **WHEN** `<img { Attr("src", u.Get())... }>` is rendered with `u` holding `javascript:alert(1)`
+- **THEN** the server writes `src` through templ's URL sanitizing, the binding still works, and a later safe value is shown
+
+#### Scenario: Two bindings on one element
+- **WHEN** one element has a reactive `title`, a reactive `hidden` and a click handler
+- **THEN** all three work independently
+
+### Requirement: Every marker carries the render's token
+Every render SHALL create one unpredictable token, and the framework's script
+element SHALL announce it. Every marker the framework writes SHALL carry it:
+reactive text start and end comments, effect comments, shard start and end
+comments, binding attributes and the two-way binding attribute.
+
+#### Scenario: One token per render
+- **WHEN** the same page is rendered twice
+- **THEN** the two responses announce different tokens, and every marker of each response carries that response's token
+
+#### Scenario: Shard response names its token
+- **WHEN** a shard is rendered again on request
+- **THEN** the response names its token in a response header and every marker of the new content carries that token
+
+### Requirement: The token is never logged
+The token SHALL NOT appear in log records or in events the framework emits.
+
+#### Scenario: Failed render logged
+- **WHEN** a render fails and the framework logs the failure
+- **THEN** the log record does not contain the token of that render
+
+### Requirement: A regenerated package replaces its dependents
+When a package is regenerated in a run, every cached package that imports it,
+directly or not, SHALL be replaced, so no package is checked against the
+generated code of an earlier step.
+
+#### Scenario: Indirect dependent
+- **WHEN** `app` imports `lib`, `lib` imports `widgets`, and a run regenerates `widgets` after `app` was checked once
+- **THEN** `app` is checked again against the new `widgets`
+
+### Requirement: Vendor directories are left alone
+A directory named `vendor` SHALL NOT be walked, rewritten or cleaned of
+generated files.
+
+#### Scenario: Vendored template
+- **WHEN** `vendor/example.com/x/` holds a `.templ` file and `x_templ.go`
+- **THEN** the command neither generates nor deletes anything there
+
+### Requirement: Packages that use cgo
+A package that uses cgo SHALL be accepted: it is read and type-checked with
+the rest of the module, not rejected.
+
+#### Scenario: cgo package in the module
+- **WHEN** a package of the module imports `"C"`
+- **THEN** generation of the packages that import it succeeds
+
+### Requirement: Failed packages and their dependents
+When a package fails, the packages that import it SHALL NOT be checked, and
+each of them SHALL be named once in the report.
+
+#### Scenario: One failure, two dependents
+- **WHEN** `widgets` has a type error and `app` and `blog` import it
+- **THEN** the report holds the error of `widgets` once and names `app` and `blog` once each as not checked
+
+### Requirement: Interrupted run
+A run that receives an interrupt SHALL write nothing more and exit with an
+error.
+
+#### Scenario: Interrupt between packages
+- **WHEN** the command is interrupted after the first of three packages was written
+- **THEN** the other two are not written, and the exit status is not zero
+
+### Requirement: Files are written atomically
+Each generated file SHALL be written through a temporary file in its
+directory and a rename, so a reader never sees a partly written file.
+
+#### Scenario: Write fails midway
+- **WHEN** writing a generated file fails before the rename
+- **THEN** the previous file is unchanged and no partial file remains under the final name
+
+### Requirement: Symbolic links
+A directory given on the command line as a symbolic link SHALL be followed.
+Symbolic links met inside a walk SHALL NOT be followed.
+
+#### Scenario: Linked argument
+- **WHEN** `templstack generate ./site` runs and `site` is a symbolic link to a directory with templates
+- **THEN** that directory is generated
+
+#### Scenario: Link inside the walk
+- **WHEN** a directory inside the walk is a symbolic link to another directory with templates
+- **THEN** the linked directory is not walked
+
+### Requirement: Names are constants
+The attribute name given to `Attr` or `Attrs` and the event name given to
+`on.Event` SHALL be constants of type `string`; anything else SHALL be an
+error at the name.
+
+#### Scenario: Attribute name from a variable
+- **WHEN** a template writes `Attr(name, v.Get())` with `name` a variable
+- **THEN** generation fails at the name, saying it has to be a constant of type string
+
+#### Scenario: Event name from a variable
+- **WHEN** a template writes `on.Event(evt, func() {})` with `evt` a variable
+- **THEN** generation fails at the name
+
+### Requirement: Stale generated files
+A generated file whose template is gone SHALL be removed. A file whose name
+ends in `_templ.go` without the generator's header SHALL be kept.
+
+#### Scenario: Template deleted
+- **WHEN** `extra.templ` is deleted and the command runs
+- **THEN** `extra_templ.go` is removed and a hand-written `keep_templ.go` stays
+
+### Requirement: Exit codes of generate
+`templstack generate` SHALL exit 2 for wrong usage, 1 for a missing directory or
+any error, and 0 on success, also when it printed warnings.
+
+#### Scenario: Usage
+- **WHEN** `templstack generate -unknown` runs
+- **THEN** the exit status is 2
+
+#### Scenario: Missing directory
+- **WHEN** `templstack generate testdata/none` runs
+- **THEN** the exit status is 1
+
+#### Scenario: Warnings only
+- **WHEN** generation prints a warning and finds no error
+- **THEN** the exit status is 0
+
+### Requirement: Route files of each tree
+`templstack generate` SHALL also write the route file of each route tree it
+generates.
+
+#### Scenario: Tree with app.templ
+- **WHEN** the command runs on a directory holding `app.templ` and pages below it
+- **THEN** `routes_templstack.go` is written beside `app.templ`
+
+### Requirement: Template file names the Go tool ignores
+A template whose file name starts with `.` or `_` SHALL be an error at
+generation, since the Go tool ignores its generated file.
+
+#### Scenario: Underscore template
+- **WHEN** a directory holds `_page.templ`
+- **THEN** generation fails at the file, saying the Go tool ignores generated files whose names start with `_` or `.`
+
+### Requirement: The script element carries templ's nonce
+When the render has a nonce (templ's), the framework's script element SHALL
+carry it.
+
+#### Scenario: Page rendered with a nonce
+- **WHEN** a page is rendered with a templ nonce in its context
+- **THEN** the script element has the same `nonce` attribute
+
+### Requirement: The browser accepts canonical forms only
+The browser SHALL accept from the server only canonical forms: integer and
+float texts as the server writes them, struct field names by Go's identifier
+rule, signal identities and shard instances in the server's forms, and page
+patterns without `.` or `..` segments.
+
+#### Scenario: Non-canonical integer
+- **WHEN** the server's payload holds the integer text `+5` or `05`
+- **THEN** the browser refuses the entry
+
+#### Scenario: Dot segment in a pattern
+- **WHEN** the page list holds `/a/../b`
+- **THEN** the browser refuses the list
+
+### Requirement: Protocol names pinned for both sides
+The header and attribute names of the protocol SHALL be pinned for both sides
+in one shared table, read by the tests of the browser and the server.
+
+#### Scenario: Shared table
+- **WHEN** a header name differs between browser and server
+- **THEN** the shared-table tests of one side fail
+
+### Requirement: Window and document handlers
+`on.Window(h)` and `on.Document(h)` SHALL bind the handler `h`, a call of a
+handler function of package `on` written inside the wrapper, to the window or
+the document of the page, when the wrapper is spread directly on an element.
+`on.Window(on.Event(name, fn))` and `on.Document(on.Event(name, fn))` SHALL
+bind a custom event by its name. A wrapper whose argument is not such a call
+SHALL be an error that shows the form to write.
+
+#### Scenario: Key on the window
+- **WHEN** a template writes `<div { on.Window(on.KeyDown(func(e Event) { last.Set(e.Key()) }))... }></div>` and the visitor presses `Escape` with the focus anywhere on the page
+- **THEN** `last` holds `Escape`
+
+#### Scenario: Document event
+- **WHEN** a template writes `<p { on.Document(on.VisibilityChange(func() { hidden.Set(hidden.Get() + 1) }))... }></p>` and the page is hidden
+- **THEN** the handler runs once
+
+#### Scenario: Custom event on the window
+- **WHEN** a template writes `{ on.Window(on.Event("app:refresh", func() { ... }))... }` and a script dispatches `app:refresh` on the window
+- **THEN** the handler runs
+
+#### Scenario: Wrapper around a variable
+- **WHEN** a template writes `{ on.Window(h)... }` where `h` holds a handler
+- **THEN** generation fails at the argument, showing `on.Window(on.KeyDown(func(e Event) { ... }))`
+
+### Requirement: Window and document events stay at their target
+A function of a window or document event SHALL be an error outside a wrapper,
+with a message that shows the wrapper to write, and inside the wrapper of the
+other target, naming the right one.
+
+#### Scenario: Window event on an element
+- **WHEN** a template writes `<p { on.PopState(func() { ... })... }></p>`
+- **THEN** generation fails, showing `{ on.Window(on.PopState(func() { ... }))... }`
+
+#### Scenario: Document event on the window
+- **WHEN** a template writes `{ on.Window(on.VisibilityChange(func() { ... }))... }`
+- **THEN** generation fails, naming `on.Document`
+
+### Requirement: Element events inside a wrapper
+An element event SHALL be allowed inside both wrappers unless it is known
+not to reach the wrapper's target: `resize`, `blur`, `focus`, `load` and
+`error` reach the window only, `selectionchange` the document only, and the
+media events, `invalid`, `toggle`, `beforetoggle`, `cancel`, `close` and
+`cuechange` neither.
+
+#### Scenario: Resize on the document
+- **WHEN** a template writes `{ on.Document(on.Resize(func() { ... }))... }`
+- **THEN** generation fails, naming `on.Window`
+
+#### Scenario: Element event that never reaches the window
+- **WHEN** a template writes `{ on.Window(on.Play(func() { ... }))... }`
+- **THEN** generation fails, saying `play` fires only on elements
+
+#### Scenario: Bubbling element event
+- **WHEN** a template writes `{ on.Document(on.Click(func() { ... }))... }`
+- **THEN** generation succeeds and the handler runs for a click anywhere in the document
+
+### Requirement: Events without a handler form
+`beforeunload`, `DOMContentLoaded` and `readystatechange` SHALL have no
+function in package `on` and SHALL be refused through `on.Event`, inside or
+outside a wrapper, with a message that says why: a `beforeunload` handler
+must act synchronously on the event object, and the other two fire while the
+document loads, before handlers are bound, and never after navigation in
+place.
+
+#### Scenario: beforeunload
+- **WHEN** a template writes `{ on.Window(on.Event("beforeunload", func() { ... }))... }`
+- **THEN** generation fails, saying a `beforeunload` handler must act synchronously on the event
+
+#### Scenario: DOMContentLoaded
+- **WHEN** a template writes `{ on.Document(on.Event("DOMContentLoaded", func() { ... }))... }`
+- **THEN** generation fails, saying the event fires before handlers are bound
+
+### Requirement: Handler options
+A handler function of package `on` SHALL take options after its function:
+`on.Prevent`, `on.Stop`, `on.Once`, `on.Self`, `on.Capture`, `on.Passive`,
+`on.Outside`, `on.Debounce(d)`, `on.Throttle(d)` and `on.Keys(keys...)`, of
+type `on.Option`, each written in the call with constant arguments; anything
+else SHALL be an error at generation. A handler without options SHALL
+generate the same code as before.
+
+#### Scenario: Shortcut
+- **WHEN** a template writes `<input { on.KeyDown(func() { save.Call(text.Get()) }, on.Keys("ctrl", "s"), on.Prevent)... }/>`
+- **THEN** generation succeeds and the marker's event field is `keydown/prevent,keys:ctrl+s`
+
+#### Scenario: Option held in a variable
+- **WHEN** a template writes `{{ o := on.Prevent }}` and `{ on.Click(func() { ... }, o)... }`
+- **THEN** generation fails at `o`, saying an option is written in the handler's call as a constant option of package `on`
+
+#### Scenario: Duration that is not a constant
+- **WHEN** a template writes `on.Debounce(wait)` with `wait` a variable
+- **THEN** generation fails, saying the duration has to be a constant
+
+### Requirement: Handler option values are checked
+The generator SHALL refuse a duration that is not a whole number of
+milliseconds from 1 ms to one hour, a key outside the key table, a key
+combination without exactly one key that is not a modifier or with a name
+twice, and an option given twice.
+
+#### Scenario: Unknown key
+- **WHEN** a template writes `on.Keys("return")`
+- **THEN** generation fails, listing the key names
+
+#### Scenario: Fraction of a millisecond
+- **WHEN** a template writes `on.Throttle(1500 * time.Microsecond)`
+- **THEN** generation fails, saying a duration is a whole number of milliseconds
+
+### Requirement: Handler option combinations
+The generator SHALL refuse `on.Passive` with `on.Prevent`, `on.Debounce` with
+`on.Throttle`, `on.Outside` with `on.Prevent`, `on.Stop`, `on.Self` or
+`on.Capture`, `on.Self` and `on.Outside` inside `on.Window` or
+`on.Document`, `on.Keys` on an event other than `keydown`, `keyup` and
+`keypress`, each with a message that says why. With `on.Capture` or
+`on.Outside` the wrappers SHALL accept element events that do not bubble,
+which reach the window and the document in the capture phase.
+
+#### Scenario: Outside on the window
+- **WHEN** a template writes `{ on.Window(on.Click(func() { ... }, on.Outside))... }`
+- **THEN** generation fails, saying a window handler has no element to be outside of
+
+#### Scenario: Passive and prevent
+- **WHEN** a template writes `on.Wheel(func() { ... }, on.Passive, on.Prevent)`
+- **THEN** generation fails, saying a passive listener cannot prevent the default action
+
+#### Scenario: Focus of descendants on the document
+- **WHEN** a template writes `{ on.Document(on.Focus(func() { ... }, on.Capture))... }`
+- **THEN** generation succeeds; without `on.Capture` it fails, naming `on.Window`
+
+#### Scenario: Keys on a click
+- **WHEN** a template writes `on.Click(func() { ... }, on.Keys("enter"))`
+- **THEN** generation fails, saying keys filter keyboard events
+
+### Requirement: Binding options
+`Bind` SHALL take the options `Lazy` and `Debounce(d)` of type `BindOption`
+of package `rx`, at most one of them. On a `<select>` the generator SHALL
+refuse them. `ref.BindRef` SHALL take the same options and fail the render
+for an invalid duration or two options.
+
+#### Scenario: Debounced search field
+- **WHEN** a template writes `<input type="search" { Bind(q, Debounce(300*time.Millisecond))... }/>`
+- **THEN** generation succeeds and the marker reads `[SIGNAL] debounce:300`
+
+#### Scenario: Options on a select
+- **WHEN** a template writes `<select { Bind(size, Lazy)... }>`
+- **THEN** generation fails, saying a select writes its signal on each choice
+
+### Requirement: Triggers
+Package `on` SHALL have seven triggers spread like handlers:
+`on.Visible(func(), options...)`, `on.SizeChange(func(w, h int), options...)`,
+`on.Interval(d, func())`, `on.Leave(func(), options...)`,
+`on.Mount(func(), options...)`,
+`on.Flash(func(on.FlashMessage), options...)` and
+`on.Failure(func(on.RequestFailure), options...)`. A trigger SHALL
+be spread directly on an element and SHALL be refused inside `on.Window` and
+`on.Document`.
+
+#### Scenario: Visible
+- **WHEN** a template writes `<div { on.Visible(func() { more.Call() }, on.Once)... }></div>`
+- **THEN** generation succeeds and the marker reads `t visible/once`
+
+#### Scenario: Leave
+- **WHEN** a template writes `<form { on.Leave(func() { save.Call(draft.Get()) })... }>`
+- **THEN** generation succeeds and the marker reads `t leave`
+
+#### Scenario: Mount
+- **WHEN** a template writes `<h2 { heading.Attr()... } { on.Mount(func() { heading.Focus() })... }>`
+- **THEN** generation succeeds and the marker reads `t mount`
+
+#### Scenario: Flash and failure
+- **WHEN** a template writes `<ol { on.Flash(func(f on.FlashMessage) { last.Set(f.Text) })... } { on.Failure(func(f on.RequestFailure) { code.Set(f.Status) })... }>`
+- **THEN** generation succeeds and the markers read `t flash` and `t failure`
+
+#### Scenario: Trigger inside a wrapper
+- **WHEN** a template writes `{ on.Window(on.Visible(func() { ... }))... }` or `{ on.Document(on.Mount(func() { ... }))... }`
+- **THEN** generation fails, saying a trigger is spread on its element
+
+#### Scenario: Flash inside the document wrapper
+- **WHEN** a template writes `{ on.Document(on.Flash(func(f on.FlashMessage) { ... }))... }`
+- **THEN** generation fails, saying `on.Flash` needs no wrapper and showing `{ on.Flash(...)... }` on the element
+
+### Requirement: Trigger options and intervals are checked
+The generator SHALL accept `on.Once` on `on.Visible`, `on.Debounce` and
+`on.Throttle` on `on.SizeChange`, and no option on `on.Interval`,
+`on.Leave`, `on.Mount`, `on.Flash` and `on.Failure`. The interval SHALL be a
+constant whole number of milliseconds from 100 ms to one hour. A leave,
+mount, flash or failure handler takes no event, so a function with an
+`rx.Event` parameter, and with it `e.PreventDefault()`, SHALL fail the type
+check.
+
+#### Scenario: Interval too short
+- **WHEN** a template writes `on.Interval(10*time.Millisecond, func() { ... })`
+- **THEN** generation fails, giving the minimum of 100ms
+
+#### Scenario: Option a trigger does not take
+- **WHEN** a template writes `on.Visible(func() { ... }, on.Prevent)`
+- **THEN** generation fails, naming the options `on.Visible` takes
+
+#### Scenario: Option on a leave handler
+- **WHEN** a template writes `on.Leave(func() { ... }, on.Debounce(time.Second))`
+- **THEN** generation fails at the option, saying `on.Leave` takes no options
+
+#### Scenario: Option on a mount handler
+- **WHEN** a template writes `on.Mount(func() { ... }, on.Once)`
+- **THEN** generation fails at the option, saying `on.Mount` takes no options and runs once when its element is first bound
+
+#### Scenario: Event parameter on a leave handler
+- **WHEN** a template writes `on.Leave(func(e rx.Event) { e.PreventDefault() })`
+- **THEN** generation fails with the type error of the argument
+
+#### Scenario: Event parameter on a mount handler
+- **WHEN** a template writes `on.Mount(func(e rx.Event) { e.PreventDefault() })`
+- **THEN** generation fails with the type error of the argument
+
+#### Scenario: Option on a flash handler
+- **WHEN** a template writes `on.Flash(func(f on.FlashMessage) { ... }, on.Once)`
+- **THEN** generation fails at the option, saying `on.Flash` takes no options
+
+#### Scenario: Event parameter on a failure handler
+- **WHEN** a template writes `on.Failure(func(e rx.Event) { ... })`
+- **THEN** generation fails with the type error of the argument
+
+### Requirement: Ref checks at generation
+The generator SHALL refuse two `Attr()` spreads of one ref in a template
+(also in the two branches of an `if`), an `Attr()` of a ref that is not
+spread directly on an element, and an `Attr()` inside a loop that does not
+declare the ref.
+
+#### Scenario: Two elements
+- **WHEN** a template writes `<input { r.Attr()... }/>` and `<p { r.Attr()... }></p>` with one ref `r`
+- **THEN** generation fails at the second, saying a ref names one element
+
+#### Scenario: Ref declared outside a loop
+- **WHEN** a template writes `{{ row := Ref(ctx) }}` and spreads `row.Attr()` inside `for _, it := range items`
+- **THEN** generation fails at the spread, saying to declare the ref inside the loop
+
+#### Scenario: Ref declared inside a loop
+- **WHEN** the ref is declared inside the loop and the page is rendered with two items
+- **THEN** each item's element has a ref of its own
+
+### Requirement: Debug list component
+`@debug.Signals()` of package `github.com/yspoof/templstack/rx/debug` SHALL
+render `<pre class="templstack-debug" data-ts-debug="TOKEN signals"></pre>` when the
+application runs in development mode (`TEMPLSTACK_DEV=1`) and SHALL render
+nothing otherwise.
+
+#### Scenario: Production
+- **WHEN** a page with `@debug.Signals()` is rendered without `TEMPLSTACK_DEV=1`
+- **THEN** its HTML holds no trace of the component
+
+### Requirement: Leave guard attribute
+`{ ConfirmLeave(condition, message)... }` spread directly on an element SHALL
+render a binding marker that guards the page while the element's part of the
+page is live and the condition, a `bool` that may read state, is true.
+`message`, a `string` that reads no state, SHALL be rendered once with the
+marker. The marker SHALL carry the render's token and the kind `g`, pinned
+with the other kinds in the shared table; a marker without the token SHALL
+guard nothing.
+
+#### Scenario: Guarded form
+- **WHEN** a template renders `<form { ConfirmLeave(dirty.Get(), "Discard?")... }>` with `dirty` false
+- **THEN** the form carries a marker of kind `g` with the token and the message, and the page is not guarded until `dirty` becomes true
+
+#### Scenario: Forged marker
+- **WHEN** content placed as data carries a `g` marker without the page's token
+- **THEN** the page is not guarded by it
+
+### Requirement: Leave guard checked by the generator
+The generator SHALL refuse `ConfirmLeave` anywhere but as a direct spread on
+an element, a condition that is not a `bool`, and a message that reads state,
+each with a message that names the rule.
+
+#### Scenario: Message that reads state
+- **WHEN** a template writes `{ ConfirmLeave(dirty.Get(), name.Get())... }` with `name` a signal
+- **THEN** generation fails with `the message of ConfirmLeave is rendered once on the server; it cannot read state`
+
+#### Scenario: Held in a variable
+- **WHEN** a template assigns `ConfirmLeave(...)` to a variable and spreads it
+- **THEN** generation fails with `ConfirmLeave can only be spread directly into an element, as <form { ConfirmLeave(...)... }>`
+
+### Requirement: Handlers that prevent conditionally
+A handler that calls `PreventDefault` on its `Event` SHALL be generated as
+`ActiveHandlerRef`, whose marker adds the option `active` to the handler's
+options; a handler that does not SHALL be generated as before. The
+generator SHALL refuse `on.Prevent`, `on.Passive`, `on.Outside`,
+`on.Debounce` and `on.Throttle` beside the call, each with a message that
+says why; the server and the runtime SHALL refuse `active` with the same
+options in a marker.
+
+#### Scenario: Marker of a picker
+- **WHEN** a template writes `<input { on.KeyDown(func(e Event) { if open.Get() { e.PreventDefault() } })... }/>`
+- **THEN** the input's handler marker has the field `keydown/active`
+
+#### Scenario: Prevent beside the call
+- **WHEN** a template writes `on.KeyDown(func(e Event) { e.PreventDefault() }, on.Prevent)`
+- **THEN** generation fails, saying `on.Prevent` prevents every event already
+
+#### Scenario: Debounce beside the call
+- **WHEN** a template writes `on.Input(func(e Event) { e.PreventDefault() }, on.Debounce(time.Second))`
+- **THEN** generation fails, saying the delayed handler would run after the event was handled
+
+### Requirement: Shared handler functions
+A template component SHALL accept a shared function: a local variable set
+to a function literal, as `{{ f := func() { ... } }}` or
+`{{ var f = func() { ... } }}`, one name and one literal. Each handler of the
+same component, also in a children block, MAY give it as its function or
+call it in its body. The function SHALL run in the browser with the effects
+its body has in Go, at each use.
+
+#### Scenario: A button and Enter in a field
+- **WHEN** a template declares `{{ choose := func() { chosen.Set(typed.Get()); typed.Set("") } }}`, writes `<input { Bind(typed)... } { on.KeyDown(choose, on.Keys("enter"), on.Prevent)... }/>` and `<button { on.Click(choose)... }>`, and the visitor types `a` and presses Enter, then types `b` and clicks the button
+- **THEN** `chosen` holds `a` after Enter and `b` after the click, the field is empty after each, and the form around the field does not submit
+
+#### Scenario: Called from a handler with its own logic
+- **WHEN** a handler writes `func(e Event) { if e.Key() == "Enter" { e.PreventDefault(); choose() } }`
+- **THEN** Enter runs `choose` and prevents the default action, and any other key does neither
+
+#### Scenario: Parameters and a result
+- **WHEN** a template declares `{{ add := func(n int) int { total.Set(total.Get() + n); return total.Get() } }}` and a handler runs `last.Set(add(5))` with `total` holding `1`
+- **THEN** `total` and `last` hold `6`
+
+#### Scenario: One shared function calling another
+- **WHEN** `choose` calls `clear`, a shared function declared before it, and a button runs `choose`
+- **THEN** the click has the effects of both, in Go's order
+
+#### Scenario: Handler in a children block
+- **WHEN** a template declares `{{ choose := func() { ... } }}` and writes `@Card() { <button { on.Click(choose)... }>ok</button> }`
+- **THEN** generation succeeds and the button's generated entry defines `choose` and calls it
+
+#### Scenario: Triggers and leave handlers
+- **WHEN** a template writes `{ on.Visible(markSeen)... }` and `{ on.Leave(func() { markSeen() })... }` with `markSeen` a shared function
+- **THEN** generation succeeds, the trigger's generated entry equals the entry of the literal of `markSeen` written in place, and the leave handler's entry defines `markSeen` and calls it
+
+### Requirement: Shared functions in loops
+A shared function declared inside a loop of a template SHALL be one
+function per pass, holding the values of that pass. A handler in the same
+pass SHALL run that pass's function.
+
+#### Scenario: One function per row
+- **WHEN** a template writes `for _, row := range rows { {{ pick := func() { chosen.Set(row.ID) } }} <button { on.Click(pick)... }>pick</button> }` with rows of IDs `1` and `2`
+- **THEN** a click on the second button sets `chosen` to `2`
+
+### Requirement: A shared function gets its value once
+A handler SHALL refuse a function variable that is not set once to a
+function literal of its component: a parameter, a call result, a package
+variable, two names in one declaration, or a variable that is assigned
+again, redeclared, assigned by a `range` or whose address is taken anywhere
+in the component. The error SHALL stand at the handler's use and name the
+variable; for an assignment it SHALL also give its position.
+
+#### Scenario: Function passed to a component
+- **WHEN** a component takes `fn func()` and writes `{ on.Click(fn)... }`
+- **THEN** generation fails at `fn`, naming it and saying a handler shares only a function variable set once to a function literal of its component
+
+#### Scenario: Assigned again
+- **WHEN** a template declares `{{ choose := func() { ... } }}`, later writes `{{ choose = func() { ... } }}`, and a handler uses `choose`
+- **THEN** generation fails at the handler's use of `choose`, naming the position of the assignment
+
+#### Scenario: Redeclared
+- **WHEN** a template declares `choose` and later writes `{{ choose, n := func() {}, 1 }}` in the same block
+- **THEN** generation fails at the handler's use of `choose`, naming the position of the redeclaration
+
+#### Scenario: Assigned by range
+- **WHEN** a template writes `for _, choose = range fns { ... }` after declaring `choose`
+- **THEN** generation fails at the handler's use of `choose`
+
+#### Scenario: Assigned inside a closure
+- **WHEN** a template writes `{{ swap := func() { choose = other } }}` after declaring `choose`
+- **THEN** generation fails at the handler's use of `choose`
+
+#### Scenario: Value from a call
+- **WHEN** a template writes `{{ choose := makeChooser(chosen) }}` and `{ on.Click(choose)... }`
+- **THEN** generation fails at `choose`, naming it
+
+### Requirement: Shared functions only in handlers
+A shared function SHALL be used only by a handler of package `on`, a trigger,
+a leave handler or an `Effect` function. `Text`, `Attr`, `Derived`, `Class`,
+`Style` or an `Effect`'s watched value that uses one SHALL fail generation,
+saying only handlers may use it and pointing to package functions. Text
+`{ f() }` that calls one whose body reads state SHALL be rendered once,
+with a warning that says so.
+
+#### Scenario: Shared function in reactive text
+- **WHEN** a template declares `{{ label := func() string { return name.Get() } }}` and writes `<p>{ Text(label()) }</p>`
+- **THEN** generation fails at `label`, saying only handlers may use it and pointing to package functions
+
+#### Scenario: Shared function as a derived value
+- **WHEN** a template writes `{{ d := Derived(ctx, label) }}` with `label` a shared function
+- **THEN** generation fails at `label`, saying only handlers may use it
+
+#### Scenario: Plain text calling a shared function
+- **WHEN** a template writes `<p>{ label() }</p>` with `label` reading `name.Get()`
+- **THEN** generation warns at the text that it reads state but is rendered once, naming `label`, and the server renders it once
+
+#### Scenario: Plain text reading state itself
+- **WHEN** a template writes `<p>{ name.Get() + label() }</p>`
+- **THEN** generation fails at the text, as for any reactive text that cannot be translated
+
+#### Scenario: Shared function in an effect function
+- **WHEN** a template writes `Effect(count.Get(), func(n int) { report() })` with `report` a shared function that sets a signal
+- **THEN** generation succeeds and the effect function's generated entry defines `report` and calls it
+
+### Requirement: Captures of a shared function at the handler
+The values a shared function captures SHALL be read where the handler is
+written, as for a literal written in place. Generation SHALL fail when one
+of the names the function reads names another variable there, with a
+message naming the function and the variable. A local of the handler with
+the same name SHALL NOT count.
+
+#### Scenario: Name declared again before the handler
+- **WHEN** `choose` reads the signal `chosen`, and an `if` block between the declaration of `choose` and a handler declares its own `chosen` before the handler uses `choose`
+- **THEN** generation fails at the handler's use, naming `choose` and `chosen`
+
+#### Scenario: Local of the handler with the same name
+- **WHEN** a template writes `on.Click(func() { chosen := 1; _ = chosen; choose() })` with `choose` reading the signal `chosen`
+- **THEN** generation succeeds and the handler's generated form passes the signal `chosen` as a capture
+
+#### Scenario: Variable assigned in a loop
+- **WHEN** a template declares `{{ n := 0 }}` and `{{ show := func() { last.Set(n) } }}`, then in `for i := range 3` writes `{{ n = i }}` and `<button { on.Click(show)... }>`
+- **THEN** the generated form of each button passes the value `n` has at that button, `0`, `1` and `2`, as `on.Click(func() { last.Set(n) })` would
+
+### Requirement: Shared functions keep generated output unchanged
+Generation of a template whose handlers use no shared function SHALL
+produce output byte-identical to the output before shared functions were
+supported.
+
+#### Scenario: Existing templates
+- **WHEN** every example and every generator golden is generated again
+- **THEN** each generated file is byte-identical to the one committed before
+
+### Requirement: Framework event names through on.Event
+`on.Event` with a name starting with `templstack:` in any case SHALL bind it
+as before, with a warning: outside `on.Document`, that the runtime's events
+fire on the document only and never reach it; for `templstack:flash` and
+`templstack:error`, that the detail does not reach the handler, naming
+`on.Flash` or `on.Failure`; for a name the runtime never dispatches, listing
+its events. The output SHALL be the same as without the warning.
+
+#### Scenario: Flash through on.Event
+- **WHEN** a template writes `{ on.Document(on.Event("templstack:flash", func(e Event) { ... }))... }`
+- **THEN** generation succeeds with a warning naming `on.Flash`, and the output equals that of the same template generated before this change
+
+#### Scenario: Misspelled framework event
+- **WHEN** a template writes `{ on.Document(on.Event("templstack:flsh", func() { ... }))... }`
+- **THEN** generation succeeds with a warning that the runtime dispatches no `templstack:flsh`, listing `templstack:navigate`, `templstack:leave`, `templstack:shard`, `templstack:error` and `templstack:flash`
+
+#### Scenario: Navigate through on.Event
+- **WHEN** a template writes `{ on.Document(on.Event("templstack:navigate", func() { ... }))... }`
+- **THEN** generation succeeds without a warning
+
+#### Scenario: Framework event on an element
+- **WHEN** a template writes `<div { on.Event("templstack:navigate", func() { ... })... }>` or the same inside `on.Window`
+- **THEN** generation succeeds with a warning that the event fires on the document only, showing `on.Document(on.Event(...))`

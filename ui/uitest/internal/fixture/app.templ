@@ -1,0 +1,83 @@
+package fixture
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Home is the page for /: a text signal, visitor data that holds a forged
+// marker attribute, a link with a framework attribute an author writes, and
+// the shards: results twice, outer with inner, card and list.
+//
+//templstack:page
+templ Home() {
+	{{ name := State(ctx, "Ada") }}
+	{{ query := State(ctx, "go") }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Fixture</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			<p class="name">{ name.Get() }</p>
+			<i class="visitor" { visitorData()... }></i>
+			<a href="/theme" data-templstack-reload>Theme</a>
+			@Results.Component(query, 10)
+			@Results.Component(query, 2)
+			@Outer.Component()
+			@Card.Component()
+			@List.Component()
+		</body>
+	</html>
+}
+
+// visitorData stands for attributes a visitor wrote, which may hold any
+// marker attribute but not the render's token.
+func visitorData() templ.Attributes {
+	return templ.Attributes{"data-ts-x": "b a 1 []"}
+}
+
+// results lists the first limit words that contain query.
+templ results(query Signal[string], limit int) {
+	<ul class="results">
+		for _, word := range matches(query.Get(), limit) {
+			<li>{ word }</li>
+		}
+	</ul>
+}
+
+// outer places the shard inner in its content.
+templ outer() {
+	<section class="outer">
+		@Inner.Component()
+	</section>
+}
+
+templ inner() {
+	<p class="inner">inner</p>
+}
+
+// card keeps a counter in a signal of its own scope.
+templ card() {
+	{{ clicks := State(ctx, 0) }}
+	<p class="card">{ clicks.Get() }</p>
+}
+
+// list shows the items Add added.
+templ list() {
+	<ul class="list">
+		for _, item := range items() {
+			<li>{ item }</li>
+		}
+	</ul>
+}
+
+// Missing is the error page, for a path that names no page.
+//
+//templstack:error
+templ Missing(status int) {
+	<h1 class="missing">Not found: { ui.Request(ctx).URL.Path }</h1>
+}

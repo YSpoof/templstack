@@ -1,0 +1,98 @@
+package rx_test
+
+import (
+	"context"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	irender "github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/rx/ref"
+	"github.com/yspoof/templstack/ui"
+)
+
+// pageAt returns the context of a page render for the request target.
+func pageAt(target string) context.Context {
+	return irender.With(context.Background(), &irender.Context{Request: httptest.NewRequest("GET", target, nil)})
+}
+
+// Scenarios "Value in the URL", "Invalid value" and "Repeated key".
+func TestQueryStartsFromTheRequest(t *testing.T) {
+	ctx := pageAt("/search?q=go+lang&page=2")
+	if q, page := rx.Query(ctx, "q", ""), rx.Query(ctx, "page", 1); q.Get() != "go lang" || page.Get() != 2 {
+		t.Errorf("q %q, page %d", q.Get(), page.Get())
+	}
+	if page := rx.Query(pageAt("/search?page=02"), "page", 1); page.Get() != 1 {
+		t.Errorf("page=02: %d", page.Get())
+	}
+	if q := rx.Query(pageAt("/search?q=a&q=b"), "q", "x"); q.Get() != "x" {
+		t.Errorf("a repeated key: %q", q.Get())
+	}
+	if on := rx.Query(pageAt("/?on=true&x=1.5"), "on", false); !on.Get() {
+		t.Error("bool")
+	}
+	if x := rx.Query(pageAt("/?x=1.5"), "x", 0.0); x.Get() != 1.5 {
+		t.Errorf("float: %v", x.Get())
+	}
+	// Without a request: the initial value.
+	if q := rx.Query(ui.NewContext(context.Background()), "q", "start"); q.Get() != "start" {
+		t.Errorf("without a request: %q", q.Get())
+	}
+}
+
+// Every entry of the signal carries the binding: the key and the initial
+// value, encoded as the value is.
+func TestQueryEntriesCarryTheBinding(t *testing.T) {
+	ctx := pageAt("/?page=3")
+	page := rx.Query(ctx, "page", 1)
+	items := ref.AttrRef(ctx, "title", "00000a5e.0", "x", page).Items()
+	want := irender.Marker(ctx, `b title [[0,"i","3",["q","page","1"]]]`)
+	if len(items) != 2 || items[1].Value != want {
+		t.Errorf("got %v, want %q", items, want)
+	}
+	plain := rx.State(ctx, 1)
+	if items := ref.AttrRef(ctx, "title", "00000a5e.0", "x", plain).Items(); strings.Contains(items[1].Value.(string), `"q"`) {
+		t.Errorf("a plain signal carries a binding: %v", items)
+	}
+}
+
+// Scenarios "Key declared twice" and "Declared in a shard", and the key
+// rule.
+func TestQueryPanics(t *testing.T) {
+	inShard := func() {
+		ctx, _, err := irender.EnterShard(pageAt("/"), "x.s")
+		if err != nil {
+			t.Fatal(err)
+		}
+		rx.Query(ctx, "q", "")
+	}
+	twice := func() {
+		ctx := pageAt("/")
+		rx.Query(ctx, "q", "")
+		rx.Query(ctx, "q", "")
+	}
+	for _, c := range []struct {
+		name string
+		f    func()
+		want string
+	}{
+		{"twice", twice, `key "q" declared twice in this page`},
+		{"in a shard", inShard, "declare it in the page and pass the signal as an argument"},
+		// A shard rendered again on its own: the render of the shard endpoint.
+		{"in a shard render", func() {
+			rx.Query(irender.With(context.Background(), &irender.Context{Request: httptest.NewRequest("POST", "/_templstack/shard/x", nil), ShardRender: true}), "q", "")
+		}, "declare it in the page and pass the signal as an argument"},
+		{"reserved", func() { rx.Query(pageAt("/"), "_form", "") }, `key "_form" is not an ASCII letter`},
+		{"long", func() { rx.Query(pageAt("/"), strings.Repeat("a", 33), "") }, "at most 32 bytes"},
+	} {
+		func() {
+			defer func() {
+				if got, _ := recover().(string); !strings.Contains(got, c.want) {
+					t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
+				}
+			}()
+			c.f()
+		}()
+	}
+}

@@ -1,0 +1,53 @@
+package main
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Home is the page for /: the job's card, a live shard, and the buttons.
+// Open it in two windows: both show the progress.
+//
+//templstack:page
+templ Home() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Live</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Jobs</h1>
+			<button class="start" { on.Click(func() { start.Call() })... }>Start a job</button>
+			<button class="stop" { on.Click(func() { stop.Call() })... }>Stop the tool</button>
+			<div class="cards">
+				@cards.Component()
+			</div>
+		</body>
+	</html>
+}
+
+// Cards is the live shard's content: the job's progress, or, once the tool
+// is stopping, a redirect that every page showing it follows.
+templ Cards() {
+	if stopping.Load() {
+		@ui.Redirect("/stopped")
+	} else {
+		{{ running, progress := snapshot() }}
+		<p class="state">
+			switch {
+				case running:
+					Running: { strconv.Itoa(progress) }%
+				case progress >= 100:
+					Done.
+				default:
+					No job yet.
+			}
+		</p>
+		<progress max="100" value={ strconv.Itoa(progress) }></progress>
+	}
+}

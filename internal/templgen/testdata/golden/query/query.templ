@@ -1,0 +1,25 @@
+package query
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+var results = ui.NewShard2("templgenTest.queryResults", Results)
+
+// Search declares URL state in the page and passes it to a shard.
+templ Search() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ page := Query(ctx, "page", 1) }}
+	<input type="search" { Bind(q)... }/>
+	@results.Component(q, page)
+	<p>@Text(page.Get())</p>
+}
+
+// Results renders again when q or page changes.
+templ Results(q Signal[string], page Signal[int]) {
+	if q.Get() != "" {
+		<p>page @Text(page.Get())</p>
+	}
+}

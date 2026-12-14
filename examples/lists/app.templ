@@ -1,0 +1,58 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Lists is the page for /: a slice of structs in a signal. A value in state
+// is never changed in place: Append, With and Without return a new slice,
+// and Set stores it. A field of a struct is changed in a copy.
+//
+// A for loop of a template runs once, on the server, so the browser shows
+// the list as one text that a function literal builds from the slice.
+//
+//templstack:page
+templ Lists() {
+	{{ todos := State(ctx, []todo{{Title: "write", Done: true}, {Title: "test", Done: false}}) }}
+	{{ count := Derived(ctx, len(todos.Get())) }}
+	{{ summary := Derived(ctx, func() string {
+		text := ""
+		for i, t := range todos.Get() {
+			if i > 0 {
+				text += ", "
+			}
+			text += t.Title
+			if t.Done {
+				text += " (done)"
+			}
+		}
+		return text
+	}()) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Lists</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Lists</h1>
+			<p>
+				<span class="count">{ count.Get() }</span> todos
+				<button class="add" { on.Click(func() { todos.Set(Append(todos.Get(), todo{Title: "item " + Format(count.Get()+1), Done: false})) })... }>Add</button>
+				<button class="removeFirst" { on.Click(func() { todos.Set(Without(todos.Get(), 0)) })... } disabled?={ count.Get() == 0 }>Remove the first</button>
+			</p>
+			<p>
+				<button class="toggleFirst" { on.Click(func() {
+					if len(todos.Get()) > 0 {
+						first := todos.Get()[0]
+						first.Done = !first.Done
+						todos.Set(With(todos.Get(), 0, first))
+					}
+				})... } disabled?={ count.Get() == 0 }>Toggle the first</button>
+			</p>
+			<p class="summary">{ summary.Get() }</p>
+		</body>
+	</html>
+}

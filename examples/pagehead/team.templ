@@ -1,0 +1,15 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Team is the page for /team. It replaces the title only: the description
+// is the layout's, because a block replaces only the elements it holds.
+//
+//templstack:page
+templ Team() {
+	@ui.Head() {
+		<title>Team · Page head</title>
+	}
+	<h1>Team</h1>
+	<p>This page has a title of its own and the layout's description.</p>
+}

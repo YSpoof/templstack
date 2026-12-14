@@ -1,0 +1,19 @@
+package posts
+
+import (
+	"net/http"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// Post is the page for /posts/{id}. It stands beside the endpoint
+// /posts/feed, which the more specific path keeps out of this pattern.
+//
+//templstack:page
+templ Post(id int) {
+	if id >= 1 && id <= len(all) {
+		<h1 class="title">{ all[id-1].Title }</h1>
+	} else {
+		@ui.Fail(http.StatusNotFound)
+	}
+}

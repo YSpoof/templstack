@@ -1,0 +1,3 @@
+effect.templ:9:10: this effect can never run: its value reads no state
+effect.templ:10:19: the function of Effect has to be a function literal, func(v T) { ... }
+effect.templ:11:13: an effect cannot stand inside <textarea>, whose content the browser shows as text, comments included

@@ -1,0 +1,18 @@
+package rawtextplaces
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Places() {
+	{{ n := State(ctx, 1) }}
+	<xmp>@Text(n.Get())</xmp>
+	<plaintext>@Text(n.Get())</plaintext>
+	<iframe>@Text(n.Get())</iframe>
+	<noembed>@Text(n.Get())</noembed>
+	<noframes>@Text(n.Get())</noframes>
+	<noscript>@Text(n.Get())</noscript>
+	<noscript><b>@Text(n.Get())</b></noscript>
+	{{ c := Text(n.Get()) }}
+	<xmp>@c</xmp>
+	{{ e := Effect(n.Get(), func(v int) { n.Set(v) }) }}
+	<noscript>@e</noscript>
+}

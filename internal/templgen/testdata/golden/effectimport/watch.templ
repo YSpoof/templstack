@@ -1,0 +1,16 @@
+package effectimport
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/golden/effectimport/limits"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Watch uses package limits only in the values of its effects: the
+// rewritten Go has to keep the import used.
+templ Watch() {
+	{{ qty := State(ctx, 1) }}
+	{{ seen := State(ctx, 0) }}
+	@Effect(qty.Get()*limits.Step, func(q int) { seen.Set(q) })
+	@Effect(int(limits.Unit(qty.Get())), func(q int) { seen.Set(q) })
+}

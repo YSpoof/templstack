@@ -1,0 +1,13 @@
+events.templ:8:21: unknown event "clcik"; did you mean on.Click?
+events.templ:9:20: event "keyDown" is a standard event: use on.KeyDown
+events.templ:10:16: event "my event.x" is not a valid name: an event name holds visible ASCII characters only, no space and none of " ' ` < > / = &
+events.templ:11:16: event "Click" is a standard event: use on.Click
+events.templ:12:16: event "popstate" fires on the window, not on an element: write { on.Window(on.PopState(func() { ... }))... }
+events.templ:13:16: event "DOMContentLoaded" has no handler form: it fires once while the document loads, before handlers are bound, and never on a page reached by navigation in place, so a handler would not run; render the page's starting state on the server
+events.templ:14:16: event "PopState" fires on the window, not on an element: write { on.Window(on.PopState(func() { ... }))... }
+events.templ:15:16: event "encrypted" is a standard event: use on.Encrypted
+events.templ:16:16: event "a\u00a0b" is not a valid name: an event name holds visible ASCII characters only, no space and none of " ' ` < > / = &
+events.templ:17:16: event "a\u2028b" is not a valid name: an event name holds visible ASCII characters only, no space and none of " ' ` < > / = &
+events.templ:18:16: event "a\ufeffb" is not a valid name: an event name holds visible ASCII characters only, no space and none of " ' ` < > / = &
+events.templ:19:16: event "a\u3000b" is not a valid name: an event name holds visible ASCII characters only, no space and none of " ' ` < > / = &
+events.templ:20:16: event "app:<x>" is not a valid name: an event name holds visible ASCII characters only, no space and none of " ' ` < > / = &

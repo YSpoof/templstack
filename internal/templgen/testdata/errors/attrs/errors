@@ -1,0 +1,2 @@
+attrs.templ:7:7: Attrs takes pairs of a name and a value
+attrs.templ:8:22: Attrs: the value of "title" has type []int, which has no text form

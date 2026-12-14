@@ -1,0 +1,20 @@
+package statewarnings
+
+import . "github.com/yspoof/templstack/rx"
+
+// Panel reads a derived value, a procedure's state and a shard's state in
+// an if header and in attributes that do not follow state.
+templ Panel() {
+	{{ n := State(ctx, 1) }}
+	{{ total := Derived(ctx, n.Get() * 2) }}
+	if total.Get() > 3 {
+		<p>big</p>
+	}
+	if save.Pending() {
+		<p>saving</p>
+	}
+	if results.Pending() {
+		<p>searching</p>
+	}
+	<button data-big={ total.Get() > 3 } class={ If(save.Pending(), "busy", "idle") }>x</button>
+}

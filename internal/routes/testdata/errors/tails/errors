@@ -1,0 +1,9 @@
+a.go:6:13: parameter path of page A is []string, a rest parameter for the segments after the URL: only the last parameter may be one
+a.go:9:16: parameter path of page Both is []string, a rest parameter, not together with an optional parameter lang: a page or handler takes one of them, as its last parameter
+app.go:6:18: parameter lang of layout Layout is *string: a layout takes directory parameters, which are always present; write lang string
+b.go:6:13: parameter lang of page B is *string, an optional parameter: only the last parameter may be one
+c.go:6:12: parameter ids of page C has type []int; path parameters must be string, int or a named type whose pointer implements encoding.TextUnmarshaler; the last may also be []string (rest) or a pointer such as *string (optional)
+docs/index.go:6:6: URL /docs of page Index conflicts with URL /docs of page Docs at docs.go:6
+e.go:6:18: parameter lang of page Either is *string, an optional parameter, not together with a rest parameter path: a page or handler takes one of them, as its last parameter
+u/user/index.go:8:14: parameter name of page Profile is *string, but is declared at u/user/index.go:5: a directory parameter is always present; write name string
+x/y.go:9:6: URL /x/{id}/{tab} of page Y conflicts with URL /x/x/{path...} of page Many at x/x.go:6

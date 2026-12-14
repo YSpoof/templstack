@@ -1,0 +1,306 @@
+# Testing
+
+Package `github.com/yspoof/templstack/ui/uitest` tests an application through
+its `http.Handler` as the browser and the runtime use it: pages, procedures,
+streams, shards and forms, without a browser and without writing paths,
+headers, bodies or markers by hand. The snippets below are tests of
+`ui/uitest/example_test.go`, which run.
+
+## Setup
+
+```go
+func TestHome(t *testing.T) {
+	c := uitest.New(t, Handler())
+	page := c.Get("/")
+	if page.Status != http.StatusOK || !strings.Contains(page.Clean(), `<p class="name">Ada</p>`) {
+		t.Errorf("GET /: %d\n%s", page.Status, page.Clean())
+	}
+}
+```
+
+- `uitest.New(t, h)` returns a `*Client`, one visitor of one handler. Each
+  request is served in the test's process as an HTTPS request to `localhost`,
+  which development mode (`TEMPLSTACK_DEV=1`) serves too, so one test runs in
+  both modes. Redirects are not followed: a 303 is an answer.
+- Every request returns an `*Answer`: `Status`, `Header` and `Body` as the
+  handler wrote them.
+- `Get(path)` loads a page as a document; `Navigate(path)` as the runtime's
+  navigation in place, where a page that redirects answers 204 and
+  `Redirect()` reads the destination. A typed link is passed as
+  `string(link)`.
+- A helper fails the test with `t.Fatalf` on the `t` of the client, before
+  any request when the test is wrong (a shard given to `Call`, a path without
+  a leading `/`). A panic of the handler fails it with the value and the
+  stack.
+- With more than one route tree, a client of one tree's `Handler()` reaches
+  only what that handler serves; a test of two trees makes two clients.
+
+## Clean bodies
+
+`Clean()` returns the body without what the framework owns: the marker
+comments, the signal table (`<!--ts= TOKEN ...-->`, which `Body` keeps) and the
+`data-ts-` attributes that carry the render's token, every
+attribute named `data-templstack` or starting with `data-templstack-`
+(author-written ones such as `data-templstack-reload` too, and any the
+framework adds later), the runtime's script element (`ui.Scripts()`'s or one
+written by hand at `/_templstack/runtime.js`), the `modulepreload` links of
+`ui.Scripts()`, whose URLs change with every framework version, and the
+stylesheet's link element. Nothing else changes, so a test can compare exact
+markup, also after a framework upgrade. A marker without the token, such as one in visitor data, stays, as
+the browser ignores it. A test that checks a framework attribute reads `Body`.
+
+## Cookies and a second visitor
+
+```go
+func TestSignIn(t *testing.T) {
+	c := uitest.New(t, Handler())
+	if !uitest.Value[bool](c.Call(signIn, "ana", "secret")) {
+		t.Fatal("sign-in refused")
+	}
+	if page := c.Get("/members"); page.Status != http.StatusOK {
+		t.Errorf("signed in: %d", page.Status)
+	}
+	stranger := uitest.New(t, Handler())
+	if page := stranger.Get("/members"); page.Status != http.StatusSeeOther || page.Redirect() != "/signin" {
+		t.Errorf("a stranger: %d %q", page.Status, page.Redirect())
+	}
+	if answer := stranger.Navigate("/members"); answer.Status != http.StatusNoContent || answer.Redirect() != "/signin" {
+		t.Errorf("a stranger in place: %d %q", answer.Status, answer.Redirect())
+	}
+}
+```
+
+A client keeps the cookies its answers set, the session's `__Host-` cookie
+included, sends them with its later requests and drops deleted ones. Two
+clients share none. `c.Cookie(name)` reads a cookie as `ui.Cookie` does,
+`c.SetCookie(name, value)` plants one as `ui.SetCookie` writes it; the name
+has no prefix in either mode, and the session's may be read or planted.
+
+## Headers
+
+```go
+func TestTheme(t *testing.T) {
+	c := uitest.New(t, Handler())
+	c.SetCookie("theme", "dark")
+	c.Header.Set("Accept-Language", "pt-BR")
+	if page := c.Get("/theme"); !strings.Contains(page.Clean(), `<p class="theme">dark</p>`) {
+		t.Errorf("theme:\n%s", page.Clean())
+	}
+}
+```
+
+`c.Header` is sent with every request, under the helper's own headers. What
+each request carries, besides it and the cookies:
+
+| Helper | Request |
+| --- | --- |
+| `Get` | `GET`, `Sec-Fetch-Site: none` |
+| `Navigate` | `GET`, `Sec-Fetch-Site: same-origin`, `X-Templstack-Navigate: 1` |
+| `Call`, `Stream`, `Refresh` | `POST`, `Sec-Fetch-Site: same-origin`, `Origin: https://localhost`, `X-Templstack-Request: 1`, a JSON body |
+| `Submit` | `POST`, `Sec-Fetch-Site: same-origin`, `Origin: https://localhost`, the form's body |
+| `Submit` with `InPlace()` | the same and `X-Templstack-Request: 1` |
+
+A browser's runtime also sends `X-Templstack-Page`, the build of its page.
+The helpers never do: in one process the build is always the current one,
+so no request of theirs is answered 412.
+
+## Subtests
+
+```go
+func TestMembers(t *testing.T) {
+	c := uitest.New(t, Handler())
+	uitest.Value[bool](c.Call(signIn, "ana", "secret"))
+	for _, path := range []string{"/members", "/theme"} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			if page := c.With(t).Get(path); page.Status != http.StatusOK {
+				t.Errorf("%s: %d", path, page.Status)
+			}
+		})
+	}
+}
+```
+
+`c.With(t)` returns a client that reports to the subtest's `t`, shares the
+handler and the cookies of `c` and starts with a copy of its `Header`. Its
+answers report to that `t` too, so a parallel subtest never fails its parent
+from its own goroutine. The clients share one cookie jar, safe for
+concurrent use; set `c.Header` before parallel subtests start, and change
+only a subtest's own client's `Header` after.
+
+## Any other request
+
+```go
+func TestStaleBuild(t *testing.T) {
+	c := uitest.New(t, Handler())
+	r := httptest.NewRequest(http.MethodPost, "/_templstack/call/fixture.greet", strings.NewReader(`["Ada"]`))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	r.Header.Set("X-Templstack-Request", "1")
+	r.Header.Set("X-Templstack-Page", "another build")
+	if answer := c.Do(r); answer.Status != http.StatusPreconditionFailed {
+		t.Errorf("a page of another build: %d", answer.Status)
+	}
+}
+```
+
+`c.Do(r)` sends a request no helper sends, such as a refused or forged one,
+or one with `X-Templstack-Page`. It keeps `r`'s method, path, headers and
+body, makes it an HTTPS request to `localhost`, puts `c.Header` under `r`'s
+headers and adds the client's cookies unless `r` has a `Cookie` header. It
+adds no other header. `Do` and `Body` depend on the wire format.
+
+## Procedures and streams
+
+```go
+func TestGreet(t *testing.T) {
+	c := uitest.New(t, Handler())
+	if got := uitest.Value[string](c.Call(greet, "Ada")); got != "Hello, Ada, from the server." {
+		t.Errorf("greet: %q", got)
+	}
+	answer := c.Call(add, "milk")
+	if !answer.Refreshes(list) {
+		t.Error("the list is not rendered again")
+	}
+	if events := answer.Emitted(); len(events) != 1 || events[0] != (uitest.Event{Name: "app:toast", Detail: "saved: milk"}) {
+		t.Errorf("events: %v", events)
+	}
+}
+```
+
+- `c.Call(proc, args...)` calls the procedure declared as `proc`: a renamed
+  procedure is a compile error in the test.
+- `uitest.Value[R](answer)` reads the result as an `R`, and fails the test
+  for anything else, such as a 204 redirect (`answer.Redirect()`) or a 403,
+  whose message holds the start of the body, or a result of another type
+  (`ID` is not `int`). For an answer of `Do` only the wire's types are
+  checked: a named type reads as its underlying type.
+- `answer.Refreshes(shard)` tells whether the call asks the page to render a
+  shard again (`cx.Refresh`); `answer.Emitted()` returns the events of
+  `cx.Emit`, in order.
+
+The arguments are checked against the procedure's parameters before the
+request, as a call site checks them: the count must match, an argument
+assignable to its parameter's type is taken, and an `int`, `float64`,
+`string` or `bool`, the types of untyped constants, is converted to a
+parameter of that underlying type when no value is lost: `c.Call(scale, 2)`
+for a `float64`, `c.Call(toggle, 1)` for `type ID int`. An `int` beyond 2^53
+for a `float64`, a fraction for an `int`, a value of another named type, an
+`int` for a `string` or a rune fail the test, naming the argument's
+position and both types.
+
+```go
+func TestTicks(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := uitest.New(t, Handler())
+		values, failed := uitest.Frames[int](c.Stream(ticks, 3))
+		if !slices.Equal(values, []int{1, 2, 3}) || failed {
+			t.Errorf("ticks: %v, failed %v", values, failed)
+		}
+	})
+}
+```
+
+`c.Stream(stream, args...)` returns once the stream's handler returned;
+`uitest.Frames[V]` returns its values and whether it failed (`["fail"]`,
+or `["shutdown"]`, which a page reads as a failure unless the stream
+restarts), skipping the
+`["ping"]` frames a stream gets after 15 seconds without one (in a bubble
+too, so compare `Body` only for streams that are never idle that long). A
+stream that never ends blocks the test, also one that stays open
+(`ui.NoLimit`): read its first values with `c.StreamFirst(n, stream,
+args...)`, which cancels its request after the nth as a page that goes away
+does (Frames then expects no last frame), give it an end or a limit (`ui.StreamLimits`), or
+run the test in a `testing/synctest` bubble, where a stream that waits a
+second between values takes no real time. A client starts no goroutine of
+its own, so it works in a bubble.
+
+## Shards
+
+```go
+func TestResults(t *testing.T) {
+	c := uitest.New(t, Handler())
+	page := c.Get("/")
+	first := page.Shard(results, 1)
+	if answer := c.Refresh(first, "gol", 5); answer.Clean() != `<ul class="results"><li>golang</li></ul>` {
+		t.Errorf("results: %d %s", answer.Status, answer.Clean())
+	}
+}
+```
+
+`answer.Shard(shard, n)` finds the nth placement of a shard, from 1 in
+document order, nested ones included, in a page or in a shard's answer; with
+no such placement the test fails, naming the shard, `n` and the count found.
+A signal argument the page placed as `[0]` takes its type and value from the
+answer's signal table; one the table lacks fails `Refresh`, naming the shard
+and the identity. `c.Refresh(placement)` renders it again with the placed arguments, or with
+new ones, checked as `Call` checks them; a signal argument takes the value
+and keeps its identity. The signals of the shard's own scope are sent
+empty, so content that reads its own state renders from initial values,
+where a browser would send the visitor's.
+
+## Forms
+
+```go
+func TestSignUp(t *testing.T) {
+	c := uitest.New(t, Handler())
+	answer := c.Submit("/signup", signUp, url.Values{"Name": {"linus"}, "Age": {"42"}})
+	if answer.Status != http.StatusSeeOther || answer.Redirect() != "/welcome" {
+		t.Errorf("success: %d %q", answer.Status, answer.Redirect())
+	}
+	if kind, text := answer.Flash(); kind != "success" || text != "Saved" {
+		t.Errorf("flash: %q %q", kind, text)
+	}
+	if page := c.Get("/welcome"); !strings.Contains(page.Clean(), "Saved") {
+		t.Errorf("welcome:\n%s", page.Clean())
+	}
+	if page := c.Submit("/signup", signUp, url.Values{"Name": {"linus"}, "Age": {"12"}}); page.Status != http.StatusUnprocessableEntity {
+		t.Errorf("too young: %d", page.Status)
+	}
+	taken := c.Submit("/signup", signUp, url.Values{"Name": {"ada"}, "Age": {"42"}}, uitest.InPlace())
+	if errs := taken.FormErrors(); errs[""] != "This name is taken: try another." {
+		t.Errorf("name taken: %d %v", taken.Status, errs)
+	}
+	noted := c.Submit("/signup", dialog, url.Values{"Note": {"call ana"}, "Keep": {"on"}}, uitest.InPlace())
+	if stayed, keep := noted.Stayed(); !stayed || !keep {
+		t.Errorf("stay: %d %v %v", noted.Status, stayed, keep)
+	}
+}
+```
+
+- `c.Submit(page, form, values)` posts `values` where the form declared as
+  `form` posts from `page`, as a browser without JavaScript does: a success
+  is a 303, a failure the page again with 422, which `Clean()` shows.
+  `values` may hold what the input cannot, such as `"abc"` for an `int`;
+  field names are the form's, rows included (`Items.0.Description`).
+- With `uitest.InPlace()` the runtime's submission: a success is a 204
+  redirect or a stay, a failure a 422 whose `FormErrors()` maps field paths
+  to messages, `""` for the form's own error; empty when there are none, nil
+  for any other answer. `Stayed()` reports a stay (`cx.Stay`) and whether it
+  keeps the values (`cx.Stay(ui.KeepValues)`).
+- `Flash()` returns the flash an answer delivers: by the cookie of a
+  redirect, which the client keeps for the destination's render, or by the
+  header of an answer in place.
+- A form with a file field is sent as `multipart/form-data`.
+  `uitest.File("Avatar", "a.png", data)` adds a file, its content type from
+  the extension; `uitest.FileType` states it. A file field without a file
+  gets the empty part a browser sends, and arrives as `nil`.
+- Bodies are written as a browser writes them: line breaks in names and
+  values as CRLF, and in a part's name or file name a quote, CR and LF
+  percent-encoded.
+
+## Known gaps
+
+- The refusal of another host in development mode cannot be tested through
+  `Do`, which replaces the host with `localhost`.
+- The client's cookie jar checks neither the `__Host-` rules nor `SameSite`:
+  a cookie a browser would reject can pass.
+- Scoped signals of a shard are sent empty (see Shards), and no JavaScript
+  runs: what the runtime does with an answer is the browser tests' work.
+
+## What is promised
+
+The package path, its functions and types, and the behavior described here
+are a compatibility promise. The wire format is not: paths, bodies, header
+values and marker forms may change, and so may `Body` beyond what the
+application renders. `Do` and `Body` are the escape hatch, and depend on it.

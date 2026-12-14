@@ -1,0 +1,162 @@
+// Reaching the DOM through its prototypes.
+//
+// Markup can shadow the DOM members of the nodes the runtime touches. A
+// form's controls are reachable as properties of the form, so
+// <input name="nextSibling"> makes form.nextSibling that input, also from
+// elsewhere with form="id"; the document's named elements override its
+// members, so <img name="querySelector"> replaces document.querySelector.
+// Such markup can come from data the application shows. So every member of
+// a node that may come from page content is taken here from the node's
+// prototype chain (Node.prototype, Element.prototype, Document.prototype,
+// EventTarget.prototype and the classes between), which markup cannot reach:
+// the shadowing properties live on the node itself. The exception is the
+// value and checked of the form controls that two-way bindings follow:
+// bind.js reads and writes them directly on the control (el.value,
+// el.checked), not through the prototype.
+
+const cache = new WeakMap(); // prototype -> name -> property descriptor
+
+/**
+ * lookup returns the descriptor of name on node's prototype chain, starting
+ * above the node itself, or undefined.
+ */
+const lookup = (node, name) => {
+  let found;
+  for (let proto = Object.getPrototypeOf(node); proto !== null && found === undefined; proto = Object.getPrototypeOf(proto)) {
+    found = Object.getOwnPropertyDescriptor(proto, name);
+  }
+  return found;
+};
+
+/**
+ * member returns lookup's descriptor, cached, and throws when there is none.
+ */
+const member = (node, name) => {
+  const first = Object.getPrototypeOf(node);
+  let byName = cache.get(first);
+  if (byName === undefined) cache.set(first, (byName = new Map()));
+  if (!byName.has(name)) {
+    const found = lookup(node, name);
+    if (found === undefined) throw new Error(`no DOM member ${name}`);
+    byName.set(name, found);
+  }
+  return byName.get(name);
+};
+
+/**
+ * get reads a property, set writes one, call calls a method.
+ */
+export const get = (node, name) => member(node, name).get.call(node);
+export const set = (node, name, value) => member(node, name).set.call(node, value);
+export const call = (node, name, ...args) => member(node, name).value.apply(node, args);
+
+/**
+ * has reports whether node's prototypes have name, for members that only
+ * some elements have (value, checked).
+ */
+export const has = (node, name) => {
+  try {
+    member(node, name);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The members the walk uses most.
+ */
+export const firstChild = (node) => get(node, "firstChild");
+export const nextSibling = (node) => get(node, "nextSibling");
+export const parentNode = (node) => get(node, "parentNode");
+export const nodeType = (node) => get(node, "nodeType");
+export const ownerDocument = (node) => get(node, "ownerDocument");
+export const localName = (el) => get(el, "localName");
+
+/**
+ * attributeList returns an element's attributes as { name, value,
+ * namespaceURI, localName }, a copy, because a binding may change the list.
+ * An attribute of SVG or MathML may have a namespace (xlink:href). An
+ * attribute's own members are read directly: no markup can shadow them.
+ */
+export const attributeList = (el) => Array.from(get(el, "attributes"), (a) => ({ name: a.name, value: a.value, namespaceURI: a.namespaceURI, localName: a.localName }));
+export const getAttributeNS = (el, namespace, name) => call(el, "getAttributeNS", namespace, name);
+export const setAttributeNS = (el, namespace, name, value) => call(el, "setAttributeNS", namespace, name, value);
+export const removeAttributeNS = (el, namespace, name) => call(el, "removeAttributeNS", namespace, name);
+export const getAttribute = (el, name) => call(el, "getAttribute", name);
+export const setAttribute = (el, name, value) => call(el, "setAttribute", name, value);
+export const removeAttribute = (el, name) => call(el, "removeAttribute", name);
+export const hasAttribute = (el, name) => call(el, "hasAttribute", name);
+
+export const insertBefore = (parent, node, ref) => call(parent, "insertBefore", node, ref);
+export const removeChild = (parent, node) => call(parent, "removeChild", node);
+
+/**
+ * repaintControls works around a Chrome defect (no report found): the native
+ * controls of an audio or video element moved with moveBefore stay blank
+ * until clicked. Removing and setting the controls attribute again in the
+ * same task repaints them, for node and the media elements inside it.
+ * Playback goes on and no media event fires; a MutationObserver sees two
+ * attribute records per element. These lines can go once browsers repaint
+ * by themselves.
+ */
+const repaintControls = (node) => {
+  if (nodeType(node) !== 1) return;
+  const media = Array.from(call(node, "querySelectorAll", "audio[controls], video[controls]"));
+  if (["audio", "video"].includes(localName(node)) && hasAttribute(node, "controls")) media.push(node);
+  for (const el of media) {
+    const value = getAttribute(el, "controls");
+    removeAttribute(el, "controls");
+    setAttribute(el, "controls", value);
+  }
+};
+
+/**
+ * moveBefore moves node, a child of parent's tree, before ref keeping its
+ * state (focus, selection, scroll, a loaded iframe), where the browser has
+ * moveBefore; elsewhere it inserts, which loses that state. Looked up on
+ * every call, not cached: a test removes it to be a browser without it.
+ * Returns whether the state was kept: false when it inserted, also after a
+ * moveBefore that threw.
+ */
+export const moveBefore = (parent, node, ref) => {
+  const move = lookup(parent, "moveBefore")?.value;
+  if (typeof move === "function") {
+    try {
+      move.call(parent, node, ref);
+      repaintControls(node);
+      return true;
+    } catch {
+      // Inserting below does what can be done.
+    }
+  }
+  insertBefore(parent, node, ref);
+  return false;
+};
+
+export const listen = (target, type, listener, options) => call(target, "addEventListener", type, listener, options);
+export const unlisten = (target, type, listener) => call(target, "removeEventListener", type, listener);
+
+/**
+ * parseUrl returns text resolved against base as a URL, or null when it is
+ * not one. URL.parse would do, but older browsers lack it.
+ */
+export const parseUrl = (text, base) => {
+  try {
+    return new URL(text, base);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * isHtmlNoscript reports whether el is a noscript element of HTML. In SVG
+ * and MathML an element of that name is an ordinary one, whose children are
+ * shown.
+ */
+export const isHtmlNoscript = (el) => localName(el) === "noscript" && get(el, "namespaceURI") === "http://www.w3.org/1999/xhtml";
+
+/**
+ * precedes reports whether node a comes before node b in document order.
+ */
+export const precedes = (a, b) => (call(a, "compareDocumentPosition", b) & 4) !== 0; // DOCUMENT_POSITION_FOLLOWING

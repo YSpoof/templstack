@@ -1,0 +1,22 @@
+package leavehook
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page() {
+	{{ n := State(ctx, 0) }}
+	<p { on.Leave(func() { n.Set(1) }, on.Prevent)... }></p>
+	<p { on.Leave(func() { n.Set(2) }, on.Stop)... }></p>
+	<p { on.Leave(func() { n.Set(3) }, on.Passive)... }></p>
+	<p { on.Leave(func() { n.Set(4) }, on.Debounce(time.Second))... }></p>
+	<p { on.Leave(func() { n.Set(5) }, on.Throttle(time.Second))... }></p>
+	<p { on.Leave(func() { n.Set(6) }, on.Outside)... }></p>
+	<p { on.Leave(func() { n.Set(7) }, on.Keys("enter"))... }></p>
+	<p { on.Window(on.Leave(func() { n.Set(8) }))... }></p>
+	@Text(n.Get())
+}

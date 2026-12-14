@@ -1,0 +1,219 @@
+// Application events (add-app-events): the events rx.Dispatch sends from a
+// handler and a procedure's cx.Emit asks the runtime to dispatch on the
+// window. browser/testdata/procedures.json pins the name rule and the limits
+// for server and browser (render.ValidAppEvent and render.EmitHeader in
+// internal/render/appevent.go).
+
+import { call, get, nodeType, ownerDocument } from "./dom.js";
+
+export const appEventLimits = { nameBytes: 64, events: 8, detailBytes: 256, headerBytes: 4096 };
+
+const visibleAscii = /^[!-~]+$/;
+const excluded = /["'<>/=&`]/;
+const separator = /[-:.]/;
+
+/**
+ * isAppEvent reports whether name may name an application event: a valid
+ * event name of the marker rule (visible ASCII without " ' < > / = & and the
+ * backtick), at most 64 bytes, holding - : or . and not starting with
+ * templstack: in any case. Every event of a browser specification is
+ * letters only, and the framework's own events (templstack:navigate) have
+ * that prefix, so none of them can pass.
+ */
+export const isAppEvent = (name) =>
+  typeof name === "string" &&
+  name.length <= appEventLimits.nameBytes &&
+  visibleAscii.test(name) &&
+  !excluded.test(name) &&
+  separator.test(name) &&
+  !name.toLowerCase().startsWith("templstack:");
+
+const utf8 = new TextEncoder();
+const detailFits = (detail) => typeof detail === "string" && utf8.encode(detail).length <= appEventLimits.detailBytes;
+
+const fail = (message) => {
+  throw new Error(message);
+};
+
+/**
+ * parseEmitted reads the value of X-Templstack-Emit: [{ name, detail }, ...].
+ * It throws on anything but at most 8 pairs of a name the rule accepts and
+ * a text of at most 256 bytes, in a value of at most 4096 characters.
+ */
+export const parseEmitted = (text) => {
+  if (text.length > appEventLimits.headerBytes) fail(`${text.length} characters, over the limit of ${appEventLimits.headerBytes}`);
+  const list = JSON.parse(text);
+  if (!Array.isArray(list) || list.length > appEventLimits.events) fail(`an array of at most ${appEventLimits.events} events expected`);
+  return list.map((pair) => {
+    const ok = Array.isArray(pair) && pair.length === 2 && isAppEvent(pair[0]) && detailFits(pair[1]);
+    if (!ok) fail("a pair of an application event name and a detail of at most 256 bytes expected");
+    return { name: pair[0], detail: pair[1] };
+  });
+};
+
+/**
+ * emittedEvents returns the events an answer of procedure name emitted: none
+ * without the header, and none, reported once, when the header is refused.
+ */
+export const emittedEvents = (response, name) => {
+  const text = response.headers.get("X-Templstack-Emit");
+  if (text === null) return [];
+  try {
+    return parseEmitted(text);
+  } catch (error) {
+    console.error(`templstack: procedure ${name}: the events of its answer were refused`, error);
+    return [];
+  }
+};
+
+/**
+ * documentOf returns the document of node, a document or a node in one.
+ */
+export const documentOf = (node) => (nodeType(node) === 9 ? node : ownerDocument(node));
+
+/**
+ * windowOf returns the window of root's document, or null for a document
+ * without one (DOMParser's).
+ */
+export const windowOf = (root) => {
+  const doc = documentOf(root);
+  return doc === null ? null : (get(doc, "defaultView") ?? null);
+};
+
+/**
+ * announce dispatches name, an event of the framework's own (templstack:),
+ * on the document of node, as templstack:navigate is (navigatePage.js): a
+ * custom event that does not bubble and cannot be cancelled, which the
+ * page's own scripts listen to.
+ */
+export const announce = (node, name, detail) =>
+  call(documentOf(node), "dispatchEvent", new CustomEvent(name, { detail }));
+
+/**
+ * announceFailure dispatches templstack:error when a request of kind
+ * (procedure, shard, stream or form) failed: reason is the text Failed()
+ * shows, status the answer's HTTP status, 0 when there was none. Then it
+ * calls the page's failure handlers (on.Failure), unless owner, the owner of
+ * the call that failed, is a flash or failure handler's.
+ */
+export const announceFailure = (node, kind, name, status, reason, owner) => {
+  const value = { Kind: kind, Name: name, Status: BigInt(status), Reason: reason };
+  announce(node, "templstack:error", { kind, name, status, reason });
+  callHandlers(node, "failure", value, owner);
+};
+
+/**
+ * The limits of a flash (ui.Flash), the server's
+ * (browser/testdata/flash.json).
+ */
+export const flashLimits = { kindBytes: 32, textBytes: 1024 };
+
+const flashKind = /^[a-z0-9-]+$/;
+
+/**
+ * flashOf returns the flash an answer carries in X-Templstack-Flash,
+ * { kind, text }, or null: none without the header, and none, reported
+ * once, for a value that does not decode or breaks the rules of ui.Flash.
+ * The value is the percent-encoding of kind:text, a space as +.
+ */
+export const flashOf = (response) => {
+  const value = response.headers.get("X-Templstack-Flash");
+  if (value === null) return null;
+  try {
+    const decoded = decodeURIComponent(value.replaceAll("+", " "));
+    const at = decoded.indexOf(":");
+    const kind = decoded.slice(0, at);
+    const text = decoded.slice(at + 1);
+    const kindOk = at > 0 && kind.length <= flashLimits.kindBytes && flashKind.test(kind);
+    const size = utf8.encode(text).length;
+    if (!kindOk || size === 0 || size > flashLimits.textBytes) fail("a kind of a-z, 0-9 and - and a text of 1 to 1024 bytes expected");
+    return { kind, text };
+  } catch (error) {
+    console.error("templstack: the flash of an answer was refused", error);
+    return null;
+  }
+};
+
+/**
+ * announceFlash dispatches templstack:flash with flash, { kind, text }, on
+ * the document of node, when there is one: null and undefined are none.
+ * Then it calls the page's flash handlers (on.Flash), unless owner, the
+ * owner of the call answered, is a flash or failure handler's.
+ */
+export const announceFlash = (node, flash, owner) => {
+  if (flash === null || flash === undefined) return;
+  const value = { Kind: flash.kind, Text: flash.text };
+  announce(node, "templstack:flash", flash);
+  callHandlers(node, "flash", value, owner);
+};
+
+/**
+ * The flash and failure handlers (on.Flash, on.Failure) of each document:
+ * kind (flash or failure) -> start -> its owner. The runtime calls them
+ * itself, never through the document's events, so a page script can
+ * neither forge, replay, change nor stop what they get.
+ */
+const registries = new WeakMap();
+
+/**
+ * quiet holds the owners of flash and failure handlers: a flash or failure
+ * of a call made through one calls no such handler, which would otherwise
+ * feed itself (a failure handler whose report fails).
+ */
+const quiet = new WeakSet();
+export const quietOwner = (owner) => {
+  quiet.add(owner);
+  return owner;
+};
+
+/**
+ * addAnnounced registers start, which takes the value, as a handler of kind
+ * of document while owner lives.
+ */
+export const addAnnounced = (document, kind, start, owner) => {
+  if (!registries.has(document)) registries.set(document, { flash: new Map(), failure: new Map() });
+  const handlers = registries.get(document)[kind];
+  handlers.set(start, owner);
+  owner.onDispose(() => handlers.delete(start));
+};
+
+/**
+ * callHandlers calls the handlers of kind registered on node's document now,
+ * in registration order, each whose part still lives, with its own copy of
+ * value, read before the document's event.
+ */
+const callHandlers = (node, kind, value, owner) => {
+  if (owner !== undefined && quiet.has(owner)) return;
+  const handlers = registries.get(documentOf(node))?.[kind];
+  for (const [start, live] of [...(handlers ?? [])]) if (!live.disposed) start({ ...value });
+};
+
+/**
+ * emitOn dispatches events on view, the page's window, in order: custom
+ * events that do not bubble, with their text as detail. A page without a
+ * window (a document of DOMParser) cannot: reported once, skipped, as a
+ * refused header is, so the call's result is never lost.
+ */
+export const emitOn = (view, events) => {
+  if (events.length === 0) return;
+  if ((view ?? null) === null) {
+    console.error("templstack: the page has no window; the events of an answer were dropped");
+    return;
+  }
+  for (const { name, detail } of events) call(view, "dispatchEvent", new CustomEvent(name, { detail }));
+};
+
+/**
+ * dispatch is rx.Dispatch(name, detail) in a handler: a custom event that
+ * bubbles from the handler's element (the window or the document for a
+ * handler bound there), which the event view the handler received names.
+ * The generator checked the name; a detail over the limit throws, so the
+ * handler fails there.
+ */
+export const dispatch = (event, name, detail = "") => {
+  if (!isAppEvent(name)) fail(`rx.Dispatch: ${JSON.stringify(name)} is not an application event name`);
+  if (!detailFits(detail)) fail(`rx.Dispatch of ${name}: a detail over ${appEventLimits.detailBytes} bytes`);
+  const target = event?.target ?? null;
+  if (target === null) fail(`rx.Dispatch of ${name}: the handler has no element`);
+  call(target, "dispatchEvent", new CustomEvent(name, { bubbles: true, detail }));
+};

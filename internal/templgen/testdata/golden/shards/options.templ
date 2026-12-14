@@ -1,0 +1,25 @@
+package shards
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// feed is registered with options after its component, which the generator
+// still finds: structure over its argument gets no warning.
+var feed = ui.NewShard1("templgenTest.feed", Feed, ui.Debounce(300*time.Millisecond), ui.Every(5*time.Second))
+
+templ Feed(filter Signal[string]) {
+	if filter.Get() != "" {
+		<p>filtered</p>
+	}
+}
+
+// Wall places it lazily.
+templ Wall() {
+	{{ filter := State(ctx, "") }}
+	@feed.Lazy(filter, Skeleton())
+}

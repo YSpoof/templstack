@@ -1,0 +1,142 @@
+package ref
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/render"
+)
+
+// ClassToggle is one name of ClassRef. Generated code makes it with Toggle.
+type ClassToggle struct {
+	name, ref string
+	on        bool
+	captures  []any
+}
+
+// Toggle is a class name with its condition's current value on, the
+// reference of the condition's expression and that expression's captures.
+// An empty ref marks a condition that reads no signal, which the browser
+// never changes.
+func Toggle(name, ref string, on bool, captures ...any) ClassToggle {
+	return ClassToggle{name: name, ref: ref, on: on, captures: captures}
+}
+
+// ClassRef is the generated form of Class: the class attribute holding the
+// static classes and the names that are on, then one marker data-ts-REF="c
+// NAME PAYLOAD" per toggle with a reference. It panics on a static part or
+// a name that breaks the rules, and on a toggle of a name that is already
+// static or toggled: the browser would remove that class when the toggle
+// turns off. ctx is the template's, for the render's signals and token.
+func ClassRef(ctx context.Context, static string, toggles ...ClassToggle) templ.Attributer {
+	names, ok := render.StaticClasses(static)
+	if !ok {
+		panic(fmt.Sprintf("rx.Class: static classes %q are not distinct class names separated by single spaces", static))
+	}
+	given := map[string]bool{}
+	for _, n := range names {
+		given[n] = true
+	}
+	var markers templ.OrderedAttributes
+	for _, t := range toggles {
+		switch {
+		case !render.ValidClassName(t.name):
+			panic(fmt.Sprintf("rx.Class: %q is not a class name; use printable ASCII without space, quotes, backtick, backslash and <", t.name))
+		case given[t.name]:
+			panic(fmt.Sprintf("rx.Class: class %q is both static and toggled, or toggled twice", t.name))
+		}
+		given[t.name] = true
+		if t.on {
+			names = append(names, t.name)
+		}
+		if t.ref != "" {
+			markers = append(markers, marker(ctx, "c", t.name, t.ref, t.captures))
+		}
+	}
+	var items templ.OrderedAttributes
+	if len(names) > 0 {
+		items = append(items, templ.KeyValue[string, any]{Key: "class", Value: strings.Join(names, " ")})
+	}
+	return append(items, markers...)
+}
+
+// StyleProp is one property of StyleRef. Generated code makes it with Prop.
+type StyleProp struct {
+	name, ref, value string
+	captures         []any
+}
+
+// Prop is a style property with its value's current text, the reference
+// of the value's expression and that expression's captures. An empty ref
+// marks a value that reads no signal.
+func Prop(name, ref string, value string, captures ...any) StyleProp {
+	return StyleProp{name: name, ref: ref, value: value, captures: captures}
+}
+
+// StyleRef is the generated form of Style: the style attribute holding the
+// static declarations and every property with a value, then one marker
+// data-ts-REF="y NAME PAYLOAD" per property with a reference. It panics on
+// static declarations or a property name that breaks the rules, which are
+// mistakes in the template. A value that breaks the rule may come from
+// data, a signal's initial content for example, so it is left out and
+// logged with its property, never with the value itself, once per property
+// and reference. ctx is the
+// template's, as for ClassRef.
+func StyleRef(ctx context.Context, static string, props ...StyleProp) templ.Attributer {
+	css, bad := render.StaticDeclarations(static)
+	if bad != "" {
+		panic(fmt.Sprintf("rx.Style: static declaration %q is not name: value with a lower-case property name and a value of letters, digits, space and . %% # + _ - ( ) , without url(", bad))
+	}
+	var markers templ.OrderedAttributes
+	for _, p := range props {
+		if !render.ValidProperty(p.name) {
+			panic(fmt.Sprintf("rx.Style: %q is not a CSS property name; use lower-case letters, digits and hyphens, optionally after --", p.name))
+		}
+		switch {
+		case p.value == "":
+		case render.ValidStyleValue(p.value):
+			css += p.name + ":" + p.value + ";"
+		default:
+			refusedStyle(p.name, p.ref)
+		}
+		if p.ref != "" {
+			markers = append(markers, marker(ctx, "y", p.name, p.ref, p.captures))
+		}
+	}
+	var items templ.OrderedAttributes
+	if css != "" {
+		// Only characters templ's style sanitizing leaves alone remain, so
+		// templ writes the text as it is.
+		items = append(items, templ.KeyValue[string, any]{Key: "style", Value: css})
+	}
+	return append(items, markers...)
+}
+
+// refusedStyles are the properties, with their references, whose value
+// StyleRef left out so far: the value may come from a client, who could
+// otherwise write a log line on every render, so each is logged once per
+// process.
+var refusedStyles sync.Map
+
+// refusedStyle logs, once per property and reference, that StyleRef left
+// out a value of property name: the property and the reference, never the
+// value itself.
+func refusedStyle(name, ref string) {
+	if _, logged := refusedStyles.LoadOrStore(name+" "+ref, true); logged {
+		return
+	}
+	slog.Warn("rx.Style: value left out; a style value may hold only letters, digits, space and . % # + _ -, at most 200 bytes", "property", name, "ref", ref)
+}
+
+// marker is the attribute data-ts-REF="KIND NAME PAYLOAD" of one binding:
+// an attribute (b), a handler on the element (e), on the window (w) or on
+// the document (d), a class toggle (c) or a style property (y). The kinds
+// are the shared table's, browser/testdata/markers.json.
+func marker(ctx context.Context, kind, name, ref string, captures []any) templ.KeyValue[string, any] {
+	return templ.KeyValue[string, any]{Key: "data-ts-" + ref, Value: render.Marker(ctx, kind+" "+name+" "+mustPayload(ctx, ref, captures))}
+}

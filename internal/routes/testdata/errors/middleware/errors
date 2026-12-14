@@ -1,0 +1,9 @@
+admin/b.go:6:6: a second middleware in this directory, which already has middleware RequireAdmin at admin/a.go:6: a directory holds at most one middleware; compose two in Go, as return First(Second(next))
+forms/forms.go:6:6: middleware Endpoint must be func(next http.Handler) http.Handler
+forms/forms.go:8:1: //templstack:middleware takes no arguments
+forms/forms.go:13:1: //templstack:middleware marks a method; it must mark a function
+forms/forms.go:17:6: middleware Generic must be func(next http.Handler) http.Handler
+forms/forms.go:19:1: //templstack:middleware must be in the doc comment of a function declaration: directly above it, with no blank line between
+forms/forms.go:24:6: middleware NoResult must be func(next http.Handler) http.Handler
+forms/forms.go:27:6: middleware HandlerFunc must be func(next http.Handler) http.Handler
+forms/more.go:9:6: middleware renamed must be exported: the route handler calls it from the root package

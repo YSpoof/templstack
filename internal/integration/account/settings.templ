@@ -1,0 +1,17 @@
+package account
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Settings is behind the same guard. Back goes one history entry back from
+// a handler with ui.Back.
+//
+//templstack:page
+templ Settings() {
+	<div id="settings">
+		<h1>Settings</h1>
+		<button class="back" { on.Click(func() { ui.Back() })... }>Back</button>
+	</div>
+}

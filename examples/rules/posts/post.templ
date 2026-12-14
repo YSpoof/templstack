@@ -1,0 +1,11 @@
+// Package posts is the directory /posts of the route tree.
+package posts
+
+import "strconv"
+
+// Post is the page for /posts/{id}.
+//
+//templstack:page
+templ Post(id int) {
+	<h1 class="post">Post { strconv.Itoa(id) }</h1>
+}

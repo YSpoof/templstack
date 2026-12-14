@@ -1,0 +1,41 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page of the tree.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Leave guard</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Note</a> · <a href="/other">Another page</a> · <a href="/other" data-templstack-reload>Another page, as a document</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: a note whose text differs from what was saved
+// guards the page.
+//
+//templstack:page
+templ Home() {
+	{{ text := State(ctx, "") }}
+	{{ saved := State(ctx, "") }}
+	<h1>Note</h1>
+	<form class="note" { ConfirmLeave(text.Get() != saved.Get(), "Discard your unsaved note?")... }>
+		<textarea class="text" { Bind(text)... }></textarea>
+		<button type="button" class="save" { on.Click(func() { saved.Set(text.Get()) })... }>Save</button>
+		<span class="state">{ If(text.Get() == saved.Get(), "Saved", "Not saved") }</span>
+	</form>
+}

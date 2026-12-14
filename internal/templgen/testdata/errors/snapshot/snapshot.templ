@@ -1,0 +1,21 @@
+package snapshot
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+var preview = ui.NewShard1("templgenTest.snapshotErrors", Preview)
+
+templ Preview(q Signal[string]) {
+	{{ draft := Snapshot(ctx, "draft", "") }}
+	<p>@Text(q.Get()) @Text(draft.Get())</p>
+}
+
+templ Edit(name string) {
+	{{ a := Snapshot(ctx, name, "") }}
+	{{ b := Snapshot(ctx, "_draft", 0) }}
+	<p>@Text(a.Get()) @Text(b.Get())</p>
+	@preview.Component(a)
+}

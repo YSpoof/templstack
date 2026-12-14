@@ -1,0 +1,170 @@
+package uitest_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+
+	"github.com/yspoof/templstack/ui/uitest"
+	"github.com/yspoof/templstack/ui/uitest/internal/fixture"
+)
+
+// The tests below are the snippets of docs/testing.md, which
+// TestDocsSnippets keeps equal. They read as an application's tests: the
+// handler and the declarations they use are those of the fixture.
+var (
+	Handler = fixture.Handler
+	greet   = fixture.Greet
+	signIn  = fixture.SignIn
+	add     = fixture.Add
+	list    = fixture.List
+	ticks   = fixture.Ticks
+	results = fixture.Results
+	signUp  = fixture.SignUp
+	dialog  = fixture.Dialog
+)
+
+func TestHome(t *testing.T) {
+	c := uitest.New(t, Handler())
+	page := c.Get("/")
+	if page.Status != http.StatusOK || !strings.Contains(page.Clean(), `<p class="name">Ada</p>`) {
+		t.Errorf("GET /: %d\n%s", page.Status, page.Clean())
+	}
+}
+
+func TestSignIn(t *testing.T) {
+	c := uitest.New(t, Handler())
+	if !uitest.Value[bool](c.Call(signIn, "ana", "secret")) {
+		t.Fatal("sign-in refused")
+	}
+	if page := c.Get("/members"); page.Status != http.StatusOK {
+		t.Errorf("signed in: %d", page.Status)
+	}
+	stranger := uitest.New(t, Handler())
+	if page := stranger.Get("/members"); page.Status != http.StatusSeeOther || page.Redirect() != "/signin" {
+		t.Errorf("a stranger: %d %q", page.Status, page.Redirect())
+	}
+	if answer := stranger.Navigate("/members"); answer.Status != http.StatusNoContent || answer.Redirect() != "/signin" {
+		t.Errorf("a stranger in place: %d %q", answer.Status, answer.Redirect())
+	}
+}
+
+func TestTheme(t *testing.T) {
+	c := uitest.New(t, Handler())
+	c.SetCookie("theme", "dark")
+	c.Header.Set("Accept-Language", "pt-BR")
+	if page := c.Get("/theme"); !strings.Contains(page.Clean(), `<p class="theme">dark</p>`) {
+		t.Errorf("theme:\n%s", page.Clean())
+	}
+}
+
+func TestMembers(t *testing.T) {
+	c := uitest.New(t, Handler())
+	uitest.Value[bool](c.Call(signIn, "ana", "secret"))
+	for _, path := range []string{"/members", "/theme"} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+			if page := c.With(t).Get(path); page.Status != http.StatusOK {
+				t.Errorf("%s: %d", path, page.Status)
+			}
+		})
+	}
+}
+
+func TestStaleBuild(t *testing.T) {
+	c := uitest.New(t, Handler())
+	r := httptest.NewRequest(http.MethodPost, "/_templstack/call/fixture.greet", strings.NewReader(`["Ada"]`))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	r.Header.Set("X-Templstack-Request", "1")
+	r.Header.Set("X-Templstack-Page", "another build")
+	if answer := c.Do(r); answer.Status != http.StatusPreconditionFailed {
+		t.Errorf("a page of another build: %d", answer.Status)
+	}
+}
+
+func TestGreet(t *testing.T) {
+	c := uitest.New(t, Handler())
+	if got := uitest.Value[string](c.Call(greet, "Ada")); got != "Hello, Ada, from the server." {
+		t.Errorf("greet: %q", got)
+	}
+	answer := c.Call(add, "milk")
+	if !answer.Refreshes(list) {
+		t.Error("the list is not rendered again")
+	}
+	if events := answer.Emitted(); len(events) != 1 || events[0] != (uitest.Event{Name: "app:toast", Detail: "saved: milk"}) {
+		t.Errorf("events: %v", events)
+	}
+}
+
+func TestTicks(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := uitest.New(t, Handler())
+		values, failed := uitest.Frames[int](c.Stream(ticks, 3))
+		if !slices.Equal(values, []int{1, 2, 3}) || failed {
+			t.Errorf("ticks: %v, failed %v", values, failed)
+		}
+	})
+}
+
+func TestResults(t *testing.T) {
+	c := uitest.New(t, Handler())
+	page := c.Get("/")
+	first := page.Shard(results, 1)
+	if answer := c.Refresh(first, "gol", 5); answer.Clean() != `<ul class="results"><li>golang</li></ul>` {
+		t.Errorf("results: %d %s", answer.Status, answer.Clean())
+	}
+}
+
+func TestSignUp(t *testing.T) {
+	c := uitest.New(t, Handler())
+	answer := c.Submit("/signup", signUp, url.Values{"Name": {"linus"}, "Age": {"42"}})
+	if answer.Status != http.StatusSeeOther || answer.Redirect() != "/welcome" {
+		t.Errorf("success: %d %q", answer.Status, answer.Redirect())
+	}
+	if kind, text := answer.Flash(); kind != "success" || text != "Saved" {
+		t.Errorf("flash: %q %q", kind, text)
+	}
+	if page := c.Get("/welcome"); !strings.Contains(page.Clean(), "Saved") {
+		t.Errorf("welcome:\n%s", page.Clean())
+	}
+	if page := c.Submit("/signup", signUp, url.Values{"Name": {"linus"}, "Age": {"12"}}); page.Status != http.StatusUnprocessableEntity {
+		t.Errorf("too young: %d", page.Status)
+	}
+	taken := c.Submit("/signup", signUp, url.Values{"Name": {"ada"}, "Age": {"42"}}, uitest.InPlace())
+	if errs := taken.FormErrors(); errs[""] != "This name is taken: try another." {
+		t.Errorf("name taken: %d %v", taken.Status, errs)
+	}
+	noted := c.Submit("/signup", dialog, url.Values{"Note": {"call ana"}, "Keep": {"on"}}, uitest.InPlace())
+	if stayed, keep := noted.Stayed(); !stayed || !keep {
+		t.Errorf("stay: %d %v %v", noted.Status, stayed, keep)
+	}
+}
+
+// TestDocsSnippets: every Go snippet of docs/testing.md is a test of this
+// file, so the guide's code runs.
+func TestDocsSnippets(t *testing.T) {
+	guide, err := os.ReadFile("../../docs/testing.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := os.ReadFile("example_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snippets := regexp.MustCompile("(?s)```go\n(.*?)```").FindAllStringSubmatch(string(guide), -1)
+	if len(snippets) < 5 {
+		t.Fatalf("%d snippets in docs/testing.md", len(snippets))
+	}
+	for _, s := range snippets {
+		if !strings.Contains(string(source), s[1]) {
+			t.Errorf("a snippet of docs/testing.md is no test of example_test.go:\n%s", s[1])
+		}
+	}
+}

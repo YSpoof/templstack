@@ -1,0 +1,27 @@
+package pagetest
+
+import . "github.com/yspoof/templstack/rx"
+
+// Fields binds a select and a text input that writes its own value, where
+// the server writes no value attribute, and a text input without one, where
+// it writes the signal's. A checkbox's binding writes checked beside its
+// own value. A value inside a conditional attribute is not the input's own,
+// so the signal's is written; a checkbox that writes its own checked gets
+// no second one.
+templ Fields() {
+	{{ status := State(ctx, "active") }}
+	{{ q := State(ctx, "go") }}
+	{{ news := State(ctx, true) }}
+	{{ custom := false }}
+	<select { Bind(status)... }>
+		<option value="draft">draft</option>
+		<option value="active" selected>active</option>
+	</select>
+	<input type="search" value="" { Bind(q)... }/>
+	<input type="text" { Bind(q)... }/>
+	<input type="checkbox" value="yes" { Bind(news)... }/>
+	<input type="text" if custom {
+		value="x"
+	} { Bind(q)... }/>
+	<input type="checkbox" checked { Bind(news)... }/>
+}

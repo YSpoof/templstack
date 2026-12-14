@@ -1,0 +1,29 @@
+package windowevents
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+templ Events() {
+	{{ n := State(ctx, "") }}
+	<p { on.PopState(func() { n.Set("a") })... }></p>
+	<p { on.Window(on.VisibilityChange(func() { n.Set("b") }))... }></p>
+	<p { on.Document(on.Resize(func() { n.Set("c") }))... }></p>
+	<p { on.Window(on.Play(func() { n.Set("d") }))... }></p>
+	<p { on.Window(on.Window(on.Click(func() { n.Set("e") })))... }></p>
+	<p { on.Document(Class("x", "y", true))... }></p>
+	<p { on.Window(on.KeyUp(func(e Event) { n.Set(e.Value()) }))... }></p>
+	<p { on.Document(on.Click(func(e Event) { n.Set(If(e.Checked(), "f", "")) }))... }></p>
+	<p { on.Window(on.Event("beforeunload", func() { n.Set("g") }))... }></p>
+	<p { on.Document(on.Event("DOMContentLoaded", func() { n.Set("h") }))... }></p>
+	<p { on.Window(on.Event("popstate", func() { n.Set("i") }))... }></p>
+	<p { on.Event("readystatechange", func() { n.Set("j") })... }></p>
+	<p { on.Document(on.Event("popstate", func() { n.Set("l") }))... }></p>
+	<p { on.Window(on.Event("play", func() { n.Set("m") }))... }></p>
+	<p { on.Window(on.Command(func() { n.Set("n") }))... }></p>
+	<p { on.Window(on.Event("my-event", func(e Event) { n.Set(e.Value()) }))... }></p>
+	{{ name := n.Get() }}
+	<p { on.Window(on.Event(name, func() { n.Set("o") }))... }></p>
+	{{ w := on.Window(on.Click(func() { n.Set("k") })) }}
+	<p { w... }></p>
+	@Text(n.Get())
+}

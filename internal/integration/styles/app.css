@@ -1,0 +1,29 @@
+@import "tailwindcss" source(none);
+@source "../**/*.templ";
+@source "../**/*.go";
+@source not "../**/*_templ.go";
+@source not "../**/*_test.go";
+@source not "../.templstack";
+
+/* The root layout's rules: no page holds a <style> element or a style
+   attribute, so the pages run under the policy's style-src 'self'. */
+body { font-family: system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+nav { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 1rem; }
+.card { border: 1px solid #8884; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.big { font-size: 2rem; margin: 0.5rem 0; }
+button, input { font: inherit; padding: 0.3rem 0.6rem; }
+li.done { text-decoration: line-through; }
+
+/* The runtime's marks: a loading bar while a navigation in place has lasted
+   200 ms, a spinner on the link being followed, and the links to the page
+   on screen. No script: the runtime sets data-templstack-pending and
+   aria-current, these rules do the rest. */
+html[data-templstack-pending]::before {
+	content: ""; position: fixed; top: 0; left: 0; height: 3px; width: 100%;
+	background: #1c7ed6; transform-origin: left; animation: loading 1s ease-in-out infinite;
+}
+@keyframes loading { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+a[data-templstack-pending]::after { content: " …"; }
+a[data-templstack-pending] { cursor: progress; opacity: 0.6; }
+.sections a[aria-current="page"] { font-weight: bold; }
+.pages a[aria-current="page"] { text-decoration: none; color: inherit; }

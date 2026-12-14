@@ -1,0 +1,2 @@
+//templstack:links
+package links

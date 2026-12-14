@@ -1,0 +1,15 @@
+package loading
+
+// Index is the page for /loading: links to a slow page, so the loading bar
+// and the link's spinner show, and two navigations whose links to the page
+// on screen are marked with aria-current.
+//
+//templstack:page
+templ Index() {
+	<section class="card" id="loading">
+		@sections()
+		<h1>Loading and current pages</h1>
+		<p>Follow the link to the slow page: the link shows a spinner at once, and a bar runs at the top of the window once the navigation has lasted 200 ms. Both are rules of the stylesheet on attributes the runtime sets.</p>
+		<p>The links to the page on screen are bold or plain text: the runtime marks them with <code>aria-current="page"</code>, exactly or, in the first navigation, for every page below theirs.</p>
+	</section>
+}

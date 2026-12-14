@@ -1,0 +1,192 @@
+package uitest
+
+import (
+	"bytes"
+	"maps"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"net/textproto"
+	"net/url"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/yspoof/templstack/ui/internal/link"
+)
+
+// SubmitOption is an option of Client.Submit: InPlace, File or FileType.
+type SubmitOption struct {
+	apply func(*submission)
+}
+
+// submission is what the options of one Submit say.
+type submission struct {
+	inPlace bool
+	files   []upload
+}
+
+// upload is a file of a submission.
+type upload struct {
+	field, filename, contentType string
+	content                      []byte
+}
+
+// InPlace submits the form as the runtime does, with JavaScript: a success
+// answers with the runtime's 204 redirect or a stay, a failure with 422 and
+// the field errors, which Answer.FormErrors reads.
+func InPlace() SubmitOption {
+	return SubmitOption{func(s *submission) { s.inPlace = true }}
+}
+
+// File adds the file filename holding content to the file field field, its
+// content type as mime.TypeByExtension gives it for the file name's
+// extension, application/octet-stream when that gives none. Give it
+// several times for a field of several files.
+func File(field, filename string, content []byte) SubmitOption {
+	contentType := mime.TypeByExtension(path.Ext(filename))
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	return FileType(field, filename, contentType, content)
+}
+
+// FileType is File with the content type stated.
+func FileType(field, filename, contentType string, content []byte) SubmitOption {
+	f := upload{field: field, filename: filename, contentType: contentType, content: content}
+	return SubmitOption{func(s *submission) { s.files = append(s.files, f) }}
+}
+
+// Submit posts values to the URL the form declared as form posts to from
+// page, a path with an optional query, as a browser without JavaScript does,
+// or with InPlace as the runtime does. Field names are those of the form,
+// rows included (Items.0.Description); values may hold what the form's
+// input cannot, such as "abc" for an int. A form with a file field is sent
+// as multipart/form-data, a file field without File as the empty part a
+// browser sends; any other form URL-encoded.
+func (c *Client) Submit(page string, form any, values url.Values, options ...SubmitOption) *Answer {
+	c.t.Helper()
+	c.checkPath("uitest.Submit", page)
+	target, name, err := link.FormTarget(page, form)
+	if err != nil {
+		c.t.Fatalf("uitest.Submit: %v", err)
+	}
+	var s submission
+	for _, o := range options {
+		if o.apply == nil {
+			c.t.Fatalf("uitest.Submit: an option not made by InPlace, File or FileType")
+		}
+		o.apply(&s)
+	}
+	fileFields := link.FormFiles(name)
+	for _, f := range s.files {
+		if !slices.Contains(fileFields, f.field) {
+			c.t.Fatalf("uitest.Submit: %q is no file field of form %s", f.field, name)
+		}
+	}
+	kind := link.Submission
+	if s.inPlace {
+		kind = link.SubmissionInPlace
+	}
+	if len(fileFields) == 0 {
+		return c.send(http.MethodPost, target, kind, "application/x-www-form-urlencoded", []byte(browserValues(values).Encode()))
+	}
+	contentType, body := multipartBody(values, fileFields, s.files)
+	return c.send(http.MethodPost, target, kind, contentType, body)
+}
+
+// browserLines writes the line breaks of a form's names and values as a
+// browser's form data holds them: CRLF (browser/testdata/forms.json,
+// entries).
+var browserLines = strings.NewReplacer("\r\n", "\r\n", "\r", "\r\n", "\n", "\r\n")
+
+// dispositionEscaper escapes a name or a file name in a part's
+// Content-Disposition as browsers do: percent-encoded quote, CR and LF; a
+// backslash stays.
+var dispositionEscaper = strings.NewReplacer("\n", "%0A", "\r", "%0D", `"`, "%22")
+
+// browserValues returns values with the line breaks a browser sends.
+func browserValues(values url.Values) url.Values {
+	out := url.Values{}
+	for key, list := range values {
+		for _, v := range list {
+			out.Add(browserLines.Replace(key), browserLines.Replace(v))
+		}
+	}
+	return out
+}
+
+// multipartBody returns the content type and the body of a multipart
+// submission as a browser sends it: the text values, then each file field
+// with its files, or with the empty part of no file chosen.
+func multipartBody(values url.Values, fileFields []string, files []upload) (contentType string, body []byte) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	// A bytes.Buffer does not fail, so neither do the writes.
+	values = browserValues(values)
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		for _, v := range values[key] {
+			writePart(w, key, nil, "", []byte(v))
+		}
+	}
+	for _, field := range fileFields {
+		chosen := false
+		for _, f := range files {
+			if f.field == field {
+				writePart(w, field, &f.filename, f.contentType, f.content)
+				chosen = true
+			}
+		}
+		if !chosen {
+			empty := ""
+			writePart(w, field, &empty, "application/octet-stream", nil)
+		}
+	}
+	_ = w.Close()
+	return w.FormDataContentType(), buf.Bytes()
+}
+
+// writePart writes the part of the field name holding content: a file
+// named *filename of contentType, or a text value without a file name.
+func writePart(w *multipart.Writer, name string, filename *string, contentType string, content []byte) {
+	disposition := `form-data; name="` + dispositionEscaper.Replace(browserLines.Replace(name)) + `"`
+	h := textproto.MIMEHeader{}
+	if filename != nil {
+		disposition += `; filename="` + dispositionEscaper.Replace(browserLines.Replace(*filename)) + `"`
+		h.Set("Content-Type", contentType)
+	}
+	h.Set("Content-Disposition", disposition)
+	part, _ := w.CreatePart(h)
+	_, _ = part.Write(content)
+}
+
+// FormErrors returns the field errors of the 422 answer to a submission in
+// place, keyed by field path (Address.City, Items.1.Description), "" for the
+// form's own error; an empty map when there are none, and nil for any other
+// answer. A submission without JavaScript gets the page again instead, which
+// Answer.Clean shows.
+func (a *Answer) FormErrors() map[string]string {
+	a.t.Helper()
+	errs, err := link.ReadFormErrors(a.Status, a.Header, []byte(a.Body))
+	if err != nil {
+		a.t.Fatalf("uitest.FormErrors: %v", err)
+	}
+	return errs
+}
+
+// Stayed reports whether the answer is a success that stays on the page, as
+// a form's function asks with cx.Stay for a submission in place, and whether
+// the controls keep their values, cx.Stay(ui.KeepValues).
+func (a *Answer) Stayed() (stayed, keepValues bool) {
+	a.t.Helper()
+	return link.ReadStay(a.Status, a.Header)
+}
+
+// Flash returns the kind and the text of the flash the answer delivers:
+// by the cookie of a redirect, which the client keeps for the destination's
+// render, or by the header of an answer that does not navigate. It returns
+// two empty strings when the answer delivers none.
+func (a *Answer) Flash() (kind, text string) {
+	a.t.Helper()
+	return link.ReadFlash(a.Status, a.Header)
+}

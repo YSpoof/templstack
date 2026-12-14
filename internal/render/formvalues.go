@@ -1,0 +1,399 @@
+package render
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/url"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// The decoding of form submissions: a URL-encoded body into a struct, by
+// the field rule (FormFields) and the decoding rules of the forms
+// capability. Pinned with the browser in browser/testdata/forms.json.
+
+const (
+	// FormBodyBytes bounds a submission's body, and the text values of a
+	// multipart one together.
+	FormBodyBytes = 1 << 20
+	// FormUploadBytes bounds the body of a multipart submission unless the
+	// form sets its own limit (ui.UploadLimit).
+	FormUploadBytes = 8 << 20
+	// FormPairs bounds the name-value pairs of a submission.
+	FormPairs = 1000
+	// FormNameBytes bounds a field name.
+	FormNameBytes = 256
+	// FormFileNameBytes bounds an uploaded file's name, as the standard
+	// library hands it over (multipart.FileHeader.Filename).
+	FormFileNameBytes = 255
+	// FormRows bounds the rows of a row field: indexes run from 0 to 999.
+	FormRows = 1000
+	// formDepth bounds the nesting of structs in a form's input.
+	formDepth = 8
+)
+
+// Field errors of values the visitor typed that do not parse.
+const (
+	NotWholeNumber = "is not a whole number"
+	NotNumber      = "is not a number"
+)
+
+// ErrFormTooLarge is the error of a body or a pair count over the limits:
+// 413.
+var ErrFormTooLarge = errors.New("the submission is too large")
+
+// fieldSegment is the rule of one segment of a field path: an exported Go
+// identifier in ASCII.
+var fieldSegment = regexp.MustCompile(`^[A-Z][A-Za-z0-9_]*$`)
+
+// rowIndex is the rule of the index segment of a row's field: decimal,
+// without leading zeros. Its value is compared with FormRows.
+var rowIndex = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
+
+// ValidFieldPath reports whether path is a field path's form: up to 8
+// segments joined by dots, each an exported ASCII identifier, with at most
+// one row index (below FormRows) between two of them, at most 256 bytes.
+// The key "" of the form-level error is not a path.
+func ValidFieldPath(path string) bool {
+	_, _, _, ok := SplitFieldPath(path)
+	return ok
+}
+
+// SplitFieldPath splits a field path at its row index: head, the
+// identifiers before it, row the index, and tail, the identifiers after
+// it; without an index, head is path and row -1. ok is false for a path
+// outside the grammar of ValidFieldPath.
+func SplitFieldPath(path string) (head string, row int, tail string, ok bool) {
+	if path == "" || len(path) > FormNameBytes {
+		return "", -1, "", false
+	}
+	segments := strings.Split(path, ".")
+	row, at := -1, -1
+	for i, s := range segments {
+		switch {
+		case fieldSegment.MatchString(s):
+		case at < 0 && i > 0 && i < len(segments)-1 && rowIndex.MatchString(s):
+			n, err := strconv.Atoi(s)
+			if err != nil || n >= FormRows {
+				return "", -1, "", false
+			}
+			row, at = n, i
+		default:
+			return "", -1, "", false
+		}
+	}
+	if at < 0 {
+		return path, -1, "", len(segments) <= formDepth
+	}
+	if len(segments)-1 > formDepth {
+		return "", -1, "", false
+	}
+	return strings.Join(segments[:at], "."), row, strings.Join(segments[at+1:], "."), true
+}
+
+// FormField is a leaf field of a form's input, or a row field: its index
+// path and kind. FormFields makes them.
+type FormField struct {
+	index []int
+	kind  reflect.Kind // String, Int, Float64, Bool, Slice, or Pointer for a file
+	elem  reflect.Kind // the element's kind of a slice, Pointer for files, Struct for rows
+	// leaves are the fields of a row of a row field, by name, their index
+	// paths relative to the row (formrows.go).
+	leaves map[string]FormField
+	// rows is the path of the row field of a row's field, else "".
+	rows string
+}
+
+// fileType is the type of a file field, one file; a slice of it takes
+// several.
+var fileType = reflect.TypeFor[*multipart.FileHeader]()
+
+// isFile reports whether f is a file field, of one file or several.
+func (f FormField) isFile() bool { return f.kind == reflect.Pointer || f.elem == reflect.Pointer }
+
+// HasFiles reports whether fields hold a file field: the form is a
+// multipart form.
+func HasFiles(fields map[string]FormField) bool {
+	for _, f := range fields {
+		if f.isFile() {
+			return true
+		}
+	}
+	return false
+}
+
+// FileFields returns the paths of the file fields among fields, sorted:
+// the fields of a multipart form whose parts carry files.
+func FileFields(fields map[string]FormField) []string {
+	var paths []string
+	for path, f := range fields {
+		if f.isFile() {
+			paths = append(paths, path)
+		}
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+// FormFields returns the leaf field paths of t, or an error naming the
+// first field outside the field rule: t a struct; every field exported, in
+// ASCII, untagged, not embedded, of type string, int, float64, bool (or a
+// named type of one), a slice of string, int or float64, a file
+// (*multipart.FileHeader) or a slice of files, a slice of structs (rows,
+// whose fields are scalars or named scalars: formrows.go), or a struct of
+// these, at most 8 levels deep, a row's struct counted. A row field is an
+// entry of its own, whose leaves LookupField finds.
+func FormFields(t reflect.Type) (map[string]FormField, error) {
+	if t.Kind() != reflect.Struct {
+		return nil, fmt.Errorf("the input type %s is not a struct", t)
+	}
+	out := map[string]FormField{}
+	return out, collectFields(t, "", nil, 1, out)
+}
+
+func collectFields(t reflect.Type, prefix string, index []int, depth int, out map[string]FormField) error {
+	if depth > formDepth {
+		return fmt.Errorf("%s nests structs deeper than %d levels", strings.TrimSuffix(prefix, "."), formDepth)
+	}
+	for i := range t.NumField() {
+		f := t.Field(i)
+		path := prefix + f.Name
+		if err := checkField(f, path); err != nil {
+			return err
+		}
+		// A leaf's name fits a body's names; a row's leaves are checked
+		// with their index (collectRow).
+		if f.Type.Kind() != reflect.Struct && len(path) > FormNameBytes {
+			return fmt.Errorf("field %s is named in %d bytes: a name is at most %d", path, len(path), FormNameBytes)
+		}
+		at := append(append([]int(nil), index...), i)
+		// Files first: a pointer is no field otherwise.
+		if f.Type == fileType {
+			out[path] = FormField{index: at, kind: reflect.Pointer}
+			continue
+		}
+		if f.Type.Kind() == reflect.Slice && f.Type.Elem() == fileType {
+			out[path] = FormField{index: at, kind: reflect.Slice, elem: reflect.Pointer}
+			continue
+		}
+		if f.Type == fileType.Elem() {
+			return fmt.Errorf("field %s has type %s: a file field is a *multipart.FileHeader", path, f.Type)
+		}
+		kind := f.Type.Kind()
+		switch kind {
+		case reflect.String, reflect.Int, reflect.Float64, reflect.Bool:
+			out[path] = FormField{index: at, kind: kind}
+		case reflect.Slice:
+			switch elem := f.Type.Elem().Kind(); elem {
+			case reflect.String, reflect.Int, reflect.Float64:
+				out[path] = FormField{index: at, kind: kind, elem: elem}
+			case reflect.Struct:
+				leaves, err := collectRow(f.Type.Elem(), path, depth+1)
+				if err != nil {
+					return err
+				}
+				out[path] = FormField{index: at, kind: kind, elem: elem, leaves: leaves}
+			default:
+				return fmt.Errorf("field %s is a slice of %s: a slice field holds string, int or float64 values, *multipart.FileHeader files, or rows (structs of scalars)%s", path, f.Type.Elem(), convertClause(f.Type.Elem()))
+			}
+		case reflect.Struct:
+			if err := collectFields(f.Type, path+".", at, depth+1, out); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("field %s has type %s: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a slice of them, a slice of structs (rows), or a struct of these%s", path, f.Type, convertClause(f.Type))
+		}
+	}
+	return nil
+}
+
+// checkField returns an error naming path when the struct field f is
+// embedded, not exported, not named in ASCII or tagged.
+func checkField(f reflect.StructField, path string) error {
+	switch {
+	case f.Anonymous:
+		return fmt.Errorf("field %s is embedded", path)
+	case !f.IsExported():
+		return fmt.Errorf("field %s is not exported", path)
+	case !fieldSegment.MatchString(f.Name):
+		return fmt.Errorf("field %s is not named in ASCII letters, digits and _", path)
+	case f.Tag != "":
+		return fmt.Errorf("field %s has a tag: a field's name is its Go name", path)
+	}
+	return nil
+}
+
+// FormValues is a decoded submission: the input, and the field errors of
+// numbers that did not parse.
+type FormValues struct {
+	Input  reflect.Value
+	Errors map[string]string
+}
+
+// DecodeForm reads a URL-encoded body into a new value of t, whose leaf
+// fields are fields (FormFields). A body over FormBodyBytes or with more
+// than FormPairs pairs is ErrFormTooLarge; a malformed body, a name over
+// FormNameBytes, invalid UTF-8, a name that is no field, a scalar given
+// twice, a bool value other than on, true and false, or row indexes of a
+// row field that do not run from 0 without a gap is another error. A
+// number that does not parse is a field error, not an error.
+func DecodeForm(body io.Reader, t reflect.Type, fields map[string]FormField) (FormValues, error) {
+	raw, err := io.ReadAll(io.LimitReader(body, FormBodyBytes+1))
+	if err != nil {
+		return FormValues{}, err
+	}
+	if len(raw) > FormBodyBytes {
+		return FormValues{}, ErrFormTooLarge
+	}
+	text := string(raw)
+	if strings.Count(text, "&")+1 > FormPairs {
+		return FormValues{}, ErrFormTooLarge
+	}
+	values, err := url.ParseQuery(text)
+	if err != nil {
+		return FormValues{}, errors.New("the body is not URL-encoded")
+	}
+	return decodePairs(values, t, fields)
+}
+
+// decodePairs decodes the text values of a submission, by name, into a new
+// value of t, by the rules of DecodeForm. A file field takes only the empty
+// value, of a file input left empty, and stays without a file. The names
+// are looked up first, then the row slices are made (rowCount), then the
+// values set.
+func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField) (FormValues, error) {
+	out := FormValues{Input: reflect.New(t).Elem(), Errors: map[string]string{}}
+	type named struct {
+		name string
+		f    FormField
+		row  int
+		list []string
+	}
+	found := make([]named, 0, len(values))
+	indexes := map[string]map[int]bool{} // of each row field, by its path
+	for name, list := range values {
+		if len(name) > FormNameBytes {
+			return FormValues{}, fmt.Errorf("a field name is longer than %d bytes", FormNameBytes)
+		}
+		if !utf8.ValidString(name) {
+			return FormValues{}, errors.New("a field name is not UTF-8")
+		}
+		f, row, ok := LookupField(fields, name)
+		if !ok {
+			return FormValues{}, fmt.Errorf("%q names no field", name)
+		}
+		for _, v := range list {
+			if !utf8.ValidString(v) {
+				return FormValues{}, fmt.Errorf("the value of %s is not UTF-8", name)
+			}
+		}
+		if f.kind != reflect.Slice && len(list) > 1 {
+			return FormValues{}, fmt.Errorf("%s is given %d times", name, len(list))
+		}
+		if f.isFile() {
+			if slices.ContainsFunc(list, func(v string) bool { return v != "" }) {
+				return FormValues{}, fmt.Errorf("%s is a file field and is given text", name)
+			}
+			continue
+		}
+		if row >= 0 {
+			if indexes[f.rows] == nil {
+				indexes[f.rows] = map[int]bool{}
+			}
+			indexes[f.rows][row] = true
+		}
+		found = append(found, named{name, f, row, list})
+	}
+	for path, seen := range indexes {
+		n, err := rowCount(seen)
+		if err != nil {
+			return FormValues{}, fmt.Errorf("%s: %w", path, err)
+		}
+		field := out.Input.FieldByIndex(fields[path].index)
+		field.Set(reflect.MakeSlice(field.Type(), n, n))
+	}
+	for _, p := range found {
+		if err := setField(fieldValue(out.Input, fields, p.f, p.row), p.f, p.list, p.name, out.Errors); err != nil {
+			return FormValues{}, err
+		}
+	}
+	// An absent slice is empty, not nil.
+	for _, f := range fields {
+		if field := out.Input.FieldByIndex(f.index); f.kind == reflect.Slice && field.IsNil() {
+			field.Set(reflect.MakeSlice(field.Type(), 0, 0))
+		}
+	}
+	return out, nil
+}
+
+// setField sets field to the values of its name.
+func setField(field reflect.Value, f FormField, list []string, name string, errs map[string]string) error {
+	if f.kind != reflect.Slice {
+		return setScalar(field, f.kind, list[0], name, errs)
+	}
+	slice := reflect.MakeSlice(field.Type(), len(list), len(list))
+	for i, v := range list {
+		if err := setScalar(slice.Index(i), f.elem, v, name, errs); err != nil {
+			return err
+		}
+	}
+	field.Set(slice)
+	return nil
+}
+
+// htmlFloat is an HTML valid floating-point number.
+var htmlFloat = regexp.MustCompile(`^-?([0-9]+(\.[0-9]+)?|\.[0-9]+)([eE][-+]?[0-9]+)?$`)
+
+// wholeText is an optional minus and decimal digits.
+var wholeText = regexp.MustCompile(`^-?[0-9]+$`)
+
+// setScalar sets v from text by the rule of its kind. A number that does
+// not parse, or does not fit v, records the field's first error.
+func setScalar(v reflect.Value, kind reflect.Kind, text, name string, errs map[string]string) error {
+	fieldError := func(msg string) {
+		if _, ok := errs[name]; !ok {
+			errs[name] = msg
+		}
+	}
+	switch kind {
+	case reflect.String:
+		v.SetString(text)
+	case reflect.Bool:
+		switch text {
+		case "on", "true":
+			v.SetBool(true)
+		case "false":
+		default:
+			return fmt.Errorf("%s is a checkbox: its value is on, true or false", name)
+		}
+	case reflect.Int:
+		text = strings.Trim(text, " \t\n\f\r")
+		if text == "" {
+			return nil
+		}
+		n, err := strconv.ParseInt(text, 10, 64)
+		if !wholeText.MatchString(text) || err != nil || v.OverflowInt(n) {
+			fieldError(NotWholeNumber)
+			return nil
+		}
+		v.SetInt(n)
+	case reflect.Float64:
+		text = strings.Trim(text, " \t\n\f\r")
+		if text == "" {
+			return nil
+		}
+		f, err := strconv.ParseFloat(text, 64)
+		if !htmlFloat.MatchString(text) || err != nil || v.OverflowFloat(f) {
+			fieldError(NotNumber)
+			return nil
+		}
+		v.SetFloat(f)
+	}
+	return nil
+}

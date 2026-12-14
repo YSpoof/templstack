@@ -1,0 +1,22 @@
+package reactivity
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Shop uses each form of client reactivity, imported with a dot.
+templ Shop(start int) {
+	{{ price := State(ctx, 2.5) }}
+	{{ qty := State(ctx, start) }}
+	{{ items := State(ctx, []item{{"a", 1}}) }}
+	{{ total := Derived(ctx, price.Get() * float64(qty.Get())) }}
+	{{ count := Derived(ctx, len(items.Get())) }}
+	{{ fixed := Derived(ctx, start * 2) }}
+	{{ changes := State(ctx, 0) }}
+	<p>{ total.Get() } { count.Get() } { fixed.Get() }</p>
+	@Effect(qty.Get(), func(q int) { changes.Set(changes.Get() + q) })
+	<div { Class("card", "big", total.Get() > 10, "first", start == 0)... } { Style("color: red", "width", If(qty.Get() > 3, "50%", "10%"), "--fixed", "1px")... }></div>
+	<button disabled?={ save.Pending() } { on.Click(func() { qty.Set(save.Call(qty.Get())) })... }>save</button>
+	<p>{ save.Failed() }</p>
+	<button { on.Click(func() { items.Set(Append(items.Get(), item{"b", 2})) })... }>add</button>
+	<input type="number" { Bind(qty)... } { Class("field", "big", qty.Get() > 3)... } { Style("", "color", If(qty.Get() > 3, "red", ""))... } { on.Change(func() { changes.Set(changes.Get() + 1) })... }/>
+}

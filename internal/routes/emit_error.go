@@ -1,0 +1,245 @@
+package routes
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// errorPagesOf returns the expression of the error pages of a page in d,
+// for Route: a function that lists those at and above d, nearest
+// first, or nil when there are none.
+func (e *emitter) errorPagesOf(d *dir) string {
+	chain := e.chain(d)
+	if chain == "" {
+		return "nil"
+	}
+	return fmt.Sprintf("func(%s *http.Request, templstackStatus int) []func() %s {\n\t\treturn templstackErrors(templstackSegments(%s), templstackStatus, %s)\n\t}",
+		reqName, e.comp, reqName, chain)
+}
+
+// chain lists the functions of the error pages that serve d, nearest
+// first.
+func (e *emitter) chain(d *dir) string {
+	var names []string
+	for _, c := range errorChain(d) {
+		names = append(names, e.errFuncs[c])
+	}
+	return strings.Join(names, ", ")
+}
+
+// errorPages writes templstackNotFound, which lists the error pages for a path
+// that names no page, and, when the tree has error pages, what renders
+// them.
+func (e *emitter) errorPages() {
+	b := &e.b
+	fmt.Fprintf(b, `// templstackNotFound lists the error pages for a path that names no page, for
+// RouteNotFound: those that serve the deepest directory whose URL starts the
+// path, nearest first. With none, the answer is the plain 404.
+func templstackNotFound(%s *http.Request, templstackStatus int) []func() %s {
+`, reqName, e.comp)
+	if len(e.errFuncs) == 0 {
+		b.WriteString("\treturn nil\n}\n")
+		return
+	}
+	b.WriteString("\ttemplstackS := templstackSegments(" + reqName + ")\n")
+	// Every directory takes part, those that no error page serves too: such a
+	// directory's case keeps its paths from a parameter beside it.
+	if cases := e.pathCases(e.chain); len(cases) > 0 {
+		b.WriteString("\tswitch {\n")
+		for _, c := range cases {
+			fmt.Fprintf(b, "\tcase %s:\n\t\treturn templstackErrors(templstackS, templstackStatus%s)\n", c.condition(), prefixed(c.chain))
+		}
+		b.WriteString("\t}\n")
+	}
+	fmt.Fprintf(b, "\treturn templstackErrors(templstackS, templstackStatus%s)\n}\n", prefixed(e.chain(e.t.dirs[0])))
+
+	fmt.Fprintf(b, `
+// templstackErrors returns the error pages of pages, nearest first, each built
+// for the path's segments s and status when it is tried: Route renders
+// them in turn until one succeeds, and passes over one that is nil because
+// its layouts cannot take a parameter of the path.
+func templstackErrors(templstackS []string, templstackStatus int, templstackPages ...func([]string, int) %[1]s) []func() %[1]s {
+	out := make([]func() %[1]s, len(templstackPages))
+	for i, page := range templstackPages {
+		out[i] = func() %[1]s { return page(templstackS, templstackStatus) }
+	}
+	return out
+}
+`, e.comp)
+	b.WriteString(segmentsFunc)
+
+	for _, d := range e.t.dirs {
+		if d.errorPage != nil {
+			e.errorFunc(d)
+		}
+	}
+}
+
+// segmentsFunc is the source of templstackSegments.
+const segmentsFunc = `
+// templstackSegments returns the segments of r's path, each percent-decoded.
+func templstackSegments(r *http.Request) []string {
+	p := strings.TrimPrefix(r.URL.EscapedPath(), "/")
+	if p == "" {
+		return nil
+	}
+	s := strings.Split(p, "/")
+	for i, segment := range s {
+		if v, err := url.PathUnescape(segment); err == nil {
+			s[i] = v
+		}
+	}
+	return s
+}
+`
+
+// notFoundCase is a directory the path of an unknown page may fall in.
+type notFoundCase struct {
+	d        *dir
+	segments []string
+	chain    string // what serves the directory's paths
+}
+
+// condition writes the test that a path, split into templstackS, falls in
+// the case's directory.
+func (c notFoundCase) condition() string {
+	conds := []string{"len(templstackS) >= " + strconv.Itoa(len(c.segments))}
+	for i, s := range c.segments {
+		if isParam(s) {
+			conds = append(conds, fmt.Sprintf(`templstackS[%d] != ""`, i))
+		} else {
+			conds = append(conds, fmt.Sprintf("templstackS[%d] == %q", i, s))
+		}
+	}
+	return strings.Join(conds, " && ")
+}
+
+// pathCases returns the directories below the root, not groups, that a
+// switch on the path of an unknown page tests, each with chain, what serves
+// its paths, as key gives it: deeper directories
+// first, and among directories of one depth the more specific first, as
+// the mux prefers a literal segment to a parameter. A directory is left out
+// when what serves it is what serves the directory above and no other
+// directory tested before it could take its paths, so the generated code
+// holds no case that changes nothing.
+func (e *emitter) pathCases(key func(*dir) string) []notFoundCase {
+	var all []notFoundCase
+	for _, d := range e.t.dirs[1:] {
+		if !d.group {
+			segments, _ := e.t.dirURL(d.Rel)
+			all = append(all, notFoundCase{d, segments, key(d)})
+		}
+	}
+	needed := map[*dir]bool{}
+	for _, c := range all {
+		needed[c.d] = c.chain != key(fallback(c.d))
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, c := range all {
+			if needed[c.d] {
+				continue
+			}
+			for _, o := range all {
+				if needed[o.d] && o.chain != c.chain && !isAncestor(o.d, c.d) && matchesPrefix(o.segments, c.segments) {
+					needed[c.d], changed = true, true
+					break
+				}
+			}
+		}
+	}
+	cases := slices.DeleteFunc(all, func(c notFoundCase) bool { return !needed[c.d] })
+	slices.SortStableFunc(cases, func(a, b notFoundCase) int {
+		if len(a.segments) != len(b.segments) {
+			return len(b.segments) - len(a.segments)
+		}
+		for i := range a.segments {
+			aParam, bParam := isParam(a.segments[i]), isParam(b.segments[i])
+			switch {
+			case bParam && !aParam:
+				return -1
+			case aParam && !bParam:
+				return 1
+			}
+		}
+		return strings.Compare(strings.Join(a.segments, "/"), strings.Join(b.segments, "/"))
+	})
+	return cases
+}
+
+// fallback returns the directory whose case serves the paths of d when d
+// has none: the nearest directory above it that is not a group, whose URL
+// the paths start with.
+func fallback(d *dir) *dir {
+	d = d.parent
+	for d.group {
+		d = d.parent
+	}
+	return d
+}
+
+// isAncestor reports whether a is d or a directory above it.
+func isAncestor(a, d *dir) bool {
+	for ; d != nil; d = d.parent {
+		if d == a {
+			return true
+		}
+	}
+	return false
+}
+
+// matchesPrefix reports whether the segments of pattern match the first
+// segments of the path that segments describes: a literal the same
+// literal, a parameter any segment.
+func matchesPrefix(pattern, segments []string) bool {
+	if len(pattern) > len(segments) {
+		return false
+	}
+	for i, s := range pattern {
+		if !isParam(s) && s != segments[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// errorFunc writes the function that renders d's error page inside its
+// layouts, reading the parameters the layouts take from the path's
+// segments; it returns nil when one of them is not valid there.
+func (e *emitter) errorFunc(d *dir) {
+	b := &e.b
+	layouts := e.t.layouts(d)
+	fmt.Fprintf(b, "\n// %s renders the error page of %s inside its layouts.\nfunc %s(templstackS []string, templstackStatus int) %s {\n",
+		e.errFuncs[d], e.t.dirName(d), e.errFuncs[d], e.comp)
+	segments, params := e.t.dirURL(d.Rel)
+	vars := map[string]string{}
+	guarded := false
+	for _, p := range params {
+		if !takenBy(layouts, p.name) {
+			continue
+		}
+		if !guarded {
+			fmt.Fprintf(b, "\tif len(templstackS) < %d {\n\t\treturn nil\n\t}\n", len(segments))
+			guarded = true
+		}
+		i := slices.Index(segments, "{"+p.name+"}")
+		vars[p.name] = varName(i)
+		fmt.Fprintf(b, "\t%s, %s := %s(templstackS[%d])\n\tif !%s {\n\t\treturn nil\n\t}\n", varName(i), okName, e.reader(p.param), i, okName)
+	}
+	fmt.Fprintf(b, "\treturn %s\n}\n", e.wrap(layouts, vars, e.ref(d.errorPage)+"(templstackStatus)"))
+}
+
+// takenBy reports whether one of fns takes the parameter name.
+func takenBy(fns []*fn, name string) bool {
+	return slices.ContainsFunc(fns, func(f *fn) bool { return takes(f, name) })
+}
+
+// prefixed writes list after a comma, or nothing for an empty list.
+func prefixed(list string) string {
+	if list == "" {
+		return ""
+	}
+	return ", " + list
+}

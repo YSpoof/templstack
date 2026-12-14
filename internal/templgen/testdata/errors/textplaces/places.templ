@@ -1,0 +1,23 @@
+package textplaces
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Places() {
+	{{ n := State(ctx, 1) }}
+	<textarea>@Text(n.Get())</textarea>
+	<title>@Text(n.Get())</title>
+	<table>@Text(n.Get())</table>
+	<table><tr>@Text(n.Get())</tr></table>
+	<select>
+		for range 2 {
+			@Text(n.Get())
+		}
+	</select>
+	<ul><li>@Text(n.Get())</li></ul>
+	{{ c := Text(n.Get()) }}
+	<textarea>@c</textarea>
+	<title><b>@c</b></title>
+	<p>@c</p>
+	{{ e := Effect(n.Get(), func(v int) { n.Set(v) }) }}
+	<textarea>@e</textarea>
+}

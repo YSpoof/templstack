@@ -1,0 +1,1739 @@
+# client-navigation Specification
+
+## Purpose
+
+Lets a visitor move between pages of an application without the browser
+loading a new document, while every link keeps working without JavaScript.
+
+## Requirements
+
+### Requirement: Links that navigate in place
+A click on a same-origin `http` or `https` link whose path matches a page of
+the application SHALL fetch the destination and replace the document's head
+region (requirement "Head region follows the page") and body with the
+destination's, without a document load and with nothing written on the link.
+The new page's bindings SHALL work as after a normal load. The address bar
+SHALL show the destination and a history entry SHALL be added.
+
+#### Scenario: Plain link to a listed page
+- **WHEN** a visitor clicks `<a href="/about">` and `/about` is in the page list
+- **THEN** the page shows the content of `/about`, the address is `/about`, and no new document was loaded
+
+#### Scenario: New page is interactive
+- **WHEN** the destination holds a counter and the visitor clicks its button after navigating
+- **THEN** the counter changes
+
+#### Scenario: Link to a path not in the list
+- **WHEN** a visitor clicks a same-origin link to `/files/report.pdf`, which matches no page pattern
+- **THEN** the browser loads the destination as a new document
+
+### Requirement: The page list
+The browser SHALL learn the application's pages from the module
+`/_templstack/pages.js` of the handler that served the page, whose patterns
+and registration the `routing` capability specifies (requirement "Page list
+for client navigation"). A link SHALL be a page of the application when its
+path matches a pattern; a parameter segment SHALL match any non-empty
+segment.
+
+#### Scenario: Parameter value the server refuses
+- **WHEN** `/posts/{}` is in the list and a visitor clicks a link to `/posts/abc` for a page with an integer parameter
+- **THEN** the destination is fetched and the server's not-found page is shown in place
+
+#### Scenario: Unknown path
+- **WHEN** a visitor clicks a link to `/nothing-here`, which matches no pattern
+- **THEN** the browser loads it as a document and shows the server's not-found page
+
+#### Scenario: Page of another tree
+- **WHEN** a page served by `lan.Handler()` links to `/admin`, a page of another tree, and the visitor hovers and clicks it
+- **THEN** nothing is prefetched or fetched in place, and `/admin` loads as a document
+
+### Requirement: Program without a page list
+A program that registered no page list, or a page without a build of its
+own, SHALL have no in-place navigation: every link SHALL load as a document,
+and back and forward SHALL be the browser's. A program without generated
+routes that wants in-place navigation SHALL call `ui.RegisterPages` itself.
+
+#### Scenario: No route list
+- **WHEN** `/_templstack/pages.js` exports `null` and a visitor clicks a link to another page of the program
+- **THEN** that page loads as a document and nothing was fetched in advance
+
+#### Scenario: Back and forward without a list
+- **WHEN** a visitor follows two links in a program without a page list and goes back
+- **THEN** the browser loads the earlier page as a document
+
+#### Scenario: Pages registered by hand
+- **WHEN** a program without generated routes calls `ui.RegisterPages("/", "/about")` and a visitor clicks a link to `/about`
+- **THEN** `/about` is shown in place
+
+### Requirement: Only pages of the same build are swapped in
+A fetched destination SHALL be swapped in place only when its response
+carries the header `X-Templstack-Page` with the same build value that the current
+page's script element carries in `data-templstack-build`. A response without the
+header, or with another value, SHALL load as a document.
+
+#### Scenario: Another handler on a listed path
+- **WHEN** a link matches a listed pattern but the path is served by another handler that sends no `X-Templstack-Page`
+- **THEN** the destination loads as a document
+
+#### Scenario: Uploaded file copying the head
+- **WHEN** a listed path answers with an HTML file that copies the page's head but has no `X-Templstack-Page` header
+- **THEN** the destination loads as a document
+
+#### Scenario: New deploy
+- **WHEN** the response carries `X-Templstack-Page` with another build value than the page's `data-templstack-build`
+- **THEN** the destination loads as a document
+
+### Requirement: The build value
+BUILD SHALL be 24 hexadecimal characters of a hash over the runtime modules,
+every expression module and page list the program serves, each tree's too,
+and a SHA-256 of the running executable. It SHALL be the same for every page
+of one build, whichever tree's handler served it, and across restarts, and
+SHALL change when any of them changes. A registration made after pages were
+served SHALL change it. The framework's script element SHALL carry
+`data-templstack-build="BUILD"`.
+
+#### Scenario: Restart of the same build
+- **WHEN** the same program is restarted and a visitor on an open page follows a link
+- **THEN** the build values match and the destination is shown in place
+
+#### Scenario: Changed expression table
+- **WHEN** a template change alters the expression table and the program is rebuilt
+- **THEN** its pages carry a different build value
+
+#### Scenario: Late registration
+- **WHEN** `ui.RegisterPages` is called after pages were served
+- **THEN** the pages rendered afterwards carry a different build value
+
+#### Scenario: Page moved between trees
+- **WHEN** a page moves from one route tree to another of the same program and the program is rebuilt, the executable's digest being unavailable
+- **THEN** its pages carry a different build value
+
+#### Scenario: Two handlers of one program
+- **WHEN** the handlers of two trees of one program serve pages
+- **THEN** the pages of both carry the same build value
+
+### Requirement: The page header
+A response whose body is a page rendered by the framework SHALL carry
+`X-Templstack-Page: BUILD`, whatever its status: a page (200), a page that used
+`ui.NotFound` (404), and the error page (404, 500, or the status `ui.Fail`
+chose). A page an
+application renders itself through the framework, such as
+`ui.Page(ui.NotFound(nil))`, SHALL carry it too. It SHALL be sent only for
+`GET` and `HEAD`.
+
+#### Scenario: Page and not-found page
+- **WHEN** `GET /` renders with status 200 and a page renders `ui.NotFound(...)` with status 404
+- **THEN** both responses carry `X-Templstack-Page` with the build value the script element announces
+
+#### Scenario: Error page
+- **WHEN** the error page renders for a path that names no page (404) and for a failed page (500)
+- **THEN** both responses carry `X-Templstack-Page` with the build value the script element announces
+
+#### Scenario: Error page of a chosen status
+- **WHEN** the error page renders for a page that rendered `@ui.Fail(403)`
+- **THEN** the response carries `X-Templstack-Page` with the build value the script element announces
+
+#### Scenario: HEAD request
+- **WHEN** `HEAD /` is requested
+- **THEN** the response carries the header
+
+#### Scenario: Other methods
+- **WHEN** a page is requested with `POST`
+- **THEN** the response carries no `X-Templstack-Page`
+
+#### Scenario: Not-found page rendered by the application
+- **WHEN** an application serves `ui.Page(ui.NotFound(nil))` for unknown paths
+- **THEN** that 404 is rendered through the framework and carries `X-Templstack-Page`
+
+#### Scenario: Plain 404 of a tree without an error page
+- **WHEN** a route tree without any error page receives a path that names no page
+- **THEN** the plain 404 carries no `X-Templstack-Page`
+
+#### Scenario: Plain error answer
+- **WHEN** a page's render fails and no error page is declared, or the error page itself fails, and the response is the plain 500
+- **THEN** the response carries no `X-Templstack-Page`
+
+#### Scenario: Framework files
+- **WHEN** `/_templstack/runtime.js` or a procedure endpoint answers
+- **THEN** the response carries no `X-Templstack-Page`
+
+#### Scenario: Redirect fetched for navigation in place
+- **WHEN** a page that renders `@ui.Redirect("/login")` is requested with `X-Templstack-Navigate: 1`
+- **THEN** the 204 answer carries `X-Templstack-Page` with the build value
+
+#### Scenario: Redirect of a document load
+- **WHEN** the same page is requested without `X-Templstack-Navigate`
+- **THEN** the 303 answer carries no `X-Templstack-Page`
+
+### Requirement: What does not carry the page header
+Nothing but a rendered page and the 204 redirect answer of a page fetched
+for navigation in place SHALL carry the header: not a plain answer (the plain
+404 of a tree without an error page, the plain 500 of a page that fails
+without an error page or of an error page that fails), not the 303 or 308
+answer of a page that redirected on a document load, not a refused
+redirect's 500, not the framework's files and endpoints (their redirect
+answers included), not another handler's response.
+
+#### Scenario: Another handler
+- **WHEN** a path matched by a page pattern is served by another handler
+- **THEN** its response carries no `X-Templstack-Page`
+
+#### Scenario: Procedure redirect
+- **WHEN** a procedure calls `cx.Redirect("/account")`
+- **THEN** its 204 answer carries no `X-Templstack-Page`
+
+### Requirement: Header and build agree
+The header and the `data-templstack-build` of one response SHALL be equal, the
+build being computed once per render.
+
+#### Scenario: Registration during a render
+- **WHEN** `ui.RegisterPages` is called while a page renders
+- **THEN** that response's header and its script element's `data-templstack-build` are still equal
+
+### Requirement: Until the page list is loaded
+Until the page list has loaded, links SHALL load as documents. A failed load
+of the list SHALL be reported in the console once, and links SHALL then load
+as documents.
+
+#### Scenario: List fails to load
+- **WHEN** the request for `/_templstack/pages.js` fails and the visitor clicks two links
+- **THEN** both load as documents and the failure is reported once
+
+### Requirement: Excluding links
+`data-templstack-reload` on a link or any of its ancestors, with any value, SHALL
+mean a normal load. No value turns in-place navigation back on, so content
+placed as data cannot undo an author's exclusion.
+
+#### Scenario: Link inside an excluded navigation
+- **WHEN** a visitor clicks a link to a listed page inside `<nav data-templstack-reload>`
+- **THEN** the destination loads as a document
+
+#### Scenario: Value off below
+- **WHEN** that link carries `data-templstack-reload="off"`
+- **THEN** the destination still loads as a document
+
+### Requirement: Ordinary browser behavior is kept
+A click SHALL be left to the browser when a modifier key is held, when it is
+not the primary button, when the link has a `download` attribute, a `target`
+other than `_self` or a `rel` containing `external`, when the event was
+already cancelled, when the URL has another origin or scheme, or when it
+differs from the current one only in its fragment. Navigations not started
+by a link or a GET form, such as those of scripts, SHALL stay with the
+browser.
+
+#### Scenario: Open in a new tab
+- **WHEN** a visitor clicks a link to a listed page with the control key held
+- **THEN** the runtime does nothing and the browser opens a new tab
+
+#### Scenario: External relation
+- **WHEN** a visitor clicks `<a href="/about" rel="external">`
+- **THEN** the destination loads as a document
+
+#### Scenario: Navigation by a script
+- **WHEN** a script sets `location.href` to a listed page
+- **THEN** the browser loads it as a document
+
+### Requirement: Fetched pages without noscript
+`noscript` regions of the head SHALL be removed from the text of a fetched
+page before it is parsed, so a `noscript` with content that does not belong
+in a head neither breaks the navigation nor makes the browser request what it
+names.
+
+#### Scenario: noscript in the head
+- **WHEN** a listed page has `<noscript><img src="/pixel.gif"></noscript>` in its head and a visitor follows a link to it
+- **THEN** the page is shown in place and `/pixel.gif` is not requested
+
+### Requirement: Pages with noscript outside the head load as documents
+A fetched page whose text still holds a `noscript` start tag (in its body, or
+in its head after the removal stopped) SHALL load as a document: a parser
+with scripting off reads the content as markup, and an end tag there can
+close an ancestor and carry what follows out of the `noscript`, into the
+live document.
+
+#### Scenario: noscript in the body
+- **WHEN** a listed page has `<div><noscript></div><img src=x onerror="..."></noscript></div>` in its body and a visitor follows a link to it
+- **THEN** the page loads as a document, the image is not in the document and its handler does not run
+
+#### Scenario: SVG element named noscript
+- **WHEN** a listed page has an SVG element named `noscript`
+- **THEN** the page loads as a document
+
+### Requirement: Base target
+A `<base target>` of the document SHALL count for a link without its own
+`target`: a target other than `_self` means a normal load.
+
+#### Scenario: Base target blank
+- **WHEN** the page has `<base target="_blank">` and a visitor clicks a link to a listed page without a `target`
+- **THEN** the browser handles it as a link with `target="_blank"`
+
+### Requirement: Fallback to a document load
+When the destination cannot be shown in place, the browser SHALL load it as a
+normal document. This applies to a network failure, a response that is not
+HTML, and a response that was redirected to another origin. The framework's
+redirect answer (204 with `X-Templstack-Redirect` and the page's own build in
+`X-Templstack-Page`) is not a response that is not HTML: it is followed as
+"Redirect answers shown in place" says. A response with an error status that
+is HTML SHALL be shown in place.
+
+#### Scenario: Not HTML
+- **WHEN** a link to a listed page answers with a file download
+- **THEN** the browser handles it as a normal navigation
+
+#### Scenario: Not-found page of a listed pattern
+- **WHEN** a link matches a listed pattern and the server answers with an HTML 404 page
+- **THEN** that page is shown in place and the address is the link's URL
+
+#### Scenario: Framework redirect answer
+- **WHEN** a link to a listed page answers with 204, `X-Templstack-Redirect: /login` and the page's build in `X-Templstack-Page`
+- **THEN** no document is loaded for the link and `/login` is handled by the one function of every navigation
+
+### Requirement: History and scroll
+Back and forward SHALL show the earlier page in place. A new navigation that
+shows a page in place SHALL scroll to the top, or to the element named by the
+URL's fragment, unless the link or form asks to keep the scroll position with
+`data-templstack-noscroll`. Going back or forward SHALL restore the scroll
+position the page had when it was left.
+
+#### Scenario: Back
+- **WHEN** a visitor follows a link to a listed page and then goes back
+- **THEN** the first page is shown again without a document load, at its earlier scroll position
+
+#### Scenario: Kept position
+- **WHEN** a visitor scrolled down follows a link to a listed page that carries `data-templstack-noscroll`
+- **THEN** the destination is shown at the same scroll position
+
+### Requirement: Prefetch
+Fetching ahead SHALL be off by default. The nearest element among a link and
+its ancestors that carries `data-templstack-preload` SHALL decide: `hover`
+fetches on a resting pointer, a touch start or a keyboard focus; `visible`
+also once the link is in the viewport; `off` turns it off below for good;
+any other value fetches nothing. A fetched destination SHALL be used for a
+click within 30 seconds.
+
+#### Scenario: Hover without the attribute
+- **WHEN** the pointer rests on a link to a listed page with no `data-templstack-preload` on it or its ancestors
+- **THEN** nothing is requested until the click
+
+#### Scenario: Hover with preload
+- **WHEN** the pointer rests on a link to a listed page inside `<nav data-templstack-preload="hover">` and the visitor then clicks it
+- **THEN** the destination is requested once, before the click
+
+#### Scenario: Turned off below
+- **WHEN** that link carries `data-templstack-preload="off"`
+- **THEN** nothing is requested until the click
+
+#### Scenario: Unknown value
+- **WHEN** a link carries `data-templstack-preload="eager"`
+- **THEN** nothing is requested until the click
+
+### Requirement: Latest navigation wins
+When a visitor starts a second navigation before the first has finished, the
+first SHALL be abandoned and only the second destination SHALL be shown.
+
+#### Scenario: Two quick clicks
+- **WHEN** a visitor clicks one link to a listed page and immediately another
+- **THEN** the page ends on the second destination
+
+### Requirement: Link to the page already shown
+A click on a link to a listed page whose URL equals the current URL and has no
+fragment SHALL load that page again in place and replace the current history
+entry instead of adding one.
+
+#### Scenario: Same URL twice
+- **WHEN** a visitor on `/about` clicks a link to a listed page to `/about` and then goes back
+- **THEN** the page is loaded again in place, history holds one entry for `/about`, and going back shows the page visited before `/about`
+
+### Requirement: Fragment links within a page
+A link that differs from the current URL only in its fragment, or that has a
+fragment and points to the current page, SHALL be left to the browser. Back
+and forward between such entries of the page on screen SHALL scroll to the
+position the entry had, or to the element its fragment names, without loading
+anything.
+
+#### Scenario: Back from a fragment
+- **WHEN** a visitor clicks a link to `#details` on the page shown and then goes back
+- **THEN** the page scrolls to where it was before the click and nothing is requested
+
+#### Scenario: Forward to a fragment
+- **WHEN** the visitor then goes forward
+- **THEN** the page scrolls to the element `details` and nothing is requested
+
+### Requirement: Attributes of the html element
+A navigation SHALL copy the attributes of the destination's `html` element to
+the current one and remove those the destination lacks, except attributes
+starting with `data-ts-` and the runtime's own marks, `data-templstack` and
+`data-templstack-pending`, which SHALL be neither copied nor removed. Bindings
+on the `html` element SHALL NOT be supported.
+
+#### Scenario: Language attribute
+- **WHEN** a visitor navigates in place from a page with `<html lang="en">` to one with `<html lang="pt">`
+- **THEN** the `html` element has `lang="pt"`
+
+#### Scenario: Binding marker on the html element
+- **WHEN** the destination's `html` element carries an attribute starting with `data-ts-`
+- **THEN** that attribute is not copied to the current `html` element
+
+#### Scenario: Pending mark during the swap
+- **WHEN** a slow navigation set `data-templstack-pending` on the `html` element and the destination's `html` element lacks it
+- **THEN** the swap leaves it, and the runtime removes it once the destination is shown
+
+### Requirement: Same behavior with and without the Navigation API
+Every requirement of this capability SHALL hold in the same way whether the
+browser offers navigation interception through the Navigation API or only
+the History API. The runtime SHALL use the Navigation API where the browser
+offers interception and the History API otherwise.
+
+#### Scenario: Browser with the Navigation API
+- **WHEN** a browser that offers navigation interception follows a link to a listed page to `/about`, then goes back, then follows a fragment link and goes back again
+- **THEN** each step shows the same pages, addresses and scroll positions as in a browser without the Navigation API, and no new document is loaded
+
+#### Scenario: Browser without the Navigation API
+- **WHEN** a browser without `window.navigation` follows the same steps
+- **THEN** each step shows the same pages, addresses and scroll positions, and no new document is loaded
+
+#### Scenario: Failure under either API
+- **WHEN** a link to a listed page points to a response that is not HTML, in a browser with and in one without the Navigation API
+- **THEN** both browsers load the destination as a normal document
+
+### Requirement: Every history entry belongs to a page
+Every history entry SHALL belong to the page it was made on. On back or
+forward, an entry of the page on screen that the application made SHALL be
+left alone, an entry the framework made SHALL be shown in place, and any
+other entry SHALL load its destination as a document.
+
+#### Scenario: Application entry of the page on screen
+- **WHEN** the application calls `history.pushState` on the page shown and the visitor goes back and forward across that entry
+- **THEN** the framework does nothing for it and the application's own handling runs
+
+#### Scenario: Entry made by the framework
+- **WHEN** a visitor follows a link in place and goes back
+- **THEN** the earlier page is shown in place
+
+#### Scenario: Application entry made on another page
+- **WHEN** the visitor goes back to an entry the application made on a different page than the one on screen
+- **THEN** its destination loads as a document, so address and page stay together
+
+#### Scenario: Entry that bypassed the framework
+- **WHEN** a script made an entry without the framework's wrapper and the visitor goes back to it
+- **THEN** its destination loads as a document
+
+### Requirement: History state is not destroyed
+The framework SHALL NOT destroy history state it did not write. It SHALL add
+its own member `templstack` to a plain-object state, and write nothing into any
+other state; applications SHALL NOT use that member.
+
+#### Scenario: Plain-object state
+- **WHEN** the application set the state `{ tab: 2 }` on an entry and the framework records its position there
+- **THEN** the state is `{ tab: 2, templstack: ... }` and `tab` is unchanged
+
+#### Scenario: State that cannot hold the member
+- **WHEN** the application's state for an entry is a string or `null`
+- **THEN** the framework leaves it as it is and treats the entry as the application's
+
+### Requirement: Scroll per entry
+Scroll positions SHALL be kept per entry, the application's entries
+included. The framework SHALL take over scroll restoration as soon as it is
+able to navigate in place, that is when it has its build and the page list,
+not at the first navigation. After a reload of the document it SHALL restore
+the position from its own state. Without a build or a list, the browser's own
+restoration SHALL be left alone.
+
+#### Scenario: Two entries of one page
+- **WHEN** the visitor scrolls on an entry the framework made, then on an application entry of the same page, and goes back and forward between them
+- **THEN** each entry returns to its own position
+
+#### Scenario: Reload of the document
+- **WHEN** the visitor scrolls and reloads the document
+- **THEN** the framework restores the position from its own state
+
+#### Scenario: Without a build or a list
+- **WHEN** the page has no build of its own or the program registered no page list, and the page is reloaded
+- **THEN** the browser's own scroll restoration applies
+
+### Requirement: Both drivers keep entries alike
+The Navigation API driver and the History API driver SHALL treat every entry
+alike for the same sequence of steps, and what is remembered per entry SHALL
+be bounded, by the same bound for both: 200 entries, the oldest dropped.
+
+#### Scenario: Same sequence, both drivers
+- **WHEN** the same sequence of in-place navigations, application entries and back and forward steps runs under each driver
+- **THEN** both show the same pages and positions
+
+#### Scenario: Many application entries
+- **WHEN** the application makes more than 200 entries and the visitor goes back to the oldest
+- **THEN** the oldest were forgotten and that entry loads as a document, under either driver
+
+### Requirement: Links inside shadow roots
+A link inside a shadow root SHALL be left to the browser.
+
+#### Scenario: Link in a shadow root
+- **WHEN** a visitor clicks a link to a listed page inside a shadow root
+- **THEN** the browser loads it as a document
+
+### Requirement: Area and SVG links
+`area` links and links inside SVG SHALL be followed in place like any other
+link to a listed page.
+
+#### Scenario: Image map
+- **WHEN** a visitor clicks an `area` element whose `href` is a listed page
+- **THEN** the page is shown in place
+
+### Requirement: Redirects are never shown in place
+The runtime SHALL fetch pages without following HTTP redirects (status 3xx),
+so a destination that answers with an HTTP redirect SHALL load as a document,
+with or without a hover first. The framework's redirect answer to a page
+fetched for navigation in place (204 with `X-Templstack-Redirect`) is not an
+HTTP redirect: the runtime follows it as "Redirect answers shown in place"
+says.
+
+#### Scenario: Redirect to another listed page
+- **WHEN** a link to `/old` is answered by another handler's HTTP redirect to `/new` within the origin
+- **THEN** the runtime does not follow it and `/old` loads as a document, which ends on `/new`
+
+#### Scenario: Redirect after a hover
+- **WHEN** a visitor hovers a link whose destination answers with an HTTP redirect and then clicks it
+- **THEN** it loads as a document, as without the hover
+
+### Requirement: Unclosed noscript in a fetched head
+A fetched page whose head holds a `noscript` that is never closed SHALL make
+its link load as a document.
+
+#### Scenario: Unclosed noscript
+- **WHEN** a listed page's head has `<noscript>` without a closing tag
+- **THEN** the link loads as a document
+
+### Requirement: Page without a build attribute
+A page whose script element has no `data-templstack-build` SHALL make the runtime
+log one console message, and its links SHALL load as documents.
+
+#### Scenario: No build attribute
+- **WHEN** a page loads the runtime without `data-templstack-build` and the visitor clicks two links
+- **THEN** one message is logged and both links load as documents
+
+### Requirement: Navigation request and event
+The runtime's page requests SHALL carry the header `X-Templstack-Navigate: 1`.
+After a page was shown in place, the event `templstack:navigate` with
+`{url, driver}` SHALL fire on the document.
+
+#### Scenario: Request header
+- **WHEN** a link is followed in place
+- **THEN** the request carries `X-Templstack-Navigate: 1`
+
+#### Scenario: Event after the swap
+- **WHEN** a page was shown in place
+- **THEN** `templstack:navigate` fired on the document with the page's URL and the name of the driver
+
+### Requirement: Back and forward fetch again
+Going back or forward to an entry of another page SHALL fetch the page
+again, so state in the page starts fresh. An entry of the page on screen
+that differs only in the page's URL-state keys SHALL NOT be fetched: its
+URL state is set from the entry's URL.
+
+#### Scenario: State after back
+- **WHEN** a visitor raises a counter, follows a link and goes back
+- **THEN** the counter shows the value the server rendered
+
+#### Scenario: Back within URL state
+- **WHEN** a visitor on `/posts?page=2`, reached by a link from `/posts` that declares `page`, goes back
+- **THEN** nothing is fetched and `page` is 1
+
+### Requirement: Fragment entries of application URLs
+A fragment entry of a URL the application made on the page on screen SHALL be
+that page's own: going back or forward to it SHALL NOT reload, under both
+drivers.
+
+#### Scenario: Application fragment entry
+- **WHEN** the application pushes `/about#a` on the page `/about` and the visitor goes back and forward across it
+- **THEN** no document is loaded and the page stays
+
+### Requirement: The application clearing its state
+When the application sets its history state to nothing on an entry the
+framework made, the application SHALL read nothing back; the framework keeps
+its mark elsewhere.
+
+#### Scenario: State set to null
+- **WHEN** the application calls `history.replaceState(null, "")` on an entry the framework made
+- **THEN** `history.state` is `null` and the entry is still the framework's when reached by back or forward
+
+### Requirement: What is remembered per entry is bounded
+What the framework remembers per entry, scroll positions included, SHALL be
+bounded.
+
+#### Scenario: Many entries
+- **WHEN** a visitor makes far more entries than the bound and scrolls on each
+- **THEN** the memory held for them stays bounded and the oldest positions are dropped
+
+### Requirement: The server writes a digest of the head
+The server SHALL compute a digest of the head it rendered, covering what
+affects rendering and behavior: everything in the head except `title`,
+`meta`, `link` elements that are not stylesheets, and the per-render
+attributes of the framework's own script element. It SHALL write the digest
+on the framework's script element as `data-templstack-head`.
+
+#### Scenario: Digest on the script element
+- **WHEN** a page is rendered
+- **THEN** its script element carries `data-templstack-head`
+
+#### Scenario: Titles do not matter
+- **WHEN** two pages of one layout differ only in their `title`
+- **THEN** their digests are equal
+
+### Requirement: What the digest counts
+The digest SHALL never depend on the text of a `title`, whatever characters it
+holds, and computing it SHALL never fail a page. `meta` elements that change
+behavior (every `http-equiv`, and names such as `referrer`, `viewport`,
+`color-scheme`, `theme-color`) SHALL count; descriptive ones (`description`,
+`keywords`, `author`, `generator`, `robots`, `og:`, `twitter:`, `article:`)
+SHALL NOT. The value of a `nonce` attribute SHALL NOT count.
+
+#### Scenario: Title with odd characters
+- **WHEN** a page's `title` holds non-ASCII or invalid text
+- **THEN** the page renders and its digest equals that of the same page with another title
+
+#### Scenario: Content-Security-Policy meta
+- **WHEN** two pages differ only in a `Content-Security-Policy` `meta` element
+- **THEN** their digests differ
+
+#### Scenario: Nonces
+- **WHEN** one page is rendered twice with different `nonce` attribute values
+- **THEN** the digests are equal
+
+### Requirement: A page is shown in place only with equal digests
+The browser SHALL show a fetched page in place only when its own page's
+digest and the fetched page's digest are both present and equal, and
+otherwise load the document. The browser SHALL NOT inspect the head, so
+scripts or styles that other code or browser extensions add to the live head
+never change the outcome.
+
+#### Scenario: Two pages of one layout
+- **WHEN** two pages of one layout with different titles are linked
+- **THEN** the destination is shown in place
+
+#### Scenario: Page with its own inline style
+- **WHEN** the destination is a `bare` page with its own inline style in the head
+- **THEN** the link loads as a document
+
+#### Scenario: Style added by a script
+- **WHEN** a script adds a `style` element to the live head and the visitor follows a link to a page of the same layout
+- **THEN** the destination is still shown in place
+
+#### Scenario: Response without a digest
+- **WHEN** the fetched page's script element has no `data-templstack-head`
+- **THEN** the link loads as a document
+
+### Requirement: Redirecting destinations are remembered
+A fetched-ahead destination that answered with an HTTP redirect SHALL be
+remembered as loading as a document for the lifetime of fetched-ahead pages,
+so a hover followed by a click costs one request by the runtime and the
+document load, not a second request by the runtime. A fetched-ahead
+destination that answered with the framework's redirect answer SHALL be kept
+as "Prefetch keeps a redirect answer" says.
+
+#### Scenario: Hover then click on a redirecting link
+- **WHEN** a visitor hovers a link whose destination answers with an HTTP redirect and then clicks it
+- **THEN** the runtime made one request for it and the document load follows without another
+
+### Requirement: Which meta and link elements count
+A `meta` element SHALL be left out of the digest only when it has no
+`http-equiv` and every `name`, `property` and `itemprop` it carries is
+descriptive. A `link` SHALL count when its `rel` holds `stylesheet`, it has
+`as="style"`, or it carries an event attribute. The render's token SHALL
+never enter the digest, so a reactive attribute on a head element does not
+change it. A head the scanner cannot read SHALL still give equal digests for
+equal pages.
+
+#### Scenario: Meta with a behavior name among descriptive ones
+- **WHEN** a `meta` carries `name="description"` and `itemprop="referrer"`
+- **THEN** it counts, since not every name is descriptive
+
+#### Scenario: Preloaded style link
+- **WHEN** two pages differ only in a `link rel="preload" as="style"`
+- **THEN** their digests differ
+
+#### Scenario: Reactive attribute in the head
+- **WHEN** a head element carries a reactive attribute and the page is rendered twice, with different tokens
+- **THEN** the digests are equal
+
+#### Scenario: Head the scanner cannot read
+- **WHEN** the same page with a malformed head is rendered twice
+- **THEN** the digests are equal
+
+### Requirement: Rest patterns in the page list
+A pattern ending in `/{...}` SHALL match its prefix and every path below it:
+`/files/{...}` matches `/files`, `/files/a` and `/files/a/b`. The other
+pattern forms SHALL match as before.
+
+#### Scenario: Deep path under a rest pattern
+- **WHEN** `/files/{...}` is in the list and a visitor clicks a link to `/files/a/b`
+- **THEN** the destination is fetched and shown in place
+
+#### Scenario: Prefix itself
+- **WHEN** a visitor clicks a link to `/files`
+- **THEN** the destination is fetched and shown in place
+
+#### Scenario: Neighbouring path
+- **WHEN** a visitor clicks a link to `/filesx`
+- **THEN** it loads as a document
+
+### Requirement: Entries that are never pages
+A path that matches an entry of the page list starting with `!` SHALL NOT be a
+page: a link to it loads as a document and is not requested in advance, even
+when a page pattern also covers it.
+
+#### Scenario: Handler under a rest page
+- **WHEN** the list holds `/files/{...}` and `!/files/export`, and a visitor clicks a link to `/files/export`
+- **THEN** it loads as a document and nothing was requested in place first
+
+### Requirement: The most specific entry decides
+Among all entries of the page list that match a path, page entries and `!`
+entries, the most specific SHALL decide, as the standard mux does: a literal
+segment beats `{}`, which beats `{...}`. With equal patterns the `!` entry
+SHALL win.
+
+#### Scenario: Rest page, endpoint and page
+- **WHEN** the list holds the rest page `/{...}`, the endpoint `!/api/{}` and the page `/api/docs`
+- **THEN** a link to `/api/docs` is a page and a link to `/api/x` is not
+
+#### Scenario: Equal patterns
+- **WHEN** the list holds both `/files/export` and `!/files/export`
+- **THEN** a link to `/files/export` is not a page
+
+### Requirement: Redirect answers shown in place
+A page fetched for navigation in place whose answer is 204 with
+`X-Templstack-Redirect` SHALL be followed only when the answer also carries
+`X-Templstack-Page` equal to the page's own build value. The destination SHALL
+then be handled by the one function of "One function for every navigation".
+An answer with the header but without the build value, or with another one,
+SHALL load the original URL as a document.
+
+#### Scenario: Link to a page that redirects
+- **WHEN** a visitor clicks a link to `/private`, which redirects to `/login`, a listed page
+- **THEN** `/login` is shown in place, the address is `/login`, and no document was loaded
+
+#### Scenario: Header without the build value
+- **WHEN** a fetched answer carries `X-Templstack-Redirect` but no `X-Templstack-Page`
+- **THEN** the link's URL loads as a document and the redirect is not followed
+
+#### Scenario: Another build
+- **WHEN** the answer carries `X-Templstack-Page` with another build value
+- **THEN** the link's URL loads as a document
+
+### Requirement: A framework redirect answer is not an HTTP redirect
+The 204 answer with `X-Templstack-Redirect` SHALL NOT count as an HTTP
+redirect or as a response that is not HTML: the requirements "Redirects are
+never shown in place" and "Fallback to a document load" concern other answers.
+
+#### Scenario: HTTP redirect still not followed
+- **WHEN** a link to a listed path answers with a 302 from another handler
+- **THEN** the destination loads as a document
+
+#### Scenario: Not HTML, no header
+- **WHEN** a link to a listed path answers with a 204 without `X-Templstack-Redirect`
+- **THEN** the destination loads as a document
+
+### Requirement: One function for every navigation
+Links, redirect answers and `ui.Go` SHALL share one function, `go(dest,
+{replace})`. A same-origin path that is a page of the page list, with the
+same build and head digest, SHALL be shown in place. Anything else SHALL load
+as a document: a path that is not a page, another head digest, a build
+mismatch, a network error. An absolute `http` or `https` URL SHALL be loaded
+with `location.assign`. Any other scheme SHALL be refused with one console
+error and no navigation.
+
+#### Scenario: Destination is not a page
+- **WHEN** a redirect points to `/files/report.pdf`, which matches no page pattern
+- **THEN** it loads as a document
+
+#### Scenario: Other head digest
+- **WHEN** a redirect points to a page whose head digest differs from the current page's
+- **THEN** it loads as a document
+
+#### Scenario: External URL
+- **WHEN** a redirect points to `https://pay.example/checkout`
+- **THEN** the browser calls `location.assign` with it
+
+#### Scenario: Script scheme
+- **WHEN** `ui.Go` is handed `javascript:alert(1)` at run time
+- **THEN** nothing navigates and one console error is logged
+
+### Requirement: A redirect answer is never dropped
+Before the navigation module is installed, and for good when it fails to
+load, `go` SHALL load every destination as a document, with the same
+destination check, the leave guard's question for `ui.Go` and none for a
+redirect. A redirect answer of a form, a procedure or a shard SHALL end on its
+destination, in place or as a document. An aborted navigation the runtime
+started SHALL leave no promise unhandled. `data-templstack="ready"` SHALL be
+set only after the module was installed or failed.
+
+#### Scenario: Form submitted before the page is ready
+- **WHEN** a form whose function redirects to `/done` is submitted in place while the navigation module is still loading
+- **THEN** `/done` loads as a document, the function ran once, and nothing is reported in the console
+
+#### Scenario: Navigation module fails to load
+- **WHEN** the navigation module fails to load and a procedure answers with a redirect to `/account`
+- **THEN** `/account` loads as a document
+
+#### Scenario: Destination without the runtime
+- **WHEN** a form's redirect in place goes to a listed page that has no `@ui.Scripts()`
+- **THEN** the page loads as a document and no unhandled rejection reaches the console
+
+### Requirement: The browser checks destinations again
+Before it navigates, the browser SHALL check every destination from a
+redirect header or from `ui.Go` against the form rule of the destination rule
+("Destination rule" of page-rendering), and SHALL refuse a destination of an
+accepted form that it cannot parse as a URL. The JavaScript check SHALL give
+the verdict that the Go check gives for every case of
+`browser/testdata/redirects.json`.
+
+#### Scenario: Port above 65535
+- **WHEN** an answer's `X-Templstack-Redirect` holds `https://pay.example:99999/`
+- **THEN** the browser refuses it with one console error and stays on the page
+
+#### Scenario: Shared table
+- **WHEN** the browser's check runs over `browser/testdata/redirects.json`
+- **THEN** it gives the table's verdict for every entry
+
+#### Scenario: Forged header
+- **WHEN** an answer's `X-Templstack-Redirect` holds `//evil.example`
+- **THEN** the browser refuses it with one console error and stays on the page
+
+### Requirement: History of a redirect
+A redirect met by a link click SHALL use the one pending history entry, as an
+HTTP redirect would: the entry added is the destination's and the redirecting
+URL never appears. A redirect from a procedure and `ui.Go` SHALL push an
+entry; a redirect from a shard and `ui.Replace` SHALL replace the current one;
+`ui.Back` SHALL go back one entry. Scroll and focus SHALL be as for any new
+navigation.
+
+#### Scenario: Link that redirects
+- **WHEN** a visitor on `/` clicks a link to `/private`, which redirects to `/login`, and then goes back
+- **THEN** history held `/` and `/login` only, and back shows `/`
+
+#### Scenario: Procedure redirect pushes
+- **WHEN** a procedure called from `/login` redirects to `/account` and the visitor goes back
+- **THEN** `/login` is shown
+
+#### Scenario: Shard redirect replaces
+- **WHEN** a shard on `/inbox` redirects to `/login` and the visitor goes back
+- **THEN** the page before `/inbox` is shown
+
+#### Scenario: Replace from a handler
+- **WHEN** a handler runs `ui.Replace("/done")` on `/form` and the visitor goes back
+- **THEN** the page before `/form` is shown
+
+### Requirement: Redirects on traversal and under both drivers
+A redirect met on back or forward SHALL show the destination in place and
+replace that entry. Both drivers SHALL behave alike for every redirect, but
+for the one exception of "A refused redirect after a committed push".
+
+#### Scenario: Both drivers
+- **WHEN** the same steps run in a browser with and in one without the Navigation API
+- **THEN** each step shows the same page, address and history
+
+#### Scenario: Redirect on back
+- **WHEN** the visitor goes back to an entry whose page now redirects to `/login`
+- **THEN** `/login` is shown in place and that entry holds `/login`
+
+### Requirement: A refused redirect after a committed push
+On the Navigation API driver without a precommit handler, a link whose
+redirect destination is refused has already committed its push, which the
+API cannot remove. The driver SHALL give that entry the current page's
+address and, once the navigation is done, go back to the entry the visitor
+was on, so the current entry, page and address match the History driver; the
+refused entry SHALL stay as the one forward entry.
+
+#### Scenario: Refused redirect without a precommit handler
+- **WHEN** on the Navigation API driver without a precommit handler a visitor on `/a` clicks a link whose answer redirects to `//evil.example`
+- **THEN** `/a` stays on screen, the current entry is the one of `/a` the visitor was on, and one forward entry holds `/a`
+
+### Requirement: Redirect chains are capped
+A navigation that meets redirect answers SHALL follow at most 10 of them in
+place; after the tenth the last destination SHALL load as a document.
+
+#### Scenario: Loop of redirects
+- **WHEN** two pages redirect to each other
+- **THEN** after 10 hops the destination loads as a document and the server's own limits apply from there
+
+### Requirement: Prefetch keeps a redirect answer
+A prefetched destination whose answer is a redirect SHALL keep that answer in
+the prefetch cache for 30 seconds, for one use, and SHALL NOT fetch the
+redirect's destination itself. A click SHALL follow the kept answer without
+a second request for the original URL.
+
+#### Scenario: Hover, then click
+- **WHEN** a visitor hovers a link whose destination redirects and then clicks it
+- **THEN** the runtime requested the link once and the click follows the kept redirect
+
+#### Scenario: Destination not prefetched
+- **WHEN** the prefetched answer redirects to `/login`
+- **THEN** `/login` is not requested before the click
+
+#### Scenario: Used once
+- **WHEN** the visitor clicks the link a second time within 30 seconds
+- **THEN** the runtime requests it again
+
+### Requirement: Redirects without JavaScript
+A page redirect SHALL work without JavaScript, as a plain HTTP 303 or 308 to
+a document load. Procedure and shard redirects SHALL need JavaScript, as the
+calls themselves do.
+
+#### Scenario: Link without JavaScript
+- **WHEN** JavaScript is disabled and a visitor follows a link to a page that redirects
+- **THEN** the browser follows the 303 and shows the destination
+
+### Requirement: Chosen statuses shown in place
+A link followed in place to a page that failed with `ui.Fail` SHALL follow the
+same rule as any other answer: the error page, which carries the page header,
+SHALL be shown in place with the link's URL in the address and a new history
+entry, under both drivers; a plain answer, which carries none, SHALL load as a
+document.
+
+#### Scenario: Forbidden page with an error page
+- **WHEN** a visitor follows a link to a listed page that renders `@ui.Fail(403)` and an error page renders
+- **THEN** the error page is shown in place, the address is the link's URL, and no document was loaded
+
+#### Scenario: Forbidden page without an error page
+- **WHEN** the same link is followed in a program without error pages
+- **THEN** the destination loads as a document and shows the plain 403
+
+### Requirement: Head region follows the page
+When the live head and the destination's head each hold one well-formed head
+region, a navigation in place SHALL replace the live region, markers
+included, with the destination's, and change nothing else in the head. A
+region is well formed when it has exactly one start and one end marker, in
+that order, both direct children of `head` and carrying the token of their
+own page: the page on screen's, or the token the destination announced.
+
+#### Scenario: Title and description follow
+- **WHEN** a visitor follows a link from a post titled `First` with description `A` to a post titled `Second` with description `B`, both inside one layout
+- **THEN** the page is shown in place, `document.title` is `Second`, and the head holds one description `meta`, `B`
+
+#### Scenario: Back restores
+- **WHEN** the visitor then goes back
+- **THEN** `document.title` is `First` and the description is `A`
+
+#### Scenario: Destination without a description
+- **WHEN** the destination's region holds a `title` and no description
+- **THEN** after the swap the head holds no description `meta`
+
+#### Scenario: Elements added by scripts stay
+- **WHEN** a script added a `meta` element to the live head outside the region and the visitor follows a link in place
+- **THEN** that `meta` element is still in the head
+
+### Requirement: Title copied without a region
+When either head lacks a well-formed head region, a navigation in place SHALL
+set the document's title to the destination's and leave the head alone.
+
+#### Scenario: Forged region in the destination
+- **WHEN** the destination's head holds a region whose markers carry a token other than the one it announced
+- **THEN** the live region stays and the document's title becomes the destination's
+
+#### Scenario: No region
+- **WHEN** neither page holds a region and their titles differ
+- **THEN** the document's title becomes the destination's and the rest of the head is unchanged
+
+#### Scenario: Region left out of the head by the parser
+- **WHEN** the destination's layout writes a `div` in its head before the region, so the parser puts the region in the body
+- **THEN** the document's title becomes the destination's and the live region stays
+
+### Requirement: Head marker in the shared table
+The kind of the head region's marker comment SHALL be written in the shared
+protocol table, and the server's and the browser's values SHALL be checked
+against it.
+
+#### Scenario: Marker kinds agree
+- **WHEN** the shared tests of the server and of the browser run
+- **THEN** both read the head marker kind from the table and fail when their own constant differs
+
+### Requirement: Link mark during a navigation
+When a link is followed in place, the runtime SHALL set the attribute
+`data-templstack-pending` with an empty value on that `a` or `area` element at
+once, and SHALL keep it until the destination is shown or the navigation
+fails, is replaced by a newer one, or turns into a document load.
+
+#### Scenario: Slow destination
+- **WHEN** a visitor clicks a link to a listed page that answers after one second
+- **THEN** the link carries `data-templstack-pending` from the click until the destination is shown
+
+#### Scenario: Second click
+- **WHEN** a visitor clicks one link to a listed page and, before it is shown, another
+- **THEN** the first link no longer carries the mark and the second one does
+
+### Requirement: Document mark during a navigation
+While a navigation in place is under way, the runtime SHALL set
+`data-templstack-pending` with an empty value on the `html` element, but only
+once the navigation has lasted 200 ms. Back and forward shown in place SHALL
+count as navigations; prefetches and moves between entries of the page on
+screen SHALL NOT.
+
+#### Scenario: Slow navigation
+- **WHEN** a navigation in place lasts one second
+- **THEN** the `html` element carries the mark from 200 ms until the destination is shown
+
+#### Scenario: Fast navigation
+- **WHEN** a navigation in place ends after 50 ms
+- **THEN** the `html` element never carried the mark
+
+#### Scenario: Back shown in place
+- **WHEN** a visitor goes back to a page of the application that takes one second to fetch
+- **THEN** the `html` element carries the mark after 200 ms and no link carries one
+
+#### Scenario: Hover prefetch
+- **WHEN** a destination is fetched ahead on hover
+- **THEN** no mark is set
+
+### Requirement: Marks are removed when a navigation ends
+The runtime SHALL remove its pending marks after the destination is shown and
+before `templstack:navigate` fires, before it starts a document load for any
+reason, when the visitor stops a navigation, and when a page is restored from
+the back-forward cache. A newer navigation SHALL keep the document's timer or
+mark.
+
+#### Scenario: Shown in place
+- **WHEN** the destination is shown and `templstack:navigate` fires
+- **THEN** the listener finds no `data-templstack-pending` on the `html` element
+
+#### Scenario: Fallback to a document load
+- **WHEN** a link to a listed page answers with a file download
+- **THEN** both marks are removed before the browser loads the destination
+
+#### Scenario: Return from the back-forward cache
+- **WHEN** a navigation fell back to a document load and the visitor goes back to the page restored from the back-forward cache
+- **THEN** neither the link nor the `html` element carries the mark
+
+### Requirement: Links to the page on screen
+The runtime SHALL set `aria-current="page"` on every link of the page that the
+rule "Which links are current" accepts: on the loaded page, on a page shown in
+place, on a shard's new content, and on a link whose `href` a reactive
+attribute changed. A link that stops being current SHALL lose the mark the
+runtime set. A document in which the runtime binds nothing SHALL get no mark.
+
+#### Scenario: Navigation bar after a navigation
+- **WHEN** the page `/about` has links to `/` and `/about` and a visitor navigates in place to `/`
+- **THEN** on the new page the link to `/` carries `aria-current="page"` and the link to `/about` does not
+
+#### Scenario: Shard content
+- **WHEN** a shard rendered again holds a link to the page on screen
+- **THEN** that link carries `aria-current="page"`
+
+#### Scenario: Reactive href
+- **WHEN** a reactive `href` of a link the runtime marked changes to another page
+- **THEN** the link no longer carries `aria-current`
+
+### Requirement: Which links are current
+A link SHALL be current when it is an `a` or `area` with `href`, of the
+page's origin and of scheme `http` or `https`, with no `#` in its URL, and
+its path, compared segment by segment with each segment percent-decoded, is
+the path on screen (exact) or a prefix of it (prefix). The query SHALL be
+ignored. The table `browser/testdata/current.json` SHALL pin the rule.
+
+#### Scenario: Exact
+- **WHEN** the page on screen is `/posts?page=2` and a link points to `/posts`
+- **THEN** the link is current
+
+#### Scenario: Fragment
+- **WHEN** the page on screen is `/about` and a link points to `/about#team`
+- **THEN** the link is not current
+
+#### Scenario: Prefix by segments
+- **WHEN** the page on screen is `/posts/7` and links to `/posts` and `/post` ask for prefix matching
+- **THEN** the link to `/posts` is current and the link to `/post` is not
+
+#### Scenario: Encoded path
+- **WHEN** the page on screen is `/caf%C3%A9` and a link points to `/café`
+- **THEN** the link is current
+
+### Requirement: Choosing how links match
+The nearest `data-templstack-current` among a link and its ancestors SHALL
+decide: `exact` or no attribute for exact matching, `prefix` for prefix
+matching, `off` for no mark. `off` on the link or any ancestor SHALL win over
+any value below it, and any other value SHALL count as `off`.
+
+#### Scenario: Section link
+- **WHEN** `<nav data-templstack-current="prefix">` holds a link to `/posts` and the page on screen is `/posts/7`
+- **THEN** the link carries `aria-current="page"`
+
+#### Scenario: Turned off above
+- **WHEN** `<footer data-templstack-current="off">` holds a link with `data-templstack-current="prefix"` to the page on screen
+- **THEN** the link carries no mark
+
+#### Scenario: Unknown value
+- **WHEN** a link to the page on screen carries `data-templstack-current="yes"`
+- **THEN** the link carries no mark
+
+### Requirement: The application's attributes are left alone
+The runtime SHALL NOT set, change or remove `aria-current` or
+`data-templstack-pending` on an element that carried the attribute before the
+runtime set it, and SHALL remove only marks it set itself while they still
+hold the value it wrote.
+
+#### Scenario: Server-rendered aria-current
+- **WHEN** the application renders `<a href="/" aria-current="step">` on `/`
+- **THEN** the attribute stays `step`
+
+#### Scenario: Application's pending attribute
+- **WHEN** the application renders `data-templstack-pending` on a link and the visitor follows another link in place
+- **THEN** the first link keeps its attribute after the navigation ends
+
+#### Scenario: Value changed by the application
+- **WHEN** the application sets `aria-current="false"` on a link the runtime marked, and the link stops being current
+- **THEN** the attribute stays `false`
+
+### Requirement: Marks belong to the browser
+The server SHALL write none of the marks, so the HTML and the head digest of a
+page SHALL be the same as without them. The runtime SHALL write them only on
+the `html` element and on links. Without JavaScript nothing SHALL be marked.
+Both drivers SHALL set and remove them alike.
+
+#### Scenario: Without JavaScript
+- **WHEN** a page is loaded with JavaScript disabled
+- **THEN** no element carries `data-templstack-pending` or an `aria-current` the application did not write
+
+#### Scenario: Both drivers
+- **WHEN** the same slow navigation, fast navigation, fallback and back step run under the Navigation API driver and the History driver
+- **THEN** the marks appear and disappear at the same points under both
+
+### Requirement: When fetched pages are forgotten
+The runtime SHALL forget every page it fetched ahead or kept when a procedure
+call or a shard's render again is sent and again when it is answered (not a
+deferred shard's load, as "Requests that empty the cache of fetched pages"
+says), and when the
+document becomes visible again, so that a page fetched before a sign-in or
+sign-out is never shown after it.
+
+#### Scenario: Sign-in by procedure
+- **WHEN** a visitor hovers a link to `/account`, then signs in through a procedure, then clicks the link
+- **THEN** `/account` is requested again after the sign-in
+
+#### Scenario: Sign-out in another tab
+- **WHEN** a tab holds a fetched page, the visitor signs out in another tab and returns to the first
+- **THEN** a click on that link requests the page again
+
+### Requirement: Requests that empty the cache of fetched pages
+A procedure call and a shard's render again SHALL empty the cache of fetched
+pages when sent and when answered, since they may change what the server
+renders. A deferred shard's load SHALL NOT empty it.
+
+#### Scenario: Prefetched page kept across a deferred load
+- **WHEN** a link's destination was prefetched and the current page then loads a deferred shard
+- **THEN** a click on the link within 30 seconds uses the prefetched page
+
+#### Scenario: Procedure call
+- **WHEN** a link's destination was prefetched and a procedure call is then sent
+- **THEN** a click on the link fetches the destination again
+
+### Requirement: Prefetch on keyboard focus
+A link whose preload value is `hover` or `visible` SHALL be fetched ahead when
+it has kept a focus given by the keyboard for 80 ms. A focus given by a
+pointer SHALL NOT start a prefetch.
+
+#### Scenario: Tabbing to a link
+- **WHEN** a visitor tabs to a link to a listed page inside `<nav data-templstack-preload="hover">` and stays on it
+- **THEN** the destination is requested once, before any click
+
+#### Scenario: Tabbing past
+- **WHEN** the visitor tabs past the link within 50 ms
+- **THEN** nothing is requested
+
+### Requirement: Prefetch of visible links
+A link whose preload value is `visible` SHALL also be fetched ahead once it
+has been in the viewport for 200 ms, at most once per page shown, with low
+request priority where the browser supports it. Links of a shard's new
+content SHALL be watched as well, and SHALL stop being watched when that
+content is released.
+
+#### Scenario: Results list
+- **WHEN** a page shows three links to listed pages inside `<ul data-templstack-preload="visible">` in the viewport
+- **THEN** after 200 ms the three destinations are requested, without any pointer or focus
+
+#### Scenario: Scrolled past
+- **WHEN** a `visible` link stays in the viewport for 100 ms while the visitor scrolls
+- **THEN** it is not requested
+
+### Requirement: Prefetch limits
+At most 2 prefetches SHALL be under way at once; a prefetch started by a
+pointer, a touch or a focus SHALL go before waiting `visible` ones. At most 8
+`visible` prefetches SHALL be made per page shown. Waiting prefetches SHALL
+be dropped when a navigation starts. A fetched destination SHALL be kept for
+30 seconds and one use, 8 at most.
+
+#### Scenario: Long list
+- **WHEN** twenty `visible` links to listed pages are in the viewport
+- **THEN** 8 are requested, never more than 2 at the same time
+
+#### Scenario: Hover during visible prefetches
+- **WHEN** two `visible` prefetches are under way and more wait, and the pointer rests on a `hover` link
+- **THEN** that link is requested next, before the waiting `visible` ones
+
+### Requirement: Prefetch on slow connections
+When the visitor asked to save data, nothing SHALL be fetched ahead. When the
+browser reports the connection as `slow-2g` or `2g`, `visible` SHALL act as
+`hover`.
+
+#### Scenario: 2G connection
+- **WHEN** the browser reports `2g` and `visible` links are in the viewport
+- **THEN** nothing is requested until the pointer, a touch or a focus selects one
+
+### Requirement: Links never prefetched
+A link SHALL be fetched ahead only when it would be followed in place when
+the trigger arms and still when it fires. A link to exactly the URL on screen
+and a link that changes only URL state SHALL NOT be fetched ahead.
+
+#### Scenario: Link to the page on screen
+- **WHEN** the pointer rests on a `hover` link to the URL on screen
+- **THEN** nothing is requested
+
+#### Scenario: Excluded after arming
+- **WHEN** a `visible` link gains `data-templstack-reload` within its 200 ms
+- **THEN** it is not requested
+
+### Requirement: Prefetch requests are marked
+A request that fetches a page ahead SHALL carry `X-Templstack-Prefetch: 1`
+beside `X-Templstack-Navigate: 1`; a navigation's own request SHALL NOT.
+Its answer SHALL be shown as the page, except a `204` without
+`X-Templstack-Redirect`, the server's "not fetched ahead": the runtime SHALL
+drop it without a report, and the click SHALL fetch the page.
+
+#### Scenario: Hover, then a click elsewhere
+- **WHEN** the pointer rests on a `hover` link to `/b` and the visitor then clicks a link to `/c`
+- **THEN** the request for `/b` carries `X-Templstack-Prefetch: 1` and the one for `/c` does not
+
+#### Scenario: Prefetch not fetched ahead
+- **WHEN** a hover prefetch of `/b` is answered `204` without `X-Templstack-Redirect`, and the visitor then clicks the link to `/b`, before or after that answer
+- **THEN** nothing is reported, `/b` is fetched again without `X-Templstack-Prefetch` and shown in place, and other links are still fetched ahead
+
+### Requirement: Leave guard on document unloads
+While at least one leave guard of the page on screen is true, a document
+unload (leaving the site, a reload, closing the tab, a link that loads a
+document) SHALL be met with the browser's own confirmation through
+`beforeunload`. While no guard is true, the runtime SHALL have no
+`beforeunload` listener on the window.
+
+#### Scenario: Leaving the site with unsaved input
+- **WHEN** a guard's condition is true and the visitor follows a link to another origin
+- **THEN** the browser asks whether to leave, and the page stays when the visitor says no
+
+#### Scenario: No guard true
+- **WHEN** every guard's condition is false
+- **THEN** the window has no `beforeunload` listener of the runtime
+
+### Requirement: Leave guard on navigations in place
+While at least one leave guard is true, a navigation that would show another
+page in place, started by a link, a GET form, `ui.Go` or `ui.Replace`, SHALL
+first ask with `window.confirm` and the message of the first true guard in
+document order, before anything is fetched or the address changes. When the
+visitor refuses, the page, the address and the history SHALL stay as they
+were. The condition SHALL be read when the navigation starts, so a handler
+that clears it before `ui.Go` is not asked.
+
+#### Scenario: Refused
+- **WHEN** a guard with the message `Discard your changes?` is true and the visitor clicks a link to a listed page and refuses
+- **THEN** nothing is requested, the address and the history are unchanged, and the page keeps its input
+
+#### Scenario: Accepted
+- **WHEN** the visitor accepts instead
+- **THEN** the destination is shown in place and no second confirmation appears
+
+#### Scenario: Cleared before going
+- **WHEN** a handler runs `dirty.Set(false)` and then `ui.Go("/posts")` while the guard reads `dirty`
+- **THEN** no confirmation appears
+
+#### Scenario: Two guards
+- **WHEN** two guards are true with the messages `A` and `B`, `A` first in the document
+- **THEN** one confirmation with `A` appears
+
+### Requirement: Leave guard on back and forward
+While a guard is true, a back or forward that would show another page in
+place, `ui.Back` included, SHALL be asked as a navigation in place where the
+browser lets the runtime cancel it: under the Navigation API when the
+`navigate` event is cancelable. Where it cannot be cancelled (under the
+History API, where the address has already changed, or when the browser made
+the event not cancelable) the runtime SHALL NOT ask and the traversal SHALL
+go through.
+
+#### Scenario: Back with the Navigation API
+- **WHEN** a guard is true, the browser offers a cancelable `navigate` event for a back to a page shown in place, and the visitor refuses
+- **THEN** the page and the address stay
+
+#### Scenario: Back without the Navigation API
+- **WHEN** a guard is true in a browser without `window.navigation` and the visitor goes back to a page shown in place
+- **THEN** no confirmation appears and the earlier page is shown
+
+### Requirement: What the leave guard never asks
+The runtime SHALL NOT ask for a redirect of a procedure, a shard or a form
+post, also when it loads a document, nor for a document load it starts
+because the address already changed. After the visitor accepted a navigation,
+its fallback to a document load SHALL NOT ask again. A navigation that keeps
+the page on screen (to a fragment of it) SHALL NOT be asked; one to the same
+URL without its fragment loads a document and SHALL be.
+
+#### Scenario: Procedure redirect
+- **WHEN** a guard is true and a procedure call answers with a redirect
+- **THEN** the destination is shown without any confirmation
+
+#### Scenario: Shard redirect to a document
+- **WHEN** a guard is true and a shard answers with a redirect to a path that is not a page
+- **THEN** the destination loads as a document without the browser asking
+
+#### Scenario: Accepted navigation falls back
+- **WHEN** the visitor accepted a navigation whose destination answers with a file
+- **THEN** the document loads without the browser asking again
+
+#### Scenario: Fragment removed
+- **WHEN** a guard is true on `/form#x` and a handler goes to `/form`
+- **THEN** the visitor is asked, as for any document load; going to `/form#y` asks nothing
+
+### Requirement: Replacing links
+A link or GET form followed in place that carries `data-templstack-replace`,
+or has an ancestor that carries it, with any value, SHALL replace the current
+history entry instead of adding one; when it falls back to a document load,
+that load SHALL replace the entry too. No value SHALL turn it off again below.
+
+#### Scenario: Tab bar
+- **WHEN** a visitor on `/a` clicks a link to the listed page `/b` inside `<nav data-templstack-replace>` and then goes back
+- **THEN** the page visited before `/a` is shown
+
+### Requirement: Links that keep the scroll position
+A link or GET form followed in place that carries `data-templstack-noscroll`,
+or has an ancestor that carries it, with any value, SHALL show the
+destination at the current scroll position instead of the top or its
+fragment. Going back to the entry it left SHALL restore that entry's own
+position.
+
+#### Scenario: Pager
+- **WHEN** the visitor has scrolled 600 pixels down and clicks `<a href="/posts?page=2" data-templstack-noscroll>`
+- **THEN** the destination is shown 600 pixels down, as far as its height allows
+
+### Requirement: GET forms followed in place
+A GET form submission that "Forms left to the browser" does not exclude, and
+whose action URL a link would be followed in place to, SHALL be followed in
+place to the action URL with its query replaced by the form's fields
+(`application/x-www-form-urlencoded`, a file as its name, the fragment kept).
+It SHALL add an entry, or replace the current one for the current URL.
+
+#### Scenario: Search box
+- **WHEN** a visitor submits `<form action="/search"><input name="q" value="a b"></form>` and `/search` is a listed page
+- **THEN** `/search?q=a+b` is shown in place and the address is `/search?q=a+b`
+
+#### Scenario: Submitter's own action
+- **WHEN** the form is submitted with `<button formaction="/find">` and `/find` is a listed page
+- **THEN** `/find?q=a+b` is shown in place
+
+### Requirement: Who cancels a GET form or a replacing link
+A GET form submission or a click on a link with `data-templstack-replace`
+SHALL be taken in place only after the handlers of the element, its
+ancestors and the document have run, and SHALL be left alone when one of
+them cancelled it. A cancel by a window-level listener registered after the
+runtime SHALL NOT be required to be seen.
+
+#### Scenario: Handler cancels the search
+- **WHEN** a document-level submit handler the page registered after the runtime calls `preventDefault()` on the search form's submission
+- **THEN** nothing is requested and the address stays
+
+### Requirement: Pending mark on GET forms
+While a GET form submission followed in place is under way, the form element
+SHALL carry `data-templstack-pending` as a followed link does, never changing
+a value the application wrote.
+
+#### Scenario: Pending form
+- **WHEN** the search form is submitted and the destination has not answered yet
+- **THEN** the form carries `data-templstack-pending`, and loses it once `/search?q=a+b` is shown
+
+### Requirement: Forms left to the browser
+A form submission SHALL be left to the browser when its method is POST or
+`dialog` (a POST form that `f.Attrs()` marked is sent as "Enhanced
+submission" of the `forms` capability says), its target is another browsing context, it or an ancestor carries
+`data-templstack-reload`, the submit event was cancelled or dispatched by a
+script (not trusted), or its action is not
+a listed page of this origin.
+
+#### Scenario: Post form
+- **WHEN** a visitor submits `<form method="post" action="/search">` without the runtime's form marker
+- **THEN** the browser submits it as a document
+
+#### Scenario: Excluded form
+- **WHEN** a GET form to a listed page sits inside `<div data-templstack-reload>`
+- **THEN** the browser loads the result as a document
+
+### Requirement: Form submissions forget fetched pages
+The runtime SHALL forget every page it fetched ahead when a form submission
+in place is sent and again when it is answered, as for a procedure call.
+
+#### Scenario: Sign-in by form
+- **WHEN** a visitor hovers a link to `/account`, then signs in through an enhanced form, then clicks the link
+- **THEN** `/account` is requested again after the sign-in
+
+### Requirement: Kept elements across a navigation in place
+When a navigation shows a destination in place, an element of the body on
+screen marked with `Keep()` (the whole form) SHALL stay the same node, with
+its subtree, when the destination has the matching element. The node SHALL
+take the place of the destination's element, which SHALL be dropped without
+ever being connected to the document.
+
+#### Scenario: Player in the layout
+- **WHEN** every page's layout renders `<audio id="radio" { Keep()... }>` and the visitor, while it plays, follows a link to another page shown in place
+- **THEN** the audio element on the destination is the same node and is still playing
+
+#### Scenario: Element at another place
+- **WHEN** the page on screen has `<aside id="panel" { Keep()... }>` beside its content and the destination renders the same element below its content
+- **THEN** the same node is shown below the destination's content, with the text the visitor typed in it
+
+#### Scenario: Destination without the element
+- **WHEN** the destination has no element with key `panel`
+- **THEN** the panel is gone after the navigation, as without the attribute
+
+#### Scenario: Destination drops the attribute
+- **WHEN** the destination's element with key `panel` is not marked with `Keep()`
+- **THEN** the destination's element is shown and the old one is gone
+
+### Requirement: Which navigations keep elements
+Keeping SHALL apply to every swap in place: links, back and forward,
+`ui.Go`, `ui.Replace`, the redirect answers the framework follows in place
+(against the final destination) and HTML error pages shown in place.
+
+#### Scenario: Back and forward
+- **WHEN** the visitor goes back in place to a page that carries the kept element
+- **THEN** the kept element is the same node, with the state it has now rather than the state it had when that entry was left
+
+#### Scenario: Redirect answer
+- **WHEN** a procedure answers with a redirect to a page shown in place that carries the kept element
+- **THEN** the kept element is the same node on that page
+
+### Requirement: How a kept element is matched
+A pair SHALL be made for a key (`data-templstack-key`, else `id`; an empty
+key names nothing) only when each body has exactly one element with that key, both are outermost elements
+marked with `Keep()` (not inside another such element), and
+both have the same local name and namespace. Only the bodies SHALL be
+searched.
+
+#### Scenario: Other element name
+- **WHEN** the page on screen has `<div id="w" { Keep()... }>` and the destination has `<section id="w" { Keep()... }>`
+- **THEN** the destination's section is shown and the div is gone
+
+#### Scenario: Empty key
+- **WHEN** both bodies have `<div id="w" data-templstack-key="" { Keep()... }>`
+- **THEN** nothing is kept and the destination's element is shown
+
+#### Scenario: Nested kept elements
+- **WHEN** a kept element with key `a` contains a kept element with key `b`, and the destination has a kept `a` too
+- **THEN** `a` is kept with `b` inside it, and `b` is not matched on its own
+
+### Requirement: Only marks with their render's token count
+An element SHALL count as marked only when its `data-templstack-keep` was
+verified: on the page on screen, against the page's token when it was bound;
+on the destination, against the token the destination announces. A mark
+without that token SHALL be ignored on either side, and reported in
+development mode.
+
+#### Scenario: Planted element on the page left
+- **WHEN** the page on screen shows user HTML `<aside id="player" data-templstack-keep>` and not the site's player, and the destination renders the site's `<aside id="player" { Keep()... }>`
+- **THEN** the destination's own player is shown and the planted element is gone with the old body
+
+#### Scenario: Planted element on the destination
+- **WHEN** the destination's element with the key of the kept panel carries a `data-templstack-keep` without the destination's token
+- **THEN** the panel is not kept and the destination's element is shown
+
+### Requirement: Keys that repeat keep nothing
+Every element that carries a key SHALL count when deciding whether the key
+repeats in a body, marked or not; a key that repeats in either body SHALL
+keep nothing. `data-templstack-keep` on the `body` or `html` element SHALL
+keep nothing.
+
+#### Scenario: Key repeated by data
+- **WHEN** the destination has the site's `<div id="chat" { Keep()... }>` and a comment in it also carries `id="chat"`
+- **THEN** nothing is kept for `chat` and the destination's own element is shown
+
+### Requirement: Kept elements move with moveBefore
+The runtime SHALL move a kept element with `moveBefore` where the browser has
+it, and with `insertBefore` within the same task where it does not. Either
+way the node, its attributes, children, properties, listeners, the values of
+its form controls and the playback of its media elements SHALL be kept.
+
+#### Scenario: Frame with moveBefore
+- **WHEN** a kept element holds an `iframe` whose input the visitor filled, in a browser with `moveBefore`, and the visitor follows a link in place to a page with the same kept element
+- **THEN** the frame's document is the same, with the input's value
+
+### Requirement: Kept elements in browsers without moveBefore
+Where the browser lacks `moveBefore`, a frame inside a kept element reloads,
+and focus, animations and open popovers inside it are reset, while the rest
+is kept. In development mode the runtime SHALL report once per document a
+kept element holding an `iframe`, `object` or `embed` that was moved without
+`moveBefore`.
+
+#### Scenario: Frame without moveBefore
+- **WHEN** a kept element with a filled frame is carried to the next page in a browser without `moveBefore`, in development mode
+- **THEN** the kept element and its other content are kept, the frame shows its document loaded anew, and the console says once that the frame reloaded because the browser has no `moveBefore`
+
+### Requirement: Kept attributes across a navigation in place
+When the destination's element with a key lists attribute names in
+`Keep(...)`, and the body on screen has exactly one element with
+that key, of the same name and namespace, marked with `Keep` and verified, each listed attribute SHALL take
+that element's value, or be removed where it lacks it, before the
+destination is bound. The list SHALL be the destination's.
+
+#### Scenario: Menu stays open
+- **WHEN** a script set `class="open"` on `<nav id="menu" class="closed" { Keep("class")... }>` and the visitor follows a link to a page with the same `nav`
+- **THEN** the destination's menu has `class="open"`, shows the destination's links and is bound as usual
+
+#### Scenario: Unmarked element on the page left
+- **WHEN** the page on screen's element with the key `menu` is not marked with `Keep` (or carries a `data-templstack-keep` without its page's token)
+- **THEN** the destination's menu keeps its own attributes
+
+### Requirement: Names the list form keeps across a navigation
+Only the names the list form keeps in a shard SHALL be copied across a
+navigation: `class`, `hidden`, `open`, `aria-*` but `aria-current`, `data-*`
+but every name starting with `data-ts` or `data-templstack`. Any other listed name SHALL be
+ignored.
+
+#### Scenario: A name the list form does not keep
+- **WHEN** the destination's element lists `class href` and the page on screen's element has another `href`
+- **THEN** the destination's element takes the class from the page on screen and keeps its own `href`
+
+### Requirement: Nothing inside a kept element is bound after a navigation
+After a navigation in place the runtime SHALL bind no marker on or inside a
+moved kept element, SHALL mark no link inside it as current and SHALL not
+watch a link inside it for a visible prefetch; triggers, element references
+and shards inside it SHALL do nothing. A link inside it SHALL still be
+followed in place, and the pending mark set on it SHALL be removed when the
+navigation ends.
+
+#### Scenario: Procedure button inside a kept element
+- **WHEN** a kept element contains a button with an event handler that calls a procedure, and the visitor navigates in place to a page with the same kept element
+- **THEN** a click on the button calls nothing, and in development mode the console has said that bindings inside a kept element are not bound
+
+### Requirement: Navigations that keep nothing
+Nothing SHALL be kept when the destination loads as a document: another head
+digest or build, a destination that is not a page, a download, an HTTP
+redirect, a network failure, or a refused redirect destination. A reload
+SHALL keep nothing. A navigation superseded before its swap SHALL move
+nothing.
+
+#### Scenario: Destination with another head
+- **WHEN** the visitor follows a link to a page whose head digest differs, while a kept player plays
+- **THEN** the destination loads as a document and the player is gone with the old document
+
+#### Scenario: Two quick clicks
+- **WHEN** the visitor follows a link and, before it is shown, a second link to a page with the same kept element
+- **THEN** the kept element is moved once, into the second destination
+
+### Requirement: Focus and scroll with kept elements
+After a navigation in place no element inside a kept element SHALL keep
+focus, under both drivers: focus SHALL be reset as for any navigation (by the
+browser under the Navigation API; under the History driver the runtime blurs
+a focused element inside a kept element). The
+page's scroll rules SHALL not change. The kept element's own `scrollTop` and
+`scrollLeft` SHALL be the values it had before the navigation.
+
+#### Scenario: Focused field in a kept panel
+- **WHEN** a field inside a kept element has focus and a `ui.Go` shows another page with the same kept element in place
+- **THEN** the field keeps its value but not focus, with and without the Navigation API
+
+#### Scenario: Scrolled list
+- **WHEN** a kept element that is a scroll container was scrolled to 300 pixels and the visitor follows a link in place to a page with the same kept element
+- **THEN** its `scrollTop` is 300 after the navigation, in browsers with and without `moveBefore`
+
+### Requirement: A failed move does not break the page
+Matching, list copies and placeholders SHALL be done in the parsed
+destination before the page on screen changes. A kept element whose move
+fails SHALL be left out, and the destination's own element SHALL be shown at
+its place; when that fails too, the place SHALL stay empty. No placeholder
+SHALL stay, the other kept elements SHALL still be carried, and the
+destination SHALL be bound. The old body SHALL be removed whatever fails
+after the new body was inserted.
+
+#### Scenario: Move throws
+- **WHEN** moving a kept element throws during the swap
+- **THEN** the destination is shown with its own element at that place, the document has one body, and the destination is bound
+
+#### Scenario: Move and fallback throw
+- **WHEN** moving one kept element throws and showing the destination's own element there throws too
+- **THEN** that place is empty, the other kept elements are carried, and the destination is bound
+
+### Requirement: Refused keeping is reported in development
+In development mode the runtime SHALL report with `console.error`, once per
+navigation for each reason and naming the key where there is one: a kept
+element without a key or with an empty one, a key that repeats in either
+body, a pair of different element names or namespaces, the attribute on
+`body` or `html`, and a name the destination's list holds that the list form
+does not keep. In production these SHALL be silent.
+
+#### Scenario: Kept element without a key
+- **WHEN** a page in development mode has `<div { Keep()... }>` without `id` or `data-templstack-key` and the visitor navigates in place
+- **THEN** the console says that a kept element without a key is not kept, and the destination's content is shown
+
+### Requirement: View transitions are opted in
+A navigation in place SHALL run inside a view transition only when the page
+being left asks for it with `data-templstack-transition`, any value but
+`off`: on the link or form that started it or an ancestor, the `html` element
+included, or, for a navigation without one (back, forward, `ui.Go`,
+`ui.Replace`, `ui.Back`, a redirect), on the `html` element. `off` on the
+element or any ancestor SHALL win.
+
+#### Scenario: Whole page
+- **WHEN** the page has `<html data-templstack-transition>` and the visitor follows a link to a listed page in a browser with view transitions
+- **THEN** the swap runs inside a view transition
+
+#### Scenario: Without the attribute
+- **WHEN** no element carries the attribute
+- **THEN** no view transition is started
+
+#### Scenario: Turned off on a link
+- **WHEN** the `html` element carries the attribute and the link carries `data-templstack-transition="off"`
+- **THEN** that navigation starts no view transition
+
+### Requirement: Transition types
+A view transition of a navigation SHALL carry the type `back` for a back
+traversal (`ui.Back` included) and `forward` for any other navigation, under
+both drivers, where the browser supports types.
+
+#### Scenario: Back
+- **WHEN** a visitor goes back to a page shown in place on a page that opted in
+- **THEN** `:active-view-transition-type(back)` matches during the transition, with and without the Navigation API
+
+### Requirement: When no view transition starts
+The swap SHALL run without a view transition when the browser lacks the API,
+the visitor prefers reduced motion, the document is hidden, the browser
+already animated the traversal, the navigation keeps the page on screen, or
+it loads a document.
+
+#### Scenario: Browser without the API
+- **WHEN** a page that opted in runs in a browser without `document.startViewTransition`
+- **THEN** the navigation shows the destination as without the attribute
+
+#### Scenario: Reduced motion
+- **WHEN** the visitor prefers reduced motion
+- **THEN** no view transition is started
+
+### Requirement: The new state is complete when captured
+Inside the transition's update the runtime SHALL show the destination, bind
+it and scroll as without a transition, so the captured new state holds the
+final page and position. An update whose navigation was superseded SHALL
+change nothing.
+
+#### Scenario: Fragment destination
+- **WHEN** a page that opted in follows a link to `/doc#part` in place
+- **THEN** the new state is captured scrolled to `part`
+
+#### Scenario: Two quick clicks
+- **WHEN** a visitor clicks two links quickly on a page that opted in
+- **THEN** the page ends on the second destination and the first transition's animation is skipped
+
+### Requirement: A transition the browser does not start in time is abandoned
+When the browser has not called a view transition's update 500 ms after the
+transition started, the runtime SHALL call `skipTransition()`; when the
+update still has not run 100 ms later, the runtime SHALL run it itself, once.
+This applies to navigations and shard updates alike.
+
+#### Scenario: No frame rendered
+- **WHEN** a page that opted in navigates in place in headless Chrome under a virtual time budget, which renders no frame
+- **THEN** the destination is shown without a transition, its address and page agree, and the pending marks end
+
+#### Scenario: A late update call
+- **WHEN** the browser calls an abandoned transition's update after the runtime ran it
+- **THEN** nothing changes a second time
+
+### Requirement: A navigation with a view transition ends when the page is shown
+A navigation SHALL count as done when the transition's update ran, not when
+its animation ends: `templstack:navigate` fires, the focus is reset and the
+next navigation may start as without a transition.
+
+#### Scenario: Event during the animation
+- **WHEN** a page that opted in navigates in place with a one-second animation
+- **THEN** `templstack:navigate` fires before the animation ends
+
+### Requirement: Leave guard and URL state
+A navigation that changes only the page's URL state (add-url-state) SHALL
+NOT be asked by the leave guard: the document stays.
+
+#### Scenario: Pager under a guard
+- **WHEN** a leave guard is true and the visitor follows a link that changes only a declared URL-state key
+- **THEN** no confirmation appears
+
+### Requirement: Leave event before a page is left in place
+Before a navigation in place replaces the page, the runtime SHALL dispatch
+`templstack:leave` on the document, a `CustomEvent` that does not bubble and
+cannot be cancelled, with `detail.url` the destination's URL. It SHALL fire
+after the leave guards let the navigation go and before the swap, once per
+leave, for links, GET forms, `ui.Go`, `ui.Replace`, redirects of procedures,
+shards and forms, and back and forward, under both drivers.
+
+#### Scenario: Link to another page
+- **WHEN** a visitor clicks a link to another page of the application shown in place
+- **THEN** `templstack:leave` fires with the link's URL while the old page's elements are still in the document, and `templstack:navigate` fires after the swap
+
+#### Scenario: Back
+- **WHEN** a visitor goes back to an entry of another page shown in place
+- **THEN** `templstack:leave` fires once before that page is shown
+
+#### Scenario: Guard kept the page
+- **WHEN** a leave guard asks and the visitor chooses to stay
+- **THEN** `templstack:leave` does not fire
+
+### Requirement: Navigations without a leave event
+The runtime SHALL NOT dispatch `templstack:leave` for a prefetch, for a move
+that keeps the page on screen (a fragment link, a change of URL state alone,
+back or forward between entries of the page on screen), nor when the
+document itself goes away: a link or destination left to the browser, a
+reload, closing the window. Those are covered by the browser's `pagehide`.
+
+#### Scenario: URL state only
+- **WHEN** a link changes only a URL-state key of the page on screen
+- **THEN** `templstack:leave` does not fire
+
+#### Scenario: Reload link
+- **WHEN** a visitor follows a link with `data-templstack-reload`
+- **THEN** `templstack:leave` does not fire
+
+### Requirement: Leave handlers hold the swap
+The destination's fetch SHALL start at once, in parallel with the page's
+leave handlers. The swap SHALL wait until every leave handler has finished,
+or until 2 seconds have passed since the leave began, and SHALL then go on
+whatever their outcome. A navigation that is stopped or replaced SHALL stop
+waiting at once. The pending marks SHALL cover the wait. Without a leave
+handler nothing waits.
+
+#### Scenario: Fast handler
+- **WHEN** a page's leave handler calls a procedure that answers after 300 ms and the destination answers after 50 ms
+- **THEN** the destination is shown once the call has answered, not before
+
+#### Scenario: Slow handler
+- **WHEN** a page's leave handler calls a procedure that answers after 10 seconds
+- **THEN** the destination is shown about 2 seconds after the click, and the call still reaches the server
+
+#### Scenario: Stop during the wait
+- **WHEN** the visitor stops a navigation whose destination has been fetched while a leave handler still runs
+- **THEN** the navigation ends at once, not when the handler finishes or the limit passes
+
+#### Scenario: Pending mark
+- **WHEN** the wait lasts one second
+- **THEN** the `html` element carries `data-templstack-pending` from 200 ms until the destination is shown
+
+### Requirement: Leave on back and forward
+Back and forward shown in place SHALL dispatch the leave event and run the
+leave handlers with the same wait, under both drivers: the address already
+shows the destination while the old page stays on screen until the swap.
+
+#### Scenario: Back with a leave handler
+- **WHEN** a visitor goes back from a page whose leave handler calls a procedure
+- **THEN** the server gets the call before the earlier page is shown
+
+### Requirement: One leave per page left
+A second navigation started while a leave is waiting SHALL replace the
+destination and SHALL NOT dispatch the event or run the handlers again. A
+navigation that ends with the page still on screen (stopped, a refused
+redirect destination, a document load that keeps the document) SHALL end
+the leave: the next navigation is a new leave.
+
+#### Scenario: Second click during the wait
+- **WHEN** a visitor clicks a second link while a leave handler of the page is still running
+- **THEN** the second destination is shown, and the event fired and the handler ran once
+
+### Requirement: Leave when the destination loads as a document
+When the destination of a navigation in place turns out not to be shown in
+place (a network failure, another build or head, not HTML), the leave event
+SHALL have fired once already, before the fetch; the document load SHALL
+wait for the leave handlers as the swap does, with the same limit.
+
+#### Scenario: Destination of another build
+- **WHEN** a page with a leave handler is left by a link whose destination answers with another build
+- **THEN** `templstack:leave` fires once, the handler runs, and the destination loads as a document after the handler finished

@@ -1,0 +1,25 @@
+package uploadforms
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/rx"
+)
+
+// Form uploads files: the errors of its file fields, the progress of the
+// upload in bytes, and a button that cancels it.
+templ Form() {
+	{{ v := upload.Values(Upload{}) }}
+	<form { upload.Attrs()... }>
+		<input name="Title" value={ v.Title }/>
+		<input name="Avatar" type="file" aria-invalid={ rx.If(upload.Error("Avatar") != "", "true", "false") }/>
+		<span>{ upload.Error("Avatar") }</span>
+		<input name="Photos" type="file" multiple/>
+		<span>{ upload.Error("Photos") }</span>
+		<input name="Album.Cover" type="file"/>
+		<span>{ upload.Error("Album.Cover") }</span>
+		<progress value={ upload.Progress() } hidden?={ !upload.Pending() }></progress>
+		<span>{ rx.Format(upload.Sent()) } / { rx.Format(upload.Total()) }</span>
+		<button type="submit" disabled?={ upload.Pending() }>Upload</button>
+		<button type="button" { on.Click(func() { upload.Cancel() })... }>Cancel</button>
+	</form>
+}

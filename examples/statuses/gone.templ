@@ -1,0 +1,15 @@
+package main
+
+import (
+	"net/http"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// Gone is a page that chose its status: ui.Fail stops the render, and the
+// error page answers with 410.
+//
+//templstack:page
+templ Gone() {
+	@ui.Fail(http.StatusGone)
+}

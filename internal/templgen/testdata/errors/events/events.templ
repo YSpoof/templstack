@@ -1,0 +1,29 @@
+package events
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+templ Events() {
+	{{ n := State(ctx, 1) }}
+	<button { on.Event("clcik", func() { n.Set(1) })... }>typo</button>
+	<input { on.Event("keyDown", func(e Event) { n.Set(2) })... }/>
+	<p { on.Event("my event.x", func() { n.Set(4) })... }></p>
+	<p { on.Event("Click", func() { n.Set(6) })... }></p>
+	<p { on.Event("popstate", func() { n.Set(7) })... }></p>
+	<p { on.Event("DOMContentLoaded", func() { n.Set(8) })... }></p>
+	<p { on.Event("PopState", func() { n.Set(9) })... }></p>
+	<p { on.Event("encrypted", func() { n.Set(10) })... }></p>
+	<p { on.Event("a\u00a0b", func() { n.Set(11) })... }></p>
+	<p { on.Event("a\u2028b", func() { n.Set(12) })... }></p>
+	<p { on.Event("a\ufeffb", func() { n.Set(13) })... }></p>
+	<p { on.Event("a\u3000b", func() { n.Set(14) })... }></p>
+	<p { on.Event("app:<x>", func() { n.Set(15) })... }></p>
+	// Accepted: custom names in camel case or with a separator, and the
+	// newer standard names.
+	<p { on.Event("myEvent", func() { n.Set(11) })... }></p>
+	<p { on.Event("webkitAnimationEnd", func() { n.Set(12) })... }></p>
+	<p { on.Event("app:refresh", func() { n.Set(13) })... }></p>
+	<button { on.Command(func() { n.Set(14) })... }></button>
+	<div { on.ScrollSnapChange(func() { n.Set(15) })... } { on.ScrollSnapChanging(func() { n.Set(16) })... }></div>
+	@Text(n.Get())
+}

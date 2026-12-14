@@ -1,0 +1,3 @@
+leave.templ:8:36: the message of ConfirmLeave is rendered once on the server; it cannot read state
+leave.templ:9:36: the message of ConfirmLeave is rendered once on the server; it cannot read state
+leave.templ:10:14: ConfirmLeave can only be spread directly into an element, as <form { ConfirmLeave(...)... }>

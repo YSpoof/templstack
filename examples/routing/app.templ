@@ -1,0 +1,45 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page of the tree: the document, and a navigation whose
+// links the browser follows in place.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Routing</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Home</a> · <a href="/books">Books</a> · <a href="/books/7">A missing book</a> · <a href="/nowhere">A missing page</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /, the directory of app.templ.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+	<p>Each file with a page is a URL: <code>books/index.templ</code> is <code>/books</code>, <code>books/book.templ</code> is <code>/books/{ "{id}" }</code>.</p>
+}
+
+// Missing is the error page: it renders inside the layout for a path that
+// names no page (404), a page that chose a status, and a page that failed
+// (500).
+//
+//templstack:error
+templ Missing(status int) {
+	if status == 404 {
+		<h1 class="notFound">Not found</h1>
+		<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+	} else {
+		<h1 class="failed">Something went wrong</h1>
+	}
+}

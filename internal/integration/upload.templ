@@ -1,0 +1,23 @@
+package integration
+
+import "github.com/yspoof/templstack/ui"
+
+// Upload is a multipart form: a title and a file. After a success it shows
+// what arrived; after a failure the errors and the title, the file input
+// empty, as HTML requires.
+//
+//templstack:page
+templ Upload() {
+	{{ v := upload.Values(UploadInput{}) }}
+	<section class="card" id="upload">
+		<h1>Upload</h1>
+		<p class="got">{ ui.Request(ctx).URL.Query().Get("got") }</p>
+		<form { upload.Attrs()... }>
+			<input name="Title" value={ v.Title }/>
+			<span class="title-error">{ upload.Error("Title") }</span>
+			<input name="File" type="file"/>
+			<span class="file-error">{ upload.Error("File") }</span>
+			<button class="submit">Upload</button>
+		</form>
+	</section>
+}

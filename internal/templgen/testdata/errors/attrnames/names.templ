@@ -1,0 +1,15 @@
+package attrnames
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Names() {
+	{{ u := State(ctx, "") }}
+	<iframe { Attr("srcdoc", u.Get())... }></iframe>
+	<svg><animate { Attr("to", u.Get())... }></animate></svg>
+	<p { Attr("from", u.Get())... }></p>
+	<p { Attrs("title", u.Get(), "onclick", u.Get())... }></p>
+	<p { Attr("data-ts-x", u.Get())... }></p>
+	<p { Attr("hx-on:click", u.Get())... }></p>
+	<p { Attr("data-hx-on:click", u.Get())... }></p>
+	<p { Attr("HX-ON::after-request", u.Get())... }></p>
+}

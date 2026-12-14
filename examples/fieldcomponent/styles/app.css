@@ -1,0 +1,9 @@
+/* The example's own rules, no Tailwind: templstack generate builds them into
+   styles_templstack.css, which @ui.Styles() links, so the page needs no
+   inline style and works under style-src 'self'. */
+.input-error {
+  border-color: red;
+}
+.error {
+  color: red;
+}

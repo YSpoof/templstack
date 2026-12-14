@@ -1,0 +1,25 @@
+package plaintext
+
+import . "github.com/yspoof/templstack/rx"
+
+templ label(s Signal[string]) {
+	@Text(s.Get())
+}
+
+templ watch(s Signal[string]) {
+	@Effect(s.Get(), func(v string) { s.Set(v + "!") })
+}
+
+// Page renders a component inside <title> and <textarea>, which the
+// generator wraps so that a reactive text in it is written as plain text.
+templ Page() {
+	{{ s := State(ctx, "x") }}
+	<title>@label(s)</title>
+	<textarea>
+		for range 2 {
+			@label(s)
+		}
+	</textarea>
+	<textarea>@watch(s)</textarea>
+	<p>@label(s)</p>
+}

@@ -1,0 +1,33 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Home is the page for /. It writes the whole document, with @ui.Styles()
+// before @ui.Scripts(). Its classes are daisyUI's components, btn, card and
+// badge, with Tailwind's utilities beside them; the theme follows the
+// system's light or dark setting.
+//
+//templstack:page
+templ Home() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>daisyUI</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Styles()
+			@ui.Scripts()
+		</head>
+		<body class="mx-auto max-w-2xl p-4">
+			<div id="card" class="card bg-base-200 shadow-sm">
+				<div class="card-body">
+					<h1 class="card-title">daisyUI <span class="badge badge-primary">components</span></h1>
+					<p>Class names make the components; the theme follows the system.</p>
+					<div class="card-actions justify-end">
+						<button class="btn btn-primary">Primary</button>
+					</div>
+				</div>
+			</div>
+		</body>
+	</html>
+}

@@ -1,0 +1,18 @@
+{
+ "comment": "The opt-in rule of data-templstack-transition (browser/transition.js): each case is a chain of elements from the one that decides up to html, with each element's attribute value (null: none), whether it decides a shard's update, and the verdict.",
+ "cases": [
+  {"chain": [null, null, null], "shard": false, "on": false},
+  {"chain": [null, null, ""], "shard": false, "on": true},
+  {"chain": ["", null, null], "shard": false, "on": true},
+  {"chain": ["slide", null, null], "shard": false, "on": true},
+  {"chain": ["off", null, ""], "shard": false, "on": false},
+  {"chain": [null, "off", ""], "shard": false, "on": false},
+  {"chain": ["", null, "off"], "shard": false, "on": false},
+  {"chain": ["OFF", null, ""], "shard": false, "on": false},
+  {"chain": [null, null, ""], "shard": true, "on": false},
+  {"chain": [null, "", null], "shard": true, "on": true},
+  {"chain": ["", null, "off"], "shard": true, "on": false},
+  {"chain": [null, "", ""], "shard": true, "on": true},
+  {"chain": ["off", "", ""], "shard": true, "on": false}
+ ]
+}

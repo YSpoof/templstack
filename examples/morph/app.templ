@@ -1,0 +1,51 @@
+package main
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Filter is the page for /: two buttons that change the rows, and the shard
+// that lists them.
+//
+//templstack:page
+templ Filter() {
+	{{ query := State(ctx, "") }}
+	{{ added := State(ctx, 0) }}
+	{{ reverse := State(ctx, false) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Updated in place</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Updated in place</h1>
+			<button class="add" { on.Click(func() { added.Set(added.Get() + 1) })... }>Add a row at the top</button>
+			<button class="reverse" { on.Click(func() { reverse.Set(!reverse.Get()) })... }>Reverse</button>
+			@rows.Component(query, added, reverse)
+		</body>
+	</html>
+}
+
+// Rows is the shard: the search field and the rows that match it. The
+// browser compares the server's answer with what is on the page and changes
+// only what differs, so the field stays the same element, with its focus,
+// caret and text, while the rows change under it. Each row has a key, so a
+// row added or moved keeps its note field with what was typed in it; without
+// keys rows would match by position.
+templ Rows(query Signal[string], added Signal[int], reverse Signal[bool]) {
+	<input type="search" class="query" placeholder="Filter the rows" { Bind(query)... }/>
+	<ul class="rows">
+		for _, row := range rowsFor(added.Get(), reverse.Get()) {
+			if strings.Contains(row, strings.ToLower(query.Get())) {
+				<li data-templstack-key={ row }>{ row } <input class="note" placeholder="Note"/></li>
+			}
+		}
+	</ul>
+}

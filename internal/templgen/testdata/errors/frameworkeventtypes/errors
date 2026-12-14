@@ -1,0 +1,2 @@
+events.templ:11:16: cannot use (func(e Event) literal) (value of type func(e rx.Event)) as func(on.FlashMessage) value in argument to on.Flash
+events.templ:12:18: cannot use (func(e Event) literal) (value of type func(e rx.Event)) as func(on.RequestFailure) value in argument to on.Failure

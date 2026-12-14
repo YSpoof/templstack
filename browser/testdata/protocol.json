@@ -1,0 +1,89 @@
+{
+ "headers": [
+  "X-Templstack-Digest",
+  "X-Templstack-Emit",
+  "X-Templstack-Flash",
+  "X-Templstack-Navigate",
+  "X-Templstack-Page",
+  "X-Templstack-Poll",
+  "X-Templstack-Prefetch",
+  "X-Templstack-Redirect",
+  "X-Templstack-Refresh",
+  "X-Templstack-Request",
+  "X-Templstack-Stay",
+  "X-Templstack-Token"
+ ],
+ "headMarker": "ts^",
+ "stale": {
+  "status": 412,
+  "type": "text/plain; charset=utf-8",
+  "body": "412 precondition failed: the page is of another build; reload it\n",
+  "headers": {"Cache-Control": "no-store", "X-Templstack-Page": "BUILD"},
+  "failed": "stale page"
+ },
+ "attributes": [
+  "data-templstack",
+  "data-templstack-build",
+  "data-templstack-busy",
+  "data-templstack-current",
+  "data-templstack-dev",
+  "data-templstack-head",
+  "data-templstack-keep",
+  "data-templstack-key",
+  "data-templstack-live",
+  "data-templstack-noscroll",
+  "data-templstack-pending",
+  "data-templstack-preload",
+  "data-templstack-reload",
+  "data-templstack-replace",
+  "data-templstack-token",
+  "data-templstack-transition",
+  "data-templstack-visitor",
+  "data-templstack-worker"
+ ],
+ "transitionTypes": ["forward", "back", "shard"],
+ "failures": [
+  {
+   "request": "document",
+   "errorPage": true,
+   "status": 403,
+   "type": "text/html; charset=utf-8",
+   "headers": {"Cache-Control": "private, no-cache", "X-Templstack-Page": "BUILD", "X-Templstack-Redirect": null, "Location": null}
+  },
+  {
+   "request": "navigate",
+   "errorPage": true,
+   "status": 403,
+   "type": "text/html; charset=utf-8",
+   "headers": {"Cache-Control": "private, no-cache", "X-Templstack-Page": "BUILD", "X-Templstack-Redirect": null, "Location": null}
+  },
+  {
+   "request": "document",
+   "status": 403,
+   "type": "text/plain; charset=utf-8",
+   "body": "Forbidden\n",
+   "headers": {"Cache-Control": "private, no-cache", "X-Templstack-Page": null, "X-Templstack-Redirect": null, "Location": null}
+  },
+  {
+   "request": "navigate",
+   "status": 403,
+   "type": "text/plain; charset=utf-8",
+   "body": "Forbidden\n",
+   "headers": {"Cache-Control": "private, no-cache", "X-Templstack-Page": null, "X-Templstack-Redirect": null, "Location": null}
+  },
+  {
+   "request": "procedure",
+   "status": 403,
+   "type": "text/plain; charset=utf-8",
+   "body": "Forbidden\n",
+   "headers": {"Cache-Control": "no-store", "X-Templstack-Page": null, "X-Templstack-Redirect": null}
+  },
+  {
+   "request": "shard",
+   "status": 401,
+   "type": "text/plain; charset=utf-8",
+   "body": "Unauthorized\n",
+   "headers": {"Cache-Control": "no-store", "X-Templstack-Token": null, "X-Templstack-Redirect": null}
+  }
+ ]
+}

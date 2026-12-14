@@ -1,0 +1,351 @@
+{
+ "comment": "Signal tables (add-signal-table): the JSON of the comment <!--ts= TOKEN DATA-->. accepted: tables the browser reads (browser/signalTable.js) and the Go test reader reads, with data as the server writes it; refused: tables the browser and the Go test reader (render.TableEntries) refuse whole; comments: whether a comment is read as the table of a render whose token is token; hostile: a string signal value and the data the server writes for {\"s\":[[0,\"t\",value]]}, escaped with render.CommentEscaper.",
+ "token": "TESTTOKENTESTTOKENTESTTOKE",
+ "accepted": [
+  {
+   "name": "scalar signal",
+   "table": {
+    "s": [
+     [
+      0,
+      "i",
+      "3"
+     ]
+    ]
+   },
+   "data": "{\"s\":[[0,\"i\",\"3\"]]}"
+  },
+  {
+   "name": "slice of structs",
+   "table": {
+    "s": [
+     [
+      1,
+      "[{Key:i,Name:t}]",
+      [
+       {
+        "Key": "1",
+        "Name": "a"
+       },
+       {
+        "Key": "2",
+        "Name": "b"
+       }
+      ]
+     ]
+    ]
+   },
+   "data": "{\"s\":[[1,\"[{Key:i,Name:t}]\",[{\"Key\":\"1\",\"Name\":\"a\"},{\"Key\":\"2\",\"Name\":\"b\"}]]]}"
+  },
+  {
+   "name": "scoped identity",
+   "table": {
+    "s": [
+     [
+      "1:0",
+      "t",
+      "x"
+     ],
+     [
+      "2.1:3",
+      "b",
+      true
+     ]
+    ]
+   },
+   "data": "{\"s\":[[\"1:0\",\"t\",\"x\"],[\"2.1:3\",\"b\",true]]}"
+  },
+  {
+   "name": "URL state binding",
+   "table": {
+    "s": [
+     [
+      0,
+      "t",
+      "a",
+      [
+       "q",
+       "q",
+       ""
+      ]
+     ]
+    ]
+   },
+   "data": "{\"s\":[[0,\"t\",\"a\",[\"q\",\"q\",\"\"]]]}"
+  },
+  {
+   "name": "snapshot binding",
+   "table": {
+    "s": [
+     [
+      0,
+      "t",
+      "",
+      [
+       "s",
+       "draft"
+      ]
+     ]
+    ]
+   },
+   "data": "{\"s\":[[0,\"t\",\"\",[\"s\",\"draft\"]]]}"
+  },
+  {
+   "name": "derived value with references",
+   "table": {
+    "s": [
+     [
+      1,
+      "=",
+      "c.2",
+      [
+       [
+        0
+       ],
+       "3"
+      ]
+     ],
+     [
+      0,
+      "i",
+      "4"
+     ]
+    ]
+   },
+   "data": "{\"s\":[[1,\"=\",\"c.2\",[[0],\"3\"]],[0,\"i\",\"4\"]]}"
+  },
+  {
+   "name": "derived value without a reference",
+   "table": {
+    "s": [
+     [
+      1,
+      "i",
+      "2"
+     ]
+    ]
+   },
+   "data": "{\"s\":[[1,\"i\",\"2\"]]}"
+  },
+  {
+   "name": "form with errors",
+   "table": {
+    "f": [
+     [
+      "shop.order",
+      {
+       "Name": "is required",
+       "Rows.0.Key": "too long"
+      }
+     ]
+    ]
+   },
+   "data": "{\"f\":[[\"shop.order\",{\"Name\":\"is required\",\"Rows.0.Key\":\"too long\"}]]}"
+  },
+  {
+   "name": "signals and forms",
+   "table": {
+    "s": [
+     [
+      0,
+      "t",
+      "go"
+     ]
+    ],
+    "f": [
+     [
+      "shop.order",
+      {}
+     ]
+    ]
+   },
+   "data": "{\"s\":[[0,\"t\",\"go\"]],\"f\":[[\"shop.order\",{}]]}"
+  },
+  {
+   "name": "empty",
+   "table": {},
+   "data": "{}"
+  },
+  {
+   "name": "a member twice: the last counts, as JSON.parse keeps it",
+   "table": {
+    "s": [
+     [
+      0,
+      "i",
+      "2"
+     ]
+    ]
+   },
+   "data": "{\"s\":[[0,\"i\",\"1\"]],\"s\":[[0,\"i\",\"2\"]]}"
+  }
+ ],
+ "refused": [
+  {
+   "name": "unknown member",
+   "data": "{\"s\":[],\"x\":[]}"
+  },
+  {
+   "name": "not an object",
+   "data": "[[0,\"i\",\"3\"]]"
+  },
+  {
+   "name": "member not an array",
+   "data": "{\"s\":{\"0\":[0,\"i\",\"3\"]}}"
+  },
+  {
+   "name": "signal entry of two",
+   "data": "{\"s\":[[0,\"i\"]]}"
+  },
+  {
+   "name": "signal entry of five",
+   "data": "{\"s\":[[0,\"i\",\"3\",[\"q\",\"n\",\"0\"],1]]}"
+  },
+  {
+   "name": "bad identity",
+   "data": "{\"s\":[[-1,\"i\",\"3\"]]}"
+  },
+  {
+   "name": "scoped identity without instance",
+   "data": "{\"s\":[[\":0\",\"i\",\"3\"]]}"
+  },
+  {
+   "name": "type not a string",
+   "data": "{\"s\":[[0,5,\"3\"]]}"
+  },
+  {
+   "name": "derived entry without payload",
+   "data": "{\"s\":[[1,\"=\",\"c.2\"]]}"
+  },
+  {
+   "name": "derived entry with payload not an array",
+   "data": "{\"s\":[[1,\"=\",\"c.2\",\"x\"]]}"
+  },
+  {
+   "name": "identity twice",
+   "data": "{\"s\":[[0,\"i\",\"3\"],[0,\"i\",\"4\"]]}"
+  },
+  {
+   "name": "identity twice as signal and derived value",
+   "data": "{\"s\":[[0,\"i\",\"3\"],[0,\"=\",\"c.2\",[[1]]]]}"
+  },
+  {
+   "name": "form name twice",
+   "data": "{\"f\":[[\"shop.order\",{}],[\"shop.order\",{\"Name\":\"x\"}]]}"
+  },
+  {
+   "name": "form without name",
+   "data": "{\"f\":[[\"\",{}]]}"
+  },
+  {
+   "name": "form errors not strings",
+   "data": "{\"f\":[[\"shop.order\",{\"Name\":1}]]}"
+  },
+  {
+   "name": "not JSON",
+   "data": "{\"s\":[[0,\"i\",\"3\"]]"
+  },
+  {
+   "name": "null",
+   "data": "null"
+  },
+  {
+   "name": "identity twice, written 1 and 1.0",
+   "data": "{\"s\":[[1,\"i\",\"3\"],[1.0,\"i\",\"4\"]]}"
+  },
+  {
+   "name": "identity not safe",
+   "data": "{\"s\":[[9007199254740992,\"i\",\"3\"]]}"
+  },
+  {
+   "name": "identity with a fraction",
+   "data": "{\"s\":[[1.5,\"i\",\"3\"]]}"
+  },
+  {
+   "name": "form errors not an object",
+   "data": "{\"f\":[[\"shop.order\",[\"x\"]]]}"
+  },
+  {
+   "name": "form entry of three",
+   "data": "{\"f\":[[\"shop.order\",{},1]]}"
+  },
+  {
+   "name": "members of another kind",
+   "data": "{\"s\":[],\"f\":{}}"
+  }
+ ],
+ "comments": [
+  {
+   "name": "the render's token",
+   "comment": "ts= TESTTOKENTESTTOKENTESTTOKE {\"s\":[[0,\"i\",\"3\"]]}",
+   "read": true
+  },
+  {
+   "name": "another token",
+   "comment": "ts= AAAAAAAAAAAAAAAAAAAAAAAAAA {\"s\":[[0,\"i\",\"3\"]]}",
+   "read": false
+  },
+  {
+   "name": "no token",
+   "comment": "ts= {\"s\":[[0,\"i\",\"3\"]]}",
+   "read": false
+  },
+  {
+   "name": "empty token",
+   "comment": "ts=  {\"s\":[[0,\"i\",\"3\"]]}",
+   "read": false
+  },
+  {
+   "name": "token without the space",
+   "comment": "ts= TESTTOKENTESTTOKENTESTTOKE{\"s\":[[0,\"i\",\"3\"]]}",
+   "read": false
+  },
+  {
+   "name": "another kind",
+   "comment": "ts$ TESTTOKENTESTTOKENTESTTOKE {\"s\":[[0,\"i\",\"3\"]]}",
+   "read": false
+  }
+ ],
+ "hostile": [
+  {
+   "value": "--></script><!--<img src=x onerror=alert(1)>\"'&`${x}  \u0000\r\n",
+   "data": "{\"s\":[[0,\"t\",\"\\u002d\\u002d\\u003e\\u003c/script\\u003e\\u003c!\\u002d\\u002d\\u003cimg src=x onerror=alert(1)\\u003e\\\"'\\u0026`${x}  \\u0000\\r\\n\"]]}"
+  },
+  {
+   "value": "--!>",
+   "data": "{\"s\":[[0,\"t\",\"\\u002d\\u002d!\\u003e\"]]}"
+  },
+  {
+   "value": "a-",
+   "data": "{\"s\":[[0,\"t\",\"a\\u002d\"]]}"
+  },
+  {
+   "value": " ",
+   "data": "{\"s\":[[0,\"t\",\" \"]]}"
+  },
+  {
+   "value": "<!--",
+   "data": "{\"s\":[[0,\"t\",\"\\u003c!\\u002d\\u002d\"]]}"
+  },
+  {
+   "value": "x\u0000y",
+   "data": "{\"s\":[[0,\"t\",\"x\\u0000y\"]]}"
+  },
+  {
+   "value": "a--b",
+   "data": "{\"s\":[[0,\"t\",\"a\\u002d\\u002db\"]]}"
+  },
+  {
+   "value": "value ending in --",
+   "data": "{\"s\":[[0,\"t\",\"value ending in \\u002d\\u002d\"]]}"
+  },
+  {
+   "value": " ",
+   "data": "{\"s\":[[0,\"t\",\" \"]]}"
+  },
+  {
+   "value": "  ",
+   "data": "{\"s\":[[0,\"t\",\"  \"]]}"
+  }
+ ]
+}

@@ -1,0 +1,1924 @@
+{
+ "classNames": [
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "a",
+   "valid": true
+  },
+  {
+   "value": "card",
+   "valid": true
+  },
+  {
+   "value": "md:w-1/2",
+   "valid": true
+  },
+  {
+   "value": "-a",
+   "valid": true
+  },
+  {
+   "value": "--a",
+   "valid": true
+  },
+  {
+   "value": "_a",
+   "valid": true
+  },
+  {
+   "value": "A",
+   "valid": true
+  },
+  {
+   "value": "1a",
+   "valid": true
+  },
+  {
+   "value": "-1",
+   "valid": true
+  },
+  {
+   "value": "-1a",
+   "valid": true
+  },
+  {
+   "value": "a1",
+   "valid": true
+  },
+  {
+   "value": "a-1",
+   "valid": true
+  },
+  {
+   "value": "a_",
+   "valid": true
+  },
+  {
+   "value": "a:",
+   "valid": true
+  },
+  {
+   "value": "a/",
+   "valid": true
+  },
+  {
+   "value": "a.",
+   "valid": true
+  },
+  {
+   "value": "a[",
+   "valid": true
+  },
+  {
+   "value": "a]",
+   "valid": true
+  },
+  {
+   "value": "a%",
+   "valid": true
+  },
+  {
+   "value": "a-",
+   "valid": true
+  },
+  {
+   "value": "a@",
+   "valid": true
+  },
+  {
+   "value": "a`",
+   "valid": false
+  },
+  {
+   "value": "a{",
+   "valid": true
+  },
+  {
+   "value": "a!",
+   "valid": true
+  },
+  {
+   "value": "a#",
+   "valid": true
+  },
+  {
+   "value": "a&",
+   "valid": true
+  },
+  {
+   "value": "a>",
+   "valid": true
+  },
+  {
+   "value": "a,",
+   "valid": true
+  },
+  {
+   "value": "a;",
+   "valid": true
+  },
+  {
+   "value": "a\\",
+   "valid": false
+  },
+  {
+   "value": "a'",
+   "valid": false
+  },
+  {
+   "value": "a\"",
+   "valid": false
+  },
+  {
+   "value": "a b",
+   "valid": false
+  },
+  {
+   "value": "a\tb",
+   "valid": false
+  },
+  {
+   "value": "a\nb",
+   "valid": false
+  },
+  {
+   "value": "a b",
+   "valid": false
+  },
+  {
+   "value": "a b",
+   "valid": false
+  },
+  {
+   "value": "é",
+   "valid": false
+  },
+  {
+   "value": "aé",
+   "valid": false
+  },
+  {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "valid": true
+  },
+  {
+   "value": "a$",
+   "valid": true
+  },
+  {
+   "value": "a(",
+   "valid": true
+  },
+  {
+   "value": "a)",
+   "valid": true
+  },
+  {
+   "value": "a*",
+   "valid": true
+  },
+  {
+   "value": "a+",
+   "valid": true
+  },
+  {
+   "value": "a=",
+   "valid": true
+  },
+  {
+   "value": "a?",
+   "valid": true
+  },
+  {
+   "value": "a^",
+   "valid": true
+  },
+  {
+   "value": "a|",
+   "valid": true
+  },
+  {
+   "value": "a}",
+   "valid": true
+  },
+  {
+   "value": "a~",
+   "valid": true
+  },
+  {
+   "value": "9lives",
+   "valid": true
+  },
+  {
+   "value": "2xl:flex",
+   "valid": true
+  },
+  {
+   "value": "data-[state=open]:block",
+   "valid": true
+  },
+  {
+   "value": "bg-[#fff]",
+   "valid": true
+  },
+  {
+   "value": "w-[calc(100%-1rem)]",
+   "valid": true
+  },
+  {
+   "value": "!p-4",
+   "valid": true
+  },
+  {
+   "value": "*:p-2",
+   "valid": true
+  },
+  {
+   "value": "@md:flex",
+   "valid": true
+  },
+  {
+   "value": "[&>p]:mt-2",
+   "valid": true
+  },
+  {
+   "value": "md:hover:bg-red-500/50",
+   "valid": true
+  },
+  {
+   "value": "a<",
+   "valid": false
+  },
+  {
+   "value": " ",
+   "valid": false
+  },
+  {
+   "value": "\t",
+   "valid": false
+  },
+  {
+   "value": "\n",
+   "valid": false
+  },
+  {
+   "value": "\r",
+   "valid": false
+  },
+  {
+   "value": "\f",
+   "valid": false
+  },
+  {
+   "value": "\u0000",
+   "valid": false
+  },
+  {
+   "value": "a",
+   "valid": false
+  },
+  {
+   "value": " ",
+   "valid": false
+  }
+ ],
+ "styleProperties": [
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "color",
+   "valid": true
+  },
+  {
+   "value": "background-color",
+   "valid": true
+  },
+  {
+   "value": "x",
+   "valid": true
+  },
+  {
+   "value": "x-1",
+   "valid": true
+  },
+  {
+   "value": "x1",
+   "valid": true
+  },
+  {
+   "value": "--x",
+   "valid": true
+  },
+  {
+   "value": "--my-var",
+   "valid": true
+  },
+  {
+   "value": "--",
+   "valid": false
+  },
+  {
+   "value": "---x",
+   "valid": false
+  },
+  {
+   "value": "-x",
+   "valid": false
+  },
+  {
+   "value": "--1",
+   "valid": false
+  },
+  {
+   "value": "1x",
+   "valid": false
+  },
+  {
+   "value": "X",
+   "valid": false
+  },
+  {
+   "value": "Color",
+   "valid": false
+  },
+  {
+   "value": "--X",
+   "valid": false
+  },
+  {
+   "value": "x_y",
+   "valid": false
+  },
+  {
+   "value": "x.y",
+   "valid": false
+  },
+  {
+   "value": "x y",
+   "valid": false
+  },
+  {
+   "value": "x\t",
+   "valid": false
+  },
+  {
+   "value": "é",
+   "valid": false
+  },
+  {
+   "value": "x:",
+   "valid": false
+  },
+  {
+   "value": "x;",
+   "valid": false
+  }
+ ],
+ "styleValues": [
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "valid": true
+  },
+  {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "valid": false
+  },
+  {
+   "value": "red",
+   "valid": true
+  },
+  {
+   "value": "10px",
+   "valid": true
+  },
+  {
+   "value": "-1px",
+   "valid": true
+  },
+  {
+   "value": "+1",
+   "valid": true
+  },
+  {
+   "value": "1.5em",
+   "valid": true
+  },
+  {
+   "value": "#fff",
+   "valid": true
+  },
+  {
+   "value": "50%",
+   "valid": true
+  },
+  {
+   "value": "a_b",
+   "valid": true
+  },
+  {
+   "value": "a b",
+   "valid": true
+  },
+  {
+   "value": "a\tb",
+   "valid": false
+  },
+  {
+   "value": "a\nb",
+   "valid": false
+  },
+  {
+   "value": "a b",
+   "valid": false
+  },
+  {
+   "value": "url(x)",
+   "valid": false
+  },
+  {
+   "value": "a(",
+   "valid": false
+  },
+  {
+   "value": "a)",
+   "valid": false
+  },
+  {
+   "value": "a;b",
+   "valid": false
+  },
+  {
+   "value": "a,b",
+   "valid": false
+  },
+  {
+   "value": "a:b",
+   "valid": false
+  },
+  {
+   "value": "a'b",
+   "valid": false
+  },
+  {
+   "value": "a\"b",
+   "valid": false
+  },
+  {
+   "value": "a/b",
+   "valid": false
+  },
+  {
+   "value": "a\\b",
+   "valid": false
+  },
+  {
+   "value": "a<b",
+   "valid": false
+  },
+  {
+   "value": "a>b",
+   "valid": false
+  },
+  {
+   "value": "a!b",
+   "valid": false
+  },
+  {
+   "value": "a*b",
+   "valid": false
+  },
+  {
+   "value": "a=b",
+   "valid": false
+  },
+  {
+   "value": "é",
+   "valid": false
+  },
+  {
+   "value": "a`",
+   "valid": false
+  }
+ ],
+ "eventNames": [
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "click",
+   "valid": true
+  },
+  {
+   "value": "my:event",
+   "valid": true
+  },
+  {
+   "value": "x-y",
+   "valid": true
+  },
+  {
+   "value": "!",
+   "valid": true
+  },
+  {
+   "value": "~",
+   "valid": true
+  },
+  {
+   "value": "A.b_c",
+   "valid": true
+  },
+  {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "valid": true
+  },
+  {
+   "value": "a b",
+   "valid": false
+  },
+  {
+   "value": "a\tb",
+   "valid": false
+  },
+  {
+   "value": "a\nb",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "é",
+   "valid": false
+  },
+  {
+   "value": "a ",
+   "valid": false
+  },
+  {
+   "value": "a　",
+   "valid": false
+  },
+  {
+   "value": "a﻿",
+   "valid": false
+  },
+  {
+   "value": "a\"",
+   "valid": false
+  },
+  {
+   "value": "a'",
+   "valid": false
+  },
+  {
+   "value": "a`",
+   "valid": false
+  },
+  {
+   "value": "a<",
+   "valid": false
+  },
+  {
+   "value": "a>",
+   "valid": false
+  },
+  {
+   "value": "a/",
+   "valid": false
+  },
+  {
+   "value": "a=",
+   "valid": false
+  },
+  {
+   "value": "a&",
+   "valid": false
+  }
+ ],
+ "urlAttributes": [
+  {
+   "value": "href",
+   "valid": true
+  },
+  {
+   "value": "src",
+   "valid": true
+  },
+  {
+   "value": "action",
+   "valid": true
+  },
+  {
+   "value": "formaction",
+   "valid": true
+  },
+  {
+   "value": "poster",
+   "valid": true
+  },
+  {
+   "value": "ping",
+   "valid": true
+  },
+  {
+   "value": "cite",
+   "valid": true
+  },
+  {
+   "value": "data",
+   "valid": true
+  },
+  {
+   "value": "xlink:href",
+   "valid": true
+  },
+  {
+   "value": "HREF",
+   "valid": true
+  },
+  {
+   "value": "formAction",
+   "valid": true
+  },
+  {
+   "value": "XLINK:HREF",
+   "valid": true
+  },
+  {
+   "value": "title",
+   "valid": false
+  },
+  {
+   "value": "srcset",
+   "valid": false
+  },
+  {
+   "value": "background",
+   "valid": true
+  },
+  {
+   "value": "codebase",
+   "valid": true
+  },
+  {
+   "value": "value",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "data-src",
+   "valid": true
+  },
+  {
+   "value": "DATA-SRC",
+   "valid": true
+  },
+  {
+   "value": "data-href",
+   "valid": true
+  },
+  {
+   "value": "data-ping",
+   "valid": true
+  },
+  {
+   "value": "manifest",
+   "valid": true
+  },
+  {
+   "value": "archive",
+   "valid": true
+  },
+  {
+   "value": "classid",
+   "valid": true
+  },
+  {
+   "value": "icon",
+   "valid": true
+  },
+  {
+   "value": "longdesc",
+   "valid": true
+  },
+  {
+   "value": "profile",
+   "valid": true
+  },
+  {
+   "value": "usemap",
+   "valid": true
+  },
+  {
+   "value": "xmlns",
+   "valid": true
+  },
+  {
+   "value": "xmlns:foo",
+   "valid": true
+  },
+  {
+   "value": "XMLNS:Foo",
+   "valid": true
+  },
+  {
+   "value": "foo:src",
+   "valid": true
+  },
+  {
+   "value": "lowsrc",
+   "valid": true
+  },
+  {
+   "value": "dynsrc",
+   "valid": true
+  },
+  {
+   "value": "data-callback-url",
+   "valid": true
+  },
+  {
+   "value": "iconURL",
+   "valid": true
+  },
+  {
+   "value": "redirect_uri",
+   "valid": true
+  },
+  {
+   "value": "Data-Uri",
+   "valid": true
+  },
+  {
+   "value": "SRCSET",
+   "valid": false
+  },
+  {
+   "value": "imagesrcset",
+   "valid": false
+  },
+  {
+   "value": "data-srcset",
+   "valid": false
+  },
+  {
+   "value": "xlink:srcset",
+   "valid": false
+  },
+  {
+   "value": "data-imagesrcset",
+   "valid": false
+  },
+  {
+   "value": "sizes",
+   "valid": false
+  },
+  {
+   "value": "alt",
+   "valid": false
+  },
+  {
+   "value": "aria-label",
+   "valid": false
+  },
+  {
+   "value": "data-x",
+   "valid": false
+  },
+  {
+   "value": "data-xmlns:a",
+   "valid": false
+  },
+  {
+   "value": "xlink:title",
+   "valid": false
+  },
+  {
+   "value": "id",
+   "valid": false
+  }
+ ],
+ "urlSchemes": [
+  {
+   "value": "http",
+   "valid": true
+  },
+  {
+   "value": "https",
+   "valid": true
+  },
+  {
+   "value": "mailto",
+   "valid": true
+  },
+  {
+   "value": "tel",
+   "valid": true
+  },
+  {
+   "value": "HTTP",
+   "valid": true
+  },
+  {
+   "value": "javascript",
+   "valid": false
+  },
+  {
+   "value": "data",
+   "valid": false
+  },
+  {
+   "value": "vbscript",
+   "valid": false
+  },
+  {
+   "value": "file",
+   "valid": false
+  },
+  {
+   "value": "ftp",
+   "valid": false
+  },
+  {
+   "value": "blob",
+   "valid": false
+  },
+  {
+   "value": "about",
+   "valid": false
+  },
+  {
+   "value": "ws",
+   "valid": false
+  }
+ ],
+ "safeUrls": [
+  {
+   "value": "",
+   "valid": true
+  },
+  {
+   "value": "/a",
+   "valid": true
+  },
+  {
+   "value": "a/b",
+   "valid": true
+  },
+  {
+   "value": "#x",
+   "valid": true
+  },
+  {
+   "value": "?q=1",
+   "valid": true
+  },
+  {
+   "value": "//example.com",
+   "valid": true
+  },
+  {
+   "value": "http://x",
+   "valid": true
+  },
+  {
+   "value": "HTTPS://x",
+   "valid": true
+  },
+  {
+   "value": "mailto:a@b",
+   "valid": true
+  },
+  {
+   "value": "tel:1",
+   "valid": true
+  },
+  {
+   "value": "javascript:alert(1)",
+   "valid": false
+  },
+  {
+   "value": "JaVaScRiPt:x",
+   "valid": false
+  },
+  {
+   "value": " javascript:x",
+   "valid": false
+  },
+  {
+   "value": "\u0000javascript:x",
+   "valid": false
+  },
+  {
+   "value": "\u001fjavascript:x",
+   "valid": false
+  },
+  {
+   "value": "java\tscript:x",
+   "valid": false
+  },
+  {
+   "value": "java\nscript:x",
+   "valid": false
+  },
+  {
+   "value": "java\rscript:x",
+   "valid": false
+  },
+  {
+   "value": "jav\u0000ascript:x",
+   "valid": true
+  },
+  {
+   "value": " javascript:x",
+   "valid": true
+  },
+  {
+   "value": "data:text/html,x",
+   "valid": false
+  },
+  {
+   "value": "vbscript:x",
+   "valid": false
+  },
+  {
+   "value": "1http:x",
+   "valid": true
+  },
+  {
+   "value": "h1:x",
+   "valid": false
+  },
+  {
+   "value": "+a:x",
+   "valid": true
+  },
+  {
+   "value": "a+b:x",
+   "valid": false
+  },
+  {
+   "value": "a.b-c:x",
+   "valid": false
+  },
+  {
+   "value": "javascript&colon;x",
+   "valid": true
+  },
+  {
+   "value": "http:x",
+   "valid": true
+  },
+  {
+   "value": ":x",
+   "valid": true
+  }
+ ],
+ "boundAttributes": [
+  {
+   "value": "title",
+   "valid": true
+  },
+  {
+   "value": "href",
+   "valid": true
+  },
+  {
+   "value": "value",
+   "valid": true
+  },
+  {
+   "value": "aria-label",
+   "valid": true
+  },
+  {
+   "value": "data-x",
+   "valid": true
+  },
+  {
+   "value": "checked",
+   "valid": true
+  },
+  {
+   "value": "onx",
+   "valid": false
+  },
+  {
+   "value": "other",
+   "valid": true
+  },
+  {
+   "value": "srcdoc",
+   "valid": false
+  },
+  {
+   "value": "SRCDOC",
+   "valid": false
+  },
+  {
+   "value": "to",
+   "valid": false
+  },
+  {
+   "value": "from",
+   "valid": false
+  },
+  {
+   "value": "values",
+   "valid": false
+  },
+  {
+   "value": "by",
+   "valid": false
+  },
+  {
+   "value": "style",
+   "valid": false
+  },
+  {
+   "value": "Style",
+   "valid": false
+  },
+  {
+   "value": "onclick",
+   "valid": false
+  },
+  {
+   "value": "OnLoad",
+   "valid": false
+  },
+  {
+   "value": "on",
+   "valid": false
+  },
+  {
+   "value": "class",
+   "valid": false
+  },
+  {
+   "value": "hx-on:click",
+   "valid": false
+  },
+  {
+   "value": "hx-on-click",
+   "valid": false
+  },
+  {
+   "value": "data-hx-on:click",
+   "valid": false
+  },
+  {
+   "value": "data-ts-x",
+   "valid": false
+  },
+  {
+   "value": "CLASS",
+   "valid": false
+  },
+  {
+   "value": "HX-ON:CLICK",
+   "valid": false
+  },
+  {
+   "value": "Data-Ts-x",
+   "valid": false
+  },
+  {
+   "value": "data-templstack-x",
+   "valid": true
+  },
+  {
+   "value": "data-gx",
+   "valid": true
+  },
+  {
+   "value": "a\"b",
+   "valid": false
+  },
+  {
+   "value": "a'b",
+   "valid": false
+  },
+  {
+   "value": "a>b",
+   "valid": false
+  },
+  {
+   "value": "a/b",
+   "valid": false
+  },
+  {
+   "value": "a=b",
+   "valid": false
+  },
+  {
+   "value": "a<b",
+   "valid": false
+  },
+  {
+   "value": "a`b",
+   "valid": false
+  },
+  {
+   "value": "a&b",
+   "valid": false
+  },
+  {
+   "value": "a b",
+   "valid": false
+  },
+  {
+   "value": "a\tb",
+   "valid": false
+  },
+  {
+   "value": "ab",
+   "valid": false
+  },
+  {
+   "value": "ab",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "aé",
+   "valid": true
+  },
+  {
+   "value": "viewBox",
+   "valid": true
+  },
+  {
+   "value": "srcset",
+   "valid": false
+  },
+  {
+   "value": "SRCSET",
+   "valid": false
+  },
+  {
+   "value": "imagesrcset",
+   "valid": false
+  },
+  {
+   "value": "data-srcset",
+   "valid": false
+  },
+  {
+   "value": "data-imagesrcset",
+   "valid": false
+  },
+  {
+   "value": "xlink:srcset",
+   "valid": false
+  },
+  {
+   "value": "data-src",
+   "valid": true
+  },
+  {
+   "value": "sizes",
+   "valid": true
+  },
+  {
+   "value": "xmlns:srcset",
+   "valid": true
+  }
+ ],
+ "fieldNames": [
+  {
+   "value": "A",
+   "valid": true
+  },
+  {
+   "value": "Name",
+   "valid": true
+  },
+  {
+   "value": "_x",
+   "valid": true
+  },
+  {
+   "value": "x1",
+   "valid": true
+  },
+  {
+   "value": "é",
+   "valid": true
+  },
+  {
+   "value": "Ωmega",
+   "valid": true
+  },
+  {
+   "value": "a_b",
+   "valid": true
+  },
+  {
+   "value": "日本",
+   "valid": true
+  },
+  {
+   "value": "x٣",
+   "valid": true
+  },
+  {
+   "value": "Type",
+   "valid": true
+  },
+  {
+   "value": "a²",
+   "valid": false
+  },
+  {
+   "value": "Ⅻ",
+   "valid": false
+  },
+  {
+   "value": "1a",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "a b",
+   "valid": false
+  },
+  {
+   "value": "a-b",
+   "valid": false
+  },
+  {
+   "value": "a.b",
+   "valid": false
+  },
+  {
+   "value": "type",
+   "valid": false
+  },
+  {
+   "value": "func",
+   "valid": false
+  },
+  {
+   "value": "struct",
+   "valid": false
+  }
+ ],
+ "references": [
+  {
+   "value": "a.0",
+   "valid": true
+  },
+  {
+   "value": "0.0",
+   "valid": true
+  },
+  {
+   "value": "ff.12",
+   "valid": true
+  },
+  {
+   "value": "e2e0beef.3",
+   "valid": true
+  },
+  {
+   "value": "0123456789abcdef.0123",
+   "valid": true
+  },
+  {
+   "value": "A.0",
+   "valid": false
+  },
+  {
+   "value": "g.0",
+   "valid": false
+  },
+  {
+   "value": ".0",
+   "valid": false
+  },
+  {
+   "value": "a.",
+   "valid": false
+  },
+  {
+   "value": "a",
+   "valid": false
+  },
+  {
+   "value": "a.b",
+   "valid": false
+  },
+  {
+   "value": "a.0.1",
+   "valid": false
+  },
+  {
+   "value": "a.-1",
+   "valid": false
+  },
+  {
+   "value": " a.0",
+   "valid": false
+  },
+  {
+   "value": "a.0 ",
+   "valid": false
+  },
+  {
+   "value": "a.٣",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  }
+ ],
+ "signalIdentities": [
+  {
+   "value": "0",
+   "valid": true
+  },
+  {
+   "value": "7",
+   "valid": true
+  },
+  {
+   "value": "9007199254740991",
+   "valid": true
+  },
+  {
+   "value": "\"1:0\"",
+   "valid": true
+  },
+  {
+   "value": "\"1.2:3\"",
+   "valid": true
+  },
+  {
+   "value": "\"999999.1:999999999\"",
+   "valid": true
+  },
+  {
+   "value": "9007199254740992",
+   "valid": false
+  },
+  {
+   "value": "-1",
+   "valid": false
+  },
+  {
+   "value": "1.5",
+   "valid": false
+  },
+  {
+   "value": "\"1:01\"",
+   "valid": false
+  },
+  {
+   "value": "\"0:1\"",
+   "valid": false
+  },
+  {
+   "value": "\"1:\"",
+   "valid": false
+  },
+  {
+   "value": "\":1\"",
+   "valid": false
+  },
+  {
+   "value": "\"a\"",
+   "valid": false
+  },
+  {
+   "value": "\"2\"",
+   "valid": false
+  },
+  {
+   "value": "\"1.0:1\"",
+   "valid": false
+  },
+  {
+   "value": "\"1234567:0\"",
+   "valid": false
+  },
+  {
+   "value": "\"1:1234567890\"",
+   "valid": false
+  },
+  {
+   "value": "true",
+   "valid": false
+  },
+  {
+   "value": "null",
+   "valid": false
+  },
+  {
+   "value": "\"1.2.3.4.5.6.7.8.9:0\"",
+   "valid": false
+  }
+ ],
+ "shardInstances": [
+  {
+   "value": "1",
+   "valid": true
+  },
+  {
+   "value": "2.1",
+   "valid": true
+  },
+  {
+   "value": "999999",
+   "valid": true
+  },
+  {
+   "value": "1.2.3.4.5.6.7.8",
+   "valid": true
+  },
+  {
+   "value": "0",
+   "valid": false
+  },
+  {
+   "value": "01",
+   "valid": false
+  },
+  {
+   "value": "1.0",
+   "valid": false
+  },
+  {
+   "value": "1000000",
+   "valid": false
+  },
+  {
+   "value": "1.2.3.4.5.6.7.8.9",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "1.",
+   "valid": false
+  },
+  {
+   "value": ".1",
+   "valid": false
+  },
+  {
+   "value": "a",
+   "valid": false
+  },
+  {
+   "value": "1:0",
+   "valid": false
+  }
+ ],
+ "inScope": [
+  {
+   "value": "1:0 1",
+   "valid": true
+  },
+  {
+   "value": "1.2:0 1",
+   "valid": true
+  },
+  {
+   "value": "2.1:0 2",
+   "valid": true
+  },
+  {
+   "value": "1.2.3:4 1.2",
+   "valid": true
+  },
+  {
+   "value": "1.20:0 1.2",
+   "valid": false
+  },
+  {
+   "value": "12:1 1",
+   "valid": false
+  },
+  {
+   "value": "1:0 1.2",
+   "valid": false
+  },
+  {
+   "value": "10:0 1",
+   "valid": false
+  },
+  {
+   "value": "2:0 1",
+   "valid": false
+  },
+  {
+   "value": "1.2:0 1.2",
+   "valid": true
+  },
+  {
+   "value": "1.2.3:0 1",
+   "valid": true
+  },
+  {
+   "value": "3:0 1",
+   "valid": false
+  }
+ ],
+ "pagePatterns": [
+  {
+   "value": "/",
+   "valid": true
+  },
+  {
+   "value": "!/",
+   "valid": true
+  },
+  {
+   "value": "/a",
+   "valid": true
+  },
+  {
+   "value": "/a/{}",
+   "valid": true
+  },
+  {
+   "value": "/{...}",
+   "valid": true
+  },
+  {
+   "value": "/a/{...}",
+   "valid": true
+  },
+  {
+   "value": "!/a/{}",
+   "valid": true
+  },
+  {
+   "value": "/...",
+   "valid": true
+  },
+  {
+   "value": "/a.b",
+   "valid": true
+  },
+  {
+   "value": "/é",
+   "valid": true
+  },
+  {
+   "value": "/a/",
+   "valid": false
+  },
+  {
+   "value": "a",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "!",
+   "valid": false
+  },
+  {
+   "value": "!!/a",
+   "valid": false
+  },
+  {
+   "value": "//a",
+   "valid": false
+  },
+  {
+   "value": "/a/{...}/b",
+   "valid": false
+  },
+  {
+   "value": "/{x}",
+   "valid": false
+  },
+  {
+   "value": "/a{}",
+   "valid": false
+  },
+  {
+   "value": "/.",
+   "valid": false
+  },
+  {
+   "value": "/a/..",
+   "valid": false
+  },
+  {
+   "value": "/{..}",
+   "valid": false
+  }
+ ],
+ "intTexts": [
+  {
+   "value": "0",
+   "valid": true
+  },
+  {
+   "value": "1",
+   "valid": true
+  },
+  {
+   "value": "-1",
+   "valid": true
+  },
+  {
+   "value": "9223372036854775807",
+   "valid": true
+  },
+  {
+   "value": "-9223372036854775808",
+   "valid": true
+  },
+  {
+   "value": "-0",
+   "valid": false
+  },
+  {
+   "value": "01",
+   "valid": false
+  },
+  {
+   "value": "+1",
+   "valid": false
+  },
+  {
+   "value": "1e3",
+   "valid": false
+  },
+  {
+   "value": " 1",
+   "valid": false
+  },
+  {
+   "value": "1 ",
+   "valid": false
+  },
+  {
+   "value": "9223372036854775808",
+   "valid": false
+  },
+  {
+   "value": "-9223372036854775809",
+   "valid": false
+  },
+  {
+   "value": "1.0",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  }
+ ],
+ "floatTexts": [
+  {
+   "value": "0",
+   "valid": true
+  },
+  {
+   "value": "-0",
+   "valid": true
+  },
+  {
+   "value": "1.5",
+   "valid": true
+  },
+  {
+   "value": "1e+21",
+   "valid": true
+  },
+  {
+   "value": "1e-7",
+   "valid": true
+  },
+  {
+   "value": "5e-324",
+   "valid": true
+  },
+  {
+   "value": "1.7976931348623157e+308",
+   "valid": true
+  },
+  {
+   "value": "NaN",
+   "valid": true
+  },
+  {
+   "value": "Infinity",
+   "valid": true
+  },
+  {
+   "value": "-Infinity",
+   "valid": true
+  },
+  {
+   "value": "100000",
+   "valid": true
+  },
+  {
+   "value": "0.000001",
+   "valid": true
+  },
+  {
+   "value": "123456789012345680000",
+   "valid": true
+  },
+  {
+   "value": "01",
+   "valid": false
+  },
+  {
+   "value": "1.50",
+   "valid": false
+  },
+  {
+   "value": "1e5",
+   "valid": false
+  },
+  {
+   "value": "1E+21",
+   "valid": false
+  },
+  {
+   "value": "+1",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "1.",
+   "valid": false
+  },
+  {
+   "value": "Inf",
+   "valid": false
+  },
+  {
+   "value": "-NaN",
+   "valid": false
+  },
+  {
+   "value": "0.0",
+   "valid": false
+  },
+  {
+   "value": "1e21",
+   "valid": false
+  },
+  {
+   "value": " 1",
+   "valid": false
+  }
+ ],
+ "stateKeys": [
+  {"value": "q", "valid": true},
+  {"value": "page", "valid": true},
+  {"value": "Q", "valid": true},
+  {"value": "sort.order", "valid": true},
+  {"value": "a-b_c", "valid": true},
+  {"value": "x9", "valid": true},
+  {"value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "valid": true},
+  {"value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "valid": false},
+  {"value": "_form", "valid": false},
+  {"value": "9lives", "valid": false},
+  {"value": "-a", "valid": false},
+  {"value": ".a", "valid": false},
+  {"value": "", "valid": false},
+  {"value": "a b", "valid": false},
+  {"value": "\u00e9", "valid": false},
+  {"value": "a\u00e9", "valid": false},
+  {"value": "a/b", "valid": false},
+  {"value": "a=b", "valid": false}
+ ],
+ "keepNames": [
+  {
+   "value": "class",
+   "valid": true
+  },
+  {
+   "value": "hidden",
+   "valid": true
+  },
+  {
+   "value": "open",
+   "valid": true
+  },
+  {
+   "value": "aria-expanded",
+   "valid": true
+  },
+  {
+   "value": "aria-current",
+   "valid": false
+  },
+  {
+   "value": "aria-",
+   "valid": false
+  },
+  {
+   "value": "data-tab",
+   "valid": true
+  },
+  {
+   "value": "data-x1-y",
+   "valid": true
+  },
+  {
+   "value": "data-",
+   "valid": false
+  },
+  {
+   "value": "data-ts-ab.0",
+   "valid": false
+  },
+  {
+   "value": "data-tsx",
+   "valid": false
+  },
+  {
+   "value": "data-templstack",
+   "valid": false
+  },
+  {
+   "value": "data-templstack-key",
+   "valid": false
+  },
+  {
+   "value": "data-templstackx",
+   "valid": false
+  },
+  {
+   "value": "href",
+   "valid": false
+  },
+  {
+   "value": "src",
+   "valid": false
+  },
+  {
+   "value": "style",
+   "valid": false
+  },
+  {
+   "value": "id",
+   "valid": false
+  },
+  {
+   "value": "onclick",
+   "valid": false
+  },
+  {
+   "value": "Class",
+   "valid": false
+  },
+  {
+   "value": "data-Tab",
+   "valid": false
+  },
+  {
+   "value": "data-a b",
+   "valid": false
+  },
+  {
+   "value": "data-a.b",
+   "valid": false
+  },
+  {
+   "value": "",
+   "valid": false
+  }
+ ]
+}

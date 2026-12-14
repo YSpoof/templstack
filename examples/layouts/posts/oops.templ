@@ -1,0 +1,10 @@
+package posts
+
+// Oops is the error page of the posts. It is nearer than the root's, so a
+// path below /posts that names no page, and a post that fails with 404,
+// get it, inside the posts layout.
+//
+//templstack:error
+templ Oops(status int) {
+	<h3 class="postsMissing">No such post</h3>
+}

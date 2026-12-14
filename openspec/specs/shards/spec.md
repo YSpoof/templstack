@@ -1,0 +1,1421 @@
+# shards Specification
+
+## Purpose
+
+Lets part of a page be rendered again on the server, from current data and
+the browser's current signal values, and swapped into the page in place.
+
+## Requirements
+
+### Requirement: Declaring and placing a shard
+`ui.NewShard0` to `ui.NewShard3` SHALL create a shard from a unique name and
+an ordinary templ component function with zero to three parameters, as
+`var results = ui.NewShard1("hello.results", Results)` with
+`templ Results(query Signal[string])`. `@results.Component(args...)` SHALL
+render the component in place in the page's first render, with nothing
+visible added.
+
+#### Scenario: First render
+- **WHEN** a page places `@results.Component(query)`
+- **THEN** the page's HTML holds the content of `Results` where it was placed
+
+### Requirement: Shard registration at start-up
+Shards SHALL be registered when the program starts. A name used twice, a
+malformed name, or a parameter type the shard cannot take SHALL make the
+constructor panic, naming the shard and, for a type, the type.
+
+#### Scenario: Duplicate name
+- **WHEN** two shards are created with the name `hello.results`
+- **THEN** the program panics while starting, naming the shard
+
+#### Scenario: Slice parameter
+- **WHEN** a shard is created from a component taking `[]string`
+- **THEN** the program panics while starting, naming the shard and `[]string`
+
+### Requirement: Shard parameters
+A shard parameter SHALL be a scalar or a struct of the typed values, passed
+as a plain value, or a `Signal[T]` of any type that travels. A slice SHALL be
+passed only inside a signal, and a derived value SHALL NOT be a parameter.
+The browser SHALL send a plain value back unchanged with every request.
+
+#### Scenario: Scalar argument kept
+- **WHEN** a shard was placed with the scalar argument `10` and a signal
+- **THEN** every later render receives `10`
+
+#### Scenario: Struct argument
+- **WHEN** a shard was placed with a struct argument
+- **THEN** every later render receives an equal struct, decoded strictly
+
+### Requirement: Rendering again when a signal changes
+When a signal passed to a shard changes in the browser, the browser SHALL
+ask the server to render the shard with the current values of its signal
+arguments and its plain arguments as placed, and SHALL update the content to
+the response in place. Bindings in the new content SHALL work. Changes made
+together SHALL cause one request. A shard SHALL also render again on request,
+as "Rendering again on request" describes.
+
+#### Scenario: Search as you type
+- **WHEN** a shard was given the signal `query` and the visitor types `go`
+- **THEN** the server renders the shard with `query` holding `go` and the page shows the new results
+
+#### Scenario: Refresh through a signal
+- **WHEN** a handler adds an item through a procedure and then increments a `version` signal passed to the list's shard
+- **THEN** the list is rendered again and shows the new item
+
+### Requirement: Latest state wins
+When a signal changes again while a request for the same shard is under way,
+the earlier response SHALL be ignored and a new request SHALL carry the
+latest values.
+
+#### Scenario: Fast typing
+- **WHEN** the signal changes three times quickly
+- **THEN** the shard ends showing the render for the third value
+
+### Requirement: Signals keep their values
+A signal created with `State` inside a shard SHALL have an identity scoped to
+the shard's instance, the same on every render of that instance. The browser
+SHALL send the current values of the signals of that scope, and on a render
+again `State` SHALL start from the sent value when its type matches the
+signal's type and the value decodes strictly.
+
+#### Scenario: Local state survives
+- **WHEN** a shard holds a counter signal that the visitor raised to `3` and the shard is rendered again
+- **THEN** the counter still shows `3`
+
+#### Scenario: Two instances
+- **WHEN** a page places the same shard twice and each creates a signal
+- **THEN** the two signals have different identities and keep their own values
+
+### Requirement: Sent state is checked
+On a render again, a sent value of the matching type that does not decode
+SHALL make the request fail with status 400 before the component runs. A sent
+entry whose type differs from the signal's SHALL be ignored, so `State`
+starts from the code's initial value. In-scope entries the render never
+creates SHALL be ignored. An entry outside the instance's scope SHALL make
+the request fail with status 400.
+
+#### Scenario: Forged value
+- **WHEN** a request gives a string for an `int` signal
+- **THEN** the response has status 400 and the component does not run
+
+#### Scenario: Type changed by a new version of the code
+- **WHEN** a request sends an `int` for a signal the component now creates as a `string`
+- **THEN** the component starts that signal from its initial value
+
+#### Scenario: Entry outside the scope
+- **WHEN** a request for instance `2` sends a value for identity `3:0`
+- **THEN** the response has status 400
+
+### Requirement: Sent values are checked without building types
+The server SHALL NOT build a Go type from text the browser sent. A sent value
+SHALL be checked against its own type text by reading the text and the
+value, creating no types. A sent type text that is malformed, not a type at
+all, SHALL be refused with status 400 and the component SHALL NOT run. Only a
+well-formed type text that differs from the signal's type SHALL be ignored,
+so `State` starts from the code's initial value.
+
+#### Scenario: Type text that is no type
+- **WHEN** a request sends the type text `{A:t,A:t}` or `q` for a signal of the shard's scope
+- **THEN** the response has status 400 and the component does not run
+
+#### Scenario: Well-formed other type
+- **WHEN** a request sends the type text `i` for a signal the component creates as a `string`
+- **THEN** the entry is ignored and the component starts that signal from its initial value
+
+#### Scenario: Matching type, bad value
+- **WHEN** a request sends `["t", 5]` for a `string` signal
+- **THEN** the response has status 400 and the component does not run
+
+### Requirement: Limits of a shard request
+A shard request SHALL be refused with status 400 when a type text is longer
+than 4096 bytes, a struct has more than 64 fields, types or values nest
+deeper than 8 levels, a value has more than 100000 elements, the request has
+more than 4096 signal entries, or an instance is nested deeper than 8
+levels. A body over 1 MiB SHALL be refused with 413.
+
+#### Scenario: Struct with too many fields
+- **WHEN** a request sends a type text with 65 fields for a signal of the shard's scope
+- **THEN** the response has status 400 and the component does not run
+
+#### Scenario: Value with too many elements
+- **WHEN** a request sends a slice of 100001 elements
+- **THEN** the response has status 400
+
+### Requirement: Shard requests are read in one pass
+The body SHALL be read in one pass and refused at the first argument beyond
+the shard's parameters, at the first signal entry beyond the limit, and at
+the fourth element of a signal argument, which holds three.
+
+#### Scenario: Refused at the first excess
+- **WHEN** a request carries half a million arguments for a shard of two parameters, or a hundred thousand signal entries
+- **THEN** it is refused after reading little more than the allowed ones, at about the cost of a request with two arguments or 4097 entries
+
+#### Scenario: Signal argument with a fourth element
+- **WHEN** a signal argument is sent as `[0, "t", "go", "extra"]`
+- **THEN** the response has status 400, refused when the fourth element is read
+
+### Requirement: Shard state within the limits
+State created inside a shard whose type exceeds the request limits (more
+than 64 fields in a struct, more than 4096 bytes of type text), or a shard
+scope with more signals than the entry limit, SHALL fail the shard's first
+render with an error that names the type or the scope and the limit, instead
+of rendering once and failing on every render again.
+
+#### Scenario: Struct with 65 fields
+- **WHEN** a shard's component creates `State(ctx, big)` where `big` is a struct of 65 fields
+- **THEN** the page render fails with an error naming the type and the limit of 64 fields
+
+#### Scenario: Too many signals in one scope
+- **WHEN** a shard's component creates 4097 signals
+- **THEN** the page render fails with an error naming the limit of 4096 entries
+
+### Requirement: Decoding failures during a render
+A sent value that fails to decode while the shard renders again SHALL never
+panic: the request SHALL be answered with status 400 and the partial output
+discarded.
+
+#### Scenario: Value refused at State
+- **WHEN** a sent value passes the request checks but fails to decode when `State` reads it during the render
+- **THEN** the response has status 400, holds none of the rendered content, and the server does not panic
+
+### Requirement: A shard where only text is allowed
+A shard placed where only text is allowed, such as inside `textarea` or
+`title`, SHALL fail the render, since its comment markers would show as text.
+
+#### Scenario: Shard in a textarea
+- **WHEN** a template places `@results.Component(query)` inside a `<textarea>`
+- **THEN** the render fails with an error naming `<textarea>` or `<title>`
+
+### Requirement: Arguments are input on every render
+A shard's arguments SHALL be treated as input from the browser on every
+render again, since the browser sends them back and a forged request can
+change them. The component SHALL validate or clamp them.
+
+#### Scenario: Forged limit
+- **WHEN** a request sends a shard whose component clamps its `limit` argument a `limit` of `1000000`
+- **THEN** the shard renders at most its maximum number of results
+
+### Requirement: Server values win inside a rendered-again shard
+When a shard rendered again holds a different value for a signal or derived
+value of its own scope than the browser sent, the server's value SHALL be
+taken, unless the browser changed that signal while the request was under
+way; then the browser's value SHALL stay.
+
+#### Scenario: Server resets a field
+- **WHEN** a shard's draft signal holds `milk` in the request and the server renders the shard with the draft empty
+- **THEN** the browser's draft is empty afterwards
+
+#### Scenario: Visitor typed during the request
+- **WHEN** the visitor changes the draft to `milk and eggs` while that request is under way
+- **THEN** the draft keeps `milk and eggs` after the new content arrives
+
+### Requirement: Released bindings
+When a shard's content is updated or replaced, every binding of the old
+content SHALL stop, also the bindings of elements the update kept: their
+expressions SHALL NOT run again and their handlers SHALL NOT fire. The
+content SHALL then be bound anew from the new render's markers, so a kept
+element has exactly the bindings its new markers declare, each once.
+
+#### Scenario: Old content gone
+- **WHEN** a shard was updated and a signal that its old content read changes
+- **THEN** no expression of the old content is evaluated
+
+#### Scenario: Kept button fires once
+- **WHEN** a shard's button is kept by an update and the visitor clicks it
+- **THEN** the handler of the new render runs once and the old handler does not run
+
+#### Scenario: Marker removed from a kept element
+- **WHEN** a kept element had a reactive attribute in the old render and none in the new one
+- **THEN** that attribute no longer follows its signal
+
+### Requirement: Failures
+When the request fails or the server answers with an error, the shard SHALL
+keep its current content, the failure SHALL be reported in the console, and a
+later signal change SHALL try again.
+
+#### Scenario: Server error
+- **WHEN** rendering the shard fails on the server
+- **THEN** the old content stays and the next change sends a new request
+
+### Requirement: Requests are checked
+The shard endpoint SHALL apply the same protections as procedures: `POST`
+only, the header `X-Templstack-Request: 1`, the `Sec-Fetch-Site` check, the
+origin check with `ui.TrustOrigin`, and a JSON content type. It SHALL answer
+404 for an unknown name, 405 for another method, 403 for a failed
+protection, 415 for another content type and 413 for a body above 1 MiB.
+
+#### Scenario: Missing header
+- **WHEN** a shard request arrives without `X-Templstack-Request`
+- **THEN** the response has status 403 and the component does not run
+
+#### Scenario: Unknown shard
+- **WHEN** a request names a shard that was never registered
+- **THEN** the response has status 404
+
+### Requirement: Shard request body
+A shard request SHALL be `POST /_templstack/shard/NAME` with a JSON object holding
+exactly the members `instance`, `args` and `signals`, each once. Missing,
+unknown or repeated members, more than 4096 signal entries, an instance
+nested more than 8 levels, and anything that does not decode by the
+component's parameter types SHALL be refused with status 400.
+
+#### Scenario: Unknown member
+- **WHEN** a request body holds a member `extra` beside the three
+- **THEN** the response has status 400
+
+#### Scenario: Too many signals
+- **WHEN** a request sends 4097 signal entries
+- **THEN** the response has status 400 and the component does not run
+
+### Requirement: Shard response
+A successful render again SHALL answer 200 with `text/html; charset=utf-8`,
+`Cache-Control: no-store`, the content without the two shard comments, and
+the header `X-Templstack-Token` with that render's token. A status set inside the
+component by `ui.NotFound` SHALL be ignored; a failure with `ui.Fail` SHALL
+give its status, as "Shard failures chosen by the application" says. A
+failing or panicking component SHALL give 500 without detail.
+
+#### Scenario: Content and token
+- **WHEN** a shard renders again
+- **THEN** the response holds the new content, `Cache-Control: no-store` and an `X-Templstack-Token` header whose token every marker in the content carries
+
+#### Scenario: Not found inside a shard
+- **WHEN** the component renders `ui.NotFound(...)` on a render again
+- **THEN** the response status is 200
+
+#### Scenario: Panic
+- **WHEN** the component panics with `db down`
+- **THEN** the response has status 500 and does not contain `db down`
+
+### Requirement: The request inside a re-rendered shard
+On a render again, `ui.Request(ctx)` SHALL return the shard request, not the
+page request. Path parameters and the page URL SHALL be passed to the shard
+as arguments when it needs them.
+
+#### Scenario: Path parameter as an argument
+- **WHEN** a page for `/posts/{id}` places a shard and the shard needs `id`
+- **THEN** the page passes `id` as an argument, since `ui.Request(ctx).PathValue("id")` is empty on a render again
+
+### Requirement: Browser changes during a re-render show in the new content
+After a shard renders again, a binding in the new content that reads state
+the browser changed during the request SHALL show the browser's value, also
+when it reads that state through a derived value. Nothing outside the new
+content SHALL be evaluated because of the re-render itself.
+
+#### Scenario: Derived value over changed state
+- **WHEN** the visitor changes a shard's signal during the request and the new content shows a derived value of it
+- **THEN** the derived value is computed from the browser's value
+
+#### Scenario: Outside bindings untouched
+- **WHEN** a shard renders again and nothing was kept
+- **THEN** no binding outside its content is evaluated and no further request is sent
+
+### Requirement: Request state in the new content
+The server renders a shard's new content with the request state of forms,
+procedures and shards at rest. A binding in the new content that reads the
+page's state of a form, a procedure or a shard (pending, failure, errors, an
+upload's bytes) SHALL show the page's state from its first run.
+
+#### Scenario: Submission under way
+- **WHEN** a shard whose content shows `f.Pending()` and `f.Sent()` renders again while form `f` is being sent
+- **THEN** the new content shows `true` and the bytes sent so far until the form's answer
+
+#### Scenario: Errors of an earlier answer
+- **WHEN** a shard whose content shows `f.Error("Title")` renders again after a 422 that set it
+- **THEN** the new content shows the error
+
+### Requirement: Follow-up request after a kept value
+When a shard's content was replaced while the browser's value was kept for
+state in its scope or among its arguments, the content came from the old
+value, so the shard's request SHALL be sent once more with the current
+values. A response in which nothing was kept SHALL send nothing more, and a
+nested shard SHALL NOT send its own request for that reason.
+
+#### Scenario: Follow-up after a kept value
+- **WHEN** the visitor toggles a signal during the request and the response renders an `if` branch from the old value
+- **THEN** the shard's request is sent once more with the current values and the content converges to the branch of the new value
+
+#### Scenario: Nested shard
+- **WHEN** the follow-up replaces content that holds a nested shard whose argument was kept
+- **THEN** the nested shard sends no request of its own for that reason
+
+### Requirement: Signal types in a re-rendered shard
+A signal declared again with another type inside a re-rendered shard SHALL
+replace the old one for the new content. Elsewhere a declaration with
+another type SHALL be refused. A value of one type SHALL never be written
+into a signal of another.
+
+#### Scenario: Type changed by a new version of the shard
+- **WHEN** a shard rendered again declares its signal as `[t]` where it was `i`
+- **THEN** the new content reads a signal holding the slice
+
+#### Scenario: Conflicting declaration outside a shard
+- **WHEN** a page declares one signal identity twice with two types
+- **THEN** the second declaration is refused with an error and the signal keeps its type
+
+### Requirement: A shard component is known to the generator
+A component that its own package passes directly to `ui.NewShard0` to
+`ui.NewShard3` SHALL be a shard component for `templstack generate`; no other
+route to registration counts. Inside it, structure (`if`, `for`,
+`switch`) and plain expressions that read only the shard's signal arguments
+SHALL get neither a warning nor an error, since they are current after every
+render again.
+
+#### Scenario: if over a signal argument
+- **WHEN** `templ Results(query Signal[string])` is passed to `ui.NewShard1` and writes `if query.Get() == "" { ... }`
+- **THEN** generation gives no warning and no error
+
+#### Scenario: Registered in another package
+- **WHEN** a component is passed to `ui.NewShard1` by a different package than the one that declares it
+- **THEN** it is not a shard component for the generator, and structure reading state in it is warned about as in any component
+
+#### Scenario: Plain expression over a signal argument
+- **WHEN** the same component writes `{ query.Get() }` as plain text
+- **THEN** generation gives no warning and no error
+
+### Requirement: Warnings inside a shard
+Inside a shard component, structure that reads state created inside the
+shard, a procedure's state or a shard's state, SHALL give a warning at the
+structure that a change of that state does not render the shard again.
+
+#### Scenario: if over state created in the shard
+- **WHEN** a shard component writes `{{ open := State(ctx, false) }}` and `if open.Get() { ... }`
+- **THEN** generation warns that a change of `open` does not render the shard again
+
+#### Scenario: if over procedure state
+- **WHEN** a shard component writes `if save.Pending() { ... }`
+- **THEN** generation warns in the same way
+
+#### Scenario: if over shard state
+- **WHEN** a shard component writes `if results.Pending() { ... }`
+- **THEN** generation warns in the same way
+
+### Requirement: Warnings outside a shard name shards
+Outside a shard, the warning for structure that reads state SHALL name shards
+as the way to render it again.
+
+#### Scenario: if over a signal in a page
+- **WHEN** a page component writes `if count.Get() > 3 { ... }`
+- **THEN** generation warns that the condition is rendered once on the server, and says that making the component a shard with `ui.NewShard1` (or `NewShard0` to `NewShard3`) and passing the signal as its argument renders it again
+
+### Requirement: The browser stays within the server's limits
+The browser SHALL NOT send a shard request that exceeds the server's limits.
+It SHALL report once, in the console, which limit and which signal.
+
+#### Scenario: Signal too large to send
+- **WHEN** a signal of a shard's scope holds a value that no request can carry within the limits
+- **THEN** no request is sent and the console shows one report naming the limit and the signal
+
+### Requirement: The first render sends nothing
+A shard placed with `Component` SHALL send no request on its first render. A
+shard placed with `Defer` SHALL send one, as "Deferred shards load when
+bound" describes.
+
+#### Scenario: Page load
+- **WHEN** a page with a shard placed with `Component` loads
+- **THEN** no shard request is sent until a signal changes
+
+#### Scenario: Page load with a deferred shard
+- **WHEN** a page with one shard placed with `Component` and one placed with `Defer` loads
+- **THEN** exactly one shard request is sent, for the deferred one
+
+### Requirement: Refused requests are reported once
+A shard request the server refuses (status 400 or 413) SHALL be reported in
+the console once per instance.
+
+#### Scenario: Repeated refusals
+- **WHEN** two changes in turn each produce a request refused with 400 for the same instance
+- **THEN** the console holds one report for that instance
+
+### Requirement: Shard redirects
+A shard that renders `ui.Redirect(to)` or `ui.Moved(to)` on a render again, or
+whose Go function returns one, SHALL be answered with 204,
+`X-Templstack-Redirect` holding the destination, `Cache-Control: no-store`,
+no body and no `X-Templstack-Token`; both components give the same answer.
+The shard's content SHALL stay until the page changes. A destination the destination rule refuses SHALL give a 500 without detail,
+logged, and the shard SHALL keep its content as for any failure.
+
+#### Scenario: Redirect on a render again
+- **WHEN** a shard renders `@ui.Redirect("/login")` because the session ended
+- **THEN** the response is a 204 with `X-Templstack-Redirect: /login`, `no-store` and no body
+
+#### Scenario: Content stays
+- **WHEN** the browser receives that answer
+- **THEN** the shard's old content is shown until the destination replaces the page
+
+#### Scenario: Refused destination
+- **WHEN** a shard renders `@ui.Redirect("//evil.example")`
+- **THEN** the response is a 500 and the shard keeps its content
+
+### Requirement: Shard redirects in the browser
+The browser SHALL follow a shard's redirect answer without `X-Templstack-Page`,
+as for a procedure, after checking the destination's form again, and SHALL
+replace the current history entry. A destination the check refuses SHALL be
+logged once, and the shard SHALL keep its content.
+
+#### Scenario: Replaced entry
+- **WHEN** a shard on `/inbox` answers 204 with `X-Templstack-Redirect: /login`
+- **THEN** `/login` is shown and the history entry of `/inbox` now holds `/login`
+
+#### Scenario: Forged destination
+- **WHEN** a shard answers with `X-Templstack-Redirect: //evil.example`
+- **THEN** nothing navigates, one console error is logged and the content stays
+
+### Requirement: A superseded shard redirect is ignored
+A redirect answer to a shard request that a later request superseded SHALL be
+ignored, as any superseded response is.
+
+#### Scenario: Superseded request
+- **WHEN** a signal changes again before a redirect answer arrives
+- **THEN** the redirect is ignored and the later request decides
+
+### Requirement: Shard content is updated in place
+A shard rendered again SHALL change only what differs between its content
+and the response. A node SHALL be kept when it matches: same node type, and
+for an element the same tag and namespace, and for `input` the same `type`.
+Children SHALL match by position unless they carry a key. Nodes without a
+match SHALL be inserted from the response, and old nodes left without a
+match SHALL be removed.
+
+#### Scenario: Changed text only
+- **WHEN** a shard renders again and only the text of one paragraph differs
+- **THEN** every element of the content is the same element as before and the paragraph shows the new text
+
+#### Scenario: Changed tag
+- **WHEN** an element that was a `span` is a `strong` in the response
+- **THEN** the `span` is removed and a `strong` from the response stands in its place
+
+#### Scenario: Input type changed
+- **WHEN** an `input` of type `text` is of type `number` in the response
+- **THEN** a new `input` from the response replaces it
+
+### Requirement: Elements never kept
+Nothing SHALL run or load through a kept element that replacing the content
+would not run or load. These elements SHALL never be kept: a `template`; a
+`script`, in HTML or SVG; an `iframe` whose `sandbox`, `allow`,
+`allowfullscreen`, `referrerpolicy`, `credentialless`, `src` or `srcdoc`
+differs from the response's; an element that hosts a shadow root or whose
+response declares one. A whole `Keep()` mark SHALL override this, as "Kept
+elements" says.
+
+#### Scenario: Unstarted script
+- **WHEN** a shard held a `script` with type `text/plain`, or an empty one, and the response renders it as JavaScript with text or with a `src`
+- **THEN** the `script` from the response replaces it and nothing runs
+
+#### Scenario: Tightened sandbox
+- **WHEN** an `iframe` with `sandbox="allow-scripts allow-same-origin"` is rendered with `sandbox="allow-same-origin"` and another `srcdoc`
+- **THEN** the `iframe` from the response replaces it and the new document's scripts do not run
+
+#### Scenario: Shadow host
+- **WHEN** a kept position holds an element with a shadow root
+- **THEN** the element from the response replaces it
+
+### Requirement: One node inserted or removed among unkeyed children
+Where a child without a key is of another kind than the old child at its
+place, that new child SHALL count as inserted when the old child matches the
+next new child, and the old child SHALL count as removed when the old child
+after it matches the new one; otherwise the new child SHALL replace the old.
+Text nodes of white space only SHALL be stepped over in both comparisons, so
+an element inserted or removed with the space templ writes between inline
+siblings counts as one node.
+
+#### Scenario: Message removed above a field
+- **WHEN** an error paragraph stood above a focused field and the response renders the field without it
+- **THEN** the paragraph is removed and the field is the same element, still focused
+
+#### Scenario: Message inserted above a field
+- **WHEN** the response renders an error paragraph above a field that had none above it
+- **THEN** the paragraph is inserted and the field is the same element
+
+#### Scenario: Hint inserted between spaced inline siblings
+- **WHEN** a label, a space and a focused field are rendered as the label, a space, a hint, a space and the field
+- **THEN** the hint and its space are inserted and the field is the same element, still focused
+
+#### Scenario: Hint removed between spaced inline siblings
+- **WHEN** a label, a space, a hint, a space and a focused field are rendered without the hint and its space
+- **THEN** the field is the same element, still focused
+
+### Requirement: Kept nodes take the response's attributes and text
+A kept element's attributes, and a kept text's or comment's data, SHALL be
+made equal to the response's, except the live state of form controls and the
+`open` attribute that "Form controls keep their live state" and "Focus,
+selection and scroll are kept" name. Attributes SHALL be compared and written
+by namespace and local name.
+
+#### Scenario: Attributes synced
+- **WHEN** a kept element gains `disabled`, loses `title` and changes `class` in the response
+- **THEN** it has `disabled`, no `title` and the response's `class`
+
+#### Scenario: Text synced
+- **WHEN** a kept paragraph's text differs in the response
+- **THEN** the paragraph's text node holds the response's text
+
+#### Scenario: Namespaced attribute
+- **WHEN** a kept SVG element gains `xlink:href` in the response
+- **THEN** it has `href` in the XLink namespace
+
+### Requirement: The runtime's marks on kept elements
+A mark the runtime set itself (the pending mark on the link being followed,
+`aria-current` on a link to the page on screen) SHALL stay on a kept element
+when the response lacks the attribute. When the response writes the
+attribute, it SHALL be the application's, which the runtime never removes.
+
+#### Scenario: Pending link kept
+- **WHEN** a shard renders again during a navigation in place and keeps the link being followed
+- **THEN** the link keeps its pending mark until the navigation ends
+
+#### Scenario: Server writes aria-current
+- **WHEN** the runtime had marked a kept link with `aria-current` and the response writes `aria-current="page"` on it
+- **THEN** the attribute stays when the link no longer points at the page on screen
+
+### Requirement: Keys match list items
+An element's key SHALL be its `data-templstack-key` attribute, or its `id`
+when it has none, compared among siblings only. An element with a key SHALL
+match the old sibling with the same key, tag, namespace and `input` type,
+wherever that sibling stands, and SHALL be moved where needed; an old element
+with a key SHALL NOT match by position.
+
+#### Scenario: Row added above the focused row
+- **WHEN** a list's rows carry `data-templstack-key` and the response adds a row above the row whose field has focus
+- **THEN** the focused row is the same element, its field keeps focus, caret and typed text, and the new row stands above it
+
+#### Scenario: Reordered rows
+- **WHEN** the response lists the rows with keys `b`, `a` where the page had `a`, `b`
+- **THEN** both rows are the same elements as before, in the new order
+
+#### Scenario: Same keys in two instances
+- **WHEN** two instances of one shard render rows with the same keys
+- **THEN** each instance matches its own rows
+
+#### Scenario: No keys
+- **WHEN** rows without keys gain a row at the top while the first row's unbound field holds typed text
+- **THEN** the elements match by position, so the typed text stays in the first row's field, now showing the new row
+
+### Requirement: Repeated keys
+A key repeated among the old or the new children of one parent SHALL make
+that parent's children match by position. In development it SHALL be
+reported once in the console, without any value of the content.
+
+#### Scenario: Repeated key
+- **WHEN** a response has two sibling rows with the key `a`
+- **THEN** the rows of that parent match by position and, in development, the console reports the repeated key once, naming the shard and not the key
+
+### Requirement: Form controls keep their live state
+An update SHALL NOT write the live state of a form control (`value`,
+`checked`, `selected`, the selection). It SHALL write their default
+attributes and a `textarea`'s text, so a control the visitor changed keeps
+its live state and one the visitor did not change shows the new default. A
+bound control SHALL follow its signal as its new binding does.
+
+#### Scenario: Search field inside its results
+- **WHEN** a text field bound to the shard's `query` argument sits inside that shard and the visitor types `gol` with the caret after `o` of `go|l` while the shard renders again
+- **THEN** the field is the same element, keeps focus, holds the visitor's text, and the caret stays where it was
+
+#### Scenario: Changed unbound field
+- **WHEN** the visitor typed `milk` in an unbound field and the response renders it with `value=""`
+- **THEN** the field still shows `milk`
+
+#### Scenario: Untouched unbound field
+- **WHEN** the visitor never changed an unbound field and the response renders it with `value="7"`
+- **THEN** the field shows `7`
+
+#### Scenario: Server resets a bound field
+- **WHEN** the response renders a bound draft field empty for a scope signal the visitor did not change during the request
+- **THEN** the signal and the field are empty
+
+### Requirement: Focus, selection and scroll are kept
+A kept element SHALL keep focus, caret, selection, composition and scroll
+position. On a kept `details` or `dialog` element the `open` attribute SHALL
+stay as it is, unless a reactive attribute binds it: then it SHALL follow its
+signal, as after a replacement. When a kept element that had focus lost it during the update,
+focus and its selection SHALL be put back without scrolling.
+
+#### Scenario: Scrolled list
+- **WHEN** a list inside a shard is scrolled and the shard renders again with one more item
+- **THEN** the list keeps its scroll position
+
+#### Scenario: Opened details
+- **WHEN** the visitor opened a `details` element inside a shard that renders it closed
+- **THEN** it stays open
+
+#### Scenario: Bound open
+- **WHEN** the visitor closed a `details` element whose `open` is bound to a signal that holds true, and the shard renders again
+- **THEN** it is open, and it follows later changes of the signal
+
+#### Scenario: Focus put back after a move
+- **WHEN** the browser lacks an atomic move and a reorder moves the row whose field has focus
+- **THEN** the field has focus and the same selection after the update
+
+### Requirement: Fallback to replacement
+When the update in place fails, the shard's content SHALL be replaced by the
+response as a whole, bound as after any update, and the failure SHALL be
+reported once in the console naming the shard.
+
+#### Scenario: Update fails
+- **WHEN** the update throws on a node it cannot handle
+- **THEN** the content equals the response, its bindings work, and the console names the shard
+
+### Requirement: Shard failures chosen by the application
+A shard that renders `ui.Fail(status)` on a render again, or whose Go function
+returns it, SHALL be answered with that status, `Cache-Control: no-store`, the
+status text as the only body and no `X-Templstack-Token`. The browser SHALL
+keep the content and report the failure as for any failed render again, and
+the shard's `Failed()` SHALL be `status N`. In a page's first render a
+failure in a shard SHALL fail the page.
+
+#### Scenario: Session ended
+- **WHEN** a shard renders `@ui.Fail(401)` on a render again
+- **THEN** the response has status 401, `no-store` and no token, the old content stays, and the shard's `Failed()` is `status 401`
+
+#### Scenario: First render
+- **WHEN** a page places a shard that renders `@ui.Fail(403)` while the page renders
+- **THEN** the page's response has status 403 and holds the error page
+
+### Requirement: Request state of a shard
+`Pending()` on a shard variable (`ui.Shard0` to `ui.Shard3`) SHALL be `false`
+on the server. In the browser it SHALL be `true` while at least one instance
+of that shard on the page has a request queued or under way, from the signal
+change that queues it until the request for the latest values ends, and
+expressions that read it SHALL update when it changes.
+
+#### Scenario: Spinner while searching
+- **WHEN** a page shows `Attr("hidden", !results.Pending())` on a spinner and the visitor types into the shard's query
+- **THEN** the spinner shows from the change until the new results are shown
+
+#### Scenario: Superseded request
+- **WHEN** the query changes again while a request is under way
+- **THEN** `results.Pending()` stays `true` until the answer for the latest query is shown
+
+#### Scenario: Two instances
+- **WHEN** a page places `results` twice and only the second instance's request is under way
+- **THEN** `results.Pending()` is `true`
+
+#### Scenario: Server render
+- **WHEN** the page is rendered
+- **THEN** `results.Pending()` is `false` and the spinner has `hidden`
+
+### Requirement: Failure state of a shard
+`Failed()` on a shard variable SHALL be the empty string on the server. In
+the browser it SHALL hold, for the last request of that shard that ended in
+failure, `status N` (N the HTTP status of a non-2xx answer), `network`,
+`malformed response` (an answer that is not HTML), `update failed` (an answer
+the browser could not put on the page) or `too large` (a request not sent:
+over the server's limits). A success SHALL clear it; starting or superseding
+a request SHALL NOT.
+
+#### Scenario: Server error
+- **WHEN** a render again answers 500 and the page shows `@Text(results.Failed())`
+- **THEN** the text is `status 500` and the old content stays
+
+#### Scenario: Update failed
+- **WHEN** a render again answers with valid HTML but the shard's end comment was moved out of its parent
+- **THEN** `results.Failed()` is `update failed`, not `malformed response`
+
+#### Scenario: Cleared by a success
+- **WHEN** the next render again succeeds
+- **THEN** `results.Failed()` is empty
+
+#### Scenario: Not sent
+- **WHEN** a signal of the shard's scope grows past the server's limits and the browser does not send the request
+- **THEN** `results.Failed()` is `too large` and `results.Pending()` is `false`
+
+### Requirement: Shard state per page
+Each shard name SHALL have one pending and one failure state per page,
+shared by its instances. A page reached by in-place navigation SHALL start
+with `false` and the empty string.
+
+#### Scenario: Navigation resets state
+- **WHEN** a render again of `results` failed on one page and the visitor navigates in place to another page that shows `results.Failed()`
+- **THEN** the new page shows the empty string
+
+### Requirement: Shards behind middleware
+A shard created by code of a package of a route tree, or of a package attached
+to a directory, SHALL be rendered again behind the middleware chain of that
+directory, by the rules of procedures, two chains included. A shard created
+outside those packages SHALL have no middleware; where it is served at all is
+`tree-isolation`'s. The request checks (404, 405, 415, 403) SHALL run before
+the middleware, the body only after it.
+
+#### Scenario: Shard in a guarded directory
+- **WHEN** `admin/stats.templ` places a shard created with `ui.NewShard0("admin.stats", Stats)` and a signed-out visitor sends a shard request for it
+- **THEN** the middleware of `admin` answers and `Stats` does not run
+
+#### Scenario: Forged shard request
+- **WHEN** a request for `admin.stats` arrives without `X-Templstack-Request`
+- **THEN** the response is 403 and the middleware does not run
+
+#### Scenario: Shard of an attached package
+- **WHEN** `admin` attaches `features/ban`, which declares shard `ban.list`, and the root's page `/` places it
+- **THEN** the page answers 500, as for a shard of `admin` placed outside its directory
+
+### Requirement: Placing a guarded shard
+A page or shard SHALL render a shard placed in it only when every middleware
+of the shard's chain ran for the request being rendered, outermost first, as
+the start of that request's chain. Otherwise the render SHALL fail as a
+failing component does, with a logged message naming the shard and its
+directory.
+
+#### Scenario: Shard placed in a public shard
+- **WHEN** a shard of the tree in a directory without middleware places `admin.stats` and a shard request renders it again
+- **THEN** the shard request answers 500
+
+#### Scenario: Shard placed below its directory
+- **WHEN** `GET /admin/users` renders a page that places `admin.stats`
+- **THEN** the shard renders
+
+#### Scenario: Shard placed on a page outside its directory
+- **WHEN** the root's page `/` places `admin.stats`
+- **THEN** the page answers 500, the error page renders if there is one, and the log names `admin.stats` and `admin`
+
+#### Scenario: Shard placed in a middleware's refusal
+- **WHEN** the middleware of `admin` refuses a request by rendering a "not allowed" page in the admin layout, without handing the request on, and that layout places `admin.stats`
+- **THEN** the render fails as on a page outside its directory: the chain counts as run only once its innermost middleware handed the request on
+
+#### Scenario: Shard outside the tree
+- **WHEN** a page of a program without route trees places a shard of no tree
+- **THEN** the shard renders; on a tree's handler the render fails (`tree-isolation`)
+
+### Requirement: Values from middleware reach the shard
+On a render again, the context of the shard's components and the request of
+`ui.Request(ctx)` SHALL carry the values that the shard's middleware set on the
+shard request. When a page places the shard, they SHALL carry the page
+request's values.
+
+#### Scenario: Signed-in user in a shard
+- **WHEN** the middleware of `admin` hands on a request whose context holds the user `u` and `Stats` reads it from `ctx` while rendering again
+- **THEN** `Stats` receives `u`
+
+### Requirement: Redirects from middleware to a shard request
+A redirect (a 3xx status with `Location`) that middleware answers to a shard
+request SHALL become the shard redirect answer: 204 with
+`X-Templstack-Redirect` holding the location, `Cache-Control: no-store`, no body
+and no token. The destination rule SHALL apply; a refused destination SHALL
+give a 500 without detail, logged. Another refusal SHALL be a failed shard
+request, which keeps the current content.
+
+#### Scenario: Session expired while a shard updates
+- **WHEN** a signal of a page below `admin` changes after the session expired and the middleware answers the shard request with a 303 to `/signin`
+- **THEN** the response is 204 with `X-Templstack-Redirect: /signin` and the sign-in page replaces the current entry
+
+#### Scenario: Forbidden
+- **WHEN** the middleware answers 403 to a shard request
+- **THEN** the shard keeps its content and the failure is reported once in the console
+
+### Requirement: Rendering again on request
+`Refresh()` on a shard, run in the browser, SHALL render every instance of
+that shard on the current page again, with the same request a change of one
+of its signals sends. A refresh and signal changes made together SHALL cause
+one request per instance, and a request under way SHALL be superseded as for
+a signal change. A page without an instance of the shard SHALL send nothing.
+`Refresh()` on the server SHALL panic with a message that names `cx.Refresh`.
+
+#### Scenario: Handler refreshes a list
+- **WHEN** a handler runs `toggleTask.Call(item.ID); todoList.Refresh()`
+- **THEN** after the call the list's shard is rendered again and shows the toggled item
+
+#### Scenario: Two instances
+- **WHEN** a page places `results` twice and a handler runs `results.Refresh()`
+- **THEN** each instance sends one request
+
+#### Scenario: Refresh with a signal change
+- **WHEN** a handler sets a signal passed to `results` and runs `results.Refresh()` in the same handler
+- **THEN** that instance sends one request
+
+#### Scenario: Called on the server
+- **WHEN** Go code on the server calls `todoList.Refresh()`
+- **THEN** it panics with a message that names `cx.Refresh`
+
+### Requirement: Stale shards named by a procedure
+After a procedure call answered 200 with the header `X-Templstack-Refresh`,
+the browser SHALL render every instance on the page of each shard the header
+names again, as `Refresh()` does. A name the page has no instance of, or that
+is not a shard name, SHALL be ignored. A failed call or a redirect answer
+SHALL refresh nothing. A call SHALL go on when the part of the page of the
+handler that made it is released, and its answer's names SHALL still be
+applied; the handler stops at the call.
+
+#### Scenario: Procedure refreshes the list
+- **WHEN** a handler calls `addTask` and the procedure calls `cx.Refresh(todoList)`
+- **THEN** the list's shard is rendered again after the answer, without a `version` signal
+
+#### Scenario: Shard not on the page
+- **WHEN** the answer names `hello.results` and the page has no instance of it
+- **THEN** no shard request is sent
+
+#### Scenario: Handler's part released during the call
+- **WHEN** a checkbox inside `todoList` calls `toggleTask`, whose procedure calls `cx.Refresh(todoList)`, and `todoList` renders again before the answer
+- **THEN** the call is not aborted, and after its answer `todoList` is rendered again
+
+#### Scenario: Failed call
+- **WHEN** the procedure panics after calling `cx.Refresh(todoList)`
+- **THEN** the answer is a 500 and no shard request is sent
+
+### Requirement: Deferred placement
+`@results.Defer(args..., fallback)` on `ui.Shard0` to `ui.Shard3` SHALL take
+the shard's arguments, then a fallback component, which may be nil. In a
+page render it SHALL write the shard's comments, marked as deferred, with
+the fallback between them, and SHALL NOT call the shard's component. The
+instance SHALL be numbered as `Component` numbers it.
+
+#### Scenario: Slow component not run
+- **WHEN** a page places `@report.Defer(Spinner())` and the page renders
+- **THEN** the HTML holds the spinner between the deferred shard's comments and the report's component did not run
+
+#### Scenario: No fallback
+- **WHEN** a page places `@report.Defer(nil)`
+- **THEN** nothing stands between the shard's comments
+
+#### Scenario: Same instance as Component
+- **WHEN** a page places `@a.Component()` and then `@b.Defer(nil)`
+- **THEN** the deferred shard's instance is `2`
+
+### Requirement: The fallback belongs to the enclosing scope
+The fallback SHALL render outside the shard's scope, so a signal it creates
+gets an identity of the enclosing scope and is never sent as state of the
+shard. Its bindings SHALL be released when the content arrives.
+
+#### Scenario: State in the fallback
+- **WHEN** a fallback creates `State(ctx, 0)` for a deferred shard of instance `1` placed in the page
+- **THEN** the signal's identity is a number, and the load's request sends no signal entries
+
+### Requirement: Deferred shards load when bound
+When a page with deferred shards is bound, after a load or a navigation in
+place, the browser SHALL send each deferred shard's request, the request of a
+render again with the current arguments, and SHALL show the answer in place
+of the fallback, as a render again does. A signal change before the answer
+SHALL supersede the load as it supersedes any request.
+
+#### Scenario: Content replaces the fallback
+- **WHEN** a page with `@results.Defer(query, Skeleton())` is bound and the answer arrives
+- **THEN** the shard shows the results, the skeleton is gone, and the results' bindings work
+
+#### Scenario: Navigation in place
+- **WHEN** a visitor navigates in place to a page with a deferred shard
+- **THEN** the shard is requested once that page is bound
+
+#### Scenario: Change during the load
+- **WHEN** the visitor changes `query` before the load's answer arrives
+- **THEN** the load's answer is ignored and the shard shows the render for the new value
+
+### Requirement: One request per deferred shard
+Each deferred shard SHALL send its own request, in document order, after the
+page is bound; several deferred shards SHALL NOT be combined into one
+request.
+
+#### Scenario: Three deferred shards
+- **WHEN** a page has three deferred shards
+- **THEN** three shard requests are sent, in the order of the shards in the document
+
+### Requirement: Defer inside a render again
+Inside a shard's render again, including a deferred shard's load, `Defer`
+SHALL render like `Component`: the ordinary comments and the component's
+content, without the fallback. The fallback SHALL still be rendered there,
+into nothing, so that signals and shards after it get the identities and
+instance numbers they have on the page.
+
+#### Scenario: Nested deferred shard
+- **WHEN** a shard whose content places `@detail.Defer(id, Spinner())` renders again
+- **THEN** the answer holds the detail's content between ordinary shard comments and no spinner
+
+#### Scenario: Signal after a deferred shard
+- **WHEN** shard P places `@child.Defer(F)` with a `State` in F, then creates `y := State(ctx, "")`, and the visitor changed y before P renders again
+- **THEN** y has the identity `1:1` in both renders and keeps the visitor's value
+
+### Requirement: A deferred load that fails
+When a deferred shard's load fails, the fallback SHALL stay, the failure
+SHALL be reported in the console as for any shard request, and the shard's
+failure state SHALL be set as "Failure state of a shard" says. No request
+SHALL be sent again until a signal argument changes or the shard is
+refreshed.
+
+#### Scenario: Server error
+- **WHEN** a deferred shard's load answers 500
+- **THEN** the fallback stays, the console reports the failure, and no further request is sent until a signal argument changes
+
+### Requirement: Deferred shards without JavaScript
+Without JavaScript, the fallback SHALL be what the page shows in the
+deferred shard's place.
+
+#### Scenario: Scripts off
+- **WHEN** a page with `@report.Defer(Note())` is loaded with scripting off
+- **THEN** the note is shown and no shard request is sent
+
+### Requirement: Shard options at registration
+`ui.NewShard0` to `ui.NewShard3` SHALL take, after the component function,
+any number of `ui.ShardOption` values, made only by `ui.Debounce`,
+`ui.Every` and `ui.Live`. A shard without options SHALL behave and render
+exactly as before. An option kind given twice SHALL make the constructor
+panic, naming the shard.
+
+#### Scenario: Registration with an option
+- **WHEN** a program declares `ui.NewShard1("hello.results", Results, ui.Debounce(300*time.Millisecond))`
+- **THEN** it starts and `@results.Component(query)` renders the component in place
+
+#### Scenario: Same option twice
+- **WHEN** a shard is created with `ui.Every(time.Second), ui.Every(2*time.Second)`
+- **THEN** the program panics while starting, naming the shard
+
+#### Scenario: Live given twice
+- **WHEN** a shard is created with `ui.Live(), ui.Live()`
+- **THEN** the program panics while starting, naming the shard
+
+### Requirement: Option limits
+`ui.Debounce(d)` SHALL panic unless 1 ms <= d <= 10 s, and `ui.Every(d)`
+unless 1 s <= d <= 24 h; both SHALL round to whole milliseconds. The limits
+SHALL be those of the shared table `browser/testdata/shards.json`.
+
+#### Scenario: Polling too fast
+- **WHEN** a program calls `ui.Every(100*time.Millisecond)`
+- **THEN** it panics, naming the minimum of 1 s
+
+### Requirement: Debounced requests
+For a shard registered with `ui.Debounce(d)`, a change of a signal argument
+SHALL send the request only after `d` passed without a further change of
+its signal arguments, with the values current then. The signal and the
+bindings that read it SHALL update at once. `Pending()` SHALL be true from
+the change until the answer for the latest values is shown. `Refresh()`, a
+deferred or lazy load and polling SHALL NOT wait for the delay.
+
+#### Scenario: Burst of keystrokes
+- **WHEN** a visitor types `golang` into a field bound to the argument of a shard with a debounce of 300 ms, one key every 100 ms
+- **THEN** one shard request is sent, 300 ms after the last key, carrying `golang`
+
+#### Scenario: Spinner while typing
+- **WHEN** the first key is typed
+- **THEN** `results.Pending()` is true at once, and stays true until the answer for `golang` is shown
+
+#### Scenario: Refresh skips the delay
+- **WHEN** a handler runs `results.Refresh()` while a debounced change waits
+- **THEN** one request is sent in the next flush and none when the delay would have ended
+
+### Requirement: Polling
+For a shard registered with `ui.Every(d)`, each instance on the page SHALL
+render again its current interval after its last request ended, the first
+time `d` later by a random part of up to a tenth of `d`. A request SHALL
+never be sent by the timer while one of the instance is queued or under way.
+The timer SHALL stop when the instance's part of the page is released. A
+poll SHALL NOT empty navigation's cache of fetched pages.
+
+#### Scenario: Live counter
+- **WHEN** a page places a shard registered with `ui.Every(5*time.Second)` and stays visible for 16 s without other requests
+- **THEN** three requests are sent, at about 5, 10 and 15 s, each up to 0.5 s later
+
+#### Scenario: Released
+- **WHEN** the shard's parent renders again without it, or the visitor navigates away
+- **THEN** no further poll is sent
+
+#### Scenario: Fast while a job runs
+- **WHEN** a shard registered with `ui.Every(10*time.Second)` answers its first poll with `X-Templstack-Poll: 1000`
+- **THEN** the next poll comes about 1 s after that answer
+
+### Requirement: Polling pauses and backs off
+While the document is hidden no poll SHALL be sent; a poll that came due
+SHALL be sent when the document becomes visible. After a failed request the
+wait SHALL double, up to 8 times the current interval, and return to the
+interval after a success. After an answer with a 4xx status other than 408
+and 429, polling SHALL stop until the next argument change or `Refresh()`. A
+current interval of zero SHALL stay zero after a failure.
+
+#### Scenario: Hidden tab
+- **WHEN** the document is hidden for a minute and then shown
+- **THEN** no request is sent while it is hidden and one is sent when it is shown
+
+#### Scenario: Failures
+- **WHEN** polls of a 5 s shard keep failing
+- **THEN** the waits are 10, 20, 40, 40 s, and after one success 5 s again
+
+#### Scenario: Signed out
+- **WHEN** a poll is answered with 401 after the visitor signed out in another tab
+- **THEN** no further poll is sent until the shard's arguments change or it is refreshed
+
+#### Scenario: Stopped shard fails a refresh
+- **WHEN** a shard whose last answer named `X-Templstack-Poll: 0` is refreshed and the request fails
+- **THEN** no poll is scheduled
+
+### Requirement: Lazy placement
+`@results.Lazy(args..., fallback)` on `ui.Shard0` to `ui.Shard3` SHALL place
+the shard as `Defer` does, with the word `lazy` in place of `defer`. The
+browser SHALL load it when the first element of its fallback comes within
+200 px of the viewport, through `IntersectionObserver`. Without an element in
+the fallback or without `IntersectionObserver`, it SHALL load when bound, as
+a deferred shard. Inside a render again `Lazy` SHALL render like `Component`.
+
+#### Scenario: Below the fold
+- **WHEN** a page places `@comments.Lazy(post, Placeholder())` far below the viewport
+- **THEN** no request is sent at page start, and one when the visitor scrolls the placeholder into view
+
+#### Scenario: No observer
+- **WHEN** the browser has no `IntersectionObserver`
+- **THEN** the shard is requested as soon as the page is bound
+
+#### Scenario: In a render again
+- **WHEN** a shard whose content places `@detail.Lazy(id, Spinner())` renders again
+- **THEN** the answer holds the detail's content between ordinary shard comments and no spinner
+
+### Requirement: A lazy shard before its first load
+Before a lazy shard's first load, `Refresh()` and changes of its arguments
+SHALL send nothing; the load SHALL carry the values current then.
+
+#### Scenario: Refreshed before it is seen
+- **WHEN** a procedure's answer names a shard placed lazily fifty times below the fold
+- **THEN** no request is sent until an instance comes near, and that instance's load carries the current arguments
+
+### Requirement: Kept elements
+An element with an `id` or a `data-templstack-key` that a template marks with
+`{ Keep()... }` SHALL be left as it is, with its subtree, when a shard's
+answer has an element with the same key, name and namespace that the answer's
+template marks with `Keep()` too, among siblings whose keys do not repeat. No
+attribute of it SHALL be written and no child changed; the answer's version
+SHALL be dropped. This SHALL hold for a `script`, an `iframe` and an element
+hosting a shadow root as well.
+
+#### Scenario: Playing video
+- **WHEN** a shard holds `<video id="intro" { Keep()... }>` and renders again with the same element
+- **THEN** the video element is the same node, still playing, and its sibling shows the new content
+
+#### Scenario: Empty key
+- **WHEN** a kept element's key is `data-templstack-key=""`
+- **THEN** it follows the answer like any element
+
+#### Scenario: Answer drops the mark
+- **WHEN** the answer's element with that `id` is not marked with `Keep()`
+- **THEN** the element follows the answer
+
+#### Scenario: Frame with another source
+- **WHEN** a kept `iframe` is answered with the same kept `iframe` whose `src` differs
+- **THEN** the old frame stays, with its document, and nothing is loaded
+
+### Requirement: The mark carries the render's token
+`Keep()` SHALL write `data-templstack-keep` with the token of the render that
+wrote it, followed by the names of the list form. The runtime SHALL count a
+mark only when it carries the token of the render it came with (the page's
+when the page is bound, the answer's on the answer's side of an update), and
+SHALL ignore any other `data-templstack-keep`, reporting it once in
+development mode.
+
+#### Scenario: Planted mark
+- **WHEN** user HTML in a shard writes `<div id="player" data-templstack-keep>` and a later answer renders the server's own `#player` with `Keep()`
+- **THEN** the planted element is not kept: the server's element is shown
+
+#### Scenario: Plain attribute in a template
+- **WHEN** a template writes `data-templstack-keep` as a plain attribute instead of `Keep()`
+- **THEN** the element is bound and updated as any other, and in development mode the console says to write `Keep()`
+
+### Requirement: Verified elements are remembered
+The runtime SHALL remember each element whose mark it verified, also when it
+moves, and SHALL keep an element only when the element on the page has a
+verified mark, unchanged since, and the answer's mark verifies against the
+answer's token.
+
+#### Scenario: Mark of another render
+- **WHEN** an answer's element carries the mark with the page's token instead of the answer's
+- **THEN** it is not kept, and the visitor's element follows the answer
+
+### Requirement: Kept attributes
+An element marked with `{ Keep("class", ...)... }` SHALL be updated in place
+as usual, except that each listed attribute SHALL keep the value, or the
+absence, it has on the visitor's element, when that element has a verified
+mark too. The list SHALL be the answer's element's. An element the update
+would replace SHALL be replaced, the list notwithstanding.
+
+#### Scenario: Toggled class
+- **WHEN** a script set `class="open"` on `<nav id="menu" class="closed" { Keep("class")... }>` and the shard renders again with new links
+- **THEN** the menu keeps `class="open"` and shows the new links
+
+#### Scenario: Removed attribute stays removed
+- **WHEN** the visitor's element lacks a listed attribute that the answer has
+- **THEN** the element still lacks it after the update
+
+### Requirement: Names a list keeps
+`Keep` SHALL take only `class`, `hidden`, `open`, names starting with `aria-`
+but `aria-current`, and names starting with `data-` but every name starting
+with `data-ts` or `data-templstack`, each written as a string constant in
+lower case. `templstack generate` SHALL refuse any other name with an error
+at its position; a mark that holds one anyway (written by Go code) SHALL have
+it ignored by the runtime, and reported once per shard in development mode.
+
+#### Scenario: Refused name
+- **WHEN** a template writes `{ Keep("href")... }`
+- **THEN** `templstack generate` fails with an error at the name that says which names Keep keeps
+
+### Requirement: Shard failures reach the error hook
+The error hook SHALL be told, after the answer is written, of a shard
+rendered again that returns an error or panics, whose redirect destination is
+refused, or that gives `ui.Fail` a status outside 400 to 599: kind `shard`,
+the shard's name, status 500. A shard that fails in a page's first render
+SHALL be reported as a failure of the page.
+
+#### Scenario: Panicking shard
+- **WHEN** a request renders `hello.results` again and its component panics
+- **THEN** the answer is 500 without detail, and the hook is told once with kind `shard`, name `hello.results` and status 500
+
+#### Scenario: Shard in a page's first render
+- **WHEN** a shard placed in a page panics while the page renders
+- **THEN** the hook is told with kind `page`, not `shard`
+
+### Requirement: Shard answers that are not failures
+The error hook SHALL NOT be told of a shard's content, a redirect, a status
+chosen with `ui.Fail`, a refused shard request (400, 403, 404, 405, 413,
+415), a sent value that fails to decode during the render, or an instance
+nested too deep.
+
+#### Scenario: Chosen status
+- **WHEN** a shard rendered again renders `@ui.Fail(401)`
+- **THEN** the answer is 401 and the hook is not told
+
+#### Scenario: Client gone during the render
+- **WHEN** the client goes away while a shard renders again and its content returns the context's error
+- **THEN** the hook is not told
+
+#### Scenario: Value that does not decode
+- **WHEN** a shard request sends a value of its own scope that fails to decode during the render
+- **THEN** the answer is 400 and the hook is not told
+
+### Requirement: Optimistic values stay in the browser
+A layer on a signal that is an argument of a shard, or a signal of a shard's
+scope, SHALL NOT make the shard render again. Every shard request SHALL carry
+signal values, never layers, so the server receives the same requests with
+and without `SetOptimistic`. The server-values-win rule SHALL compare values
+only: a layer is not a change by the visitor.
+
+#### Scenario: Layer on an argument
+- **WHEN** a handler layers `query`, an argument of `hello.results`, with `go` and then awaits a call
+- **THEN** no shard request is sent until `query`'s value changes
+
+#### Scenario: Request during a layer
+- **WHEN** a shard request is sent while `query` holds `g` and shows the layer `go`
+- **THEN** the request carries `g`
+
+#### Scenario: Server value under a layer
+- **WHEN** a shard's new content brings a server value `true` for a scope signal that shows a layer `true` over the value `false`
+- **THEN** the value becomes `true` and no follow-up request is sent because of the layer
+
+### Requirement: New content shows live layers
+A binding that reads a signal with a live layer SHALL show the layer from
+its first run, writing over what the server rendered, and the layer SHALL
+NOT count as a kept value.
+
+#### Scenario: Refresh lands before the run ends
+- **WHEN** a shard renders again while a handler that layered `done` with `true` still awaits a second call, and the server rendered `done` as `false`
+- **THEN** the new content shows `true` and no follow-up request is sent
+
+### Requirement: Shard requests of another build are refused
+A shard request whose `X-Templstack-Page` names another build than the
+server's SHALL be answered `412 Precondition Failed` with `X-Templstack-Page`
+naming the server's build, before its body is read; the shard SHALL NOT
+render and no sent value SHALL be restored.
+
+#### Scenario: Identities of an older build
+- **WHEN** a page of build `b1` asks for a shard after the server was deployed as `b2`
+- **THEN** the answer is 412 and no value of the request reaches a signal
+
+### Requirement: View transitions around a shard morph
+A shard's new content SHALL be put in place inside a view transition of type
+`shard` when an element around the shard, the `html` element excluded,
+carries `data-templstack-transition` with any value but `off`, and `off` is
+not on it or an ancestor; the cases of "When no view transition starts" of
+`client-navigation` SHALL apply. An answer that is superseded, or whose
+shard was released before the update ran, SHALL change nothing.
+
+#### Scenario: Results that fade
+- **WHEN** a shard sits inside `<section data-templstack-transition>` and renders again
+- **THEN** the morph runs inside a view transition of type `shard`
+
+#### Scenario: No frame rendered
+- **WHEN** the browser does not call a shard transition's update within 500 ms
+- **THEN** the new content goes in without a transition, as for a navigation ("A transition the browser does not start in time is abandoned" of `client-navigation`)
+
+#### Scenario: Page-wide setting only
+- **WHEN** only the `html` element carries the attribute and a shard renders again
+- **THEN** no view transition is started for the morph
+
+### Requirement: Focus inside a shard transition
+Focus and the selection of a focused element in the shard SHALL be restored
+inside the transition's update, so the visitor's typing is not interrupted.
+
+#### Scenario: Typing in a search shard
+- **WHEN** a visitor types in an input inside a shard that opted in and the shard renders again
+- **THEN** the input keeps focus and its caret position
+
+### Requirement: Which shard updates are animated
+Every update of a shard that opted in SHALL be a candidate, the first load of
+a deferred or lazy part included. An answer whose content, the render's token
+aside, equals the content the shard last received SHALL be put in place
+without a view transition. An optimistic guess SHALL never start one.
+
+#### Scenario: Unchanged poll
+- **WHEN** a polled shard that opted in receives the same rows it shows
+- **THEN** no view transition is started
+
+#### Scenario: Deferred part arrives
+- **WHEN** a deferred shard inside `<section data-templstack-transition>` loads
+- **THEN** the fallback turns into the content inside a view transition of type `shard`
+
+### Requirement: Kept elements in a transition
+A whole kept element that takes part in an animated update and has no
+`view-transition-name` of its own SHALL get a temporary name `templstack-keep-N`,
+unique in the document, before the transition starts, removed when the
+transition finished or was skipped.
+
+#### Scenario: Playing video in a shard
+- **WHEN** a shard that opted in holds `<video id="intro" { Keep()... }>` and renders again
+- **THEN** the video has a `view-transition-name` during the transition and none after it
+
+### Requirement: Poll interval chosen by the render
+`ui.PollIn(d)` SHALL be a component that renders nothing and asks for the
+next poll of the shard rendering it in `d`. A shard answer of a render that
+asked SHALL carry `X-Templstack-Poll` with the wait in whole milliseconds:
+0 for zero, 1000 for less than 1 s, 86400000 for more than 24 h. Several
+asks SHALL give the shortest positive wait, or 0 when all asked for zero.
+
+#### Scenario: Running job
+- **WHEN** a polled shard renders `@ui.PollIn(time.Second)` because a job runs
+- **THEN** its answer carries `X-Templstack-Poll: 1000`
+
+#### Scenario: Two asks
+- **WHEN** one render asks for `ui.PollIn(0)` and `ui.PollIn(5*time.Second)`
+- **THEN** the answer carries `X-Templstack-Poll: 5000`
+
+#### Scenario: Below the minimum
+- **WHEN** a render asks for `ui.PollIn(200*time.Millisecond)`
+- **THEN** the answer carries `X-Templstack-Poll: 1000`
+
+### Requirement: Where a poll request counts
+`ui.PollIn` SHALL count only in the scope of the shard whose request is
+answered, not inside a shard nested in it, and SHALL do nothing in a page's
+first render. It SHALL fail the render, as a failing component does, when
+rendered outside every shard, in a shard registered without `ui.Every`, or
+with a negative `d`.
+
+#### Scenario: Page's first render
+- **WHEN** a page places a polled shard that renders `@ui.PollIn(time.Second)`
+- **THEN** the page renders and its first poll waits the interval of `ui.Every`
+
+#### Scenario: Shard without Every
+- **WHEN** a shard registered without `ui.Every` renders `@ui.PollIn(time.Second)`
+- **THEN** the render fails with an error naming the shard and `ui.Every`
+
+#### Scenario: Nested shard asks
+- **WHEN** a polled shard's render again places a nested polled shard that renders `@ui.PollIn(time.Second)`
+- **THEN** the outer answer carries no `X-Templstack-Poll` for that ask
+
+### Requirement: Poll header in the browser
+The current interval of a polled instance SHALL be the one the last
+successful answer named, or `d` when it named none. The browser SHALL take `X-Templstack-Poll` from a successful answer (200, or
+204 unchanged) of a polled shard when it is 0 or a whole number from 1000 to
+86400000, and SHALL otherwise ignore it, reported once per instance in
+development mode. Zero SHALL send no poll until the next argument change,
+`Refresh()` or frame of a live shard.
+
+#### Scenario: Stopped until refreshed
+- **WHEN** an answer carries `X-Templstack-Poll: 0`
+- **THEN** no poll is sent, and after a `Refresh()` the interval is that of the refresh's answer
+
+#### Scenario: Answer without the header
+- **WHEN** an answer of a shard registered with `ui.Every(10*time.Second)` carries no `X-Templstack-Poll` after one that carried `1000`
+- **THEN** the next poll comes about 10 s after it
+
+#### Scenario: Malformed value
+- **WHEN** an answer carries `X-Templstack-Poll: 1e3`
+- **THEN** the next poll waits the interval of `ui.Every`
+
+### Requirement: Digest of a shard answer
+A successful render again SHALL also carry `X-Templstack-Digest`: the first
+16 bytes of the SHA-256 of the content as sent, with that render's token
+removed when it has one and each ` nonce="N"` of the render's own nonce N
+written as ` nonce=""`, as 22 characters of unpadded base64url, so two
+renders of the same content have one digest.
+
+#### Scenario: Same rows, new token
+- **WHEN** a shard renders the same rows twice, each render with its own token
+- **THEN** both answers carry the same `X-Templstack-Digest`
+
+#### Scenario: Script with a per-request nonce
+- **WHEN** a shard renders the same `<script nonce="N">` content twice under a middleware that sets a new nonce per request
+- **THEN** both answers carry the same `X-Templstack-Digest`
+
+#### Scenario: Render without a token
+- **WHEN** a shard's render carries no token
+- **THEN** the digest is of the content as sent
+
+### Requirement: Unchanged answer
+A shard request whose `X-Templstack-Digest` equals the digest of its new
+render SHALL be answered 204 with that `X-Templstack-Digest`,
+`Cache-Control: no-store`, `X-Templstack-Poll` when the render asked, no
+body and no token. The checks, middleware and render SHALL run as for any
+request; a digest of another form SHALL be ignored.
+
+#### Scenario: Poll of an idle list
+- **WHEN** a poll carries the digest of the content it shows and the rows did not change
+- **THEN** the answer is 204 with the same `X-Templstack-Digest` and no body
+
+#### Scenario: Changed rows
+- **WHEN** a poll carries the digest of the old rows and a row was added
+- **THEN** the answer is 200 with the new content and its digest
+
+#### Scenario: Redirect wins
+- **WHEN** a request carries a digest and the render redirects
+- **THEN** the answer is the shard redirect answer
+
+### Requirement: The browser sends a digest
+The browser SHALL send `X-Templstack-Digest` only with the digest of the
+last answer it applied to that instance, and only when the request's
+arguments and signal values equal those the instance held right after that
+answer was applied with nothing kept.
+
+#### Scenario: Visitor typed since
+- **WHEN** the visitor changed a signal of the shard's scope after the last answer was applied
+- **THEN** the next request carries no digest
+
+#### Scenario: First load
+- **WHEN** a deferred shard loads
+- **THEN** the request carries no digest
+
+### Requirement: Unchanged answer in the browser
+On a 204 answer whose `X-Templstack-Digest` equals the digest it sent, the
+browser SHALL leave the content and its bindings as they are, start no view
+transition, dispatch no `templstack:shard`, and end the request as a
+success. Any other 204 without a redirect header SHALL be a malformed
+response.
+
+#### Scenario: Unchanged poll
+- **WHEN** a poll is answered 204 with the digest it sent
+- **THEN** no node of the shard changes, `Pending()` turns false, `Failed()` is empty and no `templstack:shard` is dispatched
+
+#### Scenario: Forged 204
+- **WHEN** a shard request without a digest is answered 204 with `X-Templstack-Digest`
+- **THEN** the content stays and `Failed()` reads `malformed response`
+
+### Requirement: Script changes survive an unchanged answer
+Text and attributes that a script changed inside a shard SHALL stay after an
+unchanged answer, since nothing is morphed; a changed answer SHALL reset
+them as before.
+
+#### Scenario: Script set a class
+- **WHEN** a script added `class="open"` to an element of a polled shard and the next poll is answered as unchanged
+- **THEN** the element keeps `class="open"`
+
+### Requirement: A shard answer ends with its signal table
+A successful render again whose markers captured a signal or derived value
+SHALL end its content with the signal table of that render, carrying the
+token of the `X-Templstack-Token` header. Its entries SHALL cover the
+arguments, the scope's signals and those of nested shards that the
+content's markers capture.
+
+#### Scenario: Table of the answer
+- **WHEN** a shard whose argument is the page's signal `0` renders again and its content creates the scoped signal `1:0`
+- **THEN** the answer ends with one signal table, with the header's token, holding entries `0` and `1:0`, and its markers refer to them as `[0]` and `["1:0"]`
+
+#### Scenario: Content without signals
+- **WHEN** a shard whose content captures no signal renders again
+- **THEN** the answer holds no signal table
+
+### Requirement: Shard requests do not change with the table
+A shard's request SHALL carry, for a signal argument, `[id, TYPE, value]`
+with the browser's current value, and the scope's signals as before; the
+start comment's argument `[id]` SHALL be resolved in the table of the render
+that placed the shard.
+
+#### Scenario: Argument changed by the visitor
+- **WHEN** a shard placed with `[0]` for a query signal whose table entry is `[0,"t","go"]` renders again after the visitor typed `gol`
+- **THEN** the request's first argument is `[0,"t","gol"]`

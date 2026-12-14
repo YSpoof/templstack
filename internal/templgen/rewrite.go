@@ -1,0 +1,482 @@
+package templgen
+
+import (
+	"cmp"
+	"fmt"
+	"go/ast"
+	"go/token"
+	"go/types"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/yspoof/templstack/internal/gosrc"
+)
+
+const rxPath = "github.com/yspoof/templstack/rx"
+
+// refPath is the package of the generated forms, which generated code
+// imports as refAlias: a local name of the template cannot hide it.
+const (
+	refPath  = "github.com/yspoof/templstack/rx/ref"
+	refAlias = "templstackref"
+)
+
+// marker describes one marker function of package rx.
+type marker struct {
+	kind  kind
+	event string // the event of a standard function of package on
+	// target is the target the event of a standard function of package on
+	// fires at (zero for an element event), or the target of on.Window and
+	// on.Document.
+	target target
+	form   string // the generated form of Bind, BindGroup and BindAt; the function of a trigger
+}
+
+type kind int
+
+const (
+	textKind    kind = iota // Text(expr)
+	attrKind                // Attr(name, expr)
+	attrsKind               // Attrs(name, expr, ...)
+	onKind                  // On(event, handler)
+	wrapKind                // on.Window(handler), on.Document(handler)
+	derivedKind             // Derived(ctx, expr)
+	effectKind              // Effect(expr, func(v T) { ... })
+	classKind               // Class(static, name, cond, ...)
+	styleKind               // Style(static, property, value, ...)
+	bindKind                // Bind(signal), BindGroup(signal, value), BindAt(rows, key, field)
+	triggerKind             // on.Visible, on.SizeChange, on.Interval, on.Leave, on.Mount
+	leaveKind               // ConfirmLeave(condition, message)
+	keepKind                // Keep(names...)
+)
+
+var markers = map[string]marker{
+	"Text":      {kind: textKind},
+	"Attr":      {kind: attrKind},
+	"Attrs":     {kind: attrsKind},
+	"Derived":   {kind: derivedKind},
+	"Effect":    {kind: effectKind},
+	"Class":     {kind: classKind},
+	"Style":     {kind: styleKind},
+	"Bind":      {kind: bindKind, form: "BindRef"},
+	"BindGroup": {kind: bindKind, form: "BindGroupRef"},
+	"BindAt":    {kind: bindKind, form: "BindAtRef"},
+
+	// The page's leave guard (leave.go).
+	"ConfirmLeave": {kind: leaveKind},
+
+	// The visitor's version of an element (keep.go).
+	"Keep": {kind: keepKind},
+}
+
+// contentForms are the forms of Bind and BindAt that write the marker alone,
+// where the element has no value attribute or writes its own.
+var contentForms = map[string]string{"BindRef": "BindContentRef", "BindAtRef": "BindAtContentRef"}
+
+// edit replaces src[start:end] with text.
+type edit struct {
+	start, end int
+	text       string
+}
+
+// rewriter rewrites the marker calls of one generated file.
+type rewriter struct {
+	f     *file
+	pkg   *gosrc.Package
+	ast   *ast.File
+	tf    *token.File
+	key   string
+	where func(token.Pos) string // places
+	table []string
+	// types are the capture types of each table entry, each as an element
+	// of a [][]string literal.
+	types []string
+	errs  ErrorList
+	warns ErrorList
+	// texts are the variables that hold a reactive text.
+	texts map[types.Object]bool
+	// markers are the template positions of the marker calls.
+	markers map[position]bool
+	// removed are the identifiers that the rewrite takes out: the names of
+	// the rewritten marker calls and their qualifiers.
+	removed map[*ast.Ident]bool
+	// forms are the edits of the calls of ui.Form's Attrs, Error and
+	// Values (forms.go), which text applies inside what it copies.
+	forms []edit
+}
+
+// rewrite returns the file's generated Go with every marker call in its
+// generated form and, when any expression was translated, the expression
+// table registered in an init function, and the warnings about markers that
+// stay as they are. A file without markers is returned unchanged.
+func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) string) (src []byte, errs, warns ErrorList) {
+	r := &rewriter{f: f, pkg: pkg, key: key, where: where}
+	var err *Error
+	if r.ast, r.tf, err = f.syntax(pkg); err != nil {
+		return nil, ErrorList{*err}, nil
+	}
+	r.texts, r.markers, r.removed = textValues(r.ast, pkg.Info), map[position]bool{}, map[*ast.Ident]bool{}
+	for _, spec := range r.ast.Imports {
+		if p, _ := strconv.Unquote(spec.Path.Value); p == onPath && spec.Name != nil && spec.Name.Name == "." {
+			r.errorAt(spec.Pos(), `import github.com/yspoof/templstack/on by its name, not with a dot: as bare names its functions Click, Input, Change, ... would meet the names of this package; write import "github.com/yspoof/templstack/on" and on.Click(...)`)
+		}
+	}
+	forms := r.formEdits()
+	var edits []edit
+	ast.Inspect(r.ast, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.CallExpr:
+			id, _, typeArgs := callee(f.src, r.tf, n.Fun)
+			m, ok := r.marker(id)
+			if !ok {
+				return true
+			}
+			r.markers[r.source(n.Pos())] = true
+			if text, ok := r.call(typeArgs, m, n); ok {
+				edits = append(edits, edit{r.offset(n.Pos()), r.offset(n.End()), text})
+				// The arguments' text stays in the generated form; the
+				// marker's name and its qualifier do not.
+				r.remove(id, n.Fun)
+			}
+			return false
+		case *ast.Ident:
+			r.usedAsValue(n)
+		}
+		return true
+	})
+	r.foreignSpreads()
+	r.queries()
+	r.refAttrs()
+	// A form call inside a rewritten marker call is in that call's text.
+	edits = append(edits, slices.DeleteFunc(forms, func(e edit) bool {
+		return slices.ContainsFunc(edits, func(m edit) bool { return m.start <= e.start && e.end <= m.end })
+	})...)
+	f.edits = nil
+	if len(r.errs) > 0 || len(r.table) == 0 && len(edits) == 0 {
+		return f.src, r.errs, r.warns
+	}
+	edits = append(append(r.unusedImports(), edits...), r.ownImports())
+	out := apply(f.src, edits)
+	f.edits = edits
+	if len(r.table) > 0 {
+		source := "[" + strings.Join(r.table, ", ") + "]"
+		out = fmt.Appendf(out, "\n// init registers the JavaScript of the reactive expressions of %s, and the types of their captures.\n"+
+			"func init() {\n\ttemplstackui.RegisterScript(%q, %s)\n\t%s.RegisterCaptures(%q, [][]string{%s})\n}\n",
+			path.Base(f.templPath), key, strconv.Quote(source), refAlias, key, strings.Join(r.types, ", "))
+	}
+	return out, nil, r.warns
+}
+
+// remove records that the rewrite takes out the identifier id of a marker
+// call's function fun, and its qualifier.
+func (r *rewriter) remove(id *ast.Ident, fun ast.Expr) {
+	r.removed[id] = true
+	fun, _, _ = genericFun(fun)
+	if sel, ok := fun.(*ast.SelectorExpr); ok {
+		if x, ok := sel.X.(*ast.Ident); ok {
+			r.removed[x] = true
+		}
+	}
+}
+
+// usedAsValue reports an identifier outside the function of a marker call
+// that the rewrite cannot follow: every call of a marker is handled before,
+// so a marker here is used as a value; and a variable that holds a reactive
+// text, rendered where one cannot stand.
+func (r *rewriter) usedAsValue(n *ast.Ident) {
+	if fn, ok := r.pkg.Info.Uses[n].(*types.Func); ok && isRxFunc(fn) {
+		if _, ok := markers[fn.Name()]; ok {
+			r.errorAt(n.Pos(), fn.Name()+" of github.com/yspoof/templstack/rx can only be called, with its arguments in the call; it cannot be used as a value")
+		}
+	} else if ok && isOnFunc(fn) && optionFuncs[fn.Name()] != "" || r.optionVar(n) != nil {
+		r.errorAt(n.Pos(), optionsRule+", as on.Click(func() { ... }, on.Prevent)")
+	} else if ok && isOnFunc(fn) {
+		r.errorAt(n.Pos(), "on."+fn.Name()+" can only be called, spread on an element as <button { on.Click(...)... }>; it cannot be used as a value")
+	}
+	if r.texts[r.pkg.Info.Uses[n]] {
+		if parent := r.f.texts[r.source(n.Pos())]; textPlaces[parent] != "" {
+			r.errorAt(n.Pos(), "this holds a reactive text or an effect, which cannot stand "+textPlaces[parent])
+		}
+	}
+}
+
+// marker reports whether id names a marker of package rx.
+func (r *rewriter) marker(id *ast.Ident) (marker, bool) {
+	fn, ok := r.pkg.Info.Uses[id].(*types.Func)
+	if ok && isOnFunc(fn) {
+		switch fn.Name() {
+		case "Window":
+			return marker{kind: wrapKind, target: onWindow}, true
+		case "Document":
+			return marker{kind: wrapKind, target: onDocument}, true
+		}
+		if optionFuncs[fn.Name()] != "" {
+			return marker{}, false
+		}
+		if triggers[fn.Name()] != "" {
+			return marker{kind: triggerKind, form: fn.Name()}, true
+		}
+		event, home, _ := eventOf(fn.Name())
+		return marker{kind: onKind, event: event, target: home}, true
+	}
+	if !ok || !isRxFunc(fn) {
+		return marker{}, false
+	}
+	m, ok := markers[fn.Name()]
+	return m, ok
+}
+
+// onPath is the package of the event handlers.
+const onPath = "github.com/yspoof/templstack/on"
+
+// isOnFunc reports whether fn is a function of package on.
+func isOnFunc(fn *types.Func) bool { return isFuncOf(fn, onPath) }
+
+// isFuncOf reports whether fn is a function of the package path.
+func isFuncOf(fn *types.Func, path string) bool {
+	return fn.Pkg() != nil && fn.Pkg().Path() == path && fn.Signature().Recv() == nil
+}
+
+// callee returns the function identifier of a call's function fun, as
+// written in src: Text, rx.Text, (rx.Text) or rx.Text[int], with the
+// qualifier ("rx.", or "" for a dot import) and the type arguments
+// ("[int]", or ""). The generated form keeps the type arguments; the
+// qualifier is returned but no caller uses it. Without src, the type
+// arguments are not returned.
+func callee(src []byte, tf *token.File, fun ast.Expr) (id *ast.Ident, prefix, typeArgs string) {
+	fun, lbrack, rbrack := genericFun(fun)
+	if lbrack.IsValid() && src != nil {
+		typeArgs = string(src[tf.Offset(lbrack) : tf.Offset(rbrack)+1])
+	}
+	switch x := fun.(type) {
+	case *ast.Ident:
+		return x, "", typeArgs
+	case *ast.SelectorExpr:
+		if pkg, ok := x.X.(*ast.Ident); ok {
+			return x.Sel, pkg.Name + ".", typeArgs
+		}
+	}
+	return nil, "", ""
+}
+
+// genericFun returns a call's function fun without its parentheses and
+// type arguments, and the brackets of the type arguments when it has any.
+func genericFun(fun ast.Expr) (generic ast.Expr, lbrack, rbrack token.Pos) {
+	switch x := ast.Unparen(fun).(type) {
+	case *ast.IndexExpr:
+		return ast.Unparen(x.X), x.Lbrack, x.Rbrack
+	case *ast.IndexListExpr:
+		return ast.Unparen(x.X), x.Lbrack, x.Rbrack
+	}
+	return ast.Unparen(fun), token.NoPos, token.NoPos
+}
+
+// bindHint follows the error for a reactive text inside a textarea.
+var bindHint = map[string]string{"textarea": "; bind the textarea with { Bind(s)... } and write { s.Get() } as its content, which then shows the first value as text"}
+
+// isRxFunc reports whether fn is a function of package rx.
+func isRxFunc(fn *types.Func) bool { return isFuncOf(fn, rxPath) }
+
+// rxCall returns the name of the function of package rx that x calls, or
+// "".
+func rxCall(info *types.Info, x ast.Expr) string {
+	call, ok := ast.Unparen(x).(*ast.CallExpr)
+	if !ok {
+		return ""
+	}
+	id, _, _ := callee(nil, nil, call.Fun)
+	if fn, ok := info.Uses[id].(*types.Func); ok && isRxFunc(fn) {
+		return fn.Name()
+	}
+	return ""
+}
+
+// form returns how generated code calls the form name of package rx/ref,
+// with the type arguments of the marker call.
+func (r *rewriter) form(name, typeArgs string, args ...string) string {
+	return refAlias + "." + name + typeArgs + "(" + strings.Join(args, ", ") + ")"
+}
+
+// ctx checks that the template's ctx is in scope at the call, for the
+// generated forms that take it.
+func (r *rewriter) ctx(call *ast.CallExpr) bool {
+	if scope := r.pkg.Types.Scope().Innermost(call.Pos()); scope != nil {
+		if _, obj := scope.LookupParent("ctx", call.Pos()); obj != nil && types.TypeString(obj.Type(), nil) == "context.Context" {
+			return true
+		}
+	}
+	r.errorAt(call.Pos(), "this marker needs the template's ctx, of type context.Context, where it is called; call it inside a templ component")
+	return false
+}
+
+// call returns the generated form of one marker call, keeping its type
+// arguments.
+func (r *rewriter) call(typeArgs string, m marker, call *ast.CallExpr) (string, bool) {
+	args := call.Args
+	switch m.kind {
+	case textKind:
+		if parent := r.f.texts[r.source(call.Pos())]; textPlaces[parent] != "" {
+			r.errorAt(call.Pos(), "a reactive text cannot stand "+textPlaces[parent]+bindHint[parent])
+			return "", false
+		}
+		return r.value(call, typeArgs, "TextRef", "StaticText", nil, args[0])
+	case attrKind:
+		if !r.attrName(call, args[0]) {
+			return "", false
+		}
+		return r.value(call, typeArgs, "AttrRef", "StaticAttr", args[0], args[1])
+	case attrsKind:
+		if len(args)%2 != 0 {
+			r.errorAt(call.Pos(), "Attrs takes pairs of a name and a value")
+			return "", false
+		}
+		parts := make([]string, 0, len(args)/2)
+		for i := 0; i < len(args); i += 2 {
+			if !r.attrName(call, args[i]) {
+				return "", false
+			}
+			if t := r.pkg.Info.Types[args[i+1]].Type; !isScalar(t) {
+				r.errorAt(args[i+1].Pos(), "Attrs: the value of "+r.text(args[i])+" has type "+types.TypeString(t, nil)+", which has no text form")
+				return "", false
+			}
+			part, ok := r.value(call, "", "AttrRef", "StaticAttr", args[i], args[i+1])
+			if !ok {
+				return "", false
+			}
+			parts = append(parts, part)
+		}
+		return r.form("Group", "", parts...), true
+	case onKind:
+		return r.handler(call, call, typeArgs, m, 0)
+	case wrapKind:
+		return r.wrapper(call, m.target)
+	case triggerKind:
+		return r.trigger(call, m.form)
+	case bindKind:
+		// No expression: the arguments stay, after the template's ctx. A
+		// textarea and a select have no value attribute, and an input that
+		// writes its own value, or for a checkbox its own checked, whatever
+		// the data, would get two, so Bind writes the marker alone there.
+		form := m.form
+		el := r.spread(call)
+		// owns are the attributes the binding would write: a field named by a
+		// variable may be a bool, so then both.
+		owns, options := []string{"value"}, 1 // options follow the arguments of the signal
+		switch {
+		case m.form == "BindAtRef":
+			field, ok := r.bindAt(call)
+			if !ok {
+				return "", false
+			}
+			switch {
+			case field == nil:
+				owns = []string{"value", "checked"}
+			case isBool(field):
+				owns = []string{"checked"}
+			}
+			options = 3
+		case r.boolSignal(args[0]):
+			owns = []string{"checked"}
+		}
+		if content, ok := contentForms[form]; ok && el != nil && (el.name == "textarea" || el.name == "select" || slices.ContainsFunc(owns, func(own string) bool { return el.fixed[own] })) {
+			form = content
+		}
+		if el != nil && el.name == "select" && len(args) > options {
+			r.errorAt(args[options].Pos(), "a select writes its signal on each choice; Lazy and Debounce apply to text and number fields")
+			return "", false
+		}
+		if !r.ctx(call) {
+			return "", false
+		}
+		texts := []string{"ctx"}
+		for _, a := range args {
+			texts = append(texts, r.text(a))
+		}
+		return r.form(form, typeArgs, texts...), true
+	case derivedKind:
+		return r.derived(call, typeArgs)
+	case effectKind:
+		return r.effect(call)
+	case classKind:
+		return r.toggles(call, classToggles)
+	case styleKind:
+		return r.toggles(call, styleToggles)
+	case leaveKind:
+		return r.leave(call)
+	case keepKind:
+		return r.keep(call)
+	}
+	return "", false
+}
+
+// boolSignal reports whether e is a signal of a boolean type.
+func (r *rewriter) boolSignal(e ast.Expr) bool {
+	n, ok := types.Unalias(r.pkg.Info.TypeOf(e)).(*types.Named)
+	if !ok || n.TypeArgs().Len() != 1 {
+		return false
+	}
+	b, ok := n.TypeArgs().At(0).Underlying().(*types.Basic)
+	return ok && b.Info()&types.IsBoolean != 0
+}
+
+func (r *rewriter) offset(p token.Pos) int { return r.tf.Offset(p) }
+
+func (r *rewriter) text(n ast.Node) string {
+	return r.withForms(r.offset(n.Pos()), r.offset(n.End()))
+}
+
+// source returns the template position of p, or an impossible position.
+func (r *rewriter) source(p token.Pos) position {
+	pos, ok := r.f.sourcePosition(r.pkg.Fset.Position(p))
+	if !ok {
+		return position{^uint32(0), ^uint32(0)}
+	}
+	return pos
+}
+
+// spread returns the element n is spread directly into, or nil when n is
+// not a spread attribute of an element.
+func (r *rewriter) spread(n ast.Node) *element {
+	return r.f.spreads[r.source(n.Pos())]
+}
+
+func (r *rewriter) errorAt(p token.Pos, msg string) {
+	r.errs = append(r.errs, r.f.errorAt(r.pkg.Fset.Position(p), msg))
+}
+
+func (r *rewriter) warnAt(p token.Pos, msg string) {
+	r.warns = append(r.warns, r.f.errorAt(r.pkg.Fset.Position(p), msg))
+}
+
+// apply returns src with the edits made. Edits must not overlap; edits at
+// one offset are applied in their order.
+func apply(src []byte, edits []edit) []byte {
+	slices.SortStableFunc(edits, func(a, b edit) int { return cmp.Compare(a.start, b.start) })
+	var out []byte
+	last := 0
+	for _, e := range edits {
+		out = append(append(out, src[last:e.start]...), e.text...)
+		last = e.end
+	}
+	return append(out, src[last:]...)
+}
+
+// isScalar reports whether t has a text form: bool, string, int or float64,
+// the scalars of the wire format, or a type based on one.
+func isScalar(t types.Type) bool {
+	if t == nil {
+		return false
+	}
+	basic, ok := t.Underlying().(*types.Basic)
+	if !ok {
+		return false
+	}
+	switch basic.Kind() {
+	case types.Bool, types.String, types.Int, types.Float64,
+		types.UntypedBool, types.UntypedString, types.UntypedInt, types.UntypedFloat:
+		return true
+	}
+	return false
+}

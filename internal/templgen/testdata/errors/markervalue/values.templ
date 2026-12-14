@@ -1,0 +1,15 @@
+package markervalue
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/rx"
+
+templ Values() {
+	{{ n := rx.State(ctx, 1) }}
+	{{ t := rx.Text[int] }}
+	@t(n.Get())
+	{{ h := on.Click(func() { n.Set(2) }) }}
+	<button { h... }>x</button>
+	<p { apply(rx.Attr[int])... }></p>
+}
+
+func apply(f func(string, int) templ.Attributer) templ.Attributer { return f("title", 1) }

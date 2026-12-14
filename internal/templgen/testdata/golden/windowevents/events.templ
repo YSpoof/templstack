@@ -1,0 +1,22 @@
+package windowevents
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page binds handlers to the window and the document: an event of each
+// target, element events that bubble or fire on the target itself, a
+// custom event, a handler that reads the key, and a parenthesized inner
+// call with type arguments.
+templ Page() {
+	{{ last := State(ctx, "") }}
+	{{ n := State(ctx, 0) }}
+	<div { on.Window(on.KeyDown(func(e Event) { last.Set(e.Key()) }))... } { on.Window(on.PopState(func() { n.Set(0) }))... }>
+		{ last.Get() }
+	</div>
+	<p { on.Document(on.VisibilityChange(func() { n.Set(n.Get() + 1) }))... } { on.Document(on.Click(func() { n.Set(0) }))... }></p>
+	<span { on.Window(on.Event("app:refresh", func() { last.Set("") }))... } { on.Window(on.Resize(func() { n.Set(1) }))... } { on.Document((on.SelectionChange[func()](func() { n.Set(2) })))... }></span>
+	<button { on.Click(func(e Event) { last.Set(e.Value()) })... }>element</button>
+}

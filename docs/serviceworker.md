@@ -1,0 +1,194 @@
+# Service worker
+
+A service worker keeps files in the browser, so a page loads without asking
+the server for them; it is also what a browser needs to install a site as an
+application. The framework serves one and registers it, with no JavaScript
+written: wrap the handler with the route tree's generated `ServiceWorker`
+(`ui.ServiceWorker` in a program without route trees). An application that
+wants more writes its own worker, the one JavaScript file it then holds.
+
+## The built-in worker
+
+```go
+func main() {
+	h := ServiceWorker(Handler(), ui.Worker{PublicFiles: []string{"/icon", "/manifest"}})
+	server := &http.Server{Addr: *addr, Handler: ui.Hosts(h, *addr), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	log.Fatal(server.ListenAndServe())
+}
+```
+
+`ServiceWorker` is generated beside `Handler()` in the root package of every
+route tree: its build module lists that tree's own `exprs.js` and `pages.js`
+and nothing of another tree, and it answers its two files before `next`, so a
+sign-in middleware inside `next` does not hide them
+(`ui/internal/treetest`: `TestTreeServiceWorker`). A listener is its own
+origin, so one worker serves one tree. `ui.ServiceWorker(next, ui.Worker{...})`
+is the wrapper of a program without route trees, which wraps a handler it
+mounts by hand; in a program with a route tree it panics, naming the trees'
+wrappers.
+
+Every page rendered under the wrapper announces the worker on the
+framework's script element, and the runtime registers it after the page has
+loaded, for the whole site (scope `/`). The worker:
+
+- precaches the framework's files of this build (the runtime's modules,
+  `exprs.js`, `pages.js`), the stylesheet of `@ui.Styles()` and each path in
+  `PublicFiles`, into the cache `templstack-BUILD`;
+- serves those files from that cache;
+- never caches anything else: pages, procedure answers, shard renders,
+  streams and every other request go to the server as without a worker;
+- deletes the caches of older builds, and no other cache of the site.
+
+`PublicFiles` are your own static files, served by your endpoints or a mux
+around the handler: icons, the web manifest, fonts. Each is a clean
+absolute path, such as `/icon` or `/fonts/inter.woff2`, below no
+`/_templstack/`; anything else panics when `ServiceWorker` is called. The
+worker fetches them without cookies, so a listed file must be the same for
+every visitor and must not depend on who is signed in: a per-visitor answer
+would stay in that browser after sign-out until the next deploy. It refuses
+to precache a listed path whose answer is not a plain public file: a status
+other than 2xx, a redirect, a page of the framework, `Cache-Control:
+no-store` or `private`, `Vary` naming `Cookie`, `Authorization` or `*`. Then it does not
+install at all and its console names the path. A listed file is fetched
+again with every new build; one that changes without a deploy is served old
+until the next.
+
+`examples/serviceworker` shows it.
+
+## The web manifest
+
+The manifest is one line in the head of the layout, beside `@ui.Scripts()`:
+
+```templ
+<link rel="manifest" href="/manifest"/>
+```
+
+Serve the file with an endpoint (`Content-Type: application/manifest+json`)
+and list it in `PublicFiles`. There is no helper: the head is yours.
+
+## Updates and deploys
+
+Every build has its own worker: the worker's first line names the build, so
+its bytes change with every new executable, and browsers install a worker
+whose bytes changed. The browser looks for a new one at every document load
+(the worker and the build module are revalidated on every use, and the
+registration asks for no HTTP cache). The new worker precaches the new
+build, takes over at once (`skipWaiting`) and deletes the old cache.
+
+The runtime's files are listed at the URLs pages load them from, in the
+runtime directory `/_templstack/runtime-HASH/` (`docs/reference.md`). HASH
+names the framework's modules: a deploy that keeps the framework keeps it,
+so `exprs.js` and `pages.js` keep their names across builds and a cache
+could hand the old ones to a page of the new build. The built-in worker
+serves the runtime's files only to a page whose answer named the worker's
+own build; a page of a newer build, loaded while the old worker still runs,
+gets its files from the server. Pages are never cached, so the reload of a
+stale page (`docs/security.md`, Requests of an older page) always reaches
+the server.
+
+A deploy that upgrades the framework changes HASH, and the server holds
+only the new directory. Behind a load balancer that sends each request
+anywhere, a page of one version may ask the other version for its modules
+and get 404s while both run: upgrade the framework with session affinity,
+or switch every instance at once. A page whose `runtime.js` or one of its
+static imports is gone stays plain HTML: links load documents, forms submit
+as without JavaScript, and the next document load gets the new runtime. A
+page whose `exprs.js`, `pages.js` or `navigate.js` is gone reloads once into
+the new runtime (`docs/navigation.md`).
+
+## Development
+
+Under `templstack dev` the built-in worker is not registered: files change
+on every edit. A worker an earlier production run left on the same
+`localhost` port removes itself at the first page load (see Removing the
+worker). To try the worker, run the program without `TEMPLSTACK_DEV`:
+`go run .`.
+
+An author's worker is registered under `templstack dev`, with empty file
+lists, and a change to a `.js` file rebuilds the program. Each rebuild is a
+new build, so the reload after it installs the edited worker; it takes over
+at once only when it calls `skipWaiting`.
+
+## Your own worker
+
+```go
+//go:embed serviceWorker.js
+var worker string
+
+h := ServiceWorker(Handler(), ui.Worker{Source: worker, PublicFiles: []string{"/icon"}})
+```
+
+`serviceWorker.js` beside `main.go` is a convention; `Source` is the module's
+text. It is served as `/_templstack/serviceWorker.js` after a first line
+naming the build, and imports the build module beside it:
+
+```js
+import { buildFiles, publicFiles, runtimeFiles, integrity, version } from "./serviceWorkerBuild.js";
+```
+
+| Name | Value |
+| --- | --- |
+| `version` | the build |
+| `buildFiles` | files whose URL names their content: the stylesheet |
+| `publicFiles` | `PublicFiles`, in order |
+| `runtimeFiles` | the framework's modules, `exprs.js`, `pages.js`, at `/_templstack/runtime-HASH/NAME`: same names in every build of one framework version |
+| `integrity` | by URL of `buildFiles` and `runtimeFiles`: `sha256-...` of this build's content |
+
+Under `templstack dev` the lists are empty. The names are those of
+`vite-plugin-typed-sw`, and its README worker runs with the import path
+changed (`examples/ownworker`, which also turns navigation preload off: see
+below).
+
+What to keep away from:
+
+- Caching pages. A page holds what the visitor may see: a signed-in name,
+  their data. A worker that caches every 200 answer (SvelteKit's documented
+  one does) keeps it in the browser after sign-out.
+- Serving pages from a cache first. After a deploy the stale-page check
+  reloads the page; a cached old page comes back, its next request is
+  refused again, and the runtime stops reloading: the page fails until the
+  cache is gone.
+- Serving `runtimeFiles` from a cache by URL. After a deploy an old worker
+  hands the old runtime to a new page. Serve them only to pages of
+  `version`, as `browser/workerCache.js` does with the navigation's
+  `X-Templstack-Page`, or leave them to the network.
+- Navigation preload left on. It is a setting of the registration: the
+  built-in worker turns it on, and it stays on when the application
+  switches to its own worker. A worker that never reads
+  `event.preloadResponse` then has every navigation requested twice (once
+  by the preload, once by its own `fetch`). Read `event.preloadResponse`,
+  or call `self.registration.navigationPreload?.disable()` in `activate`,
+  as `examples/ownworker` does.
+- Precaching `runtimeFiles` without their `integrity`: a server deployed
+  again during the install would fill the cache with the next build's files.
+
+## Removing the worker
+
+Remove the `ServiceWorker` wrapper and deploy. Without the wrapper,
+`/_templstack/serviceWorker.js` serves a worker that deletes every cache of
+the site and unregisters itself; each visitor's browser finds it at their
+next page load. Serving nothing would not do: a browser keeps its worker
+when the update check fails.
+
+Every cache means all of the origin's Cache Storage, not only the
+framework's: also what page scripts, another worker or another application
+on the same host (scheme, name and port) wrote there, and in development
+the caches of other projects run earlier on the same `localhost` port. A
+prefix rule would leave an author's worker's caches, maybe with pages,
+behind. IndexedDB, local and session storage and cookies are not touched.
+It happens once per browser that held a registration of this path; a
+browser that never had one never loads it.
+
+The worker's scope is the whole host: it controls every path of the origin,
+also those of other applications served behind the same domain and port.
+Give the application a host of its own before switching the worker on.
+
+The same is the way out of a broken worker. As a last resort, an answer
+with `Clear-Site-Data: "cache", "storage"` unregisters every worker of the
+site, but also clears its local and session storage, and works only over
+HTTPS and on `localhost`.
+
+## Not there
+
+An offline page, messages between the page and the worker, push
+notifications and background sync, a scope other than the whole site.

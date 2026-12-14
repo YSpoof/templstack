@@ -1,0 +1,8 @@
+leave.templ:13:37: on.Leave takes no options: it runs once when its page is left, with no event to act on
+leave.templ:14:37: on.Leave takes no options: it runs once when its page is left, with no event to act on
+leave.templ:15:37: on.Leave takes no options: it runs once when its page is left, with no event to act on
+leave.templ:16:37: on.Leave takes no options: it runs once when its page is left, with no event to act on
+leave.templ:17:37: on.Leave takes no options: it runs once when its page is left, with no event to act on
+leave.templ:18:37: on.Leave takes no options: it runs once when its page is left, with no event to act on
+leave.templ:19:37: on.Leave takes no options: it runs once when its page is left, with no event to act on
+leave.templ:20:17: on.Leave is a trigger of its element, not an event of the window: spread { on.Leave(...)... } on the element

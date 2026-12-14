@@ -1,0 +1,19 @@
+package triggers
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page has each trigger, with and without options, and a size handler
+// whose parameters go to state.
+templ Page() {
+	{{ n := State(ctx, 0) }}
+	{{ area := State(ctx, 0) }}
+	<div { on.Visible(func() { n.Set(n.Get() + 1) })... } { on.Visible(func() { n.Set(0) }, on.Once)... }></div>
+	<div { on.SizeChange(func(w, h int) { area.Set(w * h) })... } { on.SizeChange(func(w, _ int) { n.Set(w) }, on.Throttle(16*time.Millisecond))... }></div>
+	<p { on.Interval(5*time.Second, func() { n.Set(n.Get() + 1) })... }>{ n.Get() } { area.Get() }</p>
+}

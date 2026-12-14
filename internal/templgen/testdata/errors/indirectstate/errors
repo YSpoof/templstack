@@ -1,0 +1,2 @@
+state.templ:8:7: calling s.Count is not supported in a reactive expression
+state.templ:9:7: indexing a []rx.Signal[int] is not supported in a reactive expression

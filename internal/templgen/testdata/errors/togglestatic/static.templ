@@ -1,0 +1,13 @@
+package togglestatic
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Static(base string) {
+	{{ on := State(ctx, true) }}
+	<p { Class(base, "a", on.Get())... }></p>
+	<p { Style(base, "width", "1px")... }></p>
+	<p { Style("color: url(x.png)", "width", "1px")... }></p>
+	<p { Style("color: URL(x.png)", "width", "1px")... }></p>
+	<p { Style("color: red\\9", "width", "1px")... }></p>
+	<p { Style("", "--accent-2", If(on.Get(), "red", ""))... }></p>
+}

@@ -1,0 +1,278 @@
+// Snapshots (add-snapshots): the values of the page's Snapshot signals kept
+// with the history entry, in the tab's session storage, one record per
+// entry: stored when the page is left, restored by back and forward. A
+// record is untrusted input: it is decoded as strictly as a server payload,
+// by testdata/snapshots.json. Records belong to one visitor: each carries
+// the tag the page names (data-templstack-visitor, a digest of the session;
+// "" for none) and is restored only into a page of the same tag; a page of
+// another visitor drops them all. A page a shared cache may keep names the
+// unknown visitor, "?": nothing is stored or restored there, and the
+// records stay.
+
+import { get, has } from "./dom.js";
+import { pendingWrites } from "./handlers.js";
+import { untracked } from "./reactive.js";
+import { stateSignals } from "./urlState.js";
+import { decodeValue, encodeValue, parseValueType } from "./wire.js";
+
+/**
+ * snapshotBytes is the longest record, in characters of its JSON text;
+ * snapshotEntries how many records are kept, the oldest dropped first
+ * (testdata/limits.json).
+ */
+export const snapshotBytes = 65536;
+export const snapshotEntries = 50;
+const recordPrefix = "templstack:snapshot:";
+const indexKey = "templstack:snapshots";
+/**
+ * visitorKey holds the tag every record is kept for.
+ */
+const visitorKey = "templstack:snapshotVisitor";
+/**
+ * traversalKey holds, for one document load, the entry a back or forward
+ * went to when its page could not be shown in place: { key, url }.
+ */
+const traversalKey = "templstack:snapshotTraversal";
+const unknownVisitor = "?";
+
+/**
+ * memories holds per window the records kept in memory when session
+ * storage is blocked or refused a write (refused): restoring in place
+ * works, after a document load nothing is restored.
+ */
+const memories = new WeakMap();
+const refused = new WeakSet();
+
+const memoryOf = (window) => {
+  if (!memories.has(window)) {
+    const items = new Map();
+    memories.set(window, {
+      getItem: (key) => items.get(key) ?? null,
+      setItem: (key, value) => items.set(key, String(value)),
+      removeItem: (key) => items.delete(key),
+    });
+  }
+  return memories.get(window);
+};
+
+const storageOf = (window) => {
+  if (refused.has(window)) return memoryOf(window);
+  try {
+    const storage = window.sessionStorage;
+    storage.getItem(indexKey); // throws where storage is blocked
+    return storage;
+  } catch {
+    return memoryOf(window);
+  }
+};
+
+const reported = new Set();
+
+const reportOnce = (what, error) => {
+  if (reported.has(what)) return;
+  reported.add(what);
+  console.error(`templstack: ${what}`, ...(error === undefined ? [] : [error]));
+};
+
+const isPlainObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * recordUrl is how a record names its entry: the path and the query,
+ * without the fragment.
+ */
+const recordUrl = (url) => url.pathname + url.search;
+
+/**
+ * applyRecord decodes the record text for a page that declares the keys of
+ * declared (key -> type descriptor), of build, at url, for visitor: it
+ * returns key -> value for each value that decodes as its declared type. A
+ * record that is not well-formed, of another build, for another URL or of
+ * another visitor gives nothing; a value of another type, not decoding, or
+ * of an undeclared key is left out alone.
+ */
+export const applyRecord = (text, declared, build, url, visitor) => {
+  let record;
+  try {
+    record = JSON.parse(text);
+  } catch {
+    return {};
+  }
+  if (!isPlainObject(record) || Object.keys(record).sort().join() !== "build,url,values,visitor") return {};
+  if (record.build !== build || record.url !== recordUrl(url) || record.visitor !== visitor || !isPlainObject(record.values)) return {};
+  const values = {};
+  for (const [key, typeText] of Object.entries(declared)) {
+    const pair = Object.hasOwn(record.values, key) ? record.values[key] : undefined;
+    if (!Array.isArray(pair) || pair.length !== 2 || pair[0] !== typeText) continue;
+    try {
+      values[key] = decodeValue(parseValueType(typeText), pair[1]);
+    } catch {
+      // Left out alone.
+    }
+  }
+  return values;
+};
+
+/**
+ * readIndex returns the entry keys that have records, oldest first.
+ */
+const readIndex = (storage) => {
+  try {
+    const index = JSON.parse(storage.getItem(indexKey) ?? "[]");
+    return Array.isArray(index) ? index.filter((key) => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeIndex = (storage, index) => storage.setItem(indexKey, JSON.stringify(index));
+
+/**
+ * remove removes the record of entryKey; an entry without one writes
+ * nothing.
+ */
+const remove = (storage, entryKey) => {
+  const index = readIndex(storage);
+  if (!index.includes(entryKey)) return;
+  storage.removeItem(recordPrefix + entryKey);
+  writeIndex(storage, index.filter((key) => key !== entryKey));
+};
+
+/**
+ * adopt keeps the records only when they are visitor's: otherwise, or for a
+ * page whose tag is unknown (null), every record goes. Without records it
+ * writes nothing.
+ */
+const adopt = (storage, visitor) => {
+  if (visitor === unknownVisitor) return;
+  const index = readIndex(storage);
+  if (index.length === 0 || (visitor !== null && storage.getItem(visitorKey) === visitor)) return;
+  for (const key of index) storage.removeItem(recordPrefix + key);
+  storage.removeItem(indexKey);
+  storage.removeItem(visitorKey);
+};
+
+/**
+ * adoptVisitor is adopt for the page shown, of the tag visitor: another
+ * visitor's records leave the storage at once.
+ */
+export const adoptVisitor = (document, visitor) => adopt(storageOf(get(document, "defaultView")), visitor);
+
+/**
+ * write stores text for entryKey as the newest record, keeps
+ * snapshotEntries, and on a full storage drops the oldest records one by
+ * one and tries again; it throws when even alone the record does not fit.
+ */
+const write = (storage, entryKey, text, visitor) => {
+  adopt(storage, visitor);
+  const index = readIndex(storage).filter((key) => key !== entryKey);
+  while (index.length >= snapshotEntries) storage.removeItem(recordPrefix + index.shift());
+  for (;;) {
+    try {
+      storage.setItem(visitorKey, visitor);
+      storage.setItem(recordPrefix + entryKey, text);
+      writeIndex(storage, [...index, entryKey]);
+      return;
+    } catch (error) {
+      if (index.length === 0) throw error;
+      storage.removeItem(recordPrefix + index.shift());
+    }
+  }
+};
+
+/**
+ * storeSnapshot stores the real values of the page's snapshot signals for
+ * the history entry entryKey at url, of build, for visitor; a page without
+ * them, or whose tag is unknown, removes the entry's record. A record over
+ * snapshotBytes is not stored and is reported once. A waiting write of the
+ * focused field (Lazy, Debounce) is made first, as a handler makes it, so
+ * the record holds what was typed. A storage that refuses the write is
+ * reported once and left for memory.
+ */
+export const storeSnapshot = (document, entryKey, url, build, visitor) => {
+  if (visitor === unknownVisitor) return;
+  if (has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
+  const window = get(document, "defaultView");
+  try {
+    storeIn(storageOf(window), document, entryKey, url, build, visitor);
+  } catch (error) {
+    reportOnce("snapshots kept in memory: the session storage refused a write", error);
+    refused.add(window);
+    storeIn(memoryOf(window), document, entryKey, url, build, visitor);
+  }
+};
+
+const storeIn = (storage, document, entryKey, url, build, visitor) => {
+  const signals = stateSignals(document, "s");
+  if (signals.size === 0 || visitor === null) {
+    remove(storage, entryKey);
+    return;
+  }
+  const values = {};
+  for (const [key, e] of signals) values[key] = [e.typeText, encodeValue(parseValueType(e.typeText), untracked(() => e.signal.value()))];
+  const text = JSON.stringify({ build, url: recordUrl(url), visitor, values });
+  if (text.length > snapshotBytes) {
+    reportOnce(`snapshot not stored: its record is longer than ${snapshotBytes} characters`);
+    remove(storage, entryKey);
+    return;
+  }
+  write(storage, entryKey, text, visitor);
+};
+
+/**
+ * restoreSnapshot sets the page's snapshot signals from the record of
+ * entryKey, when it is one for url, build and visitor, each value that
+ * decodes, unless the signal changed since the page was bound (the visitor
+ * typed while a document load waited for the page list). Records of
+ * another visitor are dropped first.
+ */
+export const restoreSnapshot = (document, entryKey, url, build, visitor) => {
+  if (visitor === unknownVisitor) return;
+  const storage = storageOf(get(document, "defaultView"));
+  adopt(storage, visitor);
+  const text = storage.getItem(recordPrefix + entryKey);
+  if (text === null) return;
+  const signals = stateSignals(document, "s");
+  const declared = Object.fromEntries([...signals].map(([key, e]) => [key, e.typeText]));
+  const encoded = (e, v) => JSON.stringify(encodeValue(parseValueType(e.typeText), v));
+  for (const [key, value] of Object.entries(applyRecord(text, declared, build, url, visitor))) {
+    const e = signals.get(key);
+    if (encoded(e, untracked(() => e.signal.value())) === encoded(e, e.initial)) e.signal.set(value);
+  }
+};
+
+/**
+ * dropSnapshot removes the record of entryKey: a reload asks for the
+ * server's state.
+ */
+export const dropSnapshot = (document, entryKey) => remove(storageOf(get(document, "defaultView")), entryKey);
+
+/**
+ * markTraversal notes that a back or forward to the entry entryKey at url
+ * loads it as a document, for the next document (takeTraversal). An entry
+ * without a record writes nothing.
+ */
+export const markTraversal = (document, entryKey, url) => {
+  const storage = storageOf(get(document, "defaultView"));
+  try {
+    if (storage.getItem(recordPrefix + entryKey) !== null) storage.setItem(traversalKey, JSON.stringify({ key: entryKey, url: recordUrl(url) }));
+  } catch {
+    // The draft is lost; the load goes on.
+  }
+};
+
+/**
+ * takeTraversal returns, once, the entry key markTraversal noted for a
+ * document at url, or null.
+ */
+export const takeTraversal = (document, url) => {
+  const storage = storageOf(get(document, "defaultView"));
+  const text = storage.getItem(traversalKey);
+  if (text === null) return null;
+  storage.removeItem(traversalKey);
+  try {
+    const mark = JSON.parse(text);
+    return typeof mark?.key === "string" && mark.url === recordUrl(url) ? mark.key : null;
+  } catch {
+    return null;
+  }
+};

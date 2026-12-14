@@ -1,0 +1,178 @@
+# templstack
+
+`templstack` is a full-stack web framework for Go built on templ, modeled on
+Topcoat from tokio-rs. The server renders the HTML; signals update it.
+
+Templates are [templ](https://templ.guide) files. A plain templ expression that
+reads state, such as `<p>{ count.Get() }</p>`, is translated to JavaScript, so
+one expression gives the same result on the server and in the browser. The
+framework also adds signals, event handlers, and procedures: server functions
+that a handler in the browser can call.
+
+## Status
+
+Experimental. What works, each with its guide and its example
+(`examples/<name>`):
+
+- Templates in templ: reactive text and attributes, event handlers, form
+  fields, one page with `ui.Page`: `docs/templates.md`; `counter`,
+  `attributes`, `components`, `events`, `fields`, `singlepage`.
+- Shared field components, with the error and the value of each submission:
+  `docs/templates.md`, `docs/forms.md`; `fieldcomponent`.
+- Expressions translated to JavaScript, the same result on both sides:
+  `docs/expressions.md`; `expressions`.
+- Calls of package functions in expressions: `docs/functions.md`; `money`.
+- Derived values, effects, class and style toggles, structs and slices in
+  state: `docs/reactivity.md`; `counter`, `effects`, `toggles`, `lists`.
+- Handler options, element references, window and document events:
+  `docs/reactivity.md`; `handleroptions`, `refs`, `windowevents`.
+- Triggers, a flash or failed request handled with no script (`on.Flash`,
+  `on.Failure`): `docs/triggers.md`; `triggers`, `toasts`.
+- Conditional `e.PreventDefault()` in a handler: `docs/reactivity.md`;
+  `handleroptions`.
+- The development signal list: `docs/reactivity.md`, `docs/dev.md`;
+  `devsignals`.
+- Optimistic writes: `docs/reactivity.md`; `optimistic`.
+- Procedures, their request policy, events of the application, streams:
+  `docs/server.md`; `procedures`, `procpolicy`, `appevents`, `streams`.
+- POST forms: `docs/forms.md`; `forms`.
+- Repeated rows in a form, added and removed without JavaScript:
+  `docs/forms.md`; `formrows`.
+- File uploads with progress and `f.Cancel()`: `docs/forms.md`; `uploads`.
+- Staying on the page after a submission, and resetting a form:
+  `docs/forms.md`; `forms`.
+- Flash messages: `docs/sessions.md`, `docs/forms.md`; `forms`.
+- Cookies and sessions: `docs/sessions.md`; `cookies`, `sessions`.
+- Redirects, chosen statuses, the error hook: `docs/server.md`; `redirects`,
+  `statuses`, `errorhook`.
+- Routing from files (layouts, error pages, groups, parameters, endpoints),
+  middleware, typed links, path rules: `docs/routing.md`; `routing`,
+  `layouts`, `params`, `endpoints`, `middleware`, `links`, `rules`.
+- Route tree isolation: each `Handler()` serves only its own tree, packages
+  attached with `//templstack:attach`, two trees on two listeners behind
+  `ui.Hosts`: `docs/trees.md`, `docs/listeners.md`, `docs/security.md`; `listeners`.
+- The page head: `docs/templates.md`; `pagehead`.
+- Navigation in place, prefetch triggers, pending and current marks:
+  `docs/navigation.md`; `navigation`, `prefetch`, `marks`.
+- The leave guard and GET forms: `docs/navigation.md`; `leaveguard`,
+  `getforms`.
+- The leave event, `on.Leave`: `docs/navigation.md`, `docs/triggers.md`;
+  `leave`.
+- Runtime events for the page's own scripts, and the busy mark:
+  `docs/shards.md`, `docs/server.md`, `docs/reference.md`; `runtimeevents`.
+- State in the address (`Query`) and state kept with a history entry
+  (`Snapshot`): `docs/navigation.md`, `docs/reactivity.md`; `urlstate`,
+  `snapshots`.
+- Keep across navigation (`Keep()`): `docs/navigation.md`; `keepnav`.
+- Shards, their state, refresh, updates in place with keyed rows:
+  `docs/shards.md`; `shards`, `shardstate`, `refresh`, `morph`.
+- Deferred, lazy, debounced and polled shards: `docs/shards.md`;
+  `deferred`, `shardoptions`.
+- Keep through a shard's update (`Keep()`): `docs/shards.md`; `keep`.
+- View transitions for shards and navigations: `docs/shards.md`, `docs/navigation.md`; `transitions`.
+- The stale-page check after a deploy: `docs/server.md` (Deploying); no
+  example.
+- A content security policy with a nonce: `docs/security.md`; `csp`.
+- Styles with Tailwind CSS and daisyUI, without Node: `docs/styles.md`;
+  `styles`, `daisyui`.
+- The service worker, built in or the application's own:
+  `docs/serviceworker.md`; `serviceworker`, `ownworker`.
+- Tests of an application through its handler, without a browser:
+  `docs/testing.md`; every example's test.
+- `templstack generate` and `templstack dev`: `docs/dev.md`.
+
+## Requirements
+
+- Go 1.27 or later, and `github.com/a-h/templ`, the one dependency the framework
+  chooses, which every application needs at run time. `go.mod` also lists
+  `a-h/parse` (templ's parser) and `fsnotify` (the development loop's watcher).
+- `node` for the translation tests; Chrome for `scripts/e2e.sh`.
+- Linux with systemd, for the capped runner (`systemd-run --user`); see Checks.
+
+Cross-building an application for `windows/amd64` with `CGO_ENABLED=0` works;
+the development loop and the tests are exercised on Linux only.
+
+## Use in an application
+
+Add the command as a tool of your module, then generate from its root:
+
+```sh
+go get -tool github.com/yspoof/templstack/cmd/templstack@<version>
+go tool templstack generate .
+```
+
+`go tool templstack dev` runs the development loop; see `docs/dev.md`.
+
+## Run an example
+
+Run `scripts/capped.sh go run ./examples/counter` (or `go run ./examples/counter`
+without systemd), then open the address it prints (by default
+`http://127.0.0.1:8080`). For reloading pages while you edit, see `docs/dev.md`.
+One small example per feature, each runnable on its own: `examples/README.md`.
+
+## Checks
+
+`scripts/test.sh` checks formatting, builds, vets and tests the whole module,
+each step under a hard memory and time cap. `scripts/capped.sh` runs a command
+under `systemd-run --user`, so these scripts need systemd; do not call `go test`
+or `node` directly where they work. Without systemd, run `go test ./...` and
+`node --test browser/test/` uncapped. `scripts/e2e.sh` drives Chrome against the
+examples, the browser pages and `internal/integration`, under its own cap.
+
+## Layout
+
+- `rx`: the vocabulary of templates, imported with a dot: signals, `If`,
+  `Format`, `Event`. `rx/ref`: forms only generated code uses.
+  `rx/internal/link`: how `rx` hands `rx/ref` its unexported parts.
+- `on`: one function per element, window and document event (`on.Click`,
+  `on.PopState`), written by `internal/templgen/eventgen`, and `on.Window`
+  and `on.Document` for handlers on the window and the document.
+- `ui`: what application code uses: page handler, browser files, procedures.
+  `ui/uitest`: tests an application through its `http.Handler` as the browser
+  and the runtime use it, without a browser. `ui/gen`: what generated code
+  calls (the route handler); applications do not.
+- `cmd/templstack`: the `templstack generate`, `templstack dev` and `templstack daisyui` commands.
+- `internal/styles`: the pinned Tailwind CSS compiler and daisyUI files, downloaded and
+  verified; `pin` updates the pins, `fake` is a compiler for tests.
+- `internal/render`: shared rendering: text form, payloads, URL rule;
+  `internal/render/rendertest`: test helpers for the render's token.
+- `internal/templgen`: `.templ` files to Go, reactive expressions translated;
+  `eventgen` writes `on/events_gen.go`; `migrate` holds a Python script that
+  rewrites old handler forms; `pagetest` is a generated page for a test.
+- `internal/routes`: the route tree to `routes_templstack.go`.
+- `internal/dev`: the development loop.
+- `internal/gosrc`: parses and type-checks a directory of Go, with files that
+  are not written yet.
+- `internal/transpile`, `internal/coherence`: Go to JavaScript translation and
+  its tests, which run each case in Go and `node`.
+- `browser`: the runtime, navigation and helpers translated code calls.
+  `browser/test`: its node tests; `browser/e2e`: its Chrome tests. In the
+  runtime and the shared test helpers, a doc comment is a JSDoc block (`/** */`,
+  text only today: no types, no `@param`) directly above the declaration;
+  comments inside bodies and file headers are `//` lines.
+- `examples`: one program per feature; `internal/integration`: tests across
+  features in one application.
+- `scripts`, `docs`, `openspec`: runners, docs, specs.
+
+## More
+
+- `docs/templates.md`, `reactivity.md`, `shards.md`, `server.md`, `routing.md`,
+  `trees.md`, `navigation.md`, `dev.md`: templates; derived values, effects,
+  toggles; re-rendering parts of a page; procedures; URLs; route trees, what
+  each handler serves; links followed in place; `templstack generate` and
+  `templstack dev`.
+- `docs/testing.md`: tests with `ui/uitest`.
+- `docs/forms.md`, `docs/sessions.md`: POST forms; cookies and sessions.
+- `docs/listeners.md`: several route trees on their own listeners, plain HTTP
+  and host names.
+- `docs/streams.md`: streams that stay open and start again.
+- `docs/styles.md`: Tailwind CSS, and daisyUI on request, without Node.
+- `docs/serviceworker.md`: the built-in service worker, your own, the web
+  manifest, removing it.
+- `docs/expressions.md`, `docs/security.md`, `docs/reference.md`: reactive
+  expressions; what to check and what the framework checks; headers, paths,
+  directives, limits.
+
+## License
+
+MIT, see `LICENSE`.

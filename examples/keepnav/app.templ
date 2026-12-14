@@ -1,0 +1,61 @@
+package main
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps both pages: the document, with the runtime that follows links
+// in place, and a menu whose open state each next page keeps: the list form
+// Keep("open") names the attribute, and the browser opens and
+// closes a details element by itself.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Kept across navigation</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<details id="menu" { Keep("open")... }>
+				<summary>Menu</summary>
+				<a href="/">One</a> · <a href="/two">Two</a>
+			</details>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Panel is kept across navigations: both pages render it with the same id,
+// the same element name and Keep() (the whole form), so the node on
+// screen moves into the next page's place for it, with the text typed in it,
+// the list's scroll position and the frame's document.
+templ Panel() {
+	<aside id="panel" { Keep()... }>
+		<h2>Kept panel</h2>
+		<textarea id="note" rows="3" placeholder="Type here, then follow a link"></textarea>
+		<ul id="list" style="height:6em;overflow:auto">
+			for i := 1; i <= 30; i++ {
+				<li>Row { strconv.Itoa(i) }</li>
+			}
+		</ul>
+		<iframe id="frame" title="A frame" srcdoc="<input placeholder='Type in the frame'>"></iframe>
+	</aside>
+}
+
+// Home is the page for /: the panel first, then the content.
+//
+//templstack:page
+templ Home() {
+	@Panel()
+	<main>
+		<h1>One</h1>
+		<p>Type in the panel, scroll its list, open the menu, then follow <a id="toTwo" href="/two">the link to page two</a>.</p>
+	</main>
+}

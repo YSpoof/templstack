@@ -1,0 +1,18 @@
+package mount
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Row moves focus to its heading once, counts itself and fills its words
+// from a stream: on.Mount is a trigger, written as TriggerRef with the name
+// mount and no options. Two on the same element are two handlers.
+templ Row(title string) {
+	{{ heading := Ref(ctx) }}
+	{{ count := State(ctx, 0) }}
+	{{ words := State(ctx, "") }}
+	<h2 tabindex="-1" { heading.Attr()... } { on.Mount(func() { heading.Focus(); count.Set(Seen.Call(title)) })... } { on.Mount(func() { Words.Each(title, func(w string) { words.Set(words.Get() + w) }) })... }>{ title }</h2>
+	<p>{ count.Get() } { words.Get() }</p>
+}

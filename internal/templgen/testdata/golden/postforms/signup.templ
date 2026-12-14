@@ -1,0 +1,22 @@
+package postforms
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Form posts a sign-up: its errors, pending and failed state follow the
+// form in the browser; the values come back after a failure.
+templ Form() {
+	{{ v := signup.Values(Signup{Email: "ann@example.com"}) }}
+	<form { signup.Attrs()... }>
+		<p role="alert">{ signup.Error("") }</p>
+		<input name="Email" type="email" value={ v.Email } aria-invalid={ If(signup.Error("Email") != "", "true", "false") }/>
+		<span>{ signup.Error("Email") }</span>
+		<input name="Address.City" value={ v.Address.City }/>
+		<span>{ signup.Error("Address.City") }</span>
+		<input name="Terms" type="checkbox" checked?={ v.Terms }/>
+		<button disabled?={ signup.Pending() } { on.Click(func() { _ = signup.Failed() })... }>Sign up</button>
+		<span>{ signup.Failed() }</span>
+	</form>
+}

@@ -1,0 +1,413 @@
+// URL state (add-url-state): signals declared with Query live in the page
+// URL's query. This module holds the rules both sides share
+// (testdata/query.json, names.json, markers.json, limits.json), the page's
+// bindings, the writes back to the address, and which navigations change
+// only URL state.
+
+import { get, ownerDocument } from "./dom.js";
+import { untracked } from "./reactive.js";
+import { check, decodeValue, encodeValue, own, parseValueType, signalInfo } from "./wire.js";
+
+/**
+ * queryValueBytes is the longest value, in bytes of decoded UTF-8, read
+ * from a query or written to one (testdata/limits.json).
+ */
+export const queryValueBytes = 1024;
+
+/**
+ * isStateKey reports whether key may name URL state or a snapshot: an ASCII
+ * letter, then ASCII letters, digits, "-", "_" and ".", at most 32 bytes
+ * (testdata/names.json, stateKeys).
+ */
+export const isStateKey = (key) => typeof key === "string" && /^[A-Za-z][A-Za-z0-9._-]{0,31}$/.test(key);
+
+/**
+ * bindingKinds are the kinds of a signal entry's binding member: q for URL
+ * state, s for a snapshot (add-snapshots; testdata/markers.json,
+ * signalBindings).
+ */
+export const bindingKinds = ["q", "s"];
+
+// ---------------------------------------------------------------------------
+// Text forms (testdata/query.json): the server's rule (internal/render/query.go).
+
+const utf8 = new TextEncoder();
+/**
+ * ignoreBOM keeps a leading byte order mark, as the server's unescape does.
+ */
+const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/**
+ * decoded returns a query part with "+" as a space and escapes as UTF-8, or
+ * null for a malformed escape or invalid UTF-8.
+ */
+const decoded = (part) => {
+  const bytes = [];
+  for (let i = 0; i < part.length; i++) {
+    const c = part[i];
+    if (c === "%") {
+      const hex = part.slice(i + 1, i + 3);
+      if (!/^[0-9A-Fa-f]{2}$/.test(hex)) return null;
+      bytes.push(parseInt(hex, 16));
+      i += 2;
+    } else if (c === "+") bytes.push(32);
+    else bytes.push(...utf8.encode(c));
+  }
+  try {
+    return strict.decode(new Uint8Array(bytes));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * pairs returns the pairs of a query (without "?") as { text, key, value },
+ * key and value decoded, null for a pair skipped by the rule: a malformed
+ * escape, invalid UTF-8 or a ";". Empty parts are left out.
+ */
+const pairs = (query) =>
+  query
+    .split("&")
+    .filter((text) => text !== "")
+    .map((text) => {
+      const at = text.indexOf("=");
+      const key = decoded(at < 0 ? text : text.slice(0, at));
+      const value = decoded(at < 0 ? "" : text.slice(at + 1));
+      const skipped = text.includes(";") || key === null || value === null;
+      return { text, key: skipped ? null : key, value: skipped ? null : value };
+    });
+
+/**
+ * queryValue returns the value of the one pair whose key is key, or null
+ * when there is none or several, or it exceeds queryValueBytes.
+ */
+const queryValue = (query, key) => {
+  const found = pairs(query).filter((pair) => pair.key === key);
+  return found.length === 1 && utf8.encode(found[0].value).length <= queryValueBytes ? found[0].value : null;
+};
+
+/**
+ * valueOf reads text as a value of the scalar type typeText ("t", "i", "f",
+ * "b"), or returns undefined when text is not in its form.
+ */
+const valueOf = (typeText, text) => {
+  switch (typeText) {
+    case "t":
+      return text;
+    case "b":
+      if (text === "true") return true;
+      return text === "false" ? false : undefined;
+    default:
+      try {
+        return decodeValue(parseValueType(typeText), text);
+      } catch {
+        return undefined;
+      }
+  }
+};
+
+/**
+ * readQuery returns the value of key in query (without "?") as a value of
+ * typeText, or initial.
+ */
+export const readQuery = (query, key, typeText, initial) => {
+  const text = queryValue(query, key);
+  const value = text === null ? undefined : valueOf(typeText, text);
+  return value === undefined ? initial : value;
+};
+
+/**
+ * valueText returns the text form of a value of typeText.
+ */
+export const valueText = (typeText, value) => String(encodeValue(parseValueType(typeText), value));
+
+/**
+ * queryText form-encodes text: ASCII letters, digits and *-._ as they are,
+ * a space as "+", every other byte percent-encoded; null for text longer
+ * than queryValueBytes, which is not written.
+ */
+export const queryText = (text) => {
+  const bytes = utf8.encode(text);
+  if (bytes.length > queryValueBytes) return null;
+  let out = "";
+  for (const b of bytes) {
+    const c = String.fromCharCode(b);
+    if (/[A-Za-z0-9*\-._]/.test(c)) out += c;
+    else if (c === " ") out += "+";
+    else out += `%${b.toString(16).toUpperCase().padStart(2, "0")}`;
+  }
+  return out;
+};
+
+/**
+ * writeQuery returns query (without "?") with key set to text, already
+ * form-encoded: the first pair of key keeps its place, later ones go, and
+ * it is appended when absent; null removes every pair of key. Other pairs
+ * keep their text and order.
+ */
+export const writeQuery = (query, key, text) => {
+  const out = [];
+  let placed = text === null;
+  for (const pair of pairs(query)) {
+    if (pair.key !== key) out.push(pair.text);
+    else if (!placed) {
+      out.push(`${queryText(key)}=${text}`);
+      placed = true;
+    }
+  }
+  if (!placed) out.push(`${queryText(key)}=${text}`);
+  return out.join("&");
+};
+
+// ---------------------------------------------------------------------------
+// Navigations that change only URL state (testdata/urlstate.json)
+
+/**
+ * onlyUrlState reports whether a navigation from current to destination
+ * (URLs) changes only URL state of keys: the same origin and path, no
+ * fragment, another URL, and the same other pairs, as text and in order.
+ */
+export const onlyUrlState = (destination, current, keys) => {
+  if (keys.length === 0 || destination.origin !== current.origin || destination.pathname !== current.pathname) return false;
+  if (destination.href.includes("#") || destination.href === current.href) return false;
+  const others = (url) =>
+    pairs(url.search.slice(1))
+      .filter((pair) => !keys.includes(pair.key))
+      .map((pair) => pair.text)
+      .join("&");
+  return others(destination) === others(current);
+};
+
+// ---------------------------------------------------------------------------
+// The page's bindings
+
+/**
+ * pageDocuments holds the document of each page, by its owner (ctx.page),
+ * noted when the page's first element is bound (bind.js).
+ */
+const pageDocuments = new WeakMap();
+
+export const notePage = (page, el) => {
+  if (!pageDocuments.has(page)) pageDocuments.set(page, ownerDocument(el));
+};
+
+/**
+ * registries holds, per document, the bindings of the page on screen: per
+ * kind one key space, key -> { signal, typeText, initial }; per signal its
+ * one binding, "KIND KEY"; the pending write's timer; the driver's
+ * replaceAddress (setAddressWriter); the keys reported once.
+ */
+const registries = new WeakMap();
+
+const registryOf = (document) => {
+  if (!registries.has(document)) {
+    const registry = { keys: { q: new Map(), s: new Map() }, bound: new WeakMap(), timer: null, writer: null, reported: new Set() };
+    registries.set(document, registry);
+    // A write still waiting when the page is left goes out first.
+    get(document, "defaultView")?.addEventListener("pagehide", () => flushWrites(document));
+  }
+  return registries.get(document);
+};
+
+const scalarTypes = ["t", "i", "f", "b"];
+
+/**
+ * reportOnce reports a refused binding or write once per key and page.
+ */
+const reportOnce = (registry, what, error) => {
+  if (registry.reported.has(what)) return;
+  registry.reported.add(what);
+  console.error(`templstack: ${what}`, error);
+};
+
+/**
+ * bindSignal checks the binding member of an entry of signal s, [KIND, KEY,
+ * ...]: q (URL state) with the initial value encoded as the value is, s (a
+ * snapshot, add-snapshots) with the key alone. The first entry registers it
+ * in the page's table; a second signal with the same key of the same kind,
+ * or another binding of a bound signal, is refused. It returns s.
+ */
+export const bindSignal = (s, binding, ctx) => {
+  const document = pageDocuments.get(ctx.page);
+  if (document === undefined || document === null) return s;
+  const registry = registryOf(document);
+  const [kind, key, initial] = Array.isArray(binding) ? binding : [];
+  try {
+    check(Array.isArray(binding) && bindingKinds.includes(kind) && isStateKey(key), `malformed binding ${JSON.stringify(binding)}`);
+    check(binding.length === (kind === "q" ? 3 : 2), `malformed binding ${JSON.stringify(binding)}`);
+    const { typeText } = signalInfo.get(s);
+    check(kind !== "q" || scalarTypes.includes(typeText), `URL state ${key} of type ${typeText}`);
+    // initial: URL state's default; a snapshot's value when bound, which a
+    // restore leaves alone once it changed (snapshot.js).
+    const entry = { signal: s, typeText, initial: kind === "q" ? decodeValue(parseValueType(typeText), initial) : untracked(() => s.value()) };
+    const name = `${kind} ${key}`;
+    const known = registry.bound.get(s);
+    if (known !== undefined) {
+      check(known === name, `a signal bound as ${known} cannot be bound as ${name}`);
+      return s;
+    }
+    check(!registry.keys[kind].has(key), `${name} is bound to another signal`);
+    registry.keys[kind].set(key, entry);
+    registry.bound.set(s, name);
+    ctx.page.onDispose(() => registry.keys[kind].get(key) === entry && registry.keys[kind].delete(key));
+    if (kind !== "q") return s;
+    let first = true;
+    own(
+      { ...ctx, owner: ctx.page },
+      () => {
+        // The real value: a guess (an optimistic layer) never travels in a
+        // link.
+        s.value();
+        if (!first) schedule(document, registry);
+        first = false;
+      },
+      `url ${key}`,
+    );
+  } catch (error) {
+    reportOnce(registry, `binding ${JSON.stringify(key ?? null)} skipped`, error);
+  }
+  return s;
+};
+
+/**
+ * urlKeys returns the keys of the URL state of the page on screen.
+ */
+export const urlKeys = (document) => [...(registries.get(document)?.keys.q.keys() ?? [])];
+
+/**
+ * applyUrl sets every URL-state signal of the page on screen from url, its
+ * initial value where url holds none or one not of its form.
+ */
+export const applyUrl = (document, url) => {
+  for (const [key, e] of registries.get(document)?.keys.q ?? []) e.signal.set(readQuery(url.search.slice(1), key, e.typeText, e.initial));
+};
+
+// ---------------------------------------------------------------------------
+// Writing back
+
+/**
+ * queryWriteDelay is how long after the last change of URL state the
+ * address is written, in ms.
+ */
+export const queryWriteDelay = 300;
+/**
+ * queryWriteGap is the least time between two writes, in ms: browsers limit
+ * replaceState (Safari: 100 calls in 30 s), and a value that keeps
+ * changing every few hundred ms must not reach that.
+ */
+export const queryWriteGap = 1000;
+
+/**
+ * setAddressWriter gives the URL state of document the driver's
+ * replaceAddress(url), which keeps the entry the runtime's. Without one
+ * (no navigation in place) the entry is replaced directly.
+ */
+export const setAddressWriter = (document, replaceAddress) => {
+  registryOf(document).writer = replaceAddress;
+};
+
+const schedule = (document, registry) => {
+  // While a navigation is under way the address is the navigation's: a
+  // write would cancel it, or put this page's value into the destination's
+  // URL. The change is written once the navigation was cancelled.
+  if (registry.paused) {
+    registry.missed = true;
+    return;
+  }
+  clearTimeout(registry.timer);
+  const wait = Math.max(queryWriteDelay, (registry.lastWrite ?? -Infinity) + queryWriteGap - Date.now());
+  registry.timer = setTimeout(() => write(document, registry), wait);
+};
+
+/**
+ * write replaces the address with the URL state's current values: a value
+ * equal to the initial one removes its key, one over the limit is not
+ * written (reported once) and its pair stays as it is.
+ */
+const write = (document, registry) => {
+  registry.timer = null;
+  const window = get(document, "defaultView");
+  const url = new URL(window.location.href);
+  let query = url.search.slice(1);
+  for (const [key, e] of registry.keys.q) {
+    const text = valueText(e.typeText, untracked(() => e.signal.value()));
+    const encoded = queryText(text);
+    if (text === valueText(e.typeText, e.initial)) query = writeQuery(query, key, null);
+    else if (encoded === null) reportOnce(registry, `URL state ${JSON.stringify(key)} not written: its text is longer than ${queryValueBytes} bytes`);
+    else query = writeQuery(query, key, encoded);
+  }
+  url.search = query === "" ? "" : `?${query}`;
+  if (url.href === window.location.href) return;
+  registry.lastWrite = Date.now();
+  try {
+    if (registry.writer !== null) registry.writer(url);
+    else window.history.replaceState(window.history.state, "", url.href);
+  } catch (error) {
+    // The browser refused it (its limit on replaceState): the signal keeps
+    // its value, the next change tries again.
+    reportOnce(registry, "URL state not written: the browser refused the address", error);
+  }
+};
+
+/**
+ * flushWrites makes a waiting write at once: a navigation starts, or the
+ * page is hidden.
+ */
+export const flushWrites = (document) => {
+  const registry = registries.get(document);
+  if (registry === undefined || registry.timer === null) return;
+  clearTimeout(registry.timer);
+  write(document, registry);
+};
+
+/**
+ * pauseWrites holds every write back while a navigation is under way
+ * (begin); resumeWrites ends that (end), and writes a change made
+ * meanwhile when the page is still the one that made it.
+ */
+export const pauseWrites = (document) => {
+  const registry = registryOf(document);
+  clearTimeout(registry.timer);
+  registry.timer = null;
+  registry.paused = true;
+};
+
+export const resumeWrites = (document) => {
+  const registry = registries.get(document);
+  if (registry === undefined || !registry.paused) return;
+  registry.paused = false;
+  if (registry.missed) schedule(document, registry);
+  registry.missed = false;
+};
+
+/**
+ * dropWrites forgets a waiting write: back or forward changed the entry it
+ * was for.
+ */
+export const dropWrites = (document) => {
+  const registry = registries.get(document);
+  if (registry === undefined) return;
+  clearTimeout(registry.timer);
+  registry.timer = null;
+};
+
+/**
+ * withoutUrlState returns url as a string without its fragment and without
+ * the pairs of keys: the page a URL names, whatever its URL state.
+ */
+export const withoutUrlState = (url, keys) => {
+  const page = new URL(url.href.replace(/#.*$/, ""));
+  if (keys.length === 0) return page.href;
+  const query = pairs(page.search.slice(1))
+    .filter((pair) => !keys.includes(pair.key))
+    .map((pair) => pair.text)
+    .join("&");
+  page.search = query === "" ? "" : `?${query}`;
+  return page.href;
+};
+
+/**
+ * stateSignals returns the bindings of kind ("q" URL state, "s" snapshots)
+ * of the page on screen: key -> { signal, typeText, initial }.
+ */
+export const stateSignals = (document, kind) => registries.get(document)?.keys[kind] ?? new Map();

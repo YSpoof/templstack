@@ -1,0 +1,3 @@
+state.templ:12:7: calling fmt.Sprint is not supported in a reactive expression
+state.templ:13:7: calling fmt.Sprint is not supported in a reactive expression
+state.templ:14:7: calling fmt.Sprint is not supported in a reactive expression

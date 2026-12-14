@@ -1,0 +1,9 @@
+package pkgfuncmarker
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Page() {
+	{{ price := State(ctx, 1999) }}
+	{{ total := Derived(ctx, lineTotal(price.Get(), 1000)) }}
+	<p>{ total.Get() }</p>
+}

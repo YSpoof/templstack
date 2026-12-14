@@ -1,0 +1,1571 @@
+# routing Specification
+
+## Purpose
+
+Derives an application's URLs from its files and directories, and generates
+the HTTP handler that serves its pages inside their layouts.
+
+## Requirements
+
+### Requirement: Route tree
+A route tree SHALL start at the directory that holds a file `app.templ`. Each
+directory in the tree SHALL be an ordinary Go package. The root directory's
+URL SHALL be `/`. A subdirectory SHALL add its name as one URL segment.
+Directories named `testdata` or starting with `.` or `_` SHALL be ignored.
+
+#### Scenario: Subdirectory
+- **WHEN** the root holds a directory `posts` with a page
+- **THEN** that page's URL starts with `/posts`
+
+#### Scenario: Ignored directory
+- **WHEN** the root holds a directory `_drafts` with a page
+- **THEN** that page has no URL
+
+#### Scenario: Directory without Go files
+- **WHEN** the root holds a directory `docs` with no Go or `.templ` files and a subdirectory `guide` with a page in `index.templ`
+- **THEN** that page's URL is `/docs/guide`
+
+### Requirement: Pages
+A templ component marked with the directive comment `//templstack:page` on the
+line directly above `templ Name(params)` SHALL be the page of its file; its
+name is free. A function in a plain `.go` file returning `templ.Component`
+and marked the same way SHALL also be a page. A file SHALL hold at most one
+page. A page SHALL take no context parameter.
+
+#### Scenario: Templ page
+- **WHEN** `about.templ` in the root holds `//templstack:page` above `templ About()`
+- **THEN** `GET /about` renders `About`
+
+#### Scenario: Page in plain Go
+- **WHEN** `about.go` in the root holds `//templstack:page` above `func About() templ.Component`
+- **THEN** `GET /about` renders it
+
+#### Scenario: File without a page
+- **WHEN** a `.templ` file in the tree has no component marked as a page
+- **THEN** it adds no URL
+
+#### Scenario: Two pages in one file
+- **WHEN** a file marks two components as pages
+- **THEN** generation fails with an error at the second one, in the `.templ` file
+
+### Requirement: Page URLs
+The page of `app.templ` and of a file named `index.templ` SHALL have its
+directory's URL. The page of any other file SHALL have the directory's URL
+plus the file name without its last extension. Underscores in file and
+directory names SHALL become hyphens in the URL.
+
+#### Scenario: Index page
+- **WHEN** `posts/index.templ` holds a page
+- **THEN** `GET /posts` renders it
+
+#### Scenario: Underscore
+- **WHEN** `release_notes.templ` in the root holds a page
+- **THEN** its URL is `/release-notes`
+
+#### Scenario: Name with a dot
+- **WHEN** `report.v2.templ` in the root holds a page
+- **THEN** its URL is `/report.v2`
+
+### Requirement: Exported names below the root
+A page, layout or not-found component in a directory below the root SHALL
+have an exported name, because the generated handler calls it from the root
+package. An unexported one SHALL be an error at its declaration.
+
+#### Scenario: Unexported page in a subdirectory
+- **WHEN** `posts/post.templ` marks `templ post(id int)` as a page
+- **THEN** generation fails with an error at `post` saying it must be exported
+
+### Requirement: Layouts
+A templ component marked `//templstack:layout` SHALL wrap every page of its
+directory and of all directories below, with the root's layout outermost.
+The page SHALL be rendered where the layout writes `{ children... }`. A
+directory SHALL hold at most one layout.
+
+#### Scenario: Nested layouts
+- **WHEN** the root and the directory `posts` each have a layout and `GET /posts` is requested
+- **THEN** the page is rendered inside the `posts` layout, which is rendered inside the root layout
+
+#### Scenario: Page outside the directory
+- **WHEN** `GET /about` is requested and only `posts` has its own layout
+- **THEN** the page is rendered inside the root layout only
+
+#### Scenario: Two layouts in one directory
+- **WHEN** a directory marks two components as layouts
+- **THEN** generation fails with an error at the second one
+
+### Requirement: Path parameters
+A parameter of a page SHALL be a path parameter read from the request's path,
+of type `string`, `int`, a named type whose pointer implements
+`encoding.TextUnmarshaler`, or, as the last parameter, a pointer to one of
+these or `[]string`. A directory SHALL become a parameter through
+`//templstack:param name type` in one of its files; a name no enclosing directory
+declares SHALL be the file's own segment. A layout MAY take parameters
+declared by its own or an enclosing directory.
+
+#### Scenario: File parameter
+- **WHEN** `posts/post.templ` holds a page `templ Post(id int)` and `GET /posts/42` is requested
+- **THEN** the page is rendered with `id` equal to `42`
+
+#### Scenario: Value of the wrong type
+- **WHEN** the same page is requested as `/posts/abc`
+- **THEN** the response is 404
+
+#### Scenario: Directory parameter
+- **WHEN** directory `users/user` declares `//templstack:param name string` and holds `settings.templ` with a page taking `name string`
+- **THEN** `GET /users/ana/settings` renders it with `name` equal to `ana`
+
+#### Scenario: Static beats parameter
+- **WHEN** `posts` holds both `new.templ` and a page with a file parameter
+- **THEN** `GET /posts/new` renders the page of `new.templ`
+
+#### Scenario: Unknown parameter
+- **WHEN** a page takes two parameters and no enclosing directory declares either
+- **THEN** generation fails with an error at the component
+
+#### Scenario: Unsupported type
+- **WHEN** a page takes a parameter of type `float64`
+- **THEN** generation fails with an error at the parameter
+
+### Requirement: Integer values in canonical form
+An `int` path value SHALL match only in canonical decimal form: no leading
+zeros, no plus sign, no negative zero. A value in any other form SHALL match
+no page, so each page has one URL per value.
+
+#### Scenario: Leading zero
+- **WHEN** a page `templ Post(id int)` serves `/posts/{id}` and `GET /posts/042` is requested
+- **THEN** the response is 404
+
+#### Scenario: Plus sign and negative zero
+- **WHEN** `GET /posts/+42` or `GET /posts/-0` is requested
+- **THEN** the response is 404
+
+#### Scenario: Negative value
+- **WHEN** `GET /posts/-3` is requested
+- **THEN** the page is rendered with `id` equal to `-3`
+
+### Requirement: Generated handler
+The generator SHALL write a function `Handler() http.Handler` into the root
+package. It SHALL serve every page for `GET` and `HEAD`, and for `POST` when
+the query's `_form` names a form of the tree, behind the cross-origin
+protection of protected endpoints. It SHALL answer other methods on a page's
+URL, and `POST` without `_form`, with 405, serve the framework's browser
+files, and answer any other path with 404. Two pages with the same URL SHALL
+be an error at generation.
+
+#### Scenario: Whole application
+- **WHEN** a program serves `Handler()`
+- **THEN** every page of the tree and the browser runtime are reachable without further setup
+
+#### Scenario: Wrong method
+- **WHEN** `POST /about` is requested without `_form` and `/about` is a page
+- **THEN** the response is 405
+
+#### Scenario: Wrong method and wrong value type
+- **WHEN** `POST /posts/abc` is requested without `_form` and `/posts/{id}` is a page with an `int` parameter
+- **THEN** the response is 405
+
+#### Scenario: Form submission on a page URL
+- **WHEN** `POST /about?_form=signup` is requested, `/about` is a page and `signup` a form of the tree
+- **THEN** the form's submission is served
+
+#### Scenario: Wrong method on no page
+- **WHEN** `POST /nothing-here` is requested and no page has that URL
+- **THEN** the response is 404
+
+#### Scenario: Endpoint meeting a page's POST
+- **WHEN** a page `/users/{name}` and an endpoint `//templstack:handler POST` at `/{section}/admin` are in one tree
+- **THEN** generation fails, naming both, as http.ServeMux could not tell which serves `POST /users/admin`
+
+#### Scenario: Conflict
+- **WHEN** `posts.templ` in the root and `posts/index.templ` both hold a page
+- **THEN** generation fails and names both files
+
+### Requirement: Clean paths first
+A request whose path is not clean (a `.` or `..` element, repeated slashes,
+or no leading slash) SHALL be redirected with status 307, before any page or
+browser file is considered and whatever the method. The target SHALL be the
+cleaned path, keeping a trailing slash, plus the query only: never another
+scheme or host, whatever the request line said.
+
+#### Scenario: Dot element
+- **WHEN** `GET /posts/../about` is requested
+- **THEN** the response is a 307 redirect to `/about`
+
+#### Scenario: Repeated slash with a query
+- **WHEN** `POST //about?x=1` is requested
+- **THEN** the response is a 307 redirect to `/about?x=1`
+
+#### Scenario: Path that looks like a host
+- **WHEN** `GET //evil.example/x` is requested
+- **THEN** the response is a 307 redirect to `/evil.example/x`, on the same host
+
+#### Scenario: Absolute request line
+- **WHEN** the request line is `GET http://other.example/a/../b HTTP/1.1`
+- **THEN** the `Location` of the 307 redirect is `/b`
+
+### Requirement: Browser files outside the page routes
+The framework's path prefix (`/_templstack/`) SHALL be served by the browser files
+handler before page routes are considered, and so SHALL the prefix without
+its trailing slash. No page SHALL receive a path under that prefix, also not
+a page whose first segment is a parameter.
+
+#### Scenario: Prefix beside a root parameter page
+- **WHEN** the root holds a page with a file parameter and `GET /_templstack` is requested
+- **THEN** the browser files handler answers and the page is not rendered
+
+### Requirement: Route packages do not import the root
+A route package below the root SHALL NOT import the root package, because the
+root package imports every route package for its handler. Such an import
+SHALL be an error at the import.
+
+#### Scenario: Import of the root
+- **WHEN** `posts/post.templ` imports the root package
+- **THEN** generation fails with an error at that import
+
+### Requirement: Reserved names in the root package
+The root package SHALL NOT declare at package level the names `Handler`,
+`ServiceWorker`, `http`, `strconv`, `strings`, `path`, `url`, or a name
+starting with `templstack`, since the generated handler file declares or
+imports them. Such a declaration SHALL be an error at its name.
+
+#### Scenario: Own helper named like generated code
+- **WHEN** the root package declares `func templstackHelper()`
+- **THEN** generation fails with an error at `templstackHelper`
+
+#### Scenario: Own Handler
+- **WHEN** the root package declares `var Handler http.Handler`
+- **THEN** generation fails with an error at `Handler`
+
+#### Scenario: Own ServiceWorker
+- **WHEN** the root package declares `func ServiceWorker()`
+- **THEN** generation fails with an error at `ServiceWorker`
+
+#### Scenario: Own url
+- **WHEN** the root package declares `const url = "/home"`
+- **THEN** generation fails with an error at `url`
+
+### Requirement: Characters of file and directory names
+A file or directory name in a route tree SHALL use only letters of any
+script, digits, `-`, `_` (written as `-` in the URL), `.` and `~`. Any other
+character SHALL be an error at generation that names the page and the
+segment.
+
+#### Scenario: Letters of another script
+- **WHEN** the root holds `über_uns.templ` with a page
+- **THEN** its URL is `/über-uns`
+
+#### Scenario: Forbidden character
+- **WHEN** the root holds `a+b.templ` with a page
+- **THEN** generation fails with an error naming that page and the segment `a+b`
+
+### Requirement: Directives attach to the declaration
+A `//templstack:page`, `//templstack:layout`, `//templstack:error`,
+`//templstack:handler` or `//templstack:middleware` directive SHALL sit directly
+above the function declaration, with no blank line between.
+`//templstack:group` SHALL stand in a comment above the package clause, and
+`//templstack:param` on a line of its own in a file of the directory. A
+detached directive SHALL be an error at the directive.
+
+#### Scenario: Blank line in a Go file
+- **WHEN** `about.go` holds `//templstack:page`, a blank line, then `func About() templ.Component`
+- **THEN** generation fails with an error at the directive
+
+#### Scenario: Group above the package clause
+- **WHEN** `marketing/a.go` holds `//templstack:group` in the comment above `package marketing`
+- **THEN** `marketing` is a group
+
+#### Scenario: Detached middleware
+- **WHEN** `admin/auth.go` holds `//templstack:middleware`, a blank line, then `func RequireAdmin(next http.Handler) http.Handler`
+- **THEN** generation fails with an error at the directive
+
+### Requirement: Route tree written whole or not at all
+When any error is found in a route tree, the command SHALL write no route
+handler for it and leave the previous one unchanged; otherwise it SHALL write
+the handler for the whole tree. Each error SHALL be printed once.
+
+#### Scenario: One bad page
+- **WHEN** one page of a tree with ten pages has an unsupported parameter type
+- **THEN** the previous handler file is unchanged and that error is printed once
+
+### Requirement: A route tree not written holds back its importers
+When a route tree is not written because of an error, packages outside the
+tree that import it SHALL NOT be written either, and the report SHALL name
+them once.
+
+#### Scenario: Importer of a failed tree
+- **WHEN** the tree rooted at `site` has a route error and the package `cmd/tool` outside it imports `site`
+- **THEN** neither the handler of `site` nor the generated files of `cmd/tool` are written
+
+### Requirement: Generating from a subdirectory
+Running `templstack generate` on a directory inside a route tree SHALL also
+regenerate the route handler of that tree.
+
+#### Scenario: Subdirectory given
+- **WHEN** a page is added in `posts/` and `templstack generate ./posts` runs
+- **THEN** the root's handler serves the new page
+
+### Requirement: Nested modules and build constraints
+A directory below the root that holds its own `go.mod` SHALL NOT be part of
+the route tree, nor anything below it. A Go file excluded by its build
+constraints for the current platform SHALL NOT be routed.
+
+#### Scenario: Nested module
+- **WHEN** `tools/` below the root has its own `go.mod` and a page
+- **THEN** that page has no URL
+
+#### Scenario: Excluded file
+- **WHEN** `debug.go` with `//go:build ignore` marks a page
+- **THEN** that page has no URL
+
+### Requirement: Route errors point into the source
+Every route error SHALL be reported as `file:line:column: message`, with the
+position in the `.templ` file for a component written in templ and in the
+`.go` file otherwise.
+
+#### Scenario: Directive in a templ file
+- **WHEN** `about.templ` marks a component `//templstack:page` that takes a parameter of type `bool`
+- **THEN** the error names `about.templ` and the line of the component
+
+### Requirement: Page list for client navigation
+The generated route handler SHALL register the tree's page patterns at
+program start, once however often `Handler()` is called: literal segments,
+`{}` for a parameter segment, `/` for the root, never the not-found page. It
+SHALL serve as `/_templstack/pages.js` its own tree's patterns only. A
+program without route trees SHALL serve the patterns of its
+`ui.RegisterPages` calls, or `null` without any. What the browser does with
+it: `client-navigation`.
+
+#### Scenario: Patterns of a tree
+- **WHEN** a tree has the pages `/`, `/about` and `/posts/{id}` and a not-found page
+- **THEN** `/_templstack/pages.js` exports `/`, `/about` and `/posts/{}`, and nothing for the not-found page
+
+#### Scenario: Handler called twice
+- **WHEN** a program calls `Handler()` twice
+- **THEN** each pattern is in the list once
+
+#### Scenario: Handler never called
+- **WHEN** a program links a route package but never calls `Handler()`
+- **THEN** the tree's patterns are still registered at program start, and its build value counts them
+
+#### Scenario: Two trees
+- **WHEN** a program serves the handlers of two route trees
+- **THEN** each handler's list holds the patterns of its own tree only
+
+### Requirement: Index pages take no file parameter
+The page of `app.templ` or of a file named `index.templ` SHALL NOT take a
+parameter that stands for the file's segment, since it has none; that SHALL be
+an error at the component.
+
+#### Scenario: Index page with a parameter
+- **WHEN** `posts/index.templ` holds a page `templ Index(id int)` and no directory declares `id`
+- **THEN** generation fails at the component
+
+### Requirement: Parameter names along a path
+Parameter names along one path SHALL differ, and two routes that differ only
+in the names of their parameters SHALL conflict.
+
+#### Scenario: Same name twice
+- **WHEN** a path has a directory parameter `id` and a page whose file parameter is also `id`
+- **THEN** generation fails with an error naming both
+
+#### Scenario: Routes differing only in names
+- **WHEN** `posts/{id}` and `posts/{slug}` both have pages
+- **THEN** generation fails and names both files
+
+### Requirement: One app.templ per tree
+An `app.templ` below the root of a route tree SHALL be an error, since a tree
+has one root.
+
+#### Scenario: Second root
+- **WHEN** `admin/app.templ` exists below a root that holds `app.templ`
+- **THEN** generation fails at `admin`
+
+### Requirement: Directives and imports that are errors
+A dot import of templ, an unknown directive (`//templstack:` followed by an
+unknown word), a directive with arguments where none are taken, and a second
+directive on one function SHALL be errors at generation, at the directive or
+the import.
+
+#### Scenario: Unknown directive
+- **WHEN** a component has `//templstack:pgae` above it
+- **THEN** generation fails at the directive
+
+#### Scenario: Directive with arguments
+- **WHEN** a component has `//templstack:page now` above it
+- **THEN** generation fails at the directive
+
+#### Scenario: Two directives on one function
+- **WHEN** a component has `//templstack:page` and `//templstack:layout` above it
+- **THEN** generation fails at the second directive
+
+#### Scenario: Dot import of templ
+- **WHEN** a route package has `import . "github.com/a-h/templ"`
+- **THEN** generation fails at the import
+
+### Requirement: Directory parameters are validated
+A directory parameter declared with `//templstack:param` SHALL be validated (name
+and type) even when no page below it takes it.
+
+#### Scenario: Unused bad declaration
+- **WHEN** a directory declares `//templstack:param id float64` and no page takes `id`
+- **THEN** generation fails at the directive
+
+### Requirement: OPTIONS on a page
+`OPTIONS` on a page's URL SHALL answer 405.
+
+#### Scenario: OPTIONS request
+- **WHEN** `OPTIONS /about` is requested and `/about` is a page
+- **THEN** the response is 405
+
+### Requirement: Error page
+A templ component marked `//templstack:error` with the signature
+`templ Name(status int)` SHALL render for a path that names no page, with
+status 404, for a page whose render fails, with status 500 and no detail
+of the failure on the page, and for a page that failed with `ui.Fail`, with
+the status it chose. Its response SHALL carry the page header, so
+in-place navigation shows it, as the requirement "The page header" of
+`client-navigation` says; a plain error answer carries none.
+
+#### Scenario: Path that names no page
+- **WHEN** an error page exists and `GET /nothing-here` is requested
+- **THEN** the response has status 404, the error page rendered with `status` equal to `404`, and the page header
+
+#### Scenario: Failing page
+- **WHEN** a page's render returns an error with the message `db down`
+- **THEN** the response has status 500, the error page rendered with `status` equal to `500`, and no `db down` in it
+
+#### Scenario: Shown in place
+- **WHEN** a visitor follows a link to a listed page whose render fails
+- **THEN** the error page is shown in place, since its response carries the page header
+
+#### Scenario: Chosen status
+- **WHEN** an error page exists and a page renders `@ui.Fail(410)`
+- **THEN** the response has status 410, the error page rendered with `status` equal to `410`, and the page header
+
+### Requirement: The nearest error page
+The error page used SHALL be the nearest one going up the tree from the
+page's directory, or, for a path that names no page, from the deepest
+directory the path reaches. It SHALL be rendered inside the layouts of its
+own directory and above. When a layout above it takes a parameter that does
+not parse for the requested path, the next error page up the tree SHALL be
+used. When the error page or a layout around it fails to render, the next
+error page up the tree SHALL be tried.
+
+#### Scenario: Error page of a subdirectory
+- **WHEN** `posts` and the root each have an error page and `GET /posts/missing/x` names no page
+- **THEN** the error page of `posts` is rendered, inside the `posts` layout and the root layout
+
+#### Scenario: Layout parameter that does not parse
+- **WHEN** an item's directory has an error page and a layout with an `int` parameter, and `GET /items/abc/x` names no page
+- **THEN** the next error page up the tree is rendered
+
+### Requirement: Without an error page
+In a program without any error page, a path that names no page SHALL get the
+plain 404 (`http.Error`, text, no page header), a page that fails SHALL
+get the plain 500 without the header, and a page that failed with `ui.Fail`
+SHALL get the plain answer of its status without the header. A plain answer
+SHALL never carry the page header.
+
+#### Scenario: No error page, unknown path
+- **WHEN** no component is marked `//templstack:error` and `GET /nothing-here` is requested
+- **THEN** the response is the plain 404 and carries no page header
+
+#### Scenario: No error page, failing page
+- **WHEN** no error page exists and a page's render fails
+- **THEN** the response is the plain 500 without the page header
+
+#### Scenario: No error page, chosen status
+- **WHEN** no error page exists and a page renders `@ui.Fail(403)`
+- **THEN** the response is the plain 403 without the page header
+
+### Requirement: Error pages fall back
+When the nearest error page, or a layout around it, fails to render, or
+fails with `ui.Fail`, the next error page up the tree SHALL be tried. The
+plain answer SHALL be sent only when none renders, with no detail and
+without the page header. Error pages SHALL be tried nearest first, each
+keeping the status of the request (404, 500 or the status `ui.Fail` chose
+for the page), and the plain answer of that status SHALL follow when none
+renders.
+
+#### Scenario: Failing error page, one above
+- **WHEN** a page fails, its nearest error page fails too, and the root has an error page that renders
+- **THEN** the root's error page is sent with status 500 and the page header
+
+#### Scenario: Failing layout around the error page
+- **WHEN** a layout around the nearest error page fails
+- **THEN** the next error page up the tree is tried
+
+#### Scenario: Nothing renders, failed page
+- **WHEN** a page fails and no error page renders
+- **THEN** the response is the plain 500
+
+#### Scenario: Nothing renders, unknown path
+- **WHEN** a path names no page and no error page renders
+- **THEN** the plain answer has status 404
+
+#### Scenario: Error page that fails with a status
+- **WHEN** a page renders `@ui.Fail(403)` and its nearest error page renders `@ui.Fail(500)`
+- **THEN** the next error page up the tree is rendered with `status` equal to `403`, and the response has status 403
+
+### Requirement: Not found inside a page
+`ui.NotFound(component)` inside a page SHALL keep giving status 404 with the
+component's HTML, independent of the error page.
+
+#### Scenario: Missing post
+- **WHEN** a page for `/posts/{id}` renders `ui.NotFound(Missing())` for an unknown id
+- **THEN** the response has status 404 and the HTML of `Missing`
+
+### Requirement: Rest parameter
+A last page parameter of type `[]string` SHALL take zero or more path
+segments, each decoded on its own. It SHALL be the last parameter and appear
+only once; anything else SHALL be an error at generation.
+
+#### Scenario: Several segments
+- **WHEN** `files.templ` holds `templ Files(path []string)` and `GET /files/a/b%20c` is requested
+- **THEN** the page is rendered with `path` equal to `["a", "b c"]`
+
+#### Scenario: No segment
+- **WHEN** `GET /files` is requested
+- **THEN** the page is rendered with an empty `path`
+
+#### Scenario: Not last
+- **WHEN** a page takes `path []string` followed by `id int`
+- **THEN** generation fails at `path`
+
+### Requirement: Optional parameter
+A last page parameter of pointer type SHALL be optional: nil when its segment
+is absent, set when present. It SHALL NOT be combined with a rest parameter.
+
+#### Scenario: Without the segment
+- **WHEN** `docs.templ` holds `templ Docs(lang *string)` and `GET /docs` is requested
+- **THEN** the page is rendered with `lang` nil
+
+#### Scenario: With the segment
+- **WHEN** `GET /docs/en` is requested
+- **THEN** the page is rendered with `*lang` equal to `en`
+
+#### Scenario: Together with a rest parameter
+- **WHEN** a page takes `lang *string` and `path []string`
+- **THEN** generation fails at the parameter, saying an optional and a rest parameter cannot be combined
+
+### Requirement: Typed parameters
+A path parameter MAY have any named type whose pointer implements
+`encoding.TextUnmarshaler`. An error from `UnmarshalText` SHALL mean the path
+names no page; no other route SHALL be tried. `int` SHALL keep its canonical
+form.
+
+#### Scenario: Valid value
+- **WHEN** a page takes `slug Slug`, `*Slug` implements `UnmarshalText`, and `GET /posts/hello-world` is requested
+- **THEN** the page is rendered with the decoded `Slug`
+
+#### Scenario: Value refused
+- **WHEN** `UnmarshalText` returns an error for `GET /posts/Bad!`
+- **THEN** the response is the 404 error page and no other route is tried
+
+### Requirement: Typed parameters that do not qualify
+A type that does not qualify SHALL be reported at the parameter in the
+user's file, naming the type and the missing method `UnmarshalText([]byte)
+error` on its pointer. A value receiver SHALL be refused with a message
+saying to declare the method on the pointer. A type from a package whose
+name differs from the last element of its import path (`.../uuid/v5`,
+`gopkg.in/yaml.v3`) SHALL be accepted.
+
+#### Scenario: Type without UnmarshalText
+- **WHEN** a page takes `name kinds.Plain` and `kinds.Plain` has no `UnmarshalText` on its pointer
+- **THEN** generation fails at the parameter in the user's file, saying the type has no method `UnmarshalText([]byte) error` on its pointer
+
+#### Scenario: Value receiver
+- **WHEN** a page takes `name kinds.Value` whose `UnmarshalText` has a value receiver
+- **THEN** generation fails at the parameter, saying the value it reads is lost and to declare it on the pointer, `func (v *Value) UnmarshalText(text []byte) error`
+
+#### Scenario: Package name differing from the path
+- **WHEN** a page takes `id uuid.ID` where `uuid` is imported from `example.com/uuid/v5`
+- **THEN** generation succeeds
+
+### Requirement: Groups
+A directory whose package carries `//templstack:group` in a comment above its
+package clause, in a Go file or a `.templ` file, SHALL add no URL segment. Its layout and error page SHALL
+still apply to the pages inside. Two pages that come to one URL through
+groups SHALL be an error at generation. An unknown path SHALL never select a
+group directory's own level, whose URL equals its parent's; the group's error
+page SHALL serve the directories below it.
+
+#### Scenario: Group declared in a template
+- **WHEN** `shop/cart.templ` has `//templstack:group` above `package shop`, with no Go file in `shop`
+- **THEN** `GET /cart` renders the page and `shop` adds no segment
+
+#### Scenario: Group with a layout
+- **WHEN** directory `marketing` carries `//templstack:group`, has a layout, and holds `pricing.templ` with a page
+- **THEN** `GET /pricing` renders that page inside the `marketing` layout
+
+#### Scenario: Unknown path below a group
+- **WHEN** group `marketing` has an error page and `GET /marketing-x/y` names no page below it, or a path below a directory inside the group names none
+- **THEN** the error page of the group serves the directories below it, and an unknown path never selects the group's own level
+
+#### Scenario: Conflict through a group
+- **WHEN** the root and the group `marketing` both hold `pricing.templ` with a page
+- **THEN** generation fails and names both files
+
+### Requirement: Breaking out of layouts
+`//templstack:page root` SHALL render the page inside the root layout only, and
+`//templstack:page bare` inside no layout, so the page writes its own document.
+The same words on `//templstack:layout` SHALL apply to every page below that
+layout: `root` places the layout directly inside the root layout, `bare`
+makes it the outermost one.
+
+#### Scenario: Bare page
+- **WHEN** `print.templ` in `posts` marks its page `//templstack:page bare`
+- **THEN** `GET /posts/print` renders the page with no layout
+
+#### Scenario: Root only
+- **WHEN** a page in `posts` is marked `//templstack:page root`
+- **THEN** it is rendered inside the root layout and not inside the `posts` layout
+
+#### Scenario: Bare layout
+- **WHEN** the layout of `admin` is marked `//templstack:layout bare`
+- **THEN** the pages below `admin` are rendered inside that layout only
+
+### Requirement: Endpoints
+A function marked `//templstack:handler` with the signature
+`func Name(w http.ResponseWriter, r *http.Request, params...)` SHALL serve
+the URL a page in its place would have, by the page rule exactly: a path
+parameter of the function replaces the file's own segment. It takes
+parameters like a page's and no layouts. A parameter that does not parse SHALL answer a plain 404. Endpoints
+SHALL NOT be in the page list. A page and a handler on one path SHALL be an
+error at generation.
+
+#### Scenario: Endpoint with a parameter
+- **WHEN** `api/item.go` holds `//templstack:handler` above `func Item(w http.ResponseWriter, r *http.Request, id int)` and `GET /api/7` is requested
+- **THEN** `Item` is called with `id` equal to `7` and its response is sent as written, as `posts/post.templ` with `Post(id int)` serves `/posts/{id}`
+
+#### Scenario: Parameter that does not parse
+- **WHEN** `GET /api/x` is requested
+- **THEN** the response is a plain 404 and `Item` is not called
+
+#### Scenario: Page and handler on one path
+- **WHEN** `about.templ` holds a page and `about.go` a handler
+- **THEN** generation fails and names both
+
+### Requirement: Endpoint methods
+An endpoint SHALL answer every method unless its directive lists methods, as
+`//templstack:handler GET POST`; another method SHALL get 405 with an `Allow`
+header naming the listed ones, and also `HEAD` when `GET` is listed, as the
+standard mux answers.
+
+#### Scenario: Listed methods
+- **WHEN** an endpoint is marked `//templstack:handler GET POST` and receives `DELETE`
+- **THEN** the response has status 405 and `Allow: GET, HEAD, POST`
+
+#### Scenario: No list
+- **WHEN** an endpoint without a method list receives `PUT`
+- **THEN** the endpoint is called
+
+### Requirement: Cross-origin protection of endpoints
+A handler that can be reached with a method other than `GET`, `HEAD` or
+`OPTIONS` SHALL get the same cross-origin protection as procedures: the
+protection wraps handlers that answer such a method. A cross-site browser
+request SHALL be refused with 403, requests from clients that are not
+browsers SHALL pass, and `ui.TrustOrigin` SHALL apply.
+
+#### Scenario: Cross-site form post
+- **WHEN** a browser submits a form from `https://other.example` to a handler that accepts `POST`
+- **THEN** the response has status 403 and the handler is not called
+
+#### Scenario: Endpoint marked open
+- **WHEN** the same handler is marked `//templstack:handler POST open`
+- **THEN** the cross-site post is accepted
+
+#### Scenario: Safe method from another site
+- **WHEN** a cross-site browser sends `GET` to a handler without a method list
+- **THEN** the handler runs, since the protection lets `GET`, `HEAD` and `OPTIONS` through; a handler that changes state for a safe method is the author's mistake
+
+#### Scenario: Preflight
+- **WHEN** a cross-site `OPTIONS` preflight reaches a handler and the browser then sends a `POST`
+- **THEN** the `POST` is refused with 403; a preflight never unlocks the real request
+
+#### Scenario: Request from curl
+- **WHEN** `curl -X POST` sends a request with no `Sec-Fetch-Site` and no `Origin`
+- **THEN** the handler is called
+
+### Requirement: The open word
+`open`, the last word of the directive (`//templstack:handler POST open`), SHALL
+turn the protection off for an endpoint meant for other sites. It SHALL be
+refused on a handler that answers only `GET`, `HEAD` and `OPTIONS`, since
+those reach the handler from any site anyway.
+
+#### Scenario: Open on a safe handler
+- **WHEN** a handler is marked `//templstack:handler GET open`
+- **THEN** generation fails at the directive, saying open lets other sites send requests that change state and to leave it out
+
+#### Scenario: Open not last
+- **WHEN** a handler is marked `//templstack:handler open POST`
+- **THEN** generation fails at the directive, saying `open` has to be the last word
+
+### Requirement: Handler beside a more general page
+A handler without a method list whose path is more specific than the path of
+a page that also matches (`/x/new` beside the page `/x/{id}`) SHALL be an
+error at generation, since the standard mux cannot tell them apart. Listing
+the handler's methods SHALL resolve it.
+
+#### Scenario: Handler under a page's parameter
+- **WHEN** `x/new.go` holds a handler without methods and `x/item.templ` a page `templ Item(id int)`
+- **THEN** generation fails and names both, saying `http.ServeMux` cannot tell which one serves the requests both match
+
+#### Scenario: Methods listed
+- **WHEN** the same handler is marked `//templstack:handler POST`
+- **THEN** generation succeeds
+
+### Requirement: Page list for the new parameter forms
+An optional parameter SHALL register both of its paths in the page list. A
+rest parameter SHALL register `/files/{...}`, standing for `/files` and every
+path below it. Error pages and endpoints SHALL NOT be registered as pages.
+
+#### Scenario: Optional parameter
+- **WHEN** a tree has `templ Docs(lang *string)` in `docs.templ`
+- **THEN** `/_templstack/pages.js` holds `/docs` and `/docs/{}`
+
+#### Scenario: Rest parameter
+- **WHEN** a tree has `templ Files(path []string)` in `files.templ`
+- **THEN** `/_templstack/pages.js` holds `/files/{...}`
+
+### Requirement: Entries for endpoints under page patterns
+A handler that answers `GET` and whose path a page pattern covers SHALL be
+named as never a page, by an entry starting with `!` in the same pattern
+syntax, and `ui.RegisterPages` SHALL accept such entries. A handler that
+answers only other methods SHALL get no entry.
+
+#### Scenario: Handler under a rest page
+- **WHEN** the page `/files/{...}` and a handler at `/files/export` that answers `GET` exist
+- **THEN** `/_templstack/pages.js` also holds `!/files/export`
+
+#### Scenario: Handler of another method
+- **WHEN** a handler at `/files/export` answers only `POST`
+- **THEN** `/_templstack/pages.js` holds no `!` entry for it
+
+### Requirement: Rules for rest, optional and directory parameters
+Only the last parameter of a page MAY be a rest or optional parameter. A
+layout SHALL NOT take one. A directory parameter SHALL always be present, so a
+page SHALL NOT take it as optional. A parameter type from another package
+SHALL be imported by the file and exported.
+
+#### Scenario: Rest parameter not last
+- **WHEN** a page takes `path []string` followed by another parameter
+- **THEN** generation fails at `path`, saying only the last parameter may be a rest parameter
+
+#### Scenario: Optional parameter on a layout
+- **WHEN** a layout takes `lang *string`
+- **THEN** generation fails at the parameter, saying a layout takes directory parameters, which are always present
+
+#### Scenario: Optional directory parameter
+- **WHEN** a page takes `name *string` where a directory declares `//templstack:param name string`
+- **THEN** generation fails at the parameter, saying a directory parameter is always present
+
+#### Scenario: Type of another package
+- **WHEN** a page takes `c kinds.Color` and the file does not import a package named `kinds`, or the type is unexported
+- **THEN** generation fails at the parameter, naming the type and what is missing
+
+### Requirement: Paths judged as escaped
+Unclean paths SHALL be judged on the escaped path, as the standard mux does:
+an encoded slash inside a segment is data. A parameter value (single,
+optional, typed, each rest element) that decodes to exactly `.` or `..` SHALL
+name no page.
+
+#### Scenario: Encoded slash
+- **WHEN** `GET /posts/a%2Fb` is requested for a page with a `string` parameter
+- **THEN** the page is rendered with the value `a/b`
+
+#### Scenario: Dot segment as a value
+- **WHEN** `GET /files/%2E%2E` or `GET /posts/%2E` is requested
+- **THEN** the path names no page
+
+### Requirement: Directories with one URL and different chains
+Two directories that give the same URL (a group beside a plain directory)
+with different error-page chains SHALL be an error at generation. Different
+layout chains SHALL be accepted, since each page has its own layouts.
+
+#### Scenario: Group beside a directory
+- **WHEN** group `marketing` and directory `site` both give pages under `/pricing`, with different error pages
+- **THEN** generation fails and names both directories
+
+#### Scenario: Different layouts only
+- **WHEN** the same two directories have different layouts and the same error pages
+- **THEN** generation succeeds and each page is rendered inside its own layouts
+
+### Requirement: Other methods on a page URL
+A page URL requested with a method other than `GET` or `HEAD` SHALL answer
+405, even when a parameter would not parse, but for a `POST` whose `_form`
+names a registered form, which "Generated handler" serves.
+
+#### Scenario: POST with a bad parameter
+- **WHEN** `POST /posts/abc` is requested for a page with an `int` parameter
+- **THEN** the response is 405
+
+### Requirement: Shape of rest and optional URLs
+A rest page SHALL NOT match a URL with an empty last segment (`/files/`), and
+an optional page SHALL NOT match a URL with more segments than its
+parameters (`/docs/en/more`).
+
+#### Scenario: Empty last segment
+- **WHEN** `GET /files/` is requested for the rest page `/files`
+- **THEN** the path names no page
+
+#### Scenario: Too many segments
+- **WHEN** `GET /docs/en/more` is requested for `templ Docs(lang *string)`
+- **THEN** the path names no page
+
+### Requirement: Static beats rest
+A static page SHALL win over a rest page that also matches.
+
+#### Scenario: Static page under a rest page
+- **WHEN** the rest page `/files/{path...}` and the static page `/files/new` exist and `GET /files/new` is requested
+- **THEN** the static page is rendered
+
+### Requirement: Optional page beside an index page
+An optional page beside an index page of the same URL SHALL be an error at
+generation, naming both.
+
+#### Scenario: Docs twice
+- **WHEN** `docs.templ` holds `templ Docs(lang *string)` and `docs/index.templ` holds a page
+- **THEN** generation fails and names both, since both serve `/docs`
+
+### Requirement: Decoded before UnmarshalText
+A path value SHALL be decoded before `UnmarshalText` reads it.
+
+#### Scenario: Encoded value
+- **WHEN** `GET /posts/hello%20world` is requested for a typed parameter
+- **THEN** `UnmarshalText` receives `hello world`
+
+### Requirement: Typed links package
+A package of a route tree that carries `//templstack:links` in a comment
+above its package clause, in a Go file or a `.templ` file, SHALL receive the
+generated file `links_templstack.go`, which declares the tree's link
+functions. The directive SHALL take no arguments.
+
+#### Scenario: Links asked for
+- **WHEN** `links/links.go` holds `//templstack:links` above `package links` and the tree has pages
+- **THEN** generation writes `links/links_templstack.go` with a function for each page
+
+#### Scenario: Directive in a template
+- **WHEN** `links/links.templ` holds `//templstack:links` above `package links`, with no Go file in `links`
+- **THEN** generation writes `links/links_templstack.go`
+
+### Requirement: Rules of the links package
+The links package SHALL hold no page, layout, error page or endpoint and
+declare no directory parameter, so it adds no route of its own. A tree SHALL
+have at most one links package, and the root package SHALL NOT be it. Each
+violation SHALL be an error at generation, at the directive or the function.
+
+#### Scenario: Two links packages
+- **WHEN** `a/a.go` and `b/b.go` both carry `//templstack:links`
+- **THEN** generation fails at the second directive and names the first
+
+#### Scenario: Page in the links package
+- **WHEN** the links package holds a page
+- **THEN** generation fails at that page
+
+#### Scenario: Links in the root package
+- **WHEN** `app.go` carries `//templstack:links`
+- **THEN** generation fails at the directive
+
+### Requirement: No links without the directive
+A tree without `//templstack:links` SHALL generate exactly what it generated
+before typed links existed, and no links file.
+
+#### Scenario: No directive
+- **WHEN** a tree has no `//templstack:links`
+- **THEN** the generated route handler is byte-identical to the one before this change and no links file is written
+
+### Requirement: Link function names
+A link function's name SHALL be the page's directory path in CamelCase
+followed by the page function's name: each directory element split at
+characters other than letters and digits, each part starting with an
+upper-case letter, a parameter directory by its parameter's name and a group
+by nothing. A page of the root directory SHALL have its function's name
+alone, with its first letter in upper case.
+
+#### Scenario: Root page
+- **WHEN** the root holds page `Home`
+- **THEN** its link is `Home()`
+
+#### Scenario: Page in a directory
+- **WHEN** `posts/` holds pages `Index` and `Post(id int)`
+- **THEN** their links are `PostsIndex()` and `PostsPost(id int)`
+
+#### Scenario: Parameter directory
+- **WHEN** directory `users/user` declares `//templstack:param user string` and holds page `Likes(user string)`
+- **THEN** its link is `UsersUserLikes(user string)`
+
+#### Scenario: Group
+- **WHEN** group `marketing` holds page `Pricing`
+- **THEN** its link is `Pricing()`
+
+### Requirement: Links to endpoints
+An endpoint SHALL have a link, named like a page's, when it answers `GET`:
+when its method list holds `GET` or it has none. A page or endpoint whose
+every URL a more specific route serves for `GET` SHALL have no link.
+
+#### Scenario: Endpoint
+- **WHEN** `api/ping.go` holds `//templstack:handler GET` above `Ping`, and `api/hook.go` holds `//templstack:handler POST` above `Hook`
+- **THEN** `ApiPing()` is a link and there is no link for `Hook`
+
+#### Scenario: Endpoint that GET never reaches
+- **WHEN** an endpoint without methods and a `GET` endpoint have the same URL
+- **THEN** the endpoint without methods has no link
+
+### Requirement: Link name errors
+Two pages or endpoints with one link name, and a name that is not an
+exported Go identifier, SHALL be errors at generation that name the page,
+and for a collision both pages.
+
+#### Scenario: Two pages with one name
+- **WHEN** the root holds page `PostsIndex` and `posts/` holds page `Index`
+- **THEN** generation fails and names both pages
+
+### Requirement: Link parameters
+A link function SHALL take the URL's parameters in URL order: directory
+parameters, the file's parameter, then the optional or rest parameter, each
+under its name in the page and with the page's type. An optional parameter
+SHALL be a pointer, nil leaving its segment out; a rest parameter SHALL be
+`...string`, none leaving it out. A named type SHALL need `MarshalText`.
+
+#### Scenario: Optional parameter
+- **WHEN** page `Docs(lang *string)` is at `/docs`
+- **THEN** `Docs(nil)` is `/docs` and `Docs(&en)` with `en` equal to `"en"` is `/docs/en`
+
+#### Scenario: Rest parameter
+- **WHEN** page `Files(path []string)` is at `/files`
+- **THEN** `Files()` is `/files` and `Files("a", "b")` is `/files/a/b`
+
+#### Scenario: Type from another package
+- **WHEN** page `Shade(c *kinds.Color)` takes a type of a package outside the tree
+- **THEN** its link takes `*kinds.Color` and the links file imports that package
+
+### Requirement: Link parameter types from route packages
+A named type declared in the root package or in a package of the tree that
+holds a page, layout, error page or endpoint SHALL be taken through a type
+parameter constrained to `encoding.TextMarshaler`, followed by one for its
+pointer constrained to `*T` and `encoding.TextUnmarshaler`, so the links
+package imports none of those packages. A caller SHALL NOT need to write
+either: both are inferred from the value.
+
+#### Scenario: Type from a page package
+- **WHEN** page `Tag(name Name)` in `tags/` takes `Name`, declared in `tags`
+- **THEN** its link is `TagsTag[T encoding.TextMarshaler, P templstackPointer[T]](name T)`, called as `TagsTag(tags.Name("go"))`, and the links file does not import `tags`
+
+### Requirement: Link values escaped and checked
+A link function SHALL return the component package's `SafeURL` holding a
+path that starts with `/`, every segment escaped as a URL path segment. It
+SHALL panic, with a message naming the function and the parameter, for a
+value the page's handler refuses: a `string` or rest value that is empty,
+`.` or `..`, or holds `/`, `\` or a NUL byte; a named type whose
+`MarshalText` fails or gives an empty text, `.` or `..`, or a text that the
+type's `UnmarshalText` refuses. Its doc comment SHALL say so.
+
+#### Scenario: Escaped value
+- **WHEN** `UsersUserLikes("a b?#%é")` is called
+- **THEN** it returns `/users/a%20b%3F%23%25%C3%A9/likes`
+
+#### Scenario: Refused value
+- **WHEN** `UsersUserLikes("a/b")` is called
+- **THEN** it panics with a message naming `UsersUserLikes` and `user`
+
+#### Scenario: Text the type does not read back
+- **WHEN** `TagsTag(tags.Name(s))` is called with a 21-byte `s`, which `Name`'s `UnmarshalText` refuses
+- **THEN** it panics with a message naming `TagsTag` and `name`
+
+### Requirement: Link companions that do not panic
+Every link function with parameters SHALL have a companion named with the
+suffix `OK`, taking the same parameters and returning the `SafeURL` and
+`true`, or `""` and `false` for values the link refuses, by calling the link;
+any other panic SHALL go on. A page or a name of the links package that takes
+a companion's name SHALL be an error at generation.
+
+#### Scenario: Checking a stored value
+- **WHEN** `PostOK(linked.Slug("docs"))` is called beside the page `/docs`
+- **THEN** it returns `""` and `false` without a panic
+
+#### Scenario: Companion name taken
+- **WHEN** `tags/` holds page `Tag(name string)` and page `TagOK()`
+- **THEN** generation fails and names both pages
+
+### Requirement: Links reach the page they name
+A link function SHALL panic, with a message naming the function and the
+parameter, for a value that gives a URL which a more specific route serves,
+or a path whose decoded form starts with the segment `_templstack`, which
+the framework's browser files serve. Its doc comment SHALL say so.
+
+#### Scenario: More specific sibling
+- **WHEN** page `Post(slug Slug)` is at `/{slug}` and page `Docs` at `/docs`, and `Post(Slug("docs"))` is called
+- **THEN** it panics with a message naming `Post` and `slug`
+
+#### Scenario: Browser files
+- **WHEN** `Post(Slug("_templstack"))` or the root rest link `Home("_templstack")` is called
+- **THEN** it panics with a message naming the function and its parameter
+
+### Requirement: Links served by the handler
+Every link SHALL be served by the generated handler of its tree, reaching
+the page or endpoint it was generated for, with each parameter arriving
+unchanged, including values with spaces, `%`, `?`, `#` and non-ASCII
+letters.
+
+#### Scenario: Round trip
+- **WHEN** a link is built with sample values and requested from the tree's `Handler()`
+- **THEN** the page it names renders with those values
+
+#### Scenario: Reserved characters
+- **WHEN** links are built with values holding `+`, `;` and `,`, and typed texts holding `/` and `\`
+- **THEN** the pages render with those values unchanged
+
+### Requirement: Import cycles through link parameters
+When the package of a named parameter type that the links file would
+import imports the links package, directly or through other packages of the
+module, generation SHALL fail with an error at the parameter that names the
+path of imports, instead of writing a links file that does not build. The
+root package SHALL count as importing every route package, as its generated
+handler does.
+
+#### Scenario: Shared package imports the links
+- **WHEN** page `Shade(c shared.Color)` takes a type of package `shared`, which imports the links package
+- **THEN** generation fails at the parameter and names `shared` and the links package
+
+#### Scenario: Shared package imports the root
+- **WHEN** page `Code(c *shared.Code)` takes a type of package `shared`, which imports the root, and a page package imports the links package
+- **THEN** generation fails at the parameter and names `shared`, the root, that page package and the links package
+
+### Requirement: Reserved names in the links package
+The links package SHALL NOT declare at package level a name the generated
+links file declares, the names `encoding`, `strconv`, `strings` and `url`,
+which it imports, or a name starting with `templstack`. Such a declaration
+SHALL be an error at its name.
+
+#### Scenario: Own function named like a link
+- **WHEN** the links package declares `func PostsPost()` and `posts/` holds page `Post`
+- **THEN** generation fails at that declaration
+
+### Requirement: Links file written with the tree
+The command SHALL write `links_templstack.go` with the tree's handler, both
+or neither, check the packages that import the links package against the
+new file, and leave the previous file unchanged when the tree has an error.
+It SHALL remove a `links_templstack.go` that starts with the generator's
+header from a directory of the run that is no longer the tree's links
+package, and SHALL keep a file of that name without the header.
+
+#### Scenario: Fresh clone
+- **WHEN** a page imports the links package and calls a link, and no generated file exists yet
+- **THEN** one run of `templstack generate` succeeds and writes `links_templstack.go`
+
+#### Scenario: Directive removed
+- **WHEN** the directive is removed from `links/links.go` and generation runs
+- **THEN** `links/links_templstack.go` is removed
+
+#### Scenario: Hand-written file of that name
+- **WHEN** a directory without the directive holds a `links_templstack.go` without the header
+- **THEN** generation keeps it
+
+### Requirement: Links package found as discovery finds it
+Whether a directory is the links package, also for the checks that decide
+whether its generated links file takes part, SHALL follow the rule of route
+discovery: the directive as a line comment above the package clause, not
+text inside a block comment.
+
+#### Scenario: Directive inside a block comment
+- **WHEN** the only `//templstack:links` of a directory is a line inside a `/* */` comment
+- **THEN** the directory is not the links package, and its generated links file takes no part in the checks
+
+### Requirement: Interrupted write of the links
+A run interrupted between writing the route handler and the links file
+SHALL leave a tree that the next run completes.
+
+#### Scenario: Interrupted between the files
+- **WHEN** a run is interrupted after writing the new route handler and before the new links file
+- **THEN** the next run succeeds and writes the links file
+
+### Requirement: Error page for a chosen status
+A page, layout or Go page function that fails with `ui.Fail(status)` SHALL get
+the nearest error page from the page's directory, rendered with that status,
+selected and falling back as for a failed page. The response SHALL carry the
+page header. Generated route code SHALL be the same as without `ui.Fail`.
+
+#### Scenario: Forbidden below posts
+- **WHEN** `posts` and the root each have an error page and the page `/posts/7` renders `@ui.Fail(403)`
+- **THEN** the response has status 403 and the error page of `posts` rendered with `status` equal to `403`, inside the `posts` layout and the root layout
+
+#### Scenario: Guard in a layout
+- **WHEN** the `admin` layout renders `@ui.Fail(401)` for a visitor who is not signed in, `admin` has an error page and the root has one
+- **THEN** the error page of `admin` fails inside the same layout, and the root's error page is sent with status 401
+
+### Requirement: Middleware directive
+A function marked `//templstack:middleware` with the form
+`func Name(next http.Handler) http.Handler`, in a package of the route tree,
+SHALL be the middleware of that directory. A directory SHALL hold at most
+one; a second SHALL be an error at generation that names the first.
+
+#### Scenario: Middleware of a directory
+- **WHEN** `admin/auth.go` holds `//templstack:middleware` above `func RequireAdmin(next http.Handler) http.Handler`
+- **THEN** generation succeeds and `RequireAdmin` is the middleware of `admin`
+
+#### Scenario: Second middleware in a directory
+- **WHEN** `admin/a.go` and `admin/b.go` each hold a function marked `//templstack:middleware`
+- **THEN** generation fails at the second, naming the first
+
+### Requirement: Middleware of the wrong form
+The middleware directive SHALL take no arguments. A function of another
+form, a method, a function with type parameters, and an unexported function
+below the root SHALL be errors at generation, at the function, saying the
+expected form.
+
+#### Scenario: Wrong form
+- **WHEN** `//templstack:middleware` marks `func RequireAdmin(w http.ResponseWriter, r *http.Request)`
+- **THEN** generation fails at the function, saying it must be `func(next http.Handler) http.Handler`
+
+#### Scenario: Directive with arguments
+- **WHEN** a function has `//templstack:middleware admin` above it
+- **THEN** generation fails at the directive
+
+### Requirement: Order of middleware
+The middleware of a request SHALL be that of the root down to the directory
+that serves it, the outermost directory's first, each calling the next. A
+directory without its own SHALL use the chain of the directory above it.
+
+#### Scenario: Nested directories
+- **WHEN** the root has middleware `Log`, `admin` has `RequireAdmin`, and `GET /admin/users` is requested
+- **THEN** `Log` runs, then `RequireAdmin`, then the page renders
+
+#### Scenario: Refused before the page
+- **WHEN** `RequireAdmin` answers 303 to `/signin` without calling `next`
+- **THEN** the page function, its layouts and its components do not run
+
+### Requirement: What middleware covers
+A directory's chain SHALL cover the directory and every directory below it:
+the pages with their layouts and error pages, the endpoints, and a path that
+names no page whose deepest matching directory, not a group, is one of them.
+A path parameter SHALL be converted after the chain, so the chain runs before
+a 404 for a value that does not parse.
+
+#### Scenario: Unknown path below a guarded directory
+- **WHEN** `admin` has middleware and `GET /admin/nothing` names no page
+- **THEN** the middleware of `admin` runs before the error page renders
+
+#### Scenario: Page that fails
+- **WHEN** a page below `admin` panics after the middleware passed
+- **THEN** the error page renders inside the same request, behind the same middleware, once
+
+#### Scenario: Value that does not parse
+- **WHEN** `admin/posts/{id}` takes an `int` and `GET /admin/posts/x` is requested by a signed-out visitor
+- **THEN** the middleware answers, and the 404 is not reached
+
+### Requirement: What middleware does not cover
+The clean-path redirect, the browser files under `/_templstack/` and the 405
+that the mux answers for another method on a page URL SHALL NOT be behind
+middleware. `//templstack:page root` and `bare`, and the same words on a
+layout, SHALL leave layouts out, never middleware.
+
+#### Scenario: Browser files
+- **WHEN** `GET /_templstack/runtime.js` is requested and the root has middleware
+- **THEN** the file is served without running it
+
+#### Scenario: Bare page
+- **WHEN** a page below `admin` is marked `//templstack:page bare`
+- **THEN** it renders without layouts and behind the middleware of `admin`
+
+### Requirement: Middleware of endpoints
+An endpoint below a directory with middleware SHALL be served behind it. For
+an endpoint with cross-origin protection, the protection SHALL run first, so a
+refused cross-site request never reaches the middleware.
+
+#### Scenario: Endpoint behind middleware
+- **WHEN** `admin/export.go` holds `//templstack:handler POST` and a signed-out visitor posts to `/admin/export`
+- **THEN** the middleware of `admin` answers and `Export` is not called
+
+#### Scenario: Cross-site request
+- **WHEN** a browser posts to `/admin/export` from another site
+- **THEN** the response is 403 and the middleware does not run
+
+### Requirement: Middleware of groups
+The middleware of a group SHALL cover the pages, endpoints, procedures and
+shards of the group and the directories below it. A path that names no page
+SHALL never select a group's own level, so it SHALL get the chain of the
+directory above the group.
+
+#### Scenario: Group guarding pages without a segment
+- **WHEN** group `staff` has middleware and holds `dashboard.templ` with a page
+- **THEN** `GET /dashboard` runs the middleware of `staff`
+
+#### Scenario: Unknown path beside a group
+- **WHEN** `GET /nothing` names no page and the root has no middleware
+- **THEN** no middleware of `staff` runs
+
+### Requirement: Packages below middleware are part of the handler
+The generated handler SHALL register a chain, by its import path, for every
+package of the tree with Go files at or below a directory with middleware,
+also one that holds no marked function. It SHALL import each such package
+that the root package can import, so the procedures and shards its code
+creates exist before the first request. A package the root cannot import
+(scenarios below) is registered without an import.
+
+#### Scenario: Package without a marked function
+- **WHEN** `admin/jobs/jobs.go` declares procedures and no marked function, and `admin` has middleware
+- **THEN** the generated handler imports `admin/jobs` and registers its chain, which is that of `admin`
+
+#### Scenario: Package that imports the root
+- **WHEN** `admin/jobs/jobs.go` holds no marked function and imports the root package
+- **THEN** the generated handler registers the chain of `admin/jobs` without importing it, and generation succeeds
+
+#### Scenario: Packages the root cannot import
+- **WHEN** `admin` has middleware and holds `admin/internal/store`, a command `admin/tool` (package `main`) and `admin/tagged`, whose only file starts with `//go:build ignore`
+- **THEN** the generated handler registers a chain for each and imports none of them, and the root package builds
+
+#### Scenario: File names that constrain the build
+- **WHEN** every file of a package below middleware has a build constraint, as a `//go:build` line or a system or architecture in its name
+- **THEN** the package is registered without an import when the generating machine's build includes one of its files, and its code is behind its chain once whatever imports it creates procedures and shards
+
+### Requirement: Packages the generator does not see
+At run time, a package without a chain of its own SHALL be served behind the
+chain of the nearest registered package above it by import path segments, so
+a package the generator did not see is behind its directory's guard.
+
+#### Scenario: Package the generator does not see
+- **WHEN** `admin` has middleware, the only file of `admin/audit` is `audit_linux.go` or carries `//go:build enterprise`, generation runs on another system or without the tag, and the production build compiles `admin/audit`, whose code creates procedure `audit.purge`
+- **THEN** no chain is registered for `admin/audit`, and a call of `audit.purge` runs the middleware of `admin`, the nearest registered package above it; the same holds for a package in a directory the walk skips and for a nested module
+
+#### Scenario: Package beside a guarded one
+- **WHEN** `administrators`, beside `admin` and without a chain, creates a procedure
+- **THEN** the call runs no middleware of `admin`: packages are compared by path segments, not string prefixes
+
+### Requirement: Attribution is proven at start
+The generated handler of every tree SHALL call, at start, from its root
+package, a check that panics unless the framework's own functions and the
+root package's carry their import paths (the root's `main` for a package
+`main`). A chain registered as `main` SHALL also be the chain of the root's
+import path.
+
+#### Scenario: Build that rewrites function names
+- **WHEN** a build rewrites the function names of the framework or of the root package, whether or not the tree has middleware
+- **THEN** the program panics at start with a message saying function names are rewritten
+
+#### Scenario: Root package main in a test binary
+- **WHEN** a test of a root package `main` with middleware calls a procedure of that package or of a package below it
+- **THEN** the root's middleware runs, though the test binary names the package by its import path
+
+### Requirement: Middleware does not change trees without it
+The generated handler of a tree in which no function is marked
+`//templstack:middleware` and no directory attaches a package SHALL register
+no chain and SHALL put no page or endpoint behind one.
+
+#### Scenario: Golden tree without middleware
+- **WHEN** an existing golden tree without middleware is generated again
+- **THEN** its output calls no `Chain` and no `Behind`
+
+### Requirement: Values from middleware reach the page
+A value that middleware puts in the context of the request it hands on SHALL
+be in the context of the page function's request, of every layout, error page
+and component the page renders, and of `ui.Request(ctx)`.
+
+#### Scenario: Signed-in user in a layout
+- **WHEN** the middleware of `admin` hands on `r.WithContext(context.WithValue(r.Context(), userKey, u))` and the layout of `admin` reads `ctx.Value(userKey)`
+- **THEN** the layout receives `u`
+
+#### Scenario: Error page sees the value
+- **WHEN** a page below `admin` fails and its error page reads the same key
+- **THEN** the error page receives `u`
+
+### Requirement: Redirects from middleware to a page fetched in place
+A redirect (a 3xx status with `Location`) that middleware answers to a page
+request carrying `X-Templstack-Navigate: 1` SHALL become the redirect answer for
+navigation in place: 204 with `X-Templstack-Redirect` holding the location,
+`X-Templstack-Page` and `Vary: X-Templstack-Navigate`. The destination rule SHALL
+apply; a refused destination SHALL give a 500 without detail, logged. A
+document load SHALL receive the middleware's answer unchanged.
+
+#### Scenario: Link to a guarded page
+- **WHEN** a signed-out visitor follows a link in place to `/admin` and the middleware answers `http.Redirect(w, r, "/signin", http.StatusSeeOther)`
+- **THEN** the fetch receives 204 with `X-Templstack-Redirect: /signin` and the sign-in page is shown in place
+
+#### Scenario: Document load
+- **WHEN** a signed-out visitor loads `/admin` as a document
+- **THEN** the response is the middleware's 303 to `/signin`
+
+#### Scenario: Refused destination
+- **WHEN** the middleware redirects a page fetch to `//evil.example`
+- **THEN** the response is a 500 without the destination in its body and the log names it
+
+### Requirement: Declaring path rules
+`ui.Rules(h, rules...)` SHALL return a handler that applies the rules around
+`h`. A rule SHALL have a `Path`, a path pattern of `http.ServeMux` without
+method or host, and either a `Redirect` destination with a `Status` of 301,
+302, 303, 307 or 308, or a `Header`. Any other rule SHALL make `Rules` panic,
+naming the rule, and so SHALL a `Path` under the framework prefix and two
+redirect patterns the mux finds conflicting.
+
+#### Scenario: Redirect and header rules
+- **WHEN** a program serves `ui.Rules(Handler(), ui.Rule{Path: "/blog/{rest...}", Redirect: "/posts/{rest...}", Status: 308}, ui.Rule{Path: "/docs/", Header: http.Header{"X-Robots-Tag": {"noindex"}}})`
+- **THEN** `GET /blog/a/b` answers 308 to `/posts/a/b` and `GET /docs/intro` carries `X-Robots-Tag: noindex`
+
+#### Scenario: Status missing
+- **WHEN** a program calls `ui.Rules(h, ui.Rule{Path: "/old", Redirect: "/new"})`
+- **THEN** the call panics and the message names the rule `/old` and the statuses it accepts
+
+#### Scenario: Both kinds in one rule
+- **WHEN** a rule has a `Redirect` and a `Header`
+- **THEN** `Rules` panics naming the rule
+
+#### Scenario: Framework prefix
+- **WHEN** a rule's `Path` is `/_templstack/old`
+- **THEN** `Rules` panics naming the rule
+
+#### Scenario: Conflicting redirects
+- **WHEN** two redirect rules have the paths `/a/{x}` and `/{y}/b`
+- **THEN** `Rules` panics naming both
+
+### Requirement: Order of path rules
+The rules SHALL pass the request target `*`, an escaped path that is not
+clean, and a path under the framework prefix (decoded, with or without its
+slash) to `h` untouched. Otherwise every matching header rule SHALL set its
+headers in the order given, then the most specific matching redirect rule
+SHALL answer, and without one `h` SHALL serve the request. A redirect rule
+SHALL win over a page of `h` with the same path.
+
+#### Scenario: Unclean path
+- **WHEN** `POST //blog/a` is requested and a redirect rule matches `/blog/{rest...}`
+- **THEN** the answer is the framework's 307 to `/blog/a`, not the rule's redirect
+
+#### Scenario: Framework paths
+- **WHEN** a header rule has the path `/` and `/_templstack/runtime.js` or `/%5Ftemplstack/runtime.js` is requested
+- **THEN** the answer is the framework's file without the rule's header
+
+#### Scenario: Most specific redirect
+- **WHEN** redirect rules have the paths `/blog/` and `/blog/feed` and `/blog/feed` is requested
+- **THEN** the rule of `/blog/feed` answers
+
+#### Scenario: Rule over a page
+- **WHEN** `/about` is a page and a redirect rule has the path `/about`
+- **THEN** `GET /about` answers with the rule's redirect
+
+#### Scenario: Rule before a guard
+- **WHEN** the directory `admin` has middleware that redirects a visitor without a session to `/signin` and sets a cookie, a redirect rule maps `/admin/old` to `/admin`, and a header rule sets `X-Robots-Tag` for `/admin`
+- **THEN** `GET /admin/old` answers the rule's 308 without the middleware running and without a cookie, and `GET /admin` answers the middleware's 303 carrying `X-Robots-Tag`
+
+#### Scenario: Later header rule wins
+- **WHEN** two header rules match `/admin/users`, the first setting `X-Frame-Options: SAMEORIGIN` and the second `X-Frame-Options: DENY`
+- **THEN** the answer carries `X-Frame-Options: DENY` only
+
+### Requirement: Matching path rules
+A rule SHALL match the paths its pattern matches in `http.ServeMux`. A path
+that only the mux's trailing-slash redirect would reach SHALL NOT match. A
+path holding an encoded slash, backslash or NUL (`%2F`, `%5C`, `%00`, any
+case), or a segment that decodes to `.` or `..`, SHALL match no rule and
+SHALL go to `h`.
+
+#### Scenario: Subtree root without its slash
+- **WHEN** a redirect rule has the path `/docs/` and `GET /docs` is requested
+- **THEN** `h` serves the request and no redirect to `/docs/` is answered
+
+#### Scenario: Encoded slash
+- **WHEN** a redirect rule maps `/old/{rest...}` to `/{rest...}` and `GET /old/%2Fevil.example` is requested
+- **THEN** no rule answers and `h` serves the request
+
+### Requirement: Redirect destinations of path rules
+A redirect rule SHALL build its destination by replacing each `{name}` with
+the wildcard's value escaped as one path segment, and `{name...}` with its
+value's segments, each escaped, joined with `/`. The request's query SHALL be
+kept when the destination has none; a destination with its own query SHALL
+keep only its own. A destination so built that is longer than 4096 bytes
+SHALL be answered with 414 URI Too Long, without a redirect and without an
+error in the log.
+
+#### Scenario: Escaped values
+- **WHEN** a rule maps `/blog/{rest...}` to `/posts/{rest...}` and `GET /blog/a%20b/c%3Fd` is requested
+- **THEN** the destination is `/posts/a%20b/c%3Fd`, with no query
+
+#### Scenario: Query kept
+- **WHEN** a rule maps `/old` to `/new` and `GET /old?page=2` is requested
+- **THEN** the destination is `/new?page=2`
+
+#### Scenario: Destination with its own query
+- **WHEN** a rule maps `/old` to `/new?from=old` and `GET /old?page=2` is requested
+- **THEN** the destination is `/new?from=old`
+
+#### Scenario: Destination too long
+- **WHEN** a rule maps `/old` to `/new` and `GET /old?q=` is requested with a query of 4092 bytes
+- **THEN** the answer is 414 with no `Location` and nothing is logged as an error
+
+### Requirement: Destinations are checked when the rules are made
+Wildcards SHALL stand only in the path part of a destination, a rest
+wildcard only at its end, and each SHALL name a wildcard of the rule's
+pattern. Every destination, built with sample values, SHALL pass the
+redirect destination rule, an absolute one only for an origin
+`ui.AllowRedirect` admitted before `Rules` is called. Otherwise `Rules` SHALL
+panic, naming the rule.
+
+#### Scenario: Unknown wildcard
+- **WHEN** a rule maps `/blog/{rest...}` to `/posts/{slug}`
+- **THEN** `Rules` panics naming the rule and `slug`
+
+#### Scenario: Destination that leaves the site
+- **WHEN** a rule's destination is `//evil.example/{x}` or `javascript:{x}`
+- **THEN** `Rules` panics naming the rule
+
+#### Scenario: Origin not admitted
+- **WHEN** a rule's destination is `https://pay.example/{x}` and `ui.AllowRedirect("https://pay.example")` was not called before `Rules`
+- **THEN** `Rules` panics and the message names `ui.AllowRedirect`
+
+### Requirement: Redirect loops among path rules
+`Rules` SHALL follow each rule's sample destination, when it is a path,
+through the redirect rules, at most one hop per rule and one more, and SHALL
+panic, naming the rules of the loop, when a rule is met twice or a rule
+matches its own destination.
+
+#### Scenario: Redirect loop
+- **WHEN** rules map `/a` to `/b` and `/b` to `/a`, or `/{rest...}` to `/new/{rest...}`, or `/old` to `/old?x=1`
+- **THEN** `Rules` panics with `redirect loop:` and the rules met, such as `rule 1 (Path "/a") -> rule 2 (Path "/b") -> rule 1`
+
+### Requirement: Answers of redirect rules
+A redirect rule SHALL answer as a page that redirects: a document load with
+the rule's status and `Location`; a `GET` or `HEAD` with
+`X-Templstack-Navigate: 1` with 204, the destination in
+`X-Templstack-Redirect` and the program's build in `X-Templstack-Page`; any
+other method with the status and `Location`; each with `Vary:
+X-Templstack-Navigate` and a private cache. `ui.Rules` SHALL NOT add to the
+page list: the runtime follows a rule in place only for a path a page
+pattern covers.
+
+#### Scenario: Document load
+- **WHEN** a browser loads `/blog/a` and a 308 rule maps it to `/posts/a`
+- **THEN** the answer is 308 with `Location: /posts/a`
+
+#### Scenario: Link followed in place
+- **WHEN** the runtime fetches `/blog/a` with `X-Templstack-Navigate: 1`
+- **THEN** the answer is 204 with `X-Templstack-Redirect: /posts/a` and `X-Templstack-Page` naming the build, and the runtime shows `/posts/a` in place
+
+#### Scenario: Rule over a page pattern in the browser
+- **WHEN** a 307 rule maps `/posts/latest` to `/posts/3`, `/posts/{id}` is a page, and a visitor clicks a link to `/posts/latest`
+- **THEN** the runtime shows `/posts/3` in place, without a document load
+
+#### Scenario: Link to a path no page covers
+- **WHEN** a 308 rule maps `/blog/{rest...}` to `/posts/{rest...}`, no page pattern covers `/blog/1`, and a visitor clicks a link to `/blog/1`
+- **THEN** the browser loads `/blog/1` as a document and follows the 308 to `/posts/1`
+
+#### Scenario: Form post to an old path
+- **WHEN** `POST /blog/a` is requested with `X-Templstack-Navigate: 1`
+- **THEN** the answer is 308 with `Location: /posts/a` and without `X-Templstack-Page`
+
+### Requirement: Headers by path
+A header rule SHALL set its headers on the response before `h` serves the
+request, and on a redirect rule's answer for the same path; `h` MAY replace
+them. A rule's `Content-Security-Policy` and `X-Frame-Options` SHALL count
+in the page's head digest as headers set around the page do.
+
+#### Scenario: Policy in the head digest
+- **WHEN** a header rule sets `Content-Security-Policy` for `/admin/` only, and a visitor on `/` follows a link to `/admin/users`
+- **THEN** the head digests of the two pages differ and `/admin/users` loads as a document
+
+#### Scenario: Header on a redirect
+- **WHEN** a header rule sets `Strict-Transport-Security` for `/` and a redirect rule answers `/blog/a`
+- **THEN** the redirect answer carries `Strict-Transport-Security`
+
+### Requirement: Cache headers a rule may not set
+`Rules` SHALL panic, naming the rule and the header, for `Cache-Control`,
+`Surrogate-Control`, `Edge-Control` and any name ending in `-Cache-Control`
+(the targeted cache fields of RFC 9213, such as `CDN-Cache-Control`).
+
+#### Scenario: Shared cache refused
+- **WHEN** a header rule sets `Cache-Control: public, max-age=600`
+- **THEN** `Rules` panics naming the rule and `Cache-Control`
+
+#### Scenario: CDN cache refused
+- **WHEN** a header rule sets `CDN-Cache-Control: public, max-age=600`, `Cloudflare-CDN-Cache-Control`, `Surrogate-Control` or `Edge-Control`
+- **THEN** `Rules` panics naming the rule and the header
+
+### Requirement: Headers a rule may not set
+`Rules` SHALL panic, naming the rule and the header, for `Content-Type`,
+`Content-Length`, `Content-Encoding`, `Content-Range`, `Content-Location`,
+`Location`, `Vary`, `ETag`, `Last-Modified`, `Accept-Ranges`, `Allow`,
+`Set-Cookie`, any name starting with `X-Templstack-`, a hop-by-hop header, an
+empty name, and a value holding CR, LF or NUL.
+
+#### Scenario: Content-Location refused
+- **WHEN** a header rule sets `Content-Location: /docs/`
+- **THEN** `Rules` panics naming the rule and `Content-Location`
+
+#### Scenario: Framework header refused
+- **WHEN** a header rule sets `X-Templstack-Page`
+- **THEN** `Rules` panics naming the rule and the header
+
+#### Scenario: Line break in a value
+- **WHEN** a header rule's value holds `\r\n`
+- **THEN** `Rules` panics naming the rule and the header
+
+### Requirement: Middleware and rule failures reach the error hook
+The error hook SHALL be told of a middleware that hands a request on twice
+or with a context not derived from its own (kind `middleware`, status 500),
+and of a refused redirect destination that a middleware or a path rule
+answered with (the kind of the request by its path, status 500). It SHALL
+NOT be told of a panic in a middleware, which net/http recovers and logs.
+
+#### Scenario: Handed on twice
+- **WHEN** a middleware of a page's directory calls the next handler twice
+- **THEN** the hook is told of the second time with kind `middleware` and status 500
+
+#### Scenario: Refused middleware redirect
+- **WHEN** a middleware answers a procedure call with a redirect to `//evil.example`
+- **THEN** the answer is 500 and the hook is told with kind `procedure`, the procedure's name and an error that names the destination
+
+#### Scenario: Panicking middleware
+- **WHEN** a middleware panics
+- **THEN** the hook is not told
+
+### Requirement: Attach directive
+`//templstack:attach` with one or more import paths, in a comment above the
+package clause of a route package, SHALL attach each named package, and every
+package below it, to that directory: what their code creates SHALL be served
+behind the directory's middleware, if any, and belong to its tree. The
+generated handler SHALL import each attached package, so its declarations
+exist before the first request.
+
+#### Scenario: Feature package behind admin
+- **WHEN** `web/admin/attach.go` holds `//templstack:attach example.com/app/features/ban` above `package admin`, `admin` has middleware `RequireAdmin`, and `features/ban` declares procedure `ban.user`
+- **THEN** a signed-out call of `ban.user` gets the answer of `RequireAdmin`, and `ban.user` belongs to the tree of `web`
+
+#### Scenario: Package below an attached one
+- **WHEN** `features/ban/audit`, below the attached `features/ban`, declares a shard
+- **THEN** the shard is served behind the middleware of `admin`
+
+#### Scenario: Directory without middleware
+- **WHEN** the root of `lan`, which has no middleware, attaches `features/share`
+- **THEN** the declarations of `features/share` are served without middleware by `lan.Handler()`
+
+### Requirement: Attach directive errors
+An attach directive SHALL be an error at generation, at the directive, naming
+the path, when it has no path, is not above the package clause, stands in a
+file with a build constraint, or names a path that is no package of the
+module, a package `main`, one the root package cannot import, one at or above
+the root or inside the tree, one given twice in the tree, or one below
+another the tree attaches.
+
+#### Scenario: Typo in a path
+- **WHEN** a directory holds `//templstack:attach example.com/app/featres/ban` and no such package exists
+- **THEN** generation fails at the directive, naming `example.com/app/featres/ban`
+
+#### Scenario: Package inside the tree
+- **WHEN** the root `web` attaches `example.com/app/web/admin`
+- **THEN** generation fails at the directive: the package is already in the tree
+
+#### Scenario: Package above the root
+- **WHEN** `web/admin` attaches `example.com/app`, a package above the root `example.com/app/web`
+- **THEN** generation fails at the directive: the attachment would cover the tree itself
+
+#### Scenario: Package the root cannot import
+- **WHEN** an attached package imports the root package
+- **THEN** generation fails at the directive, naming the import chain
+
+#### Scenario: Nested attachments in one tree
+- **WHEN** `admin` attaches `features` and `staff` attaches `features/rota`
+- **THEN** generation fails at the second directive, naming the first
+
+#### Scenario: Directive above a declaration
+- **WHEN** `//templstack:attach example.com/app/features/ban` stands above a function
+- **THEN** generation fails at the directive: it must be above the package clause
+
+#### Scenario: Directive in a constrained file
+- **WHEN** `admin/attach_linux.go`, or a file starting with `//go:build enterprise` that the generating build includes, holds an attach directive
+- **THEN** generation fails at the directive: attachments may not depend on the build

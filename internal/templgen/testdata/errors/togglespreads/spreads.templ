@@ -1,0 +1,10 @@
+package togglespreads
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Spreads(extra templ.Attributes) {
+	{{ on := State(ctx, true) }}
+	<div { Class("a", "on", on.Get())... } { extra... }></div>
+	<div { extra... } { Style("", "width", If(on.Get(), "1px", ""))... }></div>
+	<div { Class("a", "on", on.Get())... } { Attr("title", If(on.Get(), "x", "y"))... } hidden?={ on.Get() }></div>
+}

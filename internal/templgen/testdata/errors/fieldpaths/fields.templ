@@ -1,0 +1,22 @@
+package fieldpaths
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+type FieldOptions struct {
+	Form  ui.Form[Signup]
+	Name  string
+	Value Signal[string]
+}
+
+// Pointer reads through a pointer to the options.
+templ Pointer(o *FieldOptions) {
+	<p hidden?={ o.Form.Error(o.Name) == "" }>{ o.Value.Get() }</p>
+}
+
+// Whole reads the options struct itself, which cannot be captured.
+templ Whole(outer struct{ O FieldOptions }) {
+	<p hidden?={ outer.O.Value.Get() == "" && outer.O == outer.O }></p>
+}

@@ -1,0 +1,36 @@
+package main
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page of the tree.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Snapshots</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Comment</a> · <a href="/other">Another page</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: a comment box whose draft is kept with the
+// history entry.
+//
+//templstack:page
+templ Home() {
+	{{ draft := Snapshot(ctx, "draft", "") }}
+	<h1>Comment</h1>
+	<textarea class="draft" placeholder="Write a comment" { Bind(draft)... }></textarea>
+	<p class="length">{ Format(len(draft.Get())) } bytes</p>
+}

@@ -1,0 +1,29 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Hello is the page. It is not part of a route tree: handler.go serves it.
+// The render's context, which State needs, comes from ui.Page; the request
+// being rendered is ui.Request(ctx).
+templ Hello() {
+	{{ name := ui.Request(ctx).URL.Query().Get("name") }}
+	{{ count := State(ctx, 0) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>A single page</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Hello, { name }</h1>
+			<p>
+				<button class="plus" { on.Click(func() { count.Set(count.Get() + 1) })... }>+1</button>
+				<span class="count">{ count.Get() }</span>
+			</p>
+		</body>
+	</html>
+}

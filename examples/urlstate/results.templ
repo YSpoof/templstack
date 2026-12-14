@@ -1,0 +1,44 @@
+package main
+
+import (
+	"net/url"
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Results lists one page of the matches of q, with a link to each page: a
+// link that changes only page sets it without a fetch.
+templ Results(q Signal[string], page Signal[int]) {
+	{{ found, shown, pages := search(q.Get(), page.Get()) }}
+	<ul class="found">
+		for _, w := range found {
+			<li>{ w }</li>
+		}
+	</ul>
+	<nav class="pager">
+		for n := 1; n <= pages; n++ {
+			if n == shown {
+				<b>{ strconv.Itoa(n) }</b>
+			} else {
+				<a href={ templ.SafeURL(pageURL(q.Get(), n)) }>{ strconv.Itoa(n) }</a>
+			}
+		}
+	</nav>
+}
+
+// pageURL is the address of the page-th page of the results for q: the
+// URL state of the page, with a value equal to the initial one left out.
+func pageURL(q string, page int) string {
+	query := url.Values{}
+	if q != "" {
+		query.Set("q", q)
+	}
+	if page != 1 {
+		query.Set("page", strconv.Itoa(page))
+	}
+	if len(query) == 0 {
+		return "/"
+	}
+	return "/?" + query.Encode()
+}

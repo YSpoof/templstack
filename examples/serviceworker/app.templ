@@ -1,0 +1,27 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Home is the one page. The manifest link is one line in the head; the
+// worker needs nothing in the page: @ui.Scripts() announces it.
+//
+//templstack:page
+templ Home() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Service worker</title>
+			<link rel="icon" href="/icon"/>
+			<link rel="manifest" href="/manifest"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Service worker</h1>
+			<p>
+				The built-in worker keeps the framework's files of this build, the
+				icon and the manifest in a cache. Reload: they come from the worker.
+			</p>
+		</body>
+	</html>
+}

@@ -1,0 +1,22 @@
+{
+ "limits": {"kindBytes": 32, "textBytes": 1024},
+ "values": [
+  {"kind": "success", "text": "Saved", "value": "success%3ASaved"},
+  {"kind": "info", "text": "olá ✓ a+b:c", "value": "info%3Aol%C3%A1+%E2%9C%93+a%2Bb%3Ac"},
+  {"kind": "a-1", "text": " spaces  ", "value": "a-1%3A+spaces++"},
+  {"kind": "x", "text": "%zz\"<>;,=&\\", "value": "x%3A%25zz%22%3C%3E%3B%2C%3D%26%5C"},
+  {"kind": "error-2", "text": "line\r\nbreak", "value": "error-2%3Aline%0D%0Abreak"},
+  {"kind": "info", "text": "😀", "value": "info%3A%F0%9F%98%80"}
+ ],
+ "refused": [
+  "%zz",
+  "info",
+  "info%3A",
+  "%3Ahi",
+  "Big%3Ax",
+  "a+b%3Ahi",
+  "info%3A%FF",
+  "info%3A%ED%A0%80",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%3Ax"
+ ]
+}

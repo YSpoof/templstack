@@ -1,0 +1,217 @@
+// Event handlers: the listener of a handler marker on its element, the
+// element's window or its document, owned by the element's part of the page.
+
+import { call, get, has, listen as addListener, ownerDocument } from "./dom.js";
+import { check } from "./wire.js";
+import { keysMatch, parseHandlerOptions } from "./options.js";
+import { withRun } from "./optimistic.js";
+
+/**
+ * eventView is what a handler with a ui.Event parameter receives: a snapshot
+ * taken when the event fires, as the Go value is fixed. A handler may await a
+ * procedure while bindings rewrite the input. It reads the element the
+ * handler is attached to, not the one the event started on: a click on a
+ * span inside a button must not read the span. el is null for a handler on
+ * the window or the document, which has no element to read.
+ */
+export const eventView = (el, event) => {
+  /**
+   * Read through the prototypes: on a form, a control named "value" would
+   * stand in for the property.
+   */
+  const value = el !== null && has(el, "value") ? String(get(el, "value") ?? "") : "";
+  const checked = el !== null && has(el, "checked") && get(el, "checked") === true;
+  const key = typeof event.key === "string" ? event.key : "";
+  /**
+   * Only a text detail reaches a handler (add-app-events), never an object.
+   */
+  const detail = typeof event.detail === "string" ? event.detail : "";
+  // rx.Dispatch sends from here: currentTarget is null once dispatch ends.
+  const target = el ?? event.currentTarget ?? null;
+  return { value: () => value, checked: () => checked, key: () => key, detail: () => detail, target };
+};
+
+/**
+ * pendingWrites holds, per field bound with Lazy or Debounce, the function
+ * that makes its waiting write at once (model.js). A handler of the field,
+ * and any handler while the field has the focus, makes it before it runs,
+ * so it reads what the visitor typed.
+ */
+export const pendingWrites = new WeakMap();
+
+/**
+ * listenOwned adds listener for each event type, with the options of
+ * addEventListener (capture, passive), and removes it when owner is
+ * disposed. It returns the function that removes it earlier.
+ */
+export const listenOwned = (el, types, listener, owner, options = {}) => {
+  let removed = false;
+  const guarded = (event) => {
+    // Removal does not stop a dispatch already under way.
+    if (!owner.disposed && !removed) listener(event);
+  };
+  for (const type of types) addListener(el, type, guarded, options);
+  const remove = () => {
+    removed = true;
+    for (const type of types) call(el, "removeEventListener", type, guarded, options);
+  };
+  const forget = owner.onDispose(remove);
+  // Removed early (once): the owner need not keep the remover.
+  return () => {
+    forget?.();
+    remove();
+  };
+};
+
+/**
+ * reportFailure runs fn and reports a throw or a rejected promise, which
+ * must not go unhandled, as a failure of the handler ref.
+ */
+export const reportFailure = (ref, fn) => {
+  // A call aborted because its part of the page was released, or answered
+  // with a redirect, stops the handler there; that is not a failure.
+  const report = (error) => error?.disposed || error?.redirected || console.error(`templstack: handler ${ref} failed`, error);
+  try {
+    const result = fn();
+    if (typeof result?.then === "function") return result.then(undefined, report);
+  } catch (error) {
+    report(error);
+  }
+  return undefined;
+};
+
+/**
+ * handlerTargets gives, per kind of handler marker, what the handler
+ * listens on: e its element, w the window of the element's document, d that
+ * document. The marker stays on the element, whose part of the page owns
+ * the listener.
+ */
+export const handlerTargets = {
+  e: (el) => el,
+  w: (el) => get(ownerDocument(el), "defaultView"),
+  d: (el) => ownerDocument(el),
+};
+
+/**
+ * inside reports whether event comes from el or from inside it, also from
+ * inside a shadow root, whose host stands as the target (composedPath).
+ */
+const inside = (el, event) =>
+  (typeof event.composedPath === "function" && event.composedPath().includes(el)) || call(el, "contains", event.target);
+
+/**
+ * passes reports whether event passes the filters of options for a handler
+ * of el: self (the target is el), outside (the event does not come from el
+ * or inside it, while el is in the document and shown) and keys.
+ */
+const passes = (options, el, event) => {
+  if (options.self && event.target !== el) return false;
+  if (options.outside) {
+    const shown = !has(el, "checkVisibility") || call(el, "checkVisibility") === true;
+    if (get(el, "isConnected") !== true || !shown || inside(el, event)) return false;
+  }
+  return !options.keys || keysMatch(options.keys, event);
+};
+
+/**
+ * delayed returns run wrapped by the delay of options: debounce runs it
+ * once the events stopped for the delay, with the last event's snapshot;
+ * throttle runs it at once, then at most once per delay, with one more run
+ * at the end of a delay in which events came, with the latest snapshot. A
+ * pending run is dropped when owner is disposed.
+ */
+export const delayed = (options, owner, run) => {
+  let timer = null;
+  if (options.debounce || options.throttle) owner.onDispose(() => clearTimeout(timer));
+  if (options.debounce) {
+    return (view) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => run(view), options.debounce);
+    };
+  }
+  if (!options.throttle) return run;
+  let pending = null;
+  const cool = () => {
+    timer = setTimeout(() => {
+      timer = null;
+      if (pending === null) return;
+      const view = pending;
+      pending = null;
+      run(view);
+      cool();
+    }, options.throttle);
+  };
+  return (view) => {
+    if (timer !== null) {
+      pending = view;
+      return;
+    }
+    run(view);
+    cool();
+  };
+};
+
+/**
+ * listenerOptions returns the options of addEventListener for options.
+ * Browsers make wheel and touch listeners of the window, the document and
+ * the body passive by default, where preventDefault does nothing: prevent,
+ * and active, which the generator writes for a handler that calls
+ * e.PreventDefault(), ask for passive false, passive for true, and
+ * otherwise the default stays.
+ */
+const listenerOptions = (options) => {
+  const capture = options.capture === true || options.outside === true;
+  if (options.prevent || options.active) return { capture, passive: false };
+  return options.passive ? { capture, passive: true } : { capture };
+};
+
+/**
+ * listen adds handler for the event field, TYPE or TYPE/OPTIONS, on the
+ * target of kind for el, owned by owner. Only an element's own handler
+ * reads the element. When the event fires, the filters come first; then
+ * prevent and stop act at once, once removes the listener, and the
+ * handler runs, at once or delayed; an active handler may prevent the
+ * event itself. An element's handler makes the pending
+ * write of a bound field of el first (pendingWrites). An outside handler
+ * listens on the document in the capture phase.
+ */
+export const listen = (el, kind, field, ref, handler, owner) => {
+  check(typeof handler === "function", "handler expression did not give a function");
+  const slash = field.indexOf("/");
+  const type = slash < 0 ? field : field.slice(0, slash);
+  const options = slash < 0 ? {} : parseHandlerOptions(kind, field.slice(slash + 1));
+  const target = options.outside ? ownerDocument(el) : handlerTargets[kind](el);
+  check(target !== null, "the element has no window");
+  const source = kind === "e" ? el : null;
+  const run = delayed(options, owner, (view) => {
+    // The waiting writes of el and of the focused field: a shortcut on
+    // the window reads what was just typed.
+    if (source !== null) pendingWrites.get(source)?.();
+    const doc = ownerDocument(el);
+    if (doc !== null && has(doc, "activeElement")) pendingWrites.get(get(doc, "activeElement"))?.();
+    withRun((run) => reportFailure(ref, () => handler(view, run)));
+  });
+  // A click whose pointerdown was inside el (a selection dragged out of a
+  // field) is not a click outside.
+  let downInside = false;
+  if (options.outside) listenOwned(target, ["pointerdown"], (event) => (downInside = inside(el, event)), owner, { capture: true });
+  const remove = listenOwned(
+    target,
+    [type],
+    (event) => {
+      const startedInside = event.type === "click" && downInside;
+      if (event.type === "click") downInside = false;
+      if (startedInside || !passes(options, el, event)) return;
+      if (options.prevent) event.preventDefault();
+      if (options.stop) event.stopPropagation();
+      if (options.once) remove();
+      const view = eventView(source, event);
+      // An active handler runs at once (never delayed) and reaches the live
+      // event until its first await, after which the event is handled.
+      if (options.active) view.preventDefault = () => event.preventDefault();
+      run(view);
+    },
+    owner,
+    listenerOptions(options),
+  );
+};

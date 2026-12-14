@@ -1,0 +1,15 @@
+package mixed
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/rx"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Both imports rx with its name and with a dot, and uses both.
+templ Both() {
+	{{ n := State(ctx, 1) }}
+	<p>@rx.Text(n.Get()) @Text(n.Get() * 2)</p>
+	<button { on.Click(func() { n.Set(0) })... } { on.Click(func() { n.Set(1) })... }></button>
+}

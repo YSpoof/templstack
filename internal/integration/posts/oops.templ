@@ -1,0 +1,21 @@
+package posts
+
+import "github.com/yspoof/templstack/ui"
+
+// Oops is the error page of the posts. It is nearer than the root's, so a
+// path below /posts that names no page gets it, inside the posts layout,
+// with a way back to the list.
+//
+//templstack:error
+templ Oops(status int) {
+	if status == 404 {
+		@ui.Head() {
+			<title>No such post · templstack example</title>
+		}
+		<h3 class="not-found">No such post</h3>
+		<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+	} else {
+		<h3 class="failed">This post could not be shown</h3>
+	}
+	<a class="all-posts" href="/posts">All posts</a>
+}

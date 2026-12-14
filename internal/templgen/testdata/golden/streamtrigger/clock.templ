@@ -1,0 +1,14 @@
+package streamtrigger
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Clock reads the stream once its element is first in view, without a
+// click, and shows the last value.
+templ Clock() {
+	{{ n := State(ctx, 0) }}
+	<p { on.Visible(func() { Ticks.Each(func(v int) { n.Set(v) }) }, on.Once)... }>{ n.Get() }</p>
+}

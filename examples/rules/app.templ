@@ -1,0 +1,34 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page of the tree.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Rules</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /. It links to the posts by their new paths, and by
+// the two kinds of path a rule answers.
+//
+//templstack:page
+templ Home() {
+	<h1>Rules</h1>
+	<ul>
+		<li><a href="/posts/1">A post</a>, a page</li>
+		<li><a class="old" href="/blog/1">The old path of that post</a>: no page covers it, so the browser loads it as a document and follows the 308</li>
+		<li><a class="latest" href="/posts/latest">The newest post</a>: a page pattern covers it, so the browser follows the redirect in place</li>
+	</ul>
+}

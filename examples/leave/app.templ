@@ -1,0 +1,50 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page of the tree.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Leave hook</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Note</a> · <a href="/other">Another page</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: a note that starts from the last draft, and is
+// kept as the draft when the page is left in place. Publish redirects to
+// the other page, which leaves this page too: while it is under way,
+// publishing shows true (an optimistic layer, gone if the call fails), and
+// the leave handler does not keep the published text as a draft.
+//
+//templstack:page
+templ Home() {
+	{{ text := State(ctx, lastDraft()) }}
+	{{ publishing := State(ctx, false) }}
+	<h1>Note</h1>
+	<form class="note" { on.Leave(func() {
+		if !publishing.Get() {
+			saveDraft.Call(text.Get())
+		}
+	})... }>
+		<textarea class="text" { Bind(text)... }></textarea>
+		<button type="button" class="publish" { on.Click(func() {
+			publishing.SetOptimistic(true)
+			publish.Call(text.Get())
+		})... }>Publish</button>
+	</form>
+}

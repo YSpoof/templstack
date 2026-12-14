@@ -1,0 +1,8 @@
+package noimport
+
+// Count reads a signal without importing github.com/yspoof/templstack/rx: the rewrite adds the
+// import itself.
+templ Count() {
+	{{ c := counter(ctx) }}
+	<p>{ c.Get() }</p>
+}

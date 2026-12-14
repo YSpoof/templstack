@@ -1,0 +1,74 @@
+package integration
+
+import (
+	"runtime"
+
+	"github.com/yspoof/templstack/internal/integration/links"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout is the document around every page: the head that loads the
+// stylesheet and the runtime and sets the default title and description,
+// and the navigation, whose links are followed in place. A navigation link
+// the pointer rests on is fetched ahead (preload "hover"), so its click
+// shows the page sooner.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			@ui.Styles()
+			@ui.Scripts()
+			// The defaults of every page, which a page's own ui.Head
+			// overrides: it renders later, inside { children... }.
+			@ui.Head() {
+				<title>templstack example</title>
+				<meta name="description" content="A templstack example: pages, signals and shards on templ."/>
+			}
+		</head>
+		<body>
+			<nav data-templstack-preload="hover">
+				<a href={ links.Home() }>Home</a>
+				<a href={ links.Counters() }>Counter</a>
+				<a href={ links.PostsIndex() }>Posts</a>
+				<a href={ links.Search() }>Search</a>
+				<a href={ links.Todos() }>Todos</a>
+				<a href={ links.AccountIndex() }>Account</a>
+				<a href={ links.AdminIndex() }>Admin</a>
+				<a href={ links.Profile() }>Profile</a>
+				<a href="/posts/missing">A missing page</a>
+				<a href={ links.StaffIndex() }>Staff</a>
+			</nav>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /: with the navigation, it links every page.
+//
+//templstack:page
+templ Home() {
+	<h1>templstack example</h1>
+	<p class="server">Rendered by { runtime.Version() } at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+	<p data-templstack-reload><a class="reload" href={ links.Print() }>The todo list for printing, loaded as a new document</a></p>
+	@morePages()
+}
+
+// Missing is the error page: it renders for a path that names no page
+// (status 404) and for a page that failed (status 500).
+//
+//templstack:error
+templ Missing(status int) {
+	if status == 404 {
+		<h1 class="not-found">Page not found</h1>
+		<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+	} else {
+		<h1 class="failed">Something went wrong</h1>
+		<p>The page could not be shown. Try again in a moment.</p>
+	}
+}

@@ -1,0 +1,1 @@
+photos/index_templ.go:6:6: URL /photos of page Index conflicts with URL /photos of handler Photos at photos.go:6: a page and a handler cannot share a URL

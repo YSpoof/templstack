@@ -1,0 +1,18 @@
+package fieldcomponent
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// GenericField takes a form of any input type; its field name is not
+// checked at generation, as it is no constant.
+templ GenericField[T any](f ui.Form[T], name string) {
+	<input name={ name } aria-invalid={ If(f.Error(name) != "", "true", "false") }/>
+	<p hidden?={ f.Error(name) == "" }>{ f.Error(name) }</p>
+}
+
+// GenericForm renders a field through the generic component.
+templ GenericForm() {
+	@GenericField(signup, "Email")
+}

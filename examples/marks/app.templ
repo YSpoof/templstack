@@ -1,0 +1,47 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page of the tree: the document, the CSS that shows the
+// runtime's marks, and a navigation.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Marks</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+			<style>
+				/* A loading bar: only for navigations that last 200 ms or more. */
+				html[data-templstack-pending]::before {
+					content: ""; position: fixed; inset: 0 0 auto 0; height: 3px;
+					background: currentColor; transform-origin: left; animation: loading 1s ease-in-out infinite;
+				}
+				@keyframes loading { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+				/* The link being followed. */
+				a[data-templstack-pending] { cursor: progress; opacity: 0.6; }
+				/* The links to the page on screen. */
+				nav a[aria-current="page"] { font-weight: bold; }
+			</style>
+		</head>
+		<body>
+			<nav>
+				<a href="/">Home</a> ·
+				<a href="/slow">A slow page</a> ·
+				<a href="/section" data-templstack-current="prefix">A section</a>
+			</nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /.
+//
+//templstack:page
+templ Home() {
+	<h1>Marks</h1>
+	<p>Follow "A slow page": the link fades, and a bar runs at the top once the navigation has lasted 200 ms. The link to the page on screen is bold.</p>
+}

@@ -1,0 +1,1 @@
+users/user.go:6:6: pattern POST /users/{name} of page User conflicts with pattern POST /{section}/admin of handler Admin at section/admin.go:12: http.ServeMux cannot tell which one serves the requests both match

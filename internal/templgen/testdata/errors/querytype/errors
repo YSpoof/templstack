@@ -1,0 +1,1 @@
+query.templ:6:10: []string does not satisfy int | float64 | string | bool ([]string missing in int | float64 | string | bool)

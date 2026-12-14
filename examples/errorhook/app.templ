@@ -1,0 +1,53 @@
+package main
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout wraps every page, and the error page.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Error hook</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: a page that fails, a procedure that panics, a
+// page that chooses its status, and the list of what the hook was told.
+//
+//templstack:page
+templ Home() {
+	{{ exploded := State(ctx, false) }}
+	<h1>Error hook</h1>
+	<ul>
+		<li><a href="/broken">/broken</a> fails (500, reported)</li>
+		<li><a href="/refused">/refused</a> chooses 403 (not reported)</li>
+		<li><a href="/failures">/failures</a> lists what the hook was told</li>
+	</ul>
+	<button class="explode" { on.Click(func() { exploded.Set(explode.Call()) })... } disabled?={ explode.Pending() }>Call a procedure that panics</button>
+	<p class="failed">{ explode.Failed() }</p>
+}
+
+// Problem is the error page, for a page that failed (500), one that chose
+// its status and a path that names no page (404).
+//
+//templstack:error
+templ Problem(status int) {
+	<h1 class="status">{ strconv.Itoa(status) } { http.StatusText(status) }</h1>
+	<p><a href="/">Home</a> · <a href="/failures">Last failures</a></p>
+}

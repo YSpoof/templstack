@@ -1,0 +1,436 @@
+// The Navigation API driver: in-place navigation through the navigate event.
+// The browser starts every navigation, keeps the history entries and their
+// keys, and restores scroll positions; this driver only decides which
+// navigations to intercept and shows the destination.
+//
+// Intercepted: a push or replace navigation that comes from a link to a page
+// of the application (followsInPlace), one the driver starts for a GET form
+// or a link with data-templstack-replace, and a back or forward to another
+// page of this document.
+// Left to the browser: everything canIntercept rules out (cross-origin,
+// cross-document traversals), fragment changes, downloads, POST and dialog
+// form submissions (GET forms to pages are the driver's own), reloads, and
+// navigations started by scripts.
+
+import { get, listen } from "./dom.js";
+import { navigateWith } from "./expr.js";
+import { createPages, remember } from "./navigatePage.js";
+import { submittedForm } from "./getForm.js";
+
+/**
+ * goInfo marks the navigations go starts, which the driver intercepts like
+ * those of a link.
+ */
+const goInfo = Symbol("templstack go");
+/**
+ * ownInfo is the member of the info of a navigation the driver starts for a
+ * link or a GET form that replaces the current entry
+ * (data-templstack-replace): the link, as linkOf gives it.
+ */
+const ownInfo = Symbol("templstack link");
+
+/**
+ * settled handles both promises of a navigation the driver starts
+ * ({ committed, finished }) and returns finished, settled. They reject with
+ * the same error, reported once: nothing for an abort (a newer navigation,
+ * Stop, a document load), a destination refused or one loaded as a
+ * document, which were handled; anything else is a failure.
+ */
+const settled = ({ committed, finished }) => {
+  committed.catch(() => {});
+  return finished.catch((error) => {
+    if (error?.name === "AbortError" || error?.refused || error?.loadsAsDocument) return;
+    console.error("templstack: navigation failed", error);
+  });
+};
+
+/**
+ * installApi follows links to pages in place in document. startPage(body)
+ * binds the new body element after a navigation. patterns is a promise of
+ * the page list.
+ */
+export const installApi = (document, startPage, patterns) => {
+  const window = get(document, "defaultView");
+  const { history, location, navigation } = window;
+  const pages = createPages(document, startPage, "api", patterns);
+  let shownUrl = pages.urlState.pageOf(location); // the page the body shows
+
+  // Each history entry's key maps to the page (its URL without the
+  // fragment) the entry belongs to. The runtime's own entries (the
+  // document's first one, and those it shows in place) are recorded once
+  // their page is shown; any other entry (the application's pushState and
+  // replaceState, a fragment link) with the page on screen when it became
+  // current. The latter are bounded as the History driver's notes
+  // (maxAppEntries); a dropped entry is unknown and loads as a document.
+  const ownEntries = new Map();
+  const appEntries = new Map();
+  const ownerOf = (key) => ownEntries.get(key) ?? appEntries.get(key);
+  // An entry records its page and the URL-state keys of that page
+  // (add-url-state): its own URL is compared without them, whatever page is
+  // on screen when it is gone back to.
+  const shownPage = () => ({ page: shownUrl, keys: pages.urlState.keys() });
+  remember(ownEntries, navigation.currentEntry?.key, shownPage());
+  // Snapshots (add-snapshots): the entry on screen, the runtime's or none.
+  const snapshotKey = () => (ownEntries.has(navigation.currentEntry?.key) ? navigation.currentEntry.key : null);
+  pages.active.then(() => pages.snapshots.started(snapshotKey(), location.href));
+  navigation.addEventListener("currententrychange", () => {
+    if (navigation.transition !== null) return;
+    const key = navigation.currentEntry?.key;
+    remember(ownEntries.has(key) ? ownEntries : appEntries, key, shownPage());
+    pages.snapshots.shown(snapshotKey(), location.href);
+  });
+
+  /**
+   * traversal says what a back or forward to destination is: "own" for an
+   * entry of the page on screen, the browser's; "page" for an entry of
+   * another page the runtime shows in place; "document" for any other entry
+   * (made by the application on another page, or unknown), which loads as a
+   * document so that the address and the page do not part.
+   */
+  const traversal = (destination) => {
+    const url = new URL(destination.url);
+    const owner = ownerOf(destination.key);
+    if (owner?.page === shownUrl) return "own";
+    if (owner !== undefined && owner.page === pages.urlState.strip(url, owner.keys) && pages.traverses(url)) return "page";
+    return "document";
+  };
+  /**
+   * A precommit handler fetches before the address changes, so a failed
+   * fetch (a redirect among them) can still turn into a normal load of the
+   * same navigation. Safari has none yet.
+   */
+  const precommit = typeof window.NavigationPrecommitController === "function";
+
+  // The link of the click that starts a navigation, with the click
+  // itself, for browsers whose navigate event has no sourceElement (Chrome
+  // before 135). The navigate event follows the click in the same task.
+  let clicked = null;
+  listen(document, "click", (event) => {
+    const link = pages.linkOf(event.target);
+    const handled = link !== null && pages.handles(event, link);
+    // A waiting write of URL state goes to the entry it is for, before the
+    // navigation starts, and before the click is recorded: its replaceState
+    // is a navigation of its own, which would use up the click.
+    if (handled) pages.urlState.flush();
+    clicked = handled ? { link, event } : null;
+    if (clicked === null) return;
+    setTimeout(() => (clicked = null));
+  });
+  // A link with data-templstack-replace: the browser's navigation would add
+  // an entry, so the driver starts its own, which replaces the current one.
+  // It decides on the window, in the bubble phase, after the handlers of
+  // the element and the document; a window listener registered after the
+  // runtime that cancels the click comes too late.
+  window.addEventListener("click", (event) => {
+    if (clicked?.event !== event || !clicked.link.replace || event.defaultPrevented) return;
+    event.preventDefault();
+    start(clicked.link, "replace");
+    clicked = null;
+  });
+
+  /**
+   * start navigates to link's href with history ("push", "replace" or
+   * "auto"), as a navigation of that link. A failure is the navigation's
+   * own: it falls back to a document load.
+   */
+  const start = (link, history) => {
+    pages.urlState.flush();
+    settled(navigation.navigate(link.href, { history, info: { [ownInfo]: link } }));
+  };
+
+  // A GET form to a page is followed in place as a link is: the driver
+  // starts the navigation, a push, or a replace for the URL on screen or
+  // with data-templstack-replace, and the form carries the pending mark.
+  // On the window, as the replacing links.
+  window.addEventListener("submit", (event) => {
+    const form = submittedForm(event, document, location, pages.follows);
+    if (form === null) return;
+    event.preventDefault();
+    start(form, form.replace || form.href === location.href ? "replace" : "push");
+  });
+
+  /**
+   * pageLink returns the link a navigate event comes from, as linkOf gives
+   * it, when that link is followed in place, or null.
+   */
+  const pageLink = (event) => {
+    const remembered = clicked;
+    clicked = null;
+    if ("sourceElement" in event) {
+      // The same rule as for clicks, applied to the destination: the browser
+      // has already left out modifier keys and other buttons. Without a
+      // link as source (a script) the browser keeps the navigation.
+      const link = pages.linkOf(event.sourceElement);
+      return link !== null && pages.follows({ ...link, href: event.destination.url }) ? link : null;
+    }
+    // A click that a later listener cancelled started no navigation: a
+    // navigation in the same task comes from a script.
+    if (remembered === null || remembered.event.defaultPrevented) return null;
+    return remembered.link.href === event.destination.url ? remembered.link : null;
+  };
+
+  /**
+   * intercepted returns null for a navigation left to the browser, or
+   * { link, noscroll } for one the driver shows in place, with the element
+   * it follows (null for a traversal or go) and whether the destination
+   * keeps the scroll position (data-templstack-noscroll).
+   */
+  const intercepted = (event) => {
+    if (!event.canIntercept || event.hashChange || event.downloadRequest !== null || event.formData !== null) return null;
+    // A traversal to an entry of another page the runtime showed: its own
+    // entries, and fragment entries the browser made on such a page. Only
+    // with a build and a list at all.
+    if (event.navigationType === "traverse") return pages.isActive() && traversal(event.destination) === "page" ? { link: null, noscroll: false } : null;
+    // A link to the shown URL arrives as replace, as in a normal load.
+    if (event.navigationType !== "push" && event.navigationType !== "replace") return null;
+    if (event.info === goInfo) return { link: null, noscroll: false };
+    const link = event.info?.[ownInfo] ?? pageLink(event);
+    return link === null ? null : { link: link.element, noscroll: link.noscroll };
+  };
+
+  /**
+   * go is the navigation of ui.Go, ui.Replace and of the redirects of
+   * procedures and shards: a page of the list through a navigation the
+   * driver intercepts, anything else as a document. It resolves once the
+   * destination is shown or its load has started, to false when it was
+   * refused or the visitor kept the page at a leave guard's question; a
+   * redirect (redirect true) is never asked.
+   */
+  const go = async (to, { replace = false, external = false, redirect = false } = {}) => {
+    const route = pages.route(to, { external });
+    if (route === null) return false;
+    // A waiting write of URL state first, as in the History driver.
+    pages.urlState.flush();
+    if (!pages.mayGo(route.url, redirect)) return false;
+    if (!route.inPlace) {
+      pages.loadDocument(route.url, replace);
+      return;
+    }
+    // A failure is the navigation's own: it falls back to a document load.
+    await settled(navigation.navigate(route.url.href, { history: replace ? "replace" : "push", info: goInfo }));
+  };
+  navigateWith({ go, back: () => history.back(), reload: pages.reload });
+
+  // URL state writes the address of the entry on screen (add-url-state):
+  // a replace the driver does not intercept.
+  pages.urlState.writer((url) => history.replaceState(history.state, "", url.href));
+
+  navigation.addEventListener("navigate", (event) => {
+    const leaves = event.navigationType === "traverse" && event.canIntercept && !event.hashChange && pages.isActive();
+    // A waiting write of URL state is for the entry being left: dropped once
+    // a traversal goes ahead, not when the visitor keeps the page.
+    const dropWrite = () => event.navigationType === "traverse" && pages.urlState.drop();
+    const destination = new URL(event.destination.url);
+    // Back or forward to another entry of the page on screen, with or without
+    // a fragment: the signals are set from its URL, nothing is fetched, the
+    // browser restores the entry's position.
+    if (leaves && traversal(event.destination) === "own" && pages.urlState.keys().length > 0) {
+      dropWrite();
+      event.intercept({
+        handler: async () => {
+          pages.urlState.apply(destination);
+          pages.snapshots.shown(snapshotKey(), destination);
+        },
+      });
+      return;
+    }
+    /**
+     * A guard asks where the browser lets the navigation be cancelled; go
+     * asked before it started its navigation.
+     */
+    const asks = event.cancelable && event.info !== goInfo;
+    if (leaves && traversal(event.destination) === "document") {
+      if (asks && !pages.mayGo(new URL(event.destination.url))) {
+        event.preventDefault();
+        return;
+      }
+      dropWrite();
+      // The address goes there; the document follows.
+      // Manual scroll and focus: the old page must not jump to the entry's
+      // stored position or lose focus before the reload paints.
+      event.intercept({
+        scroll: "manual",
+        focusReset: "manual",
+        handler: async () => {
+          pages.loadDocument(null, false, event.destination.key);
+        },
+      });
+      return;
+    }
+    const taken = intercepted(event);
+    if (taken === null) return;
+    // A link, a form or a go that changes only URL state: the signals are
+    // set, the position kept, nothing fetched, no pending mark, no question.
+    if (event.navigationType !== "traverse" && pages.urlState.stateOnly(destination)) {
+      event.intercept({
+        scroll: "manual",
+        focusReset: "manual",
+        handler: async () => {
+          remember(ownEntries, navigation.currentEntry?.key, shownPage());
+          pages.snapshots.shown(snapshotKey(), destination);
+          pages.urlState.apply(destination);
+          pages.announce(destination);
+        },
+      });
+      return;
+    }
+    if (asks && !pages.mayGo(new URL(event.destination.url))) {
+      event.preventDefault();
+      return;
+    }
+    dropWrite();
+    pages.begin(taken.link, destination);
+    /**
+     * stopped ends the marks of a navigation the visitor stopped: one that
+     * was aborted, and no newer one took its place.
+     */
+    const stopped = () => navigation.transition === null && pages.end();
+    // A Stop ends the marks at once, also while a prefetched page, which
+    // does not watch this signal, is still on its way.
+    event.signal.addEventListener("abort", () => queueMicrotask(stopped), { once: true });
+    const url = new URL(event.destination.url);
+    const from = location.href; // the address before this navigation
+    /**
+     * The view transition's type: back for a traversal to an earlier entry,
+     * read before the entry changes (add-view-transitions).
+     */
+    const type = event.navigationType === "traverse" && event.destination.index < (navigation.currentEntry?.index ?? -1) ? "back" : "forward";
+    let prepared = null;
+    // A redirect answer leaves the entry at url until the navigation is
+    // done; then the entry gets the destination, as an HTTP redirect would
+    // have given it. With a precommit handler the browser takes the
+    // destination before it commits.
+    let redirected = false;
+    const settleAddress = (address) => {
+      if (!redirected) return;
+      redirected = false;
+      const transition = navigation.transition;
+      const fix = () => history.replaceState(history.state, "", address.href);
+      if (transition) transition.finished.then(fix, () => {});
+      else fix();
+    };
+    /**
+     * abandoned runs when the navigation was aborted before its page was
+     * shown. A newer navigation takes over and decides what is shown.
+     * Without one (the visitor pressed Stop) the address may already show a
+     * page that is not on screen: then that page is loaded. An entry of the
+     * page on screen (the application's own) needs nothing.
+     */
+    const abandoned = () =>
+      queueMicrotask(() => {
+        stopped();
+        if (navigation.transition === null && ownerOf(navigation.currentEntry?.key)?.page !== shownUrl) pages.loadDocument(null);
+      });
+    const options = {
+      /**
+       * The browser scrolls (to the top, to the fragment, or back to where a
+       * traversed entry was) when the runtime calls scroll() after the swap.
+       */
+      scroll: "manual",
+      async handler() {
+        try {
+          prepared ??= await pages.prepare(url, event.signal);
+        } catch (error) {
+          if (event.signal.aborted) {
+            abandoned();
+            throw error;
+          }
+          if (event.navigationType === "traverse") {
+            if (!error.refused) console.warn("templstack: loading the page instead", error);
+            // The entry is the page's own: loading it is the normal load.
+            pages.loadDocument(null, false, navigation.currentEntry?.key ?? null);
+            return;
+          }
+          // Without a precommit handler the address shows url already. It
+          // goes back first: for a download the document stays, and the
+          // address must not claim otherwise; a refused redirect
+          // destination stays on the page.
+          history.replaceState(history.state, "", from);
+          pages.end();
+          if (error.refused) {
+            // A committed push cannot be undone: once the navigation is
+            // done, going back leaves the visitor on the entry they were on,
+            // as the History driver does. The refused entry stays forward,
+            // with the same address.
+            const pushed = navigation.currentEntry?.key;
+            const back = () => navigation.currentEntry?.key === pushed && settled(navigation.back());
+            if (event.navigationType === "push") navigation.transition?.finished.then(back, () => {});
+            return;
+          }
+          console.warn("templstack: loading the page instead", error);
+          pages.loadDocument(error.target ?? url, event.navigationType === "replace");
+          return;
+        }
+        redirected ||= prepared.redirected;
+        // The swap and the scroll run inside a view transition when the page
+        // opted in, unless the browser animated the traversal itself; the
+        // navigation is done when they ran.
+        const around = { type, decidedBy: taken.link, skip: event.hasUAVisualTransition === true, superseded: () => event.signal.aborted };
+        /**
+         * The entry this navigation committed: a navigation the new page
+         * starts while it binds may commit another before after() runs.
+         */
+        const entry = navigation.currentEntry?.key;
+        const swapped = pages.show(prepared, around, () => {
+          // The page on screen is named where the swap ran, so a navigation
+          // aborted during it (started while the page binds) still leaves
+          // it named; then a page shown by back or forward gets its snapshot
+          // back, inside the transition's update, before the scroll.
+          shownUrl = pages.urlState.pageOf(prepared.address);
+          appEntries.delete(entry);
+          remember(ownEntries, entry, shownPage());
+          pages.snapshots.shown(entry, prepared.address, event.navigationType === "traverse");
+          try {
+            if (!taken.noscroll) event.scroll();
+          } catch {
+            // Already scrolled, or the navigation was cancelled meanwhile.
+          }
+        });
+        if (swapped) {
+          await swapped;
+          // Aborted while the browser captured the old page (Stop, a
+          // fragment link, a script's navigation): the update changed
+          // nothing.
+          if (event.signal.aborted) return abandoned();
+        }
+        // The rest waits until the navigation is done: Chrome finishes its
+        // scroll handling only then, and a page that reacts to the event
+        // must not have its own scrolling undone.
+        const { address } = prepared;
+        settleAddress(address);
+        const done = () => pages.announce(address);
+        const transition = navigation.transition;
+        if (transition) transition.finished.then(done, () => {});
+        else done();
+      },
+    };
+    // A traversal takes no precommit handler, also where the browser makes
+    // it cancelable: its controller cannot redirect it, so a redirect met on
+    // the way would fail the navigation. The handler shows the destination,
+    // and the entry gets its address once the traversal is done.
+    if (precommit && event.cancelable && event.navigationType !== "traverse") {
+      options.precommitHandler = async (controller) => {
+        try {
+          prepared = await pages.prepare(url, event.signal);
+        } catch (error) {
+          // A refused redirect destination cancels the navigation: the page
+          // stays.
+          if (event.signal.aborted) queueMicrotask(stopped);
+          else pages.end();
+          if (event.signal.aborted || error.refused) throw error;
+          console.warn("templstack: loading the page instead", error);
+          // A new navigation from a script, which is not intercepted, ends
+          // this one and loads the document.
+          pages.loadDocument(error.target ?? url, event.navigationType === "replace");
+          throw Object.assign(error, { loadsAsDocument: true });
+        }
+        // The browser commits the destination of a redirect answer.
+        if (prepared.redirected && typeof controller?.redirect === "function") {
+          controller.redirect(prepared.address.href);
+          prepared = { ...prepared, redirected: false };
+        }
+      };
+    }
+    event.intercept(options);
+  });
+};

@@ -1,0 +1,10 @@
+package posts
+
+// Summary is the page for /posts/summary. Marked root, it renders inside the
+// root layout only: the posts layout around its neighbours is left out.
+//
+//templstack:page root
+templ Summary() {
+	<h2 class="summary">Summary</h2>
+	<p>{ len(titles) } posts.</p>
+}

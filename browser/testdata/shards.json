@@ -1,0 +1,100 @@
+{
+ "starts": [
+  {
+   "name": "hello.results",
+   "instance": "1",
+   "words": [],
+   "payload": "[[0,\"t\",\"go\"],\"10\"]",
+   "comment": "ts# TOKEN hello.results 1 [[0,\"t\",\"go\"],\"10\"]"
+  },
+  {
+   "name": "hello.report",
+   "instance": "2.1",
+   "words": ["defer"],
+   "payload": "[]",
+   "comment": "ts# TOKEN hello.report 2.1 defer []"
+  },
+  {
+   "name": "hello.search",
+   "instance": "3",
+   "words": ["debounce=300"],
+   "payload": "[[0,\"t\",\"\"]]",
+   "comment": "ts# TOKEN hello.search 3 debounce=300 [[0,\"t\",\"\"]]"
+  },
+  {
+   "name": "hello.feed",
+   "instance": "4",
+   "words": ["lazy", "debounce=200", "every=10000"],
+   "payload": "[]",
+   "comment": "ts# TOKEN hello.feed 4 lazy debounce=200 every=10000 []"
+  },
+  {
+   "name": "tool.cards",
+   "instance": "2",
+   "words": ["lazy", "every=5000", "live=4294967300"],
+   "payload": "[]",
+   "comment": "ts# TOKEN tool.cards 2 lazy every=5000 live=4294967300 []"
+  }
+ ],
+ "limits": {
+  "debounceMinMs": 1,
+  "debounceMaxMs": 10000,
+  "everyMinMs": 1000,
+  "everyMaxMs": 86400000,
+  "pollMinMs": 1000,
+  "pollMaxMs": 86400000,
+  "liveGenMax": 9007199254740991,
+  "liveFrameMs": 100,
+  "liveNames": 64,
+  "liveLineBytes": 4096,
+  "liveRequests": 4
+ },
+ "end": "/ts# TOKEN",
+ "malformed": [
+  "ts# TOKEN hello.results 1 later []",
+  "ts# TOKEN hello.results 1 defer defer []",
+  "ts# TOKEN hello.results 1 Defer []",
+  "ts# TOKEN hello.results 1 defer= []",
+  "ts# TOKEN hello.results 1 defer",
+  "ts# TOKEN hello.results 1  []",
+  "ts# TOKEN hello.results 1 [] defer",
+  "ts# TOKEN hello.results 1 lazy=1 []",
+  "ts# TOKEN hello.results 1 debounce []",
+  "ts# TOKEN hello.results 1 debounce=0 []",
+  "ts# TOKEN hello.results 1 debounce=10001 []",
+  "ts# TOKEN hello.results 1 debounce=01 []",
+  "ts# TOKEN hello.results 1 every=999 []",
+  "ts# TOKEN hello.results 1 every=86400001 []",
+  "ts# TOKEN hello.results 1 every=1000 every=1000 []",
+  "ts# TOKEN hello.results 1 defer lazy []",
+  "ts# TOKEN hello.results 1 every=1000 debounce=300 []",
+  "ts# TOKEN hello.results 1 debounce=300 defer []",
+  "ts# TOKEN hello.results 1 debounce=+5 []",
+  "ts# TOKEN hello.results 1 debounce=-5 []",
+  "ts# TOKEN hello.results 1 debounce=1.5 []",
+  "ts# TOKEN hello.results 1 debounce=1e3 []",
+  "ts# TOKEN hello.results 1 debounce= []",
+  "ts# TOKEN tool.cards 1 live []",
+  "ts# TOKEN tool.cards 1 live= []",
+  "ts# TOKEN tool.cards 1 live=9007199254740992 []",
+  "ts# TOKEN tool.cards 1 live=10000000000000000 []",
+  "ts# TOKEN tool.cards 1 live=07 []",
+  "ts# TOKEN tool.cards 1 live=1 live=1 []",
+  "ts# TOKEN tool.cards 1 live=1 every=1000 []",
+  "ts# TOKEN tool.cards 1 every=1000000000 []"
+ ],
+ "liveFrames": ["open", "refresh", "ping", "reconnect", "shutdown"],
+ "digests": [
+  {"html": "<p>a</p>", "token": "", "nonce": "", "digest": "313ddeHg4_7i60xNehYPJg"},
+  {"html": "<ul data-ts-x=\"ABCDEFGHIJKLMNOPQRSTUVWXYZ list\"><li>a</li></ul><!--/ts# ABCDEFGHIJKLMNOPQRSTUVWXYZ-->", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "nonce": "", "digest": "h5SHNergNnElc2_7nSUPMQ"},
+  {"html": "<script nonce=\"n0nce\">go()</script>", "token": "", "nonce": "n0nce", "digest": "gueqfFih8o_eTxqdl4OoVQ"},
+  {"html": "<script nonce=\"\">go()</script>", "token": "", "nonce": "", "digest": "gueqfFih8o_eTxqdl4OoVQ"},
+  {"html": "<p>café</p>", "token": "", "nonce": "", "digest": "dIrjkaFwVOmAqvDc-Iq8Ig"}
+ ],
+ "resolved": [
+  {"name": "a page signal", "table": "{\"s\":[[0,\"t\",\"go\"]]}", "payload": "[[0],\"10\"]", "resolves": "[[0,\"t\",\"go\"],\"10\"]"},
+  {"name": "a scoped signal with a binding", "table": "{\"s\":[[\"1:0\",\"t\",\"x\",[\"q\",\"q\",\"\"]],[2,\"b\",true]]}", "payload": "[[\"1:0\"],[2]]", "resolves": "[[\"1:0\",\"t\",\"x\",[\"q\",\"q\",\"\"]],[2,\"b\",true]]"},
+  {"name": "an inline entry passes through", "table": "{\"s\":[[0,\"t\",\"go\"]]}", "payload": "[[0,\"t\",\"a\"],{\"N\":\"1\"}]", "resolves": "[[0,\"t\",\"a\"],{\"N\":\"1\"}]"},
+  {"name": "an identity the table lacks stays", "table": "{\"s\":[[0,\"t\",\"go\"]]}", "payload": "[[9]]", "resolves": "[[9]]"}
+ ]
+}

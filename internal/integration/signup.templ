@@ -1,0 +1,33 @@
+package integration
+
+import "github.com/yspoof/templstack/ui"
+
+// SignUp is a form with a nested field, a number, a checkbox, errors next
+// to the fields and one of its own. Without JavaScript a failure comes back
+// as this page with status 422 and the input kept; with it, the errors
+// update in place and focus moves to the first field in error.
+//
+//templstack:page
+templ SignUp() {
+	{{ v := signUp.Values(SignUpInput{}) }}
+	{{ welcome := ui.Request(ctx).URL.Query().Get("welcome") }}
+	<section class="card" id="signup">
+		<h1>Sign up</h1>
+		if welcome != "" {
+			<p class="welcome">Welcome, { welcome }!</p>
+		}
+		<form { signUp.Attrs()... }>
+			<p class="form-error" role="alert">{ signUp.Error("") }</p>
+			<label>Name <input name="Name" value={ v.Name }/></label>
+			<span class="name-error">{ signUp.Error("Name") }</span>
+			<label>Age <input name="Age" type="number" value={ ageText(v.Age) }/></label>
+			<span class="age-error">{ signUp.Error("Age") }</span>
+			<label>City <input name="Address.City" value={ v.Address.City }/></label>
+			<span class="city-error">{ signUp.Error("Address.City") }</span>
+			<label><input name="Terms" type="checkbox" checked?={ v.Terms }/> I accept the terms</label>
+			<span class="terms-error">{ signUp.Error("Terms") }</span>
+			<button class="submit" disabled?={ signUp.Pending() }>Sign up</button>
+			<span class="failed">{ signUp.Failed() }</span>
+		</form>
+	</section>
+}

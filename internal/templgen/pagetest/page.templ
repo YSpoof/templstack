@@ -1,0 +1,18 @@
+package pagetest
+
+import . "github.com/yspoof/templstack/rx"
+
+// Page uses a derived value read by two texts, an effect, a class toggle, a
+// style toggle and bindings, for the page test.
+templ Page() {
+	{{ qty := State(ctx, 2) }}
+	{{ size := State(ctx, "m") }}
+	{{ changes := State(ctx, 0) }}
+	{{ total := Derived(ctx, qty.Get() * 3) }}
+	<p>{ total.Get() }</p>
+	<p>{ total.Get() + changes.Get() }</p>
+	@Effect(qty.Get(), func(q int) { changes.Set(changes.Get() + 1) })
+	<div { Class("card", "big", total.Get() > 5)... } { Style("", "color", If(qty.Get() > 1, "red", ""))... }></div>
+	<input type="number" { Bind(qty)... }/>
+	<input type="radio" name="size" { BindGroup(size, "m")... }/>
+}

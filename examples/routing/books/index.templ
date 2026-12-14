@@ -1,0 +1,15 @@
+package books
+
+import "strconv"
+
+// Index is the page for /books: index.templ takes its directory's URL.
+//
+//templstack:page
+templ Index() {
+	<h1>Books</h1>
+	<ul class="books">
+		for _, b := range shelf {
+			<li><a href={ templ.SafeURL("/books/" + strconv.Itoa(b.ID)) }>{ b.Title }</a></li>
+		}
+	</ul>
+}

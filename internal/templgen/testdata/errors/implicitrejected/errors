@@ -1,0 +1,1 @@
+rejected.templ:12:7: calling strings.ToUpper is not supported in a reactive expression

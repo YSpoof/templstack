@@ -1,0 +1,10 @@
+package pkgfuncs
+
+// tax is declared in another template and reads a package variable.
+func tax(n int) int {
+	return n * rate / 100
+}
+
+templ Other() {
+	<p>other</p>
+}

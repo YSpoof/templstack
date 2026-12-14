@@ -1,0 +1,274 @@
+package ui
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/ui/internal/link"
+)
+
+// Page returns a handler that renders the component returned by page for
+// each request. The request passed to page carries the render context, so
+// page may create signals from r.Context() with rx.State. The whole page is
+// rendered into memory first: on success it is sent with the status the
+// render asked for (200, or 404 through NotFound); on an error or a panic
+// the response is 500 with none of the page, and the failure is logged. A
+// render that recorded a redirect (Redirect, Moved) answers with it instead,
+// whatever error it returned; a panic stays a 500. A render that failed with
+// a status (Fail) answers with the plain answer of that status, without
+// any of the page, and is not logged. A page rendered for GET or HEAD carries the header X-Templstack-Page with the
+// program's build, the one its script element announces, which the browser
+// runtime requires before it shows a page in place. Every answer carries
+// Cache-Control: private, no-cache, unless the application set a
+// Cache-Control before. A prefetch of the runtime that carries a flash
+// cookie is answered 204 No Content without running page (Flashed).
+func Page(page func(r *http.Request) templ.Component) http.Handler {
+	return servePage(page, nil)
+}
+
+// servePage is Page with error pages. When the page fails, returns NoPage
+// or fails with a status by Fail, errorPages gives the error pages to try,
+// nearest first, for status 500, 404 or the chosen one; each is rendered in
+// turn until one succeeds, which is sent with that status. When errorPages
+// is nil or none of them renders, the answer is the plain one of the status.
+// Every failure but a chosen status is logged once, and nothing is sent
+// before a render succeeded.
+func servePage(page func(r *http.Request) templ.Component, errorPages link.ErrorPages) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw, r = install(rw, r)
+		r, report := collectFailures(r)
+		defer report()
+		if refuseDevHost(rw, r) || declinePrefetch(rw, r) {
+			return
+		}
+		noteEntry(r)
+		if r.Method == http.MethodPost {
+			// A form submission: answered, or the page rendered again for
+			// its failure, with r carrying the outcome.
+			var done bool
+			if r, done = serveForm(rw, r, page); done {
+				return
+			}
+		}
+		// One value for the header and the script element, also when a
+		// registration lands during the render.
+		build := currentBuild()
+		// Page code cannot reach the response, so its headers are the
+		// ones it is written with.
+		policy := responsePolicy(rw.Header())
+		r = withAnswerHeader(r, rw.Header()) // for the visitor's tag (snapshot.go)
+		out, err := renderPage(page, r, build, policy)
+		if err != nil {
+			status := http.StatusInternalServerError
+			chosen, failed := errors.AsType[failStatus](err)
+			switch {
+			case errors.Is(err, errNoPage):
+				status = http.StatusNotFound
+			case failed:
+				status = int(chosen)
+			default:
+				logFailure(r, Failure{Kind: "page", Status: status, Err: err}, "ui: page render failed",
+					"method", r.Method, "path", r.URL.Path, "error", err)
+			}
+			out, err = renderErrorPage(errorPages, r, status, build, policy)
+			if err != nil {
+				sessionCache(rw.Header(), r)
+				privateCache(rw.Header())
+				answerFailure(rw, status)
+				return
+			}
+		}
+		sessionCache(rw.Header(), r)
+		if out.redirected {
+			answerPageRedirect(rw, r, out.to, out.status, build)
+			return
+		}
+		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			rw.Header().Set(pageHeader, build)
+		}
+		privateCache(rw.Header())
+		rw.WriteHeader(out.status)
+		_, _ = rw.Write(out.html) // the client went away; nothing to do
+	})
+}
+
+// rendered is a page that rendered: its HTML and status, or, when
+// redirected, the redirect to to its render recorded, with the redirect's
+// status.
+type rendered struct {
+	html       []byte
+	status     int
+	redirected bool
+	to         string
+}
+
+// privateCache sets Cache-Control: private, no-cache on a page response
+// that carries no Cache-Control: a page is one visitor's render, with its
+// token, which no shared cache may store. A Cache-Control the application
+// set before, as in a handler around the page's, stays.
+func privateCache(h http.Header) {
+	if len(h.Values("Cache-Control")) == 0 {
+		h.Set("Cache-Control", "private, no-cache")
+	}
+}
+
+// errNoPage is what renderPage returns for a page function that returned
+// NoPage.
+var errNoPage = errors.New("ui: the path names no page")
+
+// renderErrorPage renders the first of the error pages that renders, with
+// status unless it redirected, and logs each one that fails but by a chosen
+// status (Fail). A page that is
+// nil, because its layouts cannot take the path's parameters, is passed
+// over. None is tried once the request's context is done: nobody reads it.
+func renderErrorPage(errorPages link.ErrorPages, r *http.Request, status int, build, policy string) (rendered, error) {
+	if errorPages == nil || r.Context().Err() != nil {
+		return rendered{}, errNoPage
+	}
+	for _, errorPage := range errorPages(r, status) {
+		out, err := renderPage(func(*http.Request) templ.Component {
+			c := errorPage()
+			if c == nil {
+				return skipped
+			}
+			return c
+		}, r, build, policy)
+		if errors.Is(err, errSkipped) {
+			continue
+		}
+		// An error page that failed by Fail is passed over, the status
+		// of the request kept, without a log line: a guard in a layout
+		// around it chose that.
+		if _, failed := errors.AsType[failStatus](err); failed {
+			continue
+		}
+		if err != nil {
+			logFailure(r, Failure{Kind: "error page", Status: status, Err: err}, "ui: error page render failed",
+				"method", r.Method, "path", r.URL.Path, "status", status, "error", err)
+			continue
+		}
+		if !out.redirected {
+			out.status = status
+		}
+		return out, nil
+	}
+	return rendered{}, errNoPage
+}
+
+// renderPage renders the page for r into memory, so that nothing is sent
+// before the whole page has rendered, and turns a panic into an error. The
+// script element announces build; the head digest holds policy, as
+// responsePolicy writes it. A redirect the render recorded wins over the
+// status and over the error the render returned, but not over a panic; a
+// failure the render recorded (Fail) is returned as the error failure
+// gives, also over the error the render returned.
+func renderPage(page func(r *http.Request) templ.Component, r *http.Request, build, policy string) (out rendered, err error) {
+	defer dropCookies(r, &err)()
+	defer recoverPanic(&err)
+	rc := &render.Context{}
+	rc.KeepTable()
+	ctx, hs := withHead(withBuild(render.With(r.Context(), rc), build))
+	// The request that page and ui.Request see carries the render context.
+	rc.Request = r.WithContext(ctx)
+	component := page(rc.Request)
+	switch component {
+	case nil:
+		return rendered{}, errors.New("ui: the page function returned no component")
+	case noPage:
+		return rendered{}, errNoPage
+	case skipped:
+		return rendered{}, errSkipped
+	}
+	var buf bytes.Buffer
+	err = component.Render(ctx, &buf)
+	warnVisitor(rc, rc.Request) // snapshot.go
+	if rc.Outcome.Failed {
+		return rendered{}, failure("ui.Fail", rc.Outcome.Status)
+	}
+	if rc.Outcome.Ended() {
+		return rendered{status: rc.Outcome.Status, redirected: true, to: rc.Outcome.Redirect}, nil
+	}
+	if err != nil {
+		return rendered{}, err
+	}
+	html, err := finishHead(render.PlaceTable(buf.Bytes(), rc.SignalTable()), hs, rc, policy)
+	if err != nil {
+		return rendered{}, err
+	}
+	return rendered{html: html, status: cmp.Or(rc.Status, formStatus(ctx))}, nil
+}
+
+// NotFound returns a component that renders c and makes the page's response
+// status 404. A nil c renders nothing and still sets the status.
+func NotFound(c templ.Component) templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		render.Must(ctx, "ui.NotFound").Status = http.StatusNotFound
+		if c == nil {
+			return nil
+		}
+		return c.Render(ctx, w)
+	})
+}
+
+// Wrap returns a component that renders outer with inner as its children,
+// which outer places with { children... }. The generated route handler puts
+// a page inside its layouts with it.
+func Wrap(outer, inner templ.Component) templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		return outer.Render(templ.WithChildren(ctx, inner), w)
+	})
+}
+
+// Scripts returns the script element that loads the browser runtime, after
+// a modulepreload link for each module the runtime loads at start, so the
+// browser asks for them all while it reads the page. Put it in the head of
+// the document. In a page render it announces the render's
+// token, the program's build, which the page's X-Templstack-Page header repeats,
+// and the digest of the page's head, which has to be equal on two pages for
+// the browser to show one in place of the other; in development mode also
+// the process's identity; under ServiceWorker, data-templstack-worker, which
+// makes the runtime register the worker; with a session (or a name
+// SnapshotVisitor gave), data-templstack-visitor, the visitor's tag the
+// runtime keeps snapshots under. With a nonce in the context
+// (templ.WithNonce) the element and the links carry it, for a content
+// security policy with nonces:
+//
+//	<link rel="modulepreload" href="/_templstack/runtime-HASH/expr.js" nonce="N">...
+//	<script type="module" src="/_templstack/runtime-HASH/runtime.js" nonce="N" data-templstack-token="T" data-templstack-build="B" data-templstack-head="D"></script>
+//
+// HASH names the runtime's modules (see Assets), the same in every mode.
+func Scripts() templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		// In development mode the attribute holds the identity of the build
+		// that rendered the page: the runtime reloads when the event stream
+		// (see Assets) names another one, also when the first message it
+		// receives already comes from a restarted process.
+		dev := ""
+		if render.Dev {
+			dev = ` data-templstack-dev="` + templ.EscapeString(buildID) + `"`
+		}
+		// Under a content security policy with nonces the element needs the
+		// render's nonce, which templ.WithNonce puts in the context.
+		nonce := ""
+		if n := templ.GetNonce(ctx); n != "" {
+			nonce = ` nonce="` + templ.EscapeString(n) + `"`
+		}
+		_, err := io.WriteString(w, preloadLinks(nonce)+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+`></script>`)
+		return err
+	})
+}
+
+// runtimeScriptStart returns the start of the runtime's script element up
+// to its src, which names the runtime directory; render.RuntimeScriptPrefix
+// is its prefix.
+func runtimeScriptStart() string {
+	return `<script type="module" src="` + AssetsPath + runtimeDir() + `/runtime.js"`
+}

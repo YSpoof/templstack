@@ -1,0 +1,13 @@
+package implicitrejected
+
+import (
+	"strings"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Shout(label string) {
+	{{ name := State(ctx, "x") }}
+	<p>{ strings.ToUpper(label) }</p>
+	<p>{ strings.ToUpper(name.Get()) }</p>
+}

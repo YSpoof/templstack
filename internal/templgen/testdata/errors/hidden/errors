@@ -1,0 +1,2 @@
+.json.templ:1:1: a template whose name starts with . or _ is ignored by the Go tool, and so is the Go generated from it: rename it
+_draft.templ:1:1: a template whose name starts with . or _ is ignored by the Go tool, and so is the Go generated from it: rename it

@@ -1,0 +1,37 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Order is the page for /: a price and a quantity as a visitor types them,
+// in Brazilian notation, and the line's total. The total and the cents are
+// two reactive expressions that call the package functions of money.go;
+// the browser computes them on each key, and the server computes the same
+// text when asked.
+//
+//templstack:page
+templ Order() {
+	{{ price := State(ctx, "1.234,56") }}
+	{{ qty := State(ctx, "1,5") }}
+	{{ answer := State(ctx, "") }}
+	{{ answers := State(ctx, 0) }}
+	<!DOCTYPE html>
+	<html lang="pt-BR">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Money</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Money</h1>
+			<label>Price <input type="text" class="price" { Bind(price)... }/></label>
+			<label>Quantity <input type="text" class="qty" { Bind(qty)... }/></label>
+			<p>Total: <output class="total">{ totalText(price.Get(), qty.Get()) }</output></p>
+			<p><span class="cents">{ lineCents(price.Get(), qty.Get()) }</span> cents</p>
+			<button class="confirm" { on.Click(func() { answer.Set(confirm.Call(price.Get(), qty.Get())); answers.Set(answers.Get() + 1) })... }>Ask the server</button>
+			<p>Server, answer <span class="answers">{ answers.Get() }</span>: <output class="answer">{ answer.Get() }</output></p>
+		</body>
+	</html>
+}

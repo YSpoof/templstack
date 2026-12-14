@@ -1,0 +1,174 @@
+package main
+
+import (
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/yspoof/templstack/ui/uitest"
+)
+
+func values(name, age, city string, terms bool) url.Values {
+	v := url.Values{"Name": {name}, "Age": {age}, "Address.City": {city}}
+	if terms {
+		v.Set("Terms", "on")
+	}
+	return v
+}
+
+// TestPage: the form posts to the page itself.
+func TestPage(t *testing.T) {
+	page := uitest.New(t, Handler()).Get("/")
+	if page.Status != 200 || !strings.Contains(page.Body, `<form method="post" action="/?_form=forms.signUp"`) {
+		t.Errorf("%d\n%s", page.Status, page.Body)
+	}
+}
+
+// flashCookie is the Set-Cookie of the welcome flash for linus.
+const flashCookie = "__Host-flash=success%3AWelcome%2C+linus%21; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax"
+
+// TestWithoutJavaScript: success is a redirect that carries the flash, a
+// failure the page again with 422, the errors next to the fields and the
+// input kept.
+func TestWithoutJavaScript(t *testing.T) {
+	c := uitest.New(t, Handler())
+	answer := c.Submit("/", signUp, values("linus", "042", "Lisbon", true))
+	if answer.Status != http.StatusSeeOther || answer.Redirect() != "/" || answer.Header.Get("Set-Cookie") != flashCookie {
+		t.Errorf("success: %d %v", answer.Status, answer.Header)
+	}
+	answer = c.Submit("/", signUp, values("linus", "12", "", false))
+	for _, want := range []string{"must be from 13 to 150", "is required", "must be accepted", `value="linus"`, `value="12"`} {
+		if answer.Status != 422 || !strings.Contains(answer.Body, want) {
+			t.Errorf("failure: %d, no %q in\n%s", answer.Status, want, answer.Body)
+		}
+	}
+	// A number that does not parse: the function does not run.
+	if answer := c.Submit("/", signUp, values("linus", "abc", "Lisbon", true)); answer.Status != 422 || !strings.Contains(answer.Body, "is not a whole number") {
+		t.Errorf("not a number: %d", answer.Status)
+	}
+}
+
+// TestInPlace: with JavaScript, success is the redirect answer and a
+// failure the errors alone.
+func TestInPlace(t *testing.T) {
+	c := uitest.New(t, Handler())
+	if answer := c.Submit("/", signUp, values("linus", "42", "Lisbon", true), uitest.InPlace()); answer.Status != http.StatusNoContent || answer.Redirect() != "/" ||
+		answer.Header.Get("Set-Cookie") != flashCookie {
+		t.Errorf("success: %d %v", answer.Status, answer.Header)
+	}
+	if answer := c.Submit("/", signUp, values("ada", "42", "Lisbon", true), uitest.InPlace()); answer.Status != 422 ||
+		!maps.Equal(answer.FormErrors(), map[string]string{"": "This name is taken: try another."}) {
+		t.Errorf("failure: %d %q", answer.Status, answer.Body)
+	}
+}
+
+// TestRefused: what the framework refuses before the function runs.
+func TestRefused(t *testing.T) {
+	c := uitest.New(t, Handler())
+	for _, tc := range []struct {
+		what, body, header, value string
+		status                    int
+	}{
+		{"from another site", values("linus", "42", "Lisbon", true).Encode(), "Sec-Fetch-Site", "cross-site", http.StatusForbidden},
+		{"a field the form does not have", "Emial=x", "", "", http.StatusBadRequest},
+		{"a file upload", "x", "Content-Type", "multipart/form-data; boundary=x", http.StatusUnsupportedMediaType},
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/?_form=forms.signUp", strings.NewReader(tc.body))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		if tc.header != "" {
+			r.Header.Set(tc.header, tc.value)
+		}
+		if answer := c.Do(r); answer.Status != tc.status {
+			t.Errorf("%s: %d, want %d", tc.what, answer.Status, tc.status)
+		}
+	}
+}
+
+// TestFlashShownOnce: the page after the redirect shows the flash, deletes
+// its cookie and is not stored; the next page shows none.
+func TestFlashShownOnce(t *testing.T) {
+	c := uitest.New(t, Handler())
+	c.SetCookie("flash", "success:Welcome, linus!")
+	page := c.Get("/")
+	if !strings.Contains(page.Body, `<p class="flash flash-success" role="status">Welcome, linus!</p>`) ||
+		page.Header.Get("Cache-Control") != "private, no-store" || !strings.HasPrefix(page.Header.Get("Set-Cookie"), "__Host-flash=; Path=/; Max-Age=0;") {
+		t.Errorf("with the flash: %v\n%s", page.Header, page.Body)
+	}
+	page = c.Get("/")
+	if strings.Contains(page.Body, `class="flash`) || page.Header.Get("Cache-Control") != "private, no-cache" || page.Header.Get("Set-Cookie") != "" {
+		t.Errorf("without: %v", page.Header)
+	}
+}
+
+// TestDialogStays: the dialog's form stays on the page in place, renders
+// the list again and carries the flash in a header, no cookie; without
+// JavaScript it goes back to the page with the flash's cookie. A name on
+// the list is refused. The page's toast is on.Flash's.
+func TestDialogStays(t *testing.T) {
+	emptyList(t)
+	c := uitest.New(t, Handler())
+	answer := c.Submit("/", addItem, url.Values{"Name": {"Tea"}}, uitest.InPlace())
+	stayed, keep := answer.Stayed()
+	kind, text := answer.Flash()
+	events := answer.Emitted()
+	if answer.Status != http.StatusNoContent || !stayed || keep || !answer.Refreshes(itemList) ||
+		kind != "success" || text != "Added Tea." || len(events) != 1 || events[0] != (uitest.Event{Name: "app:added", Detail: "Tea"}) || answer.Header.Get("Set-Cookie") != "" {
+		t.Errorf("in place: %d %v", answer.Status, answer.Header)
+	}
+	answer = c.Submit("/", addItem, url.Values{"Name": {"Milk"}})
+	kind, text = answer.Flash()
+	if answer.Status != http.StatusSeeOther || answer.Redirect() != "/" || kind != "success" || text != "Added Milk." ||
+		!strings.HasPrefix(answer.Header.Get("Set-Cookie"), "__Host-flash=success%3AAdded+Milk.;") || answer.Header.Get("X-Templstack-Flash") != "" {
+		t.Errorf("document: %d %v", answer.Status, answer.Header)
+	}
+	if answer := c.Submit("/", addItem, url.Values{"Name": {"Tea"}}, uitest.InPlace()); answer.Status != 422 ||
+		!maps.Equal(answer.FormErrors(), map[string]string{"Name": "is already on the list"}) {
+		t.Errorf("twice: %d %q", answer.Status, answer.Body)
+	}
+	// The toast is filled by on.Flash, a trigger: no script of the page's
+	// own.
+	page := uitest.New(t, Handler()).Get("/")
+	clean := page.Clean()
+	for _, want := range []string{"<li>Tea</li><li>Milk</li>", `<p class="toast" role="status" hidden data-kind=""></p>`} {
+		if !strings.Contains(clean, want) {
+			t.Errorf("the page lacks %s", want)
+		}
+	}
+	if strings.Contains(clean, "<script") || !strings.Contains(page.Body, " t flash ") {
+		t.Errorf("a script of the page's own, or no flash trigger:\n%s", page.Body)
+	}
+}
+
+// emptyList empties the list for a test, and again after it.
+func emptyList(t *testing.T) {
+	empty := func() {
+		items.Lock()
+		defer items.Unlock()
+		items.names = nil
+	}
+	empty()
+	t.Cleanup(empty)
+}
+
+// TestFlashEscaped: the flash's cookie is the visitor's to write. Its text
+// is shown escaped, and a kind outside a to z, 0 to 9 and -, which the page
+// writes into a class, reads as no flash and deletes the cookie.
+func TestFlashEscaped(t *testing.T) {
+	c := uitest.New(t, Handler())
+	c.SetCookie("flash", `error:</p><script>alert(1)</script>"'&`)
+	page := c.Get("/")
+	if !strings.Contains(page.Body, `<p class="flash flash-error" role="status">&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#34;&#39;&amp;</p>`) || strings.Contains(page.Body, "<script>alert") {
+		t.Errorf("the text:\n%s", page.Body)
+	}
+	for _, kind := range []string{`x"><script>alert(1)</script>`, `x y`, `X`, ``} {
+		c.SetCookie("flash", kind+":text")
+		page = c.Get("/")
+		if strings.Contains(page.Body, `class="flash`) || strings.Contains(page.Body, "<script>alert") || !strings.HasPrefix(page.Header.Get("Set-Cookie"), "__Host-flash=; Path=/; Max-Age=0;") {
+			t.Errorf("kind %q: %v\n%s", kind, page.Header, page.Body)
+		}
+	}
+}

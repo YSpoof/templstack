@@ -1,0 +1,6 @@
+@import "tailwindcss" source(none);
+@source "../**/*.templ";
+@source "../**/*.go";
+@source not "../**/*_templ.go";
+@source not "../**/*_test.go";
+@source not "../.templstack";

@@ -1,0 +1,78 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Attributes is the page for /: a details toggle, an SVG whose attribute
+// follows a button, and a picture.
+//
+//templstack:page
+templ Attributes() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Attributes</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Attributes</h1>
+			@Details("the feature list") {
+				<ul class="features">
+					<li>reactive attributes</li>
+					<li>boolean attributes</li>
+					<li>URL attributes</li>
+				</ul>
+			}
+			@Zoom()
+			@Picture("/pictures/small.png")
+		</body>
+	</html>
+}
+
+// Details hides its children until the button is pressed. They are rendered
+// on the server either way; the browser only changes the hidden attribute.
+// aria-expanded is an ordinary attribute: its text is the value of If.
+templ Details(summary string) {
+	{{ open := State(ctx, false) }}
+	<section class="details">
+		<button { on.Click(func() { open.Set(!open.Get()) })... } aria-expanded={ If(open.Get(), "true", "false") }>
+			{ If(open.Get(), "Hide", "Show") }
+			{ " " + summary }
+		</button>
+		<div class="body" hidden?={ !open.Get() }>
+			{ children... }
+		</div>
+	</section>
+}
+
+// Zoom shows an attribute the browser treats with care: the viewBox of an
+// SVG keeps its capital B. The button is disabled while the drawing is whole.
+templ Zoom() {
+	{{ zoomed := State(ctx, false) }}
+	<p>
+		<svg class="drawing" width="120" height="120" viewBox={ If(zoomed.Get(), "0 0 50 50", "0 0 100 100") }>
+			<circle cx="25" cy="25" r="20" fill="teal"></circle>
+		</svg>
+		<button class="zoom" { on.Click(func() { zoomed.Set(true) })... } disabled?={ zoomed.Get() }>Zoom</button>
+		<button class="whole" { on.Click(func() { zoomed.Set(false) })... } disabled?={ !zoomed.Get() }>Whole</button>
+	</p>
+}
+
+// Picture shows an image whose source a button switches. The source is a URL
+// attribute: one that is not relative and not http, https, mailto or tel,
+// such as javascript:, is written as #. The srcset of the source element
+// cannot follow state, so it is written once.
+templ Picture(initial string) {
+	{{ src := State(ctx, initial) }}
+	<p>
+		<picture>
+			<source media="(min-width: 800px)" srcset="/pictures/wide.png"/>
+			<img class="picture" alt="a picture" width="40" height="40" src={ src.Get() }/>
+		</picture>
+		<code class="src">{ src.Get() }</code>
+		<button class="large" { on.Click(func() { src.Set("/pictures/large.png") })... }>Large</button>
+	</p>
+}

@@ -1,0 +1,27 @@
+package fieldcomponent
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// BoundTextArea binds a textarea in a shared component: the generator sees
+// the element and writes BindContentRef; initial is its content.
+templ BoundTextArea(f ui.Form[Signup], name, initial string, value Signal[string]) {
+	<textarea name={ name } { Bind(value)... } aria-invalid={ If(f.Error(name) != "", "true", "false") }>{ initial }</textarea>
+}
+
+// BoundSelect binds a select; each option writes selected from initial.
+templ BoundSelect(f ui.Form[Signup], name, initial string, value Signal[string], choices []string) {
+	<select name={ name } { Bind(value)... } aria-invalid={ If(f.Error(name) != "", "true", "false") }>
+		for _, c := range choices {
+			<option value={ c } selected?={ c == initial }>{ c }</option>
+		}
+	</select>
+}
+
+// BoundCheckbox binds a checkbox to a Signal[bool]: the server writes
+// checked from it.
+templ BoundCheckbox(f ui.Form[Signup], name string, value Signal[bool]) {
+	<input type="checkbox" name={ name } { Bind(value)... } aria-invalid={ If(f.Error(name) != "", "true", "false") }/>
+}

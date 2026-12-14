@@ -1,0 +1,26 @@
+package integration
+
+import "github.com/yspoof/templstack/internal/integration/links"
+
+// morePages links, from the home page, the pages that the navigation does
+// not: with the navigation, the home page links every page. One link per
+// line, so a page added later is one line here.
+templ morePages() {
+	<p class="more">
+		More pages:
+		<a href={ links.Print() }>the todo list for printing</a>
+		<a href={ links.SignIn() }>sign in</a>
+		<a href={ links.AccountSettings() }>the account's settings</a>
+		<a href={ links.StaffAdminIndex() }>the staff room</a>
+		<a href={ links.LoadingIndex() }>a navigation that takes a while</a>
+		<a href={ links.LoadingSlow() }>the slow page itself</a>
+		<a href={ links.Searching() }>a search that shows it is waiting</a>
+		<a href={ links.Styled() }>a page styled with Tailwind CSS</a>
+		<a href={ links.Stream() }>a stream of words</a>
+		<a href={ links.NotesIndex() }>notes with a search form</a>
+		<a href={ links.NotesEdit() }>a note that asks before it is left</a>
+		<a href={ links.SignUp() }>a sign-up form</a>
+		<a href={ links.Theme() }>a theme kept in a cookie</a>
+		<a href={ links.Upload() }>a form that takes a file</a>
+	</p>
+}

@@ -1,0 +1,12 @@
+package admin
+
+// Layout shows who RequireAdmin let in: the value it put in the request's
+// context reaches every component through ctx.
+//
+//templstack:layout
+templ Layout() {
+	<section class="card admin">
+		<p class="admin-nav">Admin, signed in as <b class="admin-who">{ User(ctx) }</b></p>
+		{ children... }
+	</section>
+}

@@ -1,0 +1,16 @@
+package navigation
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+templ Bad() {
+	{{ n := State(ctx, 1) }}
+	{{ target := State(ctx, "/a") }}
+	<p>{ func() string { ui.Go("/x"); return Format(n.Get()) }() }</p>
+	<p title={ func() string { ui.Back(); return Format(n.Get()) }() }></p>
+	// A dynamic destination is accepted here; the browser checks its form.
+	<button { on.Click(func() { ui.Go(target.Get()) })... }>c</button>
+}

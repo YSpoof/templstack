@@ -1,0 +1,38 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page of the tree. Endpoints get no layout.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Endpoints</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: it shows the image the endpoint /swatches/{hex}
+// draws and links to a post and to the feed.
+//
+//templstack:page
+templ Home() {
+	<h1>Endpoints</h1>
+	<img class="swatch" src="/swatches/e8590c" alt="orange" width="64" height="64"/>
+	<p><a href="/posts/1">A post</a>, a page · <a href="/posts/feed">the feed</a>, an endpoint</p>
+}
+
+// Missing is the error page. An endpoint never gets it: its own 404 is plain.
+//
+//templstack:error
+templ Missing(status int) {
+	<h1 class="missing">Not found</h1>
+}

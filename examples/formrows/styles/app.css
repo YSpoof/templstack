@@ -1,0 +1,21 @@
+/* The example's own rules, no Tailwind: templstack generate builds them into
+   styles_templstack.css, which @ui.Styles() links. */
+.input-error {
+  border-color: red;
+}
+.error {
+  color: red;
+}
+/* The default button: off-screen, not display:none, so that Enter in a
+   field still submits through it. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1,0 +1,563 @@
+package routes
+
+import (
+	"bytes"
+	"cmp"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Generated names start with templstack, which the root package may not use, so
+// they cannot meet its names. Path parameters are held in variables named
+// by their position, templstackP1, templstackP2, and so on; error pages are rendered
+// by functions templstackE1, templstackE2, one per directory that has one.
+const (
+	reqName = "templstackR"
+	okName  = "templstackOK"
+)
+
+// emitter writes the generated file.
+type emitter struct {
+	t       *tree
+	b       bytes.Buffer
+	aliases map[*dir]string
+	support string // alias of the support package
+	comp    string // the component type, qualified by its alias
+	// errFuncs names the function that renders a directory's error page.
+	errFuncs map[*dir]string
+	// typeAliases names the packages of parameter types by import path; the
+	// root package has none.
+	typeAliases map[string]string
+	// textTypes are the named parameter types, as the file refers to them.
+	textTypes []string
+	// chains names the variable of each directory that registers a
+	// middleware chain.
+	chains map[*dir]string
+	// fail is the statement that answers a path whose parameter does not
+	// convert, in the function being written.
+	fail string
+}
+
+// emit writes the generated file.
+func (t *tree) emit(routes []*route) *Output {
+	e := &emitter{t: t, errFuncs: map[*dir]string{}}
+	for _, d := range t.dirs {
+		if d.errorPage != nil {
+			e.errFuncs[d] = "templstackE" + strconv.Itoa(len(e.errFuncs)+1)
+		}
+	}
+	e.nameChains()
+	read := e.readParams(routes)
+	ints := slices.ContainsFunc(read, isInt)
+	imports := e.imports(routes, read)
+	b := &e.b
+	b.WriteString(Header)
+	fmt.Fprintf(b, "\npackage %s\n\nimport (\n", t.dirs[0].Package)
+	if len(e.textTypes) > 0 {
+		b.WriteString("\t\"encoding\"\n")
+	}
+	b.WriteString("\t\"net/http\"\n\t\"net/url\"\n\t\"path\"\n")
+	if ints {
+		b.WriteString("\t\"strconv\"\n")
+	}
+	b.WriteString("\t\"strings\"\n\n")
+	for _, imp := range imports {
+		fmt.Fprintf(b, "\t%s %s\n", imp.alias, strconv.Quote(imp.path))
+	}
+	fmt.Fprintf(b, `)
+
+// Handler serves every page of the route tree inside its layouts, its
+// endpoints, and the framework's browser files. A page's URL answers GET and
+// HEAD, POST for a form submission (its query's _form names a form), and 405
+// to other methods; every other path gets the error page with
+// status 404, and a page that fails gets it with status 500. An endpoint
+// that answers a method other than GET, HEAD or OPTIONS is behind the
+// cross-origin protection of procedure calls: a browser's request from
+// another site gets 403 (ui.TrustOrigin admits an origin); one marked
+// open, as //templstack:handler POST open, is not, for other sites to call.
+func Handler() http.Handler {
+	templstackMux := http.NewServeMux()
+`)
+	for _, r := range routes {
+		for _, withTail := range r.variants() {
+			if r.page.kind == handlerKind {
+				e.handler(r, withTail)
+			} else {
+				e.page(r, withTail)
+			}
+		}
+	}
+	// An unclean path is redirected to its clean form first, for every
+	// method, as the mux does, so no unclean name reaches the browser files
+	// or a page. The path is cleaned in its escaped form, as the mux cleans
+	// it: an encoded slash or dot is data inside a segment, not structure,
+	// so /files/a%2F..%2Fb is not redirected. A string or rest parameter
+	// whose decoded value is . or .., or holds a slash, a backslash or a NUL
+	// byte, names no page instead, so no value stands for a directory or a
+	// path; a typed parameter's UnmarshalText decides. The target
+	// is built from the cleaned path and the raw query alone: a path-absolute
+	// reference, never a copy of the request URL, which a proxy-style request
+	// line gives a scheme and host. The cleaned path starts with a single
+	// slash, so //host/x becomes /host/x and is never read as a host. The
+	// request target *, of OPTIONS *, is no path: it goes to the mux, which
+	// answers it with 400, as it does without this handler.
+	//
+	// The browser files are served before the mux: their pattern would have
+	// no method, and beside a page pattern that starts with a parameter,
+	// such as GET /{name}/posts, neither would be more specific, so the mux
+	// would refuse the second. The prefix without its trailing slash goes to
+	// them too, so that a root parameter page never sees the value _templstack
+	// (the browser files answer it with 404). The test reads the decoded path,
+	// as the browser files do, so /%5Ftemplstack/x goes to them too: the mux
+	// decodes the segment before it matches. A page URL whose first segment
+	// is _templstack elsewhere needs no care: a directory of that name is never
+	// part of a route tree.
+	//
+	// A path that matches no page or handler under GET, or under a method a
+	// handler lists, is not found, whatever the method; one that does is
+	// the mux's, which answers 405 for a method that matches nothing there.
+	// Registering the not-found page on "/" instead would match every method
+	// and path, and keep the mux from answering 405.
+	fmt.Fprintf(b, `	templstackAssets := %[1]s.Assets()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Development mode serves local names only, for every path.
+		if %[1]s.RefuseDevHost(w, r) {
+			return
+		}
+		// The request record, for cookies and the session, before any
+		// middleware.
+		w, r = %[1]s.Install(w, r)
+		// This tree serves only its own procedures, streams, shards, forms
+		// and expressions.
+		r = %[1]s.InTree(r, templstackTree)
+		if r.RequestURI == "*" { // OPTIONS *: no path to clean; the mux answers it
+			templstackMux.ServeHTTP(w, r)
+			return
+		}
+		escaped := r.URL.EscapedPath()
+		if clean := templstackClean(escaped); clean != escaped {
+			unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
+			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, %[1]s.AssetsPath) || r.URL.Path == strings.TrimSuffix(%[1]s.AssetsPath, "/") {
+			templstackAssets.ServeHTTP(w, r)
+			return
+		}
+		if !templstackFound(templstackMux, r) {
+			%[3]s.ServeHTTP(w, r)
+			return
+		}
+		templstackMux.ServeHTTP(w, r)
+	})
+}
+
+// templstackFound reports whether a pattern of mux matches the path of r under
+// a method the tree serves.
+func templstackFound(mux *http.ServeMux, r *http.Request) bool {
+	lookup := r.WithContext(r.Context())
+	for _, method := range []string{%[2]s} {
+		lookup.Method = method
+		if _, pattern := mux.Handler(lookup); pattern != "" {
+			return true
+		}
+	}
+	return false
+}
+
+`, e.support, e.lookupMethods(routes), e.notFound())
+	if slices.ContainsFunc(routes, func(r *route) bool { return r.page.kind != handlerKind }) {
+		fmt.Fprintf(b, `// templstackPage registers a page's handler for its GET pattern, which
+// covers HEAD, and for POST on the same path, which serves the submissions of
+// forms behind their checks.
+func templstackPage(mux *http.ServeMux, pattern string, h http.Handler) {
+	mux.Handle(pattern, h)
+	mux.Handle("POST "+strings.TrimPrefix(pattern, "GET "), %s.FormPost(h))
+}
+
+`, e.support)
+	}
+	b.WriteString(`// templstackClean returns the escaped path as ServeMux cleans it: rooted,
+// without dot elements or repeated slashes, keeping a trailing slash.
+func templstackClean(p string) string {
+	if p == "" {
+		return "/"
+	}
+	if p[0] != '/' {
+		p = "/" + p
+	}
+	clean := path.Clean(p)
+	if p[len(p)-1] == '/' && clean != "/" {
+		clean += "/"
+	}
+	return clean
+}
+
+`)
+	e.middleware()
+	e.tree(routes)
+	e.errorPages()
+	e.readers(routes, ints)
+	return &Output{Source: b.Bytes(), Types: e.paramTypes()}
+}
+
+// pageList lists, quoted, the entries of the browser runtime's list of
+// pages: the patterns of the pages and the ! entries of the handlers.
+func pageList(routes []*route) string {
+	var pages []string
+	for _, r := range routes {
+		pages = append(pages, r.pagePatterns()...)
+	}
+	pages = append(pages, notPages(routes)...)
+	for i, p := range pages {
+		pages[i] = strconv.Quote(p)
+	}
+	slices.Sort(pages)
+	return strings.Join(slices.Compact(pages), ", ")
+}
+
+// page writes the registration of a page inside its layouts, with the tail
+// or without, for GET and for the POST of its forms (templstackPage).
+func (e *emitter) page(r *route, withTail bool) {
+	behind, end := e.behind(r.page.dir)
+	fmt.Fprintf(&e.b, "\ttemplstackPage(templstackMux, %q, %s%s.Route(func(%s *http.Request) %s {\n", r.patterns(withTail)[0], behind, e.support, reqName, e.comp)
+	e.fail = "return " + e.support + ".NoPage()"
+	vars, code := e.convert(r, withTail)
+	e.b.WriteString(code)
+	fmt.Fprintf(&e.b, "\t\treturn %s\n\t}, %s)%s)\n", e.wrap(r.layouts, vars, e.call(r.page, vars)), e.errorPagesOf(r.page.dir), end)
+}
+
+// wrap writes view inside layouts, outermost first.
+func (e *emitter) wrap(layouts []*fn, vars map[string]string, view string) string {
+	for _, l := range slices.Backward(layouts) {
+		view = e.support + ".Wrap(" + e.call(l, vars) + ", " + view + ")"
+	}
+	return view
+}
+
+// readers writes the functions that read path values: those the routes
+// need.
+func (e *emitter) readers(routes []*route, ints bool) {
+	b := &e.b
+	if slices.ContainsFunc(routes, func(r *route) bool { return r.tail != nil && r.tail.rest }) {
+		b.WriteString(`
+// templstackRest returns the segments of r's path after the first n, each
+// percent-decoded on its own. It reports false when one of them is empty,
+// . or .., malformed, or holds a slash, a backslash or a NUL byte.
+func templstackRest(r *http.Request, n int) ([]string, bool) {
+	s := strings.Split(r.URL.EscapedPath(), "/")[1+n:]
+	for i, segment := range s {
+		v, err := url.PathUnescape(segment)
+		if err != nil || v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") {
+			return nil, false
+		}
+		s[i] = v
+	}
+	return s, true
+}
+`)
+	}
+	if len(e.textTypes) > 0 {
+		b.WriteString(`
+// templstackText reads a path value of a type whose pointer implements
+// encoding.TextUnmarshaler; an error means the path names no page.
+func templstackText[T any, P interface {
+	*T
+	encoding.TextUnmarshaler
+}](s string) (T, bool) {
+	var v T
+	if s == "." || s == ".." {
+		return v, false
+	}
+	err := P(&v).UnmarshalText([]byte(s))
+	return v, err == nil
+}
+
+// The pointer of every path parameter type must implement
+// encoding.TextUnmarshaler: for a type that does not, the compiler reports
+// it here.
+var (
+`)
+		for _, typ := range e.textTypes {
+			fmt.Fprintf(b, "\t_ encoding.TextUnmarshaler = (*%s)(nil)\n", typ)
+		}
+		b.WriteString(")\n")
+	}
+	b.WriteString(`
+// templstackString reads a string path value: any but . and .., which would
+// stand for a directory, and one holding a slash, a backslash or a NUL byte.
+func templstackString(s string) (string, bool) {
+	return s, s != "." && s != ".." && !strings.ContainsAny(s, "/\\\x00")
+}
+`)
+	if ints {
+		b.WriteString(`
+// templstackInt reads an int path value, in its canonical decimal form only, so
+// that each page has one URL: 042, +42 and -0 name no page.
+func templstackInt(s string) (int, bool) {
+	v, err := strconv.Atoi(s)
+	return v, err == nil && strconv.Itoa(v) == s
+}
+`)
+	}
+}
+
+// paramTypes returns the named parameter types the file reads, each with
+// the first parameter, by position, that is written with it.
+func (e *emitter) paramTypes() []ParamType {
+	type use struct {
+		p     param
+		label string
+	}
+	var uses []use
+	for _, d := range e.t.dirs {
+		if d.param != nil {
+			uses = append(uses, use{*d.param, "parameter " + d.param.name + " of directory " + d.Rel})
+		}
+		if d.layout != nil {
+			for _, p := range d.layout.params {
+				uses = append(uses, use{p, "parameter " + p.name + " of " + d.layout.describe()})
+			}
+		}
+	}
+	for _, f := range e.t.pages {
+		for _, p := range f.params {
+			uses = append(uses, use{p, "parameter " + p.name + " of " + f.describe()})
+		}
+	}
+	fset := e.t.config.Fset
+	slices.SortStableFunc(uses, func(a, b use) int {
+		pa, pb := fset.Position(a.p.pos), fset.Position(b.p.pos)
+		return cmp.Or(strings.Compare(pa.Filename, pb.Filename), cmp.Compare(pa.Line, pb.Line), cmp.Compare(pa.Column, pb.Column))
+	})
+	var out []ParamType
+	for _, u := range uses {
+		ref := e.typeRef(u.p)
+		if u.p.pkg == "" || !slices.Contains(e.textTypes, ref) || slices.ContainsFunc(out, func(t ParamType) bool { return t.Ref == ref }) {
+			continue
+		}
+		pos := fset.Position(u.p.pos)
+		out = append(out, ParamType{Pkg: u.p.pkg, Name: u.p.tname, Ref: ref,
+			Param: Error{File: pos.Filename, Line: pos.Line, Column: pos.Column, Msg: u.label + " has type " + u.p.typ}})
+	}
+	return out
+}
+
+// readParams returns every parameter the generated code reads: those of the
+// routes, and those the layouts around error pages take.
+func (e *emitter) readParams(routes []*route) []param {
+	var out []param
+	for _, r := range routes {
+		for _, p := range r.params {
+			out = append(out, p.param)
+		}
+		if r.tail != nil {
+			out = append(out, r.tail.param)
+		}
+	}
+	for _, d := range e.t.dirs {
+		if d.errorPage == nil {
+			continue
+		}
+		_, params := e.t.dirURL(d.Rel)
+		for _, p := range params {
+			if takenBy(e.t.layouts(d), p.name) {
+				out = append(out, p.param)
+			}
+		}
+	}
+	return out
+}
+
+// isInt reports whether p is read as an int.
+func isInt(p param) bool { return p.pkg == "" && p.typ == "int" && !p.rest }
+
+// reader returns the function that converts a path value of p's type, or
+// "" for a string.
+func (e *emitter) reader(p param) string {
+	switch {
+	case p.rest:
+		return ""
+	case p.pkg != "":
+		return "templstackText[" + e.typeRef(p) + "]"
+	case p.typ == "int":
+		return "templstackInt"
+	}
+	return "templstackString"
+}
+
+// typeRef writes the named type of p as the generated file refers to it.
+func (e *emitter) typeRef(p param) string {
+	if alias := e.typeAliases[p.pkg]; alias != "" {
+		return alias + "." + p.tname
+	}
+	return p.tname
+}
+
+type importSpec struct{ alias, path string }
+
+// imports names the support package, the component type's package and
+// every package of the tree that the handler calls into, numbered in the
+// order of their directories. It returns the import specifications sorted
+// by path, as gofmt sorts them.
+func (e *emitter) imports(routes []*route, read []param) []importSpec {
+	config := e.t.config
+	e.support = "templstackui"
+	specs := []importSpec{{e.support, config.SupportPath}}
+	compAlias := e.support
+	if config.ComponentPath != config.SupportPath {
+		compAlias = "templstackc"
+		specs = append(specs, importSpec{compAlias, config.ComponentPath})
+	}
+	e.comp = compAlias + "." + config.ComponentName
+
+	used := e.t.used(routes)
+	e.aliases = map[*dir]string{}
+	for _, d := range e.t.dirs[1:] {
+		if used[d] {
+			e.aliases[d] = "templstackr" + strconv.Itoa(len(e.aliases)+1)
+			specs = append(specs, importSpec{e.aliases[d], d.ImportPath})
+		}
+	}
+	specs = append(specs, e.chainImports()...)
+	for _, a := range e.t.attaches {
+		specs = append(specs, importSpec{"_", a.path})
+	}
+	e.typeAliases = map[string]string{}
+	// In the order of the directories, the first alias of an import path.
+	for _, d := range e.t.dirs[1:] {
+		if alias := e.aliases[d]; alias != "" && e.typeAliases[d.ImportPath] == "" {
+			e.typeAliases[d.ImportPath] = alias
+		}
+	}
+	extra := 0
+	for _, p := range read {
+		if p.pkg == "" {
+			continue
+		}
+		if p.pkg != e.t.dirs[0].ImportPath && e.typeAliases[p.pkg] == "" {
+			extra++
+			e.typeAliases[p.pkg] = "templstackt" + strconv.Itoa(extra)
+			specs = append(specs, importSpec{e.typeAliases[p.pkg], p.pkg})
+		}
+		e.textTypes = append(e.textTypes, e.typeRef(p))
+	}
+	slices.Sort(e.textTypes)
+	e.textTypes = slices.Compact(e.textTypes)
+	slices.SortFunc(specs, func(a, b importSpec) int { return strings.Compare(a.path, b.path) })
+	return specs
+}
+
+func (e *emitter) ref(f *fn) string {
+	if alias := e.aliases[f.dir]; alias != "" {
+		return alias + "." + f.name
+	}
+	return f.name
+}
+
+// convert writes the conversion of the route's parameters that need one,
+// and returns the expression of every parameter by name. A value that is
+// not an int in canonical form means the path names no page. The
+// conversion runs inside the page, after the mux matched the pattern, so a
+// method other than GET or HEAD on the page's URL gets 405 from the mux
+// whatever the value. withTail selects the URL with the tail.
+func (e *emitter) convert(r *route, withTail bool) (vars map[string]string, code string) {
+	var b strings.Builder
+	vars = map[string]string{}
+	params := r.params
+	if r.tail != nil {
+		params = append(slices.Clip(params), *r.tail)
+	}
+	check := func() { fmt.Fprintf(&b, "\t\tif !%s {\n\t\t\t%s\n\t\t}\n", okName, e.fail) }
+	for i, p := range params {
+		tail := r.tail != nil && i == len(params)-1
+		switch {
+		case tail && !withTail && p.rest:
+			vars[p.name] = "[]string{}"
+		case tail && !withTail:
+			vars[p.name] = "nil"
+		case p.rest:
+			vars[p.name] = varName(i)
+			fmt.Fprintf(&b, "\t\t%s, %s := templstackRest(%s, %d)\n", varName(i), okName, reqName, len(r.segments))
+			check()
+		case p.used:
+			vars[p.name] = varName(i)
+			fmt.Fprintf(&b, "\t\t%s, %s := %s(%s)\n", varName(i), okName, e.reader(p.param), pathValue(p.name))
+			check()
+		default:
+			fmt.Fprintf(&b, "\t\tif _, %s := %s(%s); !%s {\n\t\t\t%s\n\t\t}\n", okName, e.reader(p.param), pathValue(p.name), okName, e.fail)
+		}
+		if tail && withTail && p.optional {
+			vars[p.name] = "&" + vars[p.name]
+		}
+	}
+	return vars, b.String()
+}
+
+// handler writes the registration of a handler: one pattern per method it
+// lists, or one without a method. A parameter that does not convert gets
+// the plain 404, not the error page: a handler's answers are its own.
+func (e *emitter) handler(r *route, withTail bool) {
+	b := &e.b
+	patterns := r.patterns(withTail)
+	e.fail = "http.NotFound(templstackW, " + reqName + ")\n\t\t\treturn"
+	vars, code := e.convert(r, withTail)
+	body := fmt.Sprintf("func(templstackW http.ResponseWriter, %s *http.Request) {\n%s\t\t%s\n\t}", reqName, code, e.call(r.page, vars, "templstackW", reqName))
+	protected := !r.page.open && !safe(r.page.methods)
+	behind, end := e.behind(r.page.dir)
+	if len(patterns) == 1 && !protected && behind == "" {
+		fmt.Fprintf(b, "\ttemplstackMux.HandleFunc(%q, %s)\n", patterns[0], body)
+		return
+	}
+	body = behind + "http.HandlerFunc(" + body + ")" + end
+	if protected {
+		body = e.support + ".RouteProtect(" + body + ")"
+	}
+	if len(patterns) == 1 {
+		fmt.Fprintf(b, "\ttemplstackMux.Handle(%q, %s)\n", patterns[0], body)
+		return
+	}
+	// One function for every method: the block keeps its name local.
+	fmt.Fprintf(b, "\t{\n\t\ttemplstackH := %s\n", strings.ReplaceAll(body, "\n", "\n\t"))
+	for _, p := range patterns {
+		fmt.Fprintf(b, "\t\ttemplstackMux.Handle(%q, templstackH)\n", p)
+	}
+	b.WriteString("\t}\n")
+}
+
+// lookupMethods lists, quoted, the methods under which the handler looks a
+// path up: GET, and every method a handler lists.
+func (e *emitter) lookupMethods(routes []*route) string {
+	methods := []string{"GET"}
+	for _, r := range routes {
+		for _, m := range r.methods() {
+			if !slices.Contains(methods, m) {
+				methods = append(methods, m)
+			}
+		}
+	}
+	slices.Sort(methods[1:])
+	for i, m := range methods {
+		methods[i] = strconv.Quote(m)
+	}
+	return strings.Join(methods, ", ")
+}
+
+// call writes the call of a marked function with its path parameters,
+// taking each from vars, after the arguments in first.
+func (e *emitter) call(f *fn, vars map[string]string, first ...string) string {
+	args := first
+	for _, p := range f.params {
+		args = append(args, vars[p.name])
+	}
+	return e.ref(f) + "(" + strings.Join(args, ", ") + ")"
+}
+
+func pathValue(name string) string {
+	return reqName + ".PathValue(" + strconv.Quote(name) + ")"
+}
+
+// varName names the variable holding the parameter at index i.
+func varName(i int) string { return "templstackP" + strconv.Itoa(i+1) }

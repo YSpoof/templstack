@@ -1,0 +1,26 @@
+package refs
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page names a field and a dialog with refs and acts on them from handlers
+// and from an effect function.
+templ Page() {
+	{{ field := Ref(ctx) }}
+	{{ dialog := Ref(ctx) }}
+	{{ open := State(ctx, false) }}
+	<input { field.Attr()... }/>
+	<button { on.Click(func() { field.Focus(); field.Select() })... }>Edit</button>
+	<button { on.Click(func() { open.Set(true) })... }>Open</button>
+	<dialog { dialog.Attr()... } { on.Close(func() { open.Set(false) })... }>
+		<button { on.Click(func() { dialog.Close() })... }>Close</button>
+	</dialog>
+	@Effect(open.Get(), func(v bool) {
+		if v {
+			dialog.ShowModal()
+		}
+	})
+}

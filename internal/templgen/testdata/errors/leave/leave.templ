@@ -1,0 +1,13 @@
+package leave
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Edit() {
+	{{ dirty := State(ctx, false) }}
+	{{ name := State(ctx, "") }}
+	<form { ConfirmLeave(dirty.Get(), name.Get())... }></form>
+	<form { ConfirmLeave(dirty.Get(), "Leave? "+name.Get())... }></form>
+	{{ guard := ConfirmLeave(dirty.Get(), "Leave?") }}
+	<form { guard... }></form>
+	@Text(name.Get())
+}

@@ -1,0 +1,10 @@
+package tailwind
+
+import . "github.com/yspoof/templstack/rx"
+
+// Classes toggles Tailwind class names with variants and arbitrary values,
+// which the class-name rule accepts.
+templ Classes() {
+	{{ open := State(ctx, false) }}
+	<div { Class("md:hover:bg-red-500/50 2xl:flex", "data-[state=open]:block", open.Get(), "bg-[#fff]", open.Get(), "w-[calc(100%-1rem)]", open.Get(), "!p-4", open.Get(), "*:p-2", open.Get(), "@md:flex", open.Get(), "[&>p]:mt-2", open.Get())... }></div>
+}

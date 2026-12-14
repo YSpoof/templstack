@@ -1,0 +1,15 @@
+a/a.go:8:13: parameter other of layout Layout is declared by no directory at or above a (//templstack:param)
+a/a.go:11:6: error page missing must be exported: the route handler calls it from the root package
+a/b/b.go:5:1: parameter id is already declared above, at a/a.go:5: the names of one path must differ
+a/b/b.go:8:11: parameter id of page Page has type string, but is declared int at a/a.go:5
+app.go:5:1: unknown directive //templstack:pgae
+app.go:8:1: //templstack:page must be in the doc comment of a function declaration: directly above it, with no blank line between
+app.go:13:1: //templstack:page marks a method; it must mark a function
+app.go:16:1: the root directory cannot be a parameter: its URL is /
+app.go:22:6: a second error page in this directory, which already has error page Missing at app.go:19: a directory holds at most one error page
+c/c.go:8:11: parameter n of page Page has type string, but is declared int at c/c.go:5
+d/d.go:3:1: //templstack:param needs a parameter name and a type: //templstack:param name string
+e/e.go:3:1: parameter id has type float64; path parameters must be string, int or a named type whose pointer implements encoding.TextUnmarshaler
+more.go:5:1: //templstack:page takes no word or one of root, bare: //templstack:page root renders inside the root layout only, //templstack:page bare with no layout above
+more.go:9:1: function Twice has a second templstack directive
+more.go:13:6: a page cannot be named _: the route handler calls it by name

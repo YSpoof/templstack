@@ -1,0 +1,33 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Counter is the page for /: a signal, two values derived from it, and a
+// field bound to a second signal, the step.
+//
+//templstack:page
+templ Counter() {
+	{{ count := State(ctx, 0) }}
+	{{ step := State(ctx, 1) }}
+	{{ double := Derived(ctx, count.Get()*2) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Counter</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Counter</h1>
+			<p class="count">{ count.Get() }</p>
+			<p class="double">Twice that is { double.Get() }, an { If(count.Get()%2 == 0, "even", "odd") } number.</p>
+			<label>Step <input type="number" class="step" { Bind(step)... }/></label>
+			<button class="minus" { on.Click(func() { count.Set(count.Get() - step.Get()) })... }>- step</button>
+			<button class="plus" { on.Click(func() { count.Set(count.Get() + step.Get()) })... }>+ step</button>
+			<button class="reset" { on.Click(func() { count.Set(0) })... } disabled?={ count.Get() == 0 }>Reset</button>
+		</body>
+	</html>
+}

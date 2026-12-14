@@ -1,0 +1,23 @@
+package snapshot
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+var preview = ui.NewShard1("templgenTest.snapshotPreview", Preview)
+
+// Edit keeps a draft with the history entry and passes it to a shard.
+templ Edit() {
+	{{ draft := Snapshot(ctx, "draft", "") }}
+	<textarea { Bind(draft)... }></textarea>
+	@preview.Component(draft)
+}
+
+// Preview renders again when the draft changes.
+templ Preview(draft Signal[string]) {
+	if draft.Get() != "" {
+		<p>@Text(draft.Get())</p>
+	}
+}

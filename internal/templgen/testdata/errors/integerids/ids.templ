@@ -1,0 +1,9 @@
+package integerids
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Ids(id uint64, big int64) {
+	{{ name := State(ctx, "x") }}
+	<p>{ If(id == 0, name.Get(), "") }</p>
+	<p>{ If(big == 0, name.Get(), "") }</p>
+}

@@ -1,0 +1,33 @@
+package refs
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page(items []string, wide bool) {
+	{{ field := Ref(ctx) }}
+	{{ n := State(ctx, 0) }}
+	<input { field.Attr()... }/>
+	<p { field.Attr()... }></p>
+	{{ a := field.Attr() }}
+	<p { a... }></p>
+	<p { on.Click(func() { other := field; other.Focus() })... }></p>
+	{{ row := Ref(ctx) }}
+	for _, it := range items {
+		<li { row.Attr()... }>{ it }</li>
+	}
+	for _, it := range items {
+		{{ own := Ref(ctx) }}
+		<li { own.Attr()... }>{ it }</li>
+	}
+	{{ either := Ref(ctx) }}
+	if wide {
+		<p { either.Attr()... }></p>
+	} else {
+		<span { either.Attr()... }></span>
+	}
+	{{ d := Derived(ctx, func() int { field.Focus(); return n.Get() }()) }}
+	@Text(d.Get())
+}

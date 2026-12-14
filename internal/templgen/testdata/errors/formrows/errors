@@ -1,0 +1,6 @@
+bad.templ:4:19: Order has no field "Items": Error takes "" for the form's own error or a field path such as "Email" or "Address.City"
+bad.templ:5:19: Order has no field "Items.0": Error takes "" for the form's own error or a field path such as "Email" or "Address.City"
+bad.templ:6:19: Order has no field "Items.Price": a row's field takes its index, as in "Items.0.Price"
+bad.templ:7:39: Order: the row of "Items" has no field "Prize"
+bad.templ:8:27: Order has no row field "Itemz": Name takes the path of a slice of structs, such as "Items"
+bad.templ:9:27: Order has no row field "Customer": Name takes the path of a slice of structs, such as "Items"

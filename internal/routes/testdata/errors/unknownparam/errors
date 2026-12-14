@@ -1,0 +1,1 @@
+post.go:6:6: page Post has parameters a, b that no directory declares; only one may stand for the file's segment

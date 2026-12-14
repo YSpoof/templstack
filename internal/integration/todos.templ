@@ -1,0 +1,48 @@
+package integration
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Todos keeps a list on the server. Adding calls a procedure that names the
+// shard todoList stale (cx.Refresh); a checkbox calls one and then refreshes
+// the list itself (todoList.Refresh). Either way the server renders the list
+// again and the page shows it without leaving. The link
+// to the printable list loads a new document (data-templstack-reload): that
+// page writes its own head, whose styles a navigation in place, which
+// keeps the current head, would leave out.
+//
+//templstack:page
+templ Todos() {
+	{{ title := State(ctx, "") }}
+	{{ answer := State(ctx, "") }}
+	<section class="card" id="todos">
+		<h1>Todos</h1>
+		<input type="text" class="title" placeholder="Something to do" { Bind(title)... }/>
+		<button class="add" { on.Click(func() { answer.Set(addTask.Call(title.Get())); if answer.Get() == "" { title.Set("") } })... } disabled?={ title.Get() == "" || addTask.Pending() }>Add</button>
+		<p class="answer">{ answer.Get() }</p>
+		<p class="failed">{ addTask.Failed() }</p>
+		<div class="list">
+			@todoList.Component()
+		</div>
+		<p data-templstack-reload><a class="print" href="/print">The list on a page for printing</a></p>
+	</section>
+}
+
+// TodoList renders the entries kept on the server; a checkbox toggles its
+// entry and renders the list again.
+templ TodoList() {
+	{{ items := currentTasks() }}
+	if len(items) == 0 {
+		<p class="empty">Nothing to do yet.</p>
+	}
+	<ul class="tasks">
+		for _, item := range items {
+			<li class={ If(item.Done, "done", "open") }>
+				<label>
+					<input type="checkbox" checked?={ item.Done } { on.Change(func() { toggleTask.Call(item.ID); todoList.Refresh() })... }/>
+					{ item.Title }
+				</label>
+			</li>
+		}
+	</ul>
+}

@@ -1,0 +1,25 @@
+// Package admin is the directory /admin of the route tree.
+package admin
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout starts a chain of its own. Marked bare, it has no layout above it,
+// not even the root's, so it writes the whole document.
+//
+//templstack:layout bare
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Admin</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<main class="admin">
+				{ children... }
+			</main>
+		</body>
+	</html>
+}

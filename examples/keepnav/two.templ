@@ -1,0 +1,13 @@
+package main
+
+// Two is the page for /two: the content first, then the same panel, which
+// moves here with its state.
+//
+//templstack:page
+templ Two() {
+	<main>
+		<h1>Two</h1>
+		<p>The panel below is the one you used on page one. <a id="toOne" href="/">Back to page one</a>.</p>
+	</main>
+	@Panel()
+}

@@ -1,0 +1,28 @@
+package staff
+
+import "github.com/yspoof/templstack/internal/integration/links"
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Index lists the team and lets a visitor ask to join it. A name already on
+// the team is refused by the procedure with 409, which the page shows
+// through join.Failed().
+//
+//templstack:page
+templ Index() {
+	{{ name := State(ctx, "") }}
+	{{ joined := State(ctx, false) }}
+	<section class="card" id="staff">
+		<h1>Staff</h1>
+		<ul class="team">
+			for _, member := range team {
+				<li>{ member }</li>
+			}
+		</ul>
+		<input type="text" class="name" placeholder="Your name" { Bind(name)... }/>
+		<button class="join" { on.Click(func() { joined.Set(false); joined.Set(join.Call(name.Get())) })... } disabled?={ name.Get() == "" || join.Pending() }>Join</button>
+		<p class="joined">{ If(joined.Get(), "Welcome aboard.", "") }</p>
+		<p class="failed">{ join.Failed() }</p>
+		<a class="admin" href={ links.StaffAdminIndex() }>Staff room</a>
+	</section>
+}

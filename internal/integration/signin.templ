@@ -1,0 +1,50 @@
+package integration
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// SignIn is the sign-in page. The layout of /account sends a visitor here
+// with the page to return to in ?next=, which both ways of signing in send
+// back. The form works without JavaScript; with it, it is submitted in
+// place: a wrong password shows in place, the button stays disabled while
+// the submission and the navigation it ends with are under way. The
+// password is never written back.
+//
+//templstack:page
+templ SignIn() {
+	{{ v := signIn.Values(SignInInput{Next: ui.Request(ctx).URL.Query().Get("next")}) }}
+	<section class="card" id="signin">
+		<h1>Sign in</h1>
+		<form { signIn.Attrs()... }>
+			<input type="text" class="name" name="Name" placeholder="Name" value={ v.Name } required/>
+			<input type="password" class="password" name="Password" placeholder="Password: secret"/>
+			<input type="hidden" name="Next" value={ v.Next }/>
+			<button class="submit" disabled?={ signIn.Pending() }>Sign in</button>
+			<p class="wrong" role="alert">{ signIn.Error("") }</p>
+		</form>
+	</section>
+	@signInWithACall(v.Next)
+}
+
+// signInWithACall signs in through the procedure signInByCall, which
+// redirects to next once the password is right, so the statement after the
+// call runs only for a wrong one.
+templ signInWithACall(next string) {
+	{{ name := State(ctx, "") }}
+	{{ password := State(ctx, "") }}
+	{{ wrong := State(ctx, false) }}
+	<section class="card" id="signinCall">
+		<h2>Sign in with a call</h2>
+		<input type="text" class="name" placeholder="Name" { Bind(name)... }/>
+		<input type="password" class="password" placeholder="Password: secret" { Bind(password)... }/>
+		<button class="submit" disabled?={ name.Get() == "" || signInByCall.Pending() } { on.Click(func() {
+			signInByCall.Call(name.Get(), password.Get(), next)
+			wrong.Set(true)
+		})... }>Sign in</button>
+		<p class="wrong" hidden?={ !wrong.Get() }>Wrong password.</p>
+	</section>
+}

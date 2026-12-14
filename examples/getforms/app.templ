@@ -1,0 +1,49 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page of the tree. Its tabs replace the history entry:
+// switching between them adds none.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>GET forms</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav class="tabs" data-templstack-replace><a href="/">Search</a> · <a href="/about">About</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: the search form, followed in place to
+// /?q=...; its results; and a pager that keeps the scroll position.
+//
+//templstack:page
+templ Home() {
+	{{ query := ui.Request(ctx).URL.Query() }}
+	{{ q := query.Get("q") }}
+	{{ page := pageOf(query.Get("page")) }}
+	{{ found, pages := search(q, page) }}
+	<h1>Search</h1>
+	<form class="search">
+		<input type="search" name="q" value={ q } placeholder="A fruit"/>
+		<button>Search</button>
+	</form>
+	<ul class="found">
+		for _, w := range found {
+			<li>{ w }</li>
+		}
+	</ul>
+	<nav class="pager" data-templstack-noscroll>
+		for n := 1; n <= pages; n++ {
+			<a href={ templ.SafeURL(pageURL(q, n)) }>{ n }</a>
+		}
+	</nav>
+}

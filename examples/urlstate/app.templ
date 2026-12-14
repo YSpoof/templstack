@@ -1,0 +1,31 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Search is the page for /: the term and the page number live in the URL's
+// query, q and page. Typing writes q back to the address; the pager's links
+// change page without fetching the page.
+//
+//templstack:page
+templ Search() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ page := Query(ctx, "page", 1) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>URL state</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Search</h1>
+			<input type="search" class="query" placeholder="A fruit" { Bind(q)... }/>
+			@results.Component(q, page)
+		</body>
+	</html>
+}

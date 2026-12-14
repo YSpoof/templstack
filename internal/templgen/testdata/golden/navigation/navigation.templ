@@ -1,0 +1,22 @@
+package navigation
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Links navigates from handlers and from the function of an effect: a path
+// built from state, a constant external URL, back, and a replace.
+templ Links(id int) {
+	{{ n := State(ctx, id) }}
+	{{ done := State(ctx, false) }}
+	<button { on.Click(func() { ui.Go("/posts/" + Format(n.Get())) })... }>open</button>
+	<button { on.Click(func() { ui.Go("https://pay.example/checkout") })... }>pay</button>
+	<button { on.Click(func() { ui.Back() })... }>back</button>
+	@Effect(done.Get(), func(d bool) {
+		if d {
+			ui.Replace("/done")
+		}
+	})
+}

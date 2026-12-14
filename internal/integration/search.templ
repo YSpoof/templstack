@@ -1,0 +1,41 @@
+package integration
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Search filters a word list as the visitor types. The query is a signal
+// passed to two instances of the shard results, which the server renders
+// again whenever the query changes. Each instance keeps a counter of its
+// own, which survives those renders.
+//
+//templstack:page
+templ Search() {
+	{{ query := State(ctx, "") }}
+	<section class="card" id="search">
+		<h1>Search</h1>
+		<input type="text" class="query" placeholder="Search the words" { Bind(query)... }/>
+		<div class="first">
+			@results.Component(query, 5)
+		</div>
+		<div class="second">
+			@results.Component(query, 2)
+		</div>
+	</section>
+}
+
+// Results lists at most limit words that contain query, and a like counter
+// that belongs to this instance of the shard. On a render again limit comes
+// from the browser, so it is clamped to 0..maxResults.
+templ Results(query Signal[string], limit int) {
+	{{ found := matches(query.Get(), min(max(limit, 0), maxResults)) }}
+	{{ likes := State(ctx, 0) }}
+	<ul class="matches">
+		for _, word := range found {
+			<li>{ word }</li>
+		}
+	</ul>
+	<p>
+		<button class="like" { on.Click(func() { likes.Set(likes.Get() + 1) })... }>Like</button>
+		<span class="likes">{ likes.Get() }</span> likes
+	</p>
+}

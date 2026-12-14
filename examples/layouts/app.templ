@@ -1,0 +1,52 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout is the root layout, outermost around every page that does not
+// break out of it: the document and a navigation.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Layouts</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav>
+				<a href="/">Home</a> ·
+				<a href="/posts">Posts</a> ·
+				<a href="/posts/7">A missing post</a> ·
+				<a href="/posts/summary">Summary</a> ·
+				<a href="/posts/help">Help</a> ·
+				<a href="/about">About</a> ·
+				<a href="/credits">Credits</a> ·
+				<a href="/print">Print</a> ·
+				<a href="/admin">Admin</a> ·
+				<a href="/nowhere">A missing page</a>
+			</nav>
+			<main class="root">
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /.
+//
+//templstack:page
+templ Home() {
+	<h1>Layouts</h1>
+	<p>Each page shows which layouts wrap it: follow the links.</p>
+}
+
+// Missing is the root's error page, for a path no directory below answers.
+//
+//templstack:error
+templ Missing(status int) {
+	<h1 class="missing">Not found</h1>
+	<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+}

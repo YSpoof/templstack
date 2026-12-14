@@ -1,0 +1,21 @@
+package onlyon
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/golden/onlyon/store"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Buttons use github.com/yspoof/templstack/rx only through On, so the generated forms have to keep
+// the dot import used: both handler signatures, explicit type arguments, a
+// custom event, and two handlers of one event on one element, which both
+// run.
+templ Buttons() {
+	{{ n := store.Counter(ctx) }}
+	<button { on.Click(func() { n.Set(1) })... }>one</button>
+	<input { on.KeyDown(func(e Event) { n.Set(len(e.Key())) })... }/>
+	<button { on.Click[func()](func() { n.Set(3) })... }>three</button>
+	<div { on.Event("app:refresh", func() { n.Set(4) })... }></div>
+	<button { on.Click(func() { n.Set(5) })... } { on.Click(func() { n.Set(n.Get() + 1) })... }>both</button>
+}

@@ -1,0 +1,11 @@
+events.templ:13:59: on.Flash takes no options: it runs once for each flash the runtime announces, with no event to act on
+events.templ:14:63: on.Failure takes no options: it runs once for each failed request the runtime announces, with no event to act on
+events.templ:15:17: on.Flash needs no wrapper: the runtime calls it for what it announces on the document, wherever its element stands; spread { on.Flash(...)... } on the element
+events.templ:16:19: on.Flash needs no wrapper: the runtime calls it for what it announces on the document, wherever its element stands; spread { on.Flash(...)... } on the element
+events.templ:17:17: on.Failure needs no wrapper: the runtime calls it for what it announces on the document, wherever its element stands; spread { on.Failure(...)... } on the element
+events.templ:18:19: on.Failure needs no wrapper: the runtime calls it for what it announces on the document, wherever its element stands; spread { on.Failure(...)... } on the element
+events.templ:19:42: rx.Dispatch needs the event of an element; on.Flash and on.Failure have none
+events.templ:20:46: rx.Dispatch needs the event of an element; on.Flash and on.Failure have none
+events.templ:22:16: on.Flash takes a function literal, as on.Flash(func(f on.FlashMessage) { ... })
+events.templ:23:18: on.Failure takes a function literal, as on.Failure(func(f on.RequestFailure) { ... })
+events.templ:25:49: signUp.Reset: Reset belongs in a handler

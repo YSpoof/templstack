@@ -1,0 +1,1 @@
+post.go:6:14: parameter id of page Post has type float64; path parameters must be string, int or a named type whose pointer implements encoding.TextUnmarshaler; the last may also be []string (rest) or a pointer such as *string (optional)

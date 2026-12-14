@@ -1,0 +1,41 @@
+package pagetest
+
+import . "github.com/yspoof/templstack/rx"
+
+// Spaces puts reactive texts next to each other and next to text and
+// elements, separated by a space, a line break and nothing; Plain is the
+// same with plain values. Their text has to be the same.
+templ Spaces() {
+	{{ a := State(ctx, 1) }}
+	{{ b := State(ctx, 2) }}
+	<p>{ a.Get() } { b.Get() }</p>
+	<p>
+		{ a.Get() }
+		{ b.Get() }
+	</p>
+	<p>{ a.Get() }{ b.Get() }</p>
+	<p>x { a.Get() } y <b>z</b> { b.Get() }<i>w</i></p>
+	<p>
+		x
+		{ a.Get() }
+		<b>z</b>
+		{ b.Get() }
+	</p>
+}
+
+templ Plain() {
+	{{ a, b := 1, 2 }}
+	<p>{ a } { b }</p>
+	<p>
+		{ a }
+		{ b }
+	</p>
+	<p>{ a }{ b }</p>
+	<p>x { a } y <b>z</b> { b }<i>w</i></p>
+	<p>
+		x
+		{ a }
+		<b>z</b>
+		{ b }
+	</p>
+}

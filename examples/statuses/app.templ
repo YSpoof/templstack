@@ -1,0 +1,70 @@
+package main
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout wraps every page, and the error page.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Statuses</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: links to the pages that answer with a status, and
+// a procedure that refuses a name.
+//
+//templstack:page
+templ Home() {
+	{{ name := State(ctx, "") }}
+	{{ joined := State(ctx, false) }}
+	<h1>Statuses</h1>
+	<ul>
+		<li><a href="/staff">/staff</a> asks who you are (401)</li>
+		<li><a href="/staff?as=ada">/staff?as=ada</a> is not for ada (403)</li>
+		<li><a href="/staff?as=grace">/staff?as=grace</a> is for grace (200)</li>
+		<li><a href="/gone">/gone</a> is gone (410)</li>
+		<li><a href="/notfound">/notfound</a> has no data (404, its own page)</li>
+		<li><a href="/broken">/broken</a> fails (500)</li>
+		<li><a href="/nowhere">/nowhere</a> names no page (404)</li>
+	</ul>
+	<p>The team is ada and grace. Join it as</p>
+	<input type="text" class="name" placeholder="Your name" { Bind(name)... }/>
+	<button class="join" { on.Click(func() { joined.Set(false); joined.Set(join.Call(name.Get())) })... } disabled?={ name.Get() == "" || join.Pending() }>Join</button>
+	<p class="joined">{ If(joined.Get(), "Welcome aboard.", "") }</p>
+	<p class="failed">{ join.Failed() }</p>
+}
+
+// Missing is the error page. It renders inside the layout for a path that
+// names no page (404), a page that failed (500) and the status a page or a
+// layout chose with ui.Fail.
+//
+//templstack:error
+templ Missing(status int) {
+	<h1 class="status">{ strconv.Itoa(status) } { http.StatusText(status) }</h1>
+	switch status {
+		case 401:
+			<p>Say who you are: <a href="/staff?as=grace">/staff?as=grace</a>.</p>
+		case 403:
+			<p>Only the lead of the team may enter <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+		case 404:
+			<p>Nothing lives at <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+	}
+	<p><a href="/">Home</a></p>
+}

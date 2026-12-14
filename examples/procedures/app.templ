@@ -1,0 +1,30 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Greeting is the page for /: a click handler calls the procedure greet
+// and shows its answer. The button is disabled while the call is under way.
+//
+//templstack:page
+templ Greeting() {
+	{{ name := State(ctx, "") }}
+	{{ answer := State(ctx, "") }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Procedures</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Procedures</h1>
+			<input type="text" class="name" placeholder="Your name" { Bind(name)... }/>
+			<button class="greet" { on.Click(func() { answer.Set(greet.Call(name.Get())) })... } disabled?={ greet.Pending() }>Greet</button>
+			<p class="answer">{ answer.Get() }</p>
+			<p class="failed">{ greet.Failed() }</p>
+		</body>
+	</html>
+}

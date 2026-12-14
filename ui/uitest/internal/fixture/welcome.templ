@@ -1,0 +1,20 @@
+package fixture
+
+import "github.com/yspoof/templstack/ui"
+
+// Welcome is the page for /welcome, where a sign-up goes: it shows the
+// flash.
+//
+//templstack:page
+templ Welcome() {
+	{{ kind, text := ui.Flashed(ctx) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<title>Welcome</title>
+		</head>
+		<body>
+			<p class={ "flash flash-" + kind }>{ text }</p>
+		</body>
+	</html>
+}

@@ -1,0 +1,16 @@
+package pkgfuncs
+
+import . "github.com/yspoof/templstack/rx"
+
+// half is declared in this template and divides by a variable.
+func half(n int) int {
+	return n / rate
+}
+
+templ Page() {
+	{{ price := State(ctx, 1999) }}
+	<p>{ lineTotal(price.Get(), 1000) }</p>
+	<p>{ lineTotal(price.Get(), 2000) }</p>
+	<p>{ tax(price.Get()) }</p>
+	<p>{ half(price.Get()) }</p>
+}

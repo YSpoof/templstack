@@ -1,0 +1,9 @@
+package attrs
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Pairs() {
+	{{ n := State(ctx, 1) }}
+	<p { Attrs("title", n.Get(), "hidden")... }></p>
+	<p { Attrs("title", []int{n.Get()})... }></p>
+}

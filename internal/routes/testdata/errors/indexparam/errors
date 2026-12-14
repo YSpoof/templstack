@@ -1,0 +1,1 @@
+posts/index.go:6:6: page Index has parameter id that no directory declares; index.go is the page of its directory, which has no segment of its own for it

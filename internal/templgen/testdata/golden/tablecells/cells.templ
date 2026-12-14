@@ -1,0 +1,14 @@
+package tablecells
+
+import . "github.com/yspoof/templstack/rx"
+
+// Cells shows reactive text inside table cells, plain and through Text.
+templ Cells() {
+	{{ n := State(ctx, 1) }}
+	<table>
+		<tr>
+			<td>{ n.Get() }</td>
+			<td>@Text(n.Get() * 2)</td>
+		</tr>
+	</table>
+}

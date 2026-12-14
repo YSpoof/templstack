@@ -1,0 +1,40 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// SignIn is the sign-in page. A page that needs a visitor signed in sends
+// them here with the page to return to in ?next=; the procedure redirects
+// there once the password is right, so the statement after the call runs
+// only for a wrong one. The button stays disabled while the call and the
+// navigation it ends with are under way.
+//
+//templstack:page
+templ SignIn() {
+	{{ next := ui.Request(ctx).URL.Query().Get("next") }}
+	{{ name := State(ctx, "") }}
+	{{ given := State(ctx, "") }}
+	{{ wrong := State(ctx, false) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Sign in</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Sign in</h1>
+			<input type="text" class="name" placeholder="Name" { Bind(name)... }/>
+			<input type="password" class="password" placeholder="Password: secret" { Bind(given)... }/>
+			<button class="submit" disabled?={ name.Get() == "" || signInProc.Pending() } { on.Click(func() {
+				signInProc.Call(name.Get(), given.Get(), next)
+				wrong.Set(true)
+			})... }>Sign in</button>
+			<p class="wrong" hidden?={ !wrong.Get() }>Wrong password.</p>
+		</body>
+	</html>
+}

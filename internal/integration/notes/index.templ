@@ -1,0 +1,36 @@
+package notes
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/internal/integration/links"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Index is the page for /notes: a GET form searches the notes, and the
+// result is shown in place at /notes?q=.... Its field is bound with
+// Debounce: the form's data are the field's, whatever the signal holds yet.
+// The second form's handler prevents the submit, so it stays a handler's.
+//
+//templstack:page
+templ Index() {
+	{{ query := ui.Request(ctx).URL.Query().Get("q") }}
+	{{ q := State(ctx, query) }}
+	{{ counted := State(ctx, 0) }}
+	<form class="search" action={ links.NotesIndex() }>
+		<input type="search" name="q" placeholder="Search the notes" { Bind(q, Debounce(300*time.Millisecond))... }/>
+		<button>Search</button>
+	</form>
+	<ul class="found">
+		for _, n := range matching(query) {
+			<li>{ n }</li>
+		}
+	</ul>
+	<form class="counted" action={ links.NotesIndex() } { on.Submit(func() { counted.Set(counted.Get() + 1) }, on.Prevent)... }>
+		<input type="hidden" name="q" value="counted"/>
+		<button>Count</button>
+		<span class="count">{ Format(counted.Get()) }</span>
+	</form>
+}

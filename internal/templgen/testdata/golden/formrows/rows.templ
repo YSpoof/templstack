@@ -1,0 +1,30 @@
+package formrows
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Field is a shared field component: generic, its name not checked at
+// generation, its error read by name.
+templ Field[T any](f ui.Form[T], name string, value string) {
+	<input name={ name } value={ value } aria-invalid={ If(f.Error(name) != "", "true", "false") }/>
+	<p hidden?={ f.Error(name) == "" }>{ f.Error(name) }</p>
+}
+
+// Rows writes each row's fields by Name, a row's error in the server's
+// render and in the browser, and the error of the first row's price by
+// its constant path.
+templ Rows() {
+	{{ v := order.Values(Order{}) }}
+	<form { order.Attrs()... }>
+		for i, item := range v.Items {
+			<input type="hidden" name={ order.Name("Items", i, "Key") } value={ Format(item.Key) }/>
+			@Field(order, order.Name("Items", i, "Description"), item.Description)
+			<input name={ order.Name("Items", i, "Price") } value={ Format(item.Price) }/>
+			<span>{ order.Error(order.Name("Items", i, "Price")) }</span>
+		}
+		<p>{ order.Error("Items.0.Price") }</p>
+		<button>Save</button>
+	</form>
+}

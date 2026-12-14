@@ -1,0 +1,15 @@
+package posts
+
+import "github.com/yspoof/templstack/internal/integration/links"
+
+// Index is the page of the directory, /posts. Its list is the obvious next
+// step, so the links on screen are fetched ahead (preload "visible").
+//
+//templstack:page
+templ Index() {
+	<ul class="post-list" data-templstack-preload="visible">
+		for _, p := range all {
+			<li><a href={ links.PostsPost(p.ID) }>{ p.Title }</a></li>
+		}
+	</ul>
+}

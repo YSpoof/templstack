@@ -1,0 +1,4 @@
+50%off.go:6:6: the URL of page Percent would hold the segment 50%off: file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'
+a{b}.go:6:6: the URL of page Brace would hold the segment a{b}: file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'
+{$}.go:6:6: the URL of page Dollar would hold the segment {$}: file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'
+{x...}_templ.go:6:6: the URL of page Rest would hold the segment {x...}: file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'

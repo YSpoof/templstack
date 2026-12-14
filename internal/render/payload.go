@@ -1,0 +1,201 @@
+package render
+
+import (
+	"cmp"
+	"encoding/json/v2"
+	"fmt"
+	"math"
+	"reflect"
+	"strconv"
+	"strings"
+)
+
+// The encoder recognizes signals, procedures and shards through these
+// functions, which packages rx and ui set when they are initialized. They
+// define the types, and render cannot import them without a cycle; an
+// interface would need an exported method on those types, which
+// applications would see.
+var (
+	// SignalOf reports whether c is a signal, and its identity and value.
+	SignalOf = func(c any) (id ID, value any, ok bool) { return ID{}, nil, false }
+	// BindingOf returns the binding member of signal c's entries (URL
+	// state: ["q", KEY, INITIAL]), or nil.
+	BindingOf = func(c any) []any { return nil }
+	// ProcOf reports whether c is a procedure, and its name.
+	ProcOf = func(c any) (name string, ok bool) { return "", false }
+	// StreamOf reports whether c is a stream, and its name. ProcOf reports
+	// a stream too, which a payload writes as a procedure.
+	StreamOf = func(c any) (name string, ok bool) { return "", false }
+	// RefOf reports whether c is an element reference, and its identity.
+	RefOf = func(c any) (id ID, ok bool) { return ID{}, false }
+	// ProcPolicy returns the wire name of the call policy of procedure
+	// name, "" for the default, which travels as the name alone.
+	ProcPolicy = func(name string) string { return "" }
+	// StreamRestarts reports whether stream name is declared with
+	// ui.Restart.
+	StreamRestarts = func(name string) bool { return false }
+	// ShardOf reports whether c is a shard, and its name.
+	ShardOf = func(c any) (name string, ok bool) { return "", false }
+	// NewEvent returns an rx.Event with the given state, for tests that run
+	// a handler on the server.
+	NewEvent func(value string, checked bool, key string) any
+)
+
+// EventNameRule is the rule of ValidEventName, for messages.
+const EventNameRule = "an event name holds visible ASCII characters only, no space and none of \" ' ` < > / = &"
+
+// ValidEventName reports whether name can be the event of a handler
+// marker: visible ASCII characters (0x21 to 0x7E) without the characters
+// that the attribute name rule of templ excludes. The marker's fields are
+// separated by white space, which the browser finds in more characters
+// than ASCII has (U+2028, U+3000, U+FEFF, ...), so only ASCII is safe.
+func ValidEventName(name string) bool {
+	return name != "" && !strings.ContainsFunc(name, func(r rune) bool {
+		return r < 0x21 || r > 0x7e || strings.ContainsRune(`"'>/=<`+"`&", r)
+	})
+}
+
+// CommentEscaper makes a JSON payload safe inside an HTML comment. The
+// replaced characters occur only inside JSON strings, because numbers travel
+// as strings and signal identities are non-negative, so the \u escapes are
+// valid JSON and the comment cannot be ended or nested early.
+var CommentEscaper = strings.NewReplacer("-", `\u002d`, "<", `\u003c`, ">", `\u003e`, "&", `\u0026`)
+
+// Payload writes captures as the JSON array of the wire format, one entry
+// per capture: [id, TYPE, value] for a signal, a derived value as
+// the writer's derived writes it, the name for a procedure ([name, policy] for one
+// with a policy other than the default, [name, policy, "restart"] for a
+// stream declared with ui.Restart) or a shard, [NAME, ERRORS] for a
+// form (FormCapture), and the encoded value (EncodeValue) for any other
+// value. A derived value reached several times is written in full once.
+func Payload(captures []any) (string, error) { return (*Context)(nil).Payload(captures) }
+
+// Payload is the function Payload for a marker of the render rc. In a
+// render that keeps a signal table (KeepTable) a signal or derived value is
+// written as [id] and a form as its name, and their entries go to the
+// table (table.go). rc may be nil.
+func (rc *Context) Payload(captures []any) (string, error) {
+	w := writer{rc: rc, seen: map[int]bool{}}
+	entries := make([]any, len(captures))
+	for i, c := range captures {
+		entry, err := w.entry(c)
+		if err != nil {
+			return "", fmt.Errorf("capture %d: %w", i, err)
+		}
+		entries[i] = entry
+	}
+	payload, err := json.Marshal(entries, json.Deterministic(true)) // the errors of a form capture in order
+	if err != nil {
+		return "", err
+	}
+	return string(payload), nil
+}
+
+// writer writes the entries of one payload: rc is the render's, or nil,
+// and seen is derived's, keyed by ID.Key.
+type writer struct {
+	rc   *Context
+	seen map[int]bool
+}
+
+// entry writes one capture.
+func (w writer) entry(c any) (any, error) {
+	if name, ok := ProcOf(c); ok {
+		// The expression table gives the type p, so the name is enough;
+		// a policy other than the default travels beside it, and a
+		// restarting stream's mark after the policy, overlap written.
+		policy := ProcPolicy(name)
+		if StreamRestarts(name) {
+			return []any{name, cmp.Or(policy, "overlap"), "restart"}, nil
+		}
+		if policy != "" {
+			return []any{name, policy}, nil
+		}
+		return name, nil
+	}
+	if name, ok := ShardOf(c); ok {
+		// The same with the type h.
+		return name, nil
+	}
+	if f, ok := c.(FormCapture); ok {
+		// The type F: the name and the errors the page starts from.
+		errs := f.Errors
+		if errs == nil {
+			errs = map[string]string{}
+		}
+		if t := w.rc.recording(); t != nil {
+			return t.recordForm(f.Name, errs)
+		}
+		return []any{f.Name, errs}, nil
+	}
+	if id, ok := RefOf(c); ok {
+		// The expression table gives the type r: the identity is the entry.
+		return id.Wire(), nil
+	}
+	if entry, ok, err := w.derived(c); ok {
+		return entry, err
+	}
+	if id, value, ok := SignalOf(c); ok {
+		full := func() (any, error) {
+			entry, err := w.signal("signal", id, value)
+			if binding := BindingOf(c); err == nil && binding != nil {
+				entry = append(entry.([]any), binding)
+			}
+			return entry, err
+		}
+		if t := w.rc.recording(); t != nil {
+			return t.recordSignal(id, full)
+		}
+		return full()
+	}
+	if c == nil {
+		return nil, fmt.Errorf("nil is not a value of the reactive vocabulary")
+	}
+	return EncodeValue(reflect.ValueOf(c))
+}
+
+// signal returns the signal entry [id, TYPE, value] of identity id; kind
+// says in the error what holds the value.
+func (w writer) signal(kind string, id ID, value any) (any, error) {
+	if value == nil { // of interface type: reflect.ValueOf(nil) has no type
+		return nil, fmt.Errorf("%s %s: nil is not a value of the reactive vocabulary", kind, id)
+	}
+	v := reflect.ValueOf(value)
+	d, err := Descriptor(v.Type())
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: %w", kind, id, err)
+	}
+	encoded, err := encode(v)
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: %w", kind, id, err)
+	}
+	return []any{id.Wire(), d, encoded}, nil
+}
+
+// ScalarEntry returns the payload entry of a scalar and its type code.
+// Numbers become strings: JSON numbers lose 64-bit integers and have no NaN.
+func ScalarEntry(v reflect.Value) (entry any, code string, ok bool) {
+	switch v.Kind() {
+	case reflect.Bool:
+		return v.Bool(), "b", true
+	case reflect.String:
+		return v.String(), "t", true
+	case reflect.Float32, reflect.Float64:
+		return FloatEntry(v.Float()), "f", true
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return strconv.FormatInt(v.Int(), 10), "i", true
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return strconv.FormatUint(v.Uint(), 10), "i", true
+	}
+	return nil, "", false
+}
+
+// FloatEntry writes f so that JavaScript's Number() reads back exactly f. A
+// float32 is written with the digits of its exact float64 value, because the
+// browser computes with float64.
+func FloatEntry(f float64) string {
+	if f == 0 && math.Signbit(f) {
+		return "-0" // the text form writes 0, which loses the sign
+	}
+	return floatText(f, 64)
+}

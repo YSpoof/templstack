@@ -1,0 +1,31 @@
+package integration
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Counters is the page of two independent counters.
+//
+//templstack:page
+templ Counters() {
+	<h1>Counters</h1>
+	@Counter("first", 3)
+	@Counter("second", -2)
+}
+
+// Counter shows a number that buttons change in the browser. Each call
+// creates its own signal, so two counters on one page are independent.
+templ Counter(id string, start int) {
+	{{ count := State(ctx, start) }}
+	<section class="card" id={ id }>
+		<h2>Counter from { start }</h2>
+		<p class="big">{ count.Get() }</p>
+		<button class="minus" { on.Click(func() { count.Set(count.Get() - 1) })... }>-1</button>
+		<button class="plus" { on.Click(func() { count.Set(count.Get() + 1) })... }>+1</button>
+		<button class="double" { on.Click(func() { count.Set(count.Get() * 2) })... }>double</button>
+		<button class="reset" { on.Click(func() { count.Set(start) })... } disabled?={ count.Get() == start }>reset</button>
+		<p>
+			<span class="parity">{ If(count.Get()%2 == 0, "even", "odd") }</span>
+			<span class="negative" hidden?={ count.Get() >= 0 }>, negative</span>
+		</p>
+	</section>
+}

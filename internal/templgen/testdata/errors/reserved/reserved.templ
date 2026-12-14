@@ -1,0 +1,10 @@
+package reserved
+
+templ Reserved(on bool) {
+	<p data-ts-x="1" data-TS-y?={ on } data-ts-z={ "v" }></p>
+	<p
+		if on {
+			data-ts-w
+		}
+	></p>
+}

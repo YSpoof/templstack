@@ -1,0 +1,27 @@
+package example
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/yspoof/templstack/ui/uitest"
+)
+
+func TestPage(t *testing.T) {
+	c := uitest.New(t, Handler())
+	page := c.Get("/")
+	if page.Status != 200 || !strings.Contains(page.Clean(), `<p class="count">0</p>`) {
+		t.Errorf("%d\n%s", page.Status, page.Clean())
+	}
+	for _, want := range []string{"Twice that is 0", `<button class="reset" disabled>`} {
+		if !strings.Contains(page.Clean(), want) {
+			t.Errorf("no %s", want)
+		}
+	}
+	t.Run("redirect", func(t *testing.T) {
+		if a := c.With(t).Get("/members"); a.Status != http.StatusSeeOther || a.Redirect() != "/signin" {
+			t.Errorf("%d", a.Status)
+		}
+	})
+}

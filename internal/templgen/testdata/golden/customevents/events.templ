@@ -1,0 +1,15 @@
+package customevents
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Media binds the media events that the table gained, and lower-case names
+// it does not know, which are bound as written with a warning.
+templ Media() {
+	{{ n := State(ctx, 1) }}
+	<video { on.EnterPictureInPicture(func() { n.Set(1) })... } { on.LeavePictureInPicture(func() { n.Set(2) })... } { on.Encrypted(func() { n.Set(3) })... } { on.WaitingForKey(func() { n.Set(4) })... }></video>
+	<p { on.Event("zzzzzz", func() { n.Set(5) })... } { on.Event("webkitanimationend", func() { n.Set(6) })... }></p>
+}

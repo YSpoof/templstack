@@ -1,0 +1,27 @@
+package frameworkevents
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Toasts has a flash handler that writes a signal and resets a form, a
+// failure handler that reads Status and calls a procedure, and one with an
+// unnamed parameter: each is a trigger, written as TriggerRef. A flash
+// handler calls a shared function, push.
+templ Toasts() {
+	{{ last := State(ctx, "") }}
+	{{ code := State(ctx, 0) }}
+	{{ n := State(ctx, 0) }}
+	<ol
+		{ on.Flash(func(f on.FlashMessage) { last.Set(f.Kind + ":" + f.Text); signUp.Reset() })... }
+		{ on.Failure(func(f on.RequestFailure) { code.Set(f.Status / 100); _ = LogError.Call(f.Status) })... }
+		{ on.Failure(func(on.RequestFailure) { n.Set(n.Get() + 1) })... }
+	>
+		<li>{ last.Get() } { code.Get() } { n.Get() }</li>
+	</ol>
+	{{ push := func(text string) { last.Set(text) } }}
+	<ul { on.Flash(func(f on.FlashMessage) { push(f.Kind + ":" + f.Text) })... }></ul>
+	<form { signUp.Attrs()... }></form>
+}

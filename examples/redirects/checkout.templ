@@ -1,0 +1,11 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Checkout redirects a page load with 303 See Other. The destination is an
+// absolute URL, which redirects.go admitted.
+//
+//templstack:page
+templ Checkout() {
+	@ui.Redirect("https://pay.example/checkout")
+}

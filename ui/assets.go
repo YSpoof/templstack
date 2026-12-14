@@ -1,0 +1,245 @@
+package ui
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json/jsontext"
+	"fmt"
+	"io/fs"
+	"maps"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"unicode/utf8"
+
+	"github.com/yspoof/templstack/browser"
+	"github.com/yspoof/templstack/internal/render"
+)
+
+// AssetsPath is where the handler returned by Assets has to be mounted.
+const AssetsPath = "/_templstack/"
+
+// asset is one served file with its validator.
+type asset struct {
+	body []byte
+	etag string
+	// gzipped returns the gzip-compressed copy, built on first use, or nil
+	// when it would not be shorter (encoding.go).
+	gzipped func() *asset
+}
+
+func newAsset(body []byte) *asset {
+	a := &asset{body: body, etag: etagOf(body)}
+	a.gzipped = sync.OnceValue(func() *asset { return compress(a.body) })
+	return a
+}
+
+// etagOf returns the strong ETag of body: its quoted hexadecimal SHA-256.
+func etagOf(body []byte) string {
+	sum := sha256.Sum256(body)
+	return `"` + hex.EncodeToString(sum[:]) + `"`
+}
+
+// registry holds the expression tables of the generated files.
+var registry struct {
+	sync.Mutex
+	sources map[string]string
+	// exprs is exprs.js, built on first use and dropped when a table is
+	// added.
+	exprs *asset
+}
+
+// registerScript adds the JavaScript expression table of one generated file;
+// generated code calls it from init as gen.RegisterScript. key is the
+// file's script key; source is a JavaScript array literal with one
+// `[function, captureCodes]` entry per reactive expression of the file.
+func registerScript(key, source string) {
+	if !utf8.ValidString(key) {
+		panic(fmt.Sprintf("ui/gen: RegisterScript: key %q is not valid UTF-8", key))
+	}
+	pkgs, inits := callerOrigin() // the table's route tree (tree.go)
+	trees.add(item{scriptKind, key}, pkgs, inits)
+	registry.Lock()
+	defer registry.Unlock()
+	if old, ok := registry.sources[key]; ok {
+		if old != source {
+			// Two files with one key would make one page run the other's
+			// expressions.
+			panic(fmt.Sprintf("ui/gen: RegisterScript: key %q registered twice with different source", key))
+		}
+		return
+	}
+	if registry.sources == nil {
+		registry.sources = map[string]string{}
+	}
+	registry.sources[key] = source
+	registry.exprs = nil
+}
+
+// exprsAsset returns exprs.js: every registered table, by key.
+func exprsAsset() *asset {
+	registry.Lock()
+	defer registry.Unlock()
+	if registry.exprs != nil {
+		return registry.exprs
+	}
+	registry.exprs = newAsset(exprsBody(slices.Sorted(maps.Keys(registry.sources)), registry.sources))
+	return registry.exprs
+}
+
+// exprsBody returns exprs.js holding the tables of keys, in order, from
+// sources; a key without a source is left out.
+func exprsBody(keys []string, sources map[string]string) []byte {
+	body := []byte("import * as $ from \"./expr.js\";\nexport default {")
+	first := true
+	for _, key := range keys {
+		source, ok := sources[key]
+		if !ok {
+			continue
+		}
+		if !first {
+			body = append(body, ", "...)
+		}
+		first = false
+		// Cannot fail: RegisterScript accepts only valid UTF-8 keys.
+		body, _ = jsontext.AppendQuote(body, key)
+		body = append(body, ": "...)
+		body = append(body, source...)
+	}
+	return append(body, "};\n"...)
+}
+
+// staticAssets holds every embedded .js file, read once. Listing the
+// directory rather than naming files means a new module is served as soon as
+// it is embedded.
+var staticAssets = sync.OnceValue(func() map[string]*asset {
+	names, err := fs.Glob(browser.Files, "*.js")
+	if err != nil {
+		panic(err) // only a malformed pattern fails
+	}
+	files := map[string]*asset{}
+	for _, name := range names {
+		body, err := browser.Files.ReadFile(name)
+		if err != nil {
+			panic(err) // embedded at build time, so this is a build bug
+		}
+		files[name] = newAsset(body)
+	}
+	return files
+})
+
+// Assets returns the handler for everything the framework serves below
+// AssetsPath: the browser runtime, the JavaScript of every reactive
+// expression compiled into the program, the endpoint that procedure calls
+// arrive at, the one that renders shards again and the live connection of
+// pages that show live shards (Live); in development mode
+// (TEMPLSTACK_DEV=1) also the event stream that reloads the page when the
+// application restarts; at serviceWorker.js, unless ServiceWorker answers
+// it first, a worker that removes itself and the site's caches from a
+// browser that still holds one. Mount it at AssetsPath. The runtime's
+// modules are served in the runtime directory, runtime-HASH/ with HASH
+// named by their content, cached for a year; exprs.js and pages.js there,
+// and every file at its plain path, are revalidated on every use, so a new
+// build is picked up at once, and an unchanged file costs a 304. Another
+// HASH or an unknown name answers 404 with Cache-Control: no-store. Files
+// go gzip-compressed to a browser that accepts it. In development mode it
+// answers 403 to a request for a name other than a local one (see
+// TEMPLSTACK_DEV_HOSTS).
+//
+// Behind a reverse proxy, the proxy must pass on the Host header the
+// browser sent, or the application must call TrustOrigin with the origin
+// the browser sees: procedure calls and shard requests from browsers that
+// send no Sec-Fetch-Site header are checked by comparing their Origin with
+// Host, and are refused with 403 when the two differ.
+func Assets() http.Handler {
+	calls, shards, streams := newCallHandler(), newShardHandler(), newStreamHandler()
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if refuseDevHost(rw, r) {
+			return
+		}
+		shutdownOf(r) // the server's shutdown reaches its streams
+		rw, r = install(rw, r)
+		r, report := collectFailures(r)
+		defer report()
+		noteEntry(r)
+		if strings.HasPrefix(r.URL.Path, callPath) {
+			calls.ServeHTTP(rw, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, streamPath) {
+			streams.ServeHTTP(rw, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, shardPath) {
+			shards.ServeHTTP(rw, r)
+			return
+		}
+		if r.URL.Path == livePath {
+			serveLive(rw, r, crossOrigin)
+			return
+		}
+		if render.Dev && r.URL.Path == devEventsPath {
+			serveDevEvents(rw, r)
+			return
+		}
+		name, mounted := strings.CutPrefix(r.URL.Path, AssetsPath)
+		if mounted && serveStyles(rw, r, name) {
+			return
+		}
+		if mounted && name == workerFile { // no ServiceWorker wrapper answered it
+			serveWorkerScript(rw, r, removerAsset(), true)
+			return
+		}
+		// In the runtime directory a module is cached for a year: its URL
+		// names the runtime.
+		inner, inDir := strings.CutPrefix(name, runtimeDir()+"/")
+		if inDir {
+			name = inner
+		}
+		var file *asset
+		cache := "no-cache"
+		switch {
+		case !mounted:
+		case name == "exprs.js":
+			file = exprsFor(r.Context())
+		case name == "pages.js":
+			file = pagesFor(r.Context())
+		default:
+			file = staticAssets()[name]
+			if inDir {
+				cache = immutableCache
+			}
+		}
+		if file == nil {
+			notFound(rw, r)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			methodNotAllowed(rw, "GET, HEAD")
+			return
+		}
+		serveFile(rw, r, name, file, "text/javascript; charset=utf-8", cache)
+	})
+}
+
+// runtimeDir is the runtime directory's name below AssetsPath:
+// "runtime-" and the first 12 bytes in hex of a SHA-256 over the name and
+// ETag of every embedded module. It changes only with the runtime, so a
+// deploy that keeps the framework keeps the browser's cached modules.
+var runtimeDir = sync.OnceValue(func() string {
+	modules := staticAssets()
+	h := sha256.New()
+	for _, name := range slices.Sorted(maps.Keys(modules)) {
+		fmt.Fprintf(h, "%s\x00%s\x00", name, modules[name].etag)
+	}
+	return "runtime-" + hex.EncodeToString(h.Sum(nil)[:12])
+})
+
+// notFound answers 404 with Cache-Control: no-store, so no cache keeps the
+// 404 of a name that a newer server serves, such as another runtime
+// directory or stylesheet hash.
+func notFound(rw http.ResponseWriter, r *http.Request) {
+	rw.Header().Set("Cache-Control", "no-store")
+	http.NotFound(rw, r)
+}

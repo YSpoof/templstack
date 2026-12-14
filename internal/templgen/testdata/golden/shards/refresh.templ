@@ -1,0 +1,25 @@
+package shards
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/golden/shards/remote"
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// todoList refers to itself through its own handler, so it is assigned in
+// init: a package-level initializer would be an initialization cycle. The
+// generator still recognizes TodoList as a shard.
+var todoList ui.Shard1[Signal[string]]
+
+func init() { todoList = ui.NewShard1("templgenTest.todoList", TodoList) }
+
+// TodoList refreshes itself and a shard of another package from handlers.
+templ TodoList(filter Signal[string]) {
+	if filter.Get() != "" {
+		<p>filtered</p>
+	}
+	<button { on.Click(func() { save.Call(1); todoList.Refresh() })... }>save</button>
+	<button { on.Click(func() { remote.Board.Refresh() })... }>board</button>
+}

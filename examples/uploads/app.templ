@@ -1,0 +1,49 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page is the page for /: the upload form and the files received. Without
+// JavaScript the browser posts the form to this page; a failure is this
+// page again with status 422, the errors next to the fields and the title
+// kept (a file input always comes back empty). With JavaScript the runtime
+// sends it in place and shows its progress; Cancel stops it.
+//
+//templstack:page
+templ Page() {
+	{{ v := upload.Values(Upload{}) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Uploads</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Upload files</h1>
+			<form { upload.Attrs()... }>
+				<p class="form-error" role="alert">{ upload.Error("") }</p>
+				<p><label>Title <input name="Title" value={ v.Title } aria-invalid={ If(upload.Error("Title") != "", "true", "false") }/></label> <span class="title-error">{ upload.Error("Title") }</span></p>
+				<p><label>Files <input name="Files" type="file" multiple aria-invalid={ If(upload.Error("Files") != "", "true", "false") }/></label> <span class="files-error">{ upload.Error("Files") }</span></p>
+				<p>
+					<progress max="1" value={ upload.Progress() } hidden?={ !upload.Pending() }></progress>
+					<span class="bytes" hidden?={ !upload.Pending() }>{ Format(upload.Sent() / 1024) } of { Format(upload.Total() / 1024) } KiB</span>
+				</p>
+				<button class="submit" disabled?={ upload.Pending() }>Upload</button>
+				<button class="cancel" type="button" disabled?={ !upload.Pending() } { on.Click(func() { upload.Cancel() })... }>Cancel</button>
+				<span class="failed">{ upload.Failed() }</span>
+			</form>
+			<h2>Received</h2>
+			<table class="received">
+				for _, f := range listed() {
+					<tr><td>{ f.Title }</td><td>{ f.Name }</td><td>{ kib(f.Size) }</td><td><code>{ f.Sum }</code></td></tr>
+				}
+			</table>
+		</body>
+	</html>
+}

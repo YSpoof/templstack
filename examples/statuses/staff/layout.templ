@@ -1,0 +1,27 @@
+package staff
+
+import (
+	"net/http"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout guards every page under /staff: without ?as= the status is 401, and
+// for a name other than the lead 403. Nothing of the page is sent: the error
+// page renders with the status, outside this layout, so the guard does not
+// apply to it. A real application knows who the visitor is from a session
+// (examples/sessions); a query value stands for it here.
+//
+//templstack:layout
+templ Layout() {
+	switch ui.Request(ctx).URL.Query().Get("as") {
+		case "":
+			@ui.Fail(http.StatusUnauthorized)
+		case lead:
+			<section class="room">
+				{ children... }
+			</section>
+		default:
+			@ui.Fail(http.StatusForbidden)
+	}
+}

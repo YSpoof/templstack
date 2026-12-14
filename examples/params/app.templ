@@ -1,0 +1,46 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page of the tree: the document and a list of links to
+// one URL of each kind of parameter.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Parameters</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav>
+				<a href="/">Home</a> ·
+				<a href="/tags/go">string</a> ·
+				<a href="/colors/e8590c">typed</a> ·
+				<a href="/files/guides/routing">rest</a> ·
+				<a href="/docs">optional</a>, <a href="/docs/pt">with a value</a> ·
+				<a href="/users/ada">directory</a>
+			</nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /.
+//
+//templstack:page
+templ Home() {
+	<h1>Parameters</h1>
+	<p>Each page below takes the rest of its URL in its own way: follow the links, then change the URL by hand.</p>
+}
+
+// Missing is the error page: a value that does not parse names no page.
+//
+//templstack:error
+templ Missing(status int) {
+	<h1 class="missing">Not found</h1>
+	<p>No page answers <code>{ ui.Request(ctx).URL.Path }</code>.</p>
+}

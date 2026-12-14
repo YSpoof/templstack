@@ -1,0 +1,13 @@
+package reactivity
+
+import "github.com/yspoof/templstack/rx"
+
+// Panel uses the forms through the package name, with explicit type
+// arguments on Derived.
+templ Panel() {
+	{{ on := rx.State(ctx, true) }}
+	{{ label := rx.Derived[string](ctx, rx.If(on.Get(), "on", "off")) }}
+	@rx.Text(label.Get())
+	@rx.Effect(on.Get(), func(v bool) { on.Set(v) })
+	<p { rx.Class("", "active", on.Get())... } { rx.Style("", "color", rx.If(on.Get(), "red", ""))... }></p>
+}

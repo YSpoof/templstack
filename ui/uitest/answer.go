@@ -1,0 +1,106 @@
+package uitest
+
+import (
+	"fmt"
+	"net/http"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/ui/internal/link"
+)
+
+// Answer is what the handler answered a client's request: the status, the
+// headers and the body as the handler wrote them. Its methods and Value and
+// Frames read it; a failure reports to the t of the client that made the
+// request.
+type Answer struct {
+	Status int
+	Header http.Header
+	Body   string
+
+	t testing.TB
+	// typ is the registered type of a call's result or a stream's values,
+	// nil for an answer of Do.
+	typ reflect.Type
+	// cut: StreamFirst cancelled the stream after its values.
+	cut bool
+}
+
+// Event is an application event an answer carries: its name and its
+// detail, "" when it has none.
+type Event struct{ Name, Detail string }
+
+// Clean returns Body without what the framework owns: the marker comments
+// and the data-ts- attributes that carry the token of the answer's render
+// (every one when it has no token), every attribute named data-templstack
+// or starting with data-templstack-, author written ones included, the
+// runtime's script element (in the runtime directory or at the plain path),
+// the preload links of ui.Scripts, whose URLs name the framework's version,
+// and the stylesheet's link element. Nothing else changes, so an assertion
+// on exact markup depends on nothing of the framework, across upgrades too. A marker attribute without the
+// token, such as one in visitor data, stays, as the browser ignores it.
+func (a *Answer) Clean() string {
+	a.t.Helper()
+	return render.StripFramework(a.Body, link.ReadToken(a.Header, a.Body))
+}
+
+// Redirect returns where the answer redirects: the Location of a 3xx, the
+// destination of the runtime's 204 redirect answer (a procedure call, a
+// shard, a stream, Navigate or a submission in place), else "".
+func (a *Answer) Redirect() string {
+	a.t.Helper()
+	return link.ReadRedirect(a.Status, a.Header)
+}
+
+// Refreshes reports whether the answer asks the browser to render the
+// shard declared as shard again, as cx.Refresh does.
+func (a *Answer) Refreshes(shard any) bool {
+	a.t.Helper()
+	return slices.Contains(link.ReadRefresh(a.Header), shardName(a.t, "uitest.Refreshes", shard))
+}
+
+// Emitted returns the events the answer carries, as cx.Emit emitted them,
+// in order; none when it carries none.
+func (a *Answer) Emitted() []Event {
+	a.t.Helper()
+	pairs, err := link.ReadEmits(a.Header)
+	if err != nil {
+		a.t.Fatalf("uitest.Emitted: %v", err)
+	}
+	var events []Event
+	for _, p := range pairs {
+		events = append(events, Event{Name: p[0], Detail: p[1]})
+	}
+	return events
+}
+
+// Value returns the result of the procedure call that a is the answer to,
+// as a value of type R. It fails the test when a is not a 200 result, such
+// as a redirect or a failure, or when the procedure's result type is not
+// R. For an answer of Do, which names no procedure, R is checked only as far
+// as the wire tells: a named type reads as its underlying type.
+func Value[R any](a *Answer) R {
+	a.t.Helper()
+	want := reflect.TypeFor[R]()
+	v, err := link.ReadResult(a.Status, a.Header, []byte(a.Body), want)
+	if err == nil && a.typ != nil && a.typ != want {
+		err = fmt.Errorf("the procedure's result is of type %s, not %s", a.typ, want)
+	}
+	if err != nil {
+		a.t.Fatalf("uitest.Value: %v", err)
+	}
+	return v.Interface().(R)
+}
+
+// shardName returns the name of the declared shard, and fails the test,
+// naming helper, for any other value.
+func shardName(t testing.TB, helper string, shard any) string {
+	t.Helper()
+	name, ok := render.ShardOf(shard)
+	if !ok || name == "" {
+		t.Fatalf("%s: %T is no declared shard", helper, shard)
+	}
+	return name
+}

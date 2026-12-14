@@ -1,0 +1,12 @@
+// Package browser holds the JavaScript the framework sends to the browser.
+package browser
+
+import "embed"
+
+// Files holds expr.js, the helpers that translated expressions call,
+// runtime.js, which makes a rendered page interactive, and navigate.js, which
+// follows links without a document load. ui.Assets serves every .js file in
+// it.
+//
+//go:embed expr.js runtime.js navigateDocument.js documentLoad.js morph.js reactive.js wire.js procedure.js bind.js effectMarker.js handlers.js model.js keyedModel.js options.js triggers.js refs.js debug.js dom.js navigate.js navigatePage.js navigateRules.js noscript.js navigateHistory.js navigateApi.js dev.js current.js shardRefresh.js shardMarker.js shardRequest.js policy.js appEvents.js stream.js prefetch.js shardTiming.js keep.js optimistic.js guard.js getForm.js stale.js form.js upload.js transition.js keepPage.js workerCache.js workerRemove.js workerRegister.js urlState.js snapshot.js busy.js leave.js streamRestart.js shardDigest.js live.js signalTable.js
+var Files embed.FS

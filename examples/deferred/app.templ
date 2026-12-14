@@ -1,0 +1,40 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Sales is the page for /. It is sent at once with the fallback in place
+// of the report; the browser then asks for the report and puts it there.
+//
+//templstack:page
+templ Sales() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Deferred shards</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Sales</h1>
+			<section class="report">
+				@report.Defer(Loading())
+			</section>
+		</body>
+	</html>
+}
+
+// Loading is the fallback: what shows until the report arrives, and what
+// stays without JavaScript.
+templ Loading() {
+	<p class="loading">Loading the report…</p>
+}
+
+// Report is the shard's component; only its own request runs it.
+templ Report() {
+	<table>
+		for _, s := range slowSales() {
+			<tr><td>{ s.Month }</td><td>{ s.Total }</td></tr>
+		}
+	</table>
+}

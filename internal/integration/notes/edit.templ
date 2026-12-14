@@ -1,0 +1,20 @@
+package notes
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Edit is the page for /notes/edit: while the text differs from what was
+// saved, leaving the page asks first.
+//
+//templstack:page
+templ Edit() {
+	{{ text := State(ctx, "") }}
+	{{ saved := State(ctx, "") }}
+	<form class="note" { ConfirmLeave(text.Get() != saved.Get(), "Discard your unsaved note?")... }>
+		<textarea class="text" { Bind(text)... }></textarea>
+		<button type="button" class="save" { on.Click(func() { saved.Set(text.Get()) })... }>Save</button>
+		<span class="state">{ If(text.Get() == saved.Get(), "Saved", "Not saved") }</span>
+	</form>
+}

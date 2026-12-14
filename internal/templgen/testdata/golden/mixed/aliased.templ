@@ -1,0 +1,9 @@
+package mixed
+
+import r "github.com/yspoof/templstack/rx"
+
+// Aliased imports rx under another name.
+templ Aliased() {
+	{{ n := r.State(ctx, 1) }}
+	<p { r.Attr("title", r.If(n.Get() > 1, "many", "one"))... } title2={ r.Format(2.5) }>@r.Text(n.Get())</p>
+}

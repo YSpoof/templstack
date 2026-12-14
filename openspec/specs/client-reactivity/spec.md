@@ -1,0 +1,1179 @@
+# client-reactivity Specification
+
+## Purpose
+
+Gives server-rendered pages the browser-side reactivity of Svelte and Solid:
+derived values, effects, class and style toggles, bindings for every kind of
+form field, and the pending and failure state of server calls.
+
+## Requirements
+
+### Requirement: Derived values
+`Derived(ctx, expr)` SHALL return a read-only value whose `Get()` gives the
+value of `expr`. On the server `expr` SHALL be evaluated once, as written,
+and the first render SHALL show that value. In the browser, readers of the
+derived value SHALL see the new value after a signal that `expr` read
+changed.
+
+#### Scenario: First render
+- **WHEN** `total := Derived(ctx, price.Get() * float64(qty.Get()))` is rendered with `@Text(total.Get())`, `price` holding `2.5` and `qty` holding `4`
+- **THEN** the page shows `10`
+
+#### Scenario: Update
+- **WHEN** a handler sets `qty` to `5` on that page
+- **THEN** the page shows `12.5`
+
+#### Scenario: Derived from a derived value
+- **WHEN** `double := Derived(ctx, total.Get() * 2)` is shown and `qty` changes from `4` to `5`
+- **THEN** the page shows `25`
+
+### Requirement: Derived value computed once per change
+In the browser a derived value SHALL be computed at most once per change of
+what it read, however many expressions read it, and SHALL NOT be computed
+while nothing reads it.
+
+#### Scenario: Three readers
+- **WHEN** three reactive texts read the same derived value and one signal it reads changes once
+- **THEN** the derived expression runs once and all three texts show the new value
+
+#### Scenario: No reader
+- **WHEN** no expression on the page reads a derived value and a signal it reads changes
+- **THEN** the derived expression does not run
+
+### Requirement: Derived value without a change does not notify
+When a derived value is computed again and its value is equal to the
+previous one, the expressions that read it SHALL NOT run again because of
+it.
+
+#### Scenario: Same parity
+- **WHEN** `even := Derived(ctx, n.Get()%2 == 0)` is read by a reactive text and `n` changes from `2` to `4`
+- **THEN** the text's expression does not run again
+
+### Requirement: Effects do not run at start
+`@Effect(expr, fn)` SHALL render nothing visible. The function `fn` SHALL NOT
+run when the page starts in the browser, because the server rendered the
+page from the same state, and SHALL never run on the server.
+
+#### Scenario: Page load
+- **WHEN** a page with `@Effect(query.Get(), func(q string) { hits.Set(search.Call(q)) })` loads
+- **THEN** `fn` has not run on the server or in the browser and no request was sent
+
+### Requirement: Effects run after a change
+When the value of an effect's expression changed, the browser SHALL call the
+effect's function once with the new value. Several changes made together
+SHALL lead to one call with the latest value. A recomputed value equal to
+the previous one SHALL NOT cause a call.
+
+#### Scenario: One change
+- **WHEN** a handler sets `query` from `""` to `go`
+- **THEN** `fn` runs once with `go`
+
+#### Scenario: Changes made together
+- **WHEN** one handler sets `query` to `g` and then to `go`
+- **THEN** `fn` runs once, with `go`
+
+#### Scenario: Same value again
+- **WHEN** the expression is `len(query.Get()) > 2` and `query` changes from `golang` to `gopher`
+- **THEN** `fn` does not run
+
+### Requirement: Only the expression is tracked
+Signals read inside the effect's function SHALL NOT make the effect run
+again; only the signals read by its expression SHALL. A signal the function
+writes SHALL cause a call only when the expression reads it.
+
+#### Scenario: Read inside the function
+- **WHEN** `fn` reads `other.Get()` and `other` changes later
+- **THEN** `fn` does not run because of that change
+
+### Requirement: Effect calls do not overlap
+While a call of an effect's function waits for the server, the same effect
+SHALL NOT be called again. Changes during the wait SHALL collapse into one
+more call with the latest value after the running call ends.
+
+#### Scenario: Typing during a slow search
+- **WHEN** `fn` waits for a procedure and `query` changes to `a`, `ab` and `abc` meanwhile
+- **THEN** after the first call ends, `fn` runs once more, with `abc`, and never twice at the same time
+
+### Requirement: Class toggles
+`{ Class(static, name, cond, ...)... }` SHALL render the element's whole
+`class` attribute: the static classes followed by each name whose condition
+is true. In the browser each condition SHALL add or remove only its own
+class name; other classes on the element, including ones added by other
+code, SHALL stay.
+
+#### Scenario: First render
+- **WHEN** `<div { Class("card", "active", open.Get(), "wide", wide.Get())... }>` is rendered with `open` true and `wide` false
+- **THEN** the element has `class="card active"`
+
+#### Scenario: Toggle keeps other classes
+- **WHEN** a script adds the class `seen` to that element and `open` becomes false
+- **THEN** the element's classes are `card` and `seen`
+
+### Requirement: Style toggles
+`{ Style(static, property, value, ...)... }` SHALL render the element's whole
+`style` attribute: the static declarations followed by each property with
+its value, passed through templ's style sanitizing. In the browser a change
+SHALL set only its own property; other properties SHALL stay.
+
+#### Scenario: Width follows a signal
+- **WHEN** `<div { Style("color: red", "width", Format(pct.Get()) + "%")... }>` is rendered with `pct` holding `30` and `pct` becomes `40`
+- **THEN** the element is first `30%` and then `40%` wide and stays red
+
+#### Scenario: Unsafe value on the server
+- **WHEN** the value of a style property is `expression(alert(1))` at render time
+- **THEN** the server does not write that value into the `style` attribute
+
+### Requirement: Reactive style values are simple values
+A reactive style value SHALL be applied only when it is empty or consists of
+letters, digits, space and the characters `. % # + _ -`, with at most 200
+characters. Any other value SHALL NOT be written: the server SHALL leave the
+property out, the browser SHALL leave the style as it was, and both SHALL
+report the refusal without the value.
+
+#### Scenario: Simple value
+- **WHEN** a reactive style value becomes `40%`
+- **THEN** the property is set to `40%`
+
+#### Scenario: Function on the server
+- **WHEN** the value of a reactive `background` property is `url(x.png)` at render time
+- **THEN** the rendered `style` attribute holds no `background` property and the report does not contain `url(x.png)`
+
+#### Scenario: Function in the browser
+- **WHEN** a reactive `color` property changes from `red` to `rgb(1,2,3)`
+- **THEN** the element stays red and the console report does not contain `rgb(1,2,3)`
+
+#### Scenario: Too long
+- **WHEN** a reactive style value has 201 characters
+- **THEN** it is not written
+
+### Requirement: Style property names
+A property name given to `Style` SHALL consist of lower-case letters, digits
+and hyphens, starting with a letter or with two hyphens followed by a letter.
+Any other name SHALL be refused and the render SHALL fail.
+
+#### Scenario: Custom property
+- **WHEN** a template uses `Style("", "--accent", c.Get())`
+- **THEN** the page renders and the property follows the signal
+
+#### Scenario: Digit in a custom property
+- **WHEN** a template uses `Style("", "--accent-2", c.Get())`
+- **THEN** the page renders and the property follows the signal
+
+#### Scenario: Camel case
+- **WHEN** a template uses `Style("", "backgroundColor", c.Get())`
+- **THEN** the render fails
+
+### Requirement: Static parts are constant template text
+The static part of `Class` and of `Style` SHALL be a constant; a value
+computed at run time SHALL be rejected at generation. The static part of
+`Style` MAY contain `(`, `)` and `,`, but SHALL be rejected when it contains
+`url(` or a backslash.
+
+#### Scenario: Static part from a variable
+- **WHEN** a template writes `Style(base, "width", w.Get())` with `base` a variable
+- **THEN** generation fails with an error at the call
+
+#### Scenario: Function in the static part
+- **WHEN** a template writes `Style("color: rgb(0, 0, 0)", "width", w.Get())`
+- **THEN** generation succeeds
+
+#### Scenario: URL in the static part
+- **WHEN** a template writes `Style("background: url(x.png)", "width", w.Get())`
+- **THEN** generation fails with an error at the call
+
+### Requirement: Class names
+A class name in `Class`, static or toggled, SHALL consist of one or more
+printable ASCII characters (`0x21` to `0x7E`) other than `"`, `'`, `` ` ``,
+`\` and `<`; it MAY start with a digit. White space, control characters
+and non-ASCII characters SHALL be refused. The generator, the server and
+the browser SHALL apply the same rule, pinned by one shared table. A toggled
+name that also appears in the static part SHALL be an error.
+
+#### Scenario: Utility class
+- **WHEN** a template writes `Class("card", "md:w-1/2", wide.Get())`
+- **THEN** the page renders and the class follows the signal
+
+#### Scenario: Tailwind variants and arbitrary values
+- **WHEN** a template toggles each of `2xl:flex`, `data-[state=open]:block`, `bg-[#fff]`, `w-[calc(100%-1rem)]`, `!p-4`, `*:p-2`, `@md:flex` and `[&>p]:mt-2`
+- **THEN** the page renders and each class follows its signal in the browser
+
+#### Scenario: Name starting with a digit
+- **WHEN** a template toggles the class `9lives`
+- **THEN** the page renders and the class follows the signal
+
+#### Scenario: Refused characters
+- **WHEN** a template toggles a class name holding a space, a tab, `"`, `'`, `` ` ``, `\`, `<` or `é`
+- **THEN** the toggle is refused with an error
+
+#### Scenario: Every added character survives the marker
+- **WHEN** a toggle of a name holding any one of `! # $ & ( ) * + , ; = > ? @ ^ { | } ~` is rendered and bound
+- **THEN** the browser reads the same name from the marker and toggles exactly that class
+
+#### Scenario: Toggle repeats a static class
+- **WHEN** a template writes `Class("card active", "active", on.Get())`
+- **THEN** the toggle is refused with an error
+
+### Requirement: No reactive style attribute
+A reactive attribute named `style` SHALL be refused, at generation for a
+constant name and at render otherwise. Reactive styles SHALL go through
+`Style` only.
+
+#### Scenario: Style through Attr
+- **WHEN** a template writes `<div { Attr("style", s.Get())... }>`
+- **THEN** generation fails with an error at the marker
+
+### Requirement: Bind takes scalar signals
+`Bind` SHALL accept a signal holding a `string`, `bool`, `int` or `float64`
+only. A signal of any other type SHALL be refused, at generation where the
+type is known and at render at the latest.
+
+#### Scenario: Signal of a slice
+- **WHEN** a template writes `<input { Bind(tags)... }/>` with `tags` a `Signal[[]string]`
+- **THEN** the page is never served with that binding: generation or the render fails
+
+### Requirement: Derived value written once per payload
+In a render without a signal table, a derived value that the captures of one
+binding reach several times SHALL be written in full once in that binding's
+payload and referred to by its identity afterwards. The browser SHALL create
+one computation for it.
+
+#### Scenario: Derived value captured twice
+- **WHEN** a reactive text reads `total.Get()` and `double.Get()`, where `double` is derived from `total`
+- **THEN** the binding's payload defines `total` once and refers to it the second time, and the browser computes `total` once per change
+
+### Requirement: Text field binding
+`{ Bind(signal)... }` on an `input` of a text type or a `textarea`, with a
+`Signal[string]`, SHALL write what the user types to the signal and show
+later changes of the signal in the field. On an `input` the server SHALL
+write the signal's value as the field's value.
+
+#### Scenario: Typing
+- **WHEN** a bound text input and `@Text(name.Get())` are on a page and the user types `Ana`
+- **THEN** the text shows `Ana`
+
+#### Scenario: Signal set by a handler
+- **WHEN** a handler sets the signal of a bound `textarea` to `hello`
+- **THEN** the `textarea` shows `hello`
+
+#### Scenario: Signal updates a text input
+- **WHEN** a handler sets the signal of a bound text input to `Bo`
+- **THEN** the input shows `Bo`
+
+### Requirement: Checkbox binding
+`{ Bind(signal)... }` on a checkbox, with a `Signal[bool]`, SHALL check the
+box when the signal is true, write the box's state to the signal when the
+user toggles it, and follow later changes of the signal.
+
+#### Scenario: User toggles
+- **WHEN** a bound checkbox is unchecked and the user clicks it
+- **THEN** the signal holds `true`
+
+#### Scenario: Handler sets the signal
+- **WHEN** a handler sets the signal to `false`
+- **THEN** the box is unchecked
+
+### Requirement: Number binding
+`{ Bind(signal)... }` on a `number` or `range` input, with a `Signal[int]` or
+`Signal[float64]`, SHALL show the signal's text form and write the field's
+value to the signal when it parses as the signal's type. Text that does not
+parse SHALL leave the signal unchanged. With a `Signal[string]` the signal
+SHALL hold the field's value as the browser reports it, `""` while the text
+is not a number, and the field SHALL show the signal's text.
+
+#### Scenario: Valid number
+- **WHEN** a number input is bound to a `Signal[int]` and the user enters `42`
+- **THEN** the signal holds `42`
+
+#### Scenario: Invalid number text
+- **WHEN** a number input is bound to a `Signal[int]` holding `42` and the field's value becomes `4.5` or empty
+- **THEN** the signal still holds `42`
+
+#### Scenario: Range moved
+- **WHEN** a range input is bound to a `Signal[float64]` and the user moves it to `0.25`
+- **THEN** the signal holds `0.25`
+
+#### Scenario: Signal set by a handler
+- **WHEN** a handler sets a bound `Signal[float64]` to `1.5`
+- **THEN** the field shows `1.5`
+
+#### Scenario: Number text in a string signal
+- **WHEN** a number input is bound to a `Signal[string]` and the user enters `1e3`
+- **THEN** the signal holds `1e3`, and once the field's value becomes empty because its text is no number, the signal holds `""`
+
+### Requirement: Select binding
+`{ Bind(signal)... }` on a `select`, with a `Signal[string]`, SHALL write the
+chosen option's value to the signal when the user chooses, and select the
+option whose value equals the signal when the signal changes.
+
+#### Scenario: User chooses
+- **WHEN** the user chooses the option with value `b`
+- **THEN** the signal holds `b`
+
+#### Scenario: Handler sets the signal
+- **WHEN** a handler sets the signal to `c`
+- **THEN** the option with value `c` is selected
+
+### Requirement: Radio group binding
+`{ BindGroup(signal, value)... }` on a radio button SHALL check the button
+when the signal equals `value` and SHALL set the signal to `value` when the
+user selects the button. When the signal changes, exactly the buttons of the
+group whose value equals it SHALL be checked.
+
+#### Scenario: User selects
+- **WHEN** three radio buttons are bound with values `s`, `m` and `l` and the user selects `m`
+- **THEN** the signal holds `m`
+
+#### Scenario: Handler sets the signal
+- **WHEN** a handler sets the signal to `l`
+- **THEN** the button `l` is checked and `s` and `m` are not
+
+### Requirement: Initial content of text areas and selects
+The signal SHALL be the source of truth for every field bound with `Bind`:
+at start the runtime SHALL write the signal's value into a bound `textarea`
+and select the option of a bound `select` whose value equals the signal.
+What the author writes as a `textarea`'s content or as `selected` on an
+option SHALL only show before the runtime starts or without JavaScript, and
+should agree with the signal's initial value.
+
+#### Scenario: Without JavaScript
+- **WHEN** a page renders `<textarea { Bind(note)... }>hi</textarea>` and a bound `select` whose option `b` has `selected`, with `note` holding `hi` and the select's signal holding `b`, and is loaded with JavaScript disabled
+- **THEN** the text area shows `hi` and the option `b` is selected
+
+#### Scenario: Signal wins at start
+- **WHEN** the template writes `selected` on option `a` while the select's signal holds `b`, and the runtime starts
+- **THEN** the option `b` is selected
+
+#### Scenario: Kept in step after start
+- **WHEN** the runtime has started on that page and the user chooses the option `c`
+- **THEN** the select's signal holds `c`
+
+### Requirement: Pending state of a procedure
+`p.Pending()` SHALL be `false` on the server. In the browser it SHALL be
+`true` while at least one call of `p` from the page is under way and `false`
+otherwise, and expressions that read it SHALL update when it changes.
+
+#### Scenario: Button disabled while saving
+- **WHEN** `<button { Attr("disabled", save.Pending())... }>` starts a call of `save`
+- **THEN** the button is disabled until the result arrives and enabled afterwards
+
+#### Scenario: Server render
+- **WHEN** the page is rendered
+- **THEN** the button has no `disabled` attribute
+
+#### Scenario: Two calls at once
+- **WHEN** two calls of `save` are under way and the first one ends
+- **THEN** `save.Pending()` stays `true` until the second one ends
+
+### Requirement: Failure state of a procedure
+`p.Failed()` SHALL be the empty string on the server. In the browser it SHALL
+hold a short non-empty text for the most recent call of `p` that ended in
+failure, and SHALL become empty when a call of `p` succeeds. Starting a call
+SHALL NOT clear it, so the message stays visible during a retry. It SHALL
+never contain the server's panic text.
+
+#### Scenario: Failure shown
+- **WHEN** a call of `save` fails and the page shows `@Text(save.Failed())`
+- **THEN** the text is not empty
+
+#### Scenario: Panic text not shown
+- **WHEN** the server function of `save` panics with the message `db password wrong`
+- **THEN** `save.Failed()` is a short text that does not contain `db password wrong`
+
+#### Scenario: Kept during a retry
+- **WHEN** the visitor then starts another call of `save` and it is still under way
+- **THEN** the text still shows the failure
+
+#### Scenario: Failure cleared by a success
+- **WHEN** that call succeeds
+- **THEN** the text is empty
+
+### Requirement: Derived value that reads no state
+A `Derived` whose expression reads no signal, derived value or procedure
+state SHALL be reported as a warning at the expression and SHALL stay a
+constant on the page. Generation SHALL NOT fail.
+
+#### Scenario: Constant derived value
+- **WHEN** a template writes `{{ fixed := Derived(ctx, start * 2) }}` with `start` a parameter
+- **THEN** generation succeeds with a warning that the derived value never changes, and the page carries it as a constant
+
+### Requirement: Effect function and watched value
+The function given to `Effect` SHALL be a function literal, and its watched
+value SHALL read state. A function that is not a literal, and a watched
+value that reads no state, SHALL be errors at the template position, the
+second because such an effect can never run.
+
+#### Scenario: Function that is not a literal
+- **WHEN** a template writes `@Effect(n.Get(), apply)` with `apply` a declared function
+- **THEN** generation fails at `apply`, saying the function has to be a function literal
+
+#### Scenario: Value reads no state
+- **WHEN** a template writes `@Effect(start, func(v int) { n.Set(v) })` with `start` a parameter
+- **THEN** generation fails at `start`, saying the effect can never run
+
+### Requirement: Effect only where markup is allowed
+An `Effect` renders a comment, so it SHALL be an error where only text is
+allowed: inside `textarea`, `title`, `script` and `style`, and directly inside
+the table and select elements where reactive text is refused.
+
+#### Scenario: Effect in a textarea
+- **WHEN** a template writes `<textarea>@Effect(n.Get(), func(v int) { n.Set(v) })</textarea>`
+- **THEN** generation fails at the effect, saying it cannot stand inside `<textarea>`
+
+### Requirement: Plain class and style that read state
+A plain `class={ ... }` or `style={ ... }` attribute whose expression reads
+state renders once on the server and does not follow the state. Generation
+SHALL report a warning at the attribute and SHALL NOT fail.
+
+#### Scenario: Class that reads a signal
+- **WHEN** a template writes `<p class={ If(on.Get(), "a", "b") }>`
+- **THEN** generation succeeds with a warning at the attribute that class does not follow state
+
+### Requirement: Derived values and procedure state count as state
+Every check of the generator that depends on whether an expression reads
+state SHALL treat a read of a derived value, or of the `Pending` or `Failed`
+of a procedure or a shard, like a read of a signal: the warnings for a plain
+`if`, `for`, `class` or `style` that reads state, and the failures for an
+expression that cannot be translated.
+
+#### Scenario: Plain if over a derived value
+- **WHEN** a template writes `if total.Get() > 10 { ... }` with `total` a derived value
+- **THEN** generation warns, as for a signal, that the condition is rendered once
+
+#### Scenario: Untranslatable expression over procedure state
+- **WHEN** a template writes `{ strings.ToUpper(save.Failed()) }`
+- **THEN** generation fails at the call, as it would for a signal
+
+#### Scenario: Plain if over shard state
+- **WHEN** a page writes `if results.Pending() { ... }`
+- **THEN** generation warns, as for a signal, that the condition is rendered once
+
+### Requirement: Values of another render are refused
+`Bind`, `BindAt` and `BindGroup` SHALL refuse a signal that belongs to
+another render, and a derived value SHALL refuse to capture a signal of
+another render. The refusal SHALL be an error naming the call.
+
+#### Scenario: Signal kept from an earlier request
+- **WHEN** a component calls `Bind(s)` with `s` created in an earlier request and stored in a package variable
+- **THEN** the render fails with an error naming `Bind`
+
+#### Scenario: Keyed binding of a signal kept from an earlier request
+- **WHEN** a component calls `BindAt(rows, 1, "Price")` with `rows` created in an earlier request and stored in a package variable
+- **THEN** the render fails with an error naming `BindAt`
+
+#### Scenario: Derived value over a foreign signal
+- **WHEN** `Derived(ctx, other.Get() + 1)` captures a signal of another render
+- **THEN** the render fails with an error naming `Derived`
+
+### Requirement: An effect reached through a component
+An `Effect` reached through a component that is placed where only text is
+allowed (inside `textarea`, `title`, `script` or `style`) SHALL write nothing,
+since generation cannot see the placement.
+
+#### Scenario: Component in a textarea
+- **WHEN** a component whose body is an `Effect` is placed inside a `<textarea>`
+- **THEN** the textarea's content holds no comment
+
+### Requirement: Class and Style are direct spreads
+`Class` and `Style` SHALL be accepted only as a direct spread on an element.
+Any other use SHALL be an error at the call. `class` SHALL be refused as the
+name of a reactive attribute, since `Class` renders the whole attribute.
+
+#### Scenario: Class outside a spread
+- **WHEN** a template writes `{{ c := Class("card", "on", a.Get()) }}`
+- **THEN** generation fails at the call, saying `Class` is a spread on an element
+
+#### Scenario: Attr named class
+- **WHEN** a template writes `<p { Attr("class", c.Get())... }>`
+- **THEN** generation fails at the marker, pointing to `Class`
+
+### Requirement: The effect's value is evaluated once on the server
+The watched expression of an `Effect` SHALL be evaluated once at render, and
+a failure there SHALL fail the render, like any reactive text. It stays part
+of the compiled program, so a name or import used only there stays used. The
+effect's function SHALL never run on the server.
+
+#### Scenario: Import used only in the watched value
+- **WHEN** an imported package is used only inside the first argument of an `Effect`
+- **THEN** the generated file builds without an unused import error
+
+#### Scenario: Watched value fails
+- **WHEN** the watched expression divides by zero at render
+- **THEN** the render fails, as it does for a reactive text
+
+### Requirement: State reached through any expression
+State reached through any expression SHALL count as reading state for every
+check of the generator: a method that returns a signal, and an element of a
+slice of signals, as much as a plain variable.
+
+#### Scenario: Signal from a method
+- **WHEN** a template writes `if cart.Total().Get() > 10 { ... }` with `Total` a method that returns a signal
+- **THEN** generation warns, as for a plain signal, that the condition is rendered once
+
+#### Scenario: Element of a slice of signals
+- **WHEN** a template writes `{ rows[i].Get() }` with `rows` a slice of signals
+- **THEN** the expression is reactive and is translated or rejected like any reactive text
+
+### Requirement: Class and Style spread alone
+On an element with `Class` or `Style`, no other spread of attributes SHALL be
+accepted except the framework's own forms. Any other spread SHALL be an error
+at the spread.
+
+#### Scenario: Foreign spread beside Class
+- **WHEN** a template writes `<p { Class("a", "b", on.Get())... } { attrs... }>` with `attrs` a `templ.Attributes`
+- **THEN** generation fails at the second spread
+
+### Requirement: Marker calls outside templates
+A marker call in Go code outside a template SHALL fail the render with a
+message that the call has to stand in a template. Only `Bind` and
+`BindGroup` have forms for Go helpers: `ref.BindRef(ctx, s)` and
+`ref.BindGroupRef(ctx, s, value)`, and `ref.BindContentRef` for a `textarea`,
+a `select`, an `input` that writes its own `value` and a checkbox that writes
+its own `checked`, in package `github.com/yspoof/templstack/rx/ref`.
+
+#### Scenario: Text in a plain Go function
+- **WHEN** a `.go` file calls `rx.Text(count.Get())` as a plain Go expression
+- **THEN** the render fails, and the error says that the call has to stand in a template
+
+#### Scenario: Bind in a Go helper
+- **WHEN** a Go helper returns `ref.BindRef(ctx, name)` for a spread on an input
+- **THEN** the input is bound like one written with `Bind`
+
+#### Scenario: Bind in a Go helper for a select
+- **WHEN** a Go helper returns `ref.BindContentRef(ctx, status)` for a spread on a `select`
+- **THEN** the `select` is bound like one written with `Bind`, without a `value` attribute
+
+### Requirement: A render runs on one goroutine
+A render SHALL run on one goroutine; a component SHALL NOT render parts of
+one page concurrently.
+
+#### Scenario: Parts rendered together
+- **WHEN** a component starts a goroutine that renders part of the page with the page's context
+- **THEN** that use is outside the supported rules and the framework does not guarantee identities or the token
+
+### Requirement: Integer number fields
+A number field bound to a `Signal[int]` SHALL refuse the text `1e3`, text
+with surrounding spaces, and values beyond 64 bits, and keep the signal's old
+value.
+
+#### Scenario: Exponent text
+- **WHEN** the visitor enters `1e3` in an integer field holding `42`
+- **THEN** the signal still holds `42`
+
+#### Scenario: Beyond 64 bits
+- **WHEN** the visitor enters `9223372036854775808`
+- **THEN** the signal keeps its old value
+
+### Requirement: Float number fields
+A number field bound to a `Signal[float64]` SHALL refuse `Infinity` and `NaN`
+and keep the old value.
+
+#### Scenario: Infinity
+- **WHEN** the visitor enters `Infinity` in a float field holding `1.5`
+- **THEN** the signal still holds `1.5`
+
+### Requirement: A focused number field keeps the visitor's text
+While a number field has focus, the runtime SHALL NOT rewrite text that
+already means the signal's value.
+
+#### Scenario: Trailing zero
+- **WHEN** the visitor types `1.50` in a focused float field
+- **THEN** the field keeps `1.50` while the signal holds `1.5`
+
+### Requirement: Checkbox writes on change
+A bound checkbox SHALL write its state to the signal on the `change` event.
+
+#### Scenario: Toggle
+- **WHEN** the visitor clicks a bound checkbox
+- **THEN** the signal is written when `change` fires
+
+### Requirement: Unsupported binding pairs are skipped
+A binding of a signal type to an element that has no form for it (a multiple
+`select`, a file input, a radio group with a signal that is not a string)
+SHALL be skipped and reported in the console.
+
+#### Scenario: Multiple select
+- **WHEN** `Bind` is used on a `select` with the `multiple` attribute
+- **THEN** the binding is skipped and the console holds a report
+
+### Requirement: Empty style value
+A style value of the empty string SHALL remove the property.
+
+#### Scenario: Value becomes empty
+- **WHEN** a reactive `width` changes from `40%` to the empty string
+- **THEN** the element has no `width` property of its own
+
+### Requirement: Toggles trust the server at start
+Class and style toggles SHALL trust the attribute the server wrote at start
+and SHALL NOT rewrite it on the first run.
+
+#### Scenario: First run
+- **WHEN** the runtime starts on a page with a class toggle
+- **THEN** the element's `class` attribute is unchanged until a signal changes
+
+### Requirement: Effect whose start value could not be computed
+An effect whose watched value could not be computed at start SHALL run its
+function on the first value that computes.
+
+#### Scenario: Value fails then works
+- **WHEN** the watched expression throws at start and computes `5` after a change
+- **THEN** the effect's function runs once with `5`
+
+### Requirement: Failure texts
+`p.Failed()` SHALL be one of `status N` (N the HTTP status), `network`,
+`malformed response` or `stale page` (a page of another build, as "No reload
+loop" of `browser-runtime` says).
+
+#### Scenario: Server answers 500
+- **WHEN** a call of `save` is answered with status 500
+- **THEN** `save.Failed()` is `status 500`
+
+#### Scenario: Network failure
+- **WHEN** the request cannot be sent
+- **THEN** `save.Failed()` is `network`
+
+### Requirement: Event in window and document handlers
+Inside a window or document handler, `e.Key()` SHALL return the key of a
+keyboard event, as for elements. `e.Value()` and `e.Checked()` read the
+element a handler is on, which a window or document handler does not have:
+they SHALL be an error at generation inside a wrapper, with a message that
+says so. The runtime SHALL give them `""` and `false` for such a handler.
+
+#### Scenario: Key of a window keydown
+- **WHEN** `{ on.Window(on.KeyDown(func(e Event) { last.Set(e.Key()) }))... }` receives the key `k`
+- **THEN** `last` holds `k`
+
+#### Scenario: Value in a window handler
+- **WHEN** a template writes `{ on.Window(on.KeyUp(func(e Event) { text.Set(e.Value()) }))... }`
+- **THEN** generation fails at `e.Value()`, saying a window or document handler has no element to read
+
+### Requirement: Dispatching an event from a handler
+`Dispatch(name)` and `Dispatch(name, detail)` of package `rx` in an event
+handler SHALL dispatch a custom event that bubbles from the element the
+handler is on, or from the window or the document for a handler bound with
+`on.Window` or `on.Document`. Its detail SHALL be the text given, the empty
+string when none. Listeners SHALL have run when the handler's next statement
+runs. On the server `Dispatch` SHALL panic with a message naming it.
+
+#### Scenario: Event to a parent
+- **WHEN** a button's handler runs `Dispatch("todo:saved", "7")` and its list element binds `on.Event("todo:saved", fn)`
+- **THEN** the list's handler runs before the button's handler continues, and reads `7` from `e.Detail()`
+
+#### Scenario: Dispatch on the server
+- **WHEN** server code calls `Dispatch("todo:saved")`
+- **THEN** it panics and the message names `Dispatch`
+
+### Requirement: Dispatched details are limited
+A detail of `Dispatch` over 256 bytes of UTF-8 SHALL make the handler fail at
+the call, reported in the console, without dispatching the event.
+
+#### Scenario: Long detail
+- **WHEN** a handler dispatches a detail of 300 bytes
+- **THEN** no event is dispatched and the console reports the handler's failure
+
+### Requirement: Reading an event's detail
+`e.Detail()` SHALL return the event's detail when it is a text and the empty
+string otherwise: for an event without a detail and for a detail of any other
+kind, which SHALL never reach the handler. The text is data: shown through a
+binding, it SHALL be escaped as any text. On the server it SHALL be empty.
+
+#### Scenario: Toast on the window
+- **WHEN** a procedure emits `app:toast` with `saved` and a page binds `on.Window(on.Event("app:toast", func(e Event) { msg.Set(e.Detail()) }))`
+- **THEN** `msg` holds `saved`
+
+#### Scenario: Object detail from another script
+- **WHEN** a script dispatches `app:toast` with the detail `{ "html": "<b>x</b>" }`
+- **THEN** `e.Detail()` returns the empty string
+
+### Requirement: Debounced and lazy fields
+`{ Bind(q, Debounce(d))... }` SHALL write what the visitor types to `q` once
+the visitor has stopped typing for `d`, and `{ Bind(q, Lazy)... }` when the
+field reports a change (on leaving it or pressing Enter). Meanwhile the
+field SHALL show what is typed, and a change of `q` made elsewhere SHALL
+still be shown in the field.
+
+#### Scenario: Search box
+- **WHEN** a search input is bound with `Debounce(300*time.Millisecond)`, `@Text(q.Get())` is on the page, and the visitor types `abc` quickly
+- **THEN** the text shows `abc` 300 ms after the last key and was not updated in between
+
+#### Scenario: Lazy field
+- **WHEN** a text input is bound with `Lazy` and the visitor types `x` and leaves the field
+- **THEN** the signal holds `x` only after the field lost focus
+
+### Requirement: Element references
+`Ref(ctx)` SHALL return an `ElementRef` of the render. `{ r.Attr()... }`
+spread on an element SHALL name that element, and a handler or an effect
+function SHALL act on it through the methods `Focus`, `Blur`, `Select`,
+`ScrollIntoView`, `Click`, `ShowModal`, `Show`, `Close`, `ShowPopover`,
+`HidePopover`, `Reset` and `RequestSubmit`.
+
+#### Scenario: Focus a field
+- **WHEN** a template writes `{{ field := Ref(ctx) }}`, `<input { field.Attr()... }/>` and `<button { on.Click(func() { field.Focus() })... }>` and the button is clicked
+- **THEN** the input has the focus
+
+#### Scenario: Modal dialog
+- **WHEN** a handler calls `dialog.ShowModal()` for `<dialog { dialog.Attr()... }>`
+- **THEN** the dialog is open as a modal
+
+### Requirement: One element per ref
+A ref SHALL name one element: a second `Attr()` of the same ref in one render
+SHALL fail the render.
+
+#### Scenario: Ref in a loop
+- **WHEN** a template spreads `r.Attr()` inside a `for` over two items
+- **THEN** the render fails, saying a ref names one element
+
+### Requirement: Seeing the page's state
+In development mode a template SHALL be able to show the page's signals and
+derived values with their current values through `@debug.Signals()`.
+
+#### Scenario: Counter
+- **WHEN** a development page with `{{ count := State(ctx, 0) }}`, a button that adds one and `@debug.Signals()` is clicked twice
+- **THEN** the list shows `0 i = 2`
+
+### Requirement: Preventing the default action conditionally
+A handler with an `Event` parameter SHALL prevent the default action of its
+event exactly when it calls `e.PreventDefault()`, also on a `wheel` or
+`touchmove` listener of the window or the document. On the server the call
+SHALL do nothing.
+
+#### Scenario: Enter chooses while the list is open
+- **WHEN** a form's text input has a `keydown` handler that calls `e.PreventDefault()` for Enter only while the signal `open` is true, and the visitor presses Enter with `open` true
+- **THEN** the form is not submitted
+
+#### Scenario: Enter submits while the list is closed
+- **WHEN** the visitor presses Enter in that input with `open` false
+- **THEN** the form is submitted
+
+### Requirement: No value attribute where Bind has no use for one
+The server SHALL write no `value` attribute for `Bind` on a `textarea` or a
+`select`, which have none, nor on an `input` that writes its own `value`
+attribute whatever the data, which keeps that one alone. An `input` without
+its own `value`, or with one only inside a conditional attribute, SHALL get
+the signal's text form as its `value`.
+
+#### Scenario: Select
+- **WHEN** a page renders `<select { Bind(status)... }>` with `status` holding `active`
+- **THEN** the `select` element has no `value` attribute
+
+#### Scenario: Input with its own value
+- **WHEN** a page renders `<input type="search" value="" { Bind(q)... }/>` with `q` holding `go`
+- **THEN** the `input` element has exactly one `value` attribute, `value=""`
+
+#### Scenario: Input without a value
+- **WHEN** a page renders `<input type="text" { Bind(q)... }/>` with `q` holding `go`
+- **THEN** the `input` element has `value="go"`
+
+#### Scenario: Value in a conditional attribute
+- **WHEN** a page renders `<input type="text" if custom { value="x" } { Bind(q)... }/>` with `custom` false and `q` holding `go`
+- **THEN** the `input` element has `value="go"`
+
+### Requirement: No second checked attribute
+The server SHALL write no `checked` attribute for `Bind` of a `bool` signal
+on a checkbox that writes its own `checked` attribute whatever the data.
+
+#### Scenario: Checkbox with its own checked
+- **WHEN** a page renders `<input type="checkbox" checked { Bind(news)... }/>` with `news` holding true
+- **THEN** the `input` element has exactly one `checked` attribute
+
+### Requirement: Only where the element is seen
+The two requirements above SHALL apply where `Bind` is spread directly on the
+element in a template. A Go helper's `ref.BindRef`, or `Bind` passed to a
+component as an attribute value, SHALL write `value`, or `checked` for a
+`bool` signal, whatever the element it ends on.
+
+#### Scenario: Helper on a select
+- **WHEN** a Go helper returns `ref.BindRef(ctx, status)` and a template spreads it on a `select`
+- **THEN** the `select` has a `value` attribute; a helper for a `select` returns `ref.BindContentRef(ctx, status)` instead, which writes the marker alone
+
+### Requirement: Leave handler
+`on.Leave(func() { ... })`, spread on an element, SHALL run its function in
+the browser when the page that holds the element is left in place, after
+the listeners of `templstack:leave`, while the page's signals and elements
+exist, at most once per leave. All leave handlers of the page SHALL start
+together. It SHALL NOT run on the server, nor when the document goes away.
+
+#### Scenario: Draft saved on leaving
+- **WHEN** a page has a field bound to `draft` and an element with `on.Leave(func() { save.Call(draft.Get()) })`, the visitor types and clicks a link to another page
+- **THEN** the server gets the call with the typed text before the other page is shown
+
+#### Scenario: Closing the window
+- **WHEN** the visitor closes the window
+- **THEN** the leave handler does not run
+
+### Requirement: Leave handlers of removed and kept elements
+A leave handler SHALL belong to its element's part of the page: an element
+removed before the leave (a shard rendered again without it) SHALL NOT run
+it. An element kept whole (`Keep()`) is never bound, so a leave handler on
+it or inside it SHALL never run; an element of the list form is bound on
+each page, so its handler SHALL run when the page that bound it is left.
+
+#### Scenario: Shard replaced the element
+- **WHEN** a shard rendered again drops the element with a leave handler and the visitor then leaves the page
+- **THEN** that handler does not run
+
+### Requirement: Failures of leave handlers
+A leave handler that throws or whose procedure call fails SHALL be reported
+in the console as any handler failure, and SHALL NOT block, delay beyond the
+limit, or cancel the navigation.
+
+#### Scenario: Failing call
+- **WHEN** a leave handler's procedure answers with status 500
+- **THEN** the failure is reported and the destination is shown
+
+### Requirement: Leaving by the page's own submit
+A redirect answered to the page's own procedure call or form submission
+SHALL leave the page like any navigation in place and run its leave
+handlers; a handler that must not save then reads state the submitting
+handler set.
+
+#### Scenario: Publish redirects
+- **WHEN** a click handler layers `publishing` with `true` and calls a procedure that redirects, and the page's leave handler saves a draft only while `publishing` is false
+- **THEN** the leave handler runs and saves nothing
+
+### Requirement: Mount handler
+`on.Mount(func() { ... })`, spread on an element, SHALL run its function
+in the browser once for that element, shortly after the binding that first
+binds it in the document, when that binding's element references exist. Its
+function MAY set signals, call procedures, call element reference methods
+and read a stream with `Each`. It SHALL NOT run on the server.
+
+#### Scenario: Focus a new row
+- **WHEN** a shard rendered again adds a row whose heading has `on.Mount(func() { heading.Focus() })`
+- **THEN** the heading has focus once the render is shown
+
+### Requirement: Mount handlers of kept, new and removed elements
+A mount handler SHALL NOT run again for an element that a shard's render
+keeps and binds anew. A new element SHALL run it: a row a render adds among
+rows with unique keys, content replaced when the update in place fails, the
+elements of a page reached in place. An element removed or released before
+the run SHALL NOT run it; one kept whole with `Keep()` is never bound and
+SHALL never run it.
+
+#### Scenario: Later renders keep the row
+- **WHEN** a row ran its mount handler, the visitor focuses another field and the shard renders again three times keeping the row
+- **THEN** the handler does not run again and the field keeps focus
+
+#### Scenario: Unlike a once-trigger
+- **WHEN** a kept element carries `on.Visible(f, on.Once)` that ran and `on.Mount(g)` that ran, and its shard renders again
+- **THEN** `f` may run again when the element is in view, and `g` does not
+
+#### Scenario: Rows without keys
+- **WHEN** a shard's rows have no key and a render adds a row at the top
+- **THEN** the old first node shows the added row without running the handler, and the handler runs on the last row's new node
+
+#### Scenario: Focus after a navigation in place
+- **WHEN** a link leads in place to a page whose heading has `on.Mount(func() { heading.Focus() })`
+- **THEN** the heading has focus once the page is shown, under either navigation driver
+
+### Requirement: Keyed binding
+`{ BindAt(rows, key, field, options...)... }` SHALL bind a form field in
+both directions to the field named `field` of the row of `rows`, a signal
+of a slice of structs, whose `Key` field equals `key`: what the user enters
+SHALL be written to that row's field, and later changes of it SHALL show in
+the field. It SHALL take the options of `Bind` with the same effect.
+
+#### Scenario: Typing writes the row
+- **WHEN** a text input is bound with `BindAt(rows, 2, "Note")`, `rows` holds the rows of keys 1 and 2, and the user types `ok`
+- **THEN** `rows` holds the row of key 2 with `Note` `ok` and the row of key 1 unchanged
+
+#### Scenario: Handler write shows
+- **WHEN** a handler sets `rows` to a slice whose row of key 2 has `Note` `new`
+- **THEN** the input bound with `BindAt(rows, 2, "Note")` shows `new`
+
+#### Scenario: Debounced keyed binding
+- **WHEN** a text input is bound with `BindAt(rows, 2, "Note", Debounce(300*time.Millisecond))` and the user types `abc` quickly
+- **THEN** `rows` changes once, 300 ms after the last key
+
+### Requirement: A row is found by its key
+A keyed binding SHALL find its row by the `Key` field, at every read and
+every write, never by its position. When several rows have the key, the
+first SHALL count, on both sides. `Key` SHALL be an `int` or a `string`,
+or a named type of one.
+
+#### Scenario: Middle row removed
+- **WHEN** inputs are bound to the rows of keys 1, 2 and 3, a handler removes the row of key 2 from `rows`, and the user types `9` in the input of key 3
+- **THEN** the row of key 3 holds `9` and the row of key 1 is unchanged
+
+#### Scenario: Repeated key
+- **WHEN** `rows` holds two rows of key 1 and the user types in the input bound to key 1
+- **THEN** the first of the two rows changes and the second does not
+
+### Requirement: A missing key
+A keyed binding whose key is in no row of the signal SHALL show the
+field's zero value, and SHALL drop what the user enters, its waiting
+writes and the reset of its form, without changing the signal. In
+development mode the console SHALL hold one report per binding.
+
+#### Scenario: Row removed while its input remains
+- **WHEN** a handler removes the row of key 2 from `rows` and, before the input bound to key 2 leaves the page, the user types in it
+- **THEN** `rows` does not change and no row of key 2 is added
+
+#### Scenario: Server render of a missing key
+- **WHEN** a page renders `<input { BindAt(rows, 5, "Price")... }/>` with no row of key 5 and `Price` a `string`
+- **THEN** the input has `value=""`
+
+### Requirement: Field types of a keyed binding
+The bound field SHALL be a field of the row of type `string`, `bool`,
+`int` or `float64`, or a named type of one, other than `Key`. The pairs of
+field type and element, and the parse of a number, SHALL be those of
+`Bind` for a signal of the field's type.
+
+#### Scenario: Number field
+- **WHEN** a number input is bound with `BindAt(rows, 1, "Quantity")`, `Quantity` an `int` holding `3`, and the field's value becomes `4.5`
+- **THEN** the row's `Quantity` still holds `3`
+
+#### Scenario: Checkbox field
+- **WHEN** a checkbox is bound with `BindAt(rows, 1, "Done")`, `Done` a `bool` holding `false`, and the user clicks it
+- **THEN** the row's `Done` holds `true`
+
+#### Scenario: String field on a number input
+- **WHEN** a number input is bound with `BindAt(rows, 1, "Price")`, `Price` a `string`, and the user enters `12.5`
+- **THEN** the row's `Price` holds `12.5`
+
+### Requirement: Server rendering of a keyed binding
+The server SHALL write the bound field's state from the row in the signal:
+`value` with the text form of the field, or `checked` for a true `bool`,
+with the exceptions of `Bind` for elements that have no `value` or write
+their own. The signal's value SHALL be what the field shows, also on a
+page rendered again after a failed submission.
+
+#### Scenario: Value from the row
+- **WHEN** a page renders `<input type="number" { BindAt(rows, 1, "Price")... }/>` with the row of key 1 holding `Price` `2.5`
+- **THEN** the input has `value="2.5"`
+
+#### Scenario: Page rendered again after a failed submission
+- **WHEN** a form's submission fails, the page renders again, and the template seeds `rows` from the form's values (`State(ctx, amountsOf(f.Values(initial).Items))`)
+- **THEN** each bound input shows the value submitted for its row
+
+### Requirement: A keyed write replaces one row
+A write of a keyed binding SHALL set the signal to a new slice equal to the
+old one with only that row's field changed; a write of the value the field
+already holds SHALL change nothing. Every reader of the signal SHALL see
+the new slice as after any `Set`. On a shard's own state the write SHALL
+send no shard request, and the next request SHALL carry the new value.
+
+#### Scenario: Total follows typing
+- **WHEN** a shard renders rows of its own state `amounts` with inputs bound by `BindAt` and a reactive text of their total, and the user types a price
+- **THEN** the total changes and no shard request is sent
+
+#### Scenario: Values travel with the next request
+- **WHEN** after typing that price the shard's argument changes
+- **THEN** the shard request carries `amounts` with the typed price
+
+### Requirement: Keyed binding checked before serving
+`templstack generate` SHALL fail at the call when the first argument is not
+a signal of a slice of structs, the row has no `Key` field of the key's
+type, or a constant field name names no field of the row, names `Key`, or
+a field of another type than `Bind` takes. At render the same checks
+SHALL fail the render, naming `BindAt`, for what generation could not see.
+
+#### Scenario: Misspelt field
+- **WHEN** a template writes `{ BindAt(amounts, key, "Prize")... }` and the row type has no field `Prize`
+- **THEN** generation fails with an error at the field name naming the row type
+
+#### Scenario: Row without a key
+- **WHEN** a template writes `{ BindAt(rows, 1, "Name")... }` and the row type has no field `Key`
+- **THEN** generation fails with an error saying the row needs a `Key` field
+
+#### Scenario: Field name from a variable
+- **WHEN** a component calls `BindAt(rows, 1, name)` with `name` holding `Nope`, a field the row does not have
+- **THEN** the render fails with an error naming `BindAt` and the field
+
+### Requirement: Keyed binding in a Go helper
+`BindAt` SHALL have forms for Go helpers in package
+`github.com/yspoof/templstack/rx/ref`: `ref.BindAtRef(ctx, rows, key,
+field, options...)` and `ref.BindAtContentRef` for the elements where
+`Bind`'s helper is `ref.BindContentRef`. Unrewritten, `BindAt` SHALL fail
+the render with a message that the call has to stand in a template.
+
+#### Scenario: Keyed binding in a Go helper
+- **WHEN** a Go helper returns `ref.BindAtRef(ctx, rows, 1, "Price")` for a spread on an input
+- **THEN** the input is bound like one written with `BindAt`
+
+### Requirement: The marker of a keyed binding
+The marker of a keyed binding SHALL carry the signal as every binding
+carries it, then the key in its text form and the field's name, and the
+options of `Bind` after them. It SHALL NOT carry the row's position.
+
+#### Scenario: Marker content
+- **WHEN** a page renders `{ BindAt(rows, 3, "Price", Lazy)... }`
+- **THEN** the marker holds the signal's entry, the key `3`, the field name `Price` and the option `lazy`, and no index
+
+### Requirement: Keyed bindings the browser cannot apply are skipped
+The browser SHALL skip a keyed binding, and report it in the console, when
+the signal is not a slice of structs with a `Key` of type `int` or
+`string`, the key does not read as that type, the field names no scalar
+field other than `Key`, or the field's type has no binding to the element.
+
+#### Scenario: Forged field name
+- **WHEN** a marker of a keyed binding names a field that the signal's row type does not have
+- **THEN** the binding is skipped and the console holds a report
+
+### Requirement: Flash handler
+`on.Flash(func(f on.FlashMessage) { ... })`, spread on an element, SHALL run
+its function in the browser for each flash the runtime announces while the
+element's part of the page lives, after the request's bookkeeping and after
+the document's listeners of `templstack:flash`. `f.Kind` and `f.Text` SHALL be
+the flash's kind and text. It SHALL NOT run on the server, nor for a flash a
+page renders with `ui.Flashed`.
+
+#### Scenario: Flash on a stay
+- **WHEN** a page has `<ol { on.Flash(func(f on.FlashMessage) { last.Set(f.Kind + ":" + f.Text) })... }>` and a form submission in place answers with a stay that carries the flash `success`, `Added`
+- **THEN** `last` holds `success:Added`, with no script of the page's own (proved end to end by `examples/toasts`)
+
+#### Scenario: Flash of a procedure's result
+- **WHEN** a flash handler reads `save.Pending()` and the answer of a `save` call carries a flash
+- **THEN** it reads `false`
+
+#### Scenario: Flash after a redirect
+- **WHEN** a procedure sets a flash and redirects, and the destination is shown in place
+- **THEN** no flash handler runs for it; the destination renders it from `ui.Flashed`
+
+### Requirement: Failure handler
+`on.Failure(func(f on.RequestFailure) { ... })`, spread on an element, SHALL
+run its function for each failed request the runtime announces while the
+element's part lives, after `Failed()` is set, `Pending()` ended and the
+policy turn ended, and after the document's listeners of `templstack:error`.
+`f.Kind`, `f.Name`, `f.Status` (an `int`, 0 without an answer) and `f.Reason`
+SHALL be the event's fields.
+
+#### Scenario: Procedure answered 500
+- **WHEN** a page has `{ on.Failure(func(f on.RequestFailure) { msg.Set(f.Name + " " + Format(f.Status)) })... }` and a call of `posts.remove` is answered with status 500
+- **THEN** `msg` holds `posts.remove 500`
+
+#### Scenario: No answer
+- **WHEN** a shard request fails without an answer
+- **THEN** the handler gets `Kind` `shard`, `Status` 0 and `Reason` `network`
+
+#### Scenario: Form with field errors
+- **WHEN** a form submission is answered 422 with field errors
+- **THEN** no failure handler runs
+
+### Requirement: What flash and failure handlers may do
+The function of `on.Flash` and `on.Failure` SHALL be a handler in what it may
+contain: it may read and write signals, call procedures, read streams,
+navigate, and call `Reset` and `Cancel` of a form. It receives no `rx.Event`:
+a function with an event parameter SHALL fail the type check, and `Dispatch`
+in it SHALL be refused at generation with a message that it needs the event
+of an element.
+
+#### Scenario: Reset in a flash handler
+- **WHEN** a template writes `on.Flash(func(f on.FlashMessage) { signUp.Reset() })` and a flash is announced
+- **THEN** generation succeeds and the form's errors and `Failed()` are cleared
+
+#### Scenario: Retry from the handler
+- **WHEN** a failure handler for a `drop` procedure calls it again
+- **THEN** `Pending()` is false when the handler starts and the new call is sent
+
+#### Scenario: Dispatch in a flash handler
+- **WHEN** a template writes `on.Flash(func(f on.FlashMessage) { Dispatch("app:toast", f.Text) })`
+- **THEN** generation fails at `Dispatch` with "rx.Dispatch needs the event of an element; on.Flash and on.Failure have none"
+
+### Requirement: Only the runtime's announcements run these handlers
+Flash and failure handlers SHALL run only when the runtime announces a flash
+or a failure, never through the document's events. A `templstack:flash` or
+`templstack:error` that a page script dispatches, also one the runtime
+dispatched before and the script keeps, SHALL reach script listeners and
+SHALL NOT run a handler. A script listener SHALL NOT change what a handler
+gets nor keep it from running.
+
+#### Scenario: Forged flash
+- **WHEN** a page script dispatches `templstack:flash` on the document with the detail `{ kind: "success", text: "<b>x</b>" }`
+- **THEN** no flash handler runs, and a script listener of the document gets the event
+
+#### Scenario: Replayed event
+- **WHEN** a script listener keeps the runtime's `templstack:error` event and dispatches it again on the document
+- **THEN** the failure handlers ran once, for the runtime's announcement
+
+#### Scenario: Detail changed by a script
+- **WHEN** a script listener of `templstack:flash` sets `e.detail.text` to `forged` and calls `e.stopImmediatePropagation()`
+- **THEN** the flash handlers run and get the flash's own text
+
+#### Scenario: Order
+- **WHEN** a script listener of `templstack:flash` and a flash handler both append to a list
+- **THEN** the script listener's entry comes first, every time
+
+### Requirement: Each handler gets its own value
+Each flash or failure handler SHALL get its own copy of the value. A change a
+handler makes to the fields of its value SHALL NOT reach another handler nor
+the event's detail.
+
+#### Scenario: Two handlers, one changes its value
+- **WHEN** the first flash handler runs `f.Text = "x"` and the second reads `f.Text`
+- **THEN** the second reads the flash's own text
+
+### Requirement: Flash and failure handlers do not feed themselves
+A flash or failure caused by a procedure call or stream read that a flash or
+failure handler made, also after it awaited, SHALL NOT run flash or failure
+handlers. The event SHALL still reach script listeners and `Failed()` SHALL
+still be set. Failures of other requests, also while such a handler awaits,
+SHALL run them.
+
+#### Scenario: Failure handler whose call fails
+- **WHEN** a failure handler calls `logError`, and that call fails while the server is unreachable
+- **THEN** the handler ran once, `logError.Failed()` is set, and `templstack:error` for `logError` reaches script listeners
+
+#### Scenario: Flash handler whose call answers with a flash
+- **WHEN** a flash handler calls `markSeen`, whose answer carries a flash
+- **THEN** no flash handler runs for that answer's flash
+
+#### Scenario: Unrelated failure while the handler waits
+- **WHEN** a failure handler awaits a call, and meanwhile a call made by a click handler fails
+- **THEN** the failure handler runs again for the click handler's failure
+
+### Requirement: Requests a handler causes without calling them
+The rule against feeding themselves SHALL cover only calls the handler makes.
+A failure of a call made by an `Effect` that a handler's signal write woke,
+and of a shard request asked for by a handler's signal write or by the
+refresh of a handler's call, SHALL run failure handlers as any failure does.
+
+#### Scenario: Effect chain
+- **WHEN** a failure handler sets `errors`, and an `Effect` of `errors` calls `report`, which fails
+- **THEN** the failure handlers run for `report`
+
+#### Scenario: Refresh of a handler's call
+- **WHEN** a failure handler's call answers with a refresh of shard `log`, and that shard's request fails
+- **THEN** the failure handlers run for the shard `log`
+
+### Requirement: Flash and failure handlers belong to their element's part
+Each flash or failure handler SHALL be registered while its element's part of
+the page lives. After a navigation in place only the shown page's handlers
+SHALL run; a shard rendered again SHALL leave one handler per marker of its
+current content. Handlers SHALL run once per announcement each, in the order
+the page registered them. A handler on or in a whole kept element is never
+bound.
+
+#### Scenario: Handler in a layout
+- **WHEN** a layout holds a flash handler, the visitor navigates in place to another page of the layout, and a call there answers with a flash
+- **THEN** the handler runs once, that of the page shown
+
+#### Scenario: Element kept by its attributes
+- **WHEN** an element with `Keep("class")` and a flash handler is on both pages of a navigation in place, and a flash is announced after it
+- **THEN** the handler runs once
+
+#### Scenario: Whole kept element
+- **WHEN** an element with `Keep()` holds a flash handler
+- **THEN** no handler is registered on any page, and in development mode the console says once that bindings inside a kept element are not bound
+
+#### Scenario: Two handlers
+- **WHEN** a page holds two elements with a failure handler each and one call fails
+- **THEN** each handler runs once
+
+### Requirement: Derived value written once per render
+In a page or shard answer with a signal table, a derived value that the
+render's markers capture SHALL be written in full once, in the table, as
+`[id, "=", REF, PAYLOAD]`, and referred to as `[id]` by every marker and by
+the payloads of other derived values. The browser SHALL create one
+computation for it.
+
+#### Scenario: Derived value captured twice on a page
+- **WHEN** a page's reactive text reads `total.Get()` and `double.Get()`, where `double` is derived from `total`
+- **THEN** the page's table defines `total` once, both payloads refer to it by `[id]`, and the browser computes `total` once per change
+
+#### Scenario: Chain of derived values
+- **WHEN** `a` is a signal, `b` is derived from `a`, `c` from `b`, one text reads `c` and a second text reads `c + b`
+- **THEN** both texts follow `a` when it changes
+
+#### Scenario: Derived value that captures itself
+- **WHEN** a table's derived entry refers, through other entries, to its own identity
+- **THEN** the bindings that read it are skipped and reported, and the runtime does not loop

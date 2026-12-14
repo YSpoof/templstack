@@ -1,0 +1,4 @@
+navigationdest.templ:11:40: navigating outside a handler is not supported in a reactive expression
+navigationdest.templ:13:36: ui.Go to "//evil.example": a destination is a path that starts with exactly one "/" or an absolute http or https URL, in printable ASCII
+navigationdest.templ:14:41: ui.Replace to "javascript:alert(1)": a destination is a path that starts with exactly one "/" or an absolute http or https URL, in printable ASCII
+navigationdest.templ:15:36: ui.Go to "/a b": a destination is a path that starts with exactly one "/" or an absolute http or https URL, in printable ASCII

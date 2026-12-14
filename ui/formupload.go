@@ -1,0 +1,121 @@
+package ui
+
+import (
+	"fmt"
+	"mime"
+	"net/http"
+
+	"github.com/yspoof/templstack/internal/render"
+)
+
+// File uploads (form-uploads): a form whose input has a file field is a
+// multipart form, whose body is bounded by its upload limit.
+
+// FormOption changes a form created by NewForm. UploadLimit is its one
+// option.
+type FormOption struct{ uploadLimit int64 }
+
+// UploadLimit sets the most bytes the body of a submission of a form with
+// a file field may hold, files and text values together, instead of 8 MiB;
+// a larger body is answered 413 and the runtime sends none. A limit that is
+// not positive, given twice, or given to a form without a file field
+// panics, naming the form. Check the size or the type of one file in the
+// form's function, and return Invalid for it.
+func UploadLimit(bytes int64) FormOption { return FormOption{uploadLimit: bytes} }
+
+// uploadLimit returns the upload limit of the form name with fields: 0 for
+// a form without a file field, else its option's or the default.
+func uploadLimit(name string, fields map[string]render.FormField, opts []FormOption) int64 {
+	files := render.HasFiles(fields)
+	switch {
+	case len(opts) > 1:
+		panic(fmt.Sprintf("ui: form %q: ui.UploadLimit is given %d times", name, len(opts)))
+	case len(opts) == 1 && opts[0].uploadLimit <= 0:
+		panic(fmt.Sprintf("ui: form %q: ui.UploadLimit(%d) is not positive", name, opts[0].uploadLimit))
+	case len(opts) == 1 && !files:
+		panic(fmt.Sprintf("ui: form %q: ui.UploadLimit is given, and the input has no file field", name))
+	case len(opts) == 1:
+		return opts[0].uploadLimit
+	case files:
+		return render.FormUploadBytes
+	}
+	return 0
+}
+
+func init() {
+	render.FormUpload = func(name string) (int64, bool) {
+		if f := lookupForm(name); f != nil && f.limit > 0 {
+			return f.limit, true
+		}
+		return 0, false
+	}
+}
+
+// Progress returns the share of the body of the submission under way that
+// was sent, from 0 to 1, for a form with a file field; 0 while the size is
+// not known. It stays until the submission ends, then is 0. The browser
+// gives it its meaning; on the server it is always 0.
+func (f Form[T]) Progress() float64 { return 0 }
+
+// Sent returns the bytes of the body of the submission under way sent so
+// far, for a form with a file field, as Progress. On the server it is
+// always 0.
+func (f Form[T]) Sent() int { return 0 }
+
+// Total returns the bytes of the whole body of the submission under way,
+// for a form with a file field: the files, the text values and a few
+// hundred bytes of multipart framing. As Progress, on the server it is
+// always 0.
+func (f Form[T]) Total() int { return 0 }
+
+// Cancel, as a statement of an event handler, stops the request of the
+// submission of f under way, of any form: Pending() becomes false, Failed()
+// stays empty and the errors shown stay. It does nothing when no request is
+// under way, its answer arrived included. A body that reached the server
+// whole may have run the form's function: cancelling does not undo it. The
+// browser gives it its meaning; on the server it does nothing.
+func (f Form[T]) Cancel() {}
+
+// multipartBoundary returns the boundary of a multipart/form-data body of
+// r.
+func multipartBoundary(r *http.Request) (string, bool) {
+	media, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	boundary := params["boundary"]
+	return boundary, err == nil && media == "multipart/form-data" && boundary != ""
+}
+
+// decodeBody reads the body of the submission r to f, which checkForm
+// bounded by the form's limit, as its content type, which checkForm
+// checked, says. A multipart body a middleware parsed already
+// (r.MultipartForm) is decoded from that parse, by the same rules; serveForm
+// removes its files. cleanup removes what the decoding stored.
+func decodeBody(r *http.Request, f *form) (values render.FormValues, cleanup func(), err error) {
+	if f.limit == 0 {
+		values, err = render.DecodeForm(r.Body, f.typ, f.fields)
+		return values, func() {}, err
+	}
+	if r.MultipartForm != nil {
+		values, err = render.DecodeMultipartForm(r.MultipartForm, f.typ, f.fields)
+		return values, func() {}, err
+	}
+	boundary, _ := multipartBoundary(r)
+	return render.DecodeMultipart(r.Body, boundary, f.typ, f.fields)
+}
+
+// removeParsed returns next, a middleware with what it wraps, followed by
+// the removal of the temporary files of a multipart body parsed on the
+// request next got (r.FormValue, r.ParseMultipartForm), also when the
+// middleware answered itself. That request is a copy the framework made,
+// and net/http removes only the files of the request it made itself: a
+// middleware that parses and then refuses would leave a file for every
+// refused upload. Removing twice does nothing.
+func removeParsed(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if r.MultipartForm != nil {
+				_ = r.MultipartForm.RemoveAll() // nothing to do about a file that stays
+			}
+		}()
+		next.ServeHTTP(rw, r)
+	})
+}

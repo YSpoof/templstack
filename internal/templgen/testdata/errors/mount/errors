@@ -1,0 +1,9 @@
+mount.templ:13:37: on.Mount takes no options: it runs once when its element is first bound, with no event to act on
+mount.templ:14:37: on.Mount takes no options: it runs once when its element is first bound, with no event to act on
+mount.templ:15:37: on.Mount takes no options: it runs once when its element is first bound, with no event to act on
+mount.templ:16:37: on.Mount takes no options: it runs once when its element is first bound, with no event to act on
+mount.templ:17:37: on.Mount takes no options: it runs once when its element is first bound, with no event to act on
+mount.templ:18:37: on.Mount takes no options: it runs once when its element is first bound, with no event to act on
+mount.templ:19:37: on.Mount takes no options: it runs once when its element is first bound, with no event to act on
+mount.templ:20:17: on.Mount is a trigger of its element, not an event of the window: spread { on.Mount(...)... } on the element
+mount.templ:21:19: on.Mount is a trigger of its element, not an event of the document: spread { on.Mount(...)... } on the element

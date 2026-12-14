@@ -1,0 +1,136 @@
+// Package render is the machinery that packages rx and ui share: the render
+// context carried in a context.Context, signal identities, the text form of
+// values, the payload encoder of the wire format and the URL rule. It
+// exports nothing to applications; rx and ui wrap what they need.
+package render
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"sync"
+	"time"
+)
+
+// A reactive expression treats int as 64 bits wide, because the browser does.
+// This constant does not compile where int is narrower, so a 32-bit build
+// fails here instead of disagreeing with the browser at run time.
+const _ uint = 1 << 63
+
+// Context is the state of one render.
+type Context struct {
+	// Request is the HTTP request being rendered for, or nil outside HTTP.
+	Request *http.Request
+	// Status is the response status the render asked for; 0 means 200.
+	Status int
+	// Outcome is how the render ended early, recorded by the component that
+	// ended it, which then returns ErrEnded. A recorded outcome decides the
+	// answer, whatever error the render returned; the last one recorded
+	// wins.
+	Outcome Outcome
+	// signals counts the identities created so far in every scope; the
+	// count is the next ID.Key.
+	signals int
+	// token is the render's marker token, made on first use under
+	// tokenOnce.
+	token     string
+	tokenOnce sync.Once
+	// page is the scope of the identities outside shards.
+	page scope
+	// sent holds the values a shard request sent for the signals of its
+	// scope, by identity text (see Restore).
+	sent map[string]Sent
+	// ShardRender is set by the shard endpoint: the render is a shard's
+	// render again, where a deferred shard renders in place.
+	ShardRender bool
+	// stateKeys are the keys of URL state and snapshots the render declared,
+	// "KIND KEY" (query.go).
+	stateKeys map[string]bool
+	// table is the signal table of a page or shard render (table.go), nil
+	// in every other render.
+	table *table
+	// Poll is the wait before the next poll that the instance a shard
+	// request renders again asked for (ui.PollIn), when PollAsked.
+	Poll      time.Duration
+	PollAsked bool
+}
+
+// AskPoll records an ask for the next poll in d: of several asks the
+// shortest positive one wins, zero only when every ask was zero.
+func (rc *Context) AskPoll(d time.Duration) {
+	if !rc.PollAsked || (d > 0 && (rc.Poll == 0 || d < rc.Poll)) {
+		rc.Poll = d
+	}
+	rc.PollAsked = true
+}
+
+type plainKey struct{}
+
+// WithPlainText returns ctx marked as rendering the content of an element
+// whose content the browser shows as text (<textarea>, <title>), where a
+// reactive text has to be written without its marker comments.
+func WithPlainText(ctx context.Context) context.Context {
+	return context.WithValue(ctx, plainKey{}, true)
+}
+
+// PlainText reports whether ctx was marked by WithPlainText.
+func PlainText(ctx context.Context) bool {
+	plain, _ := ctx.Value(plainKey{}).(bool)
+	return plain
+}
+
+type key struct{}
+
+// With returns ctx carrying rc.
+func With(ctx context.Context, rc *Context) context.Context {
+	return context.WithValue(ctx, key{}, rc)
+}
+
+// From returns the render context in ctx, or nil.
+func From(ctx context.Context) *Context {
+	rc, _ := ctx.Value(key{}).(*Context)
+	return rc
+}
+
+// Must returns the render context in ctx. Without one, signals could not get
+// identities that are unique in the page, so it panics with a message that
+// names caller, the function the application called.
+func Must(ctx context.Context, caller string) *Context {
+	rc := From(ctx)
+	if rc == nil {
+		panic(caller + ": the context carries no render context; render the component through ui.Page, or with a context from ui.NewContext outside HTTP")
+	}
+	return rc
+}
+
+// NextSignal returns a number unique in the render, which ID.Key holds.
+func (rc *Context) NextSignal() int {
+	rc.signals++
+	return rc.signals - 1
+}
+
+// Outcome is how a render ended early: a redirect, by ui.Redirect or
+// ui.Moved, or a failure with a status, by ui.Fail. A redirect wins over a
+// failure: ui.Fail records nothing once a redirect is recorded. The zero
+// Outcome is none.
+type Outcome struct {
+	// Redirected marks a redirect, whatever its destination: an empty one
+	// is refused as any other refused destination, not taken for none.
+	Redirected bool
+	// Redirect is the destination as written, "" for a failure.
+	Redirect string
+	// Status is the response status: 303 or 308 for a redirect, the status
+	// ui.Fail was given for a failure.
+	Status int
+	// Failed marks a failure, whatever its status.
+	Failed bool
+}
+
+// Ended reports whether the render recorded an outcome.
+func (o Outcome) Ended() bool { return o.Redirected || o.Failed }
+
+// ErrEnded is the error a component that records an Outcome returns to stop
+// the render; templ passes it up through every component. It is not what
+// decides: the recorded Outcome is, also when a component swallowed the
+// error.
+var ErrEnded = errors.New("templstack: the render ended early")

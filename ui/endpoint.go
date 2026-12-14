@@ -1,0 +1,133 @@
+package ui
+
+import (
+	"errors"
+	"log/slog"
+	"mime"
+	"net/http"
+)
+
+// The checks that procedure calls and shard requests share. Both arrive from
+// the browser and are user input, so every check runs before any function
+// of the application.
+
+// requestHeader, set to 1, marks a request of the browser runtime: a
+// procedure call, a stream, a shard request or a submission in place.
+const requestHeader = "X-Templstack-Request"
+
+// maxBody limits a request body, so a client cannot make the server buffer
+// an unbounded amount of memory.
+const maxBody = 1 << 20
+
+var (
+	// crossOrigin also covers browsers that send no Sec-Fetch-Site, by
+	// comparing Origin with Host.
+	crossOrigin = http.NewCrossOriginProtection()
+)
+
+// TrustOrigin lets procedure calls, shard requests and requests to the
+// protected endpoints of route trees from origin pass the cross-origin
+// check. origin is scheme and host, such as
+// "https://example.com". A request from a browser that sends no
+// Sec-Fetch-Site header is checked by comparing its Origin with the
+// request's Host; behind a reverse proxy that rewrites Host, call
+// TrustOrigin with the origin the browser sees. For procedure calls and
+// shard requests it does not admit requests that the browser itself marks as
+// coming from another site; a protected endpoint accepts those from origin.
+func TrustOrigin(origin string) error {
+	return crossOrigin.AddTrustedOrigin(origin)
+}
+
+// endpoint names the kind of request in the log records of refused ones.
+type endpoint struct {
+	refused string // the message of the record
+	key     string // the attribute that holds the name
+}
+
+var (
+	procEndpoint  = endpoint{refused: "ui: procedure call refused", key: "procedure"}
+	shardEndpoint = endpoint{refused: "ui: shard request refused", key: "shard"}
+)
+
+// refuse answers a request that failed a check with 403, and logs why at
+// debug level: the answer itself says little, and a refused request behind a
+// proxy is otherwise hard to explain.
+func refuse(rw http.ResponseWriter, r *http.Request, e endpoint, name, reason string) {
+	slog.DebugContext(r.Context(), e.refused, e.key, name, "reason", reason,
+		"host", r.Host, "origin", r.Header.Get("Origin"))
+	http.Error(rw, "403 forbidden: "+reason, http.StatusForbidden)
+}
+
+// failed answers a request whose function, called name, failed with err: 500
+// without detail, since a panic's message may hold server details, which stay
+// in the log.
+func (e endpoint) failed(rw http.ResponseWriter, r *http.Request, name string, err error) {
+	logFailure(r, Failure{Kind: e.key, Name: name, Status: http.StatusInternalServerError, Err: err}, "ui: "+e.key+" failed", e.key, name, "error", err)
+	http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+}
+
+// methodNotAllowed answers 405 to a request whose method is not among allow.
+func methodNotAllowed(rw http.ResponseWriter, allow string) {
+	rw.Header().Set("Allow", allow)
+	http.Error(rw, "405 method not allowed", http.StatusMethodNotAllowed)
+}
+
+// crossSite reports whether the browser marks r as coming from another
+// site.
+func crossSite(r *http.Request) bool {
+	site := r.Header.Values("Sec-Fetch-Site")
+	return len(site) > 0 && site[0] != "same-origin" && site[0] != "none"
+}
+
+// checkPost answers a request to the endpoint e that is not a same-origin
+// POST with a JSON body from the browser runtime, and reports whether the
+// request passed: 405 for another method, 403 without the header
+// X-Templstack-Request: 1 or from another site or origin, 412 for a page of
+// another build (refuseStale), 415 for a body that is not JSON.
+func checkPost(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection, e endpoint, name string) bool {
+	if r.Method != http.MethodPost {
+		methodNotAllowed(rw, http.MethodPost)
+		return false
+	}
+	// A cross-site form cannot set a custom header, and a cross-site script
+	// cannot without a CORS preflight, which is never granted here.
+	if r.Header.Get(requestHeader) != "1" {
+		refuse(rw, r, e, name, "X-Templstack-Request: 1 is required")
+		return false
+	}
+	if crossSite(r) {
+		refuse(rw, r, e, name, "cross-site request")
+		return false
+	}
+	if err := protection.Check(r); err != nil {
+		refuse(rw, r, e, name, "cross-origin request: "+err.Error())
+		return false
+	}
+	if refuseStale(rw, r) {
+		return false
+	}
+	if media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || media != "application/json" {
+		http.Error(rw, "415 unsupported media type: application/json is required", http.StatusUnsupportedMediaType)
+		return false
+	}
+	return true
+}
+
+// readError returns err when it says the body was too large, so the caller
+// can answer 413 rather than 400, and nil otherwise.
+func readError(err error) error {
+	if _, tooBig := errors.AsType[*http.MaxBytesError](err); tooBig {
+		return err
+	}
+	return nil
+}
+
+// refuseBody answers a request whose body did not decode, for the reason
+// err: 413 when it was too large, 400 otherwise.
+func refuseBody(rw http.ResponseWriter, err error) {
+	if readError(err) != nil {
+		http.Error(rw, "413 request body too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	http.Error(rw, "400 bad request: "+err.Error(), http.StatusBadRequest)
+}

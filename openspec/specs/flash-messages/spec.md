@@ -1,0 +1,241 @@
+# flash-messages Specification
+
+## Purpose
+
+Flash messages carry one short message, such as "Saved" after a form
+succeeds, to the visitor with whatever answer the request gets: to the page
+shown next after a redirect, to the page the same request renders, or, for a
+request of the runtime that does not navigate, as an event the page's
+scripts show. `ui.Flash` is the one call for "tell the visitor", with or
+without JavaScript.
+
+## Requirements
+
+### Requirement: Setting a flash
+`ui.Flash(ctx, kind, text)` SHALL set the flash of the request ctx belongs
+to. The last call in a request SHALL win. ctx is as for `ui.SetCookie`; with
+another it SHALL panic. In a stream, and in a shard rendered on the runtime's
+request, it SHALL panic with a message that names `ui.Flash` and the kind of
+request.
+
+#### Scenario: Two calls
+- **WHEN** a function calls `ui.Flash(cx, "info", "a")` and then `ui.Flash(cx, "success", "b")`
+- **THEN** the visitor is shown kind `success` and text `b` only
+
+#### Scenario: Flash in a stream
+- **WHEN** a stream's function calls `ui.Flash(cx, "info", "x")`
+- **THEN** the function panics with a message that names `ui.Flash` and the stream
+
+#### Scenario: Flash in a shard rendered again
+- **WHEN** a shard's component calls `ui.Flash(ctx, "info", "x")` during a shard request of the runtime
+- **THEN** the answer is a logged 500 whose log names `ui.Flash`
+
+### Requirement: Kind and text of a flash
+A kind SHALL be 1 to 32 bytes of `a` to `z`, `0` to `9` and `-`. A text SHALL
+be valid UTF-8 of 1 to 1024 bytes. `ui.Flash` with another kind or text SHALL
+panic with a message that names `ui.Flash` and does not hold the text.
+
+#### Scenario: Text too long
+- **WHEN** a form's function calls `ui.Flash(cx, "info", t)` with `t` of 1025 bytes
+- **THEN** the answer is a logged 500 and the log does not hold `t`
+
+#### Scenario: Kind with a space
+- **WHEN** `ui.Flash(ctx, "big news", "x")` is called
+- **THEN** it panics naming `ui.Flash`
+
+### Requirement: A flash with a redirect
+A redirect answer (a 3xx but 304, or a 204 with `X-Templstack-Redirect`)
+SHALL carry the flash set in its request in the reserved cookie `flash`,
+with the framework's cookie flags and a life of 60 seconds; the next render
+reads it with `ui.Flashed`. A redirect answer SHALL NOT delete a flash the
+request carried and did not replace. An answer with a 5xx status, or of a
+render that failed, SHALL deliver no flash.
+
+#### Scenario: Flash before a redirect
+- **WHEN** a form's function calls `ui.Flash(cx, "success", "Saved")` and `cx.Redirect("/items")` for a document submission
+- **THEN** the 303 carries the cookie `flash`, and the render of `/items` reads kind `success` and text `Saved`
+
+#### Scenario: Redirect in place
+- **WHEN** a form's function calls `ui.Flash` and `cx.Redirect("/items")` for a runtime submission
+- **THEN** the 204 carries the cookie and `/items`, fetched in place, reads the flash
+
+#### Scenario: Stay without JavaScript
+- **WHEN** a form's function calls `ui.Flash` and `cx.Stay()` for a document submission
+- **THEN** the 303 to the page itself carries the cookie and that page reads the flash
+
+#### Scenario: Redirect before the flash is shown
+- **WHEN** a request carries a flash and its page renders `ui.Redirect("/signin")`
+- **THEN** the 303 does not delete the cookie and `/signin` can read the flash
+
+#### Scenario: Flash shown and a new one set in one request
+- **WHEN** a request carries flash `a`, and its page calls `ui.Flashed(ctx)` and `ui.Flash(ctx, "info", "b")`, in either order, then renders `ui.Redirect("/next")`
+- **THEN** the 303 carries flash `b` and `/next` reads `b`, never `a`
+
+### Requirement: A flash in place
+The answer of a procedure call or of a form submission of the runtime, with
+a 2xx status or 422, that does not redirect SHALL carry the flash set in its
+request in the header `X-Templstack-Flash` and set no cookie `flash`.
+
+#### Scenario: Stay in place
+- **WHEN** a form's function calls `ui.Flash(cx, "success", "Added")` and `cx.Stay()` for a runtime submission
+- **THEN** the 204 with `X-Templstack-Stay` carries `X-Templstack-Flash` and no cookie `flash`
+
+#### Scenario: Failure in place
+- **WHEN** a form's function calls `ui.Flash` and returns `ui.Invalid("Name", "is taken")` for a runtime submission
+- **THEN** the 422 carries `X-Templstack-Flash` and no cookie `flash`
+
+#### Scenario: Procedure result
+- **WHEN** a procedure calls `ui.Flash(cx, "info", "x")` and returns a result
+- **THEN** the 200 carries `X-Templstack-Flash` and no cookie `flash`
+
+### Requirement: A flash of a render
+Any other answer SHALL deliver the flash set in its request through its own
+render when `ui.Flashed` returned it there, and SHALL then carry nothing
+more; else it SHALL carry it in the cookie `flash`, for the next render.
+
+#### Scenario: Failure without JavaScript
+- **WHEN** a form's function calls `ui.Flash(cx, "error", "Not saved")` and returns `ui.Invalid("Name", "is taken")` for a document submission, and the page calls `ui.Flashed`
+- **THEN** the 422 page shows kind `error` and text `Not saved` and carries no cookie `flash`
+
+#### Scenario: Flash set after the render read it
+- **WHEN** a page's layout calls `ui.Flashed(ctx)`, which returns none, and the page then calls `ui.Flash(ctx, "info", "b")` and renders
+- **THEN** the 200 carries the cookie `flash` and the next render reads `b`
+
+### Requirement: The flash header
+The value of `X-Templstack-Flash` SHALL be the percent-encoding of
+`kind:text` that the cookie `flash` carries, as pinned in
+`browser/testdata/flash.json`. The runtime SHALL check the kind and text by
+the rules of `ui.Flash` and ignore a value that does not decode or breaks
+them, reported in the console, dispatching nothing.
+
+#### Scenario: Text outside ASCII
+- **WHEN** a function calls `ui.Flash(cx, "info", "olá ✓ a+b:c")` and the answer carries the header
+- **THEN** the event's text is `olá ✓ a+b:c`
+
+#### Scenario: Header that breaks the rules
+- **WHEN** an answer carries `X-Templstack-Flash: Big%3Ax`
+- **THEN** no `templstack:flash` is dispatched and the console reports the refused flash
+
+### Requirement: The flash event
+On an answer to a procedure call or a form submission that carries
+`X-Templstack-Flash`, the runtime SHALL dispatch `templstack:flash` on the
+document once, not bubbling, not cancelable, `detail` `{ kind, text }`: for
+a procedure's result after `Failed()` is cleared and `Pending()` and the
+policy turn ended; for a form's 422 after its errors are set and `Pending()`
+ended; for a stay after the shards are asked for and `Pending()` ended. It
+SHALL come before the answer's application events.
+
+#### Scenario: Toast after a stay
+- **WHEN** a stay answer carries `X-Templstack-Flash: success%3AAdded`
+- **THEN** `templstack:flash` is dispatched on the document with detail `{ kind: "success", text: "Added" }` before the answer's application events
+
+#### Scenario: Procedure no longer pending
+- **WHEN** the answer of a `save` call carries a flash and a listener of `templstack:flash` reads whether `save` is pending
+- **THEN** it reads not pending, and the code that awaits the call has not resumed yet
+
+### Requirement: Reading the flash
+`ui.Flashed(ctx)` SHALL return the kind and text of the flash set earlier in
+the request, else of the flash the request carried in its cookie, else two
+empty strings. The first call in a request SHALL decide: every later call
+SHALL return the same, and a flash set after it is not shown by that render.
+A prefetch that carries the cookie SHALL NOT render, so only a page the
+visitor opens reads the flash ("A page with a flash waiting is not fetched
+ahead").
+
+#### Scenario: Layout and page
+- **WHEN** a layout and its page both call `ui.Flashed(ctx)` in one render
+- **THEN** both get the same kind and text
+
+#### Scenario: Next page
+- **WHEN** the page that showed a flash is followed by another request
+- **THEN** `ui.Flashed(ctx)` returns two empty strings there
+
+### Requirement: Deleting the flash read
+When the request carried a cookie `flash` and `ui.Flashed` was called, the
+answer SHALL delete the cookie, unless the answer is a redirect, has a 5xx
+status, or the render failed. A cookie that does not decode, or whose kind
+or text breaks the rules of `ui.Flash`, SHALL read as no flash and be
+deleted.
+
+#### Scenario: Failed render
+- **WHEN** a page reads the flash and a later component fails
+- **THEN** the 500 carries no `Set-Cookie` and the next render reads the flash
+
+#### Scenario: Forged cookie
+- **WHEN** the request's cookie `flash` holds `%zz`
+- **THEN** `ui.Flashed(ctx)` returns two empty strings and the answer deletes the cookie
+
+#### Scenario: Kind that breaks the rule
+- **WHEN** the request's cookie `flash` decodes to kind `a b"><x` and text `hi`
+- **THEN** `ui.Flashed(ctx)` returns two empty strings and the answer deletes the cookie
+
+### Requirement: A page with a flash waiting is not fetched ahead
+A page request that carries `X-Templstack-Navigate: 1` and
+`X-Templstack-Prefetch: 1` and a flash's cookie (`flash`, `__Host-flash`
+outside development mode) that holds a flash SHALL be answered
+`204 No Content` with `Cache-Control: no-store` only and no body, without
+running the page, and SHALL neither set nor delete the flash's cookie, also
+when a middleware read the flash. The runtime SHALL drop that answer, report
+nothing, and fetch the page on the click.
+
+#### Scenario: Prefetch with a flash waiting
+- **WHEN** a hover prefetch of `/items` carries the cookie `flash` with kind `success` and text `Saved`
+- **THEN** the answer is a 204 with `Cache-Control: no-store`, the page function does not run, and the flash's cookie is neither set nor deleted
+
+#### Scenario: The click shows the flash
+- **WHEN** the visitor then clicks the link to `/items`
+- **THEN** the runtime fetches `/items` without `X-Templstack-Prefetch`, the page shows the flash, and the answer deletes the cookie
+
+#### Scenario: Prefetch with a cookie that holds no flash
+- **WHEN** a prefetch of `/items` carries the cookie `flash` with the value `%zz`
+- **THEN** it is answered with the page, which reads no flash and deletes the cookie
+
+#### Scenario: Prefetch without a flash
+- **WHEN** a prefetch of `/items` carries no cookie `flash`
+- **THEN** it is answered with the page, as the click's fetch would be, and the click uses it
+
+### Requirement: A page that shows a flash is not stored
+A page whose render called `ui.Flashed` and got a flash SHALL answer
+`Cache-Control: private, no-store`, replacing a `Cache-Control` the
+application set before. A call that got none SHALL leave `Cache-Control` as
+it was.
+
+#### Scenario: Public cache rule
+- **WHEN** a middleware sets `Cache-Control: public, max-age=600` and the page reads a flash
+- **THEN** the answer carries `Cache-Control: private, no-store` only
+
+#### Scenario: No flash waiting
+- **WHEN** a layout calls `ui.Flashed(ctx)` and the request carries no flash
+- **THEN** the page keeps `Cache-Control: private, no-cache`
+
+### Requirement: An answer that carries a flash is not stored
+An answer that sets the cookie `flash`, its deletion included, or carries
+`X-Templstack-Flash` SHALL answer `Cache-Control: private, no-store`,
+replacing a `Cache-Control` a rule, a middleware or the application set
+before, so no shared cache hands one visitor's flash to another.
+
+#### Scenario: Flash cookie under a public rule
+- **WHEN** a middleware sets `Cache-Control: public, max-age=600` and the page sets a flash, then renders `ui.Redirect("/next")` or renders without reading it
+- **THEN** the answer carries the cookie `flash` and `Cache-Control: private, no-store` only
+
+#### Scenario: Flash header under a public rule
+- **WHEN** a procedure sets a flash and returns a result
+- **THEN** the 200 carries `X-Templstack-Flash` and `Cache-Control: private, no-store` only
+
+### Requirement: Where a flash does not reach
+Outside development mode the flash's cookie SHALL be `Secure` with the
+`__Host-` prefix, so a page served over plain HTTP gets no flash by cookie;
+the flash event needs no cookie. A flash cookie that no render reads within
+60 seconds SHALL be gone.
+
+#### Scenario: Plain HTTP in production
+- **WHEN** a program without `TEMPLSTACK_DEV` is served over plain HTTP and a function sets a flash before a redirect
+- **THEN** the browser drops the cookie and the next render reads no flash
+
+#### Scenario: Event over plain HTTP in production
+- **WHEN** a program without `TEMPLSTACK_DEV` is served over plain HTTP and a form's function sets a flash and calls `cx.Stay()` for a runtime submission
+- **THEN** the answer carries `X-Templstack-Flash` and the page gets `templstack:flash`
+
+#### Scenario: Flash never read
+- **WHEN** the destination of a redirect does not call `ui.Flashed` and the visitor opens another page two minutes later
+- **THEN** that page reads no flash

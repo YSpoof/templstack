@@ -1,0 +1,18 @@
+package fixture
+
+import "github.com/yspoof/templstack/ui"
+
+// Theme is the page for /theme: it shows the cookie theme.
+//
+//templstack:page
+templ Theme() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<title>Theme</title>
+		</head>
+		<body>
+			<p class="theme">{ ui.Cookie(ctx, "theme") }</p>
+		</body>
+	</html>
+}

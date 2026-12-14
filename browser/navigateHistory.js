@@ -1,0 +1,432 @@
+// The History driver: in-place navigation through pushState, replaceState
+// and popstate, for browsers without the Navigation API. Clicks on links to
+// pages of the application and GET forms to them are taken over, the
+// runtime keeps one key per history entry and the scroll position of each.
+
+import { get, listen } from "./dom.js";
+import { navigateWith } from "./expr.js";
+import { createPages, remember } from "./navigatePage.js";
+import { submittedForm } from "./getForm.js";
+
+/**
+ * installHistory follows links to pages in place in document. startPage(body)
+ * binds the new body element after a navigation; it is the caller's job to
+ * release the previous page's bindings there. patterns is a promise of the
+ * page list.
+ */
+export const installHistory = (document, startPage, patterns) => {
+  const window = get(document, "defaultView");
+  const { history, location } = window;
+  const pages = createPages(document, startPage, "history", patterns);
+  let controller = null; // of the navigation in progress
+
+  // The runtime's own entries carry its mark, the member templstack ({ key,
+  // scroll }), in their state, written through the original methods. An
+  // application must not use that member. The runtime never destroys state
+  // it did not write: it merges its mark into a plain object, keeps the
+  // application's members through every later write, and does not write
+  // into any other state at all (a string, a number, an array): such an
+  // entry is the application's. The application's entries do not carry the
+  // mark; those it makes while a page is on screen are noted here, by URL,
+  // with that page, so that a back or forward to one of them while the page
+  // is on screen again is left to it, as the Navigation API driver does. The
+  // notes are bounded as the other driver's (maxAppEntries). They live in
+  // memory only: after a document load everything is fresh anyway.
+  // markOf returns the mark in state, or undefined when state carries none
+  // the runtime could have written: key a non-empty string and scroll, when
+  // present, two finite numbers. Another script or an older build may have
+  // left anything there.
+  const markOf = (state) => {
+    const mark = state?.templstack;
+    if (mark === null || typeof mark !== "object") return undefined;
+    if (typeof mark.key !== "string" || mark.key === "") return undefined;
+    const { scroll } = mark;
+    if (scroll !== undefined && !(Array.isArray(scroll) && scroll.length === 2 && scroll.every(Number.isFinite))) return undefined;
+    return mark;
+  };
+  const pushState = history.pushState;
+  const replaceState = history.replaceState;
+  const push = (state, url) => pushState.call(history, state, "", url);
+  const replace = (state, url) => replaceState.call(history, state, "", url);
+  // URL state writes the address of the entry on screen as it is, mark
+  // included (add-url-state).
+  pages.urlState.writer((url) => {
+    replace(history.state, url.href);
+    if (markOf(history.state) === undefined) note(url.href); // the application's entry keeps its note
+  });
+  /**
+   * marked returns state with the mark merged in, or null when the mark
+   * cannot be added without destroying it.
+   */
+  const marked = (state, mark) => {
+    if (state === null || state === undefined) return { templstack: mark };
+    const plain = typeof state === "object" && (Object.getPrototypeOf(state) === Object.prototype || Object.getPrototypeOf(state) === null);
+    return plain ? { ...state, templstack: mark } : null;
+  };
+  /**
+   * indexOf returns the index of a mark, its entry's place in the order of
+   * the runtime's entries (a push adds one, a replace keeps it), or
+   * undefined for a mark without a valid one (an older build's): a
+   * traversal to it counts as forward.
+   */
+  const indexOf = (mark) => (Number.isSafeInteger(mark?.index) && mark.index >= 0 ? mark.index : undefined);
+  /**
+   * remark writes mark into the current entry's state, keeping the rest, and
+   * reports whether it could. The write fails when the application's state
+   * is near the browser's size limit: then the entry stays as it was.
+   */
+  const remark = (mark, url) => {
+    /**
+     * An entry keeps its index (add-view-transitions) when the mark is
+     * written anew without one.
+     */
+    const index = mark.index ?? indexOf(markOf(history.state)) ?? shownIndex;
+    const state = marked(history.state, index === undefined ? mark : { ...mark, index });
+    if (state === null) return false;
+    try {
+      replace(state, url);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // Notes are kept by URL without the fragment: an entry the browser makes
+  // for a fragment link on an application entry belongs to it as well.
+  // Each note holds the page and its URL-state keys (add-url-state): the
+  // entry's URL is compared without them, whatever page is on screen then.
+  const notes = new Map(); // entry URL without fragment -> { page, keys }
+  const entryOf = (href) => pages.urlState.strip(new URL(href), []);
+  const note = (href) => remember(notes, entryOf(href), { page: shownUrl, keys: pages.urlState.keys() });
+  const noted = (href) => notes.get(entryOf(href))?.page === shownUrl;
+  /**
+   * appEntry notes the current entry as the application's, and the one whose
+   * position the runtime keeps now.
+   */
+  const appEntry = () => {
+    note(location.href);
+    currentKey = appKey(location.href);
+    pages.snapshots.shown(null); // the application's entry keeps no snapshot
+  };
+  history.pushState = function (...args) {
+    keep(currentKey, here()); // the entry left
+    pushState.apply(this, args);
+    appEntry();
+  };
+  // The application replacing the state of the runtime's entry of the page
+  // on screen keeps the entry the runtime's: the mark is merged into its
+  // state. Any other replacement makes the entry the application's, also
+  // one that clears the state (null or undefined): the application must see
+  // the state it wrote, so the mark is not written; the entry is then the
+  // application's entry of the page on screen. A relative URL resolves
+  // against the document's base, as the browser resolves it.
+  history.replaceState = function (state, ...rest) {
+    const mark = markOf(history.state);
+    const [, url] = rest;
+    const cleared = state === null || state === undefined;
+    let samePage = false;
+    try {
+      samePage = url === undefined || url === null || pages.urlState.pageOf(new URL(url, get(document, "baseURI"))) === pages.urlState.pageOf(location);
+    } catch {
+      // Not a URL: the call below fails as it would without the runtime.
+    }
+    const kept = mark?.key === shownKey && samePage && !cleared ? marked(state, mark) : null;
+    replaceState.call(this, kept ?? state, ...rest);
+    if (kept === null && !(mark === undefined && !active && samePage && !cleared)) appEntry();
+  };
+
+  // Every history entry carries a key in its state. shownKey and shownUrl
+  // name the entry whose page is on screen; during a pending back or forward
+  // the address already shows another entry. currentKey names the entry
+  // whose content is on screen: shownKey, or an application entry of the
+  // same page (appKey). Scroll positions are written for it only, and kept by
+  // key here, since an entry can only be written while it is the current
+  // one, and in the entry's state for reloads and returns from another
+  // document.
+  // Bounded as the notes (maxAppEntries), the oldest dropped: an entry
+  // without a kept position is shown at the top, or at its fragment. Two
+  // application entries with the same URL share one position.
+  const positions = new Map();
+  const keep = (key, position) => remember(positions, key, position);
+  // Never empty: an empty key reads as none. Math.random() may return 0,
+  // whose digits after "0." are none.
+  const newKey = () => Math.random().toString(36).slice(2) || "0";
+  const here = () => [window.scrollX, window.scrollY];
+  let shownKey = markOf(history.state)?.key ?? newKey();
+  let shownIndex = indexOf(markOf(history.state)) ?? 0;
+  let currentKey = shownKey;
+  const appKey = (href) => `app ${href}`;
+  let shownUrl = pages.urlState.pageOf(location);
+  const restored = markOf(history.state)?.scroll;
+
+  /**
+   * save records the shown entry's position, and writes it into the entry
+   * only while that entry is the current one.
+   */
+  const save = () => {
+    keep(currentKey, here());
+    if (markOf(history.state)?.key === shownKey) remark({ key: shownKey, scroll: here() });
+  };
+
+  // Once the runtime navigates in place at all, it restores positions
+  // itself: the browser would scroll the old body before the new one is in
+  // place. Until then the browser's setting stays. Manual restoration holds
+  // for the entries made after it too, the application's included: on those
+  // the runtime restores nothing, and the browser does not either.
+  let active = false;
+  pages.active.then(() => {
+    active = true;
+    history.scrollRestoration = "manual";
+    // The entry of the page on screen becomes the runtime's, unless the
+    // application keeps a state there the mark cannot join.
+    if (currentKey !== shownKey || !remark({ key: shownKey, scroll: restored })) appEntry();
+    // Snapshots: the entry of the document's own page, the runtime's or none.
+    pages.snapshots.started(currentKey === shownKey ? shownKey : null, location.href);
+    // A reload or a return from another document lands here; with manual
+    // restoration the browser no longer brings the position back.
+    if (restored) window.scrollTo(...restored);
+    window.addEventListener("pagehide", save);
+    // Reads the live position, so a late event still records the right one.
+    window.addEventListener("scroll", () => keep(currentKey, here()), { passive: true });
+  });
+
+  // navigate shows url in place. Without key it is a new navigation, which
+  // adds a history entry, or with replacing replaces the current one; with
+  // key it shows the entry back or forward went to, at position. A redirect
+  // answer on the way uses the same entry, which then holds the
+  // destination, also on back or forward. link is the element followed, if
+  // any, which carries the pending mark meanwhile.
+  // stateNavigate shows a change of URL state only (add-url-state): a new
+  // entry, or the current one replaced, the signals set from url, the
+  // scroll position kept, nothing fetched and no pending mark.
+  const stateNavigate = (url, replacing) => {
+    save();
+    const key = newKey();
+    // The entry's order (add-view-transitions): the same on a replace, one
+    // more on a push.
+    const index = replacing ? shownIndex : shownIndex + 1;
+    if (replacing) replace({ templstack: { key, index } }, url.href);
+    else push({ templstack: { key, index } }, url.href);
+    shownKey = key;
+    currentKey = key;
+    shownIndex = index;
+    pages.snapshots.shown(key, url);
+    pages.urlState.apply(url);
+    pages.announce(url);
+  };
+
+  /**
+   * leave starts a navigation in place to url, or the change of URL state
+   * alone, after a waiting write of URL state was made.
+   */
+  const leave = (url, position, replacing, link) => {
+    pages.urlState.flush();
+    if (pages.urlState.stateOnly(url)) stateNavigate(url, replacing);
+    else return navigate(url, null, position, replacing, link);
+  };
+
+  // skip is true when the browser animated the traversal itself.
+  const navigate = async (url, key = null, position = undefined, replacing = false, link = null, index = undefined, skip = false) => {
+    const traversal = key !== null;
+    controller?.abort();
+    const own = (controller = new AbortController());
+    pages.begin(link, url);
+    // Once the address shows url, a fallback load must not add a second
+    // history entry for it.
+    let entered = key !== null;
+    try {
+      const prepared = await pages.prepare(url, own.signal);
+      const { address } = prepared;
+      // The entry is written at the start of the swap: before the new body
+      // goes in, so relative URLs in it resolve against the destination, and
+      // not before, so a navigation superseded meanwhile (inside a view
+      // transition, a frame or more) leaves the history as it was.
+      const enter = () => {
+        if (key === null) {
+          save();
+          key = newKey();
+          // The page on screen again is the same entry, as in a normal
+          // load, but only while that entry is the current one: during a
+          // pending back the current entry is another page's.
+          const sameEntry = markOf(history.state)?.key === shownKey && pages.urlState.pageOf(address) === shownUrl;
+          index = replacing || sameEntry ? shownIndex : shownIndex + 1;
+          if (replacing) replace({ templstack: { key, index } }, address.href);
+          else if (sameEntry) remark({ key, index }, address.href);
+          else push({ templstack: { key, index } }, address.href);
+          entered = true;
+        } else if (prepared.redirected) {
+          remark({ key }, address.href);
+        }
+      };
+      // The page is shown scrolled to position, inside a view transition
+      // (add-view-transitions) when the page opted in, of type back when the
+      // entry is earlier than the shown one, decided by link (the element
+      // followed, else html). A navigation superseded by then changes
+      // nothing.
+      const type = index !== undefined && index < shownIndex ? "back" : "forward";
+      const swapped = pages.show(prepared, { type, decidedBy: link, skip, superseded: () => own.signal.aborted, enter }, () => {
+        shownKey = key;
+        currentKey = key;
+        shownIndex = index ?? shownIndex;
+        shownUrl = pages.urlState.pageOf(address);
+        // Snapshots: the entry named, its values back on a traversal, inside
+        // the transition's update so the new state is captured with them.
+        pages.snapshots.shown(key.startsWith("app ") ? null : key, address, traversal);
+        if (position) window.scrollTo(...position);
+        else if (!pages.scrollToFragment(address)) window.scrollTo(0, 0);
+      });
+      if (swapped) {
+        await swapped;
+        if (own.signal.aborted) return;
+      }
+      pages.announce(address);
+    } catch (error) {
+      // A newer navigation took over; it decides what is shown.
+      if (own.signal.aborted) return;
+      pages.end();
+      if (error.refused) {
+        // Already reported. A back or forward has moved the address: the
+        // entry's page is loaded so that the address and the page agree.
+        if (key !== null) pages.loadDocument(null, false, key);
+        return;
+      }
+      console.warn("templstack: loading the page instead", error);
+      pages.loadDocument(error.target ?? url, entered || replacing, traversal ? key : null);
+    } finally {
+      if (controller === own) controller = null;
+    }
+  };
+
+  /**
+   * go is the navigation of ui.Go, ui.Replace and of the redirects of
+   * procedures and shards: in place for a page of the list, as a document
+   * otherwise. It resolves once the destination is shown or its load has
+   * started, to false when it was refused or the visitor kept the page at
+   * a leave guard's question; a redirect (redirect true) is never asked.
+   */
+  const go = async (to, { replace: replacing = false, external = false, redirect = false } = {}) => {
+    const route = pages.route(to, { external });
+    if (route === null) return false;
+    // A waiting write of URL state first: the question and the choice
+    // between a state change and a navigation see the address it makes.
+    pages.urlState.flush();
+    if (!pages.mayGo(route.url, redirect)) return false;
+    if (!route.inPlace) {
+      pages.loadDocument(route.url, replacing);
+      return;
+    }
+    pages.cancelHover();
+    await leave(route.url, undefined, replacing, null);
+  };
+  navigateWith({ go, back: () => history.back(), reload: pages.reload });
+
+  listen(document, "click", (event) => {
+    const link = pages.linkOf(event.target);
+    if (!link || !pages.handles(event, link)) return;
+    event.preventDefault();
+    pages.urlState.flush(); // as in go
+    // A leave guard asks first; kept, the page stays as it is.
+    if (!pages.mayGo(new URL(link.href))) return;
+    pages.cancelHover();
+    // data-templstack-noscroll: the destination is shown where the page is
+    // scrolled now; data-templstack-replace: it takes the current entry.
+    leave(new URL(link.href), link.noscroll ? here() : undefined, link.replace, link.element);
+  });
+
+  // A GET form to a page is followed in place as a link is, with the form
+  // carrying the pending mark.
+  // On the window, in the bubble phase: after the handlers of the form and
+  // the document; a window listener registered after the runtime that
+  // cancels the submit comes too late.
+  window.addEventListener("submit", (event) => {
+    const form = submittedForm(event, document, location, pages.follows);
+    if (form === null) return;
+    event.preventDefault();
+    pages.urlState.flush(); // as in go
+    const url = new URL(form.href);
+    if (!pages.mayGo(url)) return;
+    pages.cancelHover();
+    leave(url, form.noscroll ? here() : undefined, form.replace, form.element);
+  });
+
+  window.addEventListener("popstate", (event) => {
+    // Without a build or a list at all: the browser's, untouched.
+    if (!pages.isActive()) return;
+    // Whatever was loading is for an entry that is no longer current; so is
+    // a waiting write of URL state.
+    controller?.abort();
+    pages.urlState.drop();
+    keep(currentKey, here()); // the entry left
+    const url = new URL(location.href);
+    const page = pages.urlState.pageOf(url);
+    let key = markOf(event.state)?.key;
+    if (!key) {
+      // The application's own entry of the page on screen: its business,
+      // but it gets back the position it had.
+      if (noted(location.href)) {
+        pages.end();
+        pages.urlState.apply(url);
+        currentKey = appKey(location.href);
+        pages.snapshots.shown(null);
+        const position = positions.get(currentKey);
+        if (position) window.scrollTo(...position);
+        else if (url.hash) pages.scrollToFragment(url);
+        return;
+      }
+      // Any other entry without the mark that leads to another page (made by
+      // the application on another page, or unknown) is not one the runtime
+      // can show: the address and the page must not part.
+      //
+      // A limit of this driver: an entry the application pushed through a
+      // reference to pushState taken before the runtime loaded (or through
+      // History.prototype) was never noted, and cannot be told apart from an
+      // entry of another page, so going back or forward to it loads the
+      // document. The Navigation API driver sees every entry and has no
+      // such limit.
+      if (page !== shownUrl) {
+        // An entry the application took over on its own page (its state
+        // cleared or one the mark cannot join) is that page's entry, as the
+        // Navigation API driver sees it: shown in place.
+        const owner = notes.get(entryOf(url.href));
+        if (owner !== undefined && owner.page === pages.urlState.strip(url, owner.keys) && pages.traverses(url)) {
+          const own = appKey(location.href);
+          navigate(url, own, positions.get(own), false, null, undefined, event.hasUAVisualTransition === true);
+          return;
+        }
+        pages.loadDocument(null);
+        return;
+      }
+      // An entry made for a fragment of the page on screen (by the browser
+      // for a fragment link, or by the application before the runtime
+      // started): it is the current one now, so it can get a key of its own,
+      // merged into the state it has. One whose state takes no mark is the
+      // application's.
+      key = newKey();
+      if (!remark({ key })) {
+        pages.end();
+        appEntry();
+        return;
+      }
+    }
+    const position = positions.get(key) ?? markOf(event.state)?.scroll;
+    if (page === shownUrl) {
+      // Within the shown page, in its URL state or at another fragment. With
+      // manual restoration the browser scrolls neither back nor to the
+      // fragment, so the runtime does.
+      pages.end();
+      pages.urlState.apply(url);
+      shownKey = key;
+      currentKey = key;
+      shownIndex = indexOf(markOf(event.state)) ?? shownIndex;
+      pages.snapshots.shown(key, location.href);
+      if (position) window.scrollTo(...position);
+      else pages.scrollToFragment(url);
+      return;
+    }
+    // One of the runtime's entries of another page.
+    if (!pages.traverses(url)) {
+      pages.loadDocument(null, false, key);
+      return;
+    }
+    navigate(url, key, position, false, null, indexOf(markOf(event.state)), event.hasUAVisualTransition === true);
+  });
+};

@@ -1,0 +1,1670 @@
+# browser-runtime Specification
+
+## Purpose
+
+Makes a server-rendered page interactive in the browser: holds the signals,
+runs the translated expressions and updates the document when a signal
+changes.
+
+## Requirements
+
+### Requirement: Start from the server HTML
+On load the runtime SHALL find every binding in the document, create each
+signal once with the value the server wrote, and leave the rendered content
+as it is. It SHALL need no inline script and no `eval`.
+
+#### Scenario: Same signal in two bindings
+- **WHEN** two bindings capture the same signal
+- **THEN** a change through one is seen by the other
+
+#### Scenario: Nothing changes on load
+- **WHEN** the runtime starts on a freshly rendered page
+- **THEN** the visible text and attributes are the same as before it started
+
+### Requirement: First run never rewrites server output
+The first run of a binding SHALL NOT rewrite the text or attributes the
+server wrote. It SHALL only set the live `value`, `checked` and `selected`
+state of form fields from the binding's value, since the browser may have
+restored a different state.
+
+#### Scenario: Text left as rendered
+- **WHEN** the runtime starts on a page whose reactive text the server rendered
+- **THEN** the text node is the same node with the same content
+
+#### Scenario: Restored input value
+- **WHEN** the browser restored an input bound to `value` with text that differs from the server's value
+- **THEN** after start the input shows the binding's value and its `value` attribute is unchanged
+
+### Requirement: Text follows signals
+When a signal read by a reactive value changes, the runtime SHALL evaluate
+the expression again and replace the rendered text with the text form of the
+new value. Expressions that did not read the signal SHALL NOT run.
+
+#### Scenario: Counter text
+- **WHEN** a signal shown by `@Text(count.Get())` changes from `1` to `2`
+- **THEN** the text changes from `1` to `2`
+
+#### Scenario: Unrelated binding
+- **WHEN** signal `a` changes and a binding reads only signal `b`
+- **THEN** that binding's expression is not evaluated
+
+### Requirement: Attributes follow signals
+When a signal read by a reactive attribute changes, the runtime SHALL update
+the attribute: a boolean adds or removes it, any other value sets its text
+form. For `value`, `checked` and `selected` the element's live state SHALL be
+set as well. An input the user is typing in SHALL keep its cursor position
+when the new value equals what it already shows.
+
+#### Scenario: Hidden toggled
+- **WHEN** the expression of `Attr("hidden", !open.Get())` becomes `false`
+- **THEN** the `hidden` attribute is removed
+
+#### Scenario: Two-way input
+- **WHEN** an input has `Attr("value", name.Get())` and an input handler that sets `name`, and the user types in the middle of the text
+- **THEN** the cursor stays where the user typed
+
+### Requirement: Event handlers
+The runtime SHALL attach each event handler to its element and call the
+translated function when the event fires. A handler with an `Event`
+parameter SHALL receive a snapshot taken when the event fired: the value and
+checked state of the element the handler is attached to, not of the element
+the event started on, and the key of a keyboard event.
+
+#### Scenario: Click handler
+- **WHEN** an element with a click handler is clicked twice
+- **THEN** the handler runs twice
+
+#### Scenario: Click on a child element
+- **WHEN** a click handler on `<button value="b">` reads `e.Value()` and the visitor clicks a `span` inside the button
+- **THEN** `e.Value()` returns `b`
+
+#### Scenario: Snapshot while waiting
+- **WHEN** a handler on an input waits for a procedure call and the user types more before it reads `e.Value()`
+- **THEN** `e.Value()` returns the text the input held when the event fired
+
+### Requirement: Updates are batched
+Signal changes made in one event handler SHALL lead to one update of each
+affected binding, after the handler returns. A binding that keeps triggering
+itself SHALL be stopped after a fixed number of runs and reported in the
+console.
+
+#### Scenario: Two writes, one update
+- **WHEN** a handler sets a signal twice
+- **THEN** each binding reading it updates once, with the last value
+
+### Requirement: Failures stay local
+An expression or handler that throws SHALL be reported in the console and
+SHALL NOT stop other bindings from updating.
+
+#### Scenario: Panic in one binding
+- **WHEN** one binding's expression divides by zero after a signal change
+- **THEN** the other bindings reading that signal still update
+
+### Requirement: Computed values are consistent
+When signals change, every binding SHALL see derived values computed from the
+new signal values; no binding SHALL be updated from a mix of old and new
+values. A derived value SHALL be computed before the bindings that read it in
+the same update.
+
+#### Scenario: Value and its double
+- **WHEN** a text shows `a.Get() + double.Get()`, with `double` derived as `a.Get() * 2`, and `a` changes from `1` to `2`
+- **THEN** the text changes from `3` to `6` and never shows another value
+
+### Requirement: Effects run after the page is updated
+The functions of effects SHALL run after the bindings of the same update
+have been applied to the document: bindings first, then the effects'
+functions in document order. Signals an effect's function sets SHALL lead to
+a further round of updates.
+
+#### Scenario: Effect sees the new document
+- **WHEN** a signal change updates a reactive text and triggers an effect whose function reads that text from the document
+- **THEN** the function reads the new text
+
+### Requirement: Effects are limited and isolated
+An effect that keeps triggering itself SHALL be stopped by the same run limit
+as bindings and reported in the console. An effect's function that throws or
+whose procedure call fails SHALL be reported in the console, SHALL NOT stop
+other bindings or effects, and SHALL run again on the next change.
+
+#### Scenario: Failing effect
+- **WHEN** one effect's function throws after a change that also updates a text
+- **THEN** the text is updated and the error is in the console
+
+### Requirement: Effects belong to their page part
+An effect SHALL have an owner like any binding: when its part of the page is
+replaced or left by navigation, its function SHALL NOT be called again, and a
+call waiting for the server SHALL not be followed by another one.
+
+#### Scenario: Navigation stops an effect
+- **WHEN** a visitor navigates in place away from a page with an effect and a signal of the old page changes later
+- **THEN** the effect's function does not run
+
+### Requirement: Form field bindings start from the signal
+On start the runtime SHALL set the live state of every field bound with
+`Bind` from its signal (`value`, `checked`, or the selected option, for
+inputs, `textarea` and `select` alike), without rewriting the server's
+attributes, so a field the browser restored from an earlier visit shows the
+signal's value.
+
+#### Scenario: Restored field
+- **WHEN** the browser restores a bound text input with the text `old` and the signal holds `new`
+- **THEN** after start the field shows `new`
+
+### Requirement: Procedure state per page
+Each procedure SHALL have one pending and one failure state per page. A page
+reached by in-place navigation SHALL start with `false` and the empty
+string.
+
+#### Scenario: Navigation resets state
+- **WHEN** a call of `save` failed on one page and the visitor navigates in place to another page that shows `save.Failed()`
+- **THEN** the new page shows the empty string
+
+### Requirement: Markers need the page's token
+The runtime SHALL accept a marker only when it carries the token announced by
+the script element that loaded the runtime, and SHALL ignore every other
+marker. Markup that reaches a page as data SHALL NOT bind expressions, run
+handlers, call procedures or set signal values.
+
+#### Scenario: Forged attribute
+- **WHEN** user HTML on the page holds a binding attribute with a guessed or missing token
+- **THEN** no expression is bound and no handler is attached for it
+
+#### Scenario: Forged effect comment
+- **WHEN** user HTML on the page holds an effect comment naming a procedure call, without the page's token
+- **THEN** no effect is created and no procedure request is sent
+
+#### Scenario: Forged end comment inside a shard
+- **WHEN** user HTML inside a shard's content holds a shard end comment without the token
+- **THEN** the shard's content ends at the real end comment and a re-render replaces all of it
+
+#### Scenario: Second script element with the runtime's src
+- **WHEN** a second script element with the runtime's `src` announces another token
+- **THEN** nothing binds, because the announcements conflict, and one report says so
+
+#### Scenario: Second script element in the body
+- **WHEN** user HTML adds a script element announcing another token, with markers carrying that token
+- **THEN** those markers are ignored; only the token of the script element that loaded the runtime counts
+
+### Requirement: The runtime fails closed
+The runtime SHALL find its own script element by the element's `src`
+resolved against the document's URL or against the document base (in
+navigation, against the fetched page's URL). A document in which it finds no
+script element of its own with an announced token SHALL bind nothing at all;
+there is no form without a token. One console message per document SHALL say
+so, also in production.
+
+#### Scenario: Base element in body content
+- **WHEN** user HTML in the body of a page with a token adds a `base` element, and the page holds real markers and a forged one
+- **THEN** the real markers bind and the forged one does not
+
+#### Scenario: Own script not found
+- **WHEN** the runtime finds no script element of its own while an element of the document carries a token announcement
+- **THEN** no marker binds
+
+#### Scenario: Document without a token
+- **WHEN** a document announces no token at all
+- **THEN** nothing binds and one console message says so, also in production
+
+### Requirement: Data cannot derail the runtime through names
+Content that reaches a page as data SHALL NOT make the runtime skip markers,
+bind a marker twice or fail to start by the names of its elements: form
+controls or images named like properties of DOM nodes (`nextSibling`,
+`firstChild`, `attributes`, `querySelector`) SHALL have no such effect.
+
+#### Scenario: Form control named like a node property
+- **WHEN** user HTML holds a form with a control named `attributes` and, in the form, a real marker
+- **THEN** the runtime starts and binds the real marker once
+
+#### Scenario: Image named firstChild
+- **WHEN** user HTML holds an image named `firstChild` before a real marker
+- **THEN** the marker is not skipped
+
+### Requirement: Token per page and per shard response
+A page reached by in-place navigation SHALL be bound with that page's own
+token. Content a shard renders again SHALL be bound with the token named in
+that response's header; on a page with a token, a shard response without one
+SHALL bind nothing.
+
+#### Scenario: Navigation to a page with another token
+- **WHEN** a visitor navigates in place to a page announcing another token
+- **THEN** the new page's markers with its token are bound, and markers carrying the old page's token in it are ignored
+
+#### Scenario: Shard response without the header
+- **WHEN** a shard response arrives without the token header
+- **THEN** its content is shown and nothing in it is bound
+
+### Requirement: Short references to derived values
+A short reference to a derived value SHALL resolve when its full entry stands
+earlier in the same payload, at any nesting level, also when that derived
+value is already known from an earlier marker.
+
+#### Scenario: Chain of derived values
+- **WHEN** `a` is a signal, `b` is derived from `a`, `c` from `b`, one text reads `c` and a second text reads `c + b`
+- **THEN** both texts follow `a` when it changes
+
+### Requirement: Two-way listeners before event handlers
+On one element, the listeners of the two-way binding SHALL be added before
+the event handlers, so a handler for `input` or `change` sees the signal
+already updated, whatever the order of the attributes.
+
+#### Scenario: Handler for input beside Bind
+- **WHEN** an input has `{ on.Input(func() { seen.Set(name.Get()) })... }` written before `{ Bind(name)... }` and the user types `Ana`
+- **THEN** `seen` holds `Ana`, not the text before the keystroke
+
+### Requirement: Bindings between effect functions
+After each effect's function, bindings SHALL be brought up to date before the
+next function runs. An effect whose function has not run yet in the update
+SHALL run once with the latest value.
+
+#### Scenario: Second effect sees updated bindings
+- **WHEN** the first effect's function sets a signal that a reactive text reads, and the second effect's function reads that text
+- **THEN** the second function sees the new text
+
+#### Scenario: Effect not yet run
+- **WHEN** a signal changes twice in one update and an effect has not run yet
+- **THEN** it runs once with the latest value
+
+### Requirement: Effects that feed themselves
+An effect whose function keeps changing the effect's own value, also across
+awaited calls, SHALL be stopped after a fixed number of such self-caused runs
+and reported, until the value changes for another reason.
+
+#### Scenario: Function writes its own input
+- **WHEN** an effect's function sets the signal its watched value reads, on every run
+- **THEN** the effect is stopped after the fixed number of runs, reported in the console, and runs again after the value changes by another cause
+
+### Requirement: What counts as an effect's own write
+A change SHALL count as the effect's own only when its function wrote a signal
+that the effect's watched value reads, directly or through derived values, and
+the write changed the watched value. Writes SHALL be attributed to the effect
+whose function made them through the signals that function was given, never
+by timing.
+
+#### Scenario: Write that leaves the value as it was
+- **WHEN** an effect's function sets a signal its watched value reads to the value it already has
+- **THEN** the write does not count toward the guard
+
+#### Scenario: Autosave with a status signal
+- **WHEN** an effect watches `draft`, and its function awaits a save and writes `status` around it, which the watched value does not read
+- **THEN** the effect is never slowed or stopped, however often it runs
+
+### Requirement: Asynchronous effect functions
+Changes that arrive while an asynchronous effect function is under way SHALL
+be handled as one more call with the latest value. A function still under way
+after 30 seconds SHALL be reported once.
+
+#### Scenario: Changes during a call
+- **WHEN** the watched value changes three times while the function waits for a procedure
+- **THEN** one more call follows with the latest value
+
+#### Scenario: Function stuck
+- **WHEN** a function is still under way after 30 seconds
+- **THEN** one report is logged, not one per second
+
+### Requirement: Click on a bound checkbox or radio
+A `click` handler on a bound checkbox or radio button SHALL see the signal
+already updated.
+
+#### Scenario: Click handler beside Bind
+- **WHEN** a checkbox bound to `done` has a click handler that reads `done.Get()` and the visitor checks it
+- **THEN** the handler reads `true`
+
+### Requirement: Cancelled click on a radio group
+A cancelled click on a radio of a group in which none was checked SHALL leave
+none checked and the signal unchanged. A handler that reads a bound signal
+during a click that is then cancelled sees the value that is about to be put
+back; this is known behavior.
+
+#### Scenario: Cancelled click, none checked
+- **WHEN** the visitor clicks a radio of a group with none checked and a handler cancels the click
+- **THEN** no radio is checked and the signal keeps its value
+
+#### Scenario: Handler reads during a cancelled click
+- **WHEN** a click handler on a bound checkbox reads its signal and then cancels the click
+- **THEN** it saw the value that is about to be put back
+
+### Requirement: The development flag comes from the runtime's own script
+The runtime SHALL read the development flag (`data-templstack-dev`) only from its
+own script element.
+
+#### Scenario: Flag on another element
+- **WHEN** user HTML adds a script element with `data-templstack-dev` that is not the runtime's own
+- **THEN** the runtime does not enter development mode
+
+### Requirement: Bindings have an owner
+Every binding SHALL belong to the part of the page it was found in. When
+that part is replaced, or the page is left through in-place navigation, its
+bindings SHALL stop and its event handlers SHALL be removed.
+
+#### Scenario: Navigation releases the old page
+- **WHEN** a visitor navigates in place to another page
+- **THEN** no expression of the old page is evaluated afterwards
+
+### Requirement: Asynchronous handlers
+A handler that waits for the server SHALL not block the page. A failure
+while it waits SHALL be reported in the console like any handler failure.
+
+#### Scenario: Page stays usable
+- **WHEN** a handler is waiting for a procedure
+- **THEN** other handlers still run
+
+### Requirement: Server requests refuse redirects
+Procedure and shard requests from the browser SHALL NOT follow an HTTP
+redirect (status 3xx). Such a response SHALL count as a failed request. The
+framework's 204 answer with `X-Templstack-Redirect` is not an HTTP redirect:
+it is handled as "Redirected calls in the browser" (procedures) and "Shard
+redirects" (shards) say.
+
+#### Scenario: Redirected call
+- **WHEN** the server answers a procedure request with a redirect
+- **THEN** the redirect is not followed, the handler stops at the call and the failure is reported in the console
+
+#### Scenario: Framework redirect answer
+- **WHEN** the server answers a procedure request with 204 and `X-Templstack-Redirect: /account`
+- **THEN** the browser goes to `/account` and reports no failure
+
+### Requirement: Calls end with their page part
+When a part of the page is replaced or left by in-place navigation, procedure
+calls made from it that are still under way SHALL be abandoned: the code
+after the call SHALL NOT run, and no failure SHALL be reported for them.
+
+#### Scenario: Shard replaced during a call
+- **WHEN** a handler inside a shard waits for a procedure and the shard's content is replaced before the result arrives
+- **THEN** the statements after the call do not run
+
+### Requirement: Structs and slices compared by value
+Setting a signal to a struct or slice equal to its value SHALL change
+nothing. An effect whose watched value is an equal struct SHALL NOT run its
+function again, and a derived value that returns an equal struct or slice
+SHALL NOT notify its readers.
+
+#### Scenario: Equal struct set
+- **WHEN** a handler sets a struct signal to a new struct with the same fields
+- **THEN** no binding reading the signal runs again
+
+#### Scenario: Derived equal slice
+- **WHEN** a derived value recomputes to a slice with the same elements
+- **THEN** its readers do not run again
+
+### Requirement: Disposal before the waiting code resumes
+When part of a page is disposed after a procedure answered but before the
+handler waiting for it resumed, the synchronous statements after the awaited
+call MAY run once when the answer and the replacement land in the same tick;
+the next call from that handler SHALL be refused. No check is added to
+translated code.
+
+#### Scenario: Shard replaced between answer and resume
+- **WHEN** a procedure's answer has arrived and the handler's part of the page is replaced before the handler continues
+- **THEN** at most the statements up to the next call run, and that next call is refused
+
+#### Scenario: Replaced before the answer
+- **WHEN** a handler's part of the page is replaced while its call is under way
+- **THEN** the statements after the call do not run
+
+### Requirement: Runtime loaded twice binds once
+A page that loads the runtime twice SHALL be bound once: every handler SHALL
+run once per event and every binding SHALL update once per change.
+
+#### Scenario: Two script elements
+- **WHEN** a page includes the framework's script element twice and a button is clicked
+- **THEN** its handler runs once
+
+### Requirement: Handlers on the window and the document
+A handler marker of the window kind SHALL add its listener to the window of
+the element's document, and one of the document kind to that document. The
+marker SHALL stay an attribute on the element and SHALL carry the page's
+token like every marker.
+
+#### Scenario: Key on the window
+- **WHEN** an element carries a window handler for `keydown` and a `keydown` fires on the window
+- **THEN** the handler runs with the event's key
+
+#### Scenario: Forged window marker
+- **WHEN** user HTML holds a window handler marker without the page's token
+- **THEN** no listener is added to the window
+
+### Requirement: Window and document listeners belong to the element's part
+A window or document listener SHALL be removed when the part of the page its
+element belongs to is released (navigation in place, a shard rendered
+again, disposal of the page) and added again when new content binds the
+marker again. A listener removed during a dispatch SHALL NOT call its
+handler.
+
+#### Scenario: Navigation in place
+- **WHEN** a page with a window `keydown` handler is left by navigation in place for a page without one
+- **THEN** the window has no listener of the old page left, and a `keydown` runs no handler of the old page
+
+#### Scenario: Shard rendered again
+- **WHEN** a shard whose content carries a window handler is rendered again three times
+- **THEN** the window has exactly one listener for it, that of the current content
+
+### Requirement: Marker kinds are shared
+The kinds of the attribute markers (`b` attribute, `c` class, `y` style,
+`e` element handler, `w` window handler, `d` document handler, `t` trigger,
+`g` leave guard) SHALL be the
+same for the server and the runtime, pinned by one table both sides test
+against. The runtime SHALL skip and report a marker of any other kind.
+
+#### Scenario: Unknown kind
+- **WHEN** a marker with the page's token has the kind `x`
+- **THEN** nothing is bound for it and the console names the reference
+
+### Requirement: Updated content holds only the new render's markers
+After a shard's content is updated in place, every marker in it, attribute or
+comment, SHALL be the response's, carrying the token of the response's
+header; a marker a kept element had and the response lacks SHALL be removed.
+The content SHALL be bound with that token only, so a marker carrying the
+token of an earlier render binds nothing.
+
+#### Scenario: Kept element with an old marker
+- **WHEN** a kept element carried a reactive attribute marker with the old response's token and the new response renders the element without it
+- **THEN** the marker attribute is gone and nothing on the element follows that signal
+
+#### Scenario: Kept element with a new marker
+- **WHEN** a kept element gains a handler marker carrying the new token
+- **THEN** the handler fires on the next click
+
+### Requirement: An update binds as a replacement does
+An update in place SHALL release the old content's owner before it changes
+any node, and SHALL bind the content under a new owner afterwards, in the
+same task, with the same rules for kept browser values, redeclared signals
+and the follow-up request as a replacement. Nested shards in the content
+SHALL be released with it and bound anew, sending no request of their own.
+
+#### Scenario: Nested shard after an update
+- **WHEN** a shard holding a nested shard is updated in place
+- **THEN** the nested shard's old bindings are stopped, its content is bound anew and it sends no request
+
+#### Scenario: Kept value through an update
+- **WHEN** the visitor toggles a scope signal during the request and the response renders the old value
+- **THEN** the binding that reads it shows the browser's value and one follow-up request is sent, as with a replacement
+
+### Requirement: Live shard instances per page
+The runtime SHALL keep, per page, the live instances of each shard by name.
+An instance SHALL join when it is bound and leave when its owner is
+released, so instances of content that a render replaced or updated are
+replaced by their successors. A page reached by in-place navigation SHALL
+start with no instances but its own.
+
+#### Scenario: Instance of replaced content
+- **WHEN** a nested shard's parent renders again and a handler then refreshes the nested shard
+- **THEN** only the nested shard's new instance sends a request
+
+#### Scenario: Navigation
+- **WHEN** a visitor navigates in place from a page with `results` to a page without it, and a procedure answer there names `hello.results`
+- **THEN** no shard request is sent
+
+### Requirement: Refresh on a shard capture
+The object the runtime gives an expression for a shard capture SHALL have a
+`refresh()` method that renders that shard's live instances on the page
+again. A payload entry that is not a non-empty string SHALL make the binding
+fail with a console report, as for any malformed capture.
+
+#### Scenario: Malformed shard capture
+- **WHEN** a handler's payload holds `5` for a capture of descriptor `h`
+- **THEN** the binding is skipped and the console names its reference
+
+### Requirement: The deferred shard marker
+A shard start comment SHALL mark a deferred shard with the word `defer`
+between the instance and the payload: `ts# TOKEN NAME INSTANCE defer
+PAYLOAD`. The server's writer and the runtime's reader SHALL agree on both
+forms through a shared table. A deferred marker without the page's token, or
+of a malformed form, SHALL bind no shard and send no request.
+
+#### Scenario: Marker forms
+- **WHEN** the shared table lists an ordinary and a deferred start comment
+- **THEN** the server writes exactly those forms and the runtime reads the deferred one as deferred and the other as ordinary
+
+#### Scenario: Forged deferred marker
+- **WHEN** a comment `ts# hello.results 1 defer []` without the page's token stands in the page
+- **THEN** no shard request is sent for it
+
+### Requirement: Words of a shard marker
+The fields between a shard start comment's instance and its payload SHALL be
+a list of words, each a lower-case name optionally followed by `=` and a
+decimal number; the payload SHALL be the first field that starts with `[`. A
+word the runtime does not know SHALL make the marker malformed: the shard is
+reported as skipped and sends no request. A marker without words SHALL keep
+today's form.
+
+#### Scenario: Unknown word
+- **WHEN** a start comment with the page's token reads `ts# TOKEN hello.results 1 later []`
+- **THEN** the console reports the shard as skipped and no shard request is sent
+
+#### Scenario: No words
+- **WHEN** a shard is placed with `Component` and has no options
+- **THEN** its start comment is `ts# TOKEN NAME INSTANCE PAYLOAD`, as before this change
+
+### Requirement: Overlapping calls by default
+With the policy `overlap` every call SHALL be sent at once and each answer
+SHALL reach its own handler.
+
+#### Scenario: Overlap by default
+- **WHEN** a handler calls a procedure declared without a policy twice before the first answer
+- **THEN** two requests are sent and each handler gets its own result
+
+### Requirement: Dropping calls
+With the policy `drop` a call made while a call of the procedure is under way
+on the page SHALL NOT be sent.
+
+#### Scenario: Dropped double click
+- **WHEN** a button calls `pay`, declared with `ui.Drop`, and is clicked twice before the first answer arrives
+- **THEN** one request is sent and the first click's handler gets the result
+
+### Requirement: Latest call wins
+With the policy `latest` a new call SHALL be sent at once and the request of
+the call under way SHALL be aborted; that call's answer, result or redirect,
+SHALL be ignored.
+
+#### Scenario: Replaced search
+- **WHEN** an input handler calls `search`, declared with `ui.Latest`, for `a` and then for `ab` before the first answer arrives
+- **THEN** the request for `a` is aborted, and only the result for `ab` reaches a handler
+
+### Requirement: Queued calls
+With the policy `queue` a call SHALL be sent only after every earlier call of
+the procedure on the page has ended, in the order the calls were made. A
+failed call SHALL NOT stop the calls behind it; a call answered with a
+redirect SHALL drop every call waiting behind it; a waiting call whose page
+part is released SHALL NOT be sent.
+
+#### Scenario: Queued saves
+- **WHEN** a handler calls `save`, declared with `ui.Queue`, three times in a row
+- **THEN** the second request is sent after the first answer and the third after the second
+
+#### Scenario: Failure in a queue
+- **WHEN** the first of two queued calls fails
+- **THEN** the second is sent after it
+
+#### Scenario: Redirect in a queue
+- **WHEN** the first of two queued calls is answered with a redirect
+- **THEN** the second is not sent and its handler stops
+
+### Requirement: Dropped and replaced calls stop the handler quietly
+A call that is dropped or replaced SHALL reject with an error that stops the
+handler at the `Call`, as a redirected call does: the statements after it
+SHALL NOT run, nothing SHALL be reported in the console, and `Failed()`
+SHALL NOT change. An effect function that made the call SHALL stop the same
+way.
+
+#### Scenario: Statement after a dropped call
+- **WHEN** a handler runs `n.Set(pay.Call(1)); done.Set(true)` and its call is dropped
+- **THEN** neither `n` nor `done` change and the console holds nothing
+
+#### Scenario: Failure of a replaced call
+- **WHEN** a call of a `ui.Latest` procedure is replaced and its aborted request fails
+- **THEN** `Failed()` keeps its value
+
+### Requirement: Pending under a policy
+`Pending()` SHALL be `true` while a call of the procedure is under way or
+waiting in its queue. A dropped call SHALL NOT change it. Under `latest` it
+SHALL stay `true` from the first call until the latest call ends.
+
+#### Scenario: Pending across a replacement
+- **WHEN** a `ui.Latest` procedure is called, called again before the answer, and the second answer arrives
+- **THEN** `Pending()` is `true` until the second answer and `false` after it
+
+### Requirement: Procedure entries are checked
+The runtime SHALL accept as a procedure's payload entry only a non-empty name,
+or a pair of a non-empty name and `drop`, `latest` or `queue`. It SHALL skip,
+with a console error, a binding whose entry has another form, and one whose
+entry gives a procedure another policy than an earlier entry of the same page.
+
+#### Scenario: Unknown policy
+- **WHEN** a payload holds `["shop.pay","overlap"]` for a procedure
+- **THEN** the binding is skipped and the console names it
+
+#### Scenario: Two policies on one page
+- **WHEN** one binding gives `shop.pay` the policy `drop` and another on the same page `queue`
+- **THEN** the second binding is skipped and the console names it
+
+### Requirement: Emitted events are dispatched on the window
+The runtime SHALL dispatch each event of a call's `X-Templstack-Emit` header
+on the page's window, in order, as a custom event that does not bubble, with
+the detail text. For a 200 answer it SHALL do so after the result decoded,
+after the call's pending state and policy turn ended, and before the call
+resolves; for a redirect answer after the destination is shown in place. It
+SHALL dispatch none for another status, and none for a call that was dropped,
+replaced or whose page part was released.
+
+#### Scenario: Before the handler resumes
+- **WHEN** a handler runs `n.Set(save.Call(1))` and the answer emits `app:toast`
+- **THEN** the window listeners of `app:toast` have run when `n` is set
+
+#### Scenario: After the bookkeeping
+- **WHEN** a window listener of an event emitted by a `drop` procedure's answer reads its pending state and calls it again
+- **THEN** it reads not pending and the new call is sent
+
+#### Scenario: After a redirect
+- **WHEN** a call is answered with a redirect and an emitted `app:toast`
+- **THEN** the event is dispatched after the destination is shown
+
+#### Scenario: Failed call
+- **WHEN** an answer with status 500 carries the header
+- **THEN** no event is dispatched
+
+### Requirement: The emit header is checked
+The runtime SHALL accept the header only when its value is at most 4096
+characters of JSON, an array of at most 8 pairs of texts, each name following
+the application event name rule and each detail at most 256 bytes of UTF-8.
+Otherwise it SHALL dispatch no event of the answer, report it once in the
+console, and still deliver the call's result.
+
+#### Scenario: Forged standard event
+- **WHEN** an answer's header holds `[["click",""]]`
+- **THEN** no event is dispatched, the console names the header, and the handler receives the result
+
+#### Scenario: Object as detail
+- **WHEN** an answer's header holds `[["app:toast",{"a":1}]]`
+- **THEN** no event is dispatched
+
+### Requirement: Reading a stream
+`Each` SHALL pass each value of the stream to its function, in order,
+decoded strictly as a result is, and SHALL resolve after the `["end"]`
+frame, so the statements after `Each` run when the stream has ended.
+
+#### Scenario: Rows appended
+- **WHEN** a handler runs `feed.Each("a", func(r Row) { rows.Set(Append(rows.Get(), r)) }); done.Set(true)` and three rows arrive
+- **THEN** `rows` gains the rows in order, and `done` is set after the third
+
+### Requirement: Back-pressure
+The runtime SHALL not read the next part of the body before the function
+has returned for every value already read.
+
+#### Scenario: Slow function
+- **WHEN** the function of `Each` is still running
+- **THEN** the runtime has not asked the body for more data
+
+### Requirement: Stream failures
+A `["fail"]` frame, a malformed frame, a value of another type than the
+first, a line over the frame limit, a body that ends without a last frame,
+data after it, or a status other than 200 or 204 SHALL be a failure: the
+request is aborted, `Failed()` gives a short text, the handler stops at
+`Each`, and the failure is reported. A function that throws SHALL abort the
+request and stop the handler with its error.
+
+#### Scenario: Failure frame
+- **WHEN** a stream sends one value and then `["fail"]`
+- **THEN** the function got the value, `Failed()` is `stream failed`, and the statements after `Each` do not run
+
+#### Scenario: Cut off
+- **WHEN** a stream's body ends after a value frame
+- **THEN** the handler stops and `Failed()` is `stream failed`
+
+### Requirement: Streams end with their page part
+A stream SHALL be aborted, without a report, when the handler's part of the
+page is released, by navigation in place too, and when a call policy drops
+or replaces it.
+
+#### Scenario: Navigation away
+- **WHEN** a stream is under way and the visitor follows a link that is shown in place
+- **THEN** the request is aborted and the server's `send` returns an error
+
+#### Scenario: Latest stream
+- **WHEN** `Each` of a stream declared with `ui.Latest` runs again while the first runs
+- **THEN** the first request is aborted and its function gets no more values
+
+### Requirement: Stream redirects and pending state
+A stream answered with a redirect SHALL be followed as a call's redirect.
+`Pending()` SHALL be `true` while a stream runs.
+
+#### Scenario: Redirect
+- **WHEN** a stream answers 204 with `X-Templstack-Redirect: /login`
+- **THEN** the runtime follows `/login` and the handler stops without a report
+
+### Requirement: Handler options at dispatch
+When an event fires, the runtime SHALL first apply the filters of the
+handler's options (`self`: the target is the element; `outside`; `keys`); an
+event that fails one SHALL have no other effect. Then `prevent` SHALL call
+`preventDefault` and `stop` SHALL call `stopPropagation`, also for a
+debounced or throttled handler; `once` SHALL remove the listener; and the
+event's snapshot SHALL be taken. `capture` and `passive` SHALL be options of
+the listener.
+
+#### Scenario: Prevent only for the filtered key
+- **WHEN** an input has a `keydown` handler with `keys:enter` and `prevent`, and the visitor types `a` then Enter
+- **THEN** the default action of `a` happens, that of Enter is prevented, and the handler runs once
+
+#### Scenario: Once
+- **WHEN** a click handler with `once` is clicked twice
+- **THEN** it runs once and the element has no listener left
+
+#### Scenario: Self
+- **WHEN** a click handler with `self` is on a backdrop and the visitor clicks a child of the backdrop
+- **THEN** the handler does not run
+
+### Requirement: Debounced and throttled handlers
+A handler with `debounce:N` SHALL run N milliseconds after the last event
+that passed its filters, with that event's snapshot. A handler with
+`throttle:N` SHALL run at the first event, then at most once per N
+milliseconds, with one more run at the end of a window in which events
+fired, with the latest snapshot. A pending run SHALL be dropped when the
+element's part of the page is released.
+
+#### Scenario: Debounce
+- **WHEN** a `debounce:300` input handler gets events at 0, 100 and 200 ms
+- **THEN** it runs once, at 500 ms, with the value of the last event
+
+#### Scenario: Throttle
+- **WHEN** a `throttle:1000` handler gets events at 0, 100 and 900 ms
+- **THEN** it runs at 0 ms and at 1000 ms, the second time with the snapshot of 900 ms
+
+#### Scenario: Released while pending
+- **WHEN** a debounced handler's shard is rendered again before its delay ends
+- **THEN** the handler does not run
+
+### Requirement: Outside handlers
+A handler with `outside` SHALL listen on the element's document in the
+capture phase and run for an event whose target is neither the element nor
+inside it, while the element is in the document and shown.
+
+#### Scenario: Click elsewhere
+- **WHEN** a menu has a click handler with `outside` and the visitor clicks the page outside the menu
+- **THEN** the handler runs; a click inside the menu does not run it
+
+#### Scenario: Hidden menu
+- **WHEN** the menu is hidden and the visitor clicks elsewhere
+- **THEN** the handler does not run
+
+### Requirement: Option forms are strict
+The runtime SHALL accept a handler marker's event field `EVENT/OPTIONS` and
+a model marker's options part only in the canonical form the server writes,
+pinned for both sides by `browser/testdata/markers.json`. A marker with an
+unknown, repeated, out-of-order or malformed option, or a refused
+combination, SHALL bind nothing and be reported in the console with its
+reference.
+
+#### Scenario: Unknown option
+- **WHEN** a marker with the page's token has the event field `click/prevent,later`
+- **THEN** no listener is added and the console names the reference
+
+#### Scenario: Marker without options
+- **WHEN** a handler has no options
+- **THEN** its marker is byte-identical to the marker written before this change
+
+### Requirement: Pending field writes
+A two-way binding with `lazy` SHALL write the signal on `change` only; one
+with `debounce:N` SHALL write it N milliseconds after the last `input` and
+at once on `change`. A pending write SHALL be made before a handler of the
+same element runs, before any handler while the field has the focus, and
+before the form's `submit` reaches any handler. On a
+checkbox, radio button or select, such a binding SHALL be skipped and
+reported.
+
+#### Scenario: Enter reads the typed text
+- **WHEN** a field is bound with `debounce:300` and has a `keydown` handler that reads the signal, and the visitor types `ab` and presses Enter at once
+- **THEN** the handler reads `ab`
+
+#### Scenario: Submit flushes
+- **WHEN** a lazy field's form is submitted before the field fires `change`
+- **THEN** a submit handler of the form reads the typed text
+
+### Requirement: Pending field writes on release
+When the element's part of the page is released, a pending write SHALL be
+made if the element is still in the page, and dropped otherwise.
+
+#### Scenario: Shard rendered again while a write is pending
+- **WHEN** a lazy field in a shard holds typed text and the shard is rendered again, keeping the field
+- **THEN** the field and its signal keep the typed text
+
+#### Scenario: Field gone
+- **WHEN** a debounced field's part of the page is released after the field was removed
+- **THEN** the signal keeps its value
+
+### Requirement: Visible trigger
+A `visible` trigger SHALL run its handler each time its element goes from
+not intersecting the viewport to intersecting it, by any pixel, an element
+in view when bound included; with `once` it SHALL stop after the first run.
+
+#### Scenario: Scrolled into view
+- **WHEN** an element with a `visible` trigger below the fold is scrolled into view, out, and in again
+- **THEN** the handler runs twice, or once with `once`
+
+### Requirement: Size trigger
+A `size` trigger SHALL run its handler with the element's `offsetWidth` and
+`offsetHeight` when it is bound and whenever the pair changes, with
+`debounce` and `throttle` applied as for handlers.
+
+#### Scenario: First size and a change
+- **WHEN** an element of 200 by 50 pixels with a `size` trigger is bound and later becomes 300 pixels wide
+- **THEN** the handler runs with 200, 50 and then with 300, 50
+
+### Requirement: Interval trigger
+An `interval` trigger SHALL run its handler every `every` milliseconds,
+counted from the end of the previous run, never while a previous run awaits,
+and never while the document is hidden; when the document shows again a
+run whose time has passed SHALL happen at once.
+
+#### Scenario: Hidden document
+- **WHEN** a page with a 1-second interval is hidden for 5 seconds and shown again
+- **THEN** the handler does not run while hidden and runs once when shown
+
+#### Scenario: Slow handler
+- **WHEN** an interval's handler awaits a procedure that takes longer than the interval
+- **THEN** the next run starts only after it settled
+
+### Requirement: Triggers belong to the element's part
+Each trigger SHALL stop (observer disconnected, timer cleared, listeners
+removed) when the element's part of the page is released. A trigger marker
+SHALL carry the page's token, and one with an unknown name or malformed
+options SHALL bind nothing and be reported. The kind `t` SHALL be in the
+shared table of marker kinds.
+
+#### Scenario: Navigation in place
+- **WHEN** a page with an interval is left by navigation in place
+- **THEN** the handler never runs again
+
+#### Scenario: Kept element of a shard rendered again
+- **WHEN** a shard is rendered again and its morph keeps an element with a `visible/once` trigger that already ran, and one with a `size` trigger
+- **THEN** both are bound anew from the new content: `visible` runs again when the element enters the viewport, and `size` reports the size again
+
+### Requirement: Ref marker and methods
+The runtime SHALL bind `data-ts-ref="TOKEN ID"` to the element under the
+element's owner and SHALL decode a capture of type `r` to an object whose
+methods call the DOM method on the element the identity names when the
+method runs. A method SHALL do nothing, and throw nothing, when that element
+is not in the page, lacks the method, or the method refuses the element's
+state; in development mode the last two SHALL be logged once per ref and
+method.
+
+#### Scenario: Element gone
+- **WHEN** a handler calls a ref's `Focus` after its element's part of the page was released
+- **THEN** nothing happens and nothing is thrown
+
+#### Scenario: Method the element refuses
+- **WHEN** a handler calls `menu.ShowPopover()` and then sets a signal, and the element has no `popover` attribute
+- **THEN** nothing is shown, the signal is set and no failure is reported in production
+
+#### Scenario: Shard rendered again
+- **WHEN** a shard whose content holds a ref's element is rendered again and a handler of the new content calls `Focus`
+- **THEN** the element of the new content gets the focus
+
+#### Scenario: Forged ref marker
+- **WHEN** a `data-ts-ref` attribute without the page's token stands on another element
+- **THEN** the ref still names the element the server rendered
+
+### Requirement: Debug module loaded only in development
+The runtime SHALL load `debug.js` only for a `data-ts-debug` marker with the
+page's token on a page that announces development mode, and SHALL ignore
+the marker otherwise.
+
+#### Scenario: Forged marker on a production page
+- **WHEN** a page without development mode carries `data-ts-debug` with or without the token
+- **THEN** `debug.js` is not loaded and the element stays empty
+
+### Requirement: Debug list content
+The list SHALL show one line per signal and derived value the page holds,
+`ID TYPE = VALUE`, in identity order, with values as text, and SHALL be
+rewritten when a value changes; identities added later, and entries
+replaced under a known identity, SHALL appear within a second.
+
+#### Scenario: Value as text
+- **WHEN** a string signal holds `<b>x</b>`
+- **THEN** the list shows the quoted text `"<b>x</b>"` and no element is created
+
+### Requirement: Option words of a shard marker
+The start comment of a shard with options SHALL carry them as words after
+the placement word: `debounce=MS`, `every=MS` and `live=GEN`, in that order,
+MS the delay in whole milliseconds, GEN a whole number below 2^53; a lazy
+placement SHALL carry `lazy`. A number outside the limits of the shared
+table, a word that takes a number without one, or a word given twice SHALL
+make the marker malformed: no shard is bound and no request is sent.
+
+#### Scenario: Marker of a debounced shard
+- **WHEN** a shard registered with `ui.Debounce(300*time.Millisecond)` is placed with `Component` as instance 1
+- **THEN** its start comment reads `ts# TOKEN hello.results 1 debounce=300 PAYLOAD`
+
+#### Scenario: Out of range
+- **WHEN** a start comment with the page's token carries `every=10`
+- **THEN** the console reports the shard as skipped and no timer is started
+
+#### Scenario: Marker of a live polled shard
+- **WHEN** a shard registered with `ui.Every(5*time.Second), ui.Live()` is placed lazily as instance 2
+- **THEN** its start comment reads `ts# TOKEN tool.cards 2 lazy every=5000 live=GEN PAYLOAD`, GEN the shard's generation
+
+#### Scenario: Live without a generation
+- **WHEN** a start comment with the page's token carries `live`
+- **THEN** the console reports the shard as skipped and its name is not listed on a live connection
+
+### Requirement: Bounded timers per shard instance
+The runtime SHALL keep, per shard instance, at most one debounce timer, one
+poll timer, one `visibilitychange` listener and one `IntersectionObserver`,
+and SHALL release each when the instance's owner is released.
+
+#### Scenario: Instance replaced
+- **WHEN** a polled shard's parent renders again and places a new instance
+- **THEN** only the new instance's timer remains
+
+### Requirement: A kept element is not bound
+The runtime SHALL bind no marker on or inside an element whose mark of the
+whole form (`Keep()`) carries the token of its render, in a page's first
+binding and after a shard's update alike, and SHALL mark no link inside it as
+current. In development mode a kept element that contains a marker SHALL be
+reported once per document. An element whose `data-templstack-keep` lacks
+the token SHALL be bound as any other.
+
+#### Scenario: Reactive text inside a kept element
+- **WHEN** a page has `<div id="w" { Keep()... }>` holding a reactive text
+- **THEN** the text is not bound, and in development mode the console says once that bindings inside a kept element are not bound
+
+### Requirement: Optimistic values are a layer
+`SetOptimistic(v)` SHALL NOT change the signal's value. It SHALL add a layer
+owned by the run that set it, and every reader in the browser (text,
+attributes, toggles, derived values, effects, two-way bindings and `Get` in
+handlers) SHALL see the newest live layer, or the value when there is none.
+`Set` during a layer SHALL write the value, which SHALL show when the layers
+end.
+
+#### Scenario: Shown at once
+- **WHEN** a handler runs `done.SetOptimistic(true)` before an awaited call, with `done` holding `false`
+- **THEN** a text bound to `done` shows `true` before the call is answered
+
+#### Scenario: Reads see the layer
+- **WHEN** a handler runs `count.SetOptimistic(count.Get() + 1)` twice in quick succession with `count` holding 10
+- **THEN** the page shows 12
+
+#### Scenario: Set under a layer
+- **WHEN** another handler runs `done.Set(false)` while a layer of `done` shows `true`
+- **THEN** the page keeps showing `true` until the layer ends, then shows `false`
+
+### Requirement: Runs
+Each invocation of an event handler (on an element, the window or the
+document), of a trigger (`on.Visible`, `on.SizeChange`, `on.Interval`) and
+each execution of an `Effect` function SHALL be a run of its own, passed to
+the translated function after its arguments.
+
+#### Scenario: A trigger's run
+- **WHEN** an `on.Interval` handler runs `status.SetOptimistic("saving")` and awaits a call that fails
+- **THEN** `status` shows `saving` while the call is under way and its value after the failure
+
+#### Scenario: An effect's run
+- **WHEN** an `Effect` function layers `saved` with `true` and awaits a call that answers
+- **THEN** `saved` shows `true` while the call is under way, and the value the function wrote afterwards once the run has ended
+
+### Requirement: How long an optimistic value shows
+A run's layers SHALL end together once the run has ended (returned, or
+stopped at any call) and every shard request of the document that is
+pending once the run's last writes are applied has ended (answered, failed,
+refused, not sent, or superseded). Pending SHALL mean what a shard's
+`Pending()` means. A request queued after that moment SHALL NOT be waited
+for, and the wait SHALL last at most 30 seconds.
+
+#### Scenario: Result written by the handler
+- **WHEN** a handler runs `done.SetOptimistic(true); done.Set(toggle.Call(id))` and the call answers `true`
+- **THEN** the page shows `true` throughout, with no moment showing `false`
+
+#### Scenario: Refresh caused by the call
+- **WHEN** the call's answer names a shard in `X-Templstack-Refresh`
+- **THEN** the layer shows until that shard's new content is shown, and both change in the same task, before the page is painted
+
+#### Scenario: Failed call
+- **WHEN** the call answers 500
+- **THEN** the handler stops at the call and the page shows the value the signal held before, once the shard requests of that moment have ended
+
+#### Scenario: Redirected call
+- **WHEN** the call answers with a redirect
+- **THEN** the layer shows until the destination replaces the page
+
+#### Scenario: Later request not waited for
+- **WHEN** the visitor types into a search shard after the run ended
+- **THEN** the layer ends without waiting for that search's request
+
+#### Scenario: Shard request that never answers
+- **WHEN** a run ends while a shard request is under way that never answers
+- **THEN** the layer ends 30 seconds later
+
+#### Scenario: Dropped call
+- **WHEN** a procedure with the `Drop` policy has a call under way and a second click layers `done` and calls it again
+- **THEN** the second call is dropped, its layer ends, and the first click's layer shows again
+
+#### Scenario: Replaced call
+- **WHEN** a procedure with the `Latest` policy has a call under way from a run that layered `query` with `a`, and a second run layers it with `ab` and calls it again
+- **THEN** the first run ends when its call is replaced, and `ab` shows until the second run's layers end
+
+#### Scenario: Stream
+- **WHEN** a handler layers `status` with `loading` and reads a stream with `Each`
+- **THEN** the layer shows until the stream has ended and the shard requests of that moment have ended
+
+#### Scenario: Debounced shard
+- **WHEN** the run's last write changes an argument of a shard whose requests wait for a delay
+- **THEN** the layer shows until that delay has passed and the request that follows has ended
+
+#### Scenario: Lazy shard not loaded
+- **WHEN** the run's last write changes an argument of a lazy shard instance that has not loaded
+- **THEN** the layer does not wait for that instance
+
+### Requirement: Overlapping optimistic values
+A signal's layers SHALL be ordered by their last `SetOptimistic`; a run that
+sets the signal again SHALL replace its own layer and make it the newest. A
+run that ends SHALL remove only its own layers.
+
+#### Scenario: Two clicks, answers in order
+- **WHEN** click 1 layers `done` with `true` and calls A, click 2 layers it with `false` and calls B, then A answers `true` and its handler writes it, then B answers `false` and its handler writes it
+- **THEN** the page shows `true`, then `false` from click 2 until the end, and never `true` again after click 2
+
+#### Scenario: First call fails
+- **WHEN** click 1 layers `count` with 11 and click 2 with 12, and call 1 fails while call 2 is under way
+- **THEN** the page keeps showing 12 until run 2 ends, then shows the signal's value
+
+### Requirement: Bound fields end optimistic values
+The visitor's input into a field bound to a signal SHALL write the signal's
+value and end every layer of that signal. With `Lazy` or `Debounce` the
+layers SHALL end when the waiting write is made; a click on a checkbox or
+radio SHALL end them once it is not cancelled, and a cancelled click SHALL
+change neither the value nor the layers.
+
+#### Scenario: Typing during a layer
+- **WHEN** a handler layered `title` with `Draft` and the visitor types `Notes` into the field bound to `title`
+- **THEN** the field and every reader show `Notes`
+
+#### Scenario: Cancelled click over a guess
+- **WHEN** a handler layered `done` with `true` over `false`, the visitor clicks the bound checkbox and a listener cancels the click, then the handler's call fails
+- **THEN** `done` keeps the value `false` throughout and shows `false` once the run has ended
+
+#### Scenario: Debounced field
+- **WHEN** a handler layered `title` with `Draft` and the visitor types into a field bound to `title` with `Debounce`
+- **THEN** the layer shows until the delay has passed, then the field's text shows everywhere
+
+### Requirement: Optimistic values end with their page
+Layers SHALL belong to the page's signals: navigation in place SHALL drop
+them with the page, and a page restored from the back-forward cache SHALL
+show no layer.
+
+#### Scenario: Back to a cached page
+- **WHEN** a call redirected while a layer showed, the destination loaded as a document, and the visitor goes back
+- **THEN** the restored page shows the signal's value, not the layer
+
+### Requirement: Runtime requests carry the page's build
+Every request the runtime makes with `X-Templstack-Request: 1` SHALL carry
+`X-Templstack-Page` with the build the page announces on its script element;
+a page that announces none SHALL send none. Other requests SHALL NOT get it.
+
+#### Scenario: Procedure call
+- **WHEN** a page of build `b1` calls a procedure
+- **THEN** the request carries `X-Templstack-Page: b1`
+
+#### Scenario: Poll
+- **WHEN** a polled shard of that page renders again through the fetch of loads
+- **THEN** the request carries `X-Templstack-Page: b1` too
+
+### Requirement: A stale page reloads once
+When a runtime request is answered with status 412 and an `X-Templstack-Page`
+other than the page's build, the runtime SHALL reload the document and leave
+the request unsettled: the waiting handler SHALL NOT continue, `Failed()`
+SHALL NOT change, `Pending()` SHALL stay true until the page goes.
+
+#### Scenario: Deploy while the page is open
+- **WHEN** the server was deployed as build `b2` and a handler of a `b1` page calls a procedure
+- **THEN** the document reloads once and the code after the call does not run
+
+#### Scenario: Requests answered together
+- **WHEN** a call and a shard request of a `b1` page are both answered 412 with `b2`, and a third request is sent while the reload begins
+- **THEN** the page reloads once and all three stay pending; if the visitor keeps the page, all three fail
+
+### Requirement: No reload loop
+When the tab reloaded twice for stale pages within the last 60 seconds,
+whatever the builds, or when `sessionStorage` is unavailable, the runtime
+SHALL NOT reload: it SHALL report once and let the request fail as a stale
+page (`Failed()` reads `stale page`).
+
+#### Scenario: Rolling deploy
+- **WHEN** each reloaded page meets a server of the other build, by turns
+- **THEN** the tab reloads twice, and the third stale answer fails the request
+
+#### Scenario: Old page served again
+- **WHEN** after that reload the page is again of build `b1` and its next call is answered 412 with `b2`
+- **THEN** no reload happens, the console reports it, and the call fails: its `Failed()` reads `stale page`
+
+### Requirement: The leave guard before a stale reload
+The reload SHALL go through the navigation's document load, so a true leave
+guard asks once and the browser does not ask again. When the visitor keeps
+the page, the request SHALL fail, every later request of that page SHALL fail
+without asking again, and `x.Failed()` SHALL read `stale page`.
+
+#### Scenario: Unsaved draft
+- **WHEN** a guard holds for an unsaved draft and a call of the stale page is answered 412 with another build
+- **THEN** the guard's question is asked once; kept, the page stays, and the call's `Failed()` reads `stale page`
+
+### Requirement: Registering the announced service worker
+When the framework's script element carries `data-templstack-worker`, the
+runtime SHALL, after the window's `load` event (at once when the document
+has loaded already), call `navigator.serviceWorker.register` with
+`/_templstack/serviceWorker.js` and `{ type: "module", scope: "/",
+updateViaCache: "none" }`, once per document. A page without the attribute
+SHALL NOT load the registration module. The runtime SHALL NOT call
+`update()`.
+
+#### Scenario: After load
+- **WHEN** a page announcing the worker boots before its `load` event
+- **THEN** `register` is called once, after `load`, with those options
+
+#### Scenario: No attribute
+- **WHEN** a page without `data-templstack-worker` boots
+- **THEN** `workerRegister.js` is not loaded and `register` is not called
+
+#### Scenario: Navigation in place
+- **WHEN** the page then follows a link in place
+- **THEN** `register` is not called again
+
+### Requirement: Registration failures are contained
+Without `navigator.serviceWorker`, or when reading it throws, nothing SHALL
+happen; a rejected registration SHALL be reported once in the console and
+SHALL NOT be an unhandled rejection.
+
+#### Scenario: Insecure origin
+- **WHEN** `navigator.serviceWorker` is undefined
+- **THEN** nothing is called and nothing is reported
+
+#### Scenario: Registration refused
+- **WHEN** `register` rejects (a policy, a missing scope header)
+- **THEN** the console shows `templstack: the service worker did not register` once and no rejection is unhandled
+
+### Requirement: Active handlers
+A handler marker with the option `active` SHALL be registered with
+`passive: false`, and the event view its handler receives SHALL hold the
+live event's `preventDefault`, which the handler may call until its first
+await. A handler without `active` SHALL be registered as before and SHALL
+get no `preventDefault`. A marker with `active` beside `prevent`, `passive`,
+`outside`, `debounce` or `throttle` SHALL bind nothing.
+
+#### Scenario: Prevented only when the handler calls it
+- **WHEN** a `keydown` handler with `active` calls `e.preventDefault()` for Enter only, and the visitor types `a` then Enter
+- **THEN** the default of Enter is prevented and that of `a` is not
+
+#### Scenario: Wheel on the window
+- **WHEN** a `wheel` handler of the window has `active`
+- **THEN** its listener is registered with `passive: false`
+
+#### Scenario: Active with a delay
+- **WHEN** a marker carries `input/active,debounce:300`
+- **THEN** the runtime binds nothing and reports the reference
+
+### Requirement: Event after a shard update
+
+The runtime SHALL dispatch `templstack:shard` on the page's `document` after a shard's markup was replaced by an answer (a deferred shard's first load, every render again), once the update is complete, also in a view transition. The detail SHALL be `{ name, instance, elements }`: elements are the shard's top-level elements on the page, in document order. A superseded answer, and an unchanged answer (204 with the digest sent), SHALL dispatch nothing. The event SHALL NOT bubble nor be cancelable.
+
+#### Scenario: Render again
+
+- **WHEN** a signal argument of shard `search` changes and the answer is put on the page
+- **THEN** one `templstack:shard` with detail `{ name: "search", instance, elements }` reaches a listener on `document`, which already sees the new markup
+
+#### Scenario: Elements of the shard
+
+- **WHEN** an answer of a text, a `p` element and a comment replaces the shard's content
+- **THEN** `detail.elements` holds that `p` element alone, as it is in the document; an answer without elements gives an empty array
+
+#### Scenario: Superseded answer
+
+- **WHEN** a second request of the shard is sent before the first one's answer arrives
+- **THEN** the first answer dispatches nothing and the second one dispatches one event
+
+#### Scenario: In a view transition
+
+- **WHEN** the shard's update runs inside a view transition
+- **THEN** the event is dispatched after the update ran, not before, also when the update queued a follow-up request for a value the visitor changed meanwhile
+
+#### Scenario: Unchanged answer
+
+- **WHEN** a poll of shard `search` is answered 204 with the digest it sent
+- **THEN** no `templstack:shard` is dispatched
+
+### Requirement: Event on a failed request
+
+The runtime SHALL dispatch `templstack:error` on the page's `document` when a request of a procedure, stream, shard or form failed, after its `Failed()` was set and its pending state and policy turn ended. The detail SHALL be `{ kind, name, status, reason }`: kind `procedure`, `stream`, `shard` or `form`; status the HTTP status once headers arrived, else 0; reason the text `Failed()` shows. It SHALL NOT bubble nor be cancelable.
+
+#### Scenario: Procedure answered 500
+
+- **WHEN** a call of procedure `posts.remove` is answered with status 500
+- **THEN** one `templstack:error` with detail `{ kind: "procedure", name: "posts.remove", status: 500, reason: "status 500" }` reaches a listener on `document`
+
+#### Scenario: Retry from the listener
+
+- **WHEN** a listener of `templstack:error` for a `drop` procedure calls it again
+- **THEN** `Pending()` is false inside the listener and the new call is sent
+
+#### Scenario: No answer
+
+- **WHEN** a shard request fails without an answer, or a form submission is refused in the browser as too large
+- **THEN** the event's status is 0 and its reason is `network` or `too large`
+
+### Requirement: No error event without a failure
+
+The runtime SHALL NOT dispatch `templstack:error` for a form's 422 answer with field errors, a call that was dropped (superseded, replaced by its policy, redirected, its owner released), a superseded shard answer, a form of a page already replaced in place, a request that never settles because the page reloads for another build, or an error of a stream's own function.
+
+#### Scenario: Form errors
+
+- **WHEN** a form submission is answered 422 with field errors
+- **THEN** no `templstack:error` is dispatched
+
+#### Scenario: Call replaced by its policy
+
+- **WHEN** a call of a `latest` procedure is replaced by a newer call and its answer fails afterwards
+- **THEN** no event is dispatched for it
+
+#### Scenario: Form of a released page
+
+- **WHEN** a form submission fails after its page was replaced in place
+- **THEN** no `templstack:error` is dispatched on the document
+
+#### Scenario: Stream function throws
+
+- **WHEN** the function passed to a stream's `Each` throws
+- **THEN** no `templstack:error` is dispatched
+
+### Requirement: Page-wide busy mark
+
+The runtime SHALL set `data-templstack-busy` on the `html` element once procedure calls, streams, shard requests or form submissions have been under way without a break for 200 ms, and SHALL remove it when none is (success, failure, abort, drop, page release). A shard's poll or live refresh, a deferred or lazy shard's first load, a live connection and a navigation in place SHALL NOT count; a redirect hands over to the navigation's mark. A left page SHALL NOT leave a count behind.
+
+#### Scenario: Fast request
+
+- **WHEN** a procedure call is answered within 200 ms
+- **THEN** the `html` element never carries `data-templstack-busy`
+
+#### Scenario: Slow request
+
+- **WHEN** a procedure call has been under way for 200 ms
+- **THEN** the `html` element carries `data-templstack-busy` until the call ends, then not
+
+#### Scenario: Chain of short requests
+
+- **WHEN** a call runs from 0 to 150 ms and another from 100 to 250 ms
+- **THEN** the mark appears at 200 ms and goes at 250 ms; two short calls that never overlap show nothing
+
+#### Scenario: Redirect
+
+- **WHEN** a slow call is answered with a redirect followed in place
+- **THEN** the busy mark goes in the same task as the navigation's own mark appears on the `html` element
+
+#### Scenario: Overlapping requests
+
+- **WHEN** a second call starts while the first is under way and the first ends after the mark appeared
+- **THEN** the mark stays until the second call ends
+
+#### Scenario: Poll and deferred load
+
+- **WHEN** a deferred shard loads, or a polled shard asks again, for longer than 200 ms
+- **THEN** the mark does not appear
+
+#### Scenario: Page released
+
+- **WHEN** the page is replaced in place while a call or a form submission of it is under way
+- **THEN** the mark is removed and a later request of the next page counts from zero
+
+#### Scenario: Push
+
+- **WHEN** a live frame makes a shard ask again for longer than 200 ms while the live connection stays open
+- **THEN** the mark does not appear
+
+### Requirement: Leave trigger
+A trigger marker named `leave`, which takes no option, SHALL register its
+handler with the document while the element's part of the page lives; the
+navigation runs it (client-navigation). A `leave` marker with an option
+SHALL bind nothing and be reported, on the server and in the runtime alike.
+
+#### Scenario: Marker with an option
+- **WHEN** a trigger marker reads `t leave/once`
+- **THEN** nothing is bound and the console names the reference
+
+### Requirement: Calls of leave handlers survive the release
+A procedure call made by a leave handler SHALL NOT be aborted when its page
+is released, and SHALL be sent with `keepalive` when its request body is at
+most 64 KiB; one the browser refuses with a `TypeError` SHALL be sent once
+more without `keepalive`. Once the page is released, the call's answer
+SHALL be ignored (no events, no `templstack:error`) and the handler SHALL
+stop there without a report; a call not sent yet SHALL NOT be sent.
+
+#### Scenario: Call answered after the swap
+- **WHEN** a leave handler's call answers 5 seconds after the click and the destination was shown after 2
+- **THEN** the request is not aborted, the server completes it, and nothing of the old page reacts to the answer
+
+#### Scenario: Keepalive budget used up
+- **WHEN** the browser refuses a leave handler's `keepalive` call because other requests use up the budget
+- **THEN** the call is sent again without `keepalive`
+
+### Requirement: Redirect answers to leave calls
+A redirect answer to a procedure call made by a leave handler SHALL NOT be
+followed: the call is done, the handler stops there without a report, and
+the navigation under way keeps its destination and stops waiting for that
+handler.
+
+#### Scenario: Redirect during the wait
+- **WHEN** a leave handler's call is answered with a redirect to `/login` while the swap waits for it
+- **THEN** the visitor's destination is shown at once and `/login` is not requested
+
+### Requirement: Busy mark of leave calls
+A leave handler's call SHALL count toward the page's busy mark until the
+navigation's pending mark is on the `html` element, which takes over in the
+same task, and at the latest until its page is released, also when the call
+goes on after the release.
+
+#### Scenario: Slow leave call
+- **WHEN** a leave handler's call takes 10 seconds
+- **THEN** during the wait the `html` element carries `data-templstack-pending` from 200 ms and never `data-templstack-busy`, and the new page carries neither while the call goes on
+
+### Requirement: Mount trigger
+A trigger marker named `mount`, which takes no option, SHALL run its handler
+in a microtask after the binding pass that bound it, only when its part of
+the page lives and its element is in the document then. The runtime SHALL
+remember per element each mount reference that ran and SHALL NOT run it
+again for that element. A `mount` marker with an option SHALL bind nothing
+and be reported, on the server and in the runtime alike.
+
+#### Scenario: Kept and new rows
+- **WHEN** a shard whose row `a` ran its mount handler renders again with rows `a` and `b`, and the morph keeps `a`
+- **THEN** the handler runs for `b` only
+
+#### Scenario: Two mount handlers on one element
+- **WHEN** an element carries two mount markers and its shard renders again keeping it
+- **THEN** each handler ran once on the first binding, and none runs after the render
+
+#### Scenario: Gone before the run
+- **WHEN** an element with a mount marker is removed, or its part released, in the task that bound it
+- **THEN** the handler does not run
+
+#### Scenario: Replaced content
+- **WHEN** a shard's update in place fails and its content is replaced by the answer
+- **THEN** each mount handler of the replaced content runs, its elements being new
+
+#### Scenario: Marker with an option
+- **WHEN** a trigger marker reads `t mount/once`
+- **THEN** nothing is bound and the console names the reference
+
+### Requirement: Ping frames
+A `["ping"]` frame SHALL be skipped: it reaches no function, is no failure
+and may come before, between and after value frames, but not after the last
+frame.
+
+#### Scenario: Ping between values
+- **WHEN** a stream sends a value, `["ping"]`, a value and `["end"]`
+- **THEN** the function gets the two values and the statements after `Each` run
+
+### Requirement: Restarting a stream
+For a stream whose payload entry carries `restart`, `Each` SHALL start the
+stream again after it ended or failed, after a wait of 1 s doubled per
+attempt up to 30 s, plus a random part of at most a tenth. An attempt whose
+answer stayed open 30 s or more SHALL bring the wait back to 1 s. A wait that
+ends while the document is hidden SHALL last until it is shown. `Each` of
+such a stream SHALL resolve only when the redirect it is answered with is
+followed.
+
+#### Scenario: Server ends the stream
+- **WHEN** a restarting stream sends `a` and `["end"]`, and its second attempt sends `b`
+- **THEN** the function gets `a`, a second request goes out after 1 s, the function gets `b`, and the statements after `Each` do not run
+
+#### Scenario: Failures in a row
+- **WHEN** every attempt of a restarting stream fails with status 500
+- **THEN** the attempts go out 1, 2, 4, 8, 16, 30 and 30 seconds apart
+
+#### Scenario: Long attempt
+- **WHEN** an attempt stayed open 40 seconds after earlier failures, and then fails
+- **THEN** the next attempt goes out after 1 s
+
+#### Scenario: Hidden document
+- **WHEN** the wait before an attempt ends while the document is hidden
+- **THEN** no request goes out until the document is shown, and then one does at once
+
+### Requirement: A restarting stream stops for good
+A restarting stream SHALL NOT start again once the handler's part of the
+page was released, a newer `Each` replaced it by its policy, its answer was
+a redirect, the function of `Each` threw, or the answer was a 4xx other than
+408 and 429; the last stops the handler at `Each` as a failure, the others
+as for a stream that does not restart.
+
+#### Scenario: Released while waiting
+- **WHEN** the page part of a restarting stream is released during the wait
+- **THEN** no request goes out and the handler stops without a report
+
+#### Scenario: Replaced
+- **WHEN** `Each` of a restarting stream with the policy `latest` runs again during the wait
+- **THEN** only the new `Each` sends requests
+
+#### Scenario: Refused
+- **WHEN** an attempt of a restarting stream is answered 403
+- **THEN** no attempt follows, `Failed()` is `status 403`, `Pending()` is false and the handler stops
+
+#### Scenario: Page of another build
+- **WHEN** an attempt is answered 412 naming another build
+- **THEN** the page reloads once and no attempt follows; a page the visitor kept stops with `Failed()` `stale page`
+
+### Requirement: State of a restarting stream
+`Pending()` SHALL be true from the first attempt until the stream stops for
+good. `Failed()` SHALL show the short text of the last failed attempt from
+its failure until an answer of a later attempt opens as a stream, then the
+empty string. `templstack:error` SHALL be dispatched once for each run of
+failed attempts: for the first failure after the stream opened, or for the
+first attempt, and not for the attempts that fail after it.
+
+#### Scenario: State before the event
+- **WHEN** `templstack:error` reaches a listener for an attempt that failed
+- **THEN** `Failed()` already shows that attempt's failure
+
+#### Scenario: Failing then open
+- **WHEN** a restarting stream fails twice with status 503 and then opens
+- **THEN** `Failed()` is `status 503` during both waits, `Pending()` is true throughout, one `templstack:error` was dispatched, and `Failed()` is empty once the third answer opens
+
+### Requirement: A restarting stream at the server's end
+A `["shutdown"]` frame SHALL end a stream that does not restart as a failure
+(`stream failed`). A restarting stream SHALL start again without
+`templstack:error` and with `Failed()` unchanged, after a wait spread
+uniformly over 0 to 5 seconds, its later waits counted from 1 second; a
+failure of an attempt after it SHALL follow the rule of runs of failures.
+
+#### Scenario: Server restarted
+- **WHEN** an open restarting stream gets `["shutdown"]`
+- **THEN** no `templstack:error` is dispatched, `Failed()` stays empty, and the next attempt goes out within 5 seconds
+
+#### Scenario: Stream without restart
+- **WHEN** a stream that does not restart gets `["shutdown"]`
+- **THEN** `Failed()` is `stream failed` and the handler stops at `Each`
+
+### Requirement: Busy mark of a restarting stream
+A restarting stream SHALL count toward the page's busy mark only while an
+attempt connects, from its request until its answer opens as a stream or
+fails; not while the answer stays open, and not during a wait.
+
+#### Scenario: Open restarting stream
+- **WHEN** a restarting stream's answer opens and stays open for a minute
+- **THEN** the `html` element does not carry `data-templstack-busy` during that minute
+
+#### Scenario: Attempt not answered yet
+- **WHEN** an attempt's request has had no answer for 15 seconds, its function waiting before its first value
+- **THEN** the `html` element carries `data-templstack-busy` and `Failed()` shows the last failure until the answer arrives
+
+#### Scenario: Waiting restarting stream
+- **WHEN** a restarting stream waits 30 s before its next attempt
+- **THEN** the `html` element does not carry `data-templstack-busy` during the wait
+
+### Requirement: A start-up module that fails to load reloads once
+When the import of `exprs.js`, `pages.js` or the navigation module fails
+while the runtime starts, the runtime SHALL reload the document once,
+through the leave guard and a loop stop of one such reload a minute,
+none without `sessionStorage`. When the stop refuses, the runtime SHALL go
+on as before this change, with the failure's own report. A failed import
+of `dev.js`, `debug.js` or `workerRegister.js` SHALL NOT reload.
+
+#### Scenario: Navigation module of a gone runtime
+- **WHEN** a page's `runtime.js` and its static imports loaded, and `navigate.js` of the same runtime directory then answers 404
+- **THEN** the document reloads once
+
+#### Scenario: Expressions missing
+- **WHEN** the import of `exprs.js` fails at start
+- **THEN** the document reloads once, and the console does not report `templstack: start failed` before the page goes
+
+#### Scenario: Reload refused by the loop stop
+- **WHEN** the tab already reloaded once within the last 60 seconds for a start-up module that failed, and the navigation module fails again
+- **THEN** no reload happens, the console reports `templstack: navigation is not available` once, the page's bindings work and links load documents
+
+#### Scenario: Hidden page
+- **WHEN** the navigation module fails while the page is hidden
+- **THEN** the page reloads once it is shown, not before
+
+#### Scenario: Document load under way
+- **WHEN** the navigation module fails after a redirect answer started loading its destination as a document
+- **THEN** the page does not reload
+
+#### Scenario: Visitor keeps the page
+- **WHEN** a leave guard asks before the reload and the visitor keeps the page
+- **THEN** the page stays, and the failure is reported as before this change
+
+#### Scenario: On-demand module fails
+- **WHEN** the import of `workerRegister.js` or, in development mode, `dev.js` fails
+- **THEN** no reload happens and the console reports the failure, as before this change
+
+#### Scenario: Static import fails
+- **WHEN** `runtime.js` or a module it imports statically answers 404
+- **THEN** no runtime code runs, nothing reloads, and the page stays plain HTML
+
+### Requirement: Flash trigger
+A trigger marker named `flash`, which takes no option, SHALL register its
+handler with its element's document while the element's part of the page
+lives. The handler SHALL be called with an object `{ Kind, Text }` of two
+strings for each flash announced on that document. A `flash` marker with an
+option SHALL bind nothing and be reported, on the server and in the runtime
+alike.
+
+#### Scenario: Value of a flash
+- **WHEN** the runtime announces the flash `{ kind: "info", text: "Saved" }` and an element carries `t flash`
+- **THEN** its handler gets `{ Kind: "info", Text: "Saved" }`
+
+#### Scenario: Marker with an option
+- **WHEN** a trigger marker reads `t flash/once`
+- **THEN** nothing is bound and the console names the reference
+
+### Requirement: Failure trigger
+A trigger marker named `failure`, which takes no option, SHALL register its
+handler with its element's document while the element's part lives. The
+handler SHALL be called with `{ Kind, Name, Status, Reason }`, three strings
+and `Status` a 64-bit integer, for each failure announced on that document. A
+`failure` marker with an option SHALL bind nothing and be reported.
+
+#### Scenario: Value of a failure
+- **WHEN** the runtime announces a failure `{ kind: "procedure", name: "posts.remove", status: 500, reason: "status 500" }` and an element carries `t failure`
+- **THEN** its handler gets `Kind` `procedure`, `Name` `posts.remove`, `Status` the integer 500 and `Reason` `status 500`
+
+#### Scenario: Marker with an option
+- **WHEN** a trigger marker reads `t failure/debounce:100`
+- **THEN** nothing is bound and the console names the reference
+
+### Requirement: Announcing to flash and failure handlers
+When the runtime announces a flash or a failure, it SHALL first dispatch the
+document event as before, then call the handlers registered on that document
+when the dispatch returned, in registration order, each with its own copy of
+values read before the dispatch, skipping a handler whose part was released
+meanwhile. A handler's failure SHALL be reported and SHALL NOT stop the
+others.
+
+#### Scenario: Script listener unchanged
+- **WHEN** a call made by a failure handler fails and a page script listens for `templstack:error` on the document
+- **THEN** the script gets the event with the same detail, not bubbling, not cancelable, as for any failure
+
+#### Scenario: A handler throws
+- **WHEN** the first of two failure handlers throws
+- **THEN** the console reports it and the second handler runs
+
+### Requirement: A shard over the limits is announced once
+A shard request refused in the browser as too large SHALL be announced, to
+the document's listeners and to failure handlers alike, when the shard first
+goes over the limits, and again only after a request of it fitted, as its
+console report is.
+
+#### Scenario: Shard still over the limits
+- **WHEN** a failure handler appends to a signal that is the argument of a shard over the server's limits
+- **THEN** the handler runs once, a further write while the shard stays over announces nothing, and after a request of it fitted, going over again runs the handler once more
+
+### Requirement: References resolve in the render's signal table
+The runtime SHALL resolve each `[id]` and each form name a marker holds in
+the signal table of the render the marker came with: the page's on load and
+after a navigation in place, the answer's for a shard's new content. It
+SHALL create each signal, computed or form state once, check the type the
+expression declares on every reference, and create nothing no bound marker
+refers to.
+
+#### Scenario: Two markers, one signal
+- **WHEN** two handlers capture `[0]` and the table holds `[0,"i","3"]`
+- **THEN** one signal holding `3` exists and a change through one handler is seen by the other
+
+#### Scenario: Two expected types
+- **WHEN** two markers refer to `[0]`, the table declares it `i`, and the second marker's expression expects `t`
+- **THEN** the first binding works and the second is skipped and reported
+
+#### Scenario: Head marker before the table
+- **WHEN** a reactive attribute in the head captures a signal whose entry stands at the end of the body
+- **THEN** the attribute is bound on load
+
+#### Scenario: Navigation in place
+- **WHEN** a visitor navigates in place to a page whose markers capture `[0]`
+- **THEN** the new page's signal `0` holds the value of the new page's table
+
+#### Scenario: Identity missing from the table
+- **WHEN** a marker holds `[7]` and the table has no entry `7`
+- **THEN** that binding is skipped, the console names its reference, and the other markers bind
+
+#### Scenario: Entry only a kept element refers to
+- **WHEN** the table holds a signal that only markers inside a whole kept element capture
+- **THEN** no signal is created for it and a shard request does not send it
+
+#### Scenario: Form errors from the table
+- **WHEN** two field markers capture the form `shop.order` and the table holds `["shop.order",{"Name":"is required"}]` under `f`
+- **THEN** both fields show `is required` and one form state exists
+
+### Requirement: Inline entries keep working
+The runtime SHALL bind markers that carry their captures inline, as a
+render without a table writes them, exactly as before this change.
+
+#### Scenario: Static output with the runtime
+- **WHEN** a page served as a file was rendered through `ui.NewContext` with `@ui.Scripts()` and holds `[0,"i","0"]` in its markers
+- **THEN** its counter works
+
+### Requirement: The signal table needs the token
+The runtime SHALL read as a render's table only the last comment `ts= TOKEN
+TABLE` of the page, or of the shard answer, whose token is the one announced
+for that render. A table that is not well formed (members other than `s` and
+`f`, a malformed entry, an identity or a form name twice) SHALL be refused
+whole, with one report.
+
+#### Scenario: Forged table in user HTML
+- **WHEN** user HTML in the page holds a `ts=` comment with a guessed or missing token that redefines signal `0`
+- **THEN** it is ignored and signal `0` holds the value of the real table
+
+#### Scenario: Identity twice
+- **WHEN** the table of the page holds two entries for identity `0`
+- **THEN** no marker that refers to the table binds and the console reports a malformed signal table once
+
+### Requirement: A page without its table
+When markers under a root refer to a table and the root has none, the
+runtime SHALL bind none of those markers, SHALL report it with one console
+error for the root, and SHALL create no signal for them.
+
+#### Scenario: Page cut in transit
+- **WHEN** a page whose body ends before its table, with forty markers that refer to identities, is bound
+- **THEN** none of those forty binds, one console error says the signal table is missing, and the markers that capture no signal, derived value or form bind
+
+### Requirement: The table is released after binding
+The runtime SHALL drop a parsed table once the binding pass that read it
+ends, SHALL remove the page's table comment from the document once read,
+and SHALL never insert a shard answer's table into the document; later
+requests carry live values and need neither.
+
+#### Scenario: After load
+- **WHEN** a page with a table is bound
+- **THEN** the document holds no `ts=` comment and the page works
+
+#### Scenario: Shard answers
+- **WHEN** a shard renders again twice, also when its morph fails and the content is replaced from a fresh parse
+- **THEN** the document holds no `ts=` comment and the new content is bound against the answer's table
+
+#### Scenario: Nested shard argument
+- **WHEN** a shard answer places a nested shard whose argument is a signal of the outer shard's scope
+- **THEN** the nested shard's argument resolves in the answer's table and the nested shard sends no request
+
+#### Scenario: Server value wins in the table
+- **WHEN** a shard's draft signal held `milk` in the request and the answer's table holds `""` for it
+- **THEN** the browser's draft is empty afterwards
+
+### Requirement: Kept state in the new content
+A binding of a shard's new content that reads state whose browser value was
+kept over the answer's table entry, or state the browser alone holds, SHALL
+write on its first run, as for inline entries.
+
+#### Scenario: Kept value read through the table
+- **WHEN** the visitor toggles a scope signal during the request and the answer's table holds the old value
+- **THEN** the binding that reads it shows the browser's value and one follow-up request is sent

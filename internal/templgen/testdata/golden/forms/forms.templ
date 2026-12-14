@@ -1,0 +1,13 @@
+package forms
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/rx"
+
+// Forms calls markers through parentheses and with type arguments.
+templ Forms() {
+	{{ n := rx.State(ctx, 1) }}
+	<p>@rx.Text[int](n.Get())</p>
+	<p>@rx.Text[float64](2)</p>
+	<p { (rx.Attrs)("title", n.Get())... }></p>
+	<p { on.Click[func()](func() { n.Set(2) })... } { (rx.Attr[bool])("hidden", n.Get() > 1)... }></p>
+}

@@ -1,0 +1,134 @@
+package uitest_test
+
+import (
+	"bytes"
+	"go/ast"
+	"go/parser"
+	"go/printer"
+	"go/token"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// exported is every exported name of uitest with its signature, sorted:
+// package-level names, methods as Type.Method and struct fields as
+// Type.Field. The package is a
+// compatibility promise (design decision 1 of add-test-helpers), so adding
+// or removing one has to be a deliberate change of this list.
+var exported = []string{
+	"Answer struct",
+	"Answer.Body string",
+	"Answer.Clean func() string",
+	"Answer.Emitted func() []Event",
+	"Answer.Flash func() (kind, text string)",
+	"Answer.FormErrors func() map[string]string",
+	"Answer.Header http.Header",
+	"Answer.Redirect func() string",
+	"Answer.Refreshes func(shard any) bool",
+	"Answer.Shard func(shard any, n int) Placement",
+	"Answer.Status int",
+	"Answer.Stayed func() (stayed, keepValues bool)",
+	"Client struct",
+	"Client.Call func(proc any, args ...any) *Answer",
+	"Client.Cookie func(name string) string",
+	"Client.Do func(r *http.Request) *Answer",
+	"Client.Get func(path string) *Answer",
+	"Client.Header http.Header",
+	"Client.Navigate func(path string) *Answer",
+	"Client.Refresh func(p Placement, args ...any) *Answer",
+	"Client.SetCookie func(name, value string)",
+	"Client.Stream func(stream any, args ...any) *Answer",
+	"Client.StreamFirst func(n int, stream any, args ...any) *Answer",
+	"Client.Submit func(page string, form any, values url.Values, options ...SubmitOption) *Answer",
+	"Client.With func(t testing.TB) *Client",
+	"Event struct",
+	"Event.Detail string",
+	"Event.Name string",
+	"File func(field, filename string, content []byte) SubmitOption",
+	"FileType func(field, filename, contentType string, content []byte) SubmitOption",
+	"Frames func[V any](a *Answer) (values []V, failed bool)",
+	"InPlace func() SubmitOption",
+	"New func(t testing.TB, h http.Handler) *Client",
+	"Placement struct",
+	"SubmitOption struct",
+	"Value func[R any](a *Answer) R",
+}
+
+func TestExportedNames(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	text := func(n ast.Node) string {
+		var b bytes.Buffer
+		if err := printer.Fprint(&b, fset, n); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	var names []string
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, file, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range f.Decls {
+			switch d := decl.(type) {
+			case *ast.FuncDecl:
+				if !d.Name.IsExported() {
+					continue
+				}
+				if d.Recv == nil {
+					names = append(names, d.Name.Name+" "+text(d.Type))
+					continue
+				}
+				recv := d.Recv.List[0].Type
+				if star, ok := recv.(*ast.StarExpr); ok {
+					recv = star.X
+				}
+				names = append(names, recv.(*ast.Ident).Name+"."+d.Name.Name+" "+text(d.Type))
+			case *ast.GenDecl:
+				for _, spec := range d.Specs {
+					switch s := spec.(type) {
+					case *ast.TypeSpec:
+						if !s.Name.IsExported() {
+							continue
+						}
+						st, ok := s.Type.(*ast.StructType)
+						if !ok {
+							names = append(names, s.Name.Name+" "+text(s.Type))
+							continue
+						}
+						names = append(names, s.Name.Name+" struct")
+						for _, field := range st.Fields.List {
+							for _, n := range field.Names {
+								if n.IsExported() {
+									names = append(names, s.Name.Name+"."+n.Name+" "+text(field.Type))
+								}
+							}
+						}
+					case *ast.ValueSpec:
+						for _, n := range s.Names {
+							if n.IsExported() {
+								names = append(names, n.Name+" "+text(s.Type))
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, exported) {
+		t.Errorf("exported names changed:\n got %q\nwant %q", names, exported)
+		for _, n := range names {
+			t.Log(n)
+		}
+	}
+}

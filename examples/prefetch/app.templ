@@ -1,0 +1,35 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page of the tree.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Prefetch</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: a link for each way to fetch a page ahead. The
+// value is on a link or on any ancestor of it.
+//
+//templstack:page
+templ Home() {
+	<h1>Prefetch</h1>
+	<p><a class="hover" href="/pages/hover" data-templstack-preload="hover">hover</a>: fetched when the pointer rests on it for 80 ms, or when it has keyboard focus for 80 ms</p>
+	<section data-templstack-preload="visible">
+		<p><a class="visible" href="/pages/visible">visible</a>: fetched once it has been in the viewport for 200 ms, and on hover as well</p>
+		<p><a class="off" href="/pages/off" data-templstack-preload="off">off</a>: inside the same section, and fetched never</p>
+	</section>
+	<p><a class="plain" href="/pages/plain">plain</a>: prefetch is off by default</p>
+}

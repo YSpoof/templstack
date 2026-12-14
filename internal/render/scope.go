@@ -1,0 +1,190 @@
+package render
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+	"strconv"
+	"strings"
+)
+
+// ID is the identity of a signal or derived value. The page knows it as N
+// outside shards and as "INSTANCE:N" inside shard INSTANCE, where N counts
+// the identities created in that scope. Key tells the identities of one
+// render apart on the server, across scopes; it never reaches the page.
+type ID struct {
+	Key      int
+	Instance string // "" outside shards
+	N        int
+}
+
+// Wire returns the identity as the page writes it: a number outside shards,
+// a string inside.
+func (id ID) Wire() any {
+	if id.Instance == "" {
+		return id.N
+	}
+	return id.Text()
+}
+
+// Text returns the identity's text: "N" or "INSTANCE:N", the key of a shard
+// request's signal values.
+func (id ID) Text() string {
+	if id.Instance == "" {
+		return strconv.Itoa(id.N)
+	}
+	return id.Instance + ":" + strconv.Itoa(id.N)
+}
+
+func (id ID) String() string { return id.Text() }
+
+// scope is where identities and shard instances are numbered: the page
+// (instance "") or one shard instance.
+type scope struct {
+	rc       *Context // the render the scope belongs to
+	instance string
+	name     string // the shard's name, "" for the page
+	// requested marks the instance a shard request renders again
+	// (ShardScope), not a shard placed in it.
+	requested bool
+	parent    *scope // the enclosing shard's scope, nil outside shards
+	ids       int    // identities created in the scope
+	shards    int    // shards placed directly in the scope
+	signals   int    // signals created in the scope and the shards in it
+}
+
+type scopeKey struct{}
+
+// scopeIn returns the scope of rc that ctx is in: a shard's, or the page's.
+func (rc *Context) scopeIn(ctx context.Context) *scope {
+	if s, ok := ctx.Value(scopeKey{}).(*scope); ok && s.rc == rc {
+		return s
+	}
+	return &rc.page
+}
+
+// InShard reports whether ctx is inside a shard of the render it carries:
+// a shard placed in the page, at any depth, or the instance a shard request
+// renders again. Without a render context it is false.
+func InShard(ctx context.Context) bool {
+	rc := From(ctx)
+	return rc != nil && rc.scopeIn(ctx).instance != ""
+}
+
+// NextID returns the render context in ctx and the identity of a new signal
+// or derived value in the scope ctx is in. Without a render context it
+// panics as Must does, naming caller.
+func NextID(ctx context.Context, caller string) (*Context, ID) {
+	rc := Must(ctx, caller)
+	s := rc.scopeIn(ctx)
+	id := ID{Key: rc.NextSignal(), Instance: s.instance, N: s.ids}
+	s.ids++
+	return rc, id
+}
+
+// MaxScopedSignals is how many signal values a shard request may carry:
+// those of the instance's scope and of the shards nested in it, which the
+// browser sends back with every request.
+const MaxScopedSignals = 4096
+
+// NextState is NextID for a signal holding a value of type t. Inside a
+// shard it also makes sure that a shard request can carry the signal back:
+// a type whose descriptor ValidValue would refuse, or more than
+// MaxScopedSignals signals in the scope of an enclosing shard, would make
+// every render again of that shard fail with 400. So it panics instead,
+// naming the type or the instance and the limit, and the first render
+// fails where the developer sees it. Signals outside shards have no limit.
+func NextState(ctx context.Context, t reflect.Type) (*Context, ID) {
+	rc, id := NextID(ctx, "rx.State")
+	s := rc.scopeIn(ctx)
+	if s.instance == "" {
+		return rc, id
+	}
+	if d, err := Descriptor(t); err == nil {
+		if err := checkDescriptor(d); err != nil {
+			panic(fmt.Sprintf("rx.State: signal %s of type %s in shard instance %s: %v; a shard request sends this signal back and could not carry it", id, t, s.instance, err))
+		}
+	}
+	for ; s != nil; s = s.parent {
+		if s.signals++; s.signals > MaxScopedSignals {
+			panic(fmt.Sprintf("rx.State: shard instance %s creates more than %d signals, with the shards in it; a shard request sends them all back and could not carry them", s.instance, MaxScopedSignals))
+		}
+	}
+	return rc, id
+}
+
+// KnownID returns the identity N of scope instance ("" for the page) with a
+// key of rc: the identity of a signal the browser sent, rebuilt for a
+// render again.
+func (rc *Context) KnownID(instance string, n int) ID {
+	return ID{Key: rc.NextSignal(), Instance: instance, N: n}
+}
+
+// Limits of shard instances, as a shard request accepts them: at most
+// maxShardDepth levels, at most maxShardsPerScope shards in one scope.
+const (
+	maxShardDepth     = 8
+	maxShardsPerScope = 999999
+)
+
+// ErrShardNesting is the error EnterShard wraps when a shard would lie
+// beyond the limits of shard instances.
+var ErrShardNesting = fmt.Errorf("shards nest at most %d deep and at most %d in one place", maxShardDepth, maxShardsPerScope)
+
+// ShardIn returns the name of the shard whose scope ctx is in, "" outside
+// every shard, and whether it is the instance a shard request renders
+// again rather than a shard placed in a render.
+func ShardIn(ctx context.Context) (name string, requested bool) {
+	rc := From(ctx)
+	if rc == nil {
+		return "", false
+	}
+	s := rc.scopeIn(ctx)
+	return s.name, s.requested
+}
+
+// EnterShard places the shard name in the scope ctx is in: it returns ctx
+// with the shard's own scope open and the shard's instance, "1", "2", ... in
+// the page and "2.1", ... inside shard 2, by order of placement.
+func EnterShard(ctx context.Context, name string) (context.Context, string, error) {
+	rc := Must(ctx, "ui.Shard")
+	parent := rc.scopeIn(ctx)
+	parent.shards++
+	instance := strconv.Itoa(parent.shards)
+	if parent.instance != "" {
+		instance = parent.instance + "." + instance
+	}
+	if parent.shards > maxShardsPerScope || strings.Count(instance, ".") >= maxShardDepth {
+		return nil, "", fmt.Errorf("shard instance %s: %w", instance, ErrShardNesting)
+	}
+	inner := &scope{rc: rc, instance: instance, name: name}
+	if parent.instance != "" {
+		inner.parent = parent
+	}
+	return context.WithValue(ctx, scopeKey{}, inner), instance, nil
+}
+
+// ShardScope returns ctx with the scope of instance of shard name open, for
+// a render again of that instance alone: identities and nested instances
+// then come out as they did on the page.
+func ShardScope(ctx context.Context, instance, name string) context.Context {
+	rc := Must(ctx, "ui")
+	return context.WithValue(ctx, scopeKey{}, &scope{rc: rc, instance: instance, name: name, requested: true})
+}
+
+// Package ui reads shard parameters and rebuilds the signals a shard request
+// sends through these functions, which package rx sets as it sets SignalOf.
+var (
+	// SignalType reports whether t is a signal type, and the type of its value.
+	SignalType = func(t reflect.Type) (value reflect.Type, ok bool) { return nil, false }
+	// DerivedType reports whether t is a derived value's type.
+	DerivedType = func(t reflect.Type) bool { return false }
+	// MakeSignal returns a signal of type t, a type SignalType accepts, of
+	// the render rc with identity id, holding value.
+	MakeSignal = func(t reflect.Type, rc *Context, id ID, value reflect.Value) reflect.Value {
+		panic("render: MakeSignal is set by package rx")
+	}
+	// OwnerOf returns the render that created the signal or derived value c,
+	// and nil for any other value.
+	OwnerOf = func(c any) *Context { return nil }
+)

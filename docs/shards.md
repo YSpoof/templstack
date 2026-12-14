@@ -1,0 +1,800 @@
+# Shards
+
+For someone who has read `docs/reactivity.md`. `if`, `for` and `switch` over
+state run once, on the server, so the browser cannot change which branch or
+items show. A shard is a templ component that the server renders again when the
+state it depends on changes: the browser sends the current values and updates
+the content to the answer in place. Examples: `examples/shards`.
+One page to run: `examples/deferred` (a deferred shard).
+
+## Declaring and placing
+
+A shard is an ordinary templ component, registered under a unique name:
+
+```go
+var results = ui.NewShard2("shards.results", Results)
+```
+
+```templ
+templ Results(query Signal[string], limit int) {
+	{{ found := matches(query.Get(), min(max(limit, 0), maxResults)) }}
+	{{ likes := State(ctx, 0) }}
+	<ul class="matches">
+		for _, word := range found {
+			<li>{ word }</li>
+		}
+	</ul>
+	<p>
+		<button class="like" { on.Click(func() { likes.Set(likes.Get() + 1) })... }>Like</button>
+		<span class="likes">{ likes.Get() }</span> likes
+	</p>
+}
+```
+
+The page places it:
+
+```templ
+{{ query := State(ctx, "") }}
+<input type="text" class="query" placeholder="Search the words" { Bind(query)... }/>
+<div class="first">
+	@results.Component(query, 5)
+</div>
+```
+
+`ui.NewShard0` to `ui.NewShard3` take a component function with that many
+parameters; a name uses letters, digits, `.`, `_` and `-`. The content stands
+where it is placed, between two comments: wrap it in your own element.
+
+## Parameters
+
+A parameter is either:
+
+- a `Signal[T]` of any type that travels (scalars, structs, slices); or
+- a plain value of a scalar or struct type, such as `limit int`.
+
+A slice goes only inside a signal or a struct, because the browser reads an
+array among a shard's arguments as a signal. A derived value cannot be a
+parameter: pass its signals. Other types (`int64`, maps, functions, `rx.Event`,
+structs with unexported fields) are refused, and a bad declaration panics when
+the program starts (`ui/shard_test.go`):
+
+```
+ui: shard "NAME": argument 1 has type []int, a slice; the browser reads an array among a shard's arguments as a signal, so pass the slice in a signal or in a struct
+ui: shard "NAME": argument 2 has type rx.Computed[int], a derived value, which cannot be a shard argument; pass the signals it is derived from
+```
+
+## When it renders again
+
+When a signal among the shard's arguments changes in the browser, the browser
+asks the server to render the shard again, with the current values of its
+signal arguments and the plain arguments as placed; `Refresh` asks for the same
+render without a change (below). Changes made together send one request. If a signal changes
+while a request is under way, that answer is ignored and a new request carries
+the latest values: typing `s`, `se`, `ser` quickly ends with the render for
+`ser`. A signal passed twice is one signal.
+
+The old content's bindings stop and the new content's work. If the request
+fails, the old content stays and the next change tries again.
+
+### Rendering again on request
+
+When the data a shard shows changed on the server, say so instead of passing a
+counted-up `version` signal:
+
+```go
+// in a procedure: the call's answer names the shard
+var addTask = ui.NewProc1("todos.add", func(cx *ui.Cx, title string) string {
+	add(title)
+	cx.Refresh(todoList)
+	return ""
+})
+```
+
+```templ
+// in a handler or an Effect function, nested literals included
+<input type="checkbox" { on.Change(func() { toggleTask.Call(item.ID); todoList.Refresh() })... }/>
+```
+
+- Both render every instance of the shard on the page again, with the request
+  a signal change sends: a refresh and signal changes made together send one
+  request per instance, and a newer request supersedes one under way.
+- `cx.Refresh(shards ...ui.Shard)` takes any `Shard0` to `Shard3`; each name
+  goes once, in the order first named, into the answer's
+  `X-Templstack-Refresh: todos.list,todos.summary`. After a 200 answer the
+  browser queues the named shards' instances on the page; names without one are
+  ignored. A call that fails (a panic, `cx.Fail`) or redirects carries no header
+  and refreshes nothing. A call goes on when the handler's part of the page is
+  replaced meanwhile (a checkbox inside the list it refreshes): its answer
+  still refreshes the named shards; only the handler stops at the call. A
+  refresh is an ordinary shard request, so it passes the shard's middleware.
+- `x.Refresh()` is not awaited. Outside a handler or an `Effect` function the
+  translator refuses it ("refreshing a shard outside a handler"); on the server
+  it panics, naming `cx.Refresh`.
+- A shard whose own handlers refresh it, or that calls a procedure that does,
+  refers to itself: Go stops with an `initialization cycle` error naming it.
+  Assign such a shard in `init`; the generator still recognizes its component:
+
+  ```go
+  var todoList ui.Shard0
+
+  func init() { todoList = ui.NewShard0("todos.list", TodoList) }
+  ```
+
+### Updated in place
+
+The answer is not swapped in: the browser compares it with the content on the
+page and changes only what differs, so an element the visitor works in stays
+the same element, with its focus, caret, selection, scroll position and typed
+text. A search field can sit inside the shard that lists its results.
+
+- An element is kept when the answer has one of the same tag at its place
+  (for `input`, the same `type`); a text or comment at its place is kept too.
+  A kept element takes the answer's attributes and text; anything else is
+  removed or inserted from the answer. An element or text inserted or removed
+  among others (an error message above a field, with the space templ writes
+  between inline elements) leaves the elements after it kept.
+- Some elements are never kept, so nothing runs or loads that replacing the
+  content would not: a `<template>` and a `<script>` (HTML or SVG) are always
+  new; an `<iframe>` is new when its `sandbox`, `allow`, `allowfullscreen`,
+  `referrerpolicy`, `credentialless`, `src` or `srcdoc` differs (it reloads);
+  and so is an element that hosts a shadow root, open or declared by a
+  `<template shadowrootmode>` child. A closed shadow root that a script
+  attached cannot be seen: give its host a key that changes when it must be
+  rebuilt.
+- Rows of a list match by key: `data-templstack-key`, or the `id` when an
+  element has none, compared among siblings only (two instances of a shard
+  may repeat keys). A row added, removed or moved keeps every other row's
+  element; moving uses `moveBefore` where the browser has it, and elsewhere
+  the focused field gets focus and selection back. A key repeated among
+  siblings makes them match by position, reported once per render in
+  development mode.
+
+  ```templ
+  <ul>
+  	for _, item := range items.Get() {
+  		<li data-templstack-key={ item.ID }>
+  			{ item.Title } <input class="note"/>
+  		</li>
+  	}
+  </ul>
+  ```
+
+- Without keys rows match by position: a row added at the top leaves typed
+  text in the field at the same place, now in another row. Give rows that
+  hold fields a key.
+- Form controls keep their live state. The answer's `value`, `checked` and
+  `selected` attributes and a `<textarea>`'s text are defaults: a field the
+  visitor changed keeps what they typed, an untouched one shows the new
+  default. A field bound to a signal shows the signal, as everywhere; to clear
+  it after a save, set the signal the server renders (a field bound to a state
+  inside the shard is reset when the server renders another value for it,
+  `State inside a shard` below).
+- An unbound field is not cleared by a render that writes `value=""`: bind it,
+  or change its key.
+- `open` on `<details>` and `<dialog>` stays as the visitor left it, unless a
+  signal binds it: a bound `open` follows its signal. Classes, styles and
+  attributes that scripts added to a kept element are reset to the answer, as
+  are attributes the old render had and the new one lacks; namespaced ones
+  such as `xlink:href` keep their namespace. The runtime's own marks stay: the
+  pending mark on the link being followed, and `aria-current` set on a link to
+  the page on screen, until the answer writes the attribute itself.
+- To get a fresh element (a widget that must start over), change its key.
+- Every binding of the old content stops, also on kept elements, and the
+  content is bound again from the answer: a kept button's handler is the new
+  render's, and runs once. A trigger runs again on a kept element as on a
+  new one (`on.Visible` with `on.Once` too); `on.Mount` runs once per
+  element: with a unique `data-templstack-key` per row, a row the answer
+  adds runs it and a kept row does not; without keys rows match by position
+  and the mount follows the node, not the item (`docs/triggers.md`). A handler of the shard that is awaiting a procedure when the
+  answer arrives is abandoned, as before.
+- If the update fails, the content is replaced by the answer and one console
+  error names the shard.
+
+### Scripts and shards
+
+A hand-written script that sets up elements (a date picker, a chart) does so
+again when a shard's markup changes: it listens to `templstack:shard` on
+`document`, fired after each update with `detail: { name, instance,
+elements }`, and to `templstack:navigate` for a page shown in place
+(`docs/reference.md`, `examples/runtimeevents`). `elements` holds the
+shard's top-level elements on the page, after the update (a shard has no
+element of its own around its content): set up inside them instead of
+searching the whole document. Make the setup idempotent: an element kept by the
+update is still set up, so mark it (`el.dataset.ready`) or check before adding
+listeners. An update resets the text, classes, styles and attributes a script
+wrote on a kept element to the answer's; `Keep` (below) protects the
+attributes it names, or the whole element.
+
+```js
+// setUp draws the charts inside root (an element, or the document) that are
+// not drawn yet; root itself counts too.
+const setUp = (root) => {
+  const charts = [...root.querySelectorAll("[data-chart]:not([data-ready])")];
+  if (root.matches?.("[data-chart]:not([data-ready])")) charts.unshift(root);
+  for (const el of charts) {
+    el.dataset.ready = "";
+    drawChart(el);
+  }
+};
+setUp(document);
+document.addEventListener("templstack:shard", (e) => e.detail.elements.forEach(setUp));
+document.addEventListener("templstack:navigate", () => setUp(document));
+```
+
+`data-ready` itself is an attribute the script wrote: an update that keeps the
+element removes it, and the next `setUp` runs on the element again. Keep it
+with `Keep("data-ready")` when setting up twice does harm.
+
+## Deferred shards
+
+A slow part (a report, a call to another service) need not hold the page:
+
+```templ
+@results.Defer(query, 5, Skeleton())   // the shard's arguments, then the fallback
+@report.Defer(Spinner())               // Shard0
+@report.Defer(nil)                     // nothing until it loads
+```
+
+- The page renders the fallback between the shard's comments, marked `defer`,
+  and never calls the shard's function. The instance is numbered as
+  `Component` numbers it.
+- The fallback renders in the scope around the shard: a `State` in it belongs
+  to the page (or to the enclosing shard) and is never sent as the shard's
+  state. Its bindings are released when the content arrives.
+- Once the page is bound, after a load or a navigation in place, each
+  deferred shard sends its own request, in document order: the request of a
+  render again with the current arguments. The answer replaces the fallback
+  through the update in place. A signal change before the answer supersedes
+  the load, as any request.
+- `results.Pending()` is true while it loads. A failed load keeps the fallback,
+  reports once in the console and sets `results.Failed()`; nothing retries on
+  its own: the next change of a signal argument or `results.Refresh()` does.
+- Inside a shard's render again, including a deferred shard's own load,
+  `Defer` renders like `Component`: no fallback flashes over loaded content and
+  no chain of requests follows. The fallback still renders there, into
+  nothing, before the content, so the signals and shards after it get the
+  identities and instance numbers they have on the page: a fallback may hold
+  state and shards, and its work runs again on every render again of the
+  shard around it. Keep a fallback cheap.
+- The marker's token keeps data from adding a deferred shard to a page; it
+  does not protect the arguments: any client can ask a shard's endpoint to
+  render other arguments, deferred or not, so a shard checks what it renders
+  as a page would.
+- Without JavaScript, and for crawlers, the fallback is what stays: make it
+  stand on its own (a short text, or a link to a page that renders the part
+  inline). Defer only what a page can be read without.
+- A load changes nothing on the server that a page fetch would not, so it
+  keeps navigation's prefetched pages; a procedure call or a render again
+  empties them.
+- A runtime of an older build reads a deferred marker as malformed, reports it
+  and keeps the fallback.
+
+## When a shard asks: debounce, polling, lazy loading
+
+Options after the function of `ui.NewShard0` to `ui.NewShard3` say when the
+browser asks; they hold wherever the shard is placed:
+
+```go
+var results = ui.NewShard1("shardoptions.results", Results, ui.Debounce(300*time.Millisecond))
+var clock = ui.NewShard0("shardoptions.clock", Clock, ui.Every(time.Second))
+```
+
+- `ui.Debounce(d)`, from 1 ms to 10 s: a change of a signal argument waits `d`
+  without a further change before the request goes out, so a search field
+  bound to the argument sends one request for a burst of keystrokes. The signal
+  and everything that reads it update at once; only the request waits, and it
+  carries the latest values. `results.Pending()` is true from the change: a
+  spinner bound to it shows while the visitor types and until the answer for
+  the last keystroke is shown. `Refresh()`, a deferred or lazy load and polling
+  do not wait.
+- `ui.Every(d)`, from 1 s to 24 h: each instance on the page renders again `d`
+  after its last request ended, so requests never overlap and any other
+  request restarts the interval. The first poll comes up to a tenth of `d`
+  later, by chance, so tabs and instances do not poll in step. No poll goes out while the document is
+  hidden; one that came due goes out when it shows. After a failure the wait
+  doubles, up to 8 times `d`, and returns to `d` after a success. An answer
+  with a 4xx status other than 408 and 429 (signed out, gone) stops the
+  polling until the next argument change or `Refresh()`. A released
+  instance (its part of the page replaced, the page left) stops. A poll keeps
+  navigation's prefetched pages, as a deferred load does. The render can
+  choose the next wait (`ui.PollIn`, below); an unchanged answer comes
+  without a body ("Unchanged answers").
+- `ui.Live()`: the server renders the shard again on every visible page that
+  shows it when it calls `ui.Invalidate(s)`, from any goroutine
+  (`docs/liveshards.md`).
+- Each kind at most once; out-of-range values panic when the program starts.
+
+`@comments.Lazy(post, Placeholder())` places a shard like `Defer`, but loads it
+when the fallback's first element comes within 200 px of the viewport. Give
+the fallback an element with the height the content will have. A fallback
+without an element, or a browser without `IntersectionObserver`, loads at
+once, as `Defer` does. Before its first load a lazy shard ignores
+`Refresh()` and changes of its arguments (nothing is shown that could be
+stale); its load carries the values of that moment. Two ways it never loads:
+inside an element with `display: none` (a closed tab, a collapsed panel) the
+fallback has no box and never comes near the viewport, so place a lazy shard
+in a part that is shown, or use `Defer` there; and the runtime watches the
+fallback's first element as it was bound, so code that replaces that element
+(a script of the application, a widget that rebuilds it) leaves it watching
+a removed node: keep the fallback's first element in place. Inside a render again `Lazy` renders like `Component`. A
+polled lazy or deferred shard starts polling after its load.
+
+The options travel as words of the shard's start comment (`debounce=300`,
+`every=5000`, `lazy`, and `live=GEN`, the live shard's generation); a shard
+without options writes the same comments as before.
+
+### When the render chooses: `ui.PollIn`
+
+[`ui/shardpoll.go`, `browser/shardTiming.js`]
+
+`@ui.PollIn(d)` in a polled shard's render asks for the next poll in `d`, so
+a shard polls fast while a job runs and stops when it is done:
+
+```templ
+templ Cards() {
+	if jobs.Running() {
+		@ui.PollIn(time.Second)
+	} else {
+		@ui.PollIn(0)
+	}
+	...
+}
+```
+
+It renders nothing; the answer carries `X-Templstack-Poll: MS`. A positive
+`d` below 1 s counts as 1 s, above 24 h as 24 h, then is rounded to
+milliseconds; of
+several asks the shortest positive one counts, zero only when every ask was
+zero. Zero stops polling until the shard's arguments change, `Refresh()` or a
+frame of a live shard. An answer without the header goes back to the
+interval of `ui.Every`; failures back off from the current interval, and
+zero stays zero. It counts only in the render again the request asks for:
+in a page's first render the first poll waits the interval of `ui.Every`,
+and a nested shard's ask is ignored. The render fails, as a failing
+component does, when `PollIn` is rendered outside every shard, in a shard
+registered without `ui.Every`, or with a negative `d`. The browser ignores a
+header that is not 0 or whole milliseconds from 1000 to 86400000, and
+reports it once per instance in development mode.
+
+### Unchanged answers
+
+[`ui/shardpoll.go`, `browser/shardDigest.js`]
+
+Every successful answer of a render again carries `X-Templstack-Digest`, 22
+characters: the first 16 bytes of the SHA-256 of the content, with the
+render's token removed and each ` nonce="N"` of the render's own nonce
+written as ` nonce=""`, so two renders of the same content under new tokens
+and nonces have one digest. After the browser applied an answer in which it
+kept no value of its own, it keeps the digest with the request body it would
+send then; a later request carries the digest only when its body is that
+text (the visitor typed nothing since). When the new render has the same
+digest the answer is 204 with it, `Cache-Control: no-store`, the poll header
+when asked, no body and no token: the checks, the middleware and the render
+ran as always, the transfer, the morph and `templstack:shard` do not, and
+the shard ends as a success. A 204 with another digest, or to a request
+without one, is a `malformed response`. A script's changes to text or
+attributes inside the shard survive an unchanged answer, since nothing is
+morphed; a changed answer resets them as before. The nonce is replaced as a
+whole attribute only; content that shows the nonce otherwise never matches,
+which costs the 204 only.
+
+### Polling: load and sessions
+
+[`ui/shardoptions.go`, `browser/shardTiming.js`]
+
+- `ui.Every` is at least 1 s: every visible tab with a polled shard sends one
+  request per instance per interval, each a full render on the server. Polls
+  pause while the document is hidden, never overlap a request of the same
+  instance, and back off to 8 times the interval after failures; budget the
+  server for the visible tabs times the instances. A 4xx answer other than
+  408 and 429 (a guard's 401 or 403 after sign-out) stops an instance's
+  polling until its arguments change or it is refreshed, so a tab left open
+  after sign-out stops asking.
+- A poll is an ordinary shard request: it carries the session cookie and
+  passes the shard's middleware. A store that extends a session on each use
+  keeps it alive for as long as a tab with a polled shard stays open: renew on
+  a visitor's action instead, or give a polled shard no reason to read the
+  session.
+- The option words travel in the shard's start comment, which carries the
+  page's token: data cannot add a poll or shorten an interval, and the
+  browser refuses a number outside the limits of
+  `browser/testdata/shards.json`.
+
+## Live shards
+
+`ui.Live()` makes a shard live: `ui.Invalidate(s)`, from any goroutine and
+any route tree, makes every visible page that shows it ask for it again
+with an ordinary shard request. A visible page holds one connection,
+`/_templstack/live`, closed while hidden; only names and generations travel
+on it, and the page renders what moved while it was hidden or disconnected
+once it connects again. `docs/liveshards.md` covers the browser's side
+(visibility, the back-forward cache, generations, causes and
+`data-templstack-live`, retries, the bound of 4 requests), who may listen,
+why frames are global per name and live shards are for shared content, the
+limits, and the server's side.
+
+## View transitions
+
+A shard's update can be animated from CSS alone: put
+`data-templstack-transition` on an element around the shard.
+
+```templ
+<section data-templstack-transition>
+	@results.Component(query)
+</section>
+```
+
+```css
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 150ms; }
+html:active-view-transition-type(shard) .results { view-transition-name: results; }
+```
+
+- The runtime puts the new content in place inside
+  `document.startViewTransition`, with the type `shard`; it names nothing but
+  kept elements (below). CSS chooses what is named and how it moves
+  (`view-transition-name`, `::view-transition-*`,
+  `:active-view-transition-type(shard)`).
+- Any value but `off` turns it on; `off` on the element or an ancestor wins.
+  `data-templstack-transition` on the `html` element does not animate shards:
+  a page-wide setting would animate every pause in a search field.
+- The mark only decides whether a transition runs. The browser captures the
+  whole document, so the default animation of `root` fades every element of
+  the page, also outside the marked one, unless the element has its own
+  `view-transition-name`. To animate the shard alone, name it (`.results`
+  above) and turn off the animation of `root`
+  (`::view-transition-old(root), ::view-transition-new(root) { animation: none; }`).
+- Nothing is animated without the API, when the visitor prefers reduced
+  motion, in a hidden tab, and when the answer is the content the shard
+  already got (a poll that brings the same rows); a deferred or lazy part's
+  first load is animated.
+- Focus and the caret are put back inside the update, before the new state is
+  captured: typing in a shard is not interrupted. The new content is bound and
+  live while the animation runs; `::view-transition` takes the pointer's
+  clicks meanwhile, so long animations want `::view-transition {
+  pointer-events: none; }`.
+- A whole kept element in the shard gets a temporary `view-transition-name`,
+  `templstack-keep-N`, for the transition, unless it has one of its own: it is
+  captured on its own and not faded with the rest (a playing video would
+  stutter). Give it your own name to animate it otherwise.
+- An answer that arrives while an animation runs starts a new transition,
+  which skips the running one's animation. A shard's update also cancels a
+  navigation's animation still running.
+- A poll whose content changes animates on every tick. Put
+  `data-templstack-transition="off"` on an element nearer the shard (or
+  around the poll's shard alone) to update it without one.
+- Browsers without transition types (Chrome 111 to 124, Safari 18.0 and
+  18.1) run the transition untyped: CSS under
+  `:active-view-transition-type(shard)` does not apply and the browser's
+  default cross-fade of the whole page plays.
+
+## Elements that keep the visitor's version
+
+`Keep` (package `rx`) spread on an element with an `id` or a
+`data-templstack-key` inside a shard (`examples/keep`):
+
+```templ
+<video id="intro" src="/intro.mp4" { Keep()... }></video>
+<div data-templstack-key={ widget.ID } { Keep()... }></div>
+<nav id="menu" class="closed" { Keep("class", "aria-expanded")... }>...</nav>
+```
+
+It writes `data-templstack-keep` with the render's token (then the listed
+names): the runtime counts a mark only with the token of the render it came
+with, so user HTML that writes the attribute itself keeps nothing; such a
+`data-templstack-keep`, also one written by hand in a template, is ignored and
+reported once in development mode ("write { Keep()... }").
+
+- `Keep()`, the whole element: when the shard's answer has the element with the
+  same key, the same name and also `Keep()`, the update
+  leaves it and everything inside it as they are (a playing video, a widget
+  that built its own subtree, typed text, focus); the answer's version is
+  dropped. This holds for a `script`, an `iframe` and an element with a
+  shadow root too, which the update otherwise replaces: a kept one is left
+  untouched, so nothing of it runs or loads anew. Keep wins over the answer:
+  a kept `iframe` ignores a new `src`, `srcdoc`, `sandbox` or `allow` (reported
+  once in development mode); to apply one, render the frame without
+  `Keep()` or with another key.
+- `Keep("class", ...)`, a list of attribute names: the element follows the answer, except that the
+  listed attributes keep the values, or the absence, they have on the page.
+  The list is the answer's. Only presentation state is kept: `class`,
+  `hidden`, `open`, `aria-*` but `aria-current`, `data-*` but every name starting with
+  `data-ts` or `data-templstack`, each a string constant in lower case. Any
+  other name (`href`, `src`, `style`, `on*`, ...) is an error of `templstack
+  generate`, at the name: what a visitor changes on a page is how it looks,
+  never where a link goes or what loads. Do not list a `data-*` name your own
+  scripts read as an address or code (`data-src`, `data-action`).
+  Do not list an attribute a binding writes: the binding writes it again
+  after the update. An element the update replaces (see "Updated in place")
+  is replaced, list or not.
+- The answer must carry the mark too: an answer that drops it, or drops
+  the element, ends the keeping. Keys must not repeat among the siblings;
+  with repeated keys nothing is kept, and an empty key keeps nothing.
+- A whole kept element is static: no binding on it or inside it is bound, from
+  the first render on, no link inside it gets `aria-current` or is fetched
+  ahead by `data-templstack-preload="visible"` (it is never watched), and
+  development mode reports once a kept element that holds bindings. So
+  nothing inside one runs: a shard placed there (also with `Defer` or `Lazy`)
+  never loads and `Refresh()` reaches nothing, a trigger (`on.Visible`,
+  `on.SizeChange`, `on.Interval`, `on.Mount`) never fires, an element reference
+  (`data-ts-ref`) stays unset. A kept element that needs live data takes it
+  from a shard outside it.
+- A kept element is lost, with the visitor's state, when its parent is
+  replaced (a parent of another name, or one the update replaces), when a key
+  repeats among its siblings, and when the update fails and the shard's
+  content is replaced by the answer.
+- A kept element still moves when its siblings are reordered; a browser
+  without `moveBefore` moves it by removing and inserting it, which reloads an
+  `iframe` inside it.
+- Across navigations in place the same mark keeps an element too, matched
+  by key anywhere in the page: `docs/navigation.md` (Kept elements).
+
+### Kept elements and content from user data
+
+[`browser/keep.js`, `browser/keepPage.js`; `docs/navigation.md`, Kept elements]
+
+A template marks an element kept with `{ Keep()... }` or
+`{ Keep("class")... }`, which writes `data-templstack-keep` with the render's
+token, as every marker carries it. The runtime counts a mark only with the
+token of the render it came with: when it binds a page or a shard's content,
+on the answer's side of a shard update, and on the destination of a
+navigation in place (the token it announces); it remembers the elements it
+verified. Content from user data cannot know the token, so a
+`data-templstack-keep` it writes (sanitizers keep `data-*` by default) is
+ignored: it never stands in for the server's element in a shard update, and
+is never carried into another page's layout by a navigation.
+
+What content from user data can still do:
+
+- Carry an element with the key of a kept element (an `id`, or a
+  `data-templstack-key`, that the sanitizer keeps). In a shard, among the kept
+  element's siblings, the keys then repeat and nothing is kept at that level;
+  across a navigation, the key repeats in that page and nothing is kept for
+  it. The site's element restarts (a video from the start, typed text gone):
+  it fails closed, and only development mode says why.
+- Travel inside a kept element when the template renders user HTML inside
+  one: the kept subtree is the author's choice, user HTML included.
+
+The list form copies the visitor's values only from an element marked with
+`Keep` itself. It keeps `class`, `hidden`, `open`, `aria-*` and `data-*`: no
+link, source, handler or style of the framework's meaning, but a `data-*` name
+the application's own scripts read as an address or as code (`data-src`,
+`data-hx-*`, `data-action`) carries whatever a script of the page wrote there
+into the next render or page. Do not list such names.
+
+So, still: have the sanitizer drop `data-ts-*` and `data-templstack-*`
+attributes and `id`s from user HTML (or prefix ids), and render no user HTML
+inside a kept element unless it should stay as first shown.
+
+## Request state
+
+A shard variable reads its request state like a procedure
+(`examples/shards/app.templ`, `openspec/specs/shards/spec.md`):
+
+```templ
+<span class="spinner" hidden?={ !results.Pending() }>searching…</span>
+<span class="failed">{ results.Failed() }</span>
+```
+
+`results.Pending()` is true from the signal change that queues a request until
+the answer for the latest values is shown, the request fails or is refused, or
+the instance's part of the page is released. A request that supersedes another
+keeps it true, and so does the follow-up request after a kept value; a redirect
+answer keeps it true until the destination is shown or its load starts.
+`results.Failed()` holds the text of the last request that ended in failure:
+`status N` (a non-2xx answer, 400 and 413 included), `network`, `malformed
+response` (an answer that is not HTML), or `too large` (a request the browser
+did not send because it exceeds the server's limits, see Limits today). A
+successful render clears it; starting or superseding a request does not.
+
+The state is per page and per shard name, shared by every instance of the
+shard on the page: `Pending()` is true while any instance is busy. A second
+shard name gives separate state. A page reached by navigation starts with
+`false` and the empty string. On the server they are `false` and empty, so the
+spinner above renders `hidden`. They may be read in any reactive expression,
+also in a handler, which does not become asynchronous; a shard's own component
+cannot read them (its variable would refer to itself while it is initialized).
+
+## URL state as an argument
+
+URL state (`Query`, `docs/reactivity.md`) is declared in the page, never inside
+a shard: a shard rendered again is a request to `/_templstack/shard/NAME`, which
+carries no page URL. Pass the signal as an argument; the shard renders again
+when it changes, also when back, forward or a link sets it from the URL.
+
+## Optimistic values and shards
+
+A layer set with `SetOptimistic` (`docs/reactivity.md`) never travels: a
+layer on a signal argument sends no request, and every request carries the
+signals' values, so the server sees the same requests with and without it.
+When the handler writes the answer with `Set`, the value changes and the
+shard asks as always. The content's bindings show the layer, also in new
+content that lands while it lives; what the server rendered from the value
+(an `if`, a `for` over the argument) shows the value until a render with the
+new value. A server value for a signal of the shard's scope is written under
+a live layer, and the layer asks for no follow-up request. A handler is
+another matter: `Get` returns the guess in the browser, so passing
+`done.Get()` to a call after `SetOptimistic` sends the guess; pass the value
+you computed.
+
+## State inside a shard
+
+A signal made with `State` inside the shard (`likes` above) belongs to the
+shard's instance, with the same identity on every render of it. The browser
+sends its current value with each request, and the component starts it from
+that value: the counter survives the renders. A sent value of another type than
+the code now declares is ignored; one that does not decode is a 400.
+
+When the server renders a different value for a signal of its own scope than
+the browser sent, the server's value is taken, unless the browser changed that
+signal meanwhile: then the browser's value stays, and the shard asks once more,
+with the current values, since the content came from the old one. That repeats
+until nothing is kept. A keyed binding (`BindAt`) writes the shard's own state
+with no request; the next request carries the value (`docs/forms.md`, "Rows").
+
+## Structure inside a shard
+
+`if`, `for` and `switch` that read a signal argument are current after every
+render again, with no warning. Reading state made inside the shard, a derived
+value, procedure state or another shard's state warns (test data `testdata/golden/shards`):
+
+```
+reads state that is not an argument of this shard, so a change of it does not render the shard again; pass the signal as an argument of the shard, or read it in a reactive text
+```
+
+## Several instances, and nesting
+
+The same shard can be placed several times. Each placement is an instance,
+numbered by order within its parent (`1`, `2`; inside shard `2`, `2.1`), with
+its own state (`examples/shardstate`: the shard's like counter). Shards nest
+at most 8 levels; a nested shard sends no request when its parent renders again.
+
+## What the component sees
+
+On a render again, `ui.Request(ctx)` is the shard request, not the page's, so
+`PathValue("id")` is empty: pass a path parameter as an argument. A status set
+inside (`ui.NotFound`) is ignored. A failed or panicking render answers 500
+with no detail; the message and stack go to the log. A failure with a status
+(`ui.Fail`) answers that status (see Failing with a status).
+
+## Arguments are input
+
+On every render again the arguments and signal values come from the visitor.
+They are decoded strictly to the declared types, and still have to be checked.
+`examples/shards` clamps its limit, which could arrive as `"1000000"` or `"-5"`
+(`shards_test.go`): `min(max(limit, 0), maxResults)`.
+
+The endpoint checks the request as procedures do (`docs/security.md`). Statuses:
+404 unknown shard, 405 not `POST`, 403 a failed check, 415 not JSON, 413 a body
+over 1 MiB, 400 a body that does not decode (unknown or missing members, over
+4096 signal entries, a signal of another scope or of the shard's own scope as an
+argument, an instance nested too deep, a wrong argument count or type).
+
+## The request on the wire
+
+For testing with `curl`. A Go test does not write the body: `ui/uitest` does
+(`examples/shards/shards_test.go`, `docs/testing.md`). The body has exactly three
+members. `args` holds one entry per parameter: a signal as `[id, TYPE, value]`
+(a number for a signal outside every shard, `"INSTANCE:n"` for one inside), a
+plain value encoded as in `docs/server.md` (an `int` is a string). `signals`
+holds the values of the instance's scope, `"INSTANCE:n": [TYPE, value]`.
+
+Identities are numbered in render order, across the layouts and the page
+outside shards and per instance inside one: a `State` added to a layout
+renumbers every page's signals, and one created only under a condition moves
+the numbers of those after it. A number is not stable: tests read identities
+from the rendered page, not write them down.
+
+What the server does with an identity the render does not have:
+
+- An argument's identity only names the signal the render again rebuilds for
+  that argument; its value is the entry's, decoded by the parameter's type (a
+  wrong type is a 400).
+- An entry of `signals` goes to the signal of the render with that identity
+  and the same type descriptor; one without such a signal is ignored, and one
+  of another type leaves that signal at its initial value. So when the
+  component creates its signals in another order (another build, a `State`
+  under a condition), a sent value can land on another signal of the same
+  type. Create a shard's signals unconditionally, before any that depend on
+  data.
+- A page left open across a deploy does not reach the new server with the old
+  render's identities: every request the runtime makes carries the page's
+  build in `X-Templstack-Page`, the server answers one of another build with
+  412 and nothing runs, and the page reloads, once. The build covers the
+  program (a digest of the executable) as well as the browser's files, so any
+  deploy of a new binary counts. The handler, stream or shard waiting on the
+  request stays pending until the page goes, with no failure shown. The
+  reload goes through the navigation, so a leave guard (`ConfirmLeave`) asks
+  once; when the visitor keeps the page, that request and every later one of
+  the page fail and `x.Failed()` reads `stale page`. Without a guard the
+  reload loses what the visitor typed and did not save. After two such
+  reloads within a minute (the old page came back from a cache, servers of
+  two builds take turns), or without `sessionStorage`, the runtime does not
+  reload again: it reports it once and
+  the request fails: `x.Failed()` reads `stale page`.
+
+```
+curl -X POST -H 'Content-Type: application/json' -H 'X-Templstack-Request: 1' \
+  -d '{"instance":"1","args":[[0,"t","gol"],"5"],"signals":{}}' \
+  http://127.0.0.1:8080/_templstack/shard/shards.results
+```
+
+The answer is 200 with `Content-Type: text/html; charset=utf-8`,
+`Cache-Control: no-store`, `X-Templstack-Token`, the token every marker in the
+content carries, and `X-Templstack-Digest`. The body is the content without the shard comments:
+`<ul class="matches"><li>golang</li></ul>`, then its signal table `<!--ts= TOKEN {"s":[...]}-->`
+when its markers capture signals (each value once, never shown; the digest covers it; requests
+do not change). With `-H 'X-Templstack-Digest: D'` naming that digest the answer is 204 without a body.
+
+## Limits today
+
+- State made inside a shard is sent back with every request, so it must fit
+  one: a type descriptor of at most 4096 bytes, a struct of at most 64 fields,
+  and at most 4096 signals in a shard's scope, nested shards included. State
+  outside shards has no limit. Exceeding one fails the first render
+  (`internal/render/scope.go`): `rx.State: signal ID of type T in shard
+  instance N: ...a struct of more than 64 fields; a shard request sends this
+  signal back and could not carry it`, or `rx.State: shard instance N creates
+  more than 4096 signals, with the shards in it; a shard request sends them all
+  back and could not carry them`.
+- A request carries the shard's state. When it would exceed what the server
+  accepts (1 MiB body, 100000 elements in one value, 4096 signals in the
+  scope), the browser does not send it and logs one error naming the shard, the
+  limit and the signal; the content stays until the state is back under it.
+- The generator treats a component as a shard only when its own package passes
+  it directly to `ui.NewShard0` to `NewShard3`, not through a wrapper, from
+  another package or as a generic component. This affects only its warnings,
+  not what runs.
+- A plain argument stays as placed; to vary it, pass a signal. No wrapper
+  element, no streaming.
+- Not inside `<textarea>` or `<title>`: the render fails with `ui: shard "NAME"
+  is placed inside <textarea> or <title>, whose content the browser shows as
+  text; place it outside`.
+
+## Redirects
+
+A shard that renders `@ui.Redirect(to)` or `@ui.Moved(to)` on a render again,
+or whose function returns one, answers 204 with the destination in
+`X-Templstack-Redirect`, `Cache-Control: no-store`, no body and no token
+(`internal/integration/account/index.templ`: the shard `account.status` redirects to
+`/signin` once the visitor signed out). The browser keeps the shard's content
+until the destination replaces the page, and goes there replacing the current
+history entry: the shard was part of the page, not a place the visitor chose.
+A refused destination answers 500 and the content stays; an answer to a
+request a later one superseded is ignored (`docs/navigation.md`).
+
+## Failing with a status
+
+A shard that renders `@ui.Fail(status)` on a render again, or whose function
+returns it, answers that status with its text as the only body,
+`Cache-Control: no-store` and no token; it is not logged. The browser keeps the
+shard's content and reports the failure in the console, as for any failed
+render again; the next change tries again. A redirect recorded in the same
+render wins. In the page's first render a shard is part of the page, so a
+`Fail` there fails the page: the error page renders with the status
+(`docs/server.md`, Failing with a status).
+
+## Middleware
+
+A shard created by code of a package of a route tree is rendered again behind
+the middleware of that package's directory, by the rules of procedures
+(`docs/server.md`): attributed to the code that created it, public when no tree
+package created it in a program without route trees (in a program with trees a
+declaration that belongs to no tree is served by no handler and answers as an
+unknown name: `docs/trees.md`, What a handler serves), a panic at start-up for
+code of two different chains. The
+request checks (404, 405, 403, 415) run before the middleware, the body after
+it. On a render again the shard's components see the shard request the
+middleware handed on, with its values, through `ctx` and `ui.Request(ctx)`;
+placed in a page, they see the page's request. A redirect the middleware
+answers becomes the shard's redirect answer (204, `X-Templstack-Redirect`),
+which replaces the current entry; a refused destination is a 500; another
+refusal is a failed request, which keeps the content.
+
+A page places a guarded shard only when the shard's middleware ran for the
+page's request, as the start of the page's own chain: `admin.stats`, created
+in `admin/`, renders on the pages of `admin/` and below. Placed on a page whose
+request did not run it (the root's page, a page of another guarded directory,
+a public shard's render again), the render fails as a failing component does:
+500, the error page if there is one, and the log says `ui: shard "admin.stats"
+is behind the middleware of .../admin, which did not run for this request`.
+The first render would otherwise show what a request for the shard refuses.

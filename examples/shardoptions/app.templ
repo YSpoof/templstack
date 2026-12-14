@@ -1,0 +1,63 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Options is the page for /: three shards that ask the server on their own
+// terms.
+//
+//templstack:page
+templ Options() {
+	{{ query := State(ctx, "") }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Shard options</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Shard options</h1>
+			<h2>Debounced search</h2>
+			<input type="search" class="query" placeholder="Search the words" { Bind(query)... }/>
+			<span class="waiting" hidden?={ !results.Pending() }>waiting…</span>
+			@results.Component(query)
+			<h2>Polled clock</h2>
+			@clock.Component()
+			<h2>Lazy part</h2>
+			<p style="height: 150vh">Scroll down.</p>
+			@comments.Lazy(Placeholder())
+		</body>
+	</html>
+}
+
+// Results lists the words that contain query.
+templ Results(query Signal[string]) {
+	<ul class="results">
+		for _, w := range matches(query.Get()) {
+			<li>{ w }</li>
+		}
+	</ul>
+}
+
+// Clock says how often the server rendered it.
+templ Clock() {
+	<p class="clock">Rendered { tick() } times.</p>
+}
+
+// Placeholder stands where the comments will be: an element of its own, so
+// the browser has something to watch.
+templ Placeholder() {
+	<p class="placeholder">The comments load when you get here.</p>
+}
+
+// Comments is the lazy part.
+templ Comments() {
+	<ul class="comments">
+		<li>Loaded when it came near.</li>
+	</ul>
+}

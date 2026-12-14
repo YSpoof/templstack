@@ -1,0 +1,54 @@
+package main
+
+import (
+	"net/http"
+
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Search is the page for /: a query, and two lists of the matches that are
+// two instances of one shard. The signal query is an argument of both, so a
+// change of it renders both again; the limit is a plain argument that stays
+// as placed.
+//
+//templstack:page
+templ Search() {
+	{{ query := State(ctx, "") }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Shards</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Search</h1>
+			<input type="text" class="query" placeholder="Search the words" { Bind(query)... }/>
+			<span class="spinner" hidden?={ !results.Pending() }>searching…</span>
+			<span class="failed">{ results.Failed() }</span>
+			<div class="first">
+				@results.Component(query, 5)
+			</div>
+			<div class="second">
+				@results.Component(query, 2)
+			</div>
+		</body>
+	</html>
+}
+
+// Results lists at most limit words that contain query. On a render again
+// limit comes from the browser, so it is clamped to 0..maxResults. The query
+// "fail" stands for a service that does not answer: ui.Fail makes the request
+// fail with 502, the old list stays and Failed() says why.
+templ Results(query Signal[string], limit int) {
+	if query.Get() == "fail" {
+		@ui.Fail(http.StatusBadGateway)
+	}
+	<ul class="matches">
+		for _, word := range matches(query.Get(), min(max(limit, 0), maxResults)) {
+			<li>{ word }</li>
+		}
+	</ul>
+}

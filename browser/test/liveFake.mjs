@@ -1,0 +1,86 @@
+// The fakes of the live connection's tests (live.test.mjs,
+// runtime.live.test.mjs): a page whose live requests go to a streamed fake
+// and whose shard requests go to fakeFetch, with mock timers.
+import { mock } from "node:test";
+import { setImmediate as settle } from "node:timers/promises";
+import { start } from "./testStart.mjs";
+import { comment, fakeFetch, h, makeDocument, withWindow } from "./fakeDom.mjs";
+import { streamFetch } from "./fakeStream.mjs";
+
+export const shard = (name, instance, words, payload, ...content) => [comment(`ts# ${[name, instance, ...words].join(" ")} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
+export const cards = (gen = 7, instance = "1") => shard("tool.cards", instance, [`live=${gen}`], [], h("p", {}, "cards"));
+
+export const flush = async () => {
+  for (let i = 0; i < 6; i++) await settle();
+};
+
+/**
+ * withTimers mocks setTimeout and Math.random (0 by default).
+ */
+export const withTimers = (t, random = 0) => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(Math, "random", () => random);
+  t.after(() => mock.timers.reset());
+};
+export const tick = async (ms) => {
+  mock.timers.tick(ms);
+  await flush();
+};
+
+/**
+ * nextWait ticks until the page sends its next live request and returns
+ * the wait.
+ */
+export const nextWait = async (page) => {
+  const before = page.live.length;
+  let waited = 0;
+  while (page.live.length === before) {
+    await tick(500);
+    waited += 500;
+  }
+  return waited;
+};
+
+/**
+ * console records the runtime's console calls for the rest of the test.
+ */
+export const consoleOf = (t) => {
+  const calls = [];
+  for (const level of ["error", "warn", "info"]) {
+    const original = console[level];
+    console[level] = (...args) => calls.push([level, args.join(" ")]);
+    t.after(() => (console[level] = original));
+  }
+  return calls;
+};
+
+/**
+ * livePage binds a document of nodes; live requests go to a streamed fake,
+ * shard requests are answered at once with "<p>new</p>".
+ */
+export const livePage = (nodes, { dev = false, visible = true, wrap = (f) => f, answer, table = {} } = {}) => {
+  const live = streamFetch();
+  const net = fakeFetch(answer ?? (() => [200, "text/html", "<p>new</p>"]));
+  const fetch = wrap((url, init) => (String(url).endsWith("/_templstack/live") ? live.fetch(url, init) : net.fetch(url, init)));
+  const doc = makeDocument(h("html", {}, ...nodes));
+  const view = withWindow(doc);
+  doc.visibilityState = visible ? "visible" : "hidden";
+  doc.fragments.set("<p>new</p>", () => [h("p", {}, "new")]);
+  const owner = start(doc, table, { fetch, loadFetch: fetch, dev });
+  return { doc, view, owner, fetch, live: live.requests, requests: net.requests, state: () => doc.documentElement.getAttribute("data-templstack-live") };
+};
+
+/**
+ * opened answers the live request with 200 and the open frame of kept.
+ */
+export const opened = async (request, kept) => {
+  request.respond(200);
+  request.send(`${JSON.stringify(["open", kept])}\n`);
+  await flush();
+};
+
+export const setVisibility = async (page, state) => {
+  page.doc.visibilityState = state;
+  page.doc.dispatch("visibilitychange");
+  await flush();
+};

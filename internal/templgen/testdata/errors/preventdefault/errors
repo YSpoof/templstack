@@ -1,0 +1,7 @@
+prevent.templ:16:56: on.Prevent cannot stand with e.PreventDefault() in the handler: on.Prevent prevents every event already; keep one of them
+prevent.templ:17:54: on.Passive cannot stand with e.PreventDefault() in the handler: a passive listener cannot prevent the default action
+prevent.templ:18:54: on.Outside cannot stand with e.PreventDefault() in the handler: it would act on an event meant for another element
+prevent.templ:19:54: on.Debounce cannot stand with e.PreventDefault() in the handler: the delayed handler would run after the event was handled
+prevent.templ:20:55: on.Throttle cannot stand with e.PreventDefault() in the handler: the delayed handler would run after the event was handled
+prevent.templ:21:52: e.PreventDefault() would run after the event was handled: the handler waits for a procedure call or a stream before it; call it first
+prevent.templ:22:50: e.PreventDefault() would run after the event was handled: a nested function literal may run at any time; call it in the handler's own body

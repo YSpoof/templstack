@@ -1,0 +1,14 @@
+package keep
+
+import . "github.com/yspoof/templstack/rx"
+
+var names = []string{"class"}
+
+templ Panel(name string) {
+	<nav id="a" { Keep("href")... }></nav>
+	<nav id="b" { Keep("class", "data-templstack")... }></nav>
+	<nav id="c" { Keep(name)... }></nav>
+	<nav id="d" { Keep(names...)... }></nav>
+	{{ mark := Keep() }}
+	<nav id="e" { mark... }></nav>
+}

@@ -1,0 +1,18 @@
+package pagetest
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Rows declares one ref per item, inside the loop, and a handler that
+// focuses it.
+templ Rows(items []string) {
+	<ul>
+		for _, it := range items {
+			{{ field := Ref(ctx) }}
+			<li><input value={ it } { field.Attr()... }/><button { on.Click(func() { field.Focus() })... }>edit</button></li>
+		}
+	</ul>
+}

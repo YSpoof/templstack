@@ -1,0 +1,17 @@
+package site
+
+// Layout wraps every page.
+//
+//templstack:layout
+templ Layout() {
+	<main>
+		{ children... }
+	</main>
+}
+
+// Home is the page for /.
+//
+//templstack:page
+templ Home() {
+	<p>home</p>
+}

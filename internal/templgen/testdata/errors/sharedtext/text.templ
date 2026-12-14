@@ -1,0 +1,11 @@
+package sharedtext
+
+import . "github.com/yspoof/templstack/rx"
+
+// Page reads state in a text that also calls a shared function: it is
+// reported as any reactive text that does not translate.
+templ Page() {
+	{{ typed := State(ctx, "") }}
+	{{ label := func() string { return typed.Get() } }}
+	<p>{ typed.Get() + label() }</p>
+}

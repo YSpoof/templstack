@@ -1,0 +1,22 @@
+package qualified
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/rx"
+
+type celsius float64
+
+// Panel uses every marker through the package name.
+templ Panel(start int, step float64) {
+	{{ count := rx.State(ctx, start) }}
+	{{ temp := rx.State(ctx, celsius(20)) }}
+	{{ name := rx.State(ctx, "") }}
+	<p>@rx.Text(count.Get() + 1) @rx.Text(start * 2)</p>
+	<p>@rx.Text(float64(count.Get())*step + 0.5)</p>
+	<p>@rx.Text(temp.Get()*2 + 1)</p>
+	<button { on.Click(func() { count.Set(0) })... } { rx.Attr("disabled", count.Get() == start)... }>reset</button>
+	<button { on.Click(func(e rx.Event) { name.Set(e.Key()) })... } { rx.Attr("title", "static")... }>key</button>
+	<input { rx.Bind(name)... } { on.Input(func() {})... }/>
+	<textarea { rx.Bind(name)... }>{ name.Get() }</textarea>
+	<div { rx.Attrs("hidden", count.Get() > 9, "data-step", step)... }></div>
+	<select { on.Change(func(e rx.Event) { name.Set(e.Value()) })... }></select>
+}

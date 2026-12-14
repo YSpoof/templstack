@@ -1,0 +1,12 @@
+package user
+
+import "net/url"
+
+// Profile is the page for /users/{name}: a page below a directory parameter
+// takes it by declaring a parameter of that name.
+//
+//templstack:page
+templ Profile(name string) {
+	<h1 class="profile">{ name }</h1>
+	<a href={ templ.SafeURL("/users/" + url.PathEscape(name) + "/likes") }>Likes of { name }</a>
+}

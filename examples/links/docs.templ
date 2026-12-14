@@ -1,0 +1,13 @@
+package main
+
+// Docs is the page for /docs and /docs/{lang}; its link is Docs(lang *string),
+// and nil gives /docs.
+//
+//templstack:page
+templ Docs(lang *string) {
+	if lang == nil {
+		<h1 class="docs">Docs</h1>
+	} else {
+		<h1 class="docs">Docs in { *lang }</h1>
+	}
+}

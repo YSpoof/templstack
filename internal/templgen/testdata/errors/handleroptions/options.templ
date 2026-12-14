@@ -1,0 +1,39 @@
+package handleroptions
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page(wait time.Duration, keys []string) {
+	{{ n := State(ctx, "") }}
+	{{ o := on.Prevent }}
+	<p { on.Click(func() { n.Set("a") }, o)... }></p>
+	<p { on.Click(func() { n.Set("b") }, on.Debounce(wait))... }></p>
+	<p { on.Click(func() { n.Set("c") }, on.Throttle(1500*time.Microsecond))... }></p>
+	<p { on.Click(func() { n.Set("d") }, on.Debounce(2*time.Hour))... }></p>
+	<p { on.KeyDown(func() { n.Set("e") }, on.Keys("return"))... }></p>
+	<p { on.KeyDown(func() { n.Set("f") }, on.Keys("a", "b"))... }></p>
+	<p { on.KeyDown(func() { n.Set("g") }, on.Keys("ctrl"))... }></p>
+	<p { on.KeyDown(func() { n.Set("h") }, on.Keys(keys...))... }></p>
+	<p { on.Click(func() { n.Set("i") }, on.Once, on.Once)... }></p>
+	<p { on.Wheel(func() { n.Set("j") }, on.Passive, on.Prevent)... }></p>
+	<p { on.Click(func() { n.Set("k") }, on.Debounce(time.Second), on.Throttle(time.Second))... }></p>
+	<p { on.Click(func() { n.Set("l") }, on.Outside, on.Stop)... }></p>
+	<p { on.Click(func() { n.Set("m") }, on.Self, on.Outside)... }></p>
+	<p { on.Window(on.Click(func() { n.Set("n") }, on.Outside))... }></p>
+	<p { on.Document(on.Click(func() { n.Set("o") }, on.Self))... }></p>
+	<p { on.Click(func() { n.Set("p") }, on.Keys("enter"))... }></p>
+	<p { on.Event("my-event", func() { n.Set("q") }, on.Keys("enter"))... }></p>
+	<p { on.Document(on.Focus(func() { n.Set("r") }))... }></p>
+	<select { Bind(n, Lazy)... }></select>
+	{{ d := on.Debounce(time.Second) }}
+	<p { on.KeyDown(func() { n.Set("t") }, on.Keys("Enter"))... }></p>
+	<p { on.Click(func() { n.Set("u") }, func() on.Option { return on.Prevent }())... }></p>
+	<p { on.Visible(func() { n.Set("v") }, (func() on.Option { return on.Once })())... }></p>
+	@Text(n.Get())
+	{ d.String() }
+}

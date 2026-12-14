@@ -1,0 +1,28 @@
+package example
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestPage(t *testing.T) {
+	rec := httptest.NewRecorder()
+	Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `<p class="count">0</p>`) {
+		t.Errorf("%d\n%s", rec.Code, rec.Body)
+	}
+	for _, want := range []string{"Twice that is 0", `<button class="reset" disabled>`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("no %s", want)
+		}
+	}
+	t.Run("redirect", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/members", nil))
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/signin" {
+			t.Errorf("%d", rec.Code)
+		}
+	})
+}

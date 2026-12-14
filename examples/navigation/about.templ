@@ -1,0 +1,13 @@
+package main
+
+import "github.com/yspoof/templstack/on"
+import "github.com/yspoof/templstack/ui"
+
+// About is the page for /about.
+//
+//templstack:page
+templ About() {
+	<h1>About</h1>
+	<button class="back" { on.Click(func() { ui.Back() })... }>ui.Back</button>
+	<a class="home" href="/">Home</a>
+}

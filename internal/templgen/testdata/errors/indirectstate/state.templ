@@ -1,0 +1,10 @@
+package indirectstate
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Panel() {
+	{{ s := newStore(ctx) }}
+	{{ sigs := []Signal[int]{State(ctx, 2)} }}
+	<p>{ s.Count().Get() }</p>
+	<p>{ sigs[0].Get() }</p>
+}

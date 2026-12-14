@@ -1,0 +1,598 @@
+package templgen
+
+import (
+	"fmt"
+	"go/ast"
+	"go/scanner"
+	"go/token"
+	"go/types"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/a-h/templ/parser/v2"
+
+	"github.com/yspoof/templstack/internal/gosrc"
+	"github.com/yspoof/templstack/internal/transpile"
+)
+
+// The implicit pass makes plain templ expressions reactive when they read
+// state, so a template needs no markers for the common cases:
+//
+//	{ expr }               becomes  @templstackrx.Text(expr)
+//	name={ expr }          becomes  { templstackrx.Attr("name", expr)... }
+//	name?={ expr }         becomes  { templstackrx.Attr("name", expr)... }
+//
+// An on... attribute is templ's: an event handler of this framework is a
+// spread of package on, { on.Click(fn)... }. The rewrite changes templ's parsed tree
+// in memory and generates again; nothing in templ is patched and the .templ
+// file stays plain templ. An
+// expression that does not translate, or reads no signal, stays as templ
+// generates it, so ordinary templ code is never an error. A reactive text
+// renders the shared text form (Format) while templ's own { expr } uses
+// fmt. fmt prints the String or Error method of a type that has one, which
+// the browser cannot run, so such an expression stays with templ; for the
+// other types the two forms differ only for floating-point values.
+
+// rxAlias is the name under which rewritten templates import package rx, so
+// the rewrite needs no assumption about how, or whether, the template
+// imports it.
+const rxAlias = "templstackrx"
+
+// toggleForms names the form that makes class or style follow state.
+var toggleForms = map[string]string{
+	"class": "{ Class(static, name, condition)... }",
+	"style": "{ Style(static, property, value)... }",
+}
+
+// rendersOnce is the warning for template code that reads state where the
+// browser cannot follow it.
+const rendersOnce = "reads state but is rendered once on the server"
+
+// rendersOnceHint follows rendersOnce for if, for and switch outside a
+// shard.
+const rendersOnceHint = "; to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument"
+
+// shardRule follows rendersOnceHint in a component that takes a signal
+// but is not recognized as a shard.
+const shardRule = "; a component is treated as a shard when its package passes it directly to ui.NewShard0 to NewShard3"
+
+// shardLocal is the warning for if, for and switch in a shard that read
+// state the shard does not take as an argument.
+const shardLocal = "reads state that is not an argument of this shard, so a change of it does not render the shard again; pass the signal as an argument of the shard, or read it in a reactive text"
+
+// prefixColumn is where the source map places the text a rewrite adds: far
+// beyond the end of any template line.
+const prefixColumn = 1 << 24
+
+// shift records the text a rewrite added: it maps to columns from up to to
+// of line, and a position there is reported at column col of the next line,
+// where the template's expression starts.
+type shift struct{ line, from, to, col uint32 }
+
+// implicitPass holds the state of the pass over one file.
+type implicitPass struct {
+	f       *file
+	info    *types.Info
+	fset    *token.FileSet
+	files   []*ast.File // the package's syntax, for the bodies of called functions
+	where   func(token.Pos) string
+	ast     *ast.File
+	tf      *token.File
+	errs    ErrorList
+	warns   ErrorList
+	changed bool
+	// boundText is set inside a textarea that has a Bind spread.
+	boundText bool
+	// shard is set while the pass is inside the template of a shard.
+	shard *shardScope
+	// signalParams is set inside a template that takes a signal.
+	signalParams bool
+}
+
+// implicit rewrites the reactive plain expressions of f's tree, using the
+// types of pkg, which was checked with f's current generated Go. It reports
+// whether the tree changed.
+// shards names the components of the package that are shards; where gives
+// the place of a position in the package (places).
+func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, where func(token.Pos) string) (changed bool, errs, warns ErrorList) {
+	p := &implicitPass{f: f, info: pkg.Info, fset: pkg.Fset, files: pkg.Files, where: where}
+	var err *Error
+	if p.ast, p.tf, err = f.syntax(pkg); err != nil {
+		return false, ErrorList{*err}, nil
+	}
+	for _, n := range f.t.Nodes {
+		if h, ok := n.(*parser.HTMLTemplate); ok {
+			p.shard = nil
+			name := templateName(h)
+			if args := shards[name]; args != nil {
+				p.shard = p.shardScope(name, args)
+			}
+			p.signalParams = p.hasSignalParam(name)
+			h.Children = p.nodes(h.Children)
+		}
+	}
+	if p.changed { // every change is a marker written through rxAlias
+		f.alias(rxPath, rxAlias)
+	}
+	return p.changed, p.errs, p.warns
+}
+
+// nodes rewrites the reactive plain expressions among nodes and returns
+// the new list.
+func (p *implicitPass) nodes(nodes []parser.Node) []parser.Node {
+	out := make([]parser.Node, 0, len(nodes))
+	prevRewritten := false // then the space after it is written already
+	for i, n := range nodes {
+		rewritten := prevRewritten
+		prevRewritten = false
+		switch n := n.(type) {
+		case *parser.StringExpression:
+			if p.boundText {
+				// The content of a bound textarea: its first value, written
+				// once as text; the binding keeps the field current.
+				break
+			}
+			start, end, ok := p.reactive(n.Expression)
+			if !ok {
+				break
+			}
+			// templ decides on the space between two nodes by their kinds,
+			// so the spaces it wrote around the plain expression are
+			// written as text around the component call.
+			text := &parser.TemplElementExpression{Expression: p.wrap(n.Expression, rxAlias+".Text(", start, end)}
+			var prev, next parser.Node
+			if i > 0 {
+				prev = nodes[i-1]
+			}
+			if i+1 < len(nodes) {
+				next = nodes[i+1]
+			}
+			if !rewritten && spaceBetween(prev, n) && !spaceBetween(prev, text) {
+				// Before text templ writes the space after prev itself.
+				space := &parser.Text{}
+				if !spaceBetween(prev, space) {
+					space.Value = " "
+				}
+				out = append(out, space)
+			}
+			out = append(out, text)
+			if spaceBetween(n, next) {
+				out = append(out, &parser.Text{Value: " "})
+			}
+			prevRewritten = true
+			continue
+		case *parser.Element:
+			p.attributes(n.Attributes)
+			bound := p.boundText
+			p.boundText = bound || strings.EqualFold(n.Name, "textarea") && p.binds(n.Attributes)
+			n.Children = p.nodes(n.Children)
+			p.boundText = bound
+		case *parser.TemplElementExpression:
+			n.Children = p.nodes(n.Children)
+		case *parser.IfExpression:
+			p.structure(n.Expression)
+			n.Then = p.nodes(n.Then)
+			for j := range n.ElseIfs {
+				p.structure(n.ElseIfs[j].Expression)
+				n.ElseIfs[j].Then = p.nodes(n.ElseIfs[j].Then)
+			}
+			n.Else = p.nodes(n.Else)
+		case *parser.ForExpression:
+			p.structure(n.Expression)
+			n.Children = p.nodes(n.Children)
+		case *parser.SwitchExpression:
+			p.structure(n.Expression)
+			for j := range n.Cases {
+				n.Cases[j].Children = p.nodes(n.Cases[j].Children)
+			}
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// spaceBetween reports whether templ writes a space between current and
+// next, by the rule of its generator (isTrailingSpaceNeeded and the
+// functions it calls, in generator.go of templ v0.3): current has trailing
+// whitespace, and both are inline content, or a component call without
+// children meets text or a text expression; after text, only a space on
+// the same line counts.
+func spaceBetween(current, next parser.Node) bool {
+	ws, ok := current.(parser.WhitespaceTrailer)
+	if !ok || ws.Trailing() == parser.SpaceNone || next == nil {
+		return false
+	}
+	switch {
+	case isInline(current) && isInline(next):
+		return true
+	case isCallWithoutChildren(current) && isTextLike(next):
+		return true
+	case isTextLike(current) && isCallWithoutChildren(next):
+		return ws.Trailing() == parser.SpaceHorizontal
+	}
+	return false
+}
+
+func isInline(n parser.Node) bool {
+	switch n := n.(type) {
+	case *parser.IfExpression, *parser.SwitchExpression, *parser.ForExpression, *parser.Text, *parser.StringExpression:
+		return true
+	case *parser.Element:
+		return !n.IsBlockElement()
+	}
+	return false
+}
+
+func isTextLike(n parser.Node) bool {
+	switch n.(type) {
+	case *parser.Text, *parser.StringExpression:
+		return true
+	}
+	return false
+}
+
+func isCallWithoutChildren(n parser.Node) bool {
+	call, ok := n.(*parser.TemplElementExpression)
+	return ok && len(call.Children) == 0
+}
+
+func (p *implicitPass) attributes(attrs []parser.Attribute) {
+	for i, a := range attrs {
+		switch a := a.(type) {
+		case *parser.ExpressionAttribute:
+			key, ok := a.Key.(parser.ConstantAttributeKey)
+			if !ok {
+				continue // a name computed at run time; not covered
+			}
+			lower := strings.ToLower(key.Name)
+			switch {
+			case isEventHandler(lower):
+				continue // script, templ's business; handlers of templstack are spreads of On
+			case lower == "class" || lower == "style":
+				if expr, _, _ := p.goExpr(a.Expression); expr != nil && p.readsState(expr) {
+					p.warn(a.Expression, rendersOnce+"; "+lower+" does not follow state, write it with "+toggleForms[lower])
+				}
+			default:
+				expr, _, _ := p.goExpr(a.Expression)
+				if expr != nil && isBool(p.info.Types[expr].Type) {
+					// templ writes a bool here as the text true or false,
+					// while a binding adds or removes the attribute.
+					if p.readsState(expr) {
+						p.warn(a.Expression, rendersOnce+"; write "+key.Name+"?={ ... } for an attribute that follows it")
+					}
+					continue
+				}
+				if start, end, ok := p.reactive(a.Expression); ok {
+					attrs[i] = &parser.SpreadAttributes{Expression: p.attr(key.Name, a.Expression, start, end), Range: a.Range}
+				}
+			}
+		case *parser.BoolExpressionAttribute:
+			key, ok := a.Key.(parser.ConstantAttributeKey)
+			if !ok {
+				continue
+			}
+			if start, end, ok := p.reactive(a.Expression); ok {
+				attrs[i] = &parser.SpreadAttributes{Expression: p.attr(key.Name, a.Expression, start, end), Range: a.Range}
+			}
+		case *parser.ConditionalAttribute:
+			p.structure(a.Expression)
+			p.attributes(a.Then)
+			p.attributes(a.Else)
+		}
+	}
+}
+
+// attr returns the expression of the attribute marker for name, around
+// e.Value[start:end].
+func (p *implicitPass) attr(name string, e parser.Expression, start, end int) parser.Expression {
+	return p.wrap(e, rxAlias+".Attr("+strconv.Quote(name)+", ", start, end)
+}
+
+// wrap returns the expression prefix + e.Value[start:end] + ")", laid out
+// so that templ's source map gives the kept text the exact positions it has
+// in the template: the prefix stands alone on the line before, and the kept
+// text is indented to its column. The prefix maps to the line above the
+// expression at a column no template line reaches, so it cannot be taken
+// for template text; errorAt moves positions there to the expression.
+func (p *implicitPass) wrap(e parser.Expression, prefix string, start, end int) parser.Expression {
+	p.changed = true
+	line, col := e.Range.From.Line, e.Range.From.Col+uint32(start)
+	from := parser.Position{Index: e.Range.From.Index, Line: line - 1, Col: prefixColumn + col}
+	p.f.shifts = append(p.f.shifts, shift{line: from.Line, from: from.Col, to: from.Col + uint32(len(prefix)), col: col})
+	return parser.Expression{
+		Value: prefix + "\n" + strings.Repeat(" ", int(col)) + e.Value[start:end] + ")",
+		Range: parser.Range{From: from, To: e.Range.To},
+	}
+}
+
+// reactive reports whether e is a reactive expression, and where in
+// e.Value it is: it translates, reads a signal and has a text form that
+// fmt prints too. An expression that reads a signal but does not translate
+// is reported, because its author meant it to update; any other expression
+// is left to templ.
+func (p *implicitPass) reactive(e parser.Expression) (start, end int, ok bool) {
+	expr, start, end := p.goExpr(e)
+	if expr == nil {
+		return 0, 0, false
+	}
+	js, err := transpile.Expr(p.fset, p.info, p.files, expr)
+	if err != nil {
+		if p.readsState(expr) {
+			translationErrors(err, expr.Pos(), p.errorAt, p.where)
+		} else if name := p.sharedReading(expr); name != "" {
+			p.warn(e, rendersOnce+"; it calls "+name+", a shared handler function, which a reactive text cannot call; call a package function with the values instead")
+		}
+		return 0, 0, false
+	}
+	if !js.Reactive {
+		return 0, 0, false
+	}
+	t := p.info.Types[expr].Type
+	switch {
+	case t != nil && (types.Implements(t, stringer) || types.Implements(t, errorType)):
+		p.warn(e, rendersOnce+"; its type "+types.TypeString(t, nil)+" has a String or Error method, whose text templ prints but the browser cannot compute")
+		return 0, 0, false
+	case !isScalar(t):
+		p.errorAt(expr.Pos(), "this expression reads state, but its type "+types.TypeString(t, nil)+" has no text form")
+		return 0, 0, false
+	}
+	return start, end, true
+}
+
+// sharedReading returns the name of the first shared handler function expr
+// calls whose body reads state, or "".
+func (p *implicitPass) sharedReading(expr ast.Expr) string {
+	name := ""
+	ast.Inspect(expr, func(n ast.Node) bool {
+		if c, ok := n.(*ast.CallExpr); ok && name == "" {
+			if id, ok := ast.Unparen(c.Fun).(*ast.Ident); ok {
+				if lit := transpile.SharedLiteral(p.info, p.files, id); lit != nil && p.readsState(lit) {
+					name = id.Name
+				}
+			}
+		}
+		return name == ""
+	})
+	return name
+}
+
+// stringer and errorType are fmt.Stringer and error, whose method fmt
+// prints instead of the value.
+var (
+	stringer = types.NewInterfaceType([]*types.Func{
+		types.NewFunc(token.NoPos, nil, "String", types.NewSignatureType(nil, nil, nil, nil, types.NewTuple(types.NewParam(token.NoPos, nil, "", types.Typ[types.String])), false)),
+	}, nil).Complete()
+	errorType = types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
+)
+
+// structure warns when the header of an if, for or switch reads state: the
+// browser never renders the block again.
+func (p *implicitPass) structure(e parser.Expression) {
+	start, ok := p.target(e)
+	if !ok {
+		return
+	}
+	end := start + token.Pos(len(e.Value))
+	found := false
+	ast.Inspect(p.ast, func(n ast.Node) bool {
+		if found || n == nil || n.End() <= start || n.Pos() >= end {
+			return false
+		}
+		found = p.isLocalState(n)
+		return !found
+	})
+	switch {
+	case !found:
+	case p.shard != nil:
+		p.warn(e, shardLocal)
+	case p.signalParams:
+		p.warn(e, rendersOnce+rendersOnceHint+shardRule)
+	default:
+		p.warn(e, rendersOnce+rendersOnceHint)
+	}
+}
+
+// goExpr returns the generated Go expression that templ copied from e, and
+// where it stands in e.Value, which may hold spaces and comments around it;
+// or nil when there is not exactly one.
+func (p *implicitPass) goExpr(e parser.Expression) (expr ast.Expr, start, end int) {
+	pos, ok := p.target(e)
+	if !ok {
+		return nil, 0, 0
+	}
+	start, end, ok = tokenSpan(e.Value)
+	if !ok {
+		return nil, 0, 0
+	}
+	from, to := pos+token.Pos(start), pos+token.Pos(end)
+	ast.Inspect(p.ast, func(n ast.Node) bool {
+		if expr != nil || n == nil || n.End() <= from || n.Pos() > from {
+			return false
+		}
+		if x, ok := n.(ast.Expr); ok && n.Pos() == from && n.End() == to {
+			expr = x
+		}
+		return true
+	})
+	return expr, start, end
+}
+
+// tokenSpan returns where the Go tokens of value start and end, without the
+// spaces and comments around them.
+func tokenSpan(value string) (start, end int, ok bool) {
+	fset := token.NewFileSet()
+	var s scanner.Scanner
+	s.Init(fset.AddFile("", -1, len(value)), []byte(value), nil, 0)
+	start = -1
+	for {
+		pos, tok, lit := s.Scan()
+		if tok == token.EOF {
+			return start, end, start >= 0
+		}
+		if tok == token.SEMICOLON && lit == "\n" {
+			continue // inserted by the scanner
+		}
+		offset := int(pos) - 1 // the file's base is 1
+		if start < 0 {
+			start = offset
+		}
+		if lit == "" {
+			lit = tok.String()
+		}
+		end = offset + len(lit)
+	}
+}
+
+// target returns the position in the generated Go where templ wrote e.
+func (p *implicitPass) target(e parser.Expression) (token.Pos, bool) {
+	tgt, ok := p.f.sourceMap.TargetPositionFromSource(e.Range.From.Line, e.Range.From.Col)
+	if !ok || int(tgt.Line)+1 > p.tf.LineCount() {
+		return token.NoPos, false
+	}
+	return p.tf.LineStart(int(tgt.Line)+1) + token.Pos(tgt.Col), true
+}
+
+// readsState reports whether expr reads state the browser can change and
+// the server does not render again: inside a shard, state that comes from
+// its arguments is current after every render of the shard.
+func (p *implicitPass) readsState(expr ast.Node) bool {
+	found := false
+	ast.Inspect(expr, func(n ast.Node) bool {
+		found = found || p.isLocalState(n)
+		return !found
+	})
+	return found
+}
+
+// isLocalState reports state that n reads which is not an argument of the
+// shard the pass is in, if any.
+func (p *implicitPass) isLocalState(n ast.Node) bool {
+	return p.isState(n) && !(p.shard != nil && p.shard.argument(p, n))
+}
+
+// isState reports state the browser can change, by the translator's rule
+// for JS.Reactive: an expression of type signal or derived value, whatever
+// expression it is (a variable, a call, an element of a slice), the
+// Pending or Failed of a procedure, a shard or a form, or a form's Error. It decides by the types, so it also
+// holds in expressions that do not translate, which are then reported
+// instead of staying constant silently.
+func (p *implicitPass) isState(n ast.Node) bool {
+	switch n := n.(type) {
+	case *ast.Ident: // the type checker records identifiers apart
+		v, ok := p.info.Uses[n].(*types.Var)
+		return ok && isNamed(v.Type(), rxPath, "Signal", "Computed")
+	case *ast.SelectorExpr:
+		if tv, ok := p.info.Types[n]; ok && tv.IsValue() && isNamed(tv.Type, rxPath, "Signal", "Computed") {
+			return true
+		}
+		s := p.info.Selections[n]
+		if s == nil || s.Kind() != types.MethodVal {
+			return false
+		}
+		switch s.Obj().Name() {
+		case "Pending", "Failed":
+			return isNamed(s.Recv(), uiPath, "Proc0", "Proc1", "Proc2", "Proc3", "Shard0", "Shard1", "Shard2", "Shard3", "Form")
+		case "Error":
+			return isNamed(s.Recv(), uiPath, "Form")
+		}
+		return false
+	case ast.Expr:
+		tv, ok := p.info.Types[n]
+		return ok && tv.IsValue() && isNamed(tv.Type, rxPath, "Signal", "Computed")
+	}
+	return false
+}
+
+// uiPath is the package of procedures and shards.
+const uiPath = "github.com/yspoof/templstack/ui"
+
+// isNamed reports whether t is one of the named types of package path.
+func isNamed(t types.Type, path string, names ...string) bool {
+	if ptr, ok := types.Unalias(t).(*types.Pointer); ok {
+		t = ptr.Elem()
+	}
+	named, ok := types.Unalias(t).(*types.Named)
+	if !ok {
+		return false
+	}
+	obj := named.Origin().Obj()
+	return obj.Pkg() != nil && obj.Pkg().Path() == path && slices.Contains(names, obj.Name())
+}
+
+func (p *implicitPass) errorAt(pos token.Pos, msg string) {
+	p.errs = append(p.errs, p.f.errorAt(p.tf.Position(pos), msg))
+}
+
+func (p *implicitPass) warn(e parser.Expression, msg string) {
+	p.warns = append(p.warns, Error{File: p.f.templPath, Line: int(e.Range.From.Line) + 1, Column: int(e.Range.From.Col) + 1, Msg: msg})
+}
+
+func isBool(t types.Type) bool {
+	if t == nil {
+		return false
+	}
+	basic, ok := t.Underlying().(*types.Basic)
+	return ok && basic.Info()&types.IsBoolean != 0
+}
+
+// errorsOf returns the errors that err joins, or err alone.
+func errorsOf(err error) []error {
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		return joined.Unwrap()
+	}
+	return []error{err}
+}
+
+// translationErrors reports each error of the translator in err through
+// errorAt, at its own position or, when it has none, at pos. An error in
+// the body of a called function names the place of the rejected node,
+// which where gives.
+func translationErrors(err error, pos token.Pos, errorAt func(token.Pos, string), where func(token.Pos) string) {
+	for _, e := range errorsOf(err) {
+		at, msg := pos, e.Error()
+		if te, ok := e.(*transpile.Error); ok {
+			if te.Pos.IsValid() {
+				at = te.Pos
+			}
+			if te.At.IsValid() && where != nil {
+				msg += " (at " + where(te.At) + ")"
+			}
+		}
+		errorAt(at, msg)
+	}
+}
+
+// places returns where for translationErrors: the place of a position in
+// the package's files, as the template's base name, line and column for a
+// generated file, and as the file's base name, line and column for any
+// other. The source map of each template is the one it has now, which is
+// the one fset's positions were read from.
+func places(fset *token.FileSet, list []*file) func(token.Pos) string {
+	now := map[string]file{}
+	for _, f := range list {
+		now[f.goName] = *f
+	}
+	return func(pos token.Pos) string {
+		p := fset.Position(pos)
+		if f, ok := now[filepath.Base(p.Filename)]; ok {
+			if e := f.errorAt(p, ""); e.Line > 0 {
+				return fmt.Sprintf("%s:%d:%d", filepath.Base(f.templPath), e.Line, e.Column)
+			}
+		}
+		return fmt.Sprintf("%s:%d:%d", filepath.Base(p.Filename), p.Line, p.Column)
+	}
+}
+
+// binds reports whether attrs spread Bind or BindAt of package rx.
+func (p *implicitPass) binds(attrs []parser.Attribute) bool {
+	for _, a := range attrs {
+		if spread, ok := a.(*parser.SpreadAttributes); ok {
+			if expr, _, _ := p.goExpr(spread.Expression); slices.Contains([]string{"Bind", "BindAt"}, rxCall(p.info, expr)) {
+				return true
+			}
+		}
+	}
+	return false
+}

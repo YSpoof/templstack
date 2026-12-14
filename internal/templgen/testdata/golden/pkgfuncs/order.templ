@@ -1,0 +1,16 @@
+package pkgfuncs
+
+import . "github.com/yspoof/templstack/rx"
+
+// double is declared in the template.
+func double(n int) int {
+	return n * 2
+}
+
+// Order calls lineTotal in two expressions and double in one.
+templ Order() {
+	{{ price := State(ctx, 1999) }}
+	{{ qty := State(ctx, 1500) }}
+	<p>{ lineTotal(price.Get(), qty.Get()) }</p>
+	<p title={ Format(lineTotal(price.Get(), 1000) + double(qty.Get())) }>total</p>
+}

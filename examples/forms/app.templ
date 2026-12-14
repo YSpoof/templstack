@@ -1,0 +1,75 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page is the page for /: the sign-up form, and a list whose dialog adds
+// items. Without JavaScript the browser posts a form to this page; a
+// failure is this page again with status 422, the errors next to the
+// fields and the input kept. With JavaScript the runtime submits it in
+// place. The flash of a redirect shows at the top; the flash of an answer
+// in place, in the toast that on.Flash fills, with no script of the page's
+// own.
+//
+//templstack:page
+templ Page() {
+	{{ v := signUp.Values(SignUp{}) }}
+	{{ kind, text := ui.Flashed(ctx) }}
+	{{ dialog := Ref(ctx) }}
+	{{ toast := State(ctx, on.FlashMessage{}) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Forms</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			if text != "" {
+				<p class={ "flash flash-" + kind } role="status">{ text }</p>
+			}
+			<p
+				class="toast"
+				role="status"
+				hidden?={ toast.Get().Text == "" }
+				{ Attr("data-kind", toast.Get().Kind)... }
+				{ on.Flash(func(f on.FlashMessage) { toast.Set(f) })... }
+			>{ toast.Get().Text }</p>
+			<h1>Sign up</h1>
+			<form { signUp.Attrs()... }>
+				<p class="form-error" role="alert">{ signUp.Error("") }</p>
+				<p><label>Name <input name="Name" value={ v.Name }/></label> <span class="name-error">{ signUp.Error("Name") }</span></p>
+				<p><label>Age <input name="Age" type="number" value={ ageText(v.Age) }/></label> <span class="age-error">{ signUp.Error("Age") }</span></p>
+				<p><label>City <input name="Address.City" value={ v.Address.City }/></label> <span class="city-error">{ signUp.Error("Address.City") }</span></p>
+				<p><label><input name="Terms" type="checkbox" checked?={ v.Terms }/> I accept the terms</label> <span class="terms-error">{ signUp.Error("Terms") }</span></p>
+				<button class="submit" disabled?={ signUp.Pending() }>Sign up</button>
+				<span class="failed">{ signUp.Failed() }</span>
+			</form>
+			<h2>Shopping list</h2>
+			@itemList.Component()
+			<button class="open" { on.Click(func() { addItem.Reset(); dialog.ShowModal() })... }>Add items</button>
+			<dialog class="add" { dialog.Attr()... }>
+				<form { addItem.Attrs()... }>
+					<p><label>Item <input name="Name" autocomplete="off"/></label> <span class="item-error">{ addItem.Error("Name") }</span></p>
+					<button class="add-submit" disabled?={ addItem.Pending() }>Add</button>
+					<button class="close" type="button" { on.Click(func() { dialog.Close() })... }>Done</button>
+					<span class="add-failed">{ addItem.Failed() }</span>
+				</form>
+			</dialog>
+		</body>
+	</html>
+}
+
+// Items is the list's shard: the items added so far.
+templ Items() {
+	<ul class="items">
+		for _, name := range listed() {
+			<li>{ name }</li>
+		}
+	</ul>
+}

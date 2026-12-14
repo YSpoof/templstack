@@ -1,0 +1,17 @@
+package oldhandlers
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Old writes the handler forms that package on replaced.
+templ Old() {
+	{{ n := State(ctx, 1) }}
+	<button onclick={ On(func() { n.Set(2) }) }>old wrapper</button>
+	<button { On("click", func() { n.Set(3) })... }>old spread</button>
+	<button { OnClick(func() { n.Set(4) })... }>older spread</button>
+	<input { OnInput(func() { n.Set(5) })... } { OnChange(func() { n.Set(6) })... } { OnEvent("keydown", func() { n.Set(7) })... }/>
+	<p { on.Clik(func() { n.Set(8) })... }></p>
+}

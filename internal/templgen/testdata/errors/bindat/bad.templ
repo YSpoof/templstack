@@ -1,0 +1,24 @@
+package bindat
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Bad(name string) {
+	{{ rows := State(ctx, []Row{{Key: 1}}) }}
+	{{ keyless := State(ctx, []Keyless{{}}) }}
+	{{ tags := State(ctx, []Tag{{Key: "a"}}) }}
+	{{ named := State(ctx, []Named{{Key: 1}}) }}
+	{{ embedded := State(ctx, []Embedded{{Key: 1}}) }}
+	{{ texts := State(ctx, []string{"a"}) }}
+	<input { BindAt(rows, 1, "Prize")... }/>
+	<input { BindAt(rows, 1, "Key")... }/>
+	<input { BindAt(rows, 1, "Tags")... }/>
+	<input { BindAt(rows, 1, "note")... }/>
+	<input { BindAt(keyless, 1, "Note")... }/>
+	<input { BindAt(tags, 1, "Name")... }/>
+	<input { BindAt(named, 1, "Note")... }/>
+	<input { BindAt(texts, 1, "Note")... }/>
+	<input { BindAt(embedded, 1, "Label")... }/>
+	<select { BindAt(rows, 1, "Note", Lazy)... }><option>a</option></select>
+	<input { BindAt(rows, 1, name)... }/>
+	<input { BindAt(named, ID(1), "Note")... }/>
+}

@@ -1,0 +1,6 @@
+a/a.go:6:1: directory a holds the typed links (//templstack:links at a/a.go:1), so it cannot be a parameter
+a/a.go:9:6: directory a holds the typed links (//templstack:links at a/a.go:1), so it cannot hold page A: move it to another directory
+app.go:1:1: the root package cannot hold the typed links, since every page package imports them and the root imports every page package: put //templstack:links in a package of its own, such as links/links.go
+b/b.go:1:1: a second links package: directory b carries //templstack:links, as directory a does at a/a.go:1: a tree has one links package
+c/c.go:1:1: //templstack:links takes no arguments
+d/d.go:3:1: //templstack:links must be above the package clause: put it in the comment above package d

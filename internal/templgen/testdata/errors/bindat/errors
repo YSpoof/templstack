@@ -1,0 +1,10 @@
+bad.templ:12:27: Row has no field "Prize"
+bad.templ:13:27: the Key field cannot be bound: writing it would move the binding to another row
+bad.templ:14:27: field "Tags" of Row has type []string: BindAt binds a field that holds a string, bool, int or float64
+bad.templ:15:27: Row has no field "note"
+bad.templ:16:18: Keyless needs a Key field of type int to be bound by key
+bad.templ:17:24: Tag: the Key field has type string, so the key must have type string, not int
+bad.templ:18:25: Named: the Key field has type ID, so the key must have type ID, not int
+bad.templ:19:18: BindAt binds a field of a row: pass a signal of a slice of structs, not Signal[[]string]
+bad.templ:20:31: Embedded has no field "Label"
+bad.templ:21:36: a select writes its signal on each choice; Lazy and Debounce apply to text and number fields

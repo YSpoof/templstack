@@ -1,0 +1,22 @@
+package frameworkevents
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Names binds framework event names through on.Event: the output is the
+// same as without the warnings they get.
+templ Names() {
+	{{ n := State(ctx, 0) }}
+	<div
+		{ on.Document(on.Event("templstack:flash", func(e Event) { n.Set(n.Get() + 1) }))... }
+		{ on.Document(on.Event("templstack:error", func() { n.Set(0) }))... }
+		{ on.Document(on.Event("templstack:flsh", func() { n.Set(1) }))... }
+		{ on.Document(on.Event("templstack:navigate", func() { n.Set(2) }))... }
+		{ on.Event("templstack:navigate", func() { n.Set(3) })... }
+		{ on.Window(on.Event("templstack:shard", func() { n.Set(4) }))... }
+		{ on.Event("TEMPLSTACK:leave", func() { n.Set(5) })... }
+	>{ n.Get() }</div>
+}

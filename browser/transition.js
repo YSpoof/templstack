@@ -1,0 +1,224 @@
+// View transitions (design of add-view-transitions): the runtime starts
+// document.startViewTransition around a swap the page opted in to, with
+// data-templstack-transition; CSS names and animates. aroundSwap is the one
+// wrapper, whoever fills the swap: a shard's update here, a navigation's
+// swap in the navigation half.
+
+import { call, firstChild, get, getAttribute, has, localName, nextSibling, nodeType, parentNode } from "./dom.js";
+import { keepsWhole } from "./keep.js";
+
+const elementNode = 1;
+
+const transitionAttribute = "data-templstack-transition";
+
+/**
+ * transitionTypes are the types a transition carries, which CSS selects with
+ * :active-view-transition-type() (browser/testdata/protocol.json).
+ */
+export const transitionTypes = ["forward", "back", "shard"];
+
+/**
+ * optedIn reports whether element and its ancestors ask for a transition:
+ * any value of the attribute but "off" (any case) turns it on, "off" on any
+ * of them wins. For a shard's update (shard true) the html element cannot
+ * turn it on: a page-wide setting does not animate every shard; its "off"
+ * still counts. The rule's cases: browser/testdata/transitions.json.
+ */
+export const optedIn = (element, { shard = false } = {}) => {
+  let on = false;
+  for (let el = element; el !== null && nodeType(el) === elementNode; el = parentNode(el)) {
+    const value = getAttribute(el, transitionAttribute);
+    if (value === null) continue;
+    if (value.trim().toLowerCase() === "off") return false;
+    if (!shard || localName(el) !== "html") on = true;
+  }
+  return on;
+};
+
+/**
+ * canAnimate reports whether document may run a view transition now: the
+ * browser has the API, the visitor does not prefer reduced motion, the
+ * document is shown.
+ */
+export const canAnimate = (document) => {
+  if (!has(document, "startViewTransition") || get(document, "visibilityState") === "hidden") return false;
+  const view = get(document, "defaultView");
+  return view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches !== true;
+};
+
+/**
+ * keptCount numbers the temporary names of kept elements in a document.
+ */
+let keptCount = 0;
+
+/**
+ * nameKept gives each element of kept that has no view-transition-name of
+ * its own a temporary one, so it is captured on its own and not cross-faded
+ * with the page; it returns the function that removes them. A temporary
+ * name still in place (the previous transition, still animating) is the
+ * runtime's own: it is replaced, and its remover then leaves the new one.
+ */
+const nameKept = (kept) => {
+  const named = [];
+  for (const el of kept) {
+    const style = get(el, "style");
+    const view = get(get(el, "ownerDocument"), "defaultView");
+    const own = view?.getComputedStyle?.(el).viewTransitionName;
+    const ours = call(style, "getPropertyValue", "view-transition-name").startsWith("templstack-keep-");
+    if (!ours && own !== undefined && own !== "" && own !== "none") continue;
+    const name = `templstack-keep-${++keptCount}`;
+    call(style, "setProperty", "view-transition-name", name);
+    named.push([style, name]);
+  }
+  return () => {
+    for (const [style, name] of named) {
+      if (call(style, "getPropertyValue", "view-transition-name") === name) call(style, "removeProperty", "view-transition-name");
+    }
+  };
+};
+
+/**
+ * aroundSwap runs swap, inside a view transition of type when the element
+ * decidedBy (and its ancestors, decision 1 of the design) asked for one and
+ * the document can animate; unless skip. kept lists the whole kept elements
+ * that take part, named for the transition. Without a transition the swap
+ * runs at once and nothing is returned (its error is thrown): the callers
+ * go on in the order they had before view transitions. In one, it returns
+ * a promise that settles when the swap ran: resolved, or rejected with its
+ * error. A newer transition skips the running one's animation; its swap
+ * still runs. A browser that refuses the transition gets the swap at once,
+ * as without one; one that does not call the update in time (no frame
+ * rendered: see updateWait) gets the swap without the transition. The swap
+ * runs once, whoever calls it.
+ */
+export const aroundSwap = (document, swap, { type, decidedBy, kept = [], skip = false }) => {
+  if (skip || decidedBy === null || !optedIn(decidedBy, { shard: type === "shard" }) || !canAnimate(document)) {
+    swap();
+    return undefined;
+  }
+  const unname = nameKept(kept);
+  const done = Promise.withResolvers();
+  let ran = false;
+  let timer;
+  const once = () => {
+    if (ran) return;
+    ran = true;
+    clearTimeout(timer);
+    try {
+      swap();
+      done.resolve();
+    } catch (error) {
+      done.reject(error);
+      throw error;
+    }
+  };
+  const transition = startTransition(document, once, type);
+  if (transition === null) {
+    unname();
+    swap();
+    return undefined;
+  }
+  transition.finished.then(unname, unname);
+  // The swap's outcome reaches the caller through done; a skipped
+  // transition's ready rejects by design.
+  transition.ready.catch(() => {});
+  transition.updateCallbackDone.catch(() => {});
+  timer = setTimeout(() => abandon(transition, once, unname, () => ran), updateWait);
+  return done.promise;
+};
+
+/**
+ * updateWait (ms) bounds the wait for the browser to call a transition's
+ * update, which it does once it captured the old page, at a rendering
+ * opportunity: long against a frame, short for a visitor. Where none comes
+ * (headless Chrome under a virtual time budget renders no frame; a
+ * minimised or throttled window may not for long) the transition is
+ * abandoned. skipWait (ms) is how long a skipped transition may still take
+ * to call it.
+ */
+const updateWait = 500;
+const skipWait = 100;
+
+/**
+ * abandon skips transition, which by the standard ("skip the view
+ * transition" before the update callback was called schedules it) makes the
+ * browser call the update without animating; if it still has not (ran())
+ * skipWait later, the swap runs directly and the temporary names go.
+ */
+const abandon = (transition, once, unname, ran) => {
+  try {
+    transition.skipTransition();
+  } catch {
+    // Not a standard transition object: the fallback below shows the page.
+  }
+  setTimeout(() => {
+    if (ran()) return;
+    unname();
+    try {
+      once();
+    } catch {
+      // once rejected the promise the caller awaits with the error.
+    }
+  }, skipWait);
+};
+
+/**
+ * startTransition starts a view transition of type around swap, or returns
+ * null when the browser refuses one.
+ */
+const startTransition = (document, swap, type) => {
+  try {
+    return call(document, "startViewTransition", { update: swap, types: [type] });
+  } catch {
+    // A browser without types takes the update function alone.
+  }
+  try {
+    return call(document, "startViewTransition", swap);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * wholeKept returns the outermost whole kept elements between the comments
+ * start and end: those a shard's update leaves as they are.
+ */
+export const wholeKept = (start, end) => {
+  const found = [];
+  const visit = (node) => {
+    for (let n = node; n !== null && n !== end; n = nextSibling(n)) {
+      if (nodeType(n) !== elementNode) continue;
+      if (keepsWhole(n)) found.push(n);
+      else visit(firstChild(n));
+    }
+  };
+  visit(nextSibling(start));
+  return found;
+};
+
+/**
+ * shown holds, per shard instance (its start comment), the content of the
+ * last answer it received, its token removed: an answer equal to it changes
+ * nothing worth animating.
+ */
+const shown = new WeakMap();
+
+/**
+ * shardSwap runs swap, the update of the shard between start and end to
+ * html, an answer whose markers carry token, around a view transition of
+ * type shard when an element around it opted in and the answer differs from
+ * the last one; the first update always counts as a change (a deferred
+ * part's fallback turning into its content). swap returns false when it
+ * changed nothing (superseded); the answer counts as shown once it ran. It
+ * returns what aroundSwap does: a promise in a transition, nothing without
+ * one.
+ */
+export const shardSwap = (start, end, html, token, swap) => {
+  const content = token === null ? html : html.replaceAll(token, "");
+  const same = shown.get(start) === content;
+  const run = () => {
+    if (swap() !== false) shown.set(start, content);
+  };
+  const document = get(start, "ownerDocument");
+  return aroundSwap(document, run, { type: "shard", decidedBy: parentNode(start), kept: same ? [] : wholeKept(start, end), skip: same });
+};

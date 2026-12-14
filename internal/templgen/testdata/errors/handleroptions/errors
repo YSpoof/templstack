@@ -1,0 +1,24 @@
+options.templ:13:13: an option of a handler is written in the handler's call: a variable of package on such as on.Prevent, or on.Debounce, on.Throttle or on.Keys with constant arguments, as on.Click(func() { ... }, on.Prevent)
+options.templ:14:39: an option of a handler is written in the handler's call: a variable of package on such as on.Prevent, or on.Debounce, on.Throttle or on.Keys with constant arguments
+options.templ:15:51: the duration of on.Debounce has to be a constant, such as 300*time.Millisecond
+options.templ:16:51: a duration is a whole number of milliseconds from 1ms to 1h, not 1.5ms
+options.templ:17:51: a duration is a whole number of milliseconds from 1ms to 1h, not 2h0m0s
+options.templ:18:41: "return" is not a key name: a key is one of ctrl, alt, shift, meta, enter, escape, tab, space, backspace, delete, insert, home, end, pageup, pagedown, arrowup, arrowdown, arrowleft, arrowright, f1 to f12, a to z and 0 to 9, in lower case
+options.templ:19:41: keys "a" and "b" are two keys that are not modifiers; on.Keys takes one, with any modifiers
+options.templ:20:41: on.Keys takes one key that is not a modifier, such as "enter", with any modifiers
+options.templ:21:41: on.Keys takes the key names as constants, such as on.Keys("ctrl", "s")
+options.templ:22:48: on.Once is given twice
+options.templ:23:51: on.Passive and on.Prevent cannot stand together: a passive listener cannot prevent the default action
+options.templ:24:65: on.Debounce and on.Throttle cannot stand together: a handler is delayed one way
+options.templ:25:51: on.Outside cannot stand with on.Stop, which would act on an event meant for another element
+options.templ:26:48: on.Outside cannot stand with on.Self: it listens on the document, in the capture phase
+options.templ:27:49: on.Outside needs an element to be outside of, but a handler of on.Window listens on the window, which has none
+options.templ:28:51: on.Self compares the event's target with the element, but a handler of on.Document listens on the document; spread the handler on the element itself
+options.templ:29:39: on.Keys filters keyboard events (keydown, keyup, keypress), not click
+options.templ:30:51: on.Keys filters keyboard events (keydown, keyup, keypress), not my-event
+options.templ:31:19: focus fires on the window, not on the document: write on.Window(on.Focus(func() { ... }))
+options.templ:32:20: a select writes its signal on each choice; Lazy and Debounce apply to text and number fields
+options.templ:33:13: an option of a handler is written in the handler's call: a variable of package on such as on.Prevent, or on.Debounce, on.Throttle or on.Keys with constant arguments, as on.Click(func() { ... }, on.Prevent)
+options.templ:34:41: "Enter" is not a key name: a key is one of ctrl, alt, shift, meta, enter, escape, tab, space, backspace, delete, insert, home, end, pageup, pagedown, arrowup, arrowdown, arrowleft, arrowright, f1 to f12, a to z and 0 to 9, in lower case
+options.templ:35:39: an option of a handler is written in the handler's call: a variable of package on such as on.Prevent, or on.Debounce, on.Throttle or on.Keys with constant arguments
+options.templ:36:41: an option of a handler is written in the handler's call: a variable of package on such as on.Prevent, or on.Debounce, on.Throttle or on.Keys with constant arguments

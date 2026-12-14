@@ -1,0 +1,204 @@
+// The signal table of a page or shard answer (add-signal-table): the server
+// writes each signal, derived value and form that the render's markers
+// capture once, in the comment
+//
+//   <!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...]}-->
+//
+// and the markers refer to them, a signal or derived value as [id], a form
+// by its name. A page holds its table before the body's end tag, a shard
+// answer at its end. Only a table with the render's token counts, the last
+// one; it is checked whole here, and its entries are decoded by wire.js and
+// form.js on every reference. A render without a table (ui.NewContext)
+// writes its captures inline, which wire.js reads as before.
+
+import { get, nodeType, parentNode, removeChild } from "./dom.js";
+
+const commentNode = 8;
+const containers = new Set([1, 9, 11]); // element, document, fragment
+
+/**
+ * A signal's identity, the server's forms (parseSignalID in ui/shardserve.go):
+ * an integer from 0 to 2^53-1 outside every shard, "INSTANCE:n" inside one.
+ * A shard instance is its place among the shards of each level: 1, 2.1, ...
+ */
+const scopedForm = /^([1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}):(0|[1-9][0-9]{0,8})$/;
+export const isIdentity = (id) => (Number.isSafeInteger(id) && id >= 0) || (typeof id === "string" && scopedForm.test(id));
+
+/** quiet holds the errors already reported for their root, which the binding that meets one does not report again. */
+const quiet = new WeakSet();
+
+/**
+ * reportSkipped reports a binding skipped with error, unless the error is
+ * one the signal table reported once for its root already.
+ */
+export const reportSkipped = (text, error) => {
+  if (!quiet.has(error)) console.error(text, error);
+};
+
+/**
+ * lastTable returns the last comment, in document order, under the nodes
+ * given (searched from the end, their subtrees included) whose text starts
+ * with prefix, or null.
+ */
+const lastTable = (nodes, prefix) => {
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const node = nodes[i];
+    const type = nodeType(node);
+    if (type === commentNode && node.data.startsWith(prefix)) return node;
+    if (!containers.has(type)) continue;
+    const found = lastTable(Array.from(get(node, "childNodes")), prefix);
+    if (found !== null) return found;
+  }
+  return null;
+};
+
+/**
+ * isReference reports whether entry is a reference to a table entry, [id].
+ */
+export const isReference = (entry) => Array.isArray(entry) && entry.length === 1;
+
+/** isSignalEntry reports whether entry has the shape of a signal entry, [id, TYPE, value] or with a binding. */
+const isSignalEntry = (e) => (e.length === 3 || e.length === 4) && typeof e[1] === "string" && e[1] !== "=";
+
+/** isDerivedEntry reports whether entry has the shape of a derived entry, [id, "=", REF, PAYLOAD]. */
+const isDerivedEntry = (e) => e.length === 4 && e[1] === "=" && typeof e[2] === "string" && Array.isArray(e[3]);
+
+/** isErrorMap reports whether v is a plain object whose values are strings. */
+const isErrorMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((m) => typeof m === "string");
+
+/**
+ * parseTable reads the JSON of a table and checks it whole: members s and
+ * f only, arrays; each signal or derived entry well formed, each identity
+ * once; each form entry [NAME, ERRORS], each name once. It throws for a
+ * table that fails any check. The values are checked when a reference
+ * decodes them, against the type the expression expects.
+ */
+export const parseTable = (text) => {
+  const table = JSON.parse(text);
+  if (table === null || typeof table !== "object" || Array.isArray(table)) throw new Error("a signal table is an object");
+  for (const member of Object.keys(table)) {
+    if (member !== "s" && member !== "f") throw new Error(`unknown member ${JSON.stringify(member)}`);
+    if (!Array.isArray(table[member])) throw new Error(`member ${member} is not an array`);
+  }
+  const signals = new Map();
+  for (const entry of table.s ?? []) {
+    const ok = Array.isArray(entry) && isIdentity(entry[0]) && (isSignalEntry(entry) || isDerivedEntry(entry));
+    if (!ok) throw new Error(`malformed entry ${JSON.stringify(entry)}`);
+    const key = JSON.stringify(entry[0]);
+    if (signals.has(key)) throw new Error(`identity ${key} twice`);
+    signals.set(key, entry);
+  }
+  const forms = new Map();
+  for (const entry of table.f ?? []) {
+    const ok = Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string" && entry[0] !== "" && isErrorMap(entry[1]);
+    if (!ok) throw new Error(`malformed form entry ${JSON.stringify(entry)}`);
+    if (forms.has(entry[0])) throw new Error(`form ${JSON.stringify(entry[0])} twice`);
+    forms.set(entry[0], entry[1]);
+  }
+  return { signals, forms };
+};
+
+/**
+ * dropTable removes the signal table of token from nodes, a render's parse,
+ * where it stands, without reading it, and returns the table's comment
+ * (null for none) and nodes without it.
+ */
+export const dropTable = (nodes, token) => {
+  const node = token === null ? null : lastTable(nodes, `ts= ${token} `);
+  if (node === null) return [null, nodes];
+  const parent = parentNode(node);
+  if (parent !== null) removeChild(parent, node);
+  return [node, nodes.filter((n) => n !== node)];
+};
+
+/**
+ * takeTable finds the signal table of a render under nodes, the last
+ * comment ts= TOKEN of the render's token, removes it from its parent, and
+ * returns the state of the table that the markers of that render resolve
+ * their references in, with nodes without the table. Without a token there
+ * is none: no marker counts. A table that fails parseTable is refused
+ * whole, reported once.
+ */
+export const takeTable = (nodes, token) => {
+  const state = { signals: null, forms: null, problem: "missing", reported: false };
+  const [node, rest] = dropTable(nodes, token);
+  if (node === null) return [state, rest];
+  try {
+    Object.assign(state, parseTable(node.data.slice(token.length + 5)), { problem: null });
+  } catch (error) {
+    state.problem = "malformed";
+    state.reported = true;
+    console.error("templstack: malformed signal table refused; no marker that refers to it is bound", error);
+  }
+  return [state, rest];
+};
+
+/** pages holds the table state of each root start bound, for pageTableOf. */
+const pages = new WeakMap();
+
+/**
+ * pageTable takes the signal table of root, a page or the body a navigation
+ * adopted, as takeTable does, and returns its state.
+ */
+export const pageTable = (root, token) => {
+  const [state] = takeTable([root], token);
+  pages.set(root, state);
+  return state;
+};
+
+/**
+ * pageTableOf returns the state of the table pageTable took for root, so a
+ * test sees that it was released after the binding pass.
+ */
+export const pageTableOf = (root) => pages.get(root);
+
+/**
+ * releaseTable drops a table's entries once the binding pass that read it
+ * ended: later requests carry live values and need none of them.
+ */
+export const releaseTable = (state) => {
+  state.signals = null;
+  state.forms = null;
+  state.problem = "released";
+};
+
+/**
+ * unavailable throws for a reference to a table that is missing or was
+ * refused; the root reports it once, and its bindings do not.
+ */
+const unavailable = (state) => {
+  if (state.problem === "released") throw new Error("the signal table was released after binding");
+  const error = new Error(`the signal table is ${state.problem}`);
+  if (!state.reported) {
+    state.reported = true;
+    if (state.problem === "missing") console.error("templstack: the signal table is missing; no marker that refers to it is bound", error);
+  }
+  quiet.add(error);
+  throw error;
+};
+
+/**
+ * tableEntry returns the entry of identity id in the table of ctx's
+ * render: a signal entry or a derived entry, as written.
+ */
+export const tableEntry = (ctx, id) => {
+  const state = ctx.signalTable;
+  if (state === undefined) throw new Error(`reference [${JSON.stringify(id)}] outside a render with a signal table`);
+  if (state.problem !== null) unavailable(state);
+  const entry = state.signals.get(JSON.stringify(id));
+  if (entry === undefined) throw new Error(`identity ${JSON.stringify(id)} has no entry in the signal table`);
+  return entry;
+};
+
+/**
+ * tableForm returns the errors the table of ctx's render holds for form
+ * name.
+ */
+export const tableForm = (ctx, name) => {
+  const state = ctx.signalTable;
+  if (state === undefined) throw new Error(`form ${JSON.stringify(name)} outside a render with a signal table`);
+  if (state.problem !== null) unavailable(state);
+  const errors = state.forms.get(name);
+  if (errors === undefined) throw new Error(`form ${JSON.stringify(name)} has no entry in the signal table`);
+  return errors;
+};

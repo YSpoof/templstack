@@ -1,0 +1,31 @@
+package integration
+
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Print is the todo list on a page of its own, for printing: no
+// navigation and no stylesheet, so it is bare and writes the whole
+// document. Its checkbox hides the finished entries in the browser, so it
+// loads the runtime with @ui.Scripts(), as the root layout does.
+//
+//templstack:page bare
+templ Print() {
+	{{ hideDone := State(ctx, false) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Todo list</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Todo list</h1>
+			<label><input type="checkbox" class="hide-done" { Bind(hideDone)... }/> Hide finished entries</label>
+			<ul class="print-tasks">
+				for _, item := range currentTasks() {
+					<li hidden?={ item.Done && hideDone.Get() }>{ If(item.Done, "☑", "☐") } { item.Title }</li>
+				}
+			</ul>
+		</body>
+	</html>
+}

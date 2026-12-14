@@ -1,0 +1,12 @@
+package formrows
+
+templ Bad(i int) {
+	<p>{ order.Error("Items") }</p>
+	<p>{ order.Error("Items.0") }</p>
+	<p>{ order.Error("Items.Price") }</p>
+	<input name={ order.Name("Items", i, "Prize") }/>
+	<input name={ order.Name("Itemz", i, "Price") }/>
+	<input name={ order.Name("Customer", i, "Price") }/>
+	<p>{ order.Error("Items.0.Price") }</p>
+	<p>{ order.Error("Items.12.Description") }</p>
+}

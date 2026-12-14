@@ -1,0 +1,13 @@
+package collisionfiles
+
+import . "github.com/yspoof/templstack/rx"
+
+// Snapshot and Keep meet names that rx brings to each of the three files
+// that import it with a dot: each collision is reported once.
+templ Snapshot() {
+	<p>{ Format(1) }</p>
+}
+
+templ Keep() {
+	<p>{ Format(3) }</p>
+}

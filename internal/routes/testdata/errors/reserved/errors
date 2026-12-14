@@ -1,0 +1,7 @@
+app.go:6:6: the root package declares Handler, which the generated routes_templstack.go declares or imports: rename it
+app.go:8:5: the root package declares strconv, which the generated routes_templstack.go declares or imports: rename it
+app.go:10:6: the root package declares templstackState: names starting with templstack are reserved for generated code
+app.go:14:6: the root package declares strings, which the generated routes_templstack.go declares or imports: rename it
+app.go:16:6: the root package declares path, which the generated routes_templstack.go declares or imports: rename it
+app.go:18:5: the root package declares url, which the generated routes_templstack.go declares or imports: rename it
+app.go:21:6: the root package declares ServiceWorker, which the generated routes_templstack.go declares or imports: rename it

@@ -1,0 +1,13 @@
+package plainstate
+
+import . "github.com/yspoof/templstack/rx"
+
+// Disclosure reads state only where it stays as templ writes it: an if
+// header, a class and a style. Its generated file is what templ generates.
+templ Disclosure() {
+	{{ open := State(ctx, false) }}
+	if open.Get() {
+		<p class={ If(open.Get(), "open", "closed") }>open</p>
+		<p style={ If(open.Get(), "color: red", "") }>styled</p>
+	}
+}

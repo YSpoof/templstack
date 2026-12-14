@@ -1,0 +1,602 @@
+{
+ "kinds": [
+  {
+   "value": "b",
+   "valid": true
+  },
+  {
+   "value": "c",
+   "valid": true
+  },
+  {
+   "value": "y",
+   "valid": true
+  },
+  {
+   "value": "e",
+   "valid": true
+  },
+  {
+   "value": "w",
+   "valid": true
+  },
+  {
+   "value": "d",
+   "valid": true
+  },
+  {
+   "value": "g",
+   "valid": true
+  },
+  {
+   "value": "t",
+   "valid": true
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "a",
+   "valid": false
+  },
+  {
+   "value": "m",
+   "valid": false
+  },
+  {
+   "value": "x",
+   "valid": false
+  },
+  {
+   "value": "E",
+   "valid": false
+  },
+  {
+   "value": "W",
+   "valid": false
+  },
+  {
+   "value": "D",
+   "valid": false
+  },
+  {
+   "value": "ew",
+   "valid": false
+  },
+  {
+   "value": "1",
+   "valid": false
+  },
+  {
+   "value": "T",
+   "valid": false
+  }
+ ],
+ "handlerOptions": [
+  {
+   "value": "e prevent",
+   "valid": true
+  },
+  {
+   "value": "e stop",
+   "valid": true
+  },
+  {
+   "value": "e once",
+   "valid": true
+  },
+  {
+   "value": "e self",
+   "valid": true
+  },
+  {
+   "value": "e capture",
+   "valid": true
+  },
+  {
+   "value": "e passive",
+   "valid": true
+  },
+  {
+   "value": "e outside",
+   "valid": true
+  },
+  {
+   "value": "e debounce:300",
+   "valid": true
+  },
+  {
+   "value": "e throttle:1000",
+   "valid": true
+  },
+  {
+   "value": "e keys:enter",
+   "valid": true
+  },
+  {
+   "value": "e prevent,stop,once,self,capture,keys:ctrl+alt+shift+meta+a",
+   "valid": true
+  },
+  {
+   "value": "e once,passive,outside,throttle:5",
+   "valid": true
+  },
+  {
+   "value": "w prevent,keys:ctrl+s",
+   "valid": true
+  },
+  {
+   "value": "d stop,once,capture,debounce:1",
+   "valid": true
+  },
+  {
+   "value": "e debounce:3600000",
+   "valid": true
+  },
+  {
+   "value": "e keys:f12",
+   "valid": true
+  },
+  {
+   "value": "e keys:shift+9",
+   "valid": true
+  },
+  {
+   "value": "e keys:space",
+   "valid": true
+  },
+  {
+   "value": "e passive,debounce:20",
+   "valid": true
+  },
+  {
+   "value": "e active",
+   "valid": true
+  },
+  {
+   "value": "e stop,once,self,capture,active,keys:enter",
+   "valid": true
+  },
+  {
+   "value": "w active,keys:enter",
+   "valid": true
+  },
+  {
+   "value": "d active",
+   "valid": true
+  },
+  {
+   "value": "e",
+   "valid": false
+  },
+  {
+   "value": "e ",
+   "valid": false
+  },
+  {
+   "value": "e prevent,",
+   "valid": false
+  },
+  {
+   "value": "e ,prevent",
+   "valid": false
+  },
+  {
+   "value": "e Prevent",
+   "valid": false
+  },
+  {
+   "value": "e later",
+   "valid": false
+  },
+  {
+   "value": "e stop,prevent",
+   "valid": false
+  },
+  {
+   "value": "e prevent,active",
+   "valid": false
+  },
+  {
+   "value": "e passive,active",
+   "valid": false
+  },
+  {
+   "value": "e active,outside",
+   "valid": false
+  },
+  {
+   "value": "e active,debounce:300",
+   "valid": false
+  },
+  {
+   "value": "e active,throttle:300",
+   "valid": false
+  },
+  {
+   "value": "e active,stop",
+   "valid": false
+  },
+  {
+   "value": "e active,active",
+   "valid": false
+  },
+  {
+   "value": "e active:1",
+   "valid": false
+  },
+  {
+   "value": "e prevent,prevent",
+   "valid": false
+  },
+  {
+   "value": "e debounce",
+   "valid": false
+  },
+  {
+   "value": "e debounce:",
+   "valid": false
+  },
+  {
+   "value": "e debounce:0",
+   "valid": false
+  },
+  {
+   "value": "e debounce:030",
+   "valid": false
+  },
+  {
+   "value": "e debounce:3600001",
+   "valid": false
+  },
+  {
+   "value": "e debounce:1.5",
+   "valid": false
+  },
+  {
+   "value": "e debounce:-1",
+   "valid": false
+  },
+  {
+   "value": "e prevent:1",
+   "valid": false
+  },
+  {
+   "value": "e keys",
+   "valid": false
+  },
+  {
+   "value": "e keys:",
+   "valid": false
+  },
+  {
+   "value": "e keys:Enter",
+   "valid": false
+  },
+  {
+   "value": "e keys:return",
+   "valid": false
+  },
+  {
+   "value": "e keys:shift+ctrl+a",
+   "valid": false
+  },
+  {
+   "value": "e keys:ctrl",
+   "valid": false
+  },
+  {
+   "value": "e keys:a+b",
+   "valid": false
+  },
+  {
+   "value": "e keys:a+ctrl",
+   "valid": false
+  },
+  {
+   "value": "e keys:ctrl+ctrl+a",
+   "valid": false
+  },
+  {
+   "value": "e keys:?",
+   "valid": false
+  },
+  {
+   "value": "e keys:f13",
+   "valid": false
+  },
+  {
+   "value": "e passive,prevent",
+   "valid": false
+  },
+  {
+   "value": "e prevent,passive",
+   "valid": false
+  },
+  {
+   "value": "e debounce:1,throttle:1",
+   "valid": false
+  },
+  {
+   "value": "e prevent,outside",
+   "valid": false
+  },
+  {
+   "value": "e stop,outside",
+   "valid": false
+  },
+  {
+   "value": "e self,outside",
+   "valid": false
+  },
+  {
+   "value": "e capture,outside",
+   "valid": false
+  },
+  {
+   "value": "w self",
+   "valid": false
+  },
+  {
+   "value": "d outside",
+   "valid": false
+  },
+  {
+   "value": "w outside",
+   "valid": false
+  },
+  {
+   "value": "b prevent",
+   "valid": false
+  },
+  {
+   "value": "x once",
+   "valid": false
+  },
+  {
+   "value": "e once prevent",
+   "valid": false
+  }
+ ],
+ "modelOptions": [
+  {
+   "value": "lazy",
+   "valid": true
+  },
+  {
+   "value": "debounce:300",
+   "valid": true
+  },
+  {
+   "value": "debounce:1",
+   "valid": true
+  },
+  {
+   "value": "debounce:3600000",
+   "valid": true
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "Lazy",
+   "valid": false
+  },
+  {
+   "value": "lazy,debounce:300",
+   "valid": false
+  },
+  {
+   "value": "debounce:300,lazy",
+   "valid": false
+  },
+  {
+   "value": "debounce",
+   "valid": false
+  },
+  {
+   "value": "debounce:",
+   "valid": false
+  },
+  {
+   "value": "debounce:0",
+   "valid": false
+  },
+  {
+   "value": "debounce:3600001",
+   "valid": false
+  },
+  {
+   "value": "debounce:01",
+   "valid": false
+  },
+  {
+   "value": "throttle:300",
+   "valid": false
+  },
+  {
+   "value": "lazy ",
+   "valid": false
+  },
+  {
+   "value": "debounce:300]",
+   "valid": false
+  }
+ ],
+ "triggers": [
+  {
+   "value": "visible",
+   "valid": true
+  },
+  {
+   "value": "visible/once",
+   "valid": true
+  },
+  {
+   "value": "size",
+   "valid": true
+  },
+  {
+   "value": "size/debounce:100",
+   "valid": true
+  },
+  {
+   "value": "size/throttle:16",
+   "valid": true
+  },
+  {
+   "value": "interval/every:100",
+   "valid": true
+  },
+  {
+   "value": "interval/every:5000",
+   "valid": true
+  },
+  {
+   "value": "interval/every:3600000",
+   "valid": true
+  },
+  {
+   "value": "leave",
+   "valid": true
+  },
+  {
+   "value": "mount",
+   "valid": true
+  },
+  {
+   "value": "flash",
+   "valid": true
+  },
+  {
+   "value": "failure",
+   "valid": true
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "Visible",
+   "valid": false
+  },
+  {
+   "value": "hidden",
+   "valid": false
+  },
+  {
+   "value": "resize",
+   "valid": false
+  },
+  {
+   "value": "visible/",
+   "valid": false
+  },
+  {
+   "value": "visible/once,once",
+   "valid": false
+  },
+  {
+   "value": "leave/once",
+   "valid": false
+  },
+  {
+   "value": "leave/",
+   "valid": false
+  },
+  {
+   "value": "mount/once",
+   "valid": false
+  },
+  {
+   "value": "mount/",
+   "valid": false
+  },
+  {
+   "value": "flash/once",
+   "valid": false
+  },
+  {
+   "value": "failure/debounce:100",
+   "valid": false
+  },
+  {
+   "value": "visible/prevent",
+   "valid": false
+  },
+  {
+   "value": "visible/once:1",
+   "valid": false
+  },
+  {
+   "value": "size/once",
+   "valid": false
+  },
+  {
+   "value": "size/debounce",
+   "valid": false
+  },
+  {
+   "value": "size/debounce:0",
+   "valid": false
+  },
+  {
+   "value": "size/debounce:1,throttle:1",
+   "valid": false
+  },
+  {
+   "value": "size/throttle:1,debounce:1",
+   "valid": false
+  },
+  {
+   "value": "interval",
+   "valid": false
+  },
+  {
+   "value": "interval/",
+   "valid": false
+  },
+  {
+   "value": "interval/every:99",
+   "valid": false
+  },
+  {
+   "value": "interval/every:3600001",
+   "valid": false
+  },
+  {
+   "value": "interval/every:0100",
+   "valid": false
+  },
+  {
+   "value": "interval/every",
+   "valid": false
+  },
+  {
+   "value": "interval/every:1000,once",
+   "valid": false
+  },
+  {
+   "value": "interval/once",
+   "valid": false
+  },
+  {
+   "value": "visible once",
+   "valid": false
+  },
+  {
+   "value": "click",
+   "valid": false
+  }
+ ],
+ "signalBindings": [
+  {"value": "q", "valid": true},
+  {"value": "s", "valid": true},
+  {"value": "", "valid": false},
+  {"value": "Q", "valid": false},
+  {"value": "x", "valid": false},
+  {"value": "qs", "valid": false}
+ ]
+}

@@ -1,0 +1,12 @@
+package effect
+
+import . "github.com/yspoof/templstack/rx"
+
+func apply(int) {}
+
+templ Effects(start int) {
+	{{ n := State(ctx, 1) }}
+	@Effect(start, func(v int) { n.Set(v) })
+	@Effect(n.Get(), apply)
+	<textarea>@Effect(n.Get(), func(v int) { n.Set(v) })</textarea>
+}

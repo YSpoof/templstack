@@ -1,0 +1,14 @@
+package dot
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Panel uses the markers imported with a dot, as templates usually do.
+templ Panel(start int) {
+	{{ count := State(ctx, start) }}
+	{{ name := State(ctx, "") }}
+	<p>@Text(count.Get() + 1) @Text(If(count.Get() > start, "up", "down"))</p>
+	<button { on.Click(func() { count.Set(count.Get() + 1) })... } { Attr("disabled", count.Get() > 9)... }>+1</button>
+	<input type="text" { Bind(name)... }/>
+	<input type="checkbox" { on.Change(func(e Event) { name.Set(If(e.Checked(), "on", "off")) })... }/>
+}

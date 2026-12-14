@@ -1,0 +1,72 @@
+{
+ "policies": [
+  {"value": "drop", "valid": true},
+  {"value": "latest", "valid": true},
+  {"value": "queue", "valid": true},
+  {"value": "overlap", "valid": false},
+  {"value": "", "valid": false},
+  {"value": "Drop", "valid": false},
+  {"value": "DROP", "valid": false},
+  {"value": "drop ", "valid": false},
+  {"value": " queue", "valid": false},
+  {"value": "replace", "valid": false},
+  {"value": "debounce", "valid": false},
+  {"value": "1", "valid": false},
+  {"value": "__proto__", "valid": false},
+  {"value": "toString", "valid": false}
+ ],
+ "eventNames": [
+  {"value": "app:toast", "valid": true},
+  {"value": "todo:saved", "valid": true},
+  {"value": "cart-changed", "valid": true},
+  {"value": "app.refresh", "valid": true},
+  {"value": "A:b", "valid": true},
+  {"value": "-", "valid": true},
+  {"value": "x:Y_9", "valid": true},
+  {"value": "a:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "valid": true},
+  {"value": "a:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "valid": false},
+  {"value": "", "valid": false},
+  {"value": "click", "valid": false},
+  {"value": "Click", "valid": false},
+  {"value": "DOMContentLoaded", "valid": false},
+  {"value": "toast", "valid": false},
+  {"value": "myEvent", "valid": false},
+  {"value": "app toast", "valid": false},
+  {"value": "app:to\"ast", "valid": false},
+  {"value": "app:<b>", "valid": false},
+  {"value": "app/toast", "valid": false},
+  {"value": "app=toast", "valid": false},
+  {"value": "app&toast", "valid": false},
+  {"value": "app:toast\u0000", "valid": false},
+  {"value": "app:t\u00f6ast", "valid": false},
+  {"value": "app:\u2028", "valid": false},
+  {"value": "app'x:", "valid": false},
+  {"value": "app`x:", "valid": false},
+  {"value": "templstack:navigate", "valid": false},
+  {"value": "Templstack:x", "valid": false},
+  {"value": "TEMPLSTACK:navigate", "valid": false},
+  {"value": "templstack:", "valid": false},
+  {"value": "templstack-x", "valid": true},
+  {"value": "app:templstack:x", "valid": true}
+ ],
+ "eventLimits": {
+  "nameBytes": 64,
+  "events": 8,
+  "detailBytes": 256,
+  "headerBytes": 4096
+ },
+ "streamLimits": {
+  "frameBytes": 1048576
+ },
+ "streamFrames": ["value", "ping", "end", "fail", "shutdown"],
+ "restartEntries": [
+  {"value": ["app.clock", "latest", "restart"], "valid": true},
+  {"value": ["app.clock", "drop", "restart"], "valid": true},
+  {"value": ["app.clock", "overlap", "restart"], "valid": true},
+  {"value": ["app.clock", "overlap"], "valid": false},
+  {"value": ["app.clock", "latest", "again"], "valid": false},
+  {"value": ["app.clock", "Latest", "restart"], "valid": false},
+  {"value": ["", "latest", "restart"], "valid": false},
+  {"value": ["app.clock", "latest", "restart", 1], "valid": false}
+ ]
+}

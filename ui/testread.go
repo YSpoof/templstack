@@ -1,0 +1,231 @@
+package ui
+
+import (
+	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"mime"
+	"net/http"
+	"net/url"
+	"reflect"
+	"strings"
+
+	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/ui/internal/link"
+)
+
+// The readers of answers for the test helpers (ui/uitest), beside the code
+// that writes them: a test never parses a header, a frame or a cookie
+// value. Installed under ui/internal/link.
+
+func init() {
+	link.ReadToken = readToken
+	link.ReadRedirect = readRedirect
+	link.ReadRefresh = readRefresh
+	link.ReadEmits = readEmits
+	link.ReadStay = readStay
+	link.ReadFlash = readFlash
+	link.ReadFormErrors = readFormErrors
+	link.ReadResult = readResult
+	link.ReadFrames = readFrames
+	link.IsValueFrame = isValueFrame
+	link.CookieName = testCookieName
+	link.DecodeCookie = decodeCookie
+	link.TestCookie = testCookie
+}
+
+// readToken returns the token of the markers of an answer with header h
+// and body: a shard's content names it in a header, a page announces it.
+func readToken(h http.Header, body string) string {
+	if token := h.Get(tokenHeader); token != "" {
+		return token
+	}
+	return render.PageToken(body)
+}
+
+// readRedirect returns the destination of an answer: the Location of a
+// 3xx, the redirect header of a 204, else "".
+func readRedirect(status int, h http.Header) string {
+	switch {
+	case status >= 300 && status < 400:
+		return h.Get("Location")
+	case status == http.StatusNoContent:
+		return h.Get(redirectHeader)
+	}
+	return ""
+}
+
+// readRefresh returns the names of the shards the answer asks the browser
+// to render again.
+func readRefresh(h http.Header) []string {
+	if v := h.Get(refreshHeader); v != "" {
+		return strings.Split(v, ",")
+	}
+	return nil
+}
+
+// readEmits returns the events of the answer as [name, detail] pairs, in
+// order.
+func readEmits(h http.Header) ([][2]string, error) {
+	v := h.Get(emitHeader)
+	if v == "" {
+		return nil, nil
+	}
+	var events [][2]string
+	if err := json.Unmarshal([]byte(v), &events); err != nil {
+		return nil, fmt.Errorf("the events %q do not decode: %w", v, err)
+	}
+	return events, nil
+}
+
+// readStay reports whether the answer is a success that stays on the page,
+// and whether the controls keep their values.
+func readStay(status int, h http.Header) (stayed, keep bool) {
+	if status != http.StatusNoContent {
+		return false, false
+	}
+	switch h.Get(stayHeader) {
+	case stayValue(false):
+		return true, false
+	case stayValue(true):
+		return true, true
+	}
+	return false, false
+}
+
+// readFlash returns the flash the answer delivers: by the header of an
+// answer that does not navigate, or by the cookie of a redirect; two empty
+// strings for none.
+func readFlash(status int, h http.Header) (kind, text string) {
+	raw := h.Get(flashHeader)
+	if raw == "" && redirectAnswer(status, h) {
+		for _, c := range (&http.Response{Header: h}).Cookies() {
+			if c.Name == wireName(flashCookie) {
+				raw = c.Value
+			}
+		}
+	}
+	if f := decodeFlash(raw); f != nil {
+		return f.Kind, f.Text
+	}
+	return "", ""
+}
+
+// readFormErrors returns the field errors of the 422 answer to a
+// submission in place, an empty map for none, and nil for any other
+// answer.
+func readFormErrors(status int, h http.Header, body []byte) (map[string]string, error) {
+	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusUnprocessableEntity || media != "application/json" {
+		return nil, nil
+	}
+	var answer struct {
+		Errors map[string]string `json:"errors"`
+	}
+	if err := json.Unmarshal(body, &answer, json.RejectUnknownMembers(true)); err != nil {
+		return nil, fmt.Errorf("the errors do not decode: %w", err)
+	}
+	if answer.Errors == nil {
+		answer.Errors = map[string]string{}
+	}
+	return answer.Errors, nil
+}
+
+// readResult returns the result of a procedure call as a value of type t.
+func readResult(status int, h http.Header, body []byte, t reflect.Type) (reflect.Value, error) {
+	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusOK || media != "application/json" {
+		return reflect.Value{}, fmt.Errorf("the answer has status %d and type %q, not a result of status 200: %q", status, h.Get("Content-Type"), excerpt(body))
+	}
+	return readTyped(body, t)
+}
+
+// readTyped reads a typed value, [TYPE, value], as a value of type t.
+func readTyped(raw []byte, t reflect.Type) (reflect.Value, error) {
+	var pair []jsontext.Value
+	var typ string
+	if err := json.Unmarshal(raw, &pair); err != nil || len(pair) != 2 || json.Unmarshal(pair[0], &typ) != nil {
+		return reflect.Value{}, fmt.Errorf("%.80s is no typed value", raw)
+	}
+	want, err := render.Descriptor(t)
+	if err != nil {
+		return reflect.Value{}, fmt.Errorf("%s cannot travel between browser and server: %w", t, err)
+	}
+	if typ != want {
+		return reflect.Value{}, fmt.Errorf("the value has the type descriptor %q, %s has %q", typ, t, want)
+	}
+	return render.DecodeValue(pair[1], t)
+}
+
+// readFrames returns the values of a stream's answer as values of type t,
+// and whether the stream failed: ["fail"], or ["shutdown"], which a stream
+// without Restart reads as a failure. Ping frames are skipped. cut allows
+// a body without its last frame, as a request cancelled after a value
+// leaves it.
+func readFrames(status int, h http.Header, body []byte, t reflect.Type, cut bool) (values []reflect.Value, failed bool, err error) {
+	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusOK || media != "application/x-ndjson" {
+		return nil, false, fmt.Errorf("the answer has status %d and type %q, not a stream: %q", status, h.Get("Content-Type"), excerpt(body))
+	}
+	lines := bytes.Split(bytes.TrimSuffix(body, []byte("\n")), []byte("\n"))
+	for i, line := range lines {
+		var frame []jsontext.Value
+		var kind string
+		if err := json.Unmarshal(line, &frame); err != nil || len(frame) == 0 || json.Unmarshal(frame[0], &kind) != nil {
+			return nil, false, fmt.Errorf("frame %d, %.80s, is malformed", i+1, line)
+		}
+		last := i == len(lines)-1
+		switch {
+		case kind == frameValue && len(frame) == 3 && (!last || cut):
+			typed, _ := json.Marshal(frame[1:])
+			v, err := readTyped(typed, t)
+			if err != nil {
+				return nil, false, fmt.Errorf("value %d: %w", len(values)+1, err)
+			}
+			values = append(values, v)
+		case kind == framePing && len(frame) == 1 && (!last || cut):
+		case (kind == frameEnd || kind == frameFail || kind == frameShutdown) && len(frame) == 1 && last:
+			return values, kind != frameEnd, nil
+		case kind == frameValue:
+			return nil, false, errors.New("the last frame, end, fail or shutdown, is missing")
+		default:
+			return nil, false, fmt.Errorf("frame %d, %.80s, is out of place", i+1, line)
+		}
+	}
+	if cut {
+		return values, false, nil
+	}
+	return nil, false, errors.New("the last frame, end, fail or shutdown, is missing")
+}
+
+// isValueFrame reports whether line, without its newline, is a value
+// frame.
+func isValueFrame(line []byte) bool {
+	var frame []jsontext.Value
+	var kind string
+	return json.Unmarshal(line, &frame) == nil && len(frame) == 3 && json.Unmarshal(frame[0], &kind) == nil && kind == frameValue
+}
+
+// testCookieName returns the name the cookie name has in the browser in
+// the current mode. The reserved names are allowed, so a test can read or
+// plant them.
+func testCookieName(name string) (string, error) {
+	if problem := cookieNameProblem(name); problem != "" {
+		return "", errors.New(problem)
+	}
+	return wireName(name), nil
+}
+
+// testCookie returns the cookie name with value as SetCookie writes it,
+// for a session that ends with the browser's.
+func testCookie(name, value string) (*http.Cookie, error) {
+	wire, err := testCookieName(name)
+	if err != nil {
+		return nil, err
+	}
+	return newCookie(wire, url.QueryEscape(value), 0), nil
+}
+
+// excerpt returns the first 200 bytes of an answer's body, for a message.
+func excerpt(body []byte) []byte {
+	return body[:min(len(body), 200)]
+}

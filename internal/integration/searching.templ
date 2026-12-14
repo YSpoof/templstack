@@ -1,0 +1,28 @@
+package integration
+
+import . "github.com/yspoof/templstack/rx"
+
+// Searching is the search of /search with the shard's request state: a
+// spinner while the server renders the matches again, and why the last
+// render failed. Type "fail" to see a failure.
+//
+//templstack:page
+templ Searching() {
+	{{ query := State(ctx, "") }}
+	<section class="card" id="searching">
+		<h1>Search with state</h1>
+		<input type="text" class="query" placeholder="Search the words" { Bind(query)... }/>
+		<span class="spinner" hidden?={ !slowSearch.Pending() }>searching…</span>
+		<span class="failed">{ slowSearch.Failed() }</span>
+		@slowSearch.Component(query)
+	</section>
+}
+
+// slowMatches lists the words found.
+templ slowMatches(found []string) {
+	<ul class="matches">
+		for _, word := range found {
+			<li>{ word }</li>
+		}
+	</ul>
+}

@@ -1,0 +1,39 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page of the tree: the document, with the runtime that
+// follows links in place.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Navigation</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /: four ways to reach /about.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+	<p>Rendered at <code>{ ui.Request(ctx).URL.Path }</code> by the server.</p>
+	<ul>
+		<li><a class="inPlace" href="/about">A link</a>: followed in place, with nothing written on it</li>
+		<li data-templstack-reload><a class="reload" href="/about">A link under <code>data-templstack-reload</code></a>: loads a new document</li>
+		<li><button class="go" { on.Click(func() { ui.Go("/about") })... }>ui.Go</button>: adds a history entry</li>
+		<li><button class="replace" { on.Click(func() { ui.Replace("/about") })... }>ui.Replace</button>: replaces this one</li>
+	</ul>
+}

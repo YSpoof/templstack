@@ -1,0 +1,10 @@
+// Package tags is the directory /tags of the route tree.
+package tags
+
+// Tag is the page for /tags/{name}: its parameter is a string, and takes
+// the file's segment. The value arrives decoded: /tags/a%20b gives "a b".
+//
+//templstack:page
+templ Tag(name string) {
+	<h1 class="tag">{ name }</h1>
+}

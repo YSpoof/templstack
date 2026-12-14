@@ -1,0 +1,11 @@
+package app
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/treeimports/lib"
+
+// Home uses the library lib, which registers an expression table; other
+// registers one too, but nothing here imports it.
+//
+//templstack:page
+templ Home() {
+	@lib.Card()
+}

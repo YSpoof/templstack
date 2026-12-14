@@ -1,0 +1,26 @@
+package toggles
+
+import . "github.com/yspoof/templstack/rx"
+
+type flag bool
+
+templ Toggles(base string, name string) {
+	{{ on := State(ctx, true) }}
+	{{ f := State(ctx, flag(true)) }}
+	<p { Class(base, "a", on.Get())... }></p>
+	<p { Class("card", name, on.Get())... }></p>
+	<p { Class("card  wide", "a", on.Get())... }></p>
+	<p { Class("", "a<", on.Get())... }></p>
+	<p { Class("card active", "active", on.Get())... }></p>
+	<p { Class("", "a", on.Get(), "a", true)... }></p>
+	<p { Class("", "a", f.Get())... }></p>
+	<p { Class("", "a")... }></p>
+	<p class="plain" { Class("", "a", on.Get())... }></p>
+	<p { Class("", "a", on.Get())... } { Class("", "b", on.Get())... }></p>
+	<p { Style("background: url(x.png)", "width", "1px")... }></p>
+	<p { Style("", "backgroundColor", "red")... }></p>
+	<p { Style("", "width", "1px", "width", "2px")... }></p>
+	<p { Style("", "width", 1)... }></p>
+	<p style="color: red" { Style("", "width", "1px")... }></p>
+	<p { Attr("style", If(on.Get(), "a", "b"))... }></p>
+}

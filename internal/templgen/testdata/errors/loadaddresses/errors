@@ -1,0 +1,10 @@
+addresses.templ:7:17: attribute src: a reactive src on <script> is refused: the address of code or of a document the page embeds must be constant
+addresses.templ:8:17: attribute SRC: a reactive src on <script> is refused: the address of code or of a document the page embeds must be constant
+addresses.templ:9:17: attribute src: a reactive src on <iframe> is refused: the address of code or of a document the page embeds must be constant
+addresses.templ:10:16: attribute src: a reactive src on <embed> is refused: the address of code or of a document the page embeds must be constant
+addresses.templ:11:17: attribute data: a reactive data on <object> is refused: the address of code or of a document the page embeds must be constant
+addresses.templ:12:37: attribute href: a reactive href on <link> is refused: the address of code or of a document the page embeds must be constant
+addresses.templ:13:15: attribute href: a reactive href on <base> is refused: the address of code or of a document the page embeds must be constant
+addresses.templ:14:22: attribute href: a reactive href on <script> is refused: the address of code or of a document the page embeds must be constant
+addresses.templ:15:22: attribute xlink:href: a reactive xlink:href on <script> is refused: the address of code or of a document the page embeds must be constant
+addresses.templ:16:14: attribute srcset: a reactive srcset is refused: it holds a list of URLs, which the URL rule cannot check; write it as a constant or bind src

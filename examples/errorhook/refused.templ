@@ -1,0 +1,15 @@
+package main
+
+import (
+	"net/http"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// Refused is a page that chose its status with ui.Fail: an answer of the
+// application, not a failure, so the hook is not told.
+//
+//templstack:page
+templ Refused() {
+	@ui.Fail(http.StatusForbidden)
+}

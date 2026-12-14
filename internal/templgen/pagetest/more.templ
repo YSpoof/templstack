@@ -1,0 +1,20 @@
+package pagetest
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Pairs spreads several attribute pairs of one Attrs call.
+templ Pairs() {
+	{{ hidden := State(ctx, true) }}
+	{{ title := State(ctx, "hi") }}
+	<p { Attrs("hidden", hidden.Get(), "title", title.Get())... }></p>
+}
+
+// Counter has a handler that changes a signal of the page: the server
+// renders it and never runs it.
+templ Counter(n Signal[int]) {
+	<button { on.Click(func() { n.Set(n.Get() + 1) })... }>+1</button>
+}

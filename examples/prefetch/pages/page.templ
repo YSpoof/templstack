@@ -1,0 +1,11 @@
+// Package pages is the directory /pages of the route tree.
+package pages
+
+// Page is the page for /pages/{name}: the four destinations of the links of
+// the home page.
+//
+//templstack:page
+templ Page(name string) {
+	<h1 class="page">{ name }</h1>
+	<a href="/">Home</a>
+}
