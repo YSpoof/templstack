@@ -281,6 +281,17 @@ test("text binding replaces everything between the comments with one text node",
   assert.equal(serialize(doc), `<!--ts$ ${testToken} c.0 [[0,"t","x"]]-->` + `<!--/ts$ ${testToken}-->`);
 });
 
+test("text binding keeps the spaces templ writes around the comments", async () => {
+  const table = { c: [[(a) => a.get(), "s"], [(a) => a.get(), "s"]] };
+  const p = h("p", {}, "Total: ", reactive("c.0", [[0, "i", "3"]], "3"), " ", reactive("c.1", [[0, "i", "3"]], "3"), " items");
+  const doc = makeDocument(p);
+  const { signals } = start(doc, table);
+  assert.equal(p.textContent, "Total: 3 3 items");
+  signals.get("0").set(10n);
+  await settle();
+  assert.equal(p.textContent, "Total: 10 10 items");
+});
+
 test("the first run writes nothing, also where the text differs", () => {
   const table = { c: [[(a) => a.get(), "s"], [(a) => a.get(), "s"]] };
   // The HTML parser turns "a\r\nb" into "a\nb"; the server's text is trusted.

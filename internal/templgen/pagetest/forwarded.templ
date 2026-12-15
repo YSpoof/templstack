@@ -60,3 +60,30 @@ templ FwdMaybe(show bool, attrs templ.Attributer) {
 templ FwdForeign(other Signal[int]) {
 	@FwdButton("foreign", on.Click(func() { other.Set(2) }))
 }
+
+// FwdBusy spreads what its caller forwards beside a reactive class.
+templ FwdBusy(id string, attrs templ.Attributer) {
+	{{ busy := State(ctx, false) }}
+	<button id={ id } { Class("btn", "busy", busy.Get())... } { attrs... }>{ id }</button>
+}
+
+// FwdStyled spreads what its caller forwards beside a reactive style.
+templ FwdStyled(attrs templ.Attributer) {
+	{{ wide := State(ctx, false) }}
+	<p { Style("", "width", If(wide.Get(), "9em", ""))... } { attrs... }>styled</p>
+}
+
+// FwdBusyCaller forwards a handler to a busy button, alone and joined with
+// a title.
+templ FwdBusyCaller() {
+	{{ count := State(ctx, 0) }}
+	@FwdBusy("busyClick", on.Click(func() { count.Set(count.Get() + 1) }))
+	@FwdBusy("busyJoin", Join(on.Click(func() { count.Set(2) }), templ.Attributes{"title": "t"}))
+}
+
+// FwdNoted spreads what its caller forwards beside a reactive class, after
+// a comment that templ keeps in the spread's expression.
+templ FwdNoted(attrs templ.Attributer) {
+	{{ busy := State(ctx, false) }}
+	<button { Class("btn", "busy", busy.Get())... } { /* forwarded */ attrs... }>noted</button>
+}

@@ -1,2 +1,4 @@
-spreads.templ:7:43: <div> has Class or Style, and this spread could carry a class or style attribute of its own, which HTML would keep instead; spread only the forms of github.com/yspoof/templstack/rx here
-spreads.templ:8:9: <div> has Class or Style, and this spread could carry a class or style attribute of its own, which HTML would keep instead; spread only the forms of github.com/yspoof/templstack/rx here
+spreads.templ:7:74: <div> has Class, which renders the whole class attribute, and this spread writes "CLASS" too; put its content in the static part of Class
+spreads.templ:8:26: <div> has Style, which renders the whole style attribute, and this spread writes "style" too; put its content in the static part of Style
+spreads.templ:11:43: <div> has Class, which renders the whole class attribute, and this attribute's name is computed: it could be class too; write the name, or set it on an element around it
+spreads.templ:12:58: <p> has Style, which renders the whole style attribute, and this attribute's name is computed: it could be style too; write the name, or set it on an element around it

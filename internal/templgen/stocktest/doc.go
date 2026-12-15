@@ -3,5 +3,7 @@
 // `templ generate` over them. Its test renders each and requires the render
 // to fail with a message that says to run templstack generate, or records
 // the families that render plain markup. TestStockTest of templgen keeps
-// families_stock.go up to date from testdata/families.templ.
+// families_stock.go up to date from testdata/families.templ, and
+// textspace_stock.go from pagetest/textspace.templ, whose render pagetest
+// compares with its own.
 package stocktest

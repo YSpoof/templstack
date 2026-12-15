@@ -150,7 +150,9 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 		}
 		return true
 	})
-	r.foreignSpreads()
+	// The wrappers go first: an insertion applies before an edit at its
+	// offset.
+	edits = append(r.foreignSpreads(), edits...)
 	r.queries()
 	r.refAttrs()
 	// A form call inside a rewritten marker call is in that call's text.

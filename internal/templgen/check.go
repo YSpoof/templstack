@@ -91,8 +91,11 @@ type element struct {
 	// fixed are those of attrs written whatever the data: not inside a
 	// conditional attribute, and not name?={ ... }.
 	fixed map[string]bool
-	// spreads are where its spread attributes start in the template.
+	// spreads are where the Go code of its spread attributes starts in the
+	// template.
 	spreads []position
+	// computed are where its attribute names computed at run time start.
+	computed []position
 	// class and style count the Class and Style spreads the rewrite met.
 	class, style int
 }
@@ -118,12 +121,15 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 		case *parser.BoolExpressionAttribute:
 			key, fixed = a.Key, false
 		case *parser.SpreadAttributes:
-			pos := at(a.Expression.Range.From)
+			pos := exprStart(a.Expression)
 			f.spreads[pos] = el
 			el.spreads = append(el.spreads, pos)
 		case *parser.ConditionalAttribute:
 			f.attributes(el, a.Then, true)
 			f.attributes(el, a.Else, true)
+		}
+		if e, ok := key.(parser.ExpressionAttributeKey); ok {
+			el.computed = append(el.computed, exprStart(e.Expression))
 		}
 		k, ok := key.(parser.ConstantAttributeKey)
 		if !ok {
@@ -142,6 +148,36 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 }
 
 func at(p parser.Position) position { return position{p.Line, p.Col} }
+
+// exprStart returns where the Go code of e starts: templ's range starts at
+// the white space and comments before it, if any.
+func exprStart(e parser.Expression) position {
+	p, v := at(e.Range.From), e.Value
+	for {
+		rest := strings.TrimLeft(v, " \t\r\n")
+		end := 0
+		switch {
+		case strings.HasPrefix(rest, "//"):
+			end = strings.IndexByte(rest, '\n')
+		case strings.HasPrefix(rest, "/*"):
+			// The comment's end is searched after its start: /*/ opens one.
+			if end = strings.Index(rest[len("/*"):], "*/"); end >= 0 {
+				end += len("/*") + len("*/")
+			}
+		}
+		skipped := v[:len(v)-len(rest)+max(end, 0)]
+		if i := strings.LastIndexByte(skipped, '\n'); i >= 0 {
+			p.line += uint32(strings.Count(skipped, "\n"))
+			p.col = uint32(len(skipped) - i - 1)
+		} else {
+			p.col += uint32(len(skipped))
+		}
+		if end <= 0 {
+			return p
+		}
+		v = v[len(skipped):]
+	}
+}
 
 // plainElements are the elements whose content the browser reads as text.
 var plainElements = map[string]bool{

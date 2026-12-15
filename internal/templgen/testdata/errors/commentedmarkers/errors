@@ -1,0 +1,2 @@
+markers.templ:9:26: Bind on <details> takes a bool signal: its open state
+markers.templ:10:27: <div> has a class attribute of its own next to Class, which renders the whole attribute; put its content in the static part of Class

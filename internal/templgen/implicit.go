@@ -110,7 +110,7 @@ func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, wher
 				p.shard = p.shardScope(name, args)
 			}
 			p.signalParams = p.hasSignalParam(name)
-			h.Children = p.nodes(h.Children)
+			h.Children = p.nodes(h.Children, nil, true)
 		}
 	}
 	if p.changed { // every change is a marker written through rxAlias
@@ -120,13 +120,21 @@ func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, wher
 }
 
 // nodes rewrites the reactive plain expressions among nodes and returns
-// the new list.
-func (p *implicitPass) nodes(nodes []parser.Node) []parser.Node {
+// the new list. after is the node that templ's generator writes after the
+// list: the node after an if, for or switch for its bodies, else nil. all
+// tells that it drops every white space node of the list (the children of
+// a template or an element), not only the leading and trailing ones.
+func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) []parser.Node {
 	out := make([]parser.Node, 0, len(nodes))
 	prevRewritten := false // then the space after it is written already
 	for i, n := range nodes {
+		if all && isWhitespace(n) {
+			out = append(out, n) // templ drops it
+			continue
+		}
 		rewritten := prevRewritten
 		prevRewritten = false
+		next := nextNode(nodes, i, after, all)
 		switch n := n.(type) {
 		case *parser.StringExpression:
 			if p.boundText {
@@ -142,13 +150,8 @@ func (p *implicitPass) nodes(nodes []parser.Node) []parser.Node {
 			// so the spaces it wrote around the plain expression are
 			// written as text around the component call.
 			text := &parser.TemplElementExpression{Expression: p.wrap(n.Expression, rxAlias+".Text(", start, end)}
-			var prev, next parser.Node
-			if i > 0 {
-				prev = nodes[i-1]
-			}
-			if i+1 < len(nodes) {
-				next = nodes[i+1]
-			}
+			prev := prevNode(nodes, i, all)
+			blockSpaces(prev, n, text)
 			if !rewritten && spaceBetween(prev, n) && !spaceBetween(prev, text) {
 				// Before text templ writes the space after prev itself.
 				space := &parser.Text{}
@@ -167,33 +170,99 @@ func (p *implicitPass) nodes(nodes []parser.Node) []parser.Node {
 			p.attributes(n.Attributes)
 			bound := p.boundText
 			p.boundText = bound || strings.EqualFold(n.Name, "textarea") && p.binds(n.Attributes)
-			n.Children = p.nodes(n.Children)
+			n.Children = p.nodes(n.Children, nil, true)
 			p.boundText = bound
 		case *parser.TemplElementExpression:
 			p.componentArgs(n.Expression)
-			n.Children = p.nodes(n.Children)
+			n.Children = p.nodes(n.Children, nil, false)
 		case *parser.CallTemplateExpression:
 			p.componentArgs(n.Expression)
 		case *parser.IfExpression:
 			p.structure(n.Expression)
-			n.Then = p.nodes(n.Then)
+			n.Then = p.nodes(n.Then, next, false)
 			for j := range n.ElseIfs {
 				p.structure(n.ElseIfs[j].Expression)
-				n.ElseIfs[j].Then = p.nodes(n.ElseIfs[j].Then)
+				n.ElseIfs[j].Then = p.nodes(n.ElseIfs[j].Then, next, false)
 			}
-			n.Else = p.nodes(n.Else)
+			n.Else = p.nodes(n.Else, next, false)
 		case *parser.ForExpression:
 			p.structure(n.Expression)
-			n.Children = p.nodes(n.Children)
+			n.Children = p.nodes(n.Children, next, false)
 		case *parser.SwitchExpression:
 			p.structure(n.Expression)
 			for j := range n.Cases {
-				n.Cases[j].Children = p.nodes(n.Cases[j].Children)
+				n.Cases[j].Children = p.nodes(n.Cases[j].Children, next, false)
 			}
 		}
 		out = append(out, n)
 	}
 	return out
+}
+
+// nextNode returns the node templ's generator writes after nodes[i], with
+// the white space nodes it drops (see nodes) left out: the following node,
+// or after when only white space follows.
+func nextNode(nodes []parser.Node, i int, after parser.Node, all bool) parser.Node {
+	for _, n := range nodes[i+1:] {
+		if !isWhitespace(n) {
+			if all {
+				return n
+			}
+			return nodes[i+1]
+		}
+	}
+	return after
+}
+
+// prevNode returns the node templ's generator writes before nodes[i], with
+// the white space nodes it drops (see nodes) left out, or nil.
+func prevNode(nodes []parser.Node, i int, all bool) parser.Node {
+	for j := i - 1; j >= 0; j-- {
+		if !all || !isWhitespace(nodes[j]) {
+			return nodes[j]
+		}
+	}
+	return nil
+}
+
+// blockSpaces keeps, when block is an if, a for or a switch before the
+// plain expression n, the space templ writes after the last node of each
+// of its bodies when n follows: text, the component call n becomes, does
+// not take it, so an empty text after that node does.
+func blockSpaces(block, n, text parser.Node) {
+	var bodies []*[]parser.Node
+	switch b := block.(type) {
+	case *parser.IfExpression:
+		bodies = append(bodies, &b.Then, &b.Else)
+		for j := range b.ElseIfs {
+			bodies = append(bodies, &b.ElseIfs[j].Then)
+		}
+	case *parser.ForExpression:
+		bodies = append(bodies, &b.Children)
+	case *parser.SwitchExpression:
+		for j := range b.Cases {
+			bodies = append(bodies, &b.Cases[j].Children)
+		}
+	}
+	for _, body := range bodies {
+		j := len(*body) - 1
+		for j >= 0 && isWhitespace((*body)[j]) {
+			j--
+		}
+		if j < 0 {
+			continue
+		}
+		last := (*body)[j]
+		blockSpaces(last, n, text) // a body that ends in a block ends in its bodies
+		if spaceBetween(last, n) && !spaceBetween(last, text) {
+			*body = slices.Insert(*body, j+1, parser.Node(&parser.Text{}))
+		}
+	}
+}
+
+func isWhitespace(n parser.Node) bool {
+	_, ok := n.(*parser.Whitespace)
+	return ok
 }
 
 // spaceBetween reports whether templ writes a space between current and

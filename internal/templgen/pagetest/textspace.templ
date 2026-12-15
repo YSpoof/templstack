@@ -1,0 +1,165 @@
+package pagetest
+
+import "github.com/yspoof/templstack/rx"
+
+// TextSpaces writes reactive texts where templ writes a space around a
+// plain expression: the generated file writes the same spaces as text
+// around the markers. stocktest/textspace_stock.go is this file as templ's
+// own generator writes it, where each expression is plain; the two render
+// the same text (textspace_test.go), each <p> one row.
+templ TextSpaces(ok bool, k int, label string) {
+	{{ n := rx.State(ctx, 3) }}
+	{{ m := rx.State(ctx, 4) }}
+	<p id="after">Total: { n.Get() }</p>
+	<p id="before">{ n.Get() } items left</p>
+	<p id="between">{ n.Get() } { m.Get() }</p>
+	<p id="lines">
+		Total:
+		{ n.Get() }
+	</p>
+	<p id="call">Total: { n.Get() } @TextInner()</p>
+	// Last in the body of an if, a for or a switch, the expression takes
+	// the space before what follows the block, as templ writes it.
+	<p id="lastIf">
+		if ok {
+			{ n.Get() }
+		}
+		items
+	</p>
+	<p id="lastFor">
+		for range 2 {
+			{ n.Get() }
+		}
+		items
+	</p>
+	<p id="lastCase">
+		switch k {
+			case 1:
+				{ n.Get() }
+		}
+		items
+	</p>
+	<p id="lastElse">
+		if ok {
+			<i>x</i>
+		} else {
+			{ n.Get() }
+		}
+		<b>y</b>
+	</p>
+	// Inside a for body, templ writes the white space after the if itself.
+	<p id="lastInFor">
+		for range 2 {
+			if ok {
+				{ n.Get() }
+			}
+			items
+		}
+	</p>
+	<p id="lastBeforeText">
+		if ok {
+			{ n.Get() }
+		}
+		{ m.Get() }
+	</p>
+	// After a block, the expression keeps the space templ writes after the
+	// last node of each body.
+	<p id="afterIfElement">
+		if ok {
+			<b>Total:</b>
+		}
+		{ n.Get() }
+	</p>
+	<p id="afterElse">
+		if ok {
+			<b>a</b>
+		} else if k == 1 {
+			b
+		} else {
+			{ label }
+		}
+		{ n.Get() }
+	</p>
+	<p id="afterFor">
+		for range 2 {
+			<b>x</b>
+		}
+		{ n.Get() }
+	</p>
+	<p id="afterForText">
+		for range 2 {
+			x
+		}
+		{ n.Get() }
+	</p>
+	<p id="afterCase">
+		switch k {
+			case 1:
+				<b>one</b>
+			case 2:
+				two
+			default:
+				{ label }
+		}
+		{ n.Get() }
+	</p>
+	<p id="afterCall">
+		if ok {
+			@TextInner()
+		}
+		{ n.Get() }
+	</p>
+	<p id="afterNested">
+		if ok {
+			for range 2 {
+				<b>x</b>
+			}
+		} else {
+			switch k {
+				case 1:
+					one
+			}
+		}
+		{ n.Get() }
+	</p>
+	<p id="afterInFor">
+		for range 2 {
+			if ok {
+				x
+			}
+			{ n.Get() }
+		}
+	</p>
+	<p id="afterSameLine">
+		if ok {
+			<b>x</b>
+		} { n.Get() } y
+	</p>
+	<p id="inCall">
+		@TextWrap() {
+			if ok {
+				<b>x</b>
+			}
+			{ n.Get() }
+		}
+	</p>
+}
+
+// TextTop writes a block and a reactive text among a template's children.
+templ TextTop(ok bool, label string) {
+	{{ n := rx.State(ctx, 3) }}
+	if ok {
+		<b>x</b>
+	} else {
+		{ label }
+	}
+	{ n.Get() }
+}
+
+templ TextInner() {
+	<b>i</b>
+}
+
+templ TextWrap() {
+	{ children... }
+}

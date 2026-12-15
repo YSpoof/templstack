@@ -39,3 +39,13 @@ templ Box(attrs templ.Attributer) {
 templ Relay(attrs templ.Attributer) {
 	@kit.Button(attrs, "Relay")
 }
+
+// Busy spreads what its caller forwards beside Class and Style, alone and
+// in a Join with a handler of its own: the render checks the names the
+// generator cannot see. A literal it sees is checked at generation.
+templ Busy(attrs templ.Attributer) {
+	{{ busy := State(ctx, false) }}
+	<button { Class("btn", "busy", busy.Get())... } { attrs... }>busy</button>
+	<div { Style("", "width", If(busy.Get(), "1px", ""))... } { Join(on.Click(func() { busy.Set(true) }), attrs)... } { templ.Attributes{"title": "t"}... }></div>
+	<p { (attrs)... } { Class("", "busy", busy.Get())... } { Style("", "width", If(busy.Get(), "1px", ""))... }></p>
+}

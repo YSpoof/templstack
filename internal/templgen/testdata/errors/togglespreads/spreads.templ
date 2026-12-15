@@ -2,9 +2,12 @@ package togglespreads
 
 import . "github.com/yspoof/templstack/rx"
 
-templ Spreads(extra templ.Attributes) {
+templ Spreads(extra templ.Attributes, name string) {
 	{{ on := State(ctx, true) }}
-	<div { Class("a", "on", on.Get())... } { extra... }></div>
-	<div { extra... } { Style("", "width", If(on.Get(), "1px", ""))... }></div>
+	<div { Class("a", "on", on.Get())... } { templ.Attributes{"title": "t", "CLASS": "b"}... }></div>
+	<div { templ.Attributes{"style": "width: 1px"}... } { Style("", "width", If(on.Get(), "1px", ""))... }></div>
+	<div { Class("a", "on", on.Get())... } { extra... } { templ.Attributes{"style": "x"}... }></div>
 	<div { Class("a", "on", on.Get())... } { Attr("title", If(on.Get(), "x", "y"))... } hidden?={ on.Get() }></div>
+	<div { Class("a", "on", on.Get())... } { name }="b"></div>
+	<p { Style("", "width", If(on.Get(), "1px", ""))... } { name }?={ on.Get() }></p>
 }

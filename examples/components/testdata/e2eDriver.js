@@ -1,6 +1,7 @@
 // End-to-end driver of components_e2e_test.go, served as /e2e.js: the
 // shared Button and Dialog of package kit run the handlers and open through
-// the ref that the page forwards to them. It posts what it saw to
+// the ref that the page forwards to them; the Button's busy class follows
+// the page's signal beside the forwarded handler. It posts what it saw to
 // /e2e/result.
 
 const errors = [];
@@ -50,10 +51,12 @@ try {
   // The page's handler opens the shared dialog through the page's ref.
   button("Open").click();
   seen.opened = await until(() => dialog().open && dialog().matches(":modal") && text(".state") === "open");
+  seen.busy = await until(() => button("Open").classList.contains("btn-busy") && button("Add").className === "btn btn-busy");
 
   // The dialog's own close button closes it; the forwarded on.Close runs.
   one("dialog .close").click();
   seen.closed = (await until(() => !dialog().open && text(".state") === "closed")) && text(".state");
+  seen.idle = await until(() => button("Open").className === "btn");
 } catch (error) {
   seen.error = String(error);
 }

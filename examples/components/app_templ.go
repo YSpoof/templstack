@@ -20,7 +20,8 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Components is the page for /: one Panel around two calls of Counter, and
 // one around the shared Button and Dialog of package kit, which take their
-// handlers and the dialog's ref from this page.
+// handlers and the dialog's ref from this page; both buttons are busy
+// while the dialog is open.
 //
 //templstack:page
 func Components() templ.Component {
@@ -113,11 +114,11 @@ func Components() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = kit.Button(templstackref.OnRef(ctx, "click", "1655c26f.2", func() { clicks.Set(clicks.Get() + 1) }, clicks), "Add").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = kit.Button(templstackref.OnRef(ctx, "click", "1655c26f.2", func() { clicks.Set(clicks.Get() + 1) }, clicks), "Add", open).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = kit.Button(templstackref.OnRef(ctx, "click", "1655c26f.3", func() { open.Set(true); dlg.ShowModal() }, open, dlg), "Open").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = kit.Button(templstackref.OnRef(ctx, "click", "1655c26f.3", func() { open.Set(true); dlg.ShowModal() }, open, dlg), "Open", open).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -184,7 +185,7 @@ func Panel(title string) templ.Component {
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/components/app.templ`, Line: 47, Col: 13}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/components/app.templ`, Line: 48, Col: 13}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
@@ -233,7 +234,7 @@ func Counter(id string, start int) templ.Component {
 		var templ_7745c5c3_Var8 string
 		templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/components/app.templ`, Line: 56, Col: 29}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/components/app.templ`, Line: 57, Col: 29}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 		if templ_7745c5c3_Err != nil {
@@ -246,7 +247,7 @@ func Counter(id string, start int) templ.Component {
 		var templ_7745c5c3_Var9 string
 		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(start)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/components/app.templ`, Line: 57, Col: 25}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/components/app.templ`, Line: 58, Col: 25}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {

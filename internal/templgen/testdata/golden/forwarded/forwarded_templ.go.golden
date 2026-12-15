@@ -199,10 +199,133 @@ func Relay(attrs templ.Attributer) templ.Component {
 	})
 }
 
+// Busy spreads what its caller forwards beside Class and Style, alone and
+// in a Join with a handler of its own: the render checks the names the
+// generator cannot see. A literal it sees is checked at generation.
+func Busy(attrs templ.Attributer) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		busy := State(ctx, false)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<button")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.ClassRef(ctx, "btn", templstackref.Toggle("busy", "548ad52a.9", busy.Get(), busy)))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.Beside("button", attrs, "class"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ">busy</button>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<div")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.StyleRef(ctx, "", templstackref.Prop("width", "548ad52a.10", If(busy.Get(), "1px", ""), busy)))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.Beside("div", Join(templstackref.OnRef(ctx, "click", "548ad52a.11", func() { busy.Set(true) }, busy), attrs), "style"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templ.Attributes{"title": "t"})
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<p")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.Beside("p", (attrs), "class", "style"))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.ClassRef(ctx, "", templstackref.Toggle("busy", "548ad52a.12", busy.Get(), busy)))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.StyleRef(ctx, "", templstackref.Prop("width", "548ad52a.13", If(busy.Get(), "1px", ""), busy)))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "></p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
 var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of forwarded.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("548ad52a", "[[(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(open) => (e) => { open.set((e.key() === \"Escape\")); }, [\"sb\"]], [(count) => () => { count.set(1n); }, [\"si\"]], [(open) => () => { open.set(false); }, [\"sb\"]], [(count) => count.get(), [\"si\"]], [(dlg) => () => { dlg.showModal(); }, [\"r\"]], [(count) => () => { count.set(0n); }, [\"si\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(count) => () => { count.set(2n); }, [\"si\"]]]")
-	templstackref.RegisterCaptures("548ad52a", [][]string{{"si"}, {"sb"}, {"si"}, {"sb"}, {"si"}, {"r"}, {"si"}, {"si"}, {"si"}})
+	templstackui.RegisterScript("548ad52a", "[[(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(open) => (e) => { open.set((e.key() === \"Escape\")); }, [\"sb\"]], [(count) => () => { count.set(1n); }, [\"si\"]], [(open) => () => { open.set(false); }, [\"sb\"]], [(count) => count.get(), [\"si\"]], [(dlg) => () => { dlg.showModal(); }, [\"r\"]], [(count) => () => { count.set(0n); }, [\"si\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(count) => () => { count.set(2n); }, [\"si\"]], [(busy) => busy.get(), [\"sb\"]], [(busy) => $.cond(busy.get(), \"1px\", \"\"), [\"sb\"]], [(busy) => () => { busy.set(true); }, [\"sb\"]], [(busy) => busy.get(), [\"sb\"]], [(busy) => $.cond(busy.get(), \"1px\", \"\"), [\"sb\"]]]")
+	templstackref.RegisterCaptures("548ad52a", [][]string{{"si"}, {"sb"}, {"si"}, {"sb"}, {"si"}, {"r"}, {"si"}, {"si"}, {"si"}, {"sb"}, {"sb"}, {"sb"}, {"sb"}, {"sb"}})
 }

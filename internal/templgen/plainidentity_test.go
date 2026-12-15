@@ -72,20 +72,25 @@ func TestPlainTemplatesAsTempl(t *testing.T) {
 	}
 }
 
-// TestStockTest generates stocktest/testdata/families.templ, framework
-// templates, with templ's own generator and compares the result with
-// stocktest/families_stock.go, which the package's own test renders.
-// UPDATE_GOLDEN=1 writes it. The template stays in testdata, so that
+// TestStockTest generates framework templates with templ's own generator
+// into package stocktest, whose tests render them: testdata/families.templ
+// there, and pagetest/textspace.templ, which templstack generate writes into
+// pagetest, so that the two renders can be compared. UPDATE_GOLDEN=1 writes
+// the files. The template of stocktest stays in testdata, so that
 // templstack generate never generates it.
 func TestStockTest(t *testing.T) {
-	const path = "stocktest/families_stock.go"
-	got := stockGenerate(t, "stocktest/testdata/families.templ")
-	if *update {
-		if err := os.WriteFile(path, got, 0o666); err != nil {
-			t.Fatal(err)
+	for from, path := range map[string]string{
+		"stocktest/testdata/families.templ": "stocktest/families_stock.go",
+		"pagetest/textspace.templ":          "stocktest/textspace_stock.go",
+	} {
+		got := bytes.Replace(stockGenerate(t, from), []byte("package pagetest"), []byte("package stocktest"), 1)
+		if *update {
+			if err := os.WriteFile(path, got, 0o666); err != nil {
+				t.Fatal(err)
+			}
 		}
-	}
-	if want, err := os.ReadFile(path); err != nil || !bytes.Equal(got, want) {
-		t.Errorf("%s is not what templ's generator writes (%v); run the test with UPDATE_GOLDEN=1", path, err)
+		if want, err := os.ReadFile(path); err != nil || !bytes.Equal(got, want) {
+			t.Errorf("%s is not what templ's generator writes (%v); run the test with UPDATE_GOLDEN=1", path, err)
+		}
 	}
 }

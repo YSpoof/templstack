@@ -7,7 +7,8 @@ import . "github.com/yspoof/templstack/rx"
 
 // Components is the page for /: one Panel around two calls of Counter, and
 // one around the shared Button and Dialog of package kit, which take their
-// handlers and the dialog's ref from this page.
+// handlers and the dialog's ref from this page; both buttons are busy
+// while the dialog is open.
 //
 //templstack:page
 templ Components() {
@@ -30,8 +31,8 @@ templ Components() {
 			}
 			@Panel("Shared components") {
 				<p>Clicks: <strong class="clicks">{ clicks.Get() }</strong>, dialog <strong class="state">{ If(open.Get(), "open", "closed") }</strong></p>
-				@kit.Button(on.Click(func() { clicks.Set(clicks.Get() + 1) }), "Add")
-				@kit.Button(on.Click(func() { open.Set(true); dlg.ShowModal() }), "Open")
+				@kit.Button(on.Click(func() { clicks.Set(clicks.Get() + 1) }), "Add", open)
+				@kit.Button(on.Click(func() { open.Set(true); dlg.ShowModal() }), "Open", open)
 				@kit.Dialog(Join(dlg.Attr(), on.Close(func() { open.Set(false) }))) {
 					<p>A shared dialog, opened through this page's ref.</p>
 				}

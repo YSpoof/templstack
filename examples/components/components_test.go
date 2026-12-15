@@ -51,16 +51,16 @@ func TestOneSignalPerCall(t *testing.T) {
 }
 
 // TestSharedComponents: the shared Button and Dialog of package kit carry
-// the markers this page forwards: each button its click handler, the dialog
-// the page's ref and its close handler, beside the components' own
-// attributes.
+// the markers this page forwards: each button its click handler, beside the
+// marker of its busy class, the dialog the page's ref and its close handler,
+// beside the components' own attributes.
 func TestSharedComponents(t *testing.T) {
 	answer := uitest.New(t, Handler()).Get("/")
 	if answer.Status != http.StatusOK {
 		t.Fatalf("GET /: status %d", answer.Status)
 	}
 	page := answer.Body
-	buttons := regexp.MustCompile(`<button type="button" class="btn" data-ts-[0-9a-f]+\.\d+="[^"]* click [^"]*">(Add|Open)</button>`).FindAllStringSubmatch(page, -1)
+	buttons := regexp.MustCompile(`<button type="button" class="btn" data-ts-[0-9a-f]+\.\d+="[^"]* c btn-busy [^"]*" data-ts-[0-9a-f]+\.\d+="[^"]* click [^"]*">(Add|Open)</button>`).FindAllStringSubmatch(page, -1)
 	if len(buttons) != 2 || buttons[0][1] != "Add" || buttons[1][1] != "Open" {
 		t.Errorf("buttons %q in:\n%s", buttons, page)
 	}

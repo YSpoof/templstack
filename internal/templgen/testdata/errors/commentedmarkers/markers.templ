@@ -1,0 +1,11 @@
+package commentedmarkers
+
+import . "github.com/yspoof/templstack/rx"
+
+// Bad spreads markers after a comment where their element refuses them:
+// the checks of the element run as without the comment.
+templ Bad() {
+	{{ n := State(ctx, 0) }}
+	<details { /* c */ Bind(n)... }><summary>More</summary></details>
+	<div class="x" { /* c */ Class("a", "on", n.Get() > 0)... }></div>
+}

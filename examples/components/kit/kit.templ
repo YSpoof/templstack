@@ -1,11 +1,17 @@
 package kit
 
-import "github.com/a-h/templ"
+import (
+	"github.com/a-h/templ"
 
-// Button is a shared button. Its caller forwards handlers, triggers and
-// reactive attributes as attrs: @kit.Button(on.Click(func() { ... }), "Add").
-templ Button(attrs templ.Attributer, label string) {
-	<button type="button" class="btn" { attrs... }>{ label }</button>
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Button is a shared button, with the class btn-busy while busy holds
+// true. Its caller forwards handlers, triggers and reactive attributes as
+// attrs: @kit.Button(on.Click(func() { ... }), "Add", saving). attrs must
+// not carry a class, which Class writes here: the render fails if it does.
+templ Button(attrs templ.Attributer, label string, busy Signal[bool]) {
+	<button type="button" { Class("btn", "btn-busy", busy.Get())... } { attrs... }>{ label }</button>
 }
 
 // Dialog is a shared dialog around what its caller writes inside it, with

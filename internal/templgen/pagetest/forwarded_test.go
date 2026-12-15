@@ -3,9 +3,12 @@ package pagetest
 import (
 	"context"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/rx"
@@ -116,4 +119,55 @@ func TestForwardedNothing(t *testing.T) {
 		}
 	}()
 	FwdButton("nil", nil).Render(ctx, &b)
+}
+
+// TestForwardedBesideClass renders handlers forwarded to a button with a
+// reactive class, alone and joined with a title: the button carries the
+// class, its marker and the click marker, and the title. Join() adds
+// nothing.
+func TestForwardedBesideClass(t *testing.T) {
+	ctx := ui.NewContext(context.Background())
+	var b strings.Builder
+	if err := FwdBusyCaller().Render(ctx, &b); err != nil {
+		t.Fatal(err)
+	}
+	page := b.String()
+	for _, id := range []string{"busyClick", "busyJoin"} {
+		markers := buttonMarkers(t, page, id)
+		if len(markers) != 2 || !strings.Contains(markers[0][1], " c busy ") || !strings.Contains(markers[1][1], " e click ") {
+			t.Errorf("%s: markers %q", id, markers)
+		}
+	}
+	if !regexp.MustCompile(`<button id="busyClick" class="btn"`).MatchString(page) || !regexp.MustCompile(`<button id="busyJoin" class="btn"[^>]* title="t"`).MatchString(page) {
+		t.Errorf("class or title: %s", page)
+	}
+	b.Reset()
+	if err := FwdBusy("none", rx.Join()).Render(ctx, &b); err != nil || len(buttonMarkers(t, b.String(), "none")) != 1 {
+		t.Errorf("Join(): %v, %s", err, b.String())
+	}
+}
+
+// TestForwardedClassBesideClass renders a class, in any case, forwarded to
+// the button of a reactive class, and a style forwarded beside a reactive
+// style: the render fails, naming the attribute and the fix.
+func TestForwardedClassBesideClass(t *testing.T) {
+	for _, c := range []struct {
+		page interface {
+			Render(context.Context, io.Writer) error
+		}
+		want string
+	}{
+		{FwdBusy("class", templ.Attributes{"class": "x"}), "rx.Class: the attributes spread on <button> carry class, which Class manages here: pass classes as a component parameter and give them to Class, or set them on an element around it"},
+		{FwdNoted(templ.Attributes{"class": "x"}), "carry class, which Class manages here"},
+		{FwdStyled(templ.Attributes{"style": "color: red"}), "rx.Style: the attributes spread on <p> carry style, which Style manages here: pass styles as a component parameter and give them to Style"},
+	} {
+		func() {
+			defer func() {
+				if msg := fmt.Sprint(recover()); !strings.Contains(msg, c.want) {
+					t.Errorf("panic %q, want %q", msg, c.want)
+				}
+			}()
+			c.page.Render(ui.NewContext(context.Background()), io.Discard)
+		}()
+	}
 }

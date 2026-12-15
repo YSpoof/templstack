@@ -213,21 +213,83 @@ func (r *rewriter) element(call *ast.CallExpr, k toggleKind) bool {
 	return true
 }
 
-// foreignSpreads refuses, on an element with Class or Style, every spread
-// that is not a marker call: it could carry a class or style attribute of
-// its own, and HTML keeps only the first.
-func (r *rewriter) foreignSpreads() {
+// foreignSpreads checks, on an element with Class or Style, every spread
+// that is not a marker call and every attribute whose name is computed:
+// they could carry a class or style attribute of their own, and HTML keeps
+// only the first. A computed name is refused. A templ.Attributes literal with
+// constant names is checked here; any other value is wrapped in ref.Beside,
+// which checks its names when the element renders. It returns the two
+// insertions of each wrapper, which leave the edits inside the value alone.
+func (r *rewriter) foreignSpreads() []edit {
+	var edits []edit
 	done := map[*element]bool{}
 	for _, el := range r.f.spreads {
 		if done[el] || el.class+el.style == 0 {
 			continue
 		}
 		done[el] = true
+		var managed []toggleKind
+		if el.class > 0 {
+			managed = append(managed, classToggles)
+		}
+		if el.style > 0 {
+			managed = append(managed, styleToggles)
+		}
+		names := "" // the last arguments of Beside
+		for _, k := range managed {
+			names += ", " + strconv.Quote(k.attr)
+		}
+		refuse := func(p position, msg string) {
+			r.errs = append(r.errs, Error{File: r.f.templPath, Line: int(p.line) + 1, Column: int(p.col) + 1, Msg: "<" + el.name + "> has " + msg})
+		}
+		for _, p := range el.computed {
+			for _, k := range managed {
+				refuse(p, k.what+", which renders the whole "+k.attr+" attribute, and this attribute's name is computed: it could be "+k.attr+" too; write the name, or set it on an element around it")
+			}
+		}
 		for _, p := range el.spreads {
-			if !r.markers[p] {
-				r.errs = append(r.errs, Error{File: r.f.templPath, Line: int(p.line) + 1, Column: int(p.col) + 1,
-					Msg: "<" + el.name + "> has Class or Style, and this spread could carry a class or style attribute of its own, which HTML would keep instead; spread only the forms of github.com/yspoof/templstack/rx here"})
+			if r.markers[p] {
+				continue
+			}
+			e := r.spreadExpr(p)
+			if e == nil {
+				refuse(p, "Class or Style, and this spread could carry a class or style attribute of its own, which HTML would keep instead; spread only the forms of github.com/yspoof/templstack/rx here")
+				continue
+			}
+			if r.literalNames(el, e, managed) {
+				continue
+			}
+			start, end := r.offset(e.Pos()), r.offset(e.End())
+			edits = append(edits, edit{start, start, refAlias + ".Beside(" + strconv.Quote(el.name) + ", "}, edit{end, end, names + ")"})
+		}
+	}
+	return edits
+}
+
+// literalNames reports whether e is a templ.Attributes literal with
+// constant names, and refuses each of them that is a managed attribute.
+func (r *rewriter) literalNames(el *element, e ast.Expr, managed []toggleKind) bool {
+	lit, ok := ast.Unparen(e).(*ast.CompositeLit)
+	if !ok || !isNamed(r.pkg.Info.TypeOf(lit), templPath, "Attributes") {
+		return false
+	}
+	all := true
+	for _, elt := range lit.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			return false
+		}
+		v := r.pkg.Info.Types[kv.Key].Value
+		if v == nil || v.Kind() != constant.String {
+			all = false
+			continue
+		}
+		name := constant.StringVal(v)
+		for _, k := range managed {
+			if strings.EqualFold(name, k.attr) {
+				r.errorAt(kv.Key.Pos(), "<"+el.name+"> has "+k.what+", which renders the whole "+k.attr+" attribute, and this spread writes "+strconv.Quote(name)+" too; put its content in the static part of "+k.what)
 			}
 		}
 	}
+	return all
 }

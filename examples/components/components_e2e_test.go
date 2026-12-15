@@ -23,7 +23,8 @@ var e2eDriver string
 // TestForwarded drives the shared components of package kit in headless
 // Chrome: the Button's forwarded on.Click changes a signal of the page, a
 // handler of the page opens the Dialog through the ref the page forwards to
-// it, and closing it runs the page's forwarded on.Close.
+// it, and closing it runs the page's forwarded on.Close; the Buttons' busy
+// class, beside the forwarded handler, follows the dialog's state.
 func TestForwarded(t *testing.T) {
 	results := make(chan []byte, 1)
 	page := Handler()
@@ -55,7 +56,9 @@ func TestForwarded(t *testing.T) {
 		"ready":  true,
 		"clicks": "2",
 		"opened": true,
+		"busy":   true,
 		"closed": "closed",
+		"idle":   true,
 		"errors": []any{},
 	}
 	if !reflect.DeepEqual(seen, want) {

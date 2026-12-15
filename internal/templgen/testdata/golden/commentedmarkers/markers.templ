@@ -1,0 +1,22 @@
+package commentedmarkers
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Markers spreads each kind of marker after a comment, which templ keeps
+// at the start of the spread's expression: each is rewritten as without it.
+templ Markers() {
+	{{ n := State(ctx, 0) }}
+	{{ name := State(ctx, "") }}
+	{{ open := State(ctx, false) }}
+	{{ field := Ref(ctx) }}
+	<button { /* handler */ on.Click(func() { n.Set(n.Get() + 1) })... }>Add</button>
+	<input id="name" { // binding
+		Bind(name)... }/>
+	<input { /* reference */ field.Attr()... }/>
+	<div { /* trigger */ on.Mount(func() { field.Focus() })... }></div>
+	<details { /* binding */ Bind(open)... }><summary>More</summary></details>
+	<p id="note" { /* kept */ Keep("hidden")... }>{ n.Get() }</p>
+}

@@ -1,0 +1,16 @@
+package commented
+
+import . "github.com/yspoof/templstack/rx"
+
+// Commented spreads Class and what its caller forwards after comments,
+// which templ keeps at the start of a spread's expression: the forwarded
+// value is wrapped as without them.
+templ Commented(attrs templ.Attributer) {
+	{{ on := State(ctx, true) }}
+	<div { Class("a", "on", on.Get())... } { // forwarded
+		attrs... }></div>
+	<div { Class("a", "on", on.Get())... } {
+		/* a */ /* b */ attrs... }></div>
+	<div { /* c */ Class("a", "on", on.Get())... } { attrs /* after */... }></div>
+	<div { Class("a", "on", on.Get())... } { /*/ a comment that starts with a slash */ attrs... }></div>
+}

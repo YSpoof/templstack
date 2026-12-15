@@ -177,12 +177,12 @@ in a parameter of type `templ.Attributer`, and spreads it on its own element
 (`examples/components`, package `kit`):
 
 ```templ
-templ Button(attrs templ.Attributer, label string) {
-	<button type="button" class="btn" { attrs... }>{ label }</button>
+templ Button(attrs templ.Attributer, label string, busy Signal[bool]) {
+	<button type="button" { Class("btn", "btn-busy", busy.Get())... } { attrs... }>{ label }</button>
 }
 
 // caller, in any package:
-@kit.Button(on.Click(func() { count.Set(count.Get() + 1) }), "Add")
+@kit.Button(on.Click(func() { count.Set(count.Get() + 1) }), "Add", saving)
 @kit.Dialog(Join(dlg.Attr(), on.Close(func() { open.Set(false) }))) { ... }
 ```
 
@@ -215,11 +215,19 @@ templ Button(attrs templ.Attributer, label string) {
   `templ.Attributes{...}` literal carry none, so they do not warn.
 - A ref whose methods the element lacks (`ShowModal` on a `<div>`) does
   nothing, logged once in development mode (`docs/refs.md`).
+- The element may have `Class` or `Style`, as the `Button` above. They write
+  the whole `class` or `style`, and HTML keeps the first of two, so the
+  forwarded value must carry neither: when it holds `class` beside `Class`
+  (or `style` beside `Style`, names in any case), the render fails, naming
+  the element and the attribute. Pass classes as a component parameter and
+  give them to `Class`, or set them on an element around it. A
+  `templ.Attributes{...}` literal written there is checked at generation.
 - Refused as arguments: `Bind`, `BindGroup`, `BindAt` and `BindField`, whose
   form depends on the element they are spread on; a form's `Attrs()`, which
   needs its `<form>`; `ConfirmLeave` and `Keep`; `Class` and `Style`, which
-  replace the element's whole `class` or `style` and would meet the
-  component's own. Pass the signal and spread them in the component.
+  depend on the static classes or declarations of the element they are spread
+  on. Pass the signal and spread them in the component, beside the forwarded
+  value.
 
 ## Reactive text and attributes
 
@@ -230,6 +238,13 @@ browser runs the expression again and replaces the text. The result is a
 form; a static one prints templ's formatting. `Format(f)` gives the shared form,
 also in a reactive expression: `Format(pct.Get()) + "%"`
 (`internal/transpile/testdata/api/state.go`).
+
+White space around a reactive `{ expr }` is templ's: the page has a space
+wherever templ writes one for a plain expression (`<p>Total: { n.Get() }</p>`,
+`{ a.Get() } { b.Get() }`, also last in an `if`, `for` or `switch` body), and
+the browser replaces only the text between the markers, so it stays. Write
+`{ " " }` only where templ itself writes no space, such as between text and a
+component call on the next line.
 
 An attribute expression that reads state follows it as well:
 `<input value={ name.Get() }/>`, `<p hidden?={ !open.Get() }>Details</p>`.
