@@ -18,7 +18,7 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Digest` | response of a successful shard request: the digest of its content, 22 characters of base64url. Request: the digest of the content the page shows, sent while the instance's values are those it was rendered for; the same digest is answered 204 without a body; `docs/shards.md` |
 | `X-Templstack-Redirect` | response, status 204: the destination of a redirect, for a page fetched with `X-Templstack-Navigate: 1`, a procedure call, a shard request or a form submission; `docs/server.md` |
 | `X-Templstack-Stay` | response of a form submission of the runtime, status 204: `1` after `cx.Stay()`, `keep` after `cx.Stay(ui.KeepValues)`; the page stays; `docs/forms.md` |
-| `X-Templstack-Flash` | response of a procedure call or a form submission of the runtime, status 2xx or 422, that does not redirect: the flash of `ui.Flash`, the percent-encoding of `kind:text`; the runtime dispatches `templstack:flash`; `docs/sessions.md` |
+| `X-Templstack-Flash` | response of a procedure call or a form submission of the runtime, status 2xx or 422, that does not redirect: the flash of `ui.Flash`: `kind:text` form-encoded as Go's `url.QueryEscape` writes it (a space as `+`, every byte but `A-Z a-z 0-9 - _ . ~` as `%XX`); the runtime decodes it and dispatches `templstack:flash` with `detail: { kind, text }`, which a page script reads instead of the header; `docs/sessions.md` |
 
 ## Attributes and markers
 

@@ -2,9 +2,14 @@ package ui
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -30,11 +35,28 @@ const (
 	prefetchHeader = "X-Templstack-Prefetch"
 	// flashLife is how long a flash cookie no render read waits.
 	flashLife = 60 * time.Second
-	// maxFlashKind and maxFlashText bound a flash: percent-encoded, the
-	// cookie stays under maxCookieSize.
+	// maxFlashKind and maxFlashText bound a flash: percent-encoded and
+	// sealed, the cookie stays under maxCookieSize.
 	maxFlashKind = 32
 	maxFlashText = 1024
+	// flashTagSep separates the encoded flash, its expiry and its tag in
+	// the cookie's value. None of them can hold it: the encoding
+	// (decodeCookie accepts only url.QueryEscape's own output) writes A-Z
+	// a-z 0-9 - _ . ~ % +, the expiry digits, the tag unpadded base64url
+	// A-Z a-z 0-9 - _.
+	flashTagSep = "|"
 )
+
+// flashSecret is the key of the flash cookie's tag: random, made once per
+// process. Read it through flashKey.
+var flashSecret = func() []byte {
+	key := make([]byte, 32)
+	rand.Read(key)
+	return key
+}()
+
+// flashKey returns the key of the flash cookie's tag.
+func flashKey() []byte { return flashSecret }
 
 // Flash sets the flash of the request ctx belongs to: kind, such as
 // "success" or "error", and text, shown to the visitor with whatever answer
@@ -91,14 +113,16 @@ func Flash(ctx context.Context, kind, text string) {
 // next one. When the request carried the cookie, the answer deletes it,
 // unless it is a redirect, which carries it on, or a 5xx, or the page's
 // render failed. A page whose render got a flash is answered
-// Cache-Control: private, no-store. A cookie that does not decode, or whose
-// kind or text breaks the rules of Flash, reads as none and is deleted. A
-// page is not fetched ahead while the cookie waits: the runtime's prefetch
-// of it gets 204 No Content, and the click's fetch renders it. ctx is as
-// for Cookie.
+// Cache-Control: private, no-store. The cookie is sealed with a key of the
+// process (sealFlash) and holds its expiry: one whose tag is missing or
+// wrong, whose 60 seconds have passed, that does not decode, or whose kind
+// or text breaks the rules of Flash, reads as none and is deleted. A page is not fetched ahead while the cookie waits: the
+// runtime's prefetch of it gets 204 No Content, and the click's fetch
+// renders it. ctx is as for Cookie.
 func Flashed(ctx context.Context) (kind, text string) {
 	rec := record(ctx, "ui.Flashed")
-	raw, carried := rec.Incoming(wireName(rec.PlainCookies(), flashCookie))
+	wire := wireName(rec.PlainCookies(), flashCookie)
+	raw, carried := rec.Incoming(wire)
 	var got *render.Flash
 	rec.Flash(func(f *render.FlashState, _ bool) {
 		if !f.ReadDone {
@@ -107,7 +131,7 @@ func Flashed(ctx context.Context) (kind, text string) {
 			case f.Set != nil:
 				f.Read, f.Shown = f.Set, true
 			case carried:
-				f.Read = decodeFlash(raw)
+				f.Read = openFlash(wire, raw)
 			}
 		}
 		got = f.Read
@@ -126,12 +150,13 @@ func Flashed(ctx context.Context) (kind, text string) {
 // no-store, whatever was set before, so no shared cache hands it to another.
 // plain is the form of the request's cookies (wireName).
 func sendFlash(h http.Header, status int, f render.FlashState, plain bool) {
+	wire := wireName(plain, flashCookie)
 	cookie := func(f *render.Flash) {
 		value, maxAge := "", time.Duration(-1)
 		if f != nil {
-			value, maxAge = encodeFlash(f), flashLife
+			value, maxAge = sealFlash(wire, encodeFlash(f)), flashLife
 		}
-		h.Add("Set-Cookie", newCookie(wireName(plain, flashCookie), value, maxAge).String())
+		h.Add("Set-Cookie", newCookie(wire, value, maxAge).String())
 		h.Set("Cache-Control", "private, no-store")
 	}
 	redirect := redirectAnswer(status, h)
@@ -156,21 +181,23 @@ func sendFlash(h http.Header, status int, f render.FlashState, plain bool) {
 
 // declinePrefetch answers r, when it fetches a page ahead (the runtime's
 // X-Templstack-Prefetch beside X-Templstack-Navigate) and its flash cookie
-// holds a flash, with 204 No Content and Cache-Control: no-store, and
-// reports whether it did. Such a page is not fetched ahead: its render
-// would show the flash on a page the visitor may never open, or show it
-// again when the click fetches the page. The runtime drops the answer and
-// the click fetches the page, which shows the flash once. The cookie is
-// left alone, also when a middleware read the flash before. A cookie that
-// holds no flash does not count: the page is rendered as for any prefetch.
-// r carries the request record (install).
+// holds a flash its tag vouches for, with 204 No Content and
+// Cache-Control: no-store, and reports whether it did. Such a page is not
+// fetched ahead: its render would show the flash on a page the visitor may
+// never open, or show it again when the click fetches the page. The
+// runtime drops the answer and the click fetches the page, which shows the
+// flash once. The cookie is left alone, also when a middleware read the
+// flash before. A cookie that holds no flash, whose tag is missing or
+// wrong, or whose life has passed, does not count: the page is rendered as
+// for any prefetch. r carries the request record (install).
 func declinePrefetch(rw http.ResponseWriter, r *http.Request) bool {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead ||
 		r.Header.Get(navigateHeader) != "1" || r.Header.Get(prefetchHeader) != "1" {
 		return false
 	}
 	rec := render.RequestFrom(r.Context())
-	if c, err := r.Cookie(wireName(rec.PlainCookies(), flashCookie)); err != nil || decodeFlash(c.Value) == nil {
+	wire := wireName(rec.PlainCookies(), flashCookie)
+	if c, err := r.Cookie(wire); err != nil || openFlash(wire, c.Value) == nil {
 		return false
 	}
 	rec.Flash(func(f *render.FlashState, _ bool) { f.Carried = false })
@@ -205,8 +232,8 @@ func refuseFlash(r *http.Request, what string) {
 	}
 }
 
-// encodeFlash returns the value of the cookie and the header of f: the
-// percent-encoding of kind:text.
+// encodeFlash returns the value of the header of f, and the flash in its
+// cookie's: the percent-encoding of kind:text.
 func encodeFlash(f *render.Flash) string { return url.QueryEscape(f.Kind + ":" + f.Text) }
 
 // decodeFlash returns the flash of raw, a value encodeFlash wrote, or nil
@@ -218,6 +245,43 @@ func decodeFlash(raw string) *render.Flash {
 		return nil
 	}
 	return &render.Flash{Kind: kind, Text: text}
+}
+
+// sealFlash returns the value of the cookie wire for the encoded flash:
+// encoded, its expiry and its tag, each after flashTagSep. The expiry is
+// the unix second the flash's life ends, so a value the program wrote is
+// not shown after it. The tag binds the value to wire, so one written for
+// __Host-flash is no value of flash, nor the reverse.
+func sealFlash(wire, encoded string) string {
+	body := encoded + flashTagSep + strconv.FormatInt(time.Now().Add(flashLife).Unix(), 10)
+	return body + flashTagSep + flashTag(wire, body)
+}
+
+// openFlash returns the flash of raw, the value of the cookie wire, or nil
+// when raw is longer than maxCookieSize, which no sealed flash reaches (so
+// a long value is not hashed), its tag, after the last flashTagSep, is not
+// the one sealFlash writes, its expiry is not 1 to 12 digits or has
+// passed, or the flash does not decode.
+func openFlash(wire, raw string) *render.Flash {
+	i := strings.LastIndex(raw, flashTagSep)
+	if len(raw) > maxCookieSize || i < 0 || !hmac.Equal([]byte(raw[i+1:]), []byte(flashTag(wire, raw[:i]))) {
+		return nil
+	}
+	encoded, exp, _ := strings.Cut(raw[:i], flashTagSep)
+	until, err := strconv.ParseUint(exp, 10, 64)
+	if err != nil || len(exp) > 12 || time.Now().Unix() > int64(until) {
+		return nil
+	}
+	return decodeFlash(encoded)
+}
+
+// flashTag returns the tag of body, a sealed value without its tag, in the
+// cookie wire: HMAC-SHA256 under flashKey of wire=body, as the cookie is
+// sent, in unpadded base64url. = is no character of a cookie name.
+func flashTag(wire, body string) string {
+	mac := hmac.New(sha256.New, flashKey())
+	mac.Write([]byte(wire + "=" + body))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 // validFlashKind reports whether kind is 1 to 32 bytes of a-z, 0-9 and -.

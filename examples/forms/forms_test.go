@@ -27,8 +27,13 @@ func TestPage(t *testing.T) {
 	}
 }
 
-// flashCookie is the Set-Cookie of the welcome flash for linus.
-const flashCookie = "__Host-flash=success%3AWelcome%2C+linus%21; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax"
+// flashCookie reports whether setCookie is the Set-Cookie of the welcome
+// flash for linus: its value ends in a tag made with the process's key, so
+// only the parts around the tag are fixed.
+func flashCookie(setCookie string) bool {
+	return strings.HasPrefix(setCookie, "__Host-flash=success%3AWelcome%2C+linus%21|") &&
+		strings.HasSuffix(setCookie, "; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax")
+}
 
 // TestWithoutJavaScript: success is a redirect that carries the flash, a
 // failure the page again with 422, the errors next to the fields and the
@@ -36,7 +41,7 @@ const flashCookie = "__Host-flash=success%3AWelcome%2C+linus%21; Path=/; Max-Age
 func TestWithoutJavaScript(t *testing.T) {
 	c := uitest.New(t, Handler())
 	answer := c.Submit("/", signUp, values("linus", "042", "Lisbon", true))
-	if answer.Status != http.StatusSeeOther || answer.Redirect() != "/" || answer.Header.Get("Set-Cookie") != flashCookie {
+	if answer.Status != http.StatusSeeOther || answer.Redirect() != "/" || !flashCookie(answer.Header.Get("Set-Cookie")) {
 		t.Errorf("success: %d %v", answer.Status, answer.Header)
 	}
 	answer = c.Submit("/", signUp, values("linus", "12", "", false))
@@ -56,7 +61,7 @@ func TestWithoutJavaScript(t *testing.T) {
 func TestInPlace(t *testing.T) {
 	c := uitest.New(t, Handler())
 	if answer := c.Submit("/", signUp, values("linus", "42", "Lisbon", true), uitest.InPlace()); answer.Status != http.StatusNoContent || answer.Redirect() != "/" ||
-		answer.Header.Get("Set-Cookie") != flashCookie {
+		!flashCookie(answer.Header.Get("Set-Cookie")) {
 		t.Errorf("success: %d %v", answer.Status, answer.Header)
 	}
 	if answer := c.Submit("/", signUp, values("ada", "42", "Lisbon", true), uitest.InPlace()); answer.Status != 422 ||
@@ -122,7 +127,7 @@ func TestDialogStays(t *testing.T) {
 	answer = c.Submit("/", addItem, url.Values{"Name": {"Milk"}})
 	kind, text = answer.Flash()
 	if answer.Status != http.StatusSeeOther || answer.Redirect() != "/" || kind != "success" || text != "Added Milk." ||
-		!strings.HasPrefix(answer.Header.Get("Set-Cookie"), "__Host-flash=success%3AAdded+Milk.;") || answer.Header.Get("X-Templstack-Flash") != "" {
+		!strings.HasPrefix(answer.Header.Get("Set-Cookie"), "__Host-flash=success%3AAdded+Milk.|") || answer.Header.Get("X-Templstack-Flash") != "" {
 		t.Errorf("document: %d %v", answer.Status, answer.Header)
 	}
 	if answer := c.Submit("/", addItem, url.Values{"Name": {"Tea"}}, uitest.InPlace()); answer.Status != 422 ||

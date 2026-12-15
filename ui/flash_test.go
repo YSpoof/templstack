@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/a-h/templ"
 )
@@ -125,7 +126,9 @@ func submitFlash(c string, runtime bool) *httptest.ResponseRecorder {
 // "Stay without JavaScript": the redirect answer carries the flash in its
 // cookie, the next render reads it; the 60-second life of "Flash never
 // read".
-func TestFlashWithARedirect(t *testing.T) {
+func TestFlashWithARedirect(t *testing.T) { synctest.Test(t, testFlashWithARedirect) }
+
+func testFlashWithARedirect(t *testing.T) {
 	setDev(t, true)
 	reader := flashPage(nil)
 	for _, test := range []struct {
@@ -141,7 +144,7 @@ func TestFlashWithARedirect(t *testing.T) {
 	} {
 		rw := submitFlash(test.c, test.runtime)
 		set := flashOf(rw)
-		if rw.Code != test.status || set != "flash="+strings.ReplaceAll(test.kind+"%3A"+test.txt, " ", "+")+"; Path=/; Max-Age=60; HttpOnly; SameSite=Lax" {
+		if rw.Code != test.status || set != sealed("flash", strings.ReplaceAll(test.kind+"%3A"+test.txt, " ", "+"))+"; Path=/; Max-Age=60; HttpOnly; SameSite=Lax" {
 			t.Errorf("%s: %d, flash %q", test.name, rw.Code, set)
 			continue
 		}
@@ -156,7 +159,9 @@ func TestFlashWithARedirect(t *testing.T) {
 // navigate carries the flash in a header, no cookie; the other cookies are
 // sent as before. A chosen failure of a procedure hands it to the next
 // render.
-func TestFlashInPlace(t *testing.T) {
+func TestFlashInPlace(t *testing.T) { synctest.Test(t, testFlashInPlace) }
+
+func testFlashInPlace(t *testing.T) {
 	setDev(t, true)
 	if rw := submitFlash("stay", true); rw.Code != 204 || rw.Header().Get(stayHeader) != "1" ||
 		rw.Header().Get(flashHeader) != "success%3ASaved" || len(setCookies(rw)) != 0 {
@@ -176,7 +181,7 @@ func TestFlashInPlace(t *testing.T) {
 		t.Errorf("procedure: %d %v", rw.Code, rw.Header())
 	}
 	rw = postAssets(callPath+"uiFlashTest.fail", "[]", "")
-	if rw.Code != 403 || rw.Header().Values(flashHeader) != nil || flashOf(rw) != "__Host-flash=error%3Ano; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax" {
+	if rw.Code != 403 || rw.Header().Values(flashHeader) != nil || flashOf(rw) != sealed("__Host-flash", "error%3Ano")+"; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax" {
 		t.Errorf("procedure's chosen failure: %d %v", rw.Code, rw.Header())
 	}
 }
@@ -184,7 +189,9 @@ func TestFlashInPlace(t *testing.T) {
 // Scenarios "Failure without JavaScript" and "Flash set after the render
 // read it": a render shows the flash its request set; one set after the
 // render read the flash goes to the next render by cookie.
-func TestFlashOfARender(t *testing.T) {
+func TestFlashOfARender(t *testing.T) { synctest.Test(t, testFlashOfARender) }
+
+func testFlashOfARender(t *testing.T) {
 	setDev(t, true)
 	rw := submit(flashPage(nil), "/items?_form=uiFlashTest.save", "Case=invalid", false, func(r *http.Request) { r.Host = "localhost" })
 	if rw.Code != 422 || !strings.Contains(rw.Body.String(), "<p>info:x|info:x</p>") || flashOf(rw) != "" ||
@@ -197,7 +204,7 @@ func TestFlashOfARender(t *testing.T) {
 		return text("<p>" + k + ":" + txt + "</p>")
 	})
 	rw = getWith(late, "")
-	if rw.Code != 200 || !strings.Contains(rw.Body.String(), "<p>:|:</p><p>:</p>") || flashOf(rw) != "flash=info%3Ab; Path=/; Max-Age=60; HttpOnly; SameSite=Lax" {
+	if rw.Code != 200 || !strings.Contains(rw.Body.String(), "<p>:|:</p><p>:</p>") || flashOf(rw) != sealed("flash", "info%3Ab")+"; Path=/; Max-Age=60; HttpOnly; SameSite=Lax" {
 		t.Errorf("set after the read: %d %q %q", rw.Code, rw.Body, setCookies(rw))
 	}
 	if got := getWith(flashPage(nil), cookieOf(flashOf(rw))); !strings.Contains(got.Body.String(), "<p>info:b|info:b</p>") {
@@ -213,7 +220,7 @@ func TestFlashOfARender(t *testing.T) {
 			return err
 		})
 	})
-	rw = getWith(early, "flash=success%3Aa")
+	rw = getWith(early, sealed("flash", "success%3Aa"))
 	if !strings.Contains(rw.Body.String(), "<p>info:b</p>") || flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" {
 		t.Errorf("set before the read: %q %q", rw.Body, setCookies(rw))
 	}
@@ -237,7 +244,9 @@ func TestFlashNotSentWithA5xx(t *testing.T) {
 // A shard rendered inside a page is the page's render: its flash reaches
 // that page's Flashed when read after it, else the cookie for the next
 // render.
-func TestFlashInAShardOfAPage(t *testing.T) {
+func TestFlashInAShardOfAPage(t *testing.T) { synctest.Test(t, testFlashInAShardOfAPage) }
+
+func testFlashInAShardOfAPage(t *testing.T) {
 	setDev(t, true)
 	reader := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		k, txt := Flashed(ctx)
@@ -249,7 +258,7 @@ func TestFlashInAShardOfAPage(t *testing.T) {
 		t.Errorf("read after the shard: %d %q %v", rw.Code, rw.Body, rw.Header())
 	}
 	before := Page(func(*http.Request) templ.Component { return then(reader, flashShard.Component()) })
-	if rw := getWith(before, ""); rw.Code != 200 || !strings.Contains(rw.Body.String(), "<p>:</p>") || !strings.HasPrefix(flashOf(rw), "flash=info%3Ax;") {
+	if rw := getWith(before, ""); rw.Code != 200 || !strings.Contains(rw.Body.String(), "<p>:</p>") || !strings.HasPrefix(flashOf(rw), sealed("flash", "info%3Ax")+";") {
 		t.Errorf("read before the shard: %d %q %v", rw.Code, rw.Body, rw.Header())
 	}
 }
@@ -305,7 +314,7 @@ func TestFlashRefused(t *testing.T) {
 func TestFlashedOnce(t *testing.T) {
 	setDev(t, true)
 	reader := flashPage(nil)
-	rw := getWith(reader, "flash=success%3ASaved")
+	rw := getWith(reader, sealed("flash", "success%3ASaved"))
 	if !strings.Contains(rw.Body.String(), "<p>success:Saved|success:Saved</p>") ||
 		flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" || rw.Header().Get("Cache-Control") != "private, no-store" {
 		t.Errorf("read: %q %q %v", rw.Body, setCookies(rw), rw.Header())
@@ -316,7 +325,7 @@ func TestFlashedOnce(t *testing.T) {
 		t.Errorf("next page: %q %q %v", rw.Body, setCookies(rw), rw.Header())
 	}
 	for _, raw := range []string{"%zz", "a+b%22%3E%3Cx%3Ahi", "info", "info%3A", "%3Ahi", "info%3A%FF"} {
-		rw := getWith(reader, "flash="+raw)
+		rw := getWith(reader, sealed("flash", raw))
 		if !strings.Contains(rw.Body.String(), "<p>:|:</p>") || flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" ||
 			rw.Header().Get("Cache-Control") != "private, no-store" {
 			t.Errorf("%s: %q %q %v", raw, rw.Body, setCookies(rw), rw.Header())
@@ -326,10 +335,12 @@ func TestFlashedOnce(t *testing.T) {
 
 // Scenarios "Redirect before the flash is shown" and "Flash shown and a new
 // one set in one request", both orders.
-func TestFlashCarriedByARedirect(t *testing.T) {
+func TestFlashCarriedByARedirect(t *testing.T) { synctest.Test(t, testFlashCarriedByARedirect) }
+
+func testFlashCarriedByARedirect(t *testing.T) {
 	setDev(t, true)
 	redirect := flashPage(func(context.Context) templ.Component { return Redirect("/signin") })
-	rw := getWith(redirect, "flash=success%3ASaved")
+	rw := getWith(redirect, sealed("flash", "success%3ASaved"))
 	if rw.Code != 303 || len(setCookies(rw)) != 0 {
 		t.Errorf("redirect before shown: %d %q", rw.Code, setCookies(rw))
 	}
@@ -354,8 +365,8 @@ func TestFlashCarriedByARedirect(t *testing.T) {
 				return Redirect("/next").Render(ctx, w)
 			})
 		})
-		rw := getWith(h, "flash=success%3Aa")
-		if rw.Code != 303 || !slices.Equal(setCookies(rw), []string{"flash=info%3Ab; Path=/; Max-Age=60; HttpOnly; SameSite=Lax"}) {
+		rw := getWith(h, sealed("flash", "success%3Aa"))
+		if rw.Code != 303 || !slices.Equal(setCookies(rw), []string{sealed("flash", "info%3Ab") + "; Path=/; Max-Age=60; HttpOnly; SameSite=Lax"}) {
 			t.Errorf("set first %v: %d %q", setFirst, rw.Code, setCookies(rw))
 		}
 	}
@@ -369,14 +380,14 @@ func TestFlashFailedRender(t *testing.T) {
 	failing := flashPage(func(context.Context) templ.Component {
 		return templ.ComponentFunc(func(context.Context, io.Writer) error { return errors.New("later component") })
 	})
-	if rw := getWith(failing, "flash=success%3ASaved"); rw.Code != 500 || len(setCookies(rw)) != 0 {
+	if rw := getWith(failing, sealed("flash", "success%3ASaved")); rw.Code != 500 || len(setCookies(rw)) != 0 {
 		t.Errorf("failed render: %d %q", rw.Code, setCookies(rw))
 	}
 	notFound := flashPage(func(context.Context) templ.Component { return Fail(http.StatusNotFound) })
-	if rw := getWith(notFound, "flash=success%3ASaved"); rw.Code != 404 || len(setCookies(rw)) != 0 {
+	if rw := getWith(notFound, sealed("flash", "success%3ASaved")); rw.Code != 404 || len(setCookies(rw)) != 0 {
 		t.Errorf("failed render 404: %d %q", rw.Code, setCookies(rw))
 	}
-	if rw := getWith(flashPage(nil), "flash=success%3ASaved"); !strings.Contains(rw.Body.String(), "success:Saved") {
+	if rw := getWith(flashPage(nil), sealed("flash", "success%3ASaved")); !strings.Contains(rw.Body.String(), "success:Saved") {
 		t.Errorf("next render: %q", rw.Body)
 	}
 }
@@ -392,7 +403,7 @@ func public(h http.Handler) http.Handler {
 // Scenario "Public cache rule".
 func TestFlashPageNotStored(t *testing.T) {
 	setDev(t, true)
-	if rw := getWith(public(flashPage(nil)), "flash=success%3ASaved"); !slices.Equal(rw.Header().Values("Cache-Control"), []string{"private, no-store"}) {
+	if rw := getWith(public(flashPage(nil)), sealed("flash", "success%3ASaved")); !slices.Equal(rw.Header().Values("Cache-Control"), []string{"private, no-store"}) {
 		t.Errorf("with a flash: %q", rw.Header().Values("Cache-Control"))
 	}
 	if rw := getWith(public(flashPage(nil)), ""); !slices.Equal(rw.Header().Values("Cache-Control"), []string{"public, max-age=600"}) {
@@ -435,7 +446,9 @@ func TestFlashAnswersNotStored(t *testing.T) {
 // Scenario "Plain HTTP in production": the cookie is __Host-flash and
 // Secure, which a browser takes from a secure page only; a plain flash
 // cookie, as development mode writes, is not read.
-func TestFlashProduction(t *testing.T) {
+func TestFlashProduction(t *testing.T) { synctest.Test(t, testFlashProduction) }
+
+func testFlashProduction(t *testing.T) {
 	setDev(t, false)
 	h := Page(func(*http.Request) templ.Component {
 		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
@@ -445,11 +458,11 @@ func TestFlashProduction(t *testing.T) {
 	})
 	rw := httptest.NewRecorder()
 	h.ServeHTTP(rw, httptest.NewRequest(http.MethodGet, "/", nil))
-	if got := flashOf(rw); got != "__Host-flash=success%3ASaved; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax" {
+	if got := flashOf(rw); got != sealed("__Host-flash", "success%3ASaved")+"; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax" {
 		t.Errorf("Set-Cookie %q", got)
 	}
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	r.Header.Set("Cookie", "flash=success%3ASaved")
+	r.Header.Set("Cookie", sealed("flash", "success%3ASaved"))
 	rw = httptest.NewRecorder()
 	flashPage(nil).ServeHTTP(rw, r)
 	if !strings.Contains(rw.Body.String(), "<p>:|:</p>") || len(setCookies(rw)) != 0 {

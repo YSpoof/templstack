@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 
 	"github.com/a-h/templ"
 )
@@ -168,14 +169,16 @@ func TestPlainHTTPSessionID(t *testing.T) {
 	}
 }
 
-func TestPlainHTTPFlashOverARedirect(t *testing.T) {
+func TestPlainHTTPFlashOverARedirect(t *testing.T) { synctest.Test(t, testPlainHTTPFlashOverARedirect) }
+
+func testPlainHTTPFlashOverARedirect(t *testing.T) {
 	setDev(t, false)
 	rw := serveWrapped(PlainHTTP, false, httptest.NewRequest("POST", "/save", nil), func(w http.ResponseWriter, r *http.Request) {
 		Flash(r.Context(), "success", "Saved")
 		w.Header().Set("Location", "/items")
 		w.WriteHeader(http.StatusSeeOther)
 	})
-	const carried = "flash=success%3ASaved"
+	carried := sealed("flash", "success%3ASaved")
 	if got := setCookies(rw); !slices.Equal(got, []string{carried + "; Path=/; Max-Age=60; HttpOnly; SameSite=Lax"}) {
 		t.Fatalf("redirect: Set-Cookie %q", got)
 	}

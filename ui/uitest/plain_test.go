@@ -157,8 +157,8 @@ func TestPlainClientHosts(t *testing.T) {
 		}
 		s := &spy{h: ui.PlainHTTP(fixture.App(), "lan.example:8080")}
 		c := NewPlain(t, s, "LAN.example:8080")
-		if a := c.With(t).Get("/"); a.Status != want || s.last().Host != "lan.example:8080" || s.last().URL.Scheme != "http" {
-			t.Errorf("a name: %d, want %d; %s %s", a.Status, want, s.last().Host, s.last().URL)
+		if a := c.With(t).Get("/"); a.Status != want || s.last().Host != "lan.example:8080" || s.last().TLS != nil {
+			t.Errorf("a name: %d, want %d; %s TLS %t", a.Status, want, s.last().Host, s.last().TLS != nil)
 		}
 	})
 	mustFail(t, func(ft testing.TB) { NewPlain(ft, newSpy(), "http://lan.example") }, "uitest.NewPlain", `"http://lan.example"`, "no scheme")

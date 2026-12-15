@@ -94,8 +94,9 @@ Cookies ignore the port: every listener of one host name, also two
 cookies and sessions (`TestTreeSessionAcrossPortsInTheBrowser`). A flash
 (`ui.Flash`) travels the same way: a flash set by one tree's handler is read
 by another tree's handler only through its `flash` cookie, so on another host
-name it never arrives, and on the same host name it does
-(`TestFlashAcrossTreesOnlyThroughTheCookie`). Give each listener its own host
+name it never arrives, and on the same host name it does, since the trees of
+one program share the key that seals it (`docs/sessions.md`, "Flash
+messages"; `TestFlashAcrossTreesOnlyThroughTheCookie`). Give each listener its own host
 name. The stay answer of a form names in `X-Templstack-Refresh` only shards
 its handler serves (`TestStayRefreshNamesOfOtherTreesDropped`), and another
 tree's form is refused at its lookup, before the stay, the flash and the

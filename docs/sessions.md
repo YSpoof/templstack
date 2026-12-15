@@ -352,17 +352,23 @@ document.addEventListener("templstack:flash", (e) => {
   Set the flash in a form's function or a procedure, before any render.
 - When the request carried the cookie and `Flashed` was called, the answer
   deletes it, unless it is a redirect (the flash goes on to the destination),
-  a 5xx, or the page's render failed: then the next render shows it. A
-  cookie that does not decode, or whose kind or text breaks the rules above,
-  reads as none and is deleted: in development mode another program on
-  `localhost` can plant a cookie.
+  a 5xx, or the page's render failed: then the next render shows it.
+- The cookie holds the encoded flash, its expiry (the unix second its 60
+  seconds end) and a tag, HMAC-SHA256 of the cookie's name and the rest
+  under a random key the process makes at start, each after `|`, as in
+  `success%3ASaved|1797347825|` and 43 characters of base64url. A cookie
+  whose tag is missing or wrong (another program on the same host name
+  planted it: cookies ignore the port), whose expiry has passed, that does
+  not decode, or whose kind or text breaks the rules above, reads as none
+  and is deleted.
 - While a flash waits in its cookie, no page is fetched ahead: a prefetch
   (`docs/navigation.md`) whose cookie holds a flash gets `204 No Content`
   with `Cache-Control: no-store`, the page not rendered and the cookie left
   alone, and the runtime drops it. The click fetches the page, which shows
   the flash once; a page never clicked takes nothing. A flash that no page
   reads keeps pages from being fetched ahead until its cookie ends, 60
-  seconds after it was set. A cookie that holds no flash does not count.
+  seconds after it was set. A cookie that holds no flash, whose tag is
+  wrong, or whose expiry has passed, does not count.
 - The runtime checks the header's kind and text by the same rules; a value
   that breaks them is reported in the console and fires no event.
 - A page whose render got a flash answers `Cache-Control: private, no-store`,
@@ -388,6 +394,12 @@ Where a flash does not reach:
 - A flash cookie that no render reads within 60 seconds is gone: one set
   before a redirect whose destination does not call `Flashed` does not
   appear minutes later.
+- The key is the process's: a flash cookie written by one process is not
+  shown by another. Several instances behind a load balancer lose a flash
+  across a redirect that lands on another instance, unless the balancer
+  keeps a visitor on one; a restart within the 60 seconds loses it too. The
+  trees of one program share the key, and the header of an answer in place
+  needs none.
 - Two tabs share the cookie: a page loaded in the other tab within 60 seconds
   can show it.
 - The back button may show an earlier page, flash included, from the
@@ -404,6 +416,16 @@ The security rules for cookies and sessions; all other rules are in
   of one form is never read as the other. `SameSite=Lax` keeps cookies off
   cross-site posts; the request checks of `docs/security.md` refuse those
   anyway.
+- The flash's cookie is sealed with a key of the process ("Flash
+  messages"), so another service on the same host name cannot forge a
+  message: a value the program did not write is not shown. A value the
+  program wrote is accepted for the flash's life of 60 seconds only; within
+  that minute a neighbouring service that obtains a fresh flash from the
+  application (any message it made the application show, also one with text
+  it chose) can still plant it in another visitor's browser. Give each listener its own
+  host name. Other cookies an application sets with `ui.SetCookie` are not
+  authenticated: a value read with `ui.Cookie` is the visitor's, and
+  anyone's who shares the host name.
 - The session's cookie holds 256 random bits; the application stores the
   token's SHA-256, never the token. `ui.StartSession` always makes a new token
   (no fixation); `ui.Session` refuses a cookie that is not a token and never

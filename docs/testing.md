@@ -21,7 +21,10 @@ func TestHome(t *testing.T) {
 - `uitest.New(t, h)` returns a `*Client`, one visitor of one handler. Each
   request is served in the test's process as an HTTPS request to `localhost`,
   which development mode (`TEMPLSTACK_DEV=1`) serves too, so one test runs in
-  both modes. Redirects are not followed: a 303 is an answer.
+  both modes. Requests reach the handler as a server hands them over: the
+  request line in origin form (`r.RequestURI` is `/path?query`, `r.URL` has
+  no scheme or host), the client's host in `r.Host`. Redirects are not
+  followed: a 303 is an answer.
 - Every request returns an `*Answer`: `Status`, `Header` and `Body` as the
   handler wrote them.
 - `Get(path)` loads a page as a document; `Navigate(path)` as the runtime's

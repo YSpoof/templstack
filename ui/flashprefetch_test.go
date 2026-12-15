@@ -55,13 +55,13 @@ func TestFlashPrefetchDeclined(t *testing.T) {
 	page := countedFlashPage(&runs)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		runs = 0
-		rw := prefetchWith(public(page), method, "theme=dark; flash=success%3ASaved", true)
+		rw := prefetchWith(public(page), method, "theme=dark; "+sealed("flash", "success%3ASaved"), true)
 		if rw.Code != http.StatusNoContent || rw.Body.Len() != 0 || len(setCookies(rw)) != 0 || runs != 0 ||
 			!slices.Equal(rw.Header().Values("Cache-Control"), []string{"no-store"}) || rw.Header().Get(pageHeader) != "" {
 			t.Errorf("%s: %d runs %d, %q %v", method, rw.Code, runs, rw.Body, rw.Header())
 		}
 	}
-	rw := prefetchWith(page, http.MethodGet, "flash=success%3ASaved", false)
+	rw := prefetchWith(page, http.MethodGet, sealed("flash", "success%3ASaved"), false)
 	if rw.Code != 200 || !strings.Contains(rw.Body.String(), "<p>success:Saved</p>") ||
 		flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" || rw.Header().Get("Cache-Control") != "private, no-store" {
 		t.Errorf("click: %d %q %q %v", rw.Code, rw.Body, setCookies(rw), rw.Header())
@@ -110,11 +110,11 @@ func TestFlashPrefetchDeclinedAfterAMiddlewareRead(t *testing.T) {
 		w, r = install(w, r)
 		chain.ServeHTTP(w, r)
 	})
-	rw := prefetchWith(h, http.MethodGet, "flash=success%3ASaved", true)
+	rw := prefetchWith(h, http.MethodGet, sealed("flash", "success%3ASaved"), true)
 	if rw.Code != http.StatusNoContent || flashOf(rw) != "" || runs != 0 {
 		t.Errorf("prefetch: %d runs %d %q", rw.Code, runs, setCookies(rw))
 	}
-	rw = prefetchWith(h, http.MethodGet, "flash=success%3ASaved", false)
+	rw = prefetchWith(h, http.MethodGet, sealed("flash", "success%3ASaved"), false)
 	if rw.Code != 200 || runs != 1 || !strings.Contains(rw.Body.String(), "<p>success:Saved</p>") ||
 		flashOf(rw) != "flash=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" {
 		t.Errorf("click: %d runs %d %q %q", rw.Code, runs, rw.Body, setCookies(rw))
@@ -135,8 +135,8 @@ func TestFlashPrefetchDeclinedProduction(t *testing.T) {
 		status int
 		runs   int
 	}{
-		{"__Host-flash=success%3ASaved", http.StatusNoContent, 0},
-		{"flash=success%3ASaved", http.StatusOK, 1},
+		{sealed("__Host-flash", "success%3ASaved"), http.StatusNoContent, 0},
+		{sealed("flash", "success%3ASaved"), http.StatusOK, 1},
 	} {
 		runs = 0
 		r := httptest.NewRequest(http.MethodGet, "/items", nil)

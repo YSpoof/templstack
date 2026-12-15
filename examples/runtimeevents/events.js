@@ -29,23 +29,29 @@ document.addEventListener("templstack:error", (e) => {
   note.hidden = false;
 });
 
-// Hold the ticker's updates while a pointer is down inside it, so a new
-// render never changes the button under a press (the runtime waits 5 s at
-// most). Released after pointerup's task, which for a mouse holds the click.
+// Hold the ticker's updates while a primary press is down inside it, so a
+// new render never changes the button under a press (the runtime waits 5 s
+// at most). Released after pointerup's task, which for a mouse holds the
+// click. A press that opens the context menu (another button, Ctrl+click on
+// macOS) gets no pointerup: it holds nothing, and contextmenu or the
+// window's blur releases a hold.
 const ticker = document.querySelector(".ticker");
-const pointers = new Set();
 let press = null;
 ticker.addEventListener("pointerdown", (e) => {
-  pointers.add(e.pointerId);
-  press ??= Promise.withResolvers();
+  if (press !== null || !e.isPrimary || e.button !== 0 || e.ctrlKey) return;
+  press = Promise.withResolvers();
+  press.pointerId = e.pointerId;
 });
-const lift = (e) => {
-  if (!pointers.delete(e.pointerId) || pointers.size > 0) return;
+const release = () => {
+  if (press === null) return;
   setTimeout(press.resolve);
   press = null;
 };
+const lift = (e) => e.pointerId === press?.pointerId && release();
 document.addEventListener("pointerup", lift);
 document.addEventListener("pointercancel", lift);
+document.addEventListener("contextmenu", release);
+window.addEventListener("blur", release);
 document.addEventListener("templstack:beforeshard", (e) => {
   if (press !== null && e.detail.name === "runtimeevents.ticker") e.detail.hold(press.promise);
 });

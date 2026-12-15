@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"encoding/json/v2"
 	"io"
@@ -17,6 +18,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/ui"
 )
 
 //go:embed testdata/e2eDriver.js
@@ -41,6 +45,22 @@ func TestFormsInTheBrowser(t *testing.T) {
 		select {
 		case results <- body:
 		default:
+		}
+	})
+	// The value of a flash cookie this process sealed, which the driver
+	// plants as the cookie a redirect would have left.
+	mux.HandleFunc("GET /e2e/flash", func(w http.ResponseWriter, r *http.Request) {
+		rw := httptest.NewRecorder()
+		ui.Page(func(*http.Request) templ.Component {
+			return templ.ComponentFunc(func(ctx context.Context, _ io.Writer) error {
+				ui.Flash(ctx, "info", "Hovered")
+				return nil
+			})
+		}).ServeHTTP(rw, r)
+		for _, c := range rw.Result().Cookies() {
+			if c.Name == "__Host-flash" {
+				io.WriteString(w, c.Value)
+			}
 		}
 	})
 	mux.Handle("/", withDriver(Handler()))

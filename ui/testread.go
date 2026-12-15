@@ -32,7 +32,7 @@ func init() {
 	link.ReadFrames = readFrames
 	link.IsValueFrame = isValueFrame
 	link.CookieName = testCookieName
-	link.DecodeCookie = decodeCookie
+	link.DecodeCookie = decodeTestCookie
 	link.TestCookie = testCookie
 	link.BadHost = badHost
 }
@@ -100,18 +100,21 @@ func readStay(status int, h http.Header) (stayed, keep bool) {
 // answer that does not navigate, or by the cookie of a redirect; two empty
 // strings for none. plain: the client is on a plain HTTP page.
 func readFlash(status int, h http.Header, plain bool) (kind, text string) {
-	raw := h.Get(flashHeader)
-	if raw == "" && redirectAnswer(status, h) {
+	var f *render.Flash
+	if raw := h.Get(flashHeader); raw != "" {
+		f = decodeFlash(raw)
+	} else if redirectAnswer(status, h) {
+		wire := wireName(render.Dev || plain, flashCookie)
 		for _, c := range (&http.Response{Header: h}).Cookies() {
-			if c.Name == wireName(render.Dev || plain, flashCookie) {
-				raw = c.Value
+			if c.Name == wire {
+				f = openFlash(wire, c.Value)
 			}
 		}
 	}
-	if f := decodeFlash(raw); f != nil {
-		return f.Kind, f.Text
+	if f == nil {
+		return "", ""
 	}
-	return "", ""
+	return f.Kind, f.Text
 }
 
 // readFormErrors returns the field errors of the 422 answer to a
@@ -218,14 +221,33 @@ func testCookieName(name string, plain bool) (string, error) {
 	return wireName(render.Dev || plain, name), nil
 }
 
+// decodeTestCookie decodes raw, the value of the cookie wire a test client
+// holds, as Cookie or Flashed reads it: the flash's is kind:text when
+// openFlash opens it for wire, else none.
+func decodeTestCookie(wire, raw string) (string, bool) {
+	if wire != wireName(true, flashCookie) && wire != wireName(false, flashCookie) {
+		return decodeCookie(raw)
+	}
+	if f := openFlash(wire, raw); f != nil {
+		return f.Kind + ":" + f.Text, true
+	}
+	return "", false
+}
+
 // testCookie returns the cookie name with value as SetCookie writes it,
-// for a session that ends with the browser's.
+// for a session that ends with the browser's. The flash's, value kind:text,
+// is sealed as sendFlash seals it: the test runs in the server's process,
+// so the server reads it.
 func testCookie(name, value string, plain bool) (*http.Cookie, error) {
 	wire, err := testCookieName(name, plain)
 	if err != nil {
 		return nil, err
 	}
-	return newCookie(wire, url.QueryEscape(value), 0), nil
+	encoded := url.QueryEscape(value)
+	if name == flashCookie {
+		encoded = sealFlash(wire, encoded)
+	}
+	return newCookie(wire, encoded, 0), nil
 }
 
 // excerpt returns the first 200 bytes of an answer's body, for a message.

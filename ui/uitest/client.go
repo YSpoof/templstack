@@ -2,6 +2,7 @@ package uitest
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -17,7 +18,9 @@ import (
 
 // Client is one visitor of one handler: it serves each request to the
 // handler in the test's process, as an HTTPS request to localhost, which
-// development mode serves too, and does not follow redirects. It keeps the
+// development mode serves too, in the shape a server hands it over: the
+// request line in origin form, the host in Host. It does not follow
+// redirects. It keeps the
 // cookies its answers set, the Secure and __Host- ones included, and sends
 // them with its later requests; two clients share no cookie. Its requests
 // carry TLS, so a handler behind ui.PlainHTTP gives it the cookies of the
@@ -155,7 +158,7 @@ func (c *Client) Do(r *http.Request) *Answer {
 	if method == "" {
 		method = http.MethodGet
 	}
-	out := httptest.NewRequestWithContext(r.Context(), method, c.origin.String()+r.URL.RequestURI(), r.Body)
+	out := c.newRequest(r.Context(), method, r.URL.RequestURI(), r.Body)
 	if r.Body != nil {
 		out.ContentLength = r.ContentLength
 	}
@@ -182,7 +185,7 @@ func (c *Client) Cookie(name string) string {
 		}
 		for _, cookie := range c.jar.Cookies(c.pageURL("/")) {
 			if cookie.Name == wire {
-				value, _ := link.DecodeCookie(cookie.Value)
+				value, _ := link.DecodeCookie(cookie.Name, cookie.Value)
 				return value
 			}
 		}
@@ -251,13 +254,22 @@ func (c *Client) request(method, target string, kind link.RequestKind, contentTy
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
-	r := httptest.NewRequest(method, c.origin.String()+target, reader)
+	r := c.newRequest(context.Background(), method, target, reader)
 	addHeader(r.Header, c.Header)
 	addHeader(r.Header, link.RequestHeaders(kind, c.origin.String()))
 	if contentType != "" {
 		r.Header.Set("Content-Type", contentType)
 	}
 	c.addCookies(r)
+	return r
+}
+
+// newRequest returns a request for target, a path with an optional query,
+// as a server hands it to its handler: target in origin form as the
+// request line and the URL, the client's host in Host, TLS for New.
+func (c *Client) newRequest(ctx context.Context, method, target string, body io.Reader) *http.Request {
+	r := httptest.NewRequestWithContext(ctx, method, c.origin.String()+target, body)
+	r.RequestURI, r.URL.Scheme, r.URL.Host = target, "", ""
 	return r
 }
 

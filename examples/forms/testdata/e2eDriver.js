@@ -42,8 +42,10 @@ const hoverWithFlash = async () => {
   document.addEventListener("templstack:error", (e) => reported.push(`templstack:error ${e.detail?.kind}`));
   const fetched = () => performance.getEntriesByType("resource").filter((e) => e.name.endsWith("/?again"));
   const waiting = () => document.cookie.includes("flash=");
-  // Outside development mode, as here, the cookie is __Host-flash.
-  document.cookie = "__Host-flash=info%3AHovered; Path=/; Secure; SameSite=Lax";
+  // Outside development mode, as here, the cookie is __Host-flash; its
+  // value is sealed by the server's process, which /e2e/flash hands out.
+  const sealed = await (await fetch("/e2e/flash")).text();
+  document.cookie = `__Host-flash=${sealed}; Path=/; Secure; SameSite=Lax`;
   const link = Object.assign(document.createElement("a"), { href: "/?again", textContent: "again" });
   link.dataset.templstackPreload = "hover";
   document.body.append(link);

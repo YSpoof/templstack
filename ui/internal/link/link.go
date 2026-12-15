@@ -144,8 +144,9 @@ var (
 	// CookieName returns a cookie's name in the browser in this mode.
 	// plain: the client is on a plain HTTP page (uitest.NewPlain).
 	CookieName func(name string, plain bool) (string, error)
-	// DecodeCookie decodes a cookie's value as ui.Cookie does.
-	DecodeCookie func(raw string) (string, bool)
+	// DecodeCookie decodes the value of the cookie wire, its name in the
+	// browser, as ui.Cookie, or ui.Flashed for the flash's, does.
+	DecodeCookie func(wire, raw string) (string, bool)
 	// TestCookie returns the cookie name with value as ui.SetCookie writes
 	// it. plain: the client is on a plain HTTP page (uitest.NewPlain).
 	TestCookie func(name, value string, plain bool) (*http.Cookie, error)

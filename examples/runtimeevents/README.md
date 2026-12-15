@@ -24,11 +24,15 @@ The ticker renders again every second. Press `Press and hold` and keep it
 down: the tick stops, since the script holds the shard's updates while a
 pointer (mouse, pen or finger) is down inside it; release it: the click is
 counted and the waiting update is applied. The recipe, at the end of
-`events.js`, is the one to copy: on `pointerdown` inside the shard it makes a
-promise, which every `templstack:beforeshard` of that shard holds
-(`e.detail.hold`); the last `pointerup` or `pointercancel` resolves it in a
-later task, after the click a mouse release dispatches. The runtime waits 5
-seconds at most, then applies the update anyway.
+`events.js`, is the one to copy: on a primary press inside the shard
+(`pointerdown` with `isPrimary`, button 0 and no Ctrl) it makes a promise,
+which every `templstack:beforeshard` of that shard holds (`e.detail.hold`);
+that pointer's `pointerup` or `pointercancel` resolves it in a later task,
+after the click a mouse release dispatches. A press that opens the context
+menu (another button, or Ctrl+click on macOS) gets no `pointerup`, so it
+holds nothing, and `contextmenu` on the document or `blur` of the window
+releases a hold too. The runtime waits 5 seconds at most, then applies the
+update anyway.
 
 What it does not do: it does not ignore a click on a control that moved
 under the pointer (an update applied after the 5 seconds, or between a

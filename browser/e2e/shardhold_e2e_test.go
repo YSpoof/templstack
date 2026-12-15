@@ -46,7 +46,9 @@ var (
 // TestShardHoldInTheBrowser presses the ticker's button with a real pointer
 // on a page running examples/runtimeevents/events.js: while it is down a
 // poll's answer is held and nothing inside the ticker changes; on release
-// the click reaches its handler, then the update is applied.
+// the click reaches its handler, then the update is applied. A press of
+// the secondary button, or with Ctrl, holds nothing, and a contextmenu
+// event releases a primary press's hold.
 func TestShardHoldInTheBrowser(t *testing.T) {
 	events, err := os.ReadFile("../../examples/runtimeevents/events.js")
 	if err != nil {
@@ -87,8 +89,8 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 	}
 	var box struct{ X, Y float64 }
 	read(`(() => { const r = document.querySelector("#press").getBoundingClientRect(); return { X: r.x + r.width / 2, Y: r.y + r.height / 2 }; })()`, &box)
-	mouse := func(kind string) {
-		c.call("Input.dispatchMouseEvent", map[string]any{"type": kind, "x": box.X, "y": box.Y, "button": "left", "clickCount": 1})
+	mouse := func(kind, button string, modifiers int) {
+		c.call("Input.dispatchMouseEvent", map[string]any{"type": kind, "x": box.X, "y": box.Y, "button": button, "modifiers": modifiers, "clickCount": 1})
 	}
 	until := func(check string, limit time.Duration) bool {
 		for start := time.Now(); c.evaluate(check) != "true"; time.Sleep(25 * time.Millisecond) {
@@ -105,7 +107,7 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 	}
 	const now = `({ Mutations: e2e.mutations, Shards: e2e.shards, Tick: e2e.tick(), Clicks: e2e.clicks })`
 
-	mouse("mousePressed")
+	mouse("mousePressed", "left", 0)
 	var pressed seen
 	read(`(() => { e2e.mutations = 0; e2e.before = 0; e2e.shards = 0; return `+now+`; })()`, &pressed)
 	// The next poll comes within a second; its answer is held.
@@ -118,7 +120,7 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 	if held.Mutations != 0 || held.Shards != 0 || held.Tick != pressed.Tick {
 		t.Errorf("while held: %+v, want no change from tick %s", held, pressed.Tick)
 	}
-	mouse("mouseReleased")
+	mouse("mouseReleased", "left", 0)
 	if !until(`e2e.shards > 0`, 3*time.Second) {
 		t.Fatal("the held update was not applied after the release")
 	}
@@ -128,4 +130,34 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 	if len(after.Clicks) != 1 || after.Clicks[0] != pressed.Tick || after.Mutations == 0 || after.Tick == pressed.Tick {
 		t.Errorf("after the release: %+v, want one click at tick %s, then a new tick", after, pressed.Tick)
 	}
+
+	reset := `(() => { e2e.mutations = 0; e2e.shards = 0; return true; })()`
+
+	// A press that opens the context menu gets no pointerup: it must hold
+	// nothing, so the ticker changes while it is down.
+	for _, press := range []struct {
+		button    string
+		modifiers int
+	}{{"right", 0}, {"left", 2}} {
+		mouse("mousePressed", press.button, press.modifiers)
+		c.evaluate(reset)
+		if !until(`e2e.shards > 0 && e2e.mutations > 0`, 3*time.Second) {
+			t.Errorf("%s button, modifiers %d: the update was held", press.button, press.modifiers)
+		}
+		mouse("mouseReleased", press.button, press.modifiers)
+	}
+
+	// A contextmenu after a primary press releases its hold, the button
+	// still down.
+	mouse("mousePressed", "left", 0)
+	c.evaluate(`(() => { e2e.before = 0; return true; })()`)
+	if !until(`e2e.before > 0`, 3*time.Second) {
+		t.Fatal("no templstack:beforeshard while the button was down")
+	}
+	c.evaluate(reset)
+	c.evaluate(`document.querySelector("#press").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`)
+	if !until(`e2e.shards > 0`, 3*time.Second) {
+		t.Error("contextmenu did not release the hold")
+	}
+	mouse("mouseReleased", "left", 0)
 }

@@ -35,11 +35,11 @@ func sendEach(t *testing.T, c *Client, s *spy) map[string]string {
 	return seen
 }
 
-// describe returns the method, URL, Host, TLS and headers of r, but its
+// describe returns the method, request target, Host, TLS and headers of r, but its
 // cookies, one header a line in key order.
 func describe(r *http.Request) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s host=%s tls=%t\n", r.Method, r.URL, r.Host, r.TLS != nil)
+	fmt.Fprintf(&b, "%s %s host=%s tls=%t\n", r.Method, r.RequestURI, r.Host, r.TLS != nil)
 	for _, key := range slices.Sorted(maps.Keys(r.Header)) {
 		if key == "Cookie" {
 			continue
@@ -52,19 +52,19 @@ func describe(r *http.Request) string {
 // The headers of the HTTPS client's requests, per kind: NewPlain must not
 // change them.
 var httpsGolden = map[string]string{
-	"Get": "GET https://localhost/ host=localhost tls=true\n" +
+	"Get": "GET / host=localhost tls=true\n" +
 		"Sec-Fetch-Site: none\n",
-	"Navigate": "GET https://localhost/ host=localhost tls=true\n" +
+	"Navigate": "GET / host=localhost tls=true\n" +
 		"Sec-Fetch-Site: same-origin\nX-Templstack-Navigate: 1\n",
-	"Call": "POST https://localhost/_templstack/call/fixture.greet host=localhost tls=true\n" +
+	"Call": "POST /_templstack/call/fixture.greet host=localhost tls=true\n" +
 		"Content-Type: application/json\nOrigin: https://localhost\nSec-Fetch-Site: same-origin\nX-Templstack-Request: 1\n",
-	"Submit": "POST https://localhost/signup?_form=fixture.signUp host=localhost tls=true\n" +
+	"Submit": "POST /signup?_form=fixture.signUp host=localhost tls=true\n" +
 		"Content-Type: application/x-www-form-urlencoded\nOrigin: https://localhost\nSec-Fetch-Site: same-origin\n",
-	"SubmitInPlace": "POST https://localhost/signup?_form=fixture.signUp host=localhost tls=true\n" +
+	"SubmitInPlace": "POST /signup?_form=fixture.signUp host=localhost tls=true\n" +
 		"Content-Type: application/x-www-form-urlencoded\nOrigin: https://localhost\nSec-Fetch-Site: same-origin\nX-Templstack-Request: 1\n",
-	"Refresh": "POST https://localhost/_templstack/shard/fixture.results host=localhost tls=true\n" +
+	"Refresh": "POST /_templstack/shard/fixture.results host=localhost tls=true\n" +
 		"Content-Type: application/json\nOrigin: https://localhost\nSec-Fetch-Site: same-origin\nX-Templstack-Request: 1\n",
-	"Stream": "POST https://localhost/_templstack/stream/fixture.broken host=localhost tls=true\n" +
+	"Stream": "POST /_templstack/stream/fixture.broken host=localhost tls=true\n" +
 		"Content-Type: application/json\nOrigin: https://localhost\nSec-Fetch-Site: same-origin\nX-Templstack-Request: 1\n",
 }
 
