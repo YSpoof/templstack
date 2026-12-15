@@ -100,9 +100,10 @@ const interval = (el, trigger, run, owner, ref) => {
 
 /**
  * leave registers run with el's document, which navigation starts when the
- * page is left in place (leave.js).
+ * page is left in place (leave.js); with beforeFetch, the destination is
+ * fetched after it.
  */
-const leave = (el, trigger, run, owner) => addLeave(ownerDocument(el), run, owner);
+const leave = (el, trigger, run, owner) => addLeave(ownerDocument(el), run, owner, trigger.beforeFetch === true);
 
 /**
  * mounted holds, per element, the references of the mount triggers that ran

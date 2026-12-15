@@ -38,11 +38,16 @@ func Interval(d time.Duration, handler func()) templ.Attributer { return unrewri
 //
 //	<form { on.Leave(func() { saveDraft.Call(draft.Get()) })... }>
 //
-// The swap waits for the page's leave handlers, at most 2 seconds; a
-// procedure call they make is not aborted when the page goes, and a
-// redirect answer to it is not followed. It does not run when the document
-// itself goes away (a reload, closing the window): that is the browser's
-// pagehide. It takes no options.
+// The destination is fetched at once and the swap waits for the page's
+// leave handlers, at most 2 seconds; a procedure call they make is not
+// aborted when the page goes, and a redirect answer to it is not followed.
+// It does not run when the document itself goes away (a reload, closing the
+// window): that is the browser's pagehide. It takes one option,
+// BeforeFetch: the destination is then fetched only once the handler
+// finished (within the same 2 seconds), for a destination whose render
+// reads what the handler saves:
+//
+//	<form { on.Leave(func() { saveDraft.Call(draft.Get()) }, on.BeforeFetch)... }>
 //
 // A procedure it calls takes the default policy and is called once: under
 // ui.Drop a call made while another of the procedure is under way is

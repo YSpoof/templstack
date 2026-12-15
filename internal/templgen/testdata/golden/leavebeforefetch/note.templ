@@ -1,0 +1,17 @@
+package leavebeforefetch
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Note saves its draft before the destination is fetched: on.Leave with
+// on.BeforeFetch is written as TriggerRef with the name leave and the
+// option as written, which the marker carries as leave/beforeFetch.
+templ Note() {
+	{{ draft := State(ctx, "") }}
+	<form { on.Leave(func() { SaveDraft.Call(draft.Get()) }, on.BeforeFetch)... }>
+		<textarea { Bind(draft)... }></textarea>
+	</form>
+}

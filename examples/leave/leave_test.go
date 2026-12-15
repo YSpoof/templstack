@@ -75,11 +75,35 @@ func TestPublish(t *testing.T) {
 	}
 }
 
-// TestPages: both pages are followed in place, so leaving the note for the
+// TestPages: the pages are followed in place, so leaving the note for the
 // other page runs its leave handler.
 func TestPages(t *testing.T) {
 	list := uitest.New(t, Handler()).Get("/_templstack/pages.js").Body
-	if !strings.Contains(list, `"/"`) || !strings.Contains(list, `"/other"`) {
-		t.Errorf("pages.js does not list both pages: %s", list)
+	for _, want := range []string{`"/"`, `"/other"`, `"/steps"`} {
+		if !strings.Contains(list, want) {
+			t.Errorf("pages.js does not list %s: %s", want, list)
+		}
+	}
+}
+
+// TestSteps: the steps page's leave handler has on.BeforeFetch, which its
+// marker carries; once keepStep kept a name, the page, fetched again by
+// the navigation that left it, offers it.
+func TestSteps(t *testing.T) {
+	c := uitest.New(t, Handler())
+	page := c.Get("/steps")
+	for _, want := range []string{`<form class="step" data-ts-`, ` t leave/beforeFetch [`, `leave.keepStep`} {
+		if page.Status != http.StatusOK || !strings.Contains(page.Body, want) {
+			t.Errorf("GET /steps: status %d, lacks %s:\n%s", page.Status, want, page.Body)
+		}
+	}
+	if strings.Contains(page.Body, `class="kept"`) {
+		t.Errorf("GET /steps offers a kept creation before any was kept:\n%s", page.Body)
+	}
+	if answer := c.Call(keepStep, "a lamp"); answer.Status != http.StatusOK || !uitest.Value[bool](answer) {
+		t.Errorf("keepStep: %d, want 200 true", answer.Status)
+	}
+	if page := c.Get("/steps"); !strings.Contains(page.Body, `Continue the kept creation? a lamp`) {
+		t.Errorf("GET /steps does not offer the kept creation:\n%s", page.Body)
 	}
 }

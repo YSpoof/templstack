@@ -1,0 +1,25 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Steps is the page for /steps: the first step of a creation, whose name
+// is kept when the page is left. Every page that renders the kept name,
+// this one included, needs it saved before it is fetched: on.BeforeFetch
+// makes the navigation wait for the save before it fetches the next page.
+//
+//templstack:page
+templ Steps() {
+	{{ name := State(ctx, "") }}
+	{{ kept := lastStep() }}
+	<h1>New item</h1>
+	if kept != "" {
+		<p class="kept">Continue the kept creation? { kept }</p>
+	}
+	<form class="step" { on.Leave(func() { keepStep.Call(name.Get()) }, on.BeforeFetch)... }>
+		<input class="name" { Bind(name)... }/>
+	</form>
+	<a class="again" href="/steps">Start again</a>
+}

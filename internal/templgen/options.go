@@ -75,7 +75,7 @@ func (r *rewriter) option(o ast.Expr) (string, bool) {
 			return name, r.optionArgs(call, name)
 		}
 	} else if v := r.optionVar(x); v != nil {
-		return strings.ToLower(v.Name()), true
+		return strings.ToLower(v.Name()[:1]) + v.Name()[1:], true
 	}
 	r.errorAt(o.Pos(), optionsRule)
 	return "", false
@@ -148,6 +148,8 @@ func (r *rewriter) optionsFit(call *ast.CallExpr, at map[string]token.Pos, event
 		return ""
 	}
 	switch {
+	case at["beforeFetch"].IsValid():
+		r.errorAt(at["beforeFetch"], "on.BeforeFetch is an option of on.Leave only: it makes a navigation wait for a leave handler before it fetches")
 	case pair("passive", "prevent"):
 		r.errorAt(later("passive", "prevent"), "on.Passive and on.Prevent cannot stand together: a passive listener cannot prevent the default action")
 	case pair("debounce", "throttle"):
@@ -209,7 +211,7 @@ func (r *rewriter) capturing(options []ast.Expr) bool {
 }
 
 // goOption returns the name of option name in package on: Prevent for
-// prevent.
+// prevent, BeforeFetch for beforeFetch.
 func goOption(name string) string { return strings.ToUpper(name[:1]) + name[1:] }
 
 // handlerKind returns the marker kind of a handler bound to t.

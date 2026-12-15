@@ -463,6 +463,10 @@
    "valid": true
   },
   {
+   "value": "leave/beforeFetch",
+   "valid": true
+  },
+  {
    "value": "mount",
    "valid": true
   },
@@ -500,6 +504,22 @@
   },
   {
    "value": "leave/once",
+   "valid": false
+  },
+  {
+   "value": "leave/beforefetch",
+   "valid": false
+  },
+  {
+   "value": "leave/beforeFetch:1",
+   "valid": false
+  },
+  {
+   "value": "leave/beforeFetch,beforeFetch",
+   "valid": false
+  },
+  {
+   "value": "mount/beforeFetch",
    "valid": false
   },
   {

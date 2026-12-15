@@ -100,6 +100,7 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
   };
   const windowListeners = new Map();
   let underWay = null; // the controller of the intercepted navigation whose handler runs
+  let precommitting = null; // the controller of the one whose precommit handler runs
   const window = {
     loads: [],
     replaced: [],
@@ -240,6 +241,8 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
       }
       if (sourceElement) event.sourceElement = fields.sourceElement ?? null;
       else delete event.sourceElement;
+      // As browsers: a new navigation aborts one that has not committed.
+      precommitting?.abort(new DOMException("Navigation was aborted", "AbortError"));
       for (const listener of listeners) listener(event);
       if (event.defaultPrevented) return { intercepted: false, prevented: true };
       const commit = (url) => {
@@ -254,8 +257,19 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
         return { intercepted: false };
       }
       let target = event.destination.url;
+      // As browsers: the transition exists from the interception on.
+      const finished = Promise.withResolvers();
+      finished.promise.catch(() => {}); // browsers mark it handled
+      const transition = { finished: finished.promise };
+      window.navigation.transition = transition;
+      const cancel = (error) => {
+        finished.reject(error);
+        if (window.navigation.transition === transition) window.navigation.transition = null;
+        return { intercepted: true, options, cancelled: error };
+      };
       if (options.precommitHandler) {
         let redirect = null;
+        precommitting = controller;
         try {
           // As browsers: redirect is for a push or a replace only.
           await options.precommitHandler({
@@ -265,13 +279,13 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
             },
           });
         } catch (error) {
-          return { intercepted: true, options, cancelled: error };
+          return cancel(error);
+        } finally {
+          if (precommitting === controller) precommitting = null;
         }
+        if (controller.signal.aborted) return cancel(controller.signal.reason);
         if (redirect) target = new URL(redirect, current().url).href;
       }
-      const finished = Promise.withResolvers();
-      finished.promise.catch(() => {}); // browsers mark it handled
-      window.navigation.transition = { finished: finished.promise };
       underWay = controller;
       commit(target);
       try {
@@ -283,7 +297,7 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
         finished.reject(error);
         return { intercepted: true, options, failed: error };
       } finally {
-        window.navigation.transition = null;
+        if (window.navigation.transition === transition) window.navigation.transition = null;
         if (underWay === controller) underWay = null;
       }
       await settle();

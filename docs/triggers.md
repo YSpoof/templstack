@@ -35,7 +35,13 @@ the page.
   about to be left by a navigation in place, while the page's signals and
   elements still exist, and the swap waits for it at most 2 seconds; a
   procedure call it makes outlives the page (`docs/navigation.md`, Leaving a
-  page; `examples/leave`). It takes no event and no options.
+  page; `examples/leave`). It takes no event, and one option:
+  `on.Leave(func() { ... }, on.BeforeFetch)` makes the navigation wait for
+  the handler (within the same 2 seconds) before it fetches the destination,
+  and not use a copy fetched ahead, for a destination whose render reads
+  what the handler saves; it costs one round trip more per leave
+  (`docs/navigation.md`, Leave work before the fetch). The marker reads
+  `t leave/beforeFetch`.
 - `on.Mount(func() { ... })` runs once for its element, in a microtask after
   the binding pass that first binds it: the element references and bindings
   of that pass exist, and focus can move
@@ -84,11 +90,14 @@ the period of on.Interval has to be a constant, such as 5*time.Second
 a trigger of package on can only be spread directly into an element, as <div { on.Visible(...)... }>, or passed to a component as an argument
 ```
 
-and, for `on.Leave` (`testdata/errors/leavehook`), each option at its
-place, and a function with an event parameter as a type error:
+and, for `on.Leave` (`testdata/errors/leavehook`,
+`testdata/errors/leavebeforefetch`), each option at its place, and a
+function with an event parameter as a type error:
 
 ```
-on.Leave takes no options: it runs once when its page is left, with no event to act on
+on.Leave takes the option on.BeforeFetch only: it runs once when its page is left, with no event to act on
+on.BeforeFetch is given twice
+on.BeforeFetch is an option of on.Leave only: it makes a navigation wait for a leave handler before it fetches
 cannot use (func(e Event) literal) (value of type func(e rx.Event)) as func() value in argument to on.Leave
 ```
 

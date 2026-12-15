@@ -1,0 +1,18 @@
+package leavebeforefetch
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page() {
+	{{ n := State(ctx, 0) }}
+	<p { on.Leave(func() { n.Set(1) }, on.BeforeFetch, on.BeforeFetch)... }></p>
+	<p { on.Leave(func() { n.Set(2) }, on.BeforeFetch, on.Once)... }></p>
+	<button { on.Click(func() { n.Set(3) }, on.BeforeFetch)... }></button>
+	<p { on.Mount(func() { n.Set(4) }, on.BeforeFetch)... }></p>
+	<p { on.Visible(func() { n.Set(5) }, on.BeforeFetch)... }></p>
+	<p { on.Window(on.KeyDown(func() { n.Set(6) }, on.BeforeFetch))... }></p>
+	@Text(n.Get())
+}

@@ -834,12 +834,12 @@ refused inside `on.Window` and `on.Document`.
 
 ### Requirement: Trigger options and intervals are checked
 The generator SHALL accept `on.Once` on `on.Visible`, `on.Debounce` and
-`on.Throttle` on `on.SizeChange`, and no option on `on.Interval`,
-`on.Leave`, `on.Mount`, `on.Flash` and `on.Failure`. The interval SHALL be a
-constant whole number of milliseconds from 100 ms to one hour. A leave,
-mount, flash or failure handler takes no event, so a function with an
-`rx.Event` parameter, and with it `e.PreventDefault()`, SHALL fail the type
-check.
+`on.Throttle` on `on.SizeChange`, `on.BeforeFetch` on `on.Leave`, and no
+option on `on.Interval`, `on.Mount`, `on.Flash` and `on.Failure`. The
+interval SHALL be a constant whole number of milliseconds from 100 ms to one
+hour. A leave, mount, flash or failure handler takes no event, so a function
+with an `rx.Event` parameter, and with it `e.PreventDefault()`, SHALL fail
+the type check.
 
 #### Scenario: Interval too short
 - **WHEN** a template writes `on.Interval(10*time.Millisecond, func() { ... })`
@@ -851,7 +851,7 @@ check.
 
 #### Scenario: Option on a leave handler
 - **WHEN** a template writes `on.Leave(func() { ... }, on.Debounce(time.Second))`
-- **THEN** generation fails at the option, saying `on.Leave` takes no options
+- **THEN** generation fails at the option, saying `on.Leave` takes the option `on.BeforeFetch` only
 
 #### Scenario: Option on a mount handler
 - **WHEN** a template writes `on.Mount(func() { ... }, on.Once)`
@@ -1247,3 +1247,26 @@ any case.
 #### Scenario: Signals of a handler never spread
 - **WHEN** a caller forwards `on.Click(func() { note.Set("read") })` to a component that writes `if show { <button { attrs... }> }`, no other marker captures `note`, and the page renders with `show` false
 - **THEN** the page's signal table has no entry for `note`; with `show` true it has one
+
+### Requirement: Leave option BeforeFetch
+Package `on` SHALL have the option `on.BeforeFetch`, which makes a
+navigation in place wait for that leave handler before it fetches the
+destination. The marker of an `on.Leave` with it SHALL read
+`t leave/beforeFetch`. The generator SHALL refuse it on any other trigger
+and on every event handler, and SHALL refuse it written twice.
+
+#### Scenario: Leave before the fetch
+- **WHEN** a template writes `<form { on.Leave(func() { save.Call(draft.Get()) }, on.BeforeFetch)... }>`
+- **THEN** generation succeeds and the marker reads `t leave/beforeFetch`
+
+#### Scenario: On an event handler
+- **WHEN** a template writes `on.Click(func() { ... }, on.BeforeFetch)`
+- **THEN** generation fails at the option, saying `on.BeforeFetch` is an option of `on.Leave` only
+
+#### Scenario: On another trigger
+- **WHEN** a template writes `on.Mount(func() { ... }, on.BeforeFetch)`
+- **THEN** generation fails at the option, saying `on.Mount` takes no options
+
+#### Scenario: Twice
+- **WHEN** a template writes `on.Leave(func() { ... }, on.BeforeFetch, on.BeforeFetch)`
+- **THEN** generation fails, saying `on.BeforeFetch` is given twice

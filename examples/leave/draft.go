@@ -11,12 +11,13 @@ import (
 // the browser.
 const maxDraft = 10_000
 
-// draft is the one draft and the note published last of this example, in
-// memory; an application keeps them per visitor.
+// draft is the one draft, the note published last and the kept step of
+// this example, in memory; an application keeps them per visitor.
 var draft struct {
 	sync.Mutex
 	text      string
 	published string
+	step      string
 }
 
 // lastDraft returns the draft kept last.
@@ -56,5 +57,24 @@ var publish = ui.NewProc1("leave.publish", func(cx *ui.Cx, text string) bool {
 	draft.published, draft.text = text, ""
 	draft.Unlock()
 	cx.Redirect("/other")
+	return true
+})
+
+// lastStep returns the name the steps page kept last.
+func lastStep() string {
+	draft.Lock()
+	defer draft.Unlock()
+	return draft.step
+}
+
+// keepStep keeps name, the first step of a creation. The steps page's leave
+// handler calls it before the next page is fetched (on.BeforeFetch).
+var keepStep = ui.NewProc1("leave.keepStep", func(cx *ui.Cx, name string) bool {
+	if utf8.RuneCountInString(name) > maxDraft {
+		return false
+	}
+	draft.Lock()
+	defer draft.Unlock()
+	draft.step = name
 	return true
 })

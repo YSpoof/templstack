@@ -302,10 +302,16 @@ browser's `pagehide` does not fire either.
   the submit is under way (`examples/leave` layers a signal with
   `SetOptimistic` for that).
 - First the runtime fires `templstack:leave` on `document`, a `CustomEvent`
-  with `detail: { url }`, the destination, that does not bubble and cannot be
-  cancelled (`ConfirmLeave` is the way to keep a page). Then the page's
-  `on.Leave` handlers start, all together. A handler may read and write
-  signals and call procedures; it takes no event and no options.
+  with `detail: { url, hold }` (`url` the destination; `hold`: below), that
+  does not bubble and cannot be cancelled (`ConfirmLeave` is the way to keep
+  a page), before the destination is requested. Then the page's `on.Leave`
+  handlers start, all together, a microtask after the navigation started:
+  after the destination was requested (or its copy fetched ahead taken),
+  and after the handler that navigated (`ui.Go("/x"); n.Set(1)`) returned.
+  Under the Navigation API a link click starts them before the request, as
+  before the option existed; a procedure they call then forgets the copy
+  fetched ahead. A handler may read and write signals and call procedures;
+  it takes no event, and one option, `on.BeforeFetch` (below).
 - The destination is fetched at once; only the swap waits, until every leave
   handler has finished or 2 seconds have passed since the leave began,
   whatever their outcome. A navigation the visitor stops, or a newer one
@@ -318,7 +324,7 @@ browser's `pagehide` does not fire either.
   procedure that fails, a throw) is reported in the console as for any
   handler and never stops the navigation. Since the destination may render
   before the save, show what a leave handler saves on the page the visitor
-  comes back to, not on the destination.
+  comes back to, or ask for the save first (below).
 - Once per leave: a second navigation started during the wait replaces the
   destination and runs nothing again. A navigation that ends with the page
   still on screen (Stop, a refused redirect destination, a download) ends the
@@ -356,6 +362,61 @@ browser's `pagehide` does not fire either.
   never bound, so a leave handler on or inside it never runs; an element of
   the list form (`Keep("open")`) is bound on each page, and its handler runs
   when the page that bound it is left.
+
+### Leave work before the fetch
+
+When the destination's render reads what the leave saves (a stepped form
+whose page offers "continue the kept creation?", often the same address), the
+page asks for its leave work to end before the destination is fetched:
+
+```templ
+<form { on.Leave(func() { saveStep.Call(name.Get()) }, on.BeforeFetch)... }>
+```
+
+or, from a page script, holds the event with the promise of its save:
+
+```js
+document.addEventListener("templstack:leave", (event) => {
+  event.detail.hold(fetch("/draft", { method: "POST", body: text(), keepalive: true }));
+});
+```
+
+- The navigation then fires the event, starts every handler at once, and
+  fetches the destination only once the `on.BeforeFetch` handlers and the
+  held promises
+  have settled (fulfilled or rejected alike) or 2 seconds have passed since
+  the leave began, the same limit as the swap's. A save slower than that
+  misses the destination. Handlers without the option start with the event
+  as before, and the swap still waits for them.
+- `hold(promise)` has the contract of `templstack:beforeshard`'s: any
+  listener, any number of times, during the dispatch only; a value that is
+  not a thenable is ignored; a call after the dispatch does nothing and is
+  reported once in development mode.
+- The cost: the navigation waits for the save before it starts fetching,
+  one round trip more. Use it only where the destination reads what the
+  leave saves; without it the timing is as above.
+- Such a navigation never shows a copy fetched before the wait: the pages
+  fetched ahead (on hover, focus, touch or in view, at most 8 for 30 s, the
+  only cache of pages the runtime keeps) are forgotten when the wait ends,
+  and the destination is requested again. Other pages fetched ahead are
+  forgotten too. The built-in service
+  worker never answers a page fetch. The browser's HTTP cache follows the
+  page's `Cache-Control`; a page that read the session is `private,
+  no-store` already.
+- The leave guard asks first: a visitor who stays causes no leave work. The
+  pending mark is on the link from the click and on `html` after 200 ms,
+  through the wait. On Back and Forward, and in browsers without a precommit
+  handler, the address already shows the destination during the wait. A navigation stopped or replaced during the wait fetches
+  nothing for itself; the leave work already started is not undone, and the
+  replacing navigation waits for the same work, which does not run again.
+- A navigation started inside the dispatch of `templstack:leave` or inside
+  a leave handler waits for the leave work and fetches afresh in the same
+  way, also on a page that did not opt in.
+- Without the option nothing changes from before it existed, except that
+  `templstack:leave` is dispatched before the destination is requested
+  instead of a microtask after: a listener has to be able to hold it.
+- Out of scope: a document that goes away (below) waits for nothing, and
+  `ui.RefreshPage` leaves no page, so it runs no leave work.
 
 A document that goes away (a reload, closing the window, a link with
 `data-templstack-reload` or to another origin) fires neither: that is the

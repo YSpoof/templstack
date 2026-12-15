@@ -481,11 +481,13 @@ export const bindElement = (el, ctx) => {
     const spec = `${ref} ${payload}`;
     if (kind === "t") {
       // A leave handler gets an owner of its own, whose procedure calls
-      // survive the release of the page (procedure.js).
-      let context = target === "leave" ? { ...ctx, owner: lastingOwner(createOwner(ctx.signals, ctx.owner)) } : ctx;
+      // survive the release of the page (procedure.js). target is
+      // NAME[/OPTIONS].
+      const name = target.split("/")[0];
+      let context = name === "leave" ? { ...ctx, owner: lastingOwner(createOwner(ctx.signals, ctx.owner)) } : ctx;
       // A flash or failure handler too: its calls' flashes and failures
       // call no such handler (appEvents.js).
-      if (target === "flash" || target === "failure") context = { ...ctx, owner: quietOwner(createOwner(ctx.signals, ctx.owner)) };
+      if (name === "flash" || name === "failure") context = { ...ctx, owner: quietOwner(createOwner(ctx.signals, ctx.owner)) };
       bind(spec, context, (ref, fn, captures) => bindTrigger(el, target, ref, fn(...captures), context.owner));
     }
     else if (Object.hasOwn(handlerTargets, kind)) bind(spec, ctx, (ref, fn, captures) => listen(el, kind, target, ref, fn(...captures), ctx.owner));

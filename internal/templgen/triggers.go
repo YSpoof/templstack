@@ -21,7 +21,7 @@ var triggerMessages = map[string]string{
 	"visible":  "on.Visible takes the option on.Once only",
 	"size":     "on.SizeChange takes the options on.Debounce and on.Throttle only",
 	"interval": "on.Interval takes no options",
-	"leave":    "on.Leave takes no options: it runs once when its page is left, with no event to act on",
+	"leave":    "on.Leave takes the option on.BeforeFetch only: it runs once when its page is left, with no event to act on",
 	"mount":    "on.Mount takes no options: it runs once when its element is first bound, with no event to act on",
 	"flash":    "on.Flash takes no options: it runs once for each flash the runtime announces, with no event to act on",
 	"failure":  "on.Failure takes no options: it runs once for each failed request the runtime announces, with no event to act on",

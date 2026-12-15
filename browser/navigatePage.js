@@ -15,7 +15,7 @@ import { applyUrl, dropWrites, flushWrites, onlyUrlState, pauseWrites, resumeWri
 import { carryKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { aroundSwap } from "./transition.js";
 import { busyAttribute, navigationMarked } from "./busy.js";
-import { leavePage } from "./leave.js";
+import { createLeave } from "./leave.js";
 import { documentLoadStarted } from "./documentLoad.js";
 import { serverAnswered } from "./stale.js";
 import { noteView, restoreView } from "./carryView.js";
@@ -182,7 +182,7 @@ export const createPages = (document, startPage, driver, patterns) => {
    * deploy) loads as a document. Without it, every link does.
    */
   const build = readBuild(document);
-  const dev = readDev(document) !== null; // development reports of keeping
+  const dev = readDev(document) !== null; // development reports: keeping, a late hold of templstack:leave
   if (build === null) console.error("templstack: the page announces no build; links load as documents");
   let list; // undefined until the page list has loaded: links load as documents
   // active resolves once the runtime navigates in place at all: it has its
@@ -367,12 +367,24 @@ export const createPages = (document, startPage, driver, patterns) => {
    * destination of the last redirect, with its own. redirected says whether
    * it is the latter. An error that is to load a document holds the URL to
    * load as target.
-   * The swap waits for the leave handlers (add-leave-hook) that started
-   * with the navigation, and so does the document load a failed fetch falls
-   * back to; the fetch runs meanwhile. An aborted navigation does not wait.
+   * The leave event (leave.js) fires here, before the fetch is requested,
+   * unless begin's microtask fired it already (see leave below); leave is
+   * null only when the navigation ended meanwhile. The swap waits for the
+   * leave handlers (add-leave-hook), and so does the document load a failed
+   * fetch falls back to; the fetch runs meanwhile. When the page asked for
+   * leave work first (add-leave-before-fetch), the handlers start here, the
+   * fetch waits for them, and the pages fetched before are forgotten: they
+   * may not show what the leave saved. An aborted navigation does not wait,
+   * and fetches nothing once aborted.
    */
   const prepare = async (url, signal) => {
-    const left = untilAborted(leaveWait, signal);
+    const { before, all } = leave?.announce() ?? { before: null, all: null };
+    if (before !== null) {
+      await untilAborted(before, signal);
+      forgetPages(document);
+    }
+    signal?.throwIfAborted();
+    const left = untilAborted(all, signal);
     let prepared;
     try {
       prepared = await preparePage(url, signal);
@@ -388,7 +400,7 @@ export const createPages = (document, startPage, driver, patterns) => {
   /**
    * untilAborted returns a promise that settles with wait (a promise or
    * null) or once signal aborts, whichever comes first: an aborted
-   * navigation does not wait for the leave handlers.
+   * navigation does not wait for the leave work.
    */
   const untilAborted = (wait, signal) => {
     if (wait === null || !signal) return wait;
@@ -456,11 +468,19 @@ export const createPages = (document, startPage, driver, patterns) => {
   // nothing: no leave event, no wait. Any start aborts a refresh under way,
   // and a navigation drops one the brake holds back.
   let pendingLink = null;
-  // The first navigation of a leave dispatches templstack:leave and starts
-  // the page's leave handlers (leave.js); leaveWait is their wait, which
-  // prepare awaits, until end(). A navigation that replaces one under way
-  // reuses it: one event and one run per leave.
-  let leaveWait = null;
+  // The leave under way (leave.js), from the first navigation of a leave
+  // until end(); a navigation that replaces one under way reuses it: one
+  // event and one run per leave. Where it starts:
+  // - the event: in prepare, before the fetch, or in begin's microtask when
+  //   that runs first (the Navigation API calls its handler after it on a
+  //   click);
+  // - the handlers, without leave work first: in begin's microtask, after
+  //   the code that navigated returned and the fetch was requested (on a
+  //   click under the Navigation API before the request: the browser runs
+  //   the microtask before it calls the handler);
+  // - the handlers, with leave work first: in prepare, with the event, and
+  //   begin's microtask finds them started.
+  let leave = null;
   // Once the visitor accepted a leave guard's question, the page is left:
   // until the navigation ends, a second click or a go is not asked again.
   let leaving = false;
@@ -478,13 +498,17 @@ export const createPages = (document, startPage, driver, patterns) => {
       setMark(get(document, "documentElement"), pendingAttribute, "");
       navigationMarked(document); // a redirect's busy mark ends now (busy.js)
     }, pendingDelay);
-    // In a microtask: the driver has started the navigation by then, so a
-    // listener or handler that navigates replaces one fully under way.
-    if (url !== null) leaveWait ??= Promise.resolve().then(() => leavePage(document, url));
+    // The leave's start, in a microtask: the driver has started the
+    // navigation by then, so a listener or handler that navigates replaces
+    // one fully under way.
+    if (url !== null && leave === null) {
+      leave = createLeave(document, url, dev);
+      queueMicrotask(leave.start);
+    }
   };
   const end = () => {
     leaving = false;
-    leaveWait = null;
+    leave = null;
     resumeWrites(document);
     rearm(); // the links in view of a page that stays are fetched ahead again
     clearTimeout(pendingTimer);
@@ -578,7 +602,7 @@ export const createPages = (document, startPage, driver, patterns) => {
    */
   let refreshing = null; // the controller of the refresh under way
   const refreshNow = async (go) => {
-    if (leaveWait !== null) return;
+    if (leave !== null) return;
     if (!isActive()) {
       reload();
       return;

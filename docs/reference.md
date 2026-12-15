@@ -286,7 +286,7 @@ digest.
   `on.VisibilityChange`, ...; `docs/reactivity.md`). Handler options, of type
   `on.Option`: `on.Prevent`, `on.Stop`, `on.Once`, `on.Self`, `on.Capture`,
   `on.Passive`, `on.Outside`, `on.Debounce(d)`, `on.Throttle(d)`,
-  `on.Keys(keys...)`; a handler that prevents only sometimes calls
+  `on.Keys(keys...)`, and `on.BeforeFetch`, of `on.Leave` only; a handler that prevents only sometimes calls
   `e.PreventDefault()` instead of `on.Prevent` (`docs/reactivity.md`). Triggers (`docs/triggers.md`): `on.Visible`, `on.SizeChange`, `on.Interval`, `on.Leave`, `on.Mount`, `on.Flash`, `on.Failure` (with the values `on.FlashMessage` and `on.RequestFailure`).
 - `github.com/yspoof/templstack/rx/debug`: `Signals()`, the list of the page's
   signals in development mode (`docs/reactivity.md`).
@@ -344,7 +344,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | redirect answers followed in one navigation | 10, then a document load |
 | navigation in place before the `html` element is marked | 200 ms |
 | requests under way before the `html` element is marked `data-templstack-busy` | 200 ms, without a break (`browser/busy.js`) |
-| a navigation in place waits for the page's `on.Leave` handlers | 2 s, then goes on (`browser/leave.js`) |
+| a navigation in place waits for the page's `on.Leave` handlers (the fetch too, with `on.BeforeFetch` or a held `templstack:leave`) | 2 s from the leave's start, then goes on (`browser/leave.js`) |
 | an effect's runs in one update | 100, then it is stopped for that update |
 | an effect's own changes in a row | 100, then one run per second |
 | an effect's function still under way | reported after 30 s |
@@ -405,8 +405,8 @@ identities and shard instances in the server's forms.
 
 The runtime fires these custom events on `document`, for the page's own
 scripts; they do not bubble and cannot be cancelled; only
-`templstack:beforeshard` lets a listener delay what follows
-(`examples/runtimeevents`):
+`templstack:beforeshard` and `templstack:leave` let a listener delay what
+follows (`examples/runtimeevents`):
 
 - `templstack:navigate` after each navigation in place, with
   `detail: { url, driver }`: `url` is absolute (`https://host/path`);
@@ -414,11 +414,15 @@ scripts; they do not bubble and cannot be cancelled; only
   After a refresh of the page (`ui.RefreshPage`, `cx.RefreshPage`,
   `docs/refresh.md`) the detail has one more member, `refresh: true`.
 - `templstack:leave` before a navigation in place replaces the page, after
-  the leave guards let it go, with `detail: { url }`, the destination as an
-  absolute URL; the
+  the leave guards let it go and before the destination is requested, with
+  `detail: { url, hold }`, `url` the destination as an absolute URL; the
   page's `on.Leave` handlers run after its listeners, and the swap waits for
-  them at most 2 seconds. A document that goes away fires the browser's
-  `pagehide` instead (`docs/navigation.md`, Leaving a page).
+  them at most 2 seconds. `e.detail.hold(promise)`, with the contract of
+  `templstack:beforeshard`'s, makes the navigation fetch the destination only
+  once every held promise settled, or 2 seconds after the leave began, as
+  `on.BeforeFetch` does for a handler. A document that goes away fires the
+  browser's `pagehide` instead (`docs/navigation.md`, Leaving a page; Leave
+  work before the fetch).
 - `templstack:shard` after a shard's markup was replaced: the first load of a
   deferred shard and every render again, after the update is complete, also
   when it ran in a view transition. `detail: { name, instance, elements }`:

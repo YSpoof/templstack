@@ -49,6 +49,11 @@ var (
 	// outside the element, while the element is in the page and shown: a
 	// dropdown or popover that closes on a click elsewhere.
 	Outside = Option{"outside"}
+	// BeforeFetch is an option of on.Leave only: a navigation in place that
+	// leaves the page waits for the handler (at most 2 seconds) before it
+	// fetches the destination, and does not use a copy fetched ahead, so
+	// the destination's render sees what the handler saved.
+	BeforeFetch = Option{"beforeFetch"}
 )
 
 // Debounce runs the handler d after the last event, with that event:

@@ -1,0 +1,6 @@
+leave.templ:11:53: on.BeforeFetch is given twice
+leave.templ:12:53: on.Leave takes the option on.BeforeFetch only: it runs once when its page is left, with no event to act on
+leave.templ:13:42: on.BeforeFetch is an option of on.Leave only: it makes a navigation wait for a leave handler before it fetches
+leave.templ:14:37: on.Mount takes no options: it runs once when its element is first bound, with no event to act on
+leave.templ:15:39: on.Visible takes the option on.Once only
+leave.templ:16:49: on.BeforeFetch is an option of on.Leave only: it makes a navigation wait for a leave handler before it fetches

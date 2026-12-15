@@ -107,6 +107,7 @@ func TestTriggerMarkers(t *testing.T) {
 		{ref.TriggerRef(ctx, "size", "0000000a.0", 0, ref.Options(on.Throttle(16*time.Millisecond)), func(int, int) {}), `t size/throttle:16 []`},
 		{ref.TriggerRef(ctx, "interval", "0000000a.0", 5*time.Second, nil, func() {}), `t interval/every:5000 []`},
 		{ref.TriggerRef(ctx, "leave", "0000000a.0", 0, nil, func() {}), `t leave []`},
+		{ref.TriggerRef(ctx, "leave", "0000000a.0", 0, ref.Options(on.BeforeFetch), func() {}), `t leave/beforeFetch []`},
 		{ref.TriggerRef(ctx, "mount", "0000000a.0", 0, nil, func() {}), `t mount []`},
 	} {
 		items := c.a.Items()
@@ -122,6 +123,8 @@ func TestTriggerMarkers(t *testing.T) {
 		func() { ref.TriggerRef(ctx, "hidden", "0000000a.0", 0, nil, func() {}) },
 		func() { ref.TriggerRef(ctx, "leave", "0000000a.0", 0, ref.Options(on.Once), func() {}) },
 		func() { ref.TriggerRef(ctx, "mount", "0000000a.0", 0, ref.Options(on.Once), func() {}) },
+		func() { ref.TriggerRef(ctx, "mount", "0000000a.0", 0, ref.Options(on.BeforeFetch), func() {}) },
+		func() { ref.TriggerRef(ctx, "visible", "0000000a.0", 0, ref.Options(on.BeforeFetch), func() {}) },
 	} {
 		mustPanic(t, f)
 	}

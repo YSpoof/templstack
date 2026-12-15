@@ -1,5 +1,6 @@
 // Command leave shows on.Leave: a note kept as a draft, without a question,
-// when the visitor leaves its page in place. Regenerate its Go with
+// when the visitor leaves its page in place, and a step kept before the next
+// page is fetched (on.BeforeFetch). Regenerate its Go with
 //
 //	go run ./cmd/templstack generate examples/leave
 package main

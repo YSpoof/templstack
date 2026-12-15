@@ -200,8 +200,8 @@ func IntervalText(d time.Duration) (string, error) {
 }
 
 // triggerOptions are the options each trigger takes, in the order a marker
-// writes them; interval needs every, leave, mount, flash and failure take none.
-var triggerOptions = map[string][]string{"visible": {"once"}, "size": {"debounce", "throttle"}, "interval": {"every"}, "leave": {}, "mount": {}, "flash": {}, "failure": {}}
+// writes them; interval needs every, mount, flash and failure take none.
+var triggerOptions = map[string][]string{"visible": {"once"}, "size": {"debounce", "throttle"}, "interval": {"every"}, "leave": {"beforeFetch"}, "mount": {}, "flash": {}, "failure": {}}
 
 // TriggerOptions returns the options the trigger name takes, or nil for an
 // unknown name.
@@ -209,8 +209,8 @@ func TriggerOptions(name string) []string { return triggerOptions[name] }
 
 // ValidTrigger reports why field is not the NAME[/OPTIONS] of a trigger
 // marker (kind t) in the form a marker writes, or nil: visible with once,
-// size with debounce:MS or throttle:MS, interval with every:MS, leave,
-// mount, flash and failure alone.
+// size with debounce:MS or throttle:MS, interval with every:MS, leave with
+// beforeFetch, mount, flash and failure alone.
 func ValidTrigger(field string) error {
 	name, text, hasOptions := strings.Cut(field, "/")
 	allowed, ok := triggerOptions[name]

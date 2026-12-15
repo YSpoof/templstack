@@ -115,14 +115,16 @@ export const keysMatch = (keys, event) => {
 };
 
 /**
- * The options each trigger takes, in the order a marker writes them; leave,
- * mount, flash and failure take none.
+ * The options each trigger takes, in the order a marker writes them; mount,
+ * flash and failure take none. once and beforeFetch are flags, the others
+ * take milliseconds.
  */
-const triggerOptions = { visible: ["once"], size: ["debounce", "throttle"], interval: ["every"], leave: [], mount: [], flash: [], failure: [] };
+const triggerOptions = { visible: ["once"], size: ["debounce", "throttle"], interval: ["every"], leave: ["beforeFetch"], mount: [], flash: [], failure: [] };
+const triggerFlags = ["once", "beforeFetch"];
 
 /**
  * parseTrigger returns the field NAME[/OPTIONS] of a trigger marker as {
- * name, once, debounce, throttle, every }, or throws for a field the server
+ * name, once, debounce, throttle, every, beforeFetch }, or throws for a field the server
  * never writes.
  */
 export const parseTrigger = (field) => {
@@ -140,7 +142,7 @@ export const parseTrigger = (field) => {
     if (at <= last) throw new Error(`trigger ${name} does not take option ${JSON.stringify(option)} here`);
     last = at;
     let value = arg === null;
-    if (option !== "once") value = arg === null ? null : parseDelay(arg);
+    if (!triggerFlags.includes(option)) value = arg === null ? null : parseDelay(arg);
     if (option === "every" && value !== null && value < 100) value = null;
     if (value === null || value === false) throw new Error(`malformed option ${option}`);
     trigger[option] = value;
