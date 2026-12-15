@@ -280,8 +280,10 @@ export const encodeArgument = (v) => {
 
 /**
  * signalInfo holds the identity and value type of every signal created from
- * a payload, so its value can be sent back to the server in the same form:
- * { id, type, typeText }.
+ * a payload, so its value can be sent back to the server in the same form,
+ * and the encoded value the server gave it, the one it was created with or
+ * one a shard's new render set that is no echo of the value its request
+ * sent: { id, type, typeText, initial }.
  */
 export const signalInfo = new WeakMap();
 
@@ -377,7 +379,7 @@ export const decodeSignal = (entry, ctx, declared = null) => {
   // content. The old one stays with its old readers until they go.
   if (existing === undefined || (anew && signalInfo.get(existing)?.typeText !== typeText)) {
     const s = signal(decodeValue(type, value));
-    signalInfo.set(s, { id, type, typeText });
+    signalInfo.set(s, { id, type, typeText, initial: value });
     ctx.signals.set(key, s);
     return s;
   }
@@ -388,10 +390,34 @@ export const decodeSignal = (entry, ctx, declared = null) => {
     const sent = ctx.redeclaration.sent[id];
     const now = untracked(() => encodeValue(type, existing.value()));
     const fresh = decodeValue(type, value);
+    const echo = sent?.[0] === typeText && sameEncoded(sent[1], value);
     if (sent?.[0] === typeText && sameEncoded(sent[1], now)) existing.set(fresh);
     else if (!sameEncoded(now, value)) ctx.redeclaration.kept.add(existing);
+    // The server's value, unless it echoes what the request sent: a value
+    // the visitor typed stays the visitor's (add-refresh-page).
+    if (!echo) signalInfo.get(existing).initial = value;
   }
   return existing;
+};
+
+/**
+ * holdScoped declares the table's shard-state entries no marker referred
+ * to: every shard's for a page (instance ""), the instance's and its nested
+ * shards' for an answer, by decodeSignal's rules. A failing entry is
+ * reported and skipped.
+ */
+export const holdScoped = (ctx, instance) => {
+  const state = ctx.signalTable;
+  if (state.problem !== null) return;
+  for (const entry of state.signals.values()) {
+    const [id, typeText] = entry;
+    if (typeText === "=" || typeof id !== "string" || (instance !== "" && !inScope(id, instance))) continue;
+    try {
+      decodeSignal(entry, ctx);
+    } catch (error) {
+      reportSkipped(`templstack: signal ${id} of the signal table skipped`, error);
+    }
+  }
 };
 
 /**

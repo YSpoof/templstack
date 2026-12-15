@@ -209,7 +209,7 @@ export const installApi = (document, startPage, patterns) => {
     // A failure is the navigation's own: it falls back to a document load.
     await settled(navigation.navigate(route.url.href, { history: replace ? "replace" : "push", info: goInfo }));
   };
-  navigateWith({ go, back: () => history.back(), reload: pages.reload });
+  navigateWith({ go, back: () => history.back(), reload: pages.reload, refresh: () => pages.refresh(go) });
 
   // URL state writes the address of the entry on screen (add-url-state):
   // a replace the driver does not intercept.

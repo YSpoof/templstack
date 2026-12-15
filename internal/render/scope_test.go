@@ -192,7 +192,18 @@ func TestNextStateLimits(t *testing.T) {
 	NextState(page, long)
 	mustPanicWith(t, "65 fields", func() { NextState(one, reflect.TypeFor[wideStruct]()) }, "render.wideStruct", "64 fields", "instance 1")
 	mustPanicWith(t, "long descriptor", func() { NextState(one, reflect.TypeFor[[]struct{ X []string }]()); NextState(one, long) }, "4096 bytes")
-	NextState(one, reflect.TypeFor[func()]()) // never sent: no descriptor
+	// A type the codec cannot carry could never keep its value: refused,
+	// as a marker that captured it would be (fix-shard-state-travels).
+	for _, typ := range []reflect.Type{
+		reflect.TypeFor[func()](), reflect.TypeFor[int64](), reflect.TypeFor[map[string]int](), reflect.TypeFor[*int](),
+		reflect.TypeFor[any](), reflect.TypeFor[struct {
+			A int `json:"a"`
+		}](), reflect.TypeFor[struct{ a int }](), reflect.TypeFor[struct{ wideStruct }](),
+	} {
+		NextState(page, typ) // outside shards nothing is sent
+		mustPanicWith(t, typ.String(), func() { NextState(one, typ) }, "rx.State: signal 1:", "of type "+typ.String()+" in shard instance 1: ", "a shard request sends this signal back and could not carry it")
+	}
+	mustPanicWith(t, "int64", func() { NextState(one, reflect.TypeFor[int64]()) }, "use int and convert")
 
 	// The count covers the shards nested in a scope: the browser sends
 	// their signals with the outer shard's request.

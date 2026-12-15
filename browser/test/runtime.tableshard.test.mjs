@@ -10,6 +10,7 @@ import { serverUrl } from "../procedure.js";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { Element, comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { pageTable } from "./markerFake.mjs";
+import { pageTableOf } from "../signalTable.js";
 
 const table = {
   a: [
@@ -182,4 +183,84 @@ test("a failed morph reads the answer's table once: a malformed one is reported 
   assert.ok(errors.some(([text]) => /could not be updated in place/.test(String(text))), "the morph failed");
   assert.equal(errors.filter(([text]) => /malformed signal table/.test(String(text))).length, 1);
   assert.equal(tableComments(doc).length, 0);
+});
+
+// Requirement "Shard state no marker refers to" (fix-shard-state-travels):
+// the server writes every State of a shard scope, captured or not; the
+// runtime holds those no marker referred to before it drops the table.
+test("a page's shard entry no marker refers to is held and sent; a page entry is not created", async () => {
+  const { requests, signals } = shardPage(
+    (p) => reactive("a.0", [p.sig("1:0", "t", "x")], "x"),
+    (p) => {
+      p.sig("1:1", "i", "4"); // no marker refers to it
+      p.sig("2:0", "t", "other"); // another shard's
+      p.sig(7, "t", "page"); // a page signal no marker refers to
+    },
+  );
+  assert.deepEqual([...signals.keys()].sort(), ['"1:0"', '"1:1"', '"2:0"', "5"]);
+  signals.get("5").set("b");
+  await settle();
+  assert.deepEqual(requests[0].body.signals, { "1:0": ["t", "x"], "1:1": ["i", "4"] });
+});
+
+test("an answer's entries no marker refers to: the instance's held, the server's value taken, others not created", async () => {
+  const { doc, requests, signals } = shardPage(
+    (p) => reactive("a.0", [p.sig("1:0", "t", "x")], "x"),
+    (p) => p.sig("1:1", "i", "1"),
+  );
+  signals.get("5").set("b");
+  await settle();
+  assert.deepEqual(requests[0].body.signals, { "1:0": ["t", "x"], "1:1": ["i", "1"] });
+  const p = pageTable();
+  const r = p.sig("1:0", "t", "x");
+  p.sig("1:1", "i", "2"); // the render advanced it
+  p.sig("1.1:0", "b", true); // a nested shard's
+  p.sig("2:0", "t", "other"); // outside the instance
+  p.sig(8, "t", "page");
+  answer(requests[0], doc, () => [...reactive("a.0", [r], "x"), p.comment()]);
+  await settle();
+  assert.equal(signals.get('"1:1"').get(), 2n);
+  assert.equal(signals.get('"1.1:0"').get(), true);
+  assert.ok(!signals.has('"2:0"') && !signals.has("8"));
+  signals.get("5").set("c");
+  await settle();
+  assert.equal(requests.length, 2, "nothing was kept: no follow-up request");
+  assert.deepEqual(requests[1].body.signals, { "1:0": ["t", "x"], "1:1": ["i", "2"], "1.1:0": ["b", true] });
+});
+
+test("an entry no marker refers to that the visitor changed meanwhile keeps the browser's value and asks again", async () => {
+  const { doc, requests, signals } = shardPage(
+    () => [],
+    (p) => p.sig("1:1", "i", "1"),
+  );
+  signals.get("5").set("b");
+  await settle();
+  signals.get('"1:1"').set(9n); // changed while the request is under way
+  const p = pageTable();
+  p.sig("1:1", "i", "2");
+  answer(requests[0], doc, () => [p.comment()]);
+  await settle();
+  assert.equal(signals.get('"1:1"').get(), 9n);
+  assert.equal(requests.length, 2, "one follow-up request");
+  assert.deepEqual(requests[1].body.signals, { "1:1": ["i", "9"] });
+});
+
+test("held entries: the table is released after the pass, and a later marker finds the same signal", async () => {
+  const { doc, requests, signals } = shardPage(
+    () => [],
+    (p) => p.sig("1:1", "t", "kept"),
+  );
+  const held = signals.get('"1:1"');
+  assert.equal(held.get(), "kept");
+  assert.equal(pageTableOf(doc).signals, null, "the page's table is released");
+  signals.get("5").set("b");
+  await settle();
+  const p = pageTable();
+  const r = p.sig("1:1", "t", "kept");
+  answer(requests[0], doc, () => [...reactive("a.0", [r], "kept"), p.comment()]);
+  await settle();
+  assert.equal(signals.get('"1:1"'), held, "one signal for the identity");
+  held.set("now shown");
+  await settle();
+  assert.deepEqual(shown(doc), ["now shown"]);
 });

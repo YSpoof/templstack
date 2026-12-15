@@ -7,11 +7,11 @@
 // "[NAME, LIMIT, KEY]" for an instance with a key. The limits and the
 // answers are the server's (browser/testdata/forms.json).
 
-import { follow } from "./expr.js";
+import { follow, refreshPage } from "./expr.js";
 import { withoutHash } from "./prefetch.js";
 import { announceFailure, announceFlash, emitOn, emittedEvents, flashOf } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
-import { refreshNames, refreshShards } from "./shardRefresh.js";
+import { refreshesPage, refreshNames, refreshShards } from "./shardRefresh.js";
 import { staleAnswer, staleText } from "./stale.js";
 import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
 import { call, get, getAttribute, has, hasAttribute, listen, unlisten } from "./dom.js";
@@ -221,11 +221,11 @@ const uploadBody = (el, submitter, limit) => {
 
 /**
  * answerOf reads the answer of a submission: { go } for the redirect
- * answer, { stay, keep, refresh } for the stay answer (keep when the
- * controls keep their values, refresh, the shards to render again, each
- * only when set), { errors } for a 422 with field errors; anything else
- * throws an error whose short text failed() shows, with the answer's
- * status.
+ * answer, { stay, keep, refresh, refreshPage } for the stay answer (keep
+ * when the controls keep their values, refresh, the shards to render again,
+ * refreshPage, a refresh of the page, each only when set), { errors } for a
+ * 422 with field errors; anything else throws an error whose short text
+ * failed() shows, with the answer's status.
  */
 export const answerOf = async (response) => {
   const short = (text) => Object.assign(new Error(text), { short: text, status: response.status });
@@ -240,6 +240,7 @@ export const answerOf = async (response) => {
       if (stay === "keep") answer.keep = true;
       const refresh = refreshNames(response);
       if (refresh.length > 0) answer.refresh = refresh;
+      if (refreshesPage(response)) answer.refreshPage = true;
       return answer;
     }
     if (to === null || to === "") throw short("malformed response");
@@ -449,8 +450,9 @@ export const bindForm = (el, value, ctx) => {
         // the function asked to keep them (cx.Stay(ui.KeepValues)).
         if (!answer.keep) call(el, "reset");
         // The shards' requests are queued: pending from here, their new
-        // content arrives later.
-        refreshShards(ctx, answer.refresh ?? []);
+        // content arrives later. A refresh of the page renders them all.
+        if (answer.refreshPage) refreshPage();
+        else refreshShards(ctx, answer.refresh ?? []);
         end();
         announceFlash(el, flashOf(response));
         emitOn(ctx.view, events);

@@ -8,7 +8,7 @@ import { readBuild, readDev, readHead, readToken, readVisitor } from "./bind.js"
 import { withoutNoscript } from "./noscript.js";
 import { clearMark, setMark, showing } from "./current.js";
 import { attributeList, call, firstChild, get, insertBefore, nextSibling, nodeType, parentNode, parseUrl, removeChild, getAttribute, has, hasAttribute, removeAttribute, set, setAttribute } from "./dom.js";
-import { createPrefetch, preloadOf } from "./prefetch.js";
+import { createPrefetch, forgetPages, preloadOf } from "./prefetch.js";
 import { mayLeave as leaveAllowed, resumeGuard, suspendGuard } from "./guard.js";
 import { adoptVisitor, dropSnapshot, markTraversal, restoreSnapshot, storeSnapshot, takeTraversal } from "./snapshot.js";
 import { applyUrl, dropWrites, flushWrites, onlyUrlState, pauseWrites, resumeWrites, setAddressWriter, urlKeys, withoutUrlState } from "./urlState.js";
@@ -18,6 +18,10 @@ import { busyAttribute, navigationMarked } from "./busy.js";
 import { leavePage } from "./leave.js";
 import { documentLoadStarted } from "./documentLoad.js";
 import { serverAnswered } from "./stale.js";
+import { noteFocus, refocus } from "./carry.js";
+import { pendingWrites } from "./handlers.js";
+import { whenFlushed } from "./reactive.js";
+import { brake } from "./refreshBrake.js";
 import { checkDestination, differsOnlyInFragment, followsInPlace, movesWithinPage, fragmentId, isPageList, matchesPage, prefetches, shouldHandle } from "./navigateRules.js";
 
 export const reloadAttribute = "data-templstack-reload";
@@ -161,8 +165,10 @@ export const swapPage = (document, next, shownToken = null, nextToken = null, re
 
 /**
  * createPages returns what both drivers use to show a destination in place.
- * driver names the driver in the templstack:navigate event. startPage(body) binds
- * the new body element after a swap. patterns is a promise of the page list
+ * driver names the driver in the templstack:navigate event.
+ * startPage(body, token, refresh) binds the new body element after a swap,
+ * for a refresh of the page with the values the visitor changed. patterns
+ * is a promise of the page list
  * (pages.js); it loads once per document.
  */
 export const createPages = (document, startPage, driver, patterns) => {
@@ -446,7 +452,9 @@ export const createPages = (document, startPage, driver, patterns) => {
   // url, from link or from none (null): link is marked at once, replacing
   // the mark of an earlier navigation's link, and the html element
   // pendingDelay ms after the first navigation that is still under way.
-  // end() removes both.
+  // end() removes both. A refresh of the page, begin(null, null), leaves
+  // nothing: no leave event, no wait. Any start aborts a refresh under way,
+  // and a navigation drops one the brake holds back.
   let pendingLink = null;
   // The first navigation of a leave dispatches templstack:leave and starts
   // the page's leave handlers (leave.js); leaveWait is their wait, which
@@ -458,6 +466,8 @@ export const createPages = (document, startPage, driver, patterns) => {
   let leaving = false;
   let pendingTimer = null;
   const begin = (link, url) => {
+    refreshing?.abort();
+    if (url !== null) dropHeldRefresh();
     cancelHover(); // nothing waiting is fetched ahead
     resumeGuard(document);
     pauseWrites(document); // no URL-state write while the navigation is under way
@@ -470,7 +480,7 @@ export const createPages = (document, startPage, driver, patterns) => {
     }, pendingDelay);
     // In a microtask: the driver has started the navigation by then, so a
     // listener or handler that navigates replaces one fully under way.
-    leaveWait ??= Promise.resolve().then(() => leavePage(document, url));
+    if (url !== null) leaveWait ??= Promise.resolve().then(() => leavePage(document, url));
   };
   const end = () => {
     leaving = false;
@@ -493,9 +503,6 @@ export const createPages = (document, startPage, driver, patterns) => {
   });
 
   /**
-   * show puts a prepared page on screen at address, bound with the token it
-   * announced, and ends the navigation's marks, also when the swap or the
-   * start of the new page throws.
    * show puts a prepared destination on screen: the swap, the binding, then
    * after() (the driver's scroll), inside a view transition when the page
    * opted in (transition.js; add-view-transitions): of type forward or back,
@@ -506,9 +513,10 @@ export const createPages = (document, startPage, driver, patterns) => {
    * start of the swap, before the new body goes in (the History driver
    * writes its entry there). In a transition it
    * returns a promise that settles when the swap ran; without one the swap
-   * ran when it returns, and nothing is returned.
+   * ran when it returns, and nothing is returned. refresh binds the new page
+   * with what the visitor entered into bound controls (carry.js).
    */
-  const show = ({ next, head, token, address, visitor = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {} } = {}, after = () => {}) => {
+  const show = ({ next, head, token, address, visitor = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
     storeShown(); // the page left keeps its snapshot values (add-snapshots), before anything is captured
     const report = keepReport(dev);
     const pairs = keptAcross(document, next, token, report);
@@ -526,7 +534,7 @@ export const createPages = (document, startPage, driver, patterns) => {
         const body = swapPage(document, next, shownToken, token, report, pairs);
         if (driver === "history") leaveKept(document); // the browser resets focus under the Navigation API
         shownToken = token;
-        showing(document, address.href, () => startPage(body, token));
+        showing(document, address.href, () => startPage(body, token, refresh));
         after();
       } finally {
         end();
@@ -536,8 +544,12 @@ export const createPages = (document, startPage, driver, patterns) => {
     return aroundSwap(document, swap, { type, decidedBy: decidedBy ?? get(document, "documentElement"), kept, skip });
   };
 
-  const announce = (address) =>
-    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver } }));
+  /**
+   * announce dispatches templstack:navigate for the page shown at address;
+   * a refresh of the page says so (refresh true).
+   */
+  const announce = (address, refresh = false) =>
+    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, ...(refresh ? { refresh } : {}) } }));
 
   const scrollToFragment = (url) => {
     const element = call(document, "getElementById", fragmentId(url.hash));
@@ -547,6 +559,64 @@ export const createPages = (document, startPage, driver, patterns) => {
   };
 
   const isActive = () => Array.isArray(list);
+
+  /**
+   * refreshNow fetches the page on screen again and shows it in place
+   * (add-refresh-page): no history entry, address or scroll change, no
+   * leave guard or leave event, no view transition, what the visitor
+   * entered and the focus kept (carry.js). Waiting writes of the focused
+   * Lazy or Debounce field and of URL state are made first. The page is
+   * fetched, never taken from the fetched pages, which are forgotten. A
+   * redirect answer goes to its destination through the driver's go, as a
+   * replace; a page that cannot be shown in place, or a failed fetch,
+   * reloads the document after the leave guard's question, and a visitor
+   * who stays ends the refresh; a failure once the new body is in reloads
+   * without the question. A refresh while a navigation is under way
+   * does nothing: that navigation shows a fresh page. A later refresh or
+   * navigation aborts this one.
+   */
+  let refreshing = null; // the controller of the refresh under way
+  const refreshNow = async (go) => {
+    if (leaveWait !== null) return;
+    if (!isActive()) {
+      reload();
+      return;
+    }
+    if (has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
+    flushWrites(document);
+    const address = new URL(location.href);
+    begin(null, null);
+    const own = (refreshing = new AbortController());
+    forgetPages(document);
+    let body = null; // the old body, once the swap may have begun
+    try {
+      const page = await fetchPage(address, own.signal);
+      own.signal.throwIfAborted();
+      if (page.redirect !== undefined) {
+        end();
+        await go(page.redirect, { replace: true, external: true, redirect: true });
+        return;
+      }
+      const focus = noteFocus(document);
+      body = get(document, "body");
+      show({ ...parsePage(page), address }, { skip: true, refresh: true }, () =>
+        whenFlushed(() => {
+          refocus(document, focus);
+          announce(address, true);
+        }),
+      );
+    } catch (error) {
+      if (own.signal.aborted) return;
+      console.warn("templstack: loading the page instead", error);
+      // Once the new body is in, the old page is gone: staying would leave
+      // a body without bindings, so the guard is not asked.
+      if (!reload({ ask: body === null || get(document, "body") === body })) end();
+    } finally {
+      if (refreshing === own) refreshing = null;
+    }
+  };
+
+  const { ask: refresh, drop: dropHeldRefresh } = brake(refreshNow);
 
   /**
    * loadDocument loads url as a document, adding a history entry or replacing the
@@ -668,5 +738,5 @@ export const createPages = (document, startPage, driver, patterns) => {
       }),
   };
 
-  return { active: activated.promise, isActive, linkOf, follows, handles, traverses, route, loadDocument, reload, mayGo, prepare, show, announce, scrollToFragment, cancelHover, begin, end, urlState, snapshots };
+  return { active: activated.promise, isActive, linkOf, follows, handles, traverses, route, loadDocument, reload, refresh, mayGo, prepare, show, announce, scrollToFragment, cancelHover, begin, end, urlState, snapshots };
 };

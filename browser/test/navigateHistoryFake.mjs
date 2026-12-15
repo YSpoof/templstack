@@ -183,8 +183,8 @@ export const everyPage = ["/", "/{}", "/{}/{}"];
  * otherwise (asPage). build is what the page's framework script announces,
  * null for nothing.
  * before(window) runs before the runtime installs: the application's own
- * start, say. start(body, token), when given, binds each page shown in
- * place, as the runtime's boot does.
+ * start, say. start(body, token, refresh), when given, binds each page
+ * shown in place, as the runtime's boot does.
  */
 export const setup = async (t, path = "/a", { answer = (r) => [200, "text/html", new URL(r.url).pathname], patterns = everyPage, build = testBuild, before, head, start } = {}) => {
   const window = fakeWindow(path);
@@ -210,9 +210,9 @@ export const setup = async (t, path = "/a", { answer = (r) => [200, "text/html",
   doc.addEventListener("templstack:navigate", (event) => navigated.push(new URL(event.detail.url).pathname));
   install(
     doc,
-    (body, token) => {
+    (body, token, refresh) => {
       started.push(body);
-      start?.(body, token);
+      start?.(body, token, refresh);
     },
     Promise.resolve(patterns),
   );

@@ -2,14 +2,14 @@
 // endpoint takes, the limits of a shard request, and the object translated
 // code uses for a procedure, with the state its calls share on a page.
 
-import { follow } from "./expr.js";
+import { follow, refreshPage } from "./expr.js";
 import { announceFailure, announceFlash, documentOf, emitOn, emittedEvents, flashOf } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { callGate, procedureEntry } from "./policy.js";
 import { streamRequest } from "./stream.js";
 import { restarting } from "./streamRestart.js";
 import { bookkeeping, computed, runtimeState, signal } from "./reactive.js";
-import { refreshNames, refreshShards } from "./shardRefresh.js";
+import { refreshesPage, refreshNames, refreshShards } from "./shardRefresh.js";
 import { staleAnswer, staleText } from "./stale.js";
 import { check, decodeValue, encodeArgument, parseValueType } from "./wire.js";
 
@@ -158,7 +158,7 @@ const request = async (fetch, name, body, signal, lasting = false) => {
     const result = await response.json();
     check(Array.isArray(result) && result.length === 2, "not [TYPE, value]");
     const [typeText, value] = result;
-    return { value: decodeValue(parseValueType(typeText), value), refresh: refreshNames(response), events, flash: flashOf(response) };
+    return { value: decodeValue(parseValueType(typeText), value), refresh: refreshNames(response), refreshPage: refreshesPage(response), events, flash: flashOf(response) };
   } catch (error) {
     throw failure(name, `malformed response with status ${response.status}`, "malformed response", error, response.status);
   }
@@ -324,8 +324,10 @@ const sharedProcedure = (name, policy, restart, ctx) => {
             })
           : send(body, turn.signal, halted, abort));
         // In a microtask: after the code that awaits the call wrote its
-        // values, in the same update, and outside this call's success.
-        if (answer.refresh?.length > 0) queueMicrotask(() => refreshShards(ctx, answer.refresh));
+        // values, in the same update, and outside this call's success. A
+        // refresh of the page renders every shard anew.
+        if (answer.refreshPage) queueMicrotask(refreshPage);
+        else if (answer.refresh?.length > 0) queueMicrotask(() => refreshShards(ctx, answer.refresh));
         // The answer's own effects, also for a handler that stops below; a
         // redirect's events are its destination's (below).
         if (answer.redirect === undefined && heard()) {

@@ -88,10 +88,13 @@ func NextID(ctx context.Context, caller string) (*Context, ID) {
 const MaxScopedSignals = 4096
 
 // NextState is NextID for a signal holding a value of type t. Inside a
-// shard it also makes sure that a shard request can carry the signal back:
-// a type whose descriptor ValidValue would refuse, or more than
-// MaxScopedSignals signals in the scope of an enclosing shard, would make
-// every render again of that shard fail with 400. So it panics instead,
+// shard it also makes sure that a shard request can carry the signal back,
+// as every State of a shard travels, read by a marker or not: a type the
+// codec cannot carry (no descriptor: int64, time.Time, a map, a pointer, an
+// interface, a struct with an unexported, embedded or tagged field) could
+// never keep its value, and a descriptor ValidValue would refuse, or more
+// than MaxScopedSignals signals in the scope of an enclosing shard, would
+// make every render again of that shard fail with 400. So it panics instead,
 // naming the type or the instance and the limit, and the first render
 // fails where the developer sees it. Signals outside shards have no limit.
 func NextState(ctx context.Context, t reflect.Type) (*Context, ID) {
@@ -100,10 +103,12 @@ func NextState(ctx context.Context, t reflect.Type) (*Context, ID) {
 	if s.instance == "" {
 		return rc, id
 	}
-	if d, err := Descriptor(t); err == nil {
-		if err := checkDescriptor(d); err != nil {
-			panic(fmt.Sprintf("rx.State: signal %s of type %s in shard instance %s: %v; a shard request sends this signal back and could not carry it", id, t, s.instance, err))
-		}
+	d, err := Descriptor(t)
+	if err == nil {
+		err = checkDescriptor(d)
+	}
+	if err != nil {
+		panic(fmt.Sprintf("rx.State: signal %s of type %s in shard instance %s: %v; a shard request sends this signal back and could not carry it", id, t, s.instance, err))
 	}
 	for ; s != nil; s = s.parent {
 		if s.signals++; s.signals > MaxScopedSignals {

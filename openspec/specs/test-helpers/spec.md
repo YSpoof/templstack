@@ -396,12 +396,13 @@ answer them with the cookies of the secure form, which `c.Cookie`,
 The signals `Refresh` sends SHALL be those of the instance and of the shards
 nested in it that the signal table of the answer the placement came from
 holds, each with the table's type and value, as a browser sends them. A
-signal no marker captures SHALL NOT be sent, as it never reaches the
-browser; an answer without a signal table SHALL send none.
+signal the shard creates with `State` SHALL be sent whether or not a marker
+captures it, as it reaches the browser either way; an answer without a
+signal table SHALL send none.
 
 #### Scenario: Uncaptured signal
 - **WHEN** a shard creates a signal of its own scope that no marker captures, and a test refreshes it
-- **THEN** the request does not carry it
+- **THEN** the request carries it, with the value the table holds
 
 #### Scenario: Nested scope
 - **WHEN** a shard places another shard in its content and a test refreshes the outer one

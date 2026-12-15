@@ -113,3 +113,25 @@ Element.prototype.blur = function blur() {
 };
 
 DocumentProto.createComment = (data) => new Comment(data);
+
+// disabled and readOnly reflect their attributes, as a control's do; a
+// details element has neither.
+for (const [name, attribute] of [["disabled", "disabled"], ["readOnly", "readonly"]]) {
+  Object.defineProperty(Element.prototype, name, {
+    configurable: true,
+    get() {
+      return ["input", "select", "textarea", "button"].includes(this.localName) ? this.hasAttribute(attribute) : undefined;
+    },
+  });
+}
+
+// matches understands :disabled alone: a control with the attribute, or one
+// inside a fieldset that has it (the legend's exception is left out).
+Element.prototype.matches = function matches(selector) {
+  if (selector !== ":disabled") throw new Error(`fake matches: ${selector}`);
+  if (this.disabled === true) return true;
+  for (let node = this.parentNode; node !== null && node !== undefined; node = node.parentNode) {
+    if (node.localName === "fieldset" && node.hasAttribute("disabled")) return this.disabled !== undefined;
+  }
+  return false;
+};

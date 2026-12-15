@@ -76,6 +76,7 @@ var exported = []string{
 	"Queue",
 	"Reconnect",
 	"Redirect",
+	"RefreshPage",
 	"RegisterPages",
 	"Replace",
 	"Request",

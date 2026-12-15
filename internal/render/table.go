@@ -17,10 +17,12 @@ import (
 // is [NAME, KEY, ERRORS]. A signal entry is [id, TYPE, value] (with URL state's or a
 // snapshot's binding as a fourth member), a derived entry [id, "=", REF,
 // PAYLOAD] whose payload refers to the entries it captures. Each entry holds
-// the value of the render's first capture, in order of first capture. Only
-// renders that own the end of their output (ui.Page and a shard's render
-// again) keep a table; every other render writes captures inline, as
-// Payload documents.
+// the value of the render's first capture, in order of first capture; after
+// them come the signals State created in a shard scope that no marker
+// captured, with the value they hold when the table is written, as a shard
+// request sends them back (HoldState). Only renders that own the end of
+// their output (ui.Page and a shard's render again) keep a table; every
+// other render writes captures inline, as Payload documents.
 
 // table is the signal table a render records.
 type table struct {
@@ -39,6 +41,11 @@ type table struct {
 	// written, so it precedes what it captures.
 	signals     []jsontext.Value
 	formEntries []jsontext.Value
+	// held are the signals of shard scopes HoldState noted, written at the
+	// table's end unless a marker captured them; heldOnly counts the
+	// entries written so, the last of signals.
+	held     []any
+	heldOnly int
 }
 
 // KeepTable makes rc a render that writes its captures as references to
@@ -59,6 +66,30 @@ func (rc *Context) PauseTable() (resume func()) {
 	return func() { rc.table.paused-- }
 }
 
+// HoldState notes signal c, of identity id, which State just created, for
+// the render's table: a signal of a shard scope that no marker captures is
+// written at the table's end, so the browser holds it and a shard request
+// sends it back. A page signal, a render without a table and a paused one
+// note nothing.
+func (rc *Context) HoldState(id ID, c any) {
+	if t := rc.recording(); t != nil && id.Instance != "" {
+		t.held = append(t.held, c)
+	}
+}
+
+// writeHeld records the held signals no marker captured, with their values
+// now. Their types travel: NextState refused any other in a shard.
+func (t *table) writeHeld() {
+	before := len(t.signals)
+	for _, c := range t.held {
+		if id, value, ok := SignalOf(c); ok {
+			_, _ = t.recordSignal(id, func() (any, error) { return writer{}.signal("signal", id, value) })
+		}
+	}
+	t.heldOnly += len(t.signals) - before
+	t.held = nil
+}
+
 // recording returns the table the payloads of rc record into, or nil.
 func (rc *Context) recording() *table {
 	if rc == nil || rc.table == nil || rc.table.paused > 0 {
@@ -71,7 +102,28 @@ func (rc *Context) recording() *table {
 // with CommentEscaper, with the render's token while MarkerTokens is on;
 // "" when the render keeps no table or recorded nothing.
 func (rc *Context) SignalTable() string {
-	if rc == nil || rc.table == nil || len(rc.table.signals)+len(rc.table.formEntries) == 0 {
+	if rc == nil || rc.table == nil {
+		return ""
+	}
+	rc.table.writeHeld()
+	return rc.tableComment(rc.table.signals)
+}
+
+// ShownTable returns SignalTable without the entries of shard state no
+// marker captured: what decides whether an answer changed (the digest of a
+// shard answer), since such state changes nothing the page shows.
+func (rc *Context) ShownTable() string {
+	if rc == nil || rc.table == nil {
+		return ""
+	}
+	rc.table.writeHeld()
+	return rc.tableComment(rc.table.signals[:len(rc.table.signals)-rc.table.heldOnly])
+}
+
+// tableComment writes the table comment of signals and the render's forms.
+func (rc *Context) tableComment(signals []jsontext.Value) string {
+	forms := rc.table.formEntries
+	if len(signals)+len(forms) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -80,11 +132,11 @@ func (rc *Context) SignalTable() string {
 		b.WriteString(rc.Token() + " ")
 	}
 	b.WriteString("{")
-	writeMember(&b, "s", rc.table.signals)
-	if len(rc.table.signals) > 0 && len(rc.table.formEntries) > 0 {
+	writeMember(&b, "s", signals)
+	if len(signals) > 0 && len(forms) > 0 {
 		b.WriteString(",")
 	}
-	writeMember(&b, "f", rc.table.formEntries)
+	writeMember(&b, "f", forms)
 	b.WriteString("}-->")
 	return b.String()
 }

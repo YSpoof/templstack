@@ -338,8 +338,8 @@ export const back = (window) => {
  * patterns is the page list, by default every path of up to two segments;
  * waits until it has loaded.
  * build is what the page's framework script announces, null for nothing.
- * start(body, token), when given, binds each page shown in place, as the
- * runtime's boot does.
+ * start(body, token, refresh), when given, binds each page shown in place,
+ * as the runtime's boot does.
  */
 export const setup = async (t, { path = "/a", precommit = true, sourceElement = true, answer, site, patterns = ["/", "/{}", "/{}/{}"], build = testBuild, start } = {}) => {
   const window = fakeApiWindow(path, { precommit, sourceElement, site });
@@ -368,10 +368,10 @@ export const setup = async (t, { path = "/a", precommit = true, sourceElement = 
   doc.addEventListener("templstack:navigate", (event) => announced.push(event.detail));
   const driver = install(
     doc,
-    (body, token) => {
+    (body, token, refresh) => {
       started.push(body);
       startTokens.push(token);
-      start?.(body, token);
+      start?.(body, token, refresh);
     },
     Promise.resolve(patterns),
   );

@@ -136,10 +136,11 @@ export const replace = (s, i, value) => s.with(checkIndex(s, i), value);
 export const remove = (s, i) => s.toSpliced(checkIndex(s, i), 1);
 
 /**
- * Navigation: ui.Go(to), ui.Replace(to) and ui.Back() in handlers and
- * effect functions translate to go(to, false), go(to, true) and back(). A
- * constant absolute URL adds the argument true, the only way a handler
- * loads one; any other destination has to be a path. The runtime installs
+ * Navigation: ui.Go(to), ui.Replace(to), ui.Back() and ui.RefreshPage() in
+ * handlers and effect functions translate to go(to, false), go(to, true),
+ * back() and refreshPage(). A constant absolute URL adds the argument true,
+ * the only way a handler loads one; any other destination has to be a
+ * path. The runtime installs
  * the page's navigation with navigateWith before it binds the page: one
  * that loads every destination as a document (navigateDocument.js), which
  * the navigation driver replaces once it loaded. Without any (a page bound
@@ -153,11 +154,13 @@ let navigation = null;
  * external, redirect }), which returns a promise that resolves once the
  * destination is shown or its document load has started, to false when the
  * destination was refused, or the visitor kept the page at a leave guard's
- * question, back(), and reload({ ask }), which reloads the page as a
- * document after the guard's question (none with ask false) and returns
- * whether it goes. redirect is true for every caller that follows a
- * server's redirect answer (a procedure, a shard, a form): such a
- * navigation never asks the leave guard (add-navigation-hooks).
+ * question, back(), reload({ ask }), which reloads the page as a document
+ * after the guard's question (none with ask false) and returns whether it
+ * goes, and refresh(), which fetches the page on screen again and swaps it
+ * in place keeping what the visitor entered (add-refresh-page). redirect is
+ * true for every caller that follows a server's redirect answer (a
+ * procedure, a shard, a form): such a navigation never asks the leave guard
+ * (add-navigation-hooks).
  */
 export const navigateWith = (n) => {
   navigation = n;
@@ -198,6 +201,20 @@ export const go = (to, replace, external = false) => {
  * caller then reloads itself.
  */
 export const reloadPage = (options) => (navigation?.reload ? navigation.reload(options) : null);
+
+/**
+ * refreshPage is ui.RefreshPage() and the answer of a procedure or a form
+ * that called cx.RefreshPage. Nothing waits for it: a failure is reported.
+ */
+export const refreshPage = () => {
+  if (navigation === null) return unavailable();
+  const failed = (error) => console.error("templstack: refreshing the page failed", error);
+  try {
+    Promise.resolve(navigation.refresh()).catch(failed);
+  } catch (error) {
+    failed(error);
+  }
+};
 
 export const back = () => {
   if (navigation === null) unavailable();

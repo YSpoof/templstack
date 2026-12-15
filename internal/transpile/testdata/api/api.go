@@ -206,7 +206,13 @@ var Cases = map[string]any{
 		later := func() { ui.Go(name) }
 		later()
 	},
-	"navProc": func() { count.Set(double.Call(1)); ui.Go("/account") },
+	"navProc":    func() { count.Set(double.Call(1)); ui.Go("/account") },
+	"navRefresh": func() { label.Set("en"); ui.RefreshPage() },
+	"navRefreshEffect": func(done bool) {
+		if done {
+			ui.RefreshPage()
+		}
+	},
 
 	"floatProducts": x*y + float64(n)*x*(y*2) + 2*3.5 + float64(a*b) + float64(Celsius(x)*c1),
 }

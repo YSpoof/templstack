@@ -205,9 +205,15 @@ const shown = new WeakMap();
 
 /**
  * shownContent is html, an answer whose markers carry token, as shown keeps
- * it: without its token.
+ * it: without its signal table, which the server writes at its end and which
+ * changes nothing shown (shard state no marker reads may advance on every
+ * render), and without its token.
  */
-const shownContent = (html, token) => (token === null ? html : html.replaceAll(token, ""));
+const shownContent = (html, token) => {
+  if (token === null) return html;
+  const table = html.lastIndexOf(`<!--ts= ${token} `);
+  return (table < 0 ? html : html.slice(0, table)).replaceAll(token, "");
+};
 
 /**
  * sameAsShown reports whether html, an answer whose markers carry token,

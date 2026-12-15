@@ -33,6 +33,8 @@ type Cx struct {
 	failure error
 	// refresh holds the names of the shards Refresh named, in order.
 	refresh []string
+	// refreshPage marks a call of RefreshPage.
+	refreshPage bool
 	// form marks the Cx of a form's function, the only one Stay accepts.
 	form bool
 	// stay marks a call of Stay not replaced by a later Redirect, keep

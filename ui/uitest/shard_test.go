@@ -95,9 +95,11 @@ func (s *shardBodies) signals() string {
 
 // Requirement "Rendering a shard again", the instance's own state: Refresh
 // sends what a browser sends, the values the answer's signal table holds
-// for the instance and the shards nested in it, but no signal that no
-// marker captures; a step the page rendered from its query keeps its
-// value, also from a placement of a shard's answer. Both clients alike.
+// for the instance and the shards nested in it, a signal no marker captures
+// included (requirement "The state a refresh sends"); a step the page
+// rendered from its query keeps its value, and the count of renders only Go
+// code reads goes on from the value the last render left, also from a
+// placement of a shard's answer. Both clients alike.
 func TestRefreshSendsOwnState(t *testing.T) {
 	inModes(t, func(t *testing.T) {
 		for name, client := range map[string]func(h http.Handler) *Client{
@@ -107,7 +109,7 @@ func TestRefreshSendsOwnState(t *testing.T) {
 			s := &shardBodies{h: fixture.App()}
 			c := client(s)
 			page := c.Get("/steps?step=3")
-			for _, entry := range []string{`["1:0","i","3"]`, `["2:0","t","pair"]`, `["2.1:0","i","3"]`} {
+			for _, entry := range []string{`["1:0","i","3"]`, `["1:1","i","1"]`, `["2:0","t","pair"]`, `["2.1:0","i","3"]`, `["2.1:1","i","1"]`} {
 				if !strings.Contains(page.Body, entry) {
 					t.Fatalf("%s: the page's table lacks %s", name, entry)
 				}
@@ -119,10 +121,10 @@ func TestRefreshSendsOwnState(t *testing.T) {
 				signals string
 				clean   string
 			}{
-				{page, fixture.Stepper, 1, `{"1:0":["i","3"]}`, `<p class="step">3</p>`},
-				{page, fixture.Stepper, 2, `{"2.1:0":["i","3"]}`, `<p class="step">3</p>`},
-				{page, fixture.Pair, 1, `{"2.1:0":["i","3"],"2:0":["t","pair"]}`, `<p class="note">pair</p><p class="step">3</p>`},
-				{c.Refresh(page.Shard(fixture.Pair, 1)), fixture.Stepper, 1, `{"2.1:0":["i","3"]}`, `<p class="step">3</p>`},
+				{page, fixture.Stepper, 1, `{"1:0":["i","3"],"1:1":["i","1"]}`, `<p class="step">3</p><p class="visits">2</p>`},
+				{page, fixture.Stepper, 2, `{"2.1:0":["i","3"],"2.1:1":["i","1"]}`, `<p class="step">3</p><p class="visits">2</p>`},
+				{page, fixture.Pair, 1, `{"2.1:0":["i","3"],"2.1:1":["i","1"],"2:0":["t","pair"]}`, `<p class="note">pair</p><p class="step">3</p><p class="visits">2</p>`},
+				{c.Refresh(page.Shard(fixture.Pair, 1)), fixture.Stepper, 1, `{"2.1:0":["i","3"],"2.1:1":["i","2"]}`, `<p class="step">3</p><p class="visits">3</p>`},
 			} {
 				a := c.Refresh(tc.answer.Shard(tc.shard, tc.n))
 				if got := s.signals(); got != tc.signals || a.Status != http.StatusOK || a.Clean() != tc.clean {

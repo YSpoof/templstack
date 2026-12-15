@@ -29,11 +29,18 @@ templ Steps() {
 
 // stepper shows its step, a signal of its own scope that starts at the
 // page's query parameter step: 0 in a shard request, which has none. Its
-// second signal, which no marker captures, never reaches the browser.
+// second signal counts its renders; no marker captures it, and only Go code
+// reads it, yet it reaches the browser and comes back with each request,
+// so from the second render on it shows the count.
 templ stepper() {
 	{{ step := State(ctx, firstStep(ctx)) }}
-	{{ _ = State(ctx, "unseen") }}
+	{{ visits := State(ctx, 0) }}
+	{{ visits.Set(visits.Get() + 1) }}
+	{{ n := visits.Get() }}
 	<p class="step">{ step.Get() }</p>
+	if n > 1 {
+		<p class="visits">{ strconv.Itoa(n) }</p>
+	}
 }
 
 // pair shows a note of its own scope and places Stepper.

@@ -64,6 +64,13 @@ func (a *Answer) Refreshes(shard any) bool {
 	return slices.Contains(link.ReadRefresh(a.Header), shardName(a.t, "uitest.Refreshes", shard))
 }
 
+// RefreshesPage reports whether the answer asks the browser to refresh the
+// page on screen, as cx.RefreshPage does.
+func (a *Answer) RefreshesPage() bool {
+	a.t.Helper()
+	return link.ReadRefreshPage(a.Header)
+}
+
 // Emitted returns the events the answer carries, as cx.Emit emitted them,
 // in order; none when it carries none.
 func (a *Answer) Emitted() []Event {

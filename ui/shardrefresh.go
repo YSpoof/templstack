@@ -12,6 +12,10 @@ import (
 // instance of each on the page again.
 const refreshHeader = "X-Templstack-Refresh"
 
+// refreshPageHeader is the header of an answer that asks the browser to
+// refresh the page on screen (cx.RefreshPage).
+const refreshPageHeader = "X-Templstack-Refresh-Page"
+
 // Shard is a shard of any argument count: Shard0 to Shard3 implement it, and
 // nothing else can. It is what cx.Refresh takes.
 type Shard interface {
@@ -39,9 +43,23 @@ func (cx *Cx) Refresh(shards ...Shard) {
 	}
 }
 
-// writeRefresh adds the refresh header to the successful answer of a call,
-// when its procedure named shards that the answering handler serves.
+// RefreshPage makes a successful answer ask the browser to refresh the page
+// on screen, as ui.RefreshPage does in a handler: the page is fetched again
+// and swapped in place, keeping what the visitor entered into bound
+// controls with an id (see ui.RefreshPage), instead of
+// rendering the shards Refresh named. In a form's function it reaches the
+// stay answer only (cx.Stay): a form submitted without JavaScript loads its
+// page anyway, and a form that does not stay goes to its destination. A
+// call that fails or redirects refreshes nothing: the redirect wins.
+func (cx *Cx) RefreshPage() { cx.refreshPage = true }
+
+// writeRefresh adds the refresh headers to the successful answer of a call:
+// the page refresh of RefreshPage, and the shards the procedure named that
+// the answering handler serves.
 func writeRefresh(h http.Header, cx *Cx) {
+	if cx.refreshPage {
+		h.Set(refreshPageHeader, "1")
+	}
 	if names := servedShards(cx.ctx, cx.refresh); len(names) > 0 {
 		h.Set(refreshHeader, strings.Join(names, ","))
 	}

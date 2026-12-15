@@ -190,6 +190,20 @@ func Go(to string) { browserOnly("ui.Go") }
 // one. It panics on the server.
 func Replace(to string) { browserOnly("ui.Replace") }
 
+// RefreshPage fetches the page on screen again and swaps it in place, from
+// an event handler, a trigger or the function of an Effect: the server
+// renders it afresh while what the visitor entered stays in the browser.
+// A control with a two-way binding (Bind, BindField, BindAt, BindGroup) and
+// an id keeps the value the visitor gave it when the new page has a control
+// with that id and the same kind of binding, and the server rendered the
+// same value for it as before; focus and selection return by id. State
+// that handlers set is not kept. No history entry is added, the address and
+// the scroll position stay, the leave guard is not asked. A page that
+// cannot be shown in place loads as a document, after the leave guard asks.
+// A procedure or a form's function calls cx.RefreshPage instead. It panics
+// on the server.
+func RefreshPage() { browserOnly("ui.RefreshPage") }
+
 // Back goes one history entry back, from an event handler or the function
 // of an Effect. It panics on the server.
 func Back() { browserOnly("ui.Back") }

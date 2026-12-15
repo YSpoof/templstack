@@ -123,16 +123,17 @@ test("an identity missing from the table skips that binding alone, naming its re
   assert.deepEqual(texts(doc), ["?", "2"]);
 });
 
-test("an entry that only a whole kept element refers to creates no signal", (t) => {
+test("a page entry that only a whole kept element refers to creates no signal; a shard's entry is held", (t) => {
   captureErrors(t);
   const p = pageTable();
   const n = p.sig(0, "i", "1");
-  const hidden = p.sig("1:5", "i", "9");
-  const kept = h("div", { id: "k", "data-templstack-keep": testToken }, ...reactive("c.1", [hidden], "9"));
+  const hidden = p.sig(4, "i", "9");
+  const shard = p.sig("1:5", "i", "9");
+  const kept = h("div", { id: "k", "data-templstack-keep": testToken }, ...reactive("c.1", [hidden], "9"), ...reactive("c.1", [shard], "9"));
   const doc = makeDocument(h("body", {}, ...reactive("c.1", [n], "1"), kept, p.comment()));
   const { signals } = start(doc, table);
-  assert.deepEqual([...signals.keys()], ["0"]);
-  assert.deepEqual(scopedSignals(signals, "1"), {});
+  assert.deepEqual([...signals.keys()], ["0", '"1:5"']);
+  assert.deepEqual(scopedSignals(signals, "1"), { "1:5": ["i", "9"] }, "a shard's state is sent, as every State of a shard");
 });
 
 test("form errors from the table: both fields show them, one form state", async () => {

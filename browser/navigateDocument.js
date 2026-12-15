@@ -14,7 +14,7 @@ import { checkDestination, movesWithinPage } from "./navigateRules.js";
  * go loads the destination as a document, the rules of the drivers' go
  * otherwise kept (the destination's form, the leave guard's question but
  * for a redirect, a move within the page that unloads nothing); back is the
- * browser's.
+ * browser's; refresh reloads.
  */
 export const documentNavigation = (document) => {
   const window = get(document, "defaultView");
@@ -32,5 +32,7 @@ export const documentNavigation = (document) => {
     else location.assign(url.href);
     if (!withinPage) documentLoadStarted(window);
   };
-  return { go, back: () => window.history.back() };
+  // refresh reloads the page: without navigation in place what the visitor
+  // entered is lost. The browser's own leave guard asks.
+  return { go, back: () => window.history.back(), refresh: () => window.location.reload() };
 };

@@ -305,21 +305,49 @@ const followReset = (el, read, ctx) => {
 };
 
 /**
- * modelFor returns the setup for el and a signal of code, or null when the
- * combination has no two-way binding.
+ * modelFor returns the kind of the two-way binding for el and a signal of
+ * code, with its setup, or null when the combination has none.
  */
 const modelFor = (el, code, radioValue) => {
   const tag = isHtml(el) ? localName(el) : "";
   const type = tag === "input" ? (getAttribute(el, "type") ?? "text").toLowerCase() : "";
-  if (radioValue !== undefined) return type === "radio" && code === "t" ? radioModel(radioValue) : null;
+  if (radioValue !== undefined) return type === "radio" && code === "t" ? ["radio", radioModel(radioValue)] : null;
   // A multiple select has a list of values, not one string.
   if (tag === "select" && hasAttribute(el, "multiple")) return null;
   // A string also takes a number or range input: the text the browser reports.
-  if (code === "t" && (tag === "textarea" || tag === "select" || textTypes.has(type) || type === "number" || type === "range")) return textModel;
-  if (code === "b" && type === "checkbox") return checkboxModel;
-  if (code === "b" && tag === "details") return detailsModel;
-  if ((code === "i" || code === "f") && (type === "number" || type === "range")) return numberModel(code);
+  if (code === "t" && (tag === "textarea" || tag === "select" || textTypes.has(type) || type === "number" || type === "range")) return ["text", textModel];
+  if (code === "b" && type === "checkbox") return ["checkbox", checkboxModel];
+  if (code === "b" && tag === "details") return ["details", detailsModel];
+  if ((code === "i" || code === "f") && (type === "number" || type === "range")) return ["number", numberModel(code)];
   return null;
+};
+
+/**
+ * pageBindings holds, per page owner, the two-way bindings of its page:
+ * what a refresh of the page carries (carry.js). A binding is
+ * { el, kind, code, radioValue, root, pick, write, dev }: kind names its
+ * model, code its value type; its value is pick(v) of the value v of the
+ * signal root, the server's from root's server value (wire.js signalInfo);
+ * write(value) writes as the visitor's input does.
+ */
+const pageBindings = new WeakMap();
+
+/**
+ * twoWayBindings returns the two-way bindings of the page of owner page.
+ */
+export const twoWayBindings = (page) => [...(pageBindings.get(page) ?? [])];
+
+/**
+ * keepBinding records the binding of el, kind, to the value pick(v) of the
+ * signal root, written through s, while ctx's owner lives.
+ */
+const keepBinding = (el, kind, code, radioValue, { s, root, pick }, ctx) => {
+  if (ctx.page === undefined) return; // bound outside a page
+  if (!pageBindings.has(ctx.page)) pageBindings.set(ctx.page, new Set());
+  const binding = { el, kind, code, radioValue, root, pick, write: (value) => input(s, radioValue ?? value), dev: ctx.dev === true };
+  const kept = pageBindings.get(ctx.page);
+  kept.add(binding);
+  ctx.owner.onDispose(() => kept.delete(binding));
 };
 
 /**
@@ -340,7 +368,7 @@ const plainTarget = ([entry, radioValue], ctx) => {
   const { type, typeText } = signalInfo.get(s);
   // Two-way bindings hold scalars only; a struct or slice has no field to
   // show it.
-  return { s, kind: isScalarType(type) ? type.kind : null, what: `${typeText} signal`, radioValue };
+  return { s, root: s, pick: (value) => value, kind: isScalarType(type) ? type.kind : null, what: `${typeText} signal`, radioValue };
 };
 
 /**
@@ -364,12 +392,15 @@ export const bindModel = (el, value, ctx) => {
     const options = space < 0 ? null : parseModelOptions(value.slice(space + 1));
     const payload = JSON.parse(space < 0 ? value : value.slice(0, space));
     check(Array.isArray(payload) && payload.length >= 1 && payload.length <= 3, "payload must be [signal], [signal, value], [signal, [field]] or [signal, key, field]");
-    const { s, kind, what, radioValue } = targetOf(payload, ctx);
-    const setup = kind === null ? null : modelFor(el, kind, radioValue);
+    const target = targetOf(payload, ctx);
+    const { s, kind: code, what, radioValue } = target;
+    const model = code === null ? null : modelFor(el, code, radioValue);
     const type = getAttribute(el, "type");
-    check(setup !== null, `no two-way binding of a ${what} to ${localName(el)}${type ? ` type=${type}` : ""}`);
+    check(model !== null, `no two-way binding of a ${what} to ${localName(el)}${type ? ` type=${type}` : ""}`);
     check(options === null || waits(el), "Lazy and Debounce apply to text and number fields");
+    const [kind, setup] = model;
     followReset(el, setup(el, s, ctx, options), ctx);
+    keepBinding(el, kind, code, radioValue, target, ctx);
   } catch (error) {
     reportSkipped("templstack: binding data-ts-model skipped", error);
   }

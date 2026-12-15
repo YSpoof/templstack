@@ -66,6 +66,23 @@ test("an answer equal to the last one, the token aside, is not animated", async 
   assert.equal(doc.textContent, "same");
 });
 
+// fix-shard-state-travels: an answer whose markup is the last one's, its
+// table aside (state no marker reads, as a count of renders, advances on
+// every render), changes nothing shown and is not animated.
+test("an answer equal to the last one but for its table is not animated", async () => {
+  let n = 0;
+  const text = (i) => `<same><!--ts= TOKEN${i} {"s":[["1:0","i","${i}"]]}-->`;
+  const answer = () => [200, "text/html", text(n), "", { "X-Templstack-Token": `TOKEN${n++}` }];
+  const { owner, calls, doc } = page({ answer });
+  for (const i of [0, 1]) doc.fragments.set(text(i), () => [h("p", {}, "same"), comment(`ts= TOKEN${i} {"s":[["1:0","i","${i}"]]}`)]);
+  owner.signals.get("0").set(1n);
+  await flush();
+  owner.signals.get("0").set(2n);
+  await flush();
+  assert.equal(calls.length, 1, "the first answer is a change, the second is not");
+  assert.equal(doc.textContent, "same");
+});
+
 // Scenario "Deferred part arrives".
 test("a deferred part's first load is animated", async () => {
   const { doc, calls } = page({ words: ["defer"], content: [h("p", {}, "loading")] });

@@ -1,0 +1,11 @@
+package refreshpage
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+templ Bad() {
+	{{ n := State(ctx, 1) }}
+	<p>{ func() string { ui.RefreshPage(); return Format(n.Get()) }() }</p>
+}

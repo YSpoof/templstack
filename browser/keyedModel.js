@@ -3,7 +3,8 @@
  * FIELD]" binds a form field to the field FIELD of the row of a slice signal
  * whose Key field equals KEY, and data-ts-model="[SIGNAL, [FIELD]]" to the
  * field FIELD of the struct a signal holds. The models of model.js take the
- * view this module returns as they take a signal.
+ * view this module returns as they take a signal; root is the signal and
+ * pick(value) the view's value in a value of it.
  */
 
 import { check, decodeSignal, isIntText, isScalarType, signalInfo } from "./wire.js";
@@ -101,7 +102,9 @@ export const keyedTarget = ([entry, keyText, field], ctx) => {
   check(isScalarType(fieldType), "a keyed binding needs a field that holds a string, bool, int or float64");
   const key = keyType.kind === "i" ? BigInt(keyText) : keyText;
   const id = JSON.stringify([keyType.kind, keyText, field]);
-  return { s: sharedView(rows, id, () => rowView(rows, key, field, zeros[fieldType.kind], ctx), ctx), kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
+  const zero = zeros[fieldType.kind];
+  const pick = (list) => list.find((row) => row.Key === key)?.[field] ?? zero;
+  return { s: sharedView(rows, id, () => rowView(rows, key, field, zero, ctx), ctx), root: rows, pick, kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
 };
 
 /**
@@ -136,5 +139,5 @@ export const fieldTarget = ([entry, path], ctx) => {
   const fieldType = new Map(type.fields).get(field);
   check(fieldType !== undefined, "a field binding needs a field of the struct");
   check(isScalarType(fieldType), "a field binding needs a field that holds a string, bool, int or float64");
-  return { s: sharedView(s, field, () => fieldView(s, field), ctx), kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
+  return { s: sharedView(s, field, () => fieldView(s, field), ctx), root: s, pick: (value) => value[field], kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
 };

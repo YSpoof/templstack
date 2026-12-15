@@ -172,15 +172,17 @@ func TestSources(t *testing.T) {
 		"procDivision":  "(double) => async (d) => { return (await double.call($.div(10n, d))); }",
 		"procSameName": "(count, Double, Double$1) => async () => " +
 			"{ count.set($.add((await Double.call(1n)), (await Double$1.call(2n)))); }",
-		"forever":     "() => () => { for (;;) { break; } }",
-		"navGo":       `(label) => () => { $.go(("/posts/" + label.get()), false); }`,
-		"navReplace":  `() => () => { $.go("/a", true); }`,
-		"navBack":     "() => () => { $.back(); }",
-		"navExternal": `() => () => { $.go("https://pay.example/checkout", true, true); }`,
-		"navConstant": `() => () => { $.go("/home", false); }`,
-		"navThen":     `(count) => () => { $.go("/a", false); count.set(1n); }`,
-		"navEffect":   `(name) => (done) => { if (done) { $.go("/done", true); } let later = () => { $.go(name, false); }; later(); }`,
-		"navProc":     `(count, double) => async () => { count.set((await double.call(1n))); $.go("/account", false); }`,
+		"forever":          "() => () => { for (;;) { break; } }",
+		"navGo":            `(label) => () => { $.go(("/posts/" + label.get()), false); }`,
+		"navReplace":       `() => () => { $.go("/a", true); }`,
+		"navBack":          "() => () => { $.back(); }",
+		"navExternal":      `() => () => { $.go("https://pay.example/checkout", true, true); }`,
+		"navConstant":      `() => () => { $.go("/home", false); }`,
+		"navThen":          `(count) => () => { $.go("/a", false); count.set(1n); }`,
+		"navEffect":        `(name) => (done) => { if (done) { $.go("/done", true); } let later = () => { $.go(name, false); }; later(); }`,
+		"navProc":          `(count, double) => async () => { count.set((await double.call(1n))); $.go("/account", false); }`,
+		"navRefresh":       `(label) => () => { label.set("en"); $.refreshPage(); }`,
+		"navRefreshEffect": "() => (done) => { if (done) { $.refreshPage(); } }",
 	} {
 		js, err := apiCase(t, key)
 		if err != nil {

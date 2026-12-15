@@ -343,6 +343,7 @@ var Navs = []any{
 	func() bool { ui.Go("/a"); return true }(),                // want "navigating outside a handler"
 	rx.If(func() bool { ui.Back(); return true }(), "a", "b"), // want "navigating outside a handler"
 	func() string { ui.Replace("/a"); return "x" }() + s,      // want "navigating outside a handler"
+	func() bool { ui.RefreshPage(); return true }(),           // want "navigating outside a handler"
 	func() { ui.Go("//evil.example") },                        // want "ui.Go to \"//evil.example\""
 	func() { ui.Replace("javascript:alert(1)") },              // want "ui.Replace to \"javascript:alert(1)\""
 	func() { ui.Go("/a b") },                                  // want "\"/a b\""

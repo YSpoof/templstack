@@ -9,6 +9,7 @@
   "X-Templstack-Prefetch",
   "X-Templstack-Redirect",
   "X-Templstack-Refresh",
+  "X-Templstack-Refresh-Page",
   "X-Templstack-Request",
   "X-Templstack-Stay",
   "X-Templstack-Token"

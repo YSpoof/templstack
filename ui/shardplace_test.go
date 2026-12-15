@@ -11,6 +11,7 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/internal/render/rendertest"
 	"github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/rx/ref"
 )
@@ -41,8 +42,11 @@ var shardLabel = NewShard0("uiShardTest.label", func() templ.Component {
 })
 
 // Scenario "Type changed by a new version of the code": State asks for a
-// string where the browser sent an int, and starts from its initial value.
+// string where the browser sent an int, and starts from its initial value;
+// the answer's table holds the signal, which no marker captures, with its
+// value (requirement "Signals keep their values").
 func TestShardStateOfAnotherType(t *testing.T) {
+	withTokens(t, false)
 	for signals, want := range map[string]string{
 		`{"1:0":["i","3"]}`:           "start",
 		`{"1:0":["[t]",["a"]]}`:       "start",
@@ -50,6 +54,7 @@ func TestShardStateOfAnotherType(t *testing.T) {
 		`{"1:0":["{A:t}",{"A":"x"}]}`: "start",
 	} {
 		rw := postShard("uiShardTest.label", `{"instance":"1","args":[],"signals":`+signals+`}`, nil)
+		want += rendertest.Table("", rendertest.Signal("1:0", "t", want))
 		if rw.Code != http.StatusOK || rw.Body.String() != want {
 			t.Errorf("%s: %d %q, want %q", signals, rw.Code, rw.Body, want)
 		}

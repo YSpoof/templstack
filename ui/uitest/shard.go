@@ -48,7 +48,8 @@ func (a *Answer) Shard(shard any, n int) Placement {
 // value and keeping its identity. The signals of the instance's scope, its
 // own and those of shards nested in it, are sent with the values the
 // answer's signal table holds, as a browser sends them on its first
-// refresh; a signal no marker captures is not in the table and is not sent.
+// refresh, a signal State made in the scope that no marker captures
+// included: the table holds it, as it reaches the browser.
 // An answer rendered without a table (ui.NewContext), whose markers carry
 // their captures, sends none.
 func (c *Client) Refresh(p Placement, args ...any) *Answer {

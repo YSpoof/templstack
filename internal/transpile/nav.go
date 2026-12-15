@@ -9,8 +9,9 @@ import (
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// navCall translates ui.Go(to), ui.Replace(to) and ui.Back() to calls of
-// the helper module's go and back, or returns false for any other call.
+// navCall translates ui.Go(to), ui.Replace(to), ui.Back() and
+// ui.RefreshPage() to calls of the helper module's go, back and
+// refreshPage, or returns false for any other call.
 // They start a navigation in the browser and return, so they need no
 // capture and no await. They run only in a handler or the function of an
 // Effect, the expressions whose root is a function literal; a reactive value
@@ -20,7 +21,7 @@ import (
 // a handler: a value computed in the browser has to be a path.
 func (t *translator) navCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 	fn, ok := obj.(*types.Func)
-	if !ok || fn.Signature().Recv() != nil || !(inPackage(fn, uiPath, "Go") || inPackage(fn, uiPath, "Replace") || inPackage(fn, uiPath, "Back")) {
+	if !ok || fn.Signature().Recv() != nil || !(inPackage(fn, uiPath, "Go") || inPackage(fn, uiPath, "Replace") || inPackage(fn, uiPath, "Back") || inPackage(fn, uiPath, "RefreshPage")) {
 		return "", false
 	}
 	if t.current() != nil {
@@ -31,8 +32,11 @@ func (t *translator) navCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 		t.reject(c.Pos(), "navigating outside a handler")
 		return "", true
 	}
-	if fn.Name() == "Back" {
+	switch fn.Name() {
+	case "Back":
 		return "$.back()", true
+	case "RefreshPage":
+		return "$.refreshPage()", true
 	}
 	replace := strconv.FormatBool(fn.Name() == "Replace")
 	arg := c.Args[0]

@@ -32,7 +32,8 @@ import { uploadFetch } from "./upload.js";
 import { requestLife } from "./optimistic.js";
 import { afterBindings, createOwner } from "./reactive.js";
 import { post, redirectOf, shardLimitProblems } from "./procedure.js";
-import { bind, check, own, readsKept, redeclaration, shardState, signalInfo } from "./wire.js";
+import { bind, check, holdScoped, own, readsKept, redeclaration, shardState, signalInfo } from "./wire.js";
+import { applyCarried, carriedValues } from "./carry.js";
 import { dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./signalTable.js";
 
 export { computed, effect, runLimit, signal } from "./reactive.js";
@@ -315,7 +316,10 @@ const bindShard = (start, spec, ctx) => {
     // A signal the visitor changed while the request was under way keeps its
     // value; the bindings of the new content that read it write on their
     // first run where the server rendered another value (readsKept).
-    walk(nextSibling(start), end, { ...ctx, owner: content, redeclaration: fresh, token, signalTable });
+    const answerCtx = { ...ctx, owner: content, redeclaration: fresh, token, signalTable };
+    walk(nextSibling(start), end, answerCtx);
+    // The instance's state no marker referred to is held, and sent back.
+    holdScoped(answerCtx, instance);
     releaseTable(signalTable);
     restoreFocus(focus);
     // But the server also built content from the old value that no binding
@@ -570,6 +574,8 @@ export const start = (root, table, options = {}) => {
   const ctx = { table, signals, owner, page: owner, fetch, loadFetch, document, procedures: new Map(), shards: new Map(), forms: new Map(), token, dev, view: windowOf(root), root, signalTable };
   if (nodeType(root) === elementNode) bindElement(root, ctx);
   walk(firstChild(root), null, ctx);
+  // The shards' state no marker referred to is held, and sent back.
+  holdScoped(ctx, "");
   releaseTable(signalTable);
   return owner;
 };
@@ -659,12 +665,15 @@ export const boot = async (document, load = (name) => modules[name]()) => {
     if (forgetPages) forget = () => forgetPages(document);
     // A page reached by navigation is bound like a loaded one, with fresh
     // signals, after the old page's bindings are released. token is the
-    // one the destination's document announced.
+    // one the destination's document announced. A refresh of the page
+    // keeps what the visitor entered into bound controls (carry.js).
     install(
       document,
-      (body, token) => {
+      (body, token, refresh = false) => {
+        const carried = refresh ? carriedValues(page) : null;
         page.dispose();
         page = start(body, table, { token, dev, fetch, loadFetch });
+        if (carried !== null) applyCarried(page, carried);
       },
       patterns,
     );

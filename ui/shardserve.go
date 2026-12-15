@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -402,7 +403,10 @@ func answerShard(rw http.ResponseWriter, r *http.Request, name string, sh *shard
 	if rc.PollAsked {
 		rw.Header().Set(pollHeader, strconv.FormatInt(rc.Poll.Milliseconds(), 10))
 	}
-	digest := answerDigest(html, token, templ.GetNonce(r.Context()))
+	// The digest leaves out shard state no marker reads: it changes nothing
+	// shown. A 204 leaves the browser's value, which the next request sends.
+	shown := slices.Concat(bytes.TrimSuffix(html, []byte(rc.SignalTable())), []byte(rc.ShownTable()))
+	digest := answerDigest(shown, token, templ.GetNonce(r.Context()))
 	rw.Header().Set(digestHeader, digest)
 	if r.Header.Get(digestHeader) == digest {
 		// The page shows this content already: no body, no token.

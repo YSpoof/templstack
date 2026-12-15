@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"reflect"
+	"strings"
 	"testing"
 
 	wire "github.com/yspoof/templstack/internal/render"
@@ -62,4 +63,32 @@ func TestStateRestored(t *testing.T) {
 	if want := []string{"0", "1:0", "1:2"}; !reflect.DeepEqual(ids, want) || id.Text() != "1:1" {
 		t.Errorf("identities %v and %s, want %v and 1:1", ids, id, want)
 	}
+}
+
+// Requirement "Signals keep their values": a State of a shard scope that
+// no marker captures starts from the sent value and is in the table with
+// the value it holds at the end; the scope's limit and its message stay.
+func TestStateHeldInTable(t *testing.T) {
+	ctx := ui.NewContext(context.Background())
+	rc := wire.From(ctx)
+	rc.KeepTable()
+	rc.Restore(map[string]wire.Sent{"1:0": {Type: "i", Value: jsontext.Value(`"3"`)}})
+	visits := rx.State(wire.ShardScope(ctx, "1", "x.s"), 0)
+	visits.Set(visits.Get() + 1)
+	if want := ` {"s":[["1:0","i","4"]]}-->`; !strings.HasSuffix(rc.SignalTable(), want) {
+		t.Errorf("table %s, want it to end with %s", rc.SignalTable(), want)
+	}
+
+	limited := wire.ShardScope(ui.NewContext(context.Background()), "1", "x.s")
+	wire.From(limited).KeepTable()
+	for range wire.MaxScopedSignals {
+		rx.State(limited, 0)
+	}
+	defer func() {
+		want := "rx.State: shard instance 1 creates more than 4096 signals, with the shards in it; a shard request sends them all back and could not carry them"
+		if got := recover(); got != want {
+			t.Errorf("panic %v, want %s", got, want)
+		}
+	}()
+	rx.State(limited, 0)
 }

@@ -411,7 +411,8 @@ not kept: it is morphed like any other, and development mode says so once.
   never loads and `Refresh()` reaches nothing, a trigger (`on.Visible`,
   `on.SizeChange`, `on.Interval`, `on.Mount`) never fires, an element reference
   (`data-ts-ref`) stays unset. A kept element that needs live data takes it
-  from a shard outside it.
+  from a shard outside it. A signal of the shard only a kept element reads is
+  sent back all the same, and takes the server's value like any other.
 - A kept element is lost, with the visitor's state, when its parent is
   replaced (a parent of another name, or one the update replaces), when a key
   repeats among its siblings, and when the update fails and the shard's
@@ -514,10 +515,16 @@ you computed.
 ## State inside a shard
 
 A signal made with `State` inside the shard (`likes` above) belongs to the
-shard's instance, with the same identity on every render of it. The browser
-sends its current value with each request, and the component starts it from
-that value: the counter survives the renders. A sent value of another type than
-the code now declares is ignored; one that does not decode is a 400.
+shard's instance, with the same identity on every render of it. Every such
+signal reaches the browser, in the signal table of the page or answer, whether
+or not a marker reads it: one only Go code reads ("this is a first run", "the
+room last seen") travels with the value it holds when the render ends. The
+browser sends its current value with each request, and the component starts it
+from that value: the counter survives the renders. A sent value of another type
+than the code now declares is ignored; one that does not decode is a 400. So
+`State(ctx, x)` holds `x` only on the first render; afterwards it holds what the
+request sent, which the visitor can read and set. Compute what must come from
+the server (a right, a price) in a plain Go variable on every render.
 
 When the server renders a different value for a signal of its own scope than
 the browser sent, the server's value is taken, unless the browser changed that
@@ -537,6 +544,10 @@ value, procedure state or another shard's state warns (test data `testdata/golde
 ```
 reads state that is not an argument of this shard, so a change of it does not render the shard again; pass the signal as an argument of the shard, or read it in a reactive text
 ```
+
+The state keeps its value all the same: the next render again starts from what
+the last one, or a handler since, left in it. Only the markup does not follow a
+change until the shard renders again for another reason.
 
 ## Several instances, and nesting
 
@@ -619,20 +630,29 @@ The answer is 200 with `Content-Type: text/html; charset=utf-8`,
 `Cache-Control: no-store`, `X-Templstack-Token`, the token every marker in the
 content carries, and `X-Templstack-Digest`. The body is the content without the shard comments:
 `<ul class="matches"><li>golang</li></ul>`, then its signal table `<!--ts= TOKEN {"s":[...]}-->`
-when its markers capture signals (each value once, never shown; the digest covers it; requests
-do not change). With `-H 'X-Templstack-Digest: D'` naming that digest the answer is 204 without a body.
+when its markers capture signals or its content makes state (each value once, never shown; the digest covers
+it but for state no marker reads, which changes nothing shown, so a 204 leaves the browser's value and the next
+request sends it again; requests do not change). With `-H 'X-Templstack-Digest: D'` naming that digest the answer is 204 without a body.
 
 ## Limits today
 
-- State made inside a shard is sent back with every request, so it must fit
-  one: a type descriptor of at most 4096 bytes, a struct of at most 64 fields,
-  and at most 4096 signals in a shard's scope, nested shards included. State
-  outside shards has no limit. Exceeding one fails the first render
-  (`internal/render/scope.go`): `rx.State: signal ID of type T in shard
-  instance N: ...a struct of more than 64 fields; a shard request sends this
-  signal back and could not carry it`, or `rx.State: shard instance N creates
-  more than 4096 signals, with the shards in it; a shard request sends them all
-  back and could not carry them`.
+- Every `State` made inside a shard reaches the browser, captured or not, and is
+  sent back with every request, so it must fit one: a type the codec carries
+  (`int`, `float64`, `string`, `bool`, slices and structs of exported, untagged,
+  unembedded fields of these; not `int64`, `time.Time`, a map, a pointer or an
+  interface), a type descriptor of at most 4096 bytes, a struct of at most 64
+  fields, and at most 4096 signals in a shard's scope, nested shards included.
+  This counts state no marker reads too: keep large data in a plain variable.
+  State outside shards has no limit. Anything else fails the first render
+  (`internal/render/scope.go`), as a marker that captured it would: `rx.State:
+  signal ID of type map[string]int in shard instance N: type map[string]int is
+  not a value of the reactive vocabulary; a shard request sends this signal back
+  and could not carry it` (an `int64` adds `use int and convert at the boundary,
+  as int(id)`; `time.Time` names its unexported field), the same with `...a
+  struct of more than 64 fields`, or `rx.State: shard instance N creates more
+  than 4096 signals, with the shards in it; a shard request sends them all back
+  and could not carry them`. Keep such a value in a plain Go variable, or
+  convert it to a type that travels.
 - A request carries the shard's state. When it would exceed what the server
   accepts (1 MiB body, 100000 elements in one value, 4096 signals in the
   scope), the browser does not send it and logs one error naming the shard, the

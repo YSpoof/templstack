@@ -1,0 +1,63 @@
+package main
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps the page in the visitor's language: the html element's lang,
+// the title and the switch, whose buttons call setLanguage. It declares no
+// state: what the visitor changes lives in the page.
+//
+//templstack:layout
+templ Layout() {
+	{{ lang := langOf(ctx) }}
+	<!DOCTYPE html>
+	<html lang={ lang }>
+		<head>
+			<meta charset="utf-8"/>
+			<title>{ tr(ctx, "title") }</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav>
+				<button class="en" disabled?={ lang == "en" } { on.Click(func() { setLanguage.Call("en") })... }>English</button>
+				<button class="pt" disabled?={ lang == "pt" } { on.Click(func() { setLanguage.Call("pt") })... }>Português</button>
+			</nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Profile is the page for /. Every bound control has an id, by which a
+// refresh finds it again: the name, a greeting the server writes in the
+// visitor's language, a details element with a checkbox, and a box per task,
+// its id from the task's key.
+//
+//templstack:page
+templ Profile() {
+	{{ name := State(ctx, "") }}
+	{{ greeting := State(ctx, tr(ctx, "hello")) }}
+	{{ more := State(ctx, false) }}
+	{{ news := State(ctx, false) }}
+	{{ tasks := State(ctx, tasksOf(ctx)) }}
+	<h1>{ tr(ctx, "title") }</h1>
+	<p><label>{ tr(ctx, "name") } <input type="text" id="name" { Bind(name)... }/></label></p>
+	<p><input type="text" id="greeting" { Bind(greeting)... }/></p>
+	<p class="greeting">{ greeting.Get() }, { name.Get() }!</p>
+	<details id="more" { Bind(more)... }>
+		<summary>{ tr(ctx, "more") }</summary>
+		<label><input type="checkbox" id="news" { Bind(news)... }/> { tr(ctx, "news") }</label>
+	</details>
+	<h2>{ tr(ctx, "tasks") }</h2>
+	<ul>
+		for _, task := range tasksOf(ctx) {
+			<li><label><input type="checkbox" id={ "task-" + strconv.Itoa(task.Key) } { BindAt(tasks, task.Key, "Done")... }/> { task.Name }</label></li>
+		}
+	</ul>
+	<button id="removeFirst" { on.Click(func() { removeFirst.Call() })... }>{ tr(ctx, "remove") }</button>
+}

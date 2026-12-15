@@ -59,14 +59,21 @@ export const focusIn = (start, end) => {
   const doc = ownerDocument(start);
   const el = doc === null ? null : get(doc, "activeElement");
   if (el === null || !precedes(start, el) || !precedes(el, end)) return null;
-  let selection = null;
+  return { doc, el, selection: selectionOf(el) };
+};
+
+/**
+ * selectionOf returns the selection of el, [start, end, direction], or null
+ * when it has none.
+ */
+export const selectionOf = (el) => {
   try {
     const from = get(el, "selectionStart");
-    if (from !== null) selection = [from, get(el, "selectionEnd"), get(el, "selectionDirection")];
+    if (from !== null && from !== undefined) return [from, get(el, "selectionEnd"), get(el, "selectionDirection")];
   } catch {
     // An element without a selection.
   }
-  return { doc, el, selection };
+  return null;
 };
 
 /**

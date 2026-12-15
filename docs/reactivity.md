@@ -81,7 +81,9 @@ load the server's value shows first: the restore waits until navigation runs,
 once the page list has loaded, and a value that changed meanwhile (the visitor
 typed) is kept, not overwritten.
 A link to the page, `ui.Go`, a redirect and a reload start from the server's
-value; a reload drops the entry's record. The stored value is the real one,
+value; a reload drops the entry's record. `ui.RefreshPage` is the exception:
+what the visitor entered into bound controls with an `id` stays
+(`docs/navigation.md`, Refreshing the page). The stored value is the real one,
 never an optimistic guess, and a write the focused field still holds back
 (`Lazy`, `Debounce`) is made first; a kept element's own state and a form's
 fields after a 422 answer are not stored unless bound to a snapshot signal.
@@ -637,8 +639,9 @@ date:
 `ID TYPE = VALUE`: the identity (`INSTANCE:N` inside a shard), the type as
 the wire writes it (`i`, `f`, `t`, `b`, `[...]`, `{...}`) or `derived`, and
 the value as text, never as HTML, cut after 500 characters. A shard's new
-signals, and values it redefines, appear within a second. Style it through the class. A signal that
-no binding captures never reaches the browser and is not listed.
+signals, and values it redefines, appear within a second. Style it through the class. A page
+signal that no binding captures never reaches the browser and is not listed;
+every `State` made inside a shard reaches it, captured or not, and is listed.
 
 Outside development mode it renders nothing, and the browser's code for it
 (`debug.js`) is loaded only by a page that announces development mode, so

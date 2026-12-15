@@ -37,7 +37,8 @@ var (
 )
 
 // Scenarios "Search as you type", "Scalar argument kept", "Local state
-// survives" and "Type changed by a new version of the code".
+// survives" and "Type changed by a new version of the code"; the table
+// holds the shard's signal no marker captures ("Signals keep their values").
 func TestShardRenderAgain(t *testing.T) {
 	withTokens(t, false)
 	query := rendertest.Signal(0, "t", "go")
@@ -48,11 +49,11 @@ func TestShardRenderAgain(t *testing.T) {
 		{"two signals", "uiShardTest.same", `{"instance":"1","args":[[3,"t","a"],[4,"t","a"]],"signals":{}}`, "different"},
 		{"nested shard", "uiShardTest.nested", `{"instance":"3","args":[[0,"t","go"]],"signals":{}}`,
 			`<!--ts# uiShardTest.nestedInner 3.1 [` + query.Marker() + `]-->go<!--/ts#-->` + rendertest.Table("", query)},
-		{"sent value restored", "uiShardTest.state", `{"instance":"1","args":[],"signals":{"1:0":["i","3"]}}`, "local 3"},
-		{"deeper instance", "uiShardTest.state", `{"instance":"2.1","args":[],"signals":{"2.1:0":["i","-7"]}}`, "local -7"},
-		{"another type ignored", "uiShardTest.state", `{"instance":"1","args":[],"signals":{"1:0":["t","3"]}}`, "local 0"},
-		{"a struct where an int was", "uiShardTest.state", `{"instance":"1","args":[],"signals":{"1:0":["{Name:t}",{"Name":"a"}]}}`, "local 0"},
-		{"entries never used ignored", "uiShardTest.state", `{"instance":"1","args":[],"signals":{"1:1":["i","5"],"1.4:0":["t","x"]}}`, "local 0"},
+		{"sent value restored", "uiShardTest.state", `{"instance":"1","args":[],"signals":{"1:0":["i","3"]}}`, "local 3" + rendertest.Table("", rendertest.Signal("1:0", "i", "3"))},
+		{"deeper instance", "uiShardTest.state", `{"instance":"2.1","args":[],"signals":{"2.1:0":["i","-7"]}}`, "local -7" + rendertest.Table("", rendertest.Signal("2.1:0", "i", "-7"))},
+		{"another type ignored", "uiShardTest.state", `{"instance":"1","args":[],"signals":{"1:0":["t","3"]}}`, "local 0" + rendertest.Table("", rendertest.Signal("1:0", "i", "0"))},
+		{"a struct where an int was", "uiShardTest.state", `{"instance":"1","args":[],"signals":{"1:0":["{Name:t}",{"Name":"a"}]}}`, "local 0" + rendertest.Table("", rendertest.Signal("1:0", "i", "0"))},
+		{"entries never used ignored", "uiShardTest.state", `{"instance":"1","args":[],"signals":{"1:1":["i","5"],"1.4:0":["t","x"]}}`, "local 0" + rendertest.Table("", rendertest.Signal("1:0", "i", "0"))},
 	}
 	for _, test := range tests {
 		rw := postShard(test.shard, test.body, nil)

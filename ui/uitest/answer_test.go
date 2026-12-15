@@ -82,3 +82,12 @@ func TestEmitted(t *testing.T) {
 		(&Answer{Header: http.Header{"X-Templstack-Emit": {`x`}}, t: ft}).Emitted()
 	}, "uitest.Emitted")
 }
+
+// RefreshesPage reads the header of cx.RefreshPage.
+func TestAnswerRefreshesPage(t *testing.T) {
+	with := &Answer{t: t, Header: http.Header{"X-Templstack-Refresh-Page": {"1"}}}
+	without := &Answer{t: t, Header: http.Header{"X-Templstack-Refresh": {"x.list"}}}
+	if !with.RefreshesPage() || without.RefreshesPage() {
+		t.Errorf("RefreshesPage: %v %v", with.RefreshesPage(), without.RefreshesPage())
+	}
+}

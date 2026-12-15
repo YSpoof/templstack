@@ -79,13 +79,17 @@ type signalState[T any] struct {
 // context: render through ui.Page, or use a context from ui.NewContext.
 //
 // Inside a shard that the server renders again, the signal starts from the
-// value the browser sent for it instead, when it has the same type.
+// value the browser sent for it instead, when it has the same type. A signal
+// made inside a shard reaches the browser whether or not a marker reads it,
+// and every shard request sends it back.
 func State[T any](ctx context.Context, initial T) Signal[T] {
 	rc, id := render.NextState(ctx, reflect.TypeFor[T]())
 	if sent, ok := rc.Restored(id, reflect.TypeFor[T]()); ok {
 		initial = sent.Interface().(T)
 	}
-	return Signal[T]{state: &signalState[T]{id: id, rc: rc, value: initial}}
+	s := Signal[T]{state: &signalState[T]{id: id, rc: rc, value: initial}}
+	rc.HoldState(id, s)
+	return s
 }
 
 // Get returns the current value.

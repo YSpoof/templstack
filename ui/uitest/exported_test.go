@@ -27,6 +27,7 @@ var exported = []string{
 	"Answer.Header http.Header",
 	"Answer.Redirect func() string",
 	"Answer.Refreshes func(shard any) bool",
+	"Answer.RefreshesPage func() bool",
 	"Answer.Shard func(shard any, n int) Placement",
 	"Answer.Status int",
 	"Answer.Stayed func() (stayed, keepValues bool)",

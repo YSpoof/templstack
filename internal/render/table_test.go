@@ -277,3 +277,50 @@ func TestTableDerivedPayloadFails(t *testing.T) {
 		t.Errorf("table %s, want %s", got, want)
 	}
 }
+
+// Requirement "Uncaptured shard state in the table": a signal held in a
+// shard scope that no marker captures follows the captured entries, with
+// the value it has at the table's end; one a marker captures keeps its
+// place and its first value; a page signal, a signal held while the table
+// is paused, and one whose value the codec cannot carry get no entry.
+func TestTableHeldState(t *testing.T) {
+	values := map[int]any{0: 1, 1: 2, 2: 3, 3: 4, 4: nil, 5: 6}
+	withFakes(t, values)
+	rc := tableRender(t)
+	page := &fakeSignal{id: ID{Key: 0, N: 0}}
+	first := &fakeSignal{id: ID{Key: 1, Instance: "1", N: 0}}
+	shown := &fakeSignal{id: ID{Key: 2, Instance: "1", N: 1}}
+	nested := &fakeSignal{id: ID{Key: 3, Instance: "1.1", N: 0}}
+	broken := &fakeSignal{id: ID{Key: 4, Instance: "1", N: 2}}
+	discarded := &fakeSignal{id: ID{Key: 5, Instance: "1", N: 3}}
+	for _, s := range []*fakeSignal{page, first, shown, nested, broken} {
+		rc.HoldState(s.id, s)
+	}
+	resume := rc.PauseTable()
+	rc.HoldState(discarded.id, discarded)
+	resume()
+	if got := payloadOf(t, rc, shown); got != `[["1:1"]]` {
+		t.Errorf("payload %s", got)
+	}
+	values[1], values[2] = 5, 9 // set later in the render
+	want := `<!--ts= {"s":[["1:1","i","3"],["1:0","i","5"],["1.1:0","i","4"]]}-->`
+	if got := rc.SignalTable(); got != want {
+		t.Errorf("table\n%s\nwant\n%s", got, want)
+	}
+	if got := rc.SignalTable(); got != want {
+		t.Errorf("read twice: %s", got)
+	}
+	if got, shown := rc.ShownTable(), `<!--ts= {"s":[["1:1","i","3"]]}-->`; got != shown {
+		t.Errorf("shown table %s, want %s", got, shown)
+	}
+	inline := &Context{}
+	inline.HoldState(first.id, first)
+	if inline.SignalTable() != "" {
+		t.Error("a render without a table wrote one")
+	}
+	only := tableRender(t)
+	only.HoldState(first.id, first)
+	if got := only.SignalTable(); got != `<!--ts= {"s":[["1:0","i","5"]]}-->` || only.ShownTable() != "" {
+		t.Errorf("a table of held state only: %s, shown %q", got, only.ShownTable())
+	}
+}

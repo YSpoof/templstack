@@ -188,6 +188,20 @@ func keepMark(ctx context.Context, names ...string) string {
 	return ref.KeepRef(ctx, names...).Items()[0].Value.(string)
 }
 
+// shardsCounter is the shard of /state: it counts its renders in a signal
+// of its own scope that no marker captures and only Go code reads. The
+// browser holds it all the same and sends it back, so the count goes on.
+var shardsCounter = ui.NewShard0("e2eShards.counter", func() templ.Component {
+	return rawHTML(func(ctx context.Context) string {
+		renders := rx.State(ctx, 0)
+		renders.Set(renders.Get() + 1)
+		if renders.Get() > 1 {
+			return `<p id="count">` + strconv.Itoa(renders.Get()) + `</p>`
+		}
+		return `<p id="count">first</p>`
+	})
+})
+
 // shardsFar is the lazy shard of /lazy.
 var shardsFar = ui.NewShard0("e2eShards.far", func() templ.Component {
 	return rawHTML(func(ctx context.Context) string { return `<p id="far">loaded</p>` })
@@ -241,6 +255,12 @@ var shardsPages = map[string]func() templ.Component{
 			return `<button id="again"` + handler(ctx, "3", "click", `["e2eShards.panel"]`) + `>again</button><section data-templstack-transition>`
 		})
 		return shardsPage("Transition", button, shardsPanel.Component(), rawHTML(func(ctx context.Context) string { return `</section>` }))
+	},
+	"/state": func() templ.Component {
+		button := rawHTML(func(ctx context.Context) string {
+			return `<button id="again"` + handler(ctx, "3", "click", `["e2eShards.counter"]`) + `>again</button>`
+		})
+		return shardsPage("State", button, shardsCounter.Component())
 	},
 	"/debounce": func() templ.Component {
 		return shardsPage("Debounce", templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
@@ -320,6 +340,12 @@ func TestShardsInTheBrowser(t *testing.T) {
 			// follows the answer.
 			"stampChanged": true, "samePlayer": true, "playerState": "playing", "note": "hello",
 			"playerText": "server 1", "menuClass": "open", "menuLink": "link 2", "noteFocused": true,
+			"consoleErrors": []any{},
+		},
+		"/state": {
+			"ready": true,
+			// The count only Go code reads went on over three renders again.
+			"first": "first", "counts": "2,3,4",
 			"consoleErrors": []any{},
 		},
 		"/debounce": {

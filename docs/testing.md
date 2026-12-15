@@ -294,8 +294,8 @@ and the identity. `c.Refresh(placement)` renders it again with the placed argume
 new ones, checked as `Call` checks them; a signal argument takes the value
 and keeps its identity. It sends the signals of the shard's scope, its own
 and those of shards nested in it, with the values the answer's signal table
-holds, as a browser does on its first refresh; a signal no marker captures
-never reaches the browser and is not sent either. A test cannot set a state
+holds, as a browser does on its first refresh; that includes the shard's
+`State` no marker captures, which reaches the browser all the same. A test cannot set a state
 value directly: reach it as the page does, through the arguments or a
 preceding call, and refresh a placement of the answer that shows it.
 

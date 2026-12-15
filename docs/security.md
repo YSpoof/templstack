@@ -8,8 +8,9 @@ events are in `docs/securityanswers.md`.
 ## What reaches the browser
 
 Everything a reactive part needs is written into the page, so the visitor can
-read it: the value of every signal, derived value and form a binding captures
-(once per page or shard answer, in its signal table), the values of captured
+read it: the value of every signal, derived value and form a binding captures,
+and of every `State` made inside a shard, captured or not (once per page or
+shard answer, in its signal table), the values of captured
 variables, the JavaScript of every reactive expression, and the names of the
 procedures a handler calls. The expression code of a route tree is one
 file, `/_templstack/exprs.js` of its handler (a program without route trees
@@ -18,9 +19,11 @@ serves one for the whole program), which anyone can fetch, as that handler's
 pages behind authentication, and `!` entries for endpoints a page pattern
 covers. [`internal/render/payload.go`, `table.go`, `ui/assets.go`]
 
-Your job: put nothing in page state that the visitor must not see; a signal
-that holds a secret is a leak, even when no template shows it. Keep a value only
-the server needs in a plain Go variable.
+Your job: put nothing in page state that the visitor must not see; a signal that
+holds a secret is a leak, even when no template shows it. Keep a value only the
+server needs in a plain Go variable: inside a shard a `State` is written to the
+page even when nothing reads it, and its next value is whatever the request
+sends.
 
 A reactive expression that reads `u.Name` of a struct of plain values sends
 the whole struct, every field. Only a struct that cannot be captured as a

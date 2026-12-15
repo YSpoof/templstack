@@ -24,6 +24,7 @@ func init() {
 	link.ReadToken = readToken
 	link.ReadRedirect = readRedirect
 	link.ReadRefresh = readRefresh
+	link.ReadRefreshPage = readRefreshPage
 	link.ReadEmits = readEmits
 	link.ReadStay = readStay
 	link.ReadFlash = readFlash
@@ -66,6 +67,10 @@ func readRefresh(h http.Header) []string {
 	}
 	return nil
 }
+
+// readRefreshPage reports whether the answer asks the browser to refresh
+// the page on screen.
+func readRefreshPage(h http.Header) bool { return h.Get(refreshPageHeader) == "1" }
 
 // readEmits returns the events of the answer as [name, detail] pairs, in
 // order.

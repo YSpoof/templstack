@@ -68,6 +68,11 @@ func back() bool {
 	return true
 }
 
+func refreshPage() bool {
+	ui.RefreshPage()
+	return true
+}
+
 func announce() bool {
 	rx.Dispatch("app:saved")
 	return true
@@ -183,6 +188,7 @@ var Funcs = []any{
 	func() int { return viaRate() },                  // want "in function readRate: using package variable rate"
 	func() { leave() },                               // want "in function leave: navigating is not supported"
 	func() { back() },                                // want "in function back: navigating is not supported"
+	func() { refreshPage() },                         // want "in function refreshPage: navigating is not supported"
 	func() { announce() },                            // want "in function announce: dispatching is not supported"
 	func() int { return fact(3) },                    // want "in function fact: recursive call of fact is not supported"
 	func() bool { return even(3) },                   // want "in function odd: recursive call of even through odd is not supported"

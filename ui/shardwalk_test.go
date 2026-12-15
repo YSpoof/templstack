@@ -92,14 +92,19 @@ func TestShardSentTypeTextRule(t *testing.T) {
 		requireRefused(t, "malformed type text "+malformed, "uiShardTest.state", stateBody(malformed, `"1"`))
 	}
 	// Well formed, a type of its own: ignored, the signal starts from its
-	// initial value, as in TestShardStateOfAnotherType.
+	// initial value, as in TestShardStateOfAnotherType, which checks the
+	// table too.
+	local := func(rw *httptest.ResponseRecorder) string {
+		markup, _, _ := strings.Cut(rw.Body.String(), "<!--ts=")
+		return markup
+	}
 	for _, other := range []struct{ typeText, value string }{{"t", `"7"`}, {"[i]", `["7"]`}, {"{A:i}", `{"A":"7"}`}, {"f", `"7"`}, {"b", `true`}} {
 		rw := postShard("uiShardTest.state", stateBody(other.typeText, other.value), nil)
-		if rw.Code != http.StatusOK || rw.Body.String() != "local 0" {
+		if rw.Code != http.StatusOK || local(rw) != "local 0" {
 			t.Errorf("type %s: %d %q, want 200 \"local 0\"", other.typeText, rw.Code, rw.Body)
 		}
 	}
-	if rw := postShard("uiShardTest.state", stateBody("i", `"7"`), nil); rw.Body.String() != "local 7" {
+	if rw := postShard("uiShardTest.state", stateBody("i", `"7"`), nil); local(rw) != "local 7" {
 		t.Errorf("the matching type: %q, want \"local 7\"", rw.Body)
 	}
 }

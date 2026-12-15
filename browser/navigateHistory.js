@@ -317,7 +317,7 @@ export const installHistory = (document, startPage, patterns) => {
     pages.cancelHover();
     await leave(route.url, undefined, replacing, null);
   };
-  navigateWith({ go, back: () => history.back(), reload: pages.reload });
+  navigateWith({ go, back: () => history.back(), reload: pages.reload, refresh: () => pages.refresh(go) });
 
   listen(document, "click", (event) => {
     const link = pages.linkOf(event.target);

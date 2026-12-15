@@ -56,3 +56,9 @@ export const refreshNames = (response) =>
     .split(",")
     .map((name) => name.trim())
     .filter((name) => name !== "");
+
+/**
+ * refreshesPage reports whether a procedure's or a form's answer asks for a
+ * refresh of the page (cx.RefreshPage), which renders every shard anew.
+ */
+export const refreshesPage = (response) => response.headers.get("X-Templstack-Refresh-Page") === "1";

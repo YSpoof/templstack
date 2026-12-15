@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"regexp"
 	"strings"
@@ -283,5 +284,40 @@ func TestDigestUnchangedWithTable(t *testing.T) {
 	}
 	if again := postShard("uiDigestTest.button", body, withDigest(digest)); again.Code != http.StatusNoContent || again.Body.Len() != 0 {
 		t.Errorf("unchanged: %d %q, want 204", again.Code, again.Body)
+	}
+}
+
+// digestCounter counts its renders in a signal no marker captures; its
+// markup never changes.
+var digestCounter = NewShard0("uiDigestTest.counter", func() templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		n := rx.State(ctx, 0)
+		n.Set(n.Get() + 1)
+		_, err := io.WriteString(w, "<p>same</p>")
+		return err
+	})
+})
+
+// Requirement "The digest leaves out held shard state" (fix-shard-state-travels):
+// state no marker captures travels in the answer's table, but the digest
+// covers the markup and the captured entries only, so an advancing counter
+// no marker reads keeps the answer unchanged: a 204, after which the
+// browser sends its own value again and the server goes on from it.
+func TestDigestLeavesOutHeldState(t *testing.T) {
+	withTokens(t, false)
+	counter := func(n string, edit func(*http.Request)) *httptest.ResponseRecorder {
+		return postShard("uiDigestTest.counter", `{"instance":"1","args":[],"signals":{"1:0":["i","`+n+`"]}}`, edit)
+	}
+	one, two := counter("1", nil), counter("2", nil)
+	if !strings.HasSuffix(one.Body.String(), `["1:0","i","2"]]}-->`) || !strings.HasSuffix(two.Body.String(), `["1:0","i","3"]]}-->`) {
+		t.Fatalf("held entries %q %q", one.Body, two.Body)
+	}
+	digest := one.Header().Get(digestHeader)
+	sum := sha256.Sum256([]byte("<p>same</p>"))
+	if want := base64.RawURLEncoding.EncodeToString(sum[:16]); digest != want || two.Header().Get(digestHeader) != digest {
+		t.Errorf("digests %q %q, want %q of the markup", digest, two.Header().Get(digestHeader), want)
+	}
+	if idle := counter("7", withDigest(digest)); idle.Code != http.StatusNoContent {
+		t.Errorf("unchanged markup: %d", idle.Code)
 	}
 }

@@ -107,6 +107,17 @@ const pages = {
     seen.keptNamedAfter = named();
     seen.noteFocused = document.activeElement === note && note.value === "typed";
   },
+  // A count of renders no marker captures goes on over three refreshes.
+  "/state": async (seen) => {
+    seen.first = text("#count");
+    const counts = [];
+    for (const want of ["2", "3", "4"]) {
+      one("#again").click();
+      await until(() => text("#count") === want, `the count ${want}`);
+      counts.push(text("#count"));
+    }
+    seen.counts = counts.join(",");
+  },
   "/debounce": async (seen) => {
     const field = one("#search");
     field.focus();

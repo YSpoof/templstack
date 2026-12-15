@@ -259,3 +259,20 @@ test("a released page no longer listens to edits", async (t) => {
   p.edit("input", p.inputs.Email);
   assert.equal(p.add.error("Email"), "is taken");
 });
+
+// Scenario "Form that stays" of "Procedures refresh the page" (runtime
+// side): the stay answer's page refresh replaces its shard refresh, after
+// the reset and before the flash.
+test("a stay that refreshes the page refreshes it instead of the shards", async (t) => {
+  const p = page(t);
+  const order = [];
+  $.navigateWith({ go: (to) => (p.gone.push(to), Promise.resolve(true)), back: () => {}, refresh: () => order.push(["page", p.inputs.Name.value]) });
+  joinShard(p.ctx, "items", () => order.push("shard"));
+  p.doc.addEventListener("templstack:flash", () => order.push("flash"));
+  p.inputs.Name.typeInto("Ann", 3);
+  await p.submit();
+  await p.answer(204, { ...stay, "X-Templstack-Refresh": "items", "X-Templstack-Refresh-Page": "1", "X-Templstack-Flash": "success%3AAdded" });
+  assert.deepEqual(order, [["page", ""], "flash"]);
+  assert.deepEqual(p.gone, []);
+});
+

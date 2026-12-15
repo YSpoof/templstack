@@ -124,6 +124,8 @@ var (
 	ReadRedirect func(status int, h http.Header) string
 	// ReadRefresh returns the shards an answer refreshes.
 	ReadRefresh func(h http.Header) []string
+	// ReadRefreshPage reports whether an answer refreshes the page.
+	ReadRefreshPage func(h http.Header) bool
 	// ReadEmits returns an answer's events as [name, detail] pairs.
 	ReadEmits func(h http.Header) ([][2]string, error)
 	// ReadStay reports whether an answer stays, and keeps the values.

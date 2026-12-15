@@ -1,0 +1,20 @@
+package refreshpage
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Language refreshes the page from a handler and from the function of an
+// effect.
+templ Language(lang string) {
+	{{ chosen := State(ctx, lang) }}
+	{{ done := State(ctx, false) }}
+	<button { on.Click(func() { chosen.Set("pt"); ui.RefreshPage() })... }>pt</button>
+	@Effect(done.Get(), func(d bool) {
+		if d {
+			ui.RefreshPage()
+		}
+	})
+}

@@ -24,9 +24,11 @@ const usesNavigationApi = (window) =>
 
 /**
  * install follows links to pages in place in document with the driver the
- * browser supports, and returns its name, "api" or "history". startPage(body)
- * binds the new body element after a navigation; it is the caller's job to
- * release the previous page's bindings there. patterns is a promise of the
+ * browser supports, and returns its name, "api" or "history".
+ * startPage(body, token, refresh) binds the new body element after a
+ * navigation; it is the caller's job to release the previous page's
+ * bindings there, and for a refresh of the page (refresh true) to keep the
+ * values the visitor changed (carry.js). patterns is a promise of the
  * page list, the default export of pages.js.
  */
 export const install = (document, startPage, patterns) => {

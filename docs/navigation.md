@@ -398,8 +398,84 @@ show in place: a one-shot mark in the session storage tells the next document
 it came by back or forward). After a document load the server's values show
 until navigation runs (the page list loaded); a value the visitor changed
 meanwhile is kept. A link, `ui.Go`, a redirect and a reload show the server's values; a
-reload drops the entry's record. Moves that keep the page (fragment links,
+reload drops the entry's record. `ui.RefreshPage` is the exception: it keeps
+what the visitor entered into bound controls with an `id` (Refreshing the
+page). Moves that keep the page (fragment links,
 URL-state changes) store nothing.
+
+## Refreshing the page
+
+`ui.RefreshPage()`, in an event handler, a trigger or an `Effect` function,
+fetches the page on screen again and swaps it in place: the server renders it
+afresh, while what the visitor entered stays in the browser. It is
+`router.refresh()` of Next.js and `invalidateAll()` of SvelteKit. A procedure,
+or a form's function that stays (`cx.Stay`), calls `cx.RefreshPage()`: its
+answer carries `X-Templstack-Refresh-Page: 1`, and the page is refreshed in
+place of the shards `cx.Refresh` named. `cx.Redirect` wins over it; a form
+that does not stay goes to its destination, and one submitted without
+JavaScript loads its page anyway.
+
+```go
+var setLanguage = ui.NewProc1("app.setLanguage", func(cx *ui.Cx, lang string) struct{} {
+	ui.SetCookie(cx, "lang", lang, 365*24*time.Hour)
+	cx.RefreshPage() // layout, texts, <html lang> and title from one fetch
+	return struct{}{}
+})
+```
+
+The page is fetched as a navigation fetches it, never taken from the pages
+fetched ahead, which are forgotten, and swapped as a navigation swaps it: the
+head region or the title, the `html` element's attributes, the body, kept
+elements, bindings started anew. No history entry is added, the address and
+the scroll position stay, the leave guard is not asked, `templstack:leave` is
+not dispatched and no view transition runs; `templstack:navigate` fires with
+`refresh: true`.
+
+What is kept: what the visitor entered into a control with a two-way binding
+(`Bind`, `BindField`, `BindAt`, `BindGroup`, a `details` bound to a bool) that
+has an `id`, when the new page has a control with that `id` and the same kind
+of binding, and the server rendered the same value for it as before. Give such
+controls an `id`; a row's control takes one from the row's key
+(`id={ "task-" + strconv.Itoa(task.Key) }`), so a list that changed on the
+server keeps each value on its own row. A write a `Lazy` or `Debounce` field
+still holds back is made first, also one typed while the page was fetched.
+Focus and selection return to the element with the same `id`.
+
+An `id` that repeats on the page is not carried, and one that comes from a
+position (`row-2`) puts a value on another control when rows move: ids must be
+unique and come from the data. A value the server renders unchanged stays too,
+as a field left empty after a procedure saved it: set its signal in the
+handler. A control the new page renders disabled or read-only, and a select
+that no longer has the option, keep the server's value.
+
+Not kept, the server's value shows instead:
+
+- a control without an `id`, or without a binding;
+- a control the server rendered another value for: the server changed it on
+  purpose;
+- state that handlers set, such as an open dialog: set it again, or keep it in
+  the address with `Query` or on the server;
+- a `Defer` or `Lazy` shard not loaded yet when the refresh ends;
+- optimistic guesses.
+
+A refresh that arrives while a navigation in place is under way is dropped: the
+navigation shows a fresh page. A refresh that a navigation aborted is lost, also
+when the visitor then cancels that navigation. A page that cannot be shown in
+place (another head, a `noscript` outside the head, another build), or a failed
+fetch, is reloaded as a document after the leave guard asks, and what was
+entered is lost; a visitor who stays ends the refresh. Before navigation runs a
+refresh is that reload; a failure once the new page is in reloads without the
+question, since the old page is gone. A redirect answer is followed as a
+replace, nothing kept. Of two refreshes the later wins. A page that refreshes
+itself again and again (a kept value or an `on.Mount` handler calls a procedure
+that refreshes) is slowed after five refreshes in a row to one a second, said
+once in the console.
+
+Prefer a shard's refresh (`cx.Refresh`, `docs/shards.md`) when one part of the
+page changed: it keeps everything else as it is, handler state included; a
+live shard (`docs/liveshards.md`) when the server should push the change.
+Refresh the page when what changed is everywhere, as the language
+(`examples/language`).
 
 ## View transitions
 
