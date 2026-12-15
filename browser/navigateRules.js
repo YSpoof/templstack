@@ -24,6 +24,44 @@ const decoded = (text) => {
 };
 
 /**
+ * unreserved matches a character of RFC 3986 that a canonical path never
+ * escapes.
+ */
+const unreserved = /^[A-Za-z0-9._~-]$/;
+
+/**
+ * canonicalSegment returns a path segment in the normal form of RFC 3986:
+ * escapes in upper case, an escape of an unreserved character decoded, but
+ * an escaped "." or ".." kept escaped, data as the server reads it. A
+ * malformed escape stays as written (the server answers it with 400).
+ */
+const canonicalSegment = (segment) => {
+  const normal = segment.replace(/%[0-9A-Fa-f]{2}/g, (escape) => {
+    const character = String.fromCharCode(parseInt(escape.slice(1), 16));
+    return unreserved.test(character) ? character : escape.toUpperCase();
+  });
+  return (normal === "." || normal === "..") && normal !== segment ? "%2E".repeat(normal.length) : normal;
+};
+
+/**
+ * canonicalPath returns the one spelling of an escaped path that the server
+ * answers, redirecting every other (templstackCanonical of the generated
+ * handler, canonicalPath in ui/rules.go; browser/testdata/canonical.json
+ * pins them): each segment canonical, then the path cleaned as ServeMux
+ * cleans it: rooted, without dot segments or repeated slashes, keeping a
+ * trailing slash.
+ */
+export const canonicalPath = (path) => {
+  const kept = [];
+  for (const segment of path.split("/").map(canonicalSegment)) {
+    if (segment === "..") kept.pop();
+    else if (segment !== "" && segment !== ".") kept.push(segment);
+  }
+  const clean = `/${kept.join("/")}`;
+  return path.endsWith("/") && clean !== "/" ? `${clean}/` : clean;
+};
+
+/**
  * covers reports whether the decoded segments of a path match pattern: "/"
  * for the root, literal segments, "{}" for exactly one non-empty segment,
  * and a last segment "{...}" for the path before it and every path below
@@ -76,9 +114,13 @@ const moreSpecific = (length) => (a, b) => {
  * patterns. Among the entries that cover it, page patterns and "!" entries
  * (paths that are never pages: an endpoint beside a page pattern, say
  * /posts/feed beside /posts/{}), the most specific decides, as the server's
- * mux serves the most specific pattern.
+ * mux serves the most specific pattern. A path in another spelling than its
+ * canonical one, which the server redirects, and one with a segment that is
+ * an escaped slash alone, which names nothing there (the mux would take it
+ * for the end of the path), are no page: they load as documents.
  */
 export const matchesPage = (pathname, patterns) => {
+  if (canonicalPath(pathname) !== pathname || segments(pathname).includes("%2F")) return false;
   const path = segments(pathname).map(decoded);
   const covering = patterns.filter((p) => covers(path, p.replace(/^!/, "")));
   if (covering.length === 0) return false;

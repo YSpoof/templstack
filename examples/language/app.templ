@@ -60,4 +60,19 @@ templ Profile() {
 		}
 	</ul>
 	<button id="removeFirst" { on.Click(func() { removeFirst.Call() })... }>{ tr(ctx, "remove") }</button>
+	@NoteDialog()
+}
+
+// NoteDialog is a modal dialog with a bound field: the note the server keeps
+// in a cookie. A refresh while it is open keeps it open, the text typed in
+// it and the focus; saving refreshes the page and closes it.
+templ NoteDialog() {
+	{{ note := State(ctx, ui.Cookie(ctx, "note")) }}
+	{{ dialog := Ref(ctx) }}
+	<p id="savedNote">{ ui.Cookie(ctx, "note") }</p>
+	<button id="openNote" { on.Click(func() { dialog.ShowModal() })... }>{ tr(ctx, "note") }</button>
+	<dialog id="noteDialog" { dialog.Attr()... }>
+		<p><label>{ tr(ctx, "note") } <input type="text" id="note" { Bind(note)... }/></label></p>
+		<button id="saveNote" { on.Click(func() { saveNote.Call(note.Get()); dialog.Close() })... }>{ tr(ctx, "save") }</button>
+	</dialog>
 }

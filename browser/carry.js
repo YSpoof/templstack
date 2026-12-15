@@ -1,14 +1,14 @@
-// What a refresh of the page keeps (add-refresh-page): the value of each
-// two-way binding on an element with an id that the visitor changed, written
-// into the new page's binding of the same kind and type on the element with
-// that id, unless the server rendered another value for it; and the focus,
-// by id. The refresh itself is navigatePage.js's.
+// What a refresh of the page keeps of the values (add-refresh-page): the
+// value of each two-way binding on an element with an id that the visitor
+// changed, written into the new page's binding of the same kind and type on
+// the element with that id, unless the server rendered another value for
+// it. The open dialogs and popovers, the focus and the scroll are
+// carryView.js's; the refresh itself is navigatePage.js's.
 
 import { call, get, getAttribute, localName } from "./dom.js";
 import { pendingWrites } from "./handlers.js";
 import { twoWayBindings } from "./model.js";
 import { sameValue, untracked } from "./reactive.js";
-import { restoreFocus, selectionOf } from "./shardRequest.js";
 import { decodeValue, signalInfo } from "./wire.js";
 
 /**
@@ -95,23 +95,4 @@ export const applyCarried = (page, carried) => {
     const old = carried.get(id);
     if (old !== undefined && old.kind === kind && old.code === code && sameValue(old.initial, pick(server(root))) && takes(el, old.value)) write(old.value);
   }
-};
-
-/**
- * noteFocus returns the id and the selection of the focused element of
- * document, or null when it has no id.
- */
-export const noteFocus = (document) => {
-  const el = get(document, "activeElement");
-  const id = el === null ? null : getAttribute(el, "id");
-  return id ? { id, selection: selectionOf(el) } : null;
-};
-
-/**
- * refocus focuses the element of document with the id note names, with its
- * selection.
- */
-export const refocus = (document, note) => {
-  const el = note === null ? null : call(document, "getElementById", note.id);
-  if (el !== null) restoreFocus({ doc: document, el, selection: note.selection });
 };

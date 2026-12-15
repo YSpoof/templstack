@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { copiesAttribute, createCache, followsInPlace, fragmentId, isPageList, matchesPage, prefetches, shouldHandle, swapPage } from "../navigate.js";
+import { canonicalPath } from "../navigateRules.js";
 import { readHead, runtimeUrl } from "../bind.js";
 import { h, makeDocument } from "./fakeDom.mjs";
 import { setImmediate } from "node:timers/promises";
@@ -27,6 +28,18 @@ test("the page matcher agrees with the shared table", () => {
   for (const { patterns, path, page } of cases) assert.equal(matchesPage(path, patterns), page, `${path} in ${JSON.stringify(patterns)}`);
   // The path as URL gives it.
   assert.equal(matchesPage(new URL("https://site.test/posts/a b").pathname, ["/posts/{}"]), true);
+  // An escaped slash inside a segment is data: the mux finds /{} (Serves),
+  // whose string parameter then refuses the value (pagematch_test.go,
+  // refusedValues, pins the same for /posts/a%2Fb).
+  assert.equal(matchesPage("/a%2Fb", ["/{}"]), true);
+});
+
+// The spellings are shared with the server: ui/rules_test.go reads the same
+// file for canonicalPath, which the generated templstackCanonical copies.
+test("the canonical spelling of a path follows the shared table", () => {
+  const cases = JSON.parse(readFileSync(new URL("../testdata/canonical.json", import.meta.url), "utf8"));
+  assert.ok(cases.length > 20);
+  for (const { path, canonical } of cases) assert.equal(canonicalPath(path), canonical, path);
 });
 
 test("the shared table holds rest pattern cases, marked rest", () => {

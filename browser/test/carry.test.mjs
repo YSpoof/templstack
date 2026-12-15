@@ -186,4 +186,3 @@ test("a select's value is not carried when the new select lacks its option", asy
   const next = await refresh(old, pick("a", "b"));
   assert.equal(next.page.signals.get("0").get(), "a");
 });
-

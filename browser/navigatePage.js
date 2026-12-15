@@ -18,7 +18,7 @@ import { busyAttribute, navigationMarked } from "./busy.js";
 import { leavePage } from "./leave.js";
 import { documentLoadStarted } from "./documentLoad.js";
 import { serverAnswered } from "./stale.js";
-import { noteFocus, refocus } from "./carry.js";
+import { noteView, restoreView } from "./carryView.js";
 import { pendingWrites } from "./handlers.js";
 import { whenFlushed } from "./reactive.js";
 import { brake } from "./refreshBrake.js";
@@ -564,7 +564,8 @@ export const createPages = (document, startPage, driver, patterns) => {
    * refreshNow fetches the page on screen again and shows it in place
    * (add-refresh-page): no history entry, address or scroll change, no
    * leave guard or leave event, no view transition, what the visitor
-   * entered and the focus kept (carry.js). Waiting writes of the focused
+   * entered, the open dialogs and popovers, the focus and the scroll
+   * position kept (carry.js, carryView.js). Waiting writes of the focused
    * Lazy or Debounce field and of URL state are made first. The page is
    * fetched, never taken from the fetched pages, which are forgotten. A
    * redirect answer goes to its destination through the driver's go, as a
@@ -597,13 +598,18 @@ export const createPages = (document, startPage, driver, patterns) => {
         await go(page.redirect, { replace: true, external: true, redirect: true });
         return;
       }
-      const focus = noteFocus(document);
+      const view = noteView(document);
       body = get(document, "body");
+      // A microtask later: the new page's mount handlers ran up to their
+      // first awaited call (triggers.js); a dialog one of them opened by then
+      // is left alone.
       show({ ...parsePage(page), address }, { skip: true, refresh: true }, () =>
-        whenFlushed(() => {
-          refocus(document, focus);
-          announce(address, true);
-        }),
+        queueMicrotask(() =>
+          whenFlushed(() => {
+            restoreView(document, view);
+            announce(address, true);
+          }),
+        ),
       );
     } catch (error) {
       if (own.signal.aborted) return;

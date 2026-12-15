@@ -2,10 +2,12 @@ package handlertest_test
 
 import (
 	"bufio"
+	"encoding/json/v2"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"testing"
 
@@ -196,6 +198,38 @@ func TestCanonicalMiddleware(t *testing.T) {
 		h.ServeHTTP(rec, r)
 		if rec.Code != c.status || c.body != "" && rec.Body.String() != c.body || !slices.Equal(rec.Header().Values("X-Chain"), c.chain) {
 			t.Errorf("%s %s: %d %q, chain %q; want %d %q, chain %q", c.method, c.path, rec.Code, rec.Body.String(), rec.Header().Values("X-Chain"), c.status, c.body, c.chain)
+		}
+	}
+}
+
+// TestCanonicalTable: the generated helper answers each row of the table
+// the browser's matcher shares (browser/testdata/canonical.json) as the
+// table says: a path in another spelling is redirected with 307 to its
+// canonical form, and a canonical one is not redirected.
+func TestCanonicalTable(t *testing.T) {
+	data, err := os.ReadFile("../../../browser/testdata/canonical.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Path      string `json:"path"`
+		Canonical string `json:"canonical"`
+	}
+	if err := json.Unmarshal(data, &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) < 20 {
+		t.Fatalf("%d rows, want at least 20", len(rows))
+	}
+	h := basic.Handler()
+	for _, row := range rows {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", row.Path, nil))
+		switch {
+		case row.Path != row.Canonical && (rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != row.Canonical):
+			t.Errorf("GET %s: %d, Location %q; want 307 to %s", row.Path, rec.Code, rec.Header().Get("Location"), row.Canonical)
+		case row.Path == row.Canonical && rec.Code == http.StatusTemporaryRedirect:
+			t.Errorf("GET %s: 307 to %q; want no redirect", row.Path, rec.Header().Get("Location"))
 		}
 	}
 }

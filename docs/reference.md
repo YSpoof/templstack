@@ -14,7 +14,7 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
 | `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, which no click may ever use; a server may leave it out of its page views, but must answer it as any page fetch; `docs/navigation.md` |
 | `X-Templstack-Refresh: NAME,NAME` | response of a successful procedure call: the shards `cx.Refresh` named, which the browser renders again; `docs/shards.md` |
-| `X-Templstack-Refresh-Page: 1` | response of a successful procedure call, or the stay answer of a form submission of the runtime: `cx.RefreshPage` asks the browser to refresh the page in place, instead of the shards the answer names; `docs/navigation.md` |
+| `X-Templstack-Refresh-Page: 1` | response of a successful procedure call, or the stay answer of a form submission of the runtime: `cx.RefreshPage` asks the browser to refresh the page in place, instead of the shards the answer names; `docs/refresh.md` |
 | `X-Templstack-Poll: MS` | response of a shard request, 200 or unchanged 204: the wait before the next poll that `ui.PollIn` asked for, 0 (stop) or 1000 to 86400000; `docs/shardoptions.md` |
 | `X-Templstack-Digest` | response of a successful shard request: the digest of its content, 22 characters of base64url. Request: the digest of the content the page shows, sent while the instance's values are those it was rendered for; the same digest is answered 204 without a body; `docs/shards.md` |
 | `X-Templstack-Redirect` | response, status 204: the destination of a redirect, for a page fetched with `X-Templstack-Navigate: 1`, a procedure call, a shard request or a form submission; `docs/server.md` |
@@ -214,7 +214,7 @@ digest.
   which then admits nothing: check it, as in
   `if err := ui.AllowRedirect(origin); err != nil { log.Fatal(err) }`.
   Browser navigation: `Go`, `Replace`, `Back`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
-  `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/navigation.md`, Refreshing the page).
+  `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
   Call policies, the last argument of `NewProc0` to `NewProc3`: `CallPolicy`
   with `Overlap` (default), `Drop`, `Latest`, `Queue` (`docs/server.md`).
   Events: `Cx.Emit` (`docs/server.md`).
@@ -411,8 +411,8 @@ scripts; they do not bubble and cannot be cancelled; only
 - `templstack:navigate` after each navigation in place, with
   `detail: { url, driver }`: `url` is absolute (`https://host/path`);
   `driver` is `api` (the Navigation API) or `history` (`docs/navigation.md`).
-  After a refresh of the page (`ui.RefreshPage`, `cx.RefreshPage`) the
-  detail has one more member, `refresh: true`.
+  After a refresh of the page (`ui.RefreshPage`, `cx.RefreshPage`,
+  `docs/refresh.md`) the detail has one more member, `refresh: true`.
 - `templstack:leave` before a navigation in place replaces the page, after
   the leave guards let it go, with `detail: { url }`, the destination as an
   absolute URL; the

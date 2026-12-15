@@ -731,5 +731,98 @@
   ],
   "path": "/about",
   "page": false
+ },
+ {
+  "patterns": [
+   "/{}"
+  ],
+  "path": "/%2F",
+  "page": false
+ },
+ {
+  "patterns": [
+   "/{}"
+  ],
+  "path": "/%2f",
+  "page": false
+ },
+ {
+  "patterns": [
+   "/{}",
+   "/{}/{}"
+  ],
+  "path": "/x/%2F",
+  "page": false
+ },
+ {
+  "patterns": [
+   "/{}",
+   "/{}/{}"
+  ],
+  "path": "/%2F/x",
+  "page": false
+ },
+ {
+  "patterns": [
+   "/{...}"
+  ],
+  "path": "/%2F",
+  "page": false,
+  "rest": true
+ },
+ {
+  "patterns": [
+   "/{...}"
+  ],
+  "path": "/x/%2F",
+  "page": false,
+  "rest": true
+ },
+ {
+  "patterns": [
+   "/a/b"
+  ],
+  "path": "/a/b",
+  "page": true
+ },
+ {
+  "patterns": [
+   "/a/b"
+  ],
+  "path": "/a%2Fb",
+  "page": false
+ },
+ {
+  "patterns": [
+   "/about"
+  ],
+  "path": "/%61bout",
+  "page": false
+ },
+ {
+  "patterns": [
+   "/",
+   "/about",
+   "/posts",
+   "/posts/{}",
+   "/posts/{}/comments/{}",
+   "/café",
+   "/a b"
+  ],
+  "path": "/caf%c3%a9",
+  "page": false
+ },
+ {
+  "patterns": [
+   "/",
+   "/about",
+   "/posts",
+   "/posts/{}",
+   "/posts/{}/comments/{}",
+   "/café",
+   "/a b"
+  ],
+  "path": "/posts/%7b%7d",
+  "page": false
  }
 ]

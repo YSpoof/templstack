@@ -612,7 +612,9 @@ For each request, in order [`ui/rules.go`]:
    files, calls and shards never see a rule.
 3. A path holding `%2F`, `%5C` or `%00`, or a segment that decodes to `.` or
    `..`, gets the header rules, matched on its segments (`/docs/a%2Fb` is
-   below `/docs/`), and no redirect rule.
+   below `/docs/`), and no redirect rule. A rule for one path also applies
+   to that path followed by an escaped-slash segment (`/docs/%2F` for
+   `/docs/{$}`), which Go's mux reads as the end of the path.
 4. Every matching header rule sets its headers, in the order given; a later
    rule's value for a name replaces an earlier one's.
 5. The most specific matching redirect rule (the mux's precedence) answers.

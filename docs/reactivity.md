@@ -83,7 +83,7 @@ typed) is kept, not overwritten.
 A link to the page, `ui.Go`, a redirect and a reload start from the server's
 value; a reload drops the entry's record. `ui.RefreshPage` is the exception:
 what the visitor entered into bound controls with an `id` stays
-(`docs/navigation.md`, Refreshing the page). The stored value is the real one,
+(`docs/refresh.md`). The stored value is the real one,
 never an optimistic guess, and a write the focused field still holds back
 (`Lazy`, `Debounce`) is made first; a kept element's own state and a form's
 fields after a 422 answer are not stored unless bound to a snapshot signal.

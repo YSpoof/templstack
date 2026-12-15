@@ -21,6 +21,8 @@ var texts = map[string]map[string]string{
 		"news":   "Send me the newsletter",
 		"tasks":  "Tasks",
 		"remove": "Remove the first task",
+		"note":   "Note",
+		"save":   "Save",
 	},
 	"pt": {
 		"title":  "Seu perfil",
@@ -30,6 +32,8 @@ var texts = map[string]map[string]string{
 		"news":   "Quero receber a newsletter",
 		"tasks":  "Tarefas",
 		"remove": "Remover a primeira tarefa",
+		"note":   "Nota",
+		"save":   "Salvar",
 	},
 }
 
@@ -82,6 +86,14 @@ func tasksOf(ctx context.Context) []Task {
 var removeFirst = ui.NewProc0("language.removeFirst", func(cx *ui.Cx) struct{} {
 	removed := len(allTasks) - len(tasksOf(cx))
 	ui.SetCookie(cx, "removed", strconv.Itoa(min(removed+1, len(allTasks))), maxAge)
+	cx.RefreshPage()
+	return struct{}{}
+})
+
+// saveNote keeps the note in a cookie and refreshes the page; the handler
+// that calls it closes the dialog.
+var saveNote = ui.NewProc1("language.saveNote", func(cx *ui.Cx, note string) struct{} {
+	ui.SetCookie(cx, "note", note, maxAge)
 	cx.RefreshPage()
 	return struct{}{}
 })

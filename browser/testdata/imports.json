@@ -39,8 +39,14 @@
       "handlers.js",
       "model.js",
       "reactive.js",
-      "shardRequest.js",
       "wire.js"
+    ],
+    "dynamic": []
+  },
+  "carryView.js": {
+    "static": [
+      "dom.js",
+      "shardRequest.js"
     ],
     "dynamic": []
   },
@@ -243,7 +249,7 @@
       "leave.js",
       "documentLoad.js",
       "stale.js",
-      "carry.js",
+      "carryView.js",
       "handlers.js",
       "reactive.js",
       "refreshBrake.js",

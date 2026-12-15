@@ -1,9 +1,11 @@
 // More of the DOM for the fake of fakeDom.mjs, which is near its size
 // limit: isConnected, an element's form, checkVisibility (false for an
-// element out of the document or under the hidden attribute), and a record
+// element out of the document, under the hidden attribute or in a closed
+// details), and a record
 // of the options each listener was added with; and for kept elements
 // across a navigation (keepPage.js): scroll offsets that a removal resets,
-// blur and createComment.
+// blur and createComment; the document's scrolling element; dialogs and
+// popovers.
 import { Comment, Element, Text, makeDocument } from "./fakeDom.mjs";
 
 const NodeProto = Object.getPrototypeOf(Element.prototype);
@@ -32,7 +34,12 @@ Object.defineProperty(Element.prototype, "form", {
 
 Element.prototype.checkVisibility = function checkVisibility() {
   if (!this.isConnected) return false;
-  for (let el = this; el && el.nodeType === 1; el = el.parentNode) if (el.hasAttribute("hidden")) return false;
+  for (let el = this; el && el.nodeType === 1; el = el.parentNode) {
+    if (el.hasAttribute("hidden")) return false;
+    // A closed details renders its summary alone.
+    const parent = el.parentNode;
+    if (parent?.localName === "details" && !parent.hasAttribute("open") && el.localName !== "summary") return false;
+  }
   return true;
 };
 
@@ -101,9 +108,32 @@ for (const name of ["scrollTop", "scrollLeft"]) {
     },
   });
 }
+// The scrolling element is the html element, as in standards mode; scrollTo
+// sets an element's offsets, given as two numbers or as { left, top }, and
+// records its arguments in scrolling.calls; with scrolling.refuseOptions it
+// throws on the object, as an engine that does not know its behavior.
+export const scrolling = { calls: [], refuseOptions: false };
+Object.defineProperty(DocumentProto, "scrollingElement", {
+  configurable: true,
+  get() {
+    return this.documentElement;
+  },
+});
+Element.prototype.scrollTo = function scrollTo(left, top) {
+  scrolling.calls.push([...arguments]);
+  if (scrolling.refuseOptions && typeof left === "object") throw new TypeError("scrollTo: behavior");
+  const to = typeof left === "object" ? left : { left, top };
+  Object.assign(this, { scrollLeft: to.left, scrollTop: to.top });
+};
+// A removal also closes the popovers it removes and makes its dialogs
+// modal no more, open as they were, as the removing steps of browsers do.
 const remove = NodeProto.removeChild;
 NodeProto.removeChild = function removeChild(node) {
   offsets.delete(node);
+  for (const el of [node, ...(node.querySelectorAll?.("dialog, [popover]") ?? [])]) {
+    modal.delete(el);
+    popoverOpen.delete(el);
+  }
   return remove.call(this, node);
 };
 
@@ -125,13 +155,66 @@ for (const [name, attribute] of [["disabled", "disabled"], ["readOnly", "readonl
   });
 }
 
-// matches understands :disabled alone: a control with the attribute, or one
-// inside a fieldset that has it (the legend's exception is left out).
+/**
+ * Dialogs and popovers. showModal, show and close set and remove the open
+ * attribute, showModal the state :modal matches; showPopover and
+ * hidePopover the state :popover-open matches. Removing open ends :modal. As in browsers, showModal
+ * throws on an open dialog or one out of the document, show on a modal
+ * one, and showPopover without the popover attribute or out of the
+ * document.
+ */
+const modal = new WeakSet();
+const popoverOpen = new WeakSet();
+const refuse = (name, why) => {
+  throw new DOMException(why, name);
+};
+const removeAttribute = Element.prototype.removeAttribute;
+Element.prototype.removeAttribute = function (name) {
+  if (name === "open") modal.delete(this);
+  return removeAttribute.call(this, name);
+};
+Element.prototype.showModal = function showModal() {
+  if (this.hasAttribute("open") || !this.isConnected) refuse("InvalidStateError", "showModal");
+  this.setAttribute("open", "");
+  modal.add(this);
+};
+Element.prototype.show = function show() {
+  if (modal.has(this)) refuse("InvalidStateError", "show");
+  this.setAttribute("open", "");
+};
+Element.prototype.close = function close() {
+  this.removeAttribute("open");
+  modal.delete(this);
+};
+Element.prototype.showPopover = function showPopover() {
+  if (!this.hasAttribute("popover")) refuse("NotSupportedError", "showPopover");
+  if (!this.isConnected) refuse("InvalidStateError", "showPopover");
+  popoverOpen.add(this);
+};
+Element.prototype.hidePopover = function hidePopover() {
+  popoverOpen.delete(this);
+};
+
+/**
+ * matches understands three selectors alone: :disabled, a control with the
+ * attribute, or one inside a fieldset that has it (the legend's exception
+ * is left out); :modal and :popover-open.
+ */
+const states = new Map([
+  [
+    ":disabled",
+    (el) => {
+      if (el.disabled === true) return true;
+      for (let node = el.parentNode; node !== null && node !== undefined; node = node.parentNode) {
+        if (node.localName === "fieldset" && node.hasAttribute("disabled")) return el.disabled !== undefined;
+      }
+      return false;
+    },
+  ],
+  [":modal", (el) => modal.has(el)],
+  [":popover-open", (el) => popoverOpen.has(el)],
+]);
 Element.prototype.matches = function matches(selector) {
-  if (selector !== ":disabled") throw new Error(`fake matches: ${selector}`);
-  if (this.disabled === true) return true;
-  for (let node = this.parentNode; node !== null && node !== undefined; node = node.parentNode) {
-    if (node.localName === "fieldset" && node.hasAttribute("disabled")) return this.disabled !== undefined;
-  }
-  return false;
+  if (!states.has(selector)) throw new Error(`fake matches: ${selector}`);
+  return states.get(selector)(this);
 };

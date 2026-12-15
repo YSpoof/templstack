@@ -279,6 +279,71 @@ func TestRulesBesideAFileServer(t *testing.T) {
 	}
 }
 
+// TestCanonicalPathTable: canonicalPath gives the spellings of
+// browser/testdata/canonical.json, which the browser's canonicalPath
+// (browser/navigateRules.js) is tested against too.
+func TestCanonicalPathTable(t *testing.T) {
+	data, err := os.ReadFile("../browser/testdata/canonical.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Path      string `json:"path"`
+		Canonical string `json:"canonical"`
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) < 20 {
+		t.Fatalf("%d cases, want at least 20", len(cases))
+	}
+	for _, c := range cases {
+		if got := canonicalPath(c.Path); got != c.Canonical {
+			t.Errorf("canonicalPath(%q) = %q, want %q", c.Path, got, c.Canonical)
+		}
+	}
+}
+
+// TestHeaderRuleEscapedSlashEnd: a header rule for one path, {$}, also
+// applies to that path followed by a segment that is an encoded slash alone,
+// which the mux reads as the end of the path.
+func TestHeaderRuleEscapedSlashEnd(t *testing.T) {
+	h := Rules(nextHandler,
+		Rule{Path: "/x/{$}", Header: http.Header{"X-Exact": {"1"}}},
+		Rule{Path: "/{$}", Header: http.Header{"X-Root": {"1"}}},
+		Rule{Path: "/x/", Header: http.Header{"X-Prefix": {"1"}}},
+	)
+	for _, c := range []struct{ target, exact, root, prefix string }{
+		{"/x/", "1", "", "1"},
+		{"/x/%2F", "1", "", "1"},
+		{"/", "", "1", ""},
+		{"/%2F", "", "1", ""},
+	} {
+		rec := serveRules(t, h, "GET", c.target)
+		if got := [3]string{rec.Header().Get("X-Exact"), rec.Header().Get("X-Root"), rec.Header().Get("X-Prefix")}; got != [3]string{c.exact, c.root, c.prefix} {
+			t.Errorf("GET %s: X-Exact, X-Root, X-Prefix %q; want %q", c.target, got, [3]string{c.exact, c.root, c.prefix})
+		}
+	}
+}
+
+// TestHeaderRuleBesideMux: an application's mux beside the tree serves
+// /admin/%2F through its pattern /admin/{$}; the header rule for that path
+// covers the page it serves.
+func TestHeaderRuleBesideMux(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/admin/{$}", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, "admin")
+	})
+	h := Rules(mux, Rule{Path: "/admin/{$}", Header: http.Header{"X-Frame-Options": {"DENY"}}})
+	rec := serveRules(t, h, "GET", "/admin/%2F")
+	if rec.Code != http.StatusOK || rec.Body.String() != "admin" {
+		t.Fatalf("GET /admin/%%2F: %d %q; want the admin page", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("X-Frame-Options"); got != "DENY" {
+		t.Errorf("GET /admin/%%2F: X-Frame-Options %q; want DENY", got)
+	}
+}
+
 // TestRulesWithoutPath: a request without a path, as CONNECT host:port,
 // goes to the handler untouched: there is no spelling to redirect.
 func TestRulesWithoutPath(t *testing.T) {

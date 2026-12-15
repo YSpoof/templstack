@@ -13,7 +13,8 @@ import { bound, h, on } from "./fakeDom.mjs";
 import { start } from "./testStart.mjs";
 import { hover, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
-import "./fakeDomExtra.mjs"; // a control's form
+import { scrolling } from "./fakeDomExtra.mjs"; // also a control's form
+import { FakeFormData, SubmitEvent, response } from "./formFake.mjs";
 
 // The fake pages announce no token of their own: the runtime says so.
 const quiet = console.error;
@@ -24,14 +25,18 @@ const settle = async () => {
 };
 
 const read = [(s) => s.get(), "s"];
-const table = { a: [read, [(save) => async () => { await save.call(); }, "p"]] };
+// afterSave runs where a handler's code after the call would: the third
+// handler is save.Call(); dialog.Close().
+const hooks = { afterSave: () => {} };
+const table = { a: [read, [(save) => async () => { await save.call(); }, "p"], [(save) => async () => { await save.call(); hooks.afterSave(); }, "p"]] };
 const model = (payload, attributes = {}, tag = "input") => h(tag, { ...attributes, "data-ts-model": payload });
 
 /**
  * render adds to body what the server renders from state: a draft bound to
  * the signal 0, a label bound to 1, a field bound to 4 named q without an
- * id, a Lazy field bound to 6, a leave guard on 5, and a button that calls
- * the procedure save.
+ * id, a Lazy field bound to 6, a leave guard on 5, a button that calls
+ * the procedure save, and a dialog with a field bound to 7, a button
+ * that saves and closes, and a form submitted in place.
  */
 const render = (body, state) => {
   const add = (el) => body.appendChild(el);
@@ -41,6 +46,7 @@ const render = (body, state) => {
   add(model(`${JSON.stringify([[6, "t", ""]])} lazy`, { id: "lazy" }));
   add(h("form", { "data-ts-a.0": `g leave ${JSON.stringify([[5, "b", false], "Leave?"])}` }));
   add(h("button", { id: "save", ...on("click", "a.1", ["save"]) }));
+  add(h("dialog", { id: "dialog" }, model(JSON.stringify([[7, "t", ""]]), { id: "inside" }), h("button", { id: "saveClose", ...on("click", "a.2", ["save"]) }), h("form", { id: "note", method: "post", "data-ts-form": '["note"]' })));
 };
 
 /**
@@ -66,11 +72,18 @@ const page = async (t, driver, overrides = {}) => {
   const current = { owner: null };
   const bindPage = (body, refresh = false) => {
     if (refresh && state.throwOnBind) throw new Error("binding failed");
+    if (refresh && state.scrollTo !== undefined) body.ownerDocument.documentElement.scrollTop = state.scrollTo;
+    if (refresh) state.swapped?.();
     render(body, state);
+    // A write before the binding, as carriedValues makes a Lazy field's:
+    // an update is queued before the new page's mount handlers.
+    if (refresh && state.mount) current.owner.signals.get("0").set("early");
     const carried = refresh ? carriedValues(current.owner) : null;
     current.owner?.dispose();
-    current.owner = start(body, table);
+    current.owner = start(body, table, state.fetch === undefined ? {} : { fetch: state.fetch });
     if (carried !== null) applyCarried(current.owner, carried);
+    // As an on.Mount handler would, in a microtask after the binding.
+    if (refresh && state.mount) queueMicrotask(() => state.mount(body));
   };
   const options = { answer: answer(state), start: (body, _, refresh) => bindPage(body, refresh), ...(state.patterns === undefined ? {} : { patterns: state.patterns }) };
   const s = driver === "history" ? await setupHistory(t, "/a", options) : await setupApi(t, options);
@@ -120,6 +133,125 @@ for (const driver of ["history", "api"]) {
     assert.deepEqual(s.events, [{ url: "https://site.test/a", driver, refresh: true }]);
     assert.equal(s.requests.at(-1).init.headers["X-Templstack-Navigate"], "1");
   });
+
+  // Scenario "Scroll moved by the swap": a scroll the swap or the binding
+  // moved (Chrome's scroll anchoring) is put back before the event.
+  test(`${driver}: a scroll the swap moved is put back before templstack:navigate`, async (t) => {
+    const s = await page(t, driver, { scrollTo: 2759 });
+    const root = s.doc.documentElement;
+    root.scrollTo(4, 150);
+    const seen = [];
+    s.doc.addEventListener("templstack:navigate", () => seen.push([root.scrollLeft, root.scrollTop]));
+    await s.refresh();
+    assert.deepEqual(seen, [[4, 150]]);
+  });
+
+  // An engine that refuses scrollTo's options object: the scroll still
+  // comes back, with two numbers, and the refresh announces.
+  test(`${driver}: a refused scroll option falls back and the refresh still announces`, async (t) => {
+    const s = await page(t, driver, { scrollTo: 2759 });
+    const root = s.doc.documentElement;
+    root.scrollTo(4, 150);
+    t.after(() => Object.assign(scrolling, { calls: [], refuseOptions: false }));
+    Object.assign(scrolling, { calls: [], refuseOptions: true });
+    const seen = [];
+    s.doc.addEventListener("templstack:navigate", () => seen.push([root.scrollLeft, root.scrollTop]));
+    await s.refresh();
+    assert.deepEqual(seen, [[4, 150]]);
+    assert.deepEqual(scrolling.calls, [[{ left: 4, top: 150, behavior: "instant" }], [4, 150]]);
+  });
+
+  // refresh-keeps-open-dialogs: the modal dialog opens again, modal, with
+  // the typed text and the focus in its field.
+  test(`${driver}: an open modal dialog stays open with its field's text and focus`, async (t) => {
+    const s = await page(t, driver);
+    s.byId("dialog").showModal();
+    s.byId("inside").typeInto("note", 4);
+    s.byId("inside").focus();
+    const seen = [];
+    s.doc.addEventListener("templstack:navigate", () => seen.push([s.byId("dialog").matches(":modal"), s.doc.activeElement === s.byId("inside")]));
+    await s.refresh();
+    assert.deepEqual(seen, [[true, true]]);
+    assert.equal(s.byId("inside").value, "note");
+  });
+
+  // Only a refresh: a navigation in place opens no dialog of the page left.
+  test(`${driver}: a navigation does not open the dialog the page left had open`, async (t) => {
+    const s = await page(t, driver);
+    s.byId("dialog").showModal();
+    await toB(s, driver);
+    await settle();
+    assert.deepEqual([s.doc.body.getAttribute("class"), s.byId("dialog").hasAttribute("open")], ["/b", false]);
+  });
+
+  // A dialog the new page's mount handler opens is not opened again: the
+  // second showModal would throw.
+  test(`${driver}: a dialog the new page's mount handler opened is left alone`, async (t) => {
+    const thrown = [];
+    const mount = (body) => {
+      try {
+        body.querySelector("dialog").show();
+      } catch (error) {
+        thrown.push(error);
+      }
+    };
+    const s = await page(t, driver, { mount });
+    s.byId("dialog").showModal();
+    await s.refresh();
+    assert.deepEqual([thrown, s.byId("dialog").hasAttribute("open"), s.byId("dialog").matches(":modal")], [[], true, false]);
+  });
+
+  // "Save and close": the code after the call runs when its answer is
+  // handled, before the refresh's fetch is answered; the dialog is closed
+  // at the swap and stays closed.
+  test(`${driver}: a handler that saves and closes leaves the dialog closed`, async (t) => {
+    const s = await page(t, driver, { call: { "X-Templstack-Refresh-Page": "1" }, hold: true });
+    const order = [];
+    hooks.afterSave = () => {
+      s.byId("dialog").close();
+      order.push("closed");
+    };
+    t.after(() => (hooks.afterSave = () => {}));
+    s.state.swapped = () => order.push("swapped");
+    s.byId("dialog").showModal();
+    s.byId("saveClose").dispatch("click");
+    await settle();
+    assert.deepEqual([s.paths(), order], [["/_templstack/call/save", "/a"], ["closed"]]);
+    s.requests.at(-1).respond(200, "text/html", "/a", "", { "X-Templstack-Page": "build1" });
+    await settle();
+    assert.deepEqual([order, s.byId("dialog").hasAttribute("open")], [["closed", "swapped"], false]);
+  });
+
+  // A form in a modal dialog whose function stays and refreshes the page:
+  // the dialog opens again, unless a handler of the answer's event closes
+  // it. The answer is handled, its events dispatched, before the page's
+  // fetch is answered.
+  for (const closing of [false, true]) {
+    test(`${driver}: a form in a dialog that stays and refreshes ${closing ? "is closed by its event's handler" : "opens again"}`, async (t) => {
+      const formData = globalThis.FormData;
+      globalThis.FormData = FakeFormData;
+      t.after(() => (globalThis.FormData = formData));
+      const stay = { "X-Templstack-Stay": "1", "X-Templstack-Refresh-Page": "1", "X-Templstack-Emit": '[["note:saved",""]]' };
+      const fetch = (url, init) => (new URL(url).searchParams.has("_form") ? Promise.resolve(response(204, stay)) : globalThis.fetch(url, init));
+      const s = await page(t, driver, { fetch, hold: true });
+      // The window's events, reached through a prototype as the runtime
+      // reaches the DOM; an on.Event handler is such a listener.
+      Object.setPrototypeOf(s.window, { dispatchEvent: (event) => s.window.fire(event.type, event) });
+      const order = [];
+      s.state.swapped = () => order.push("swapped");
+      s.window.addEventListener("note:saved", () => {
+        order.push("saved");
+        if (closing) s.byId("dialog").close();
+      });
+      s.byId("dialog").showModal();
+      s.byId("note").dispatchEvent(new SubmitEvent());
+      await settle();
+      assert.deepEqual([s.paths().at(-1), order], ["/a", ["saved"]]);
+      s.requests.at(-1).respond(200, "text/html", "/a", "", { "X-Templstack-Page": "build1" });
+      await settle();
+      assert.deepEqual([order, s.byId("dialog").hasAttribute("open")], [["saved", "swapped"], !closing]);
+    });
+  }
 
   // Scenario "Focused field": by id only.
   test(`${driver}: focus and selection come back by id, and only by id`, async (t) => {

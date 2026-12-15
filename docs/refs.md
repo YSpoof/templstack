@@ -54,6 +54,9 @@ using the element reference field except to call its methods is not supported in
 acting on an element outside a handler is not supported in a reactive expression
 ```
 
+A refresh of the page (`ui.RefreshPage()`) opens an open dialog or popover
+with a unique `id` again: `docs/refresh.md`.
+
 A focus trap for menus that are not a `<dialog>` is not there yet: use
 `ShowModal`, which keeps the focus inside, or `inert` on the rest of the
 page.

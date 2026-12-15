@@ -66,6 +66,8 @@ Experimental. What works, each with its guide and its example
   entry (`Snapshot`): `docs/urlstate.md`, `docs/navigation.md`,
   `docs/reactivity.md`; `urlstate`, `snapshots`.
 - Keep across navigation (`Keep()`): `docs/navigation.md`; `keepnav`.
+- Refreshing the page in place (`ui.RefreshPage`, `cx.RefreshPage`), what the
+  visitor entered and the open dialogs kept: `docs/refresh.md`; `language`.
 - Shards, their state, refresh, updates in place with keyed rows:
   `docs/shards.md`; `shards`, `shardstate`, `refresh`, `morph`.
 - Deferred shards: `docs/shards.md`; lazy, debounced and polled shards:

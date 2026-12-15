@@ -26,10 +26,12 @@ server's values.
   `tasksOf`, which read the cookies in a render.
 - `app.templ`: `Layout` sets `lang`, the title and the switch from the cookie;
   `Profile` gives every bound control an `id` (a task's box takes its key):
-  a refresh carries what the visitor entered by those ids.
+  a refresh carries what the visitor entered by those ids. `NoteDialog` is a
+  modal dialog with a bound field.
 - `language_test.go`: the page in each language and the procedures' answers
   (`Answer.RefreshesPage`); `language_e2e_test.go`: the switch and the removal
-  in Chrome.
+  in Chrome, and the scroll position a refresh keeps, also with the focus in
+  the open dialog.
 
-Read `docs/navigation.md` (Refreshing the page). After editing, regenerate:
+Read `docs/refresh.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/language`.
