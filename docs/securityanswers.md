@@ -49,7 +49,12 @@ or bindings, never as structure the server rendered once.
 Path parameters of type `string` and `[]string` never hold `/`, `\` or NUL, nor
 equal `.` or `..`, so a value cannot be used as a path. Typed parameters get
 the decoded value as it is (`.` and `..` excepted): their `UnmarshalText` must
-refuse what it cannot take. [`internal/routes/emit.go`]
+refuse what it cannot take. A literal path has one spelling: the handler
+redirects escapes of unreserved characters and lower-case escapes first. A
+value may arrive with a reserved character raw or escaped (`a$b`, `a%24b`),
+which RFC 3986 tells apart, decoded the same; an encoded slash never splits a
+segment (`docs/routing.md`, Requests).
+[`internal/routes/emit.go`]
 
 A typed link panics on a value its page refuses, so a stored path value a user
 chose (a slug `docs`, `_templstack`, `..`) would make every page that links to
@@ -145,11 +150,17 @@ control. For access control use middleware, as `examples/middleware` does.
 hand-written wrapper is the easy open redirect: `r.PathValue` is decoded, so
 `"/" + rest` for `GET /old/%2Fevil.example` is `//evil.example`, another host,
 and `"/new/" + rest` turns `%3F` into a query. The rules escape each segment of
-a wildcard's value, match no path that holds `%2F`, `%5C`, `%00` or a `.` or
-`..` segment, check every destination with sample values when `ui.Rules` is
+a wildcard's value, apply no redirect rule to a path that holds `%2F`, `%5C`,
+`%00` or a `.` or `..` segment, check every destination with sample values when `ui.Rules` is
 called and again on every answer (a refusal is a 500, logged; an address the
 visitor made longer than 4096 bytes is a 414, not logged), and keep the
-framework's paths and its clean-path redirect first [`ui/rules.go`].
+framework's paths and its redirect to the canonical spelling first
+[`ui/rules.go`]. After that redirect a literal path has one spelling; a check of the
+application's own that runs before the tree (an allowlist by
+`r.URL.EscapedPath()`, a method rule for `/login`) must compare the canonical
+spelling or ask the tree's `Serves`, or `/%6Cogin` passes it. Header rules
+apply to those paths too, matched on segments, so `/docs/a%2Fb` (one segment
+`a/b` below `/docs/`) gets the headers of `/docs/`.
 
 The rules run before the request record and before every directory's
 middleware: a redirect rule answers a guarded path without the guard running,

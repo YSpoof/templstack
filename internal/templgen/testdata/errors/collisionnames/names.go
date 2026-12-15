@@ -1,0 +1,40 @@
+package collisionnames
+
+// Every exported name of rx, which the template imports with a dot, is
+// declared here, as each kind of declaration: each gets the report at its
+// declaration. TestCollisionNames keeps the list equal to rx's.
+
+type (
+	Append       struct{}
+	Attr         struct{}
+	Attrs        struct{}
+	Bind         struct{}
+	BindAt       struct{}
+	BindField    struct{}
+	BindGroup    struct{}
+	BindOption   struct{}
+	Class        struct{}
+	Computed     struct{}
+	ConfirmLeave struct{}
+	Debounce     struct{}
+)
+
+func Derived()     {}
+func Dispatch()    {}
+func Effect()      {}
+func ElementByID() {}
+func ElementRef()  {}
+func Event()       {}
+func Format()      {}
+func If()          {}
+func Join()        {}
+
+var (
+	Keep, Lazy, ParseDecimal, ParseInt int
+	ParsedInt, Query, QueryFlag, Ref   int
+)
+
+const (
+	Signal, Snapshot, State, Style = 1, 2, 3, 4
+	Text, With, Without            = 5, 6, 7
+)

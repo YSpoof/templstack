@@ -45,12 +45,12 @@ func Handler() http.Handler {
 			return
 		}
 		escaped := r.URL.EscapedPath()
-		if clean := templstackClean(escaped); clean != escaped {
-			unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
-			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
+		if canonical := templstackCanonical(escaped); canonical != escaped {
+			unescaped, _ := url.PathUnescape(canonical) // valid: the escaped path was
+			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: canonical, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 			return
 		}
-		if templstackAsset(r.URL.Path) {
+		if templstackAsset(escaped) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
@@ -66,18 +66,19 @@ func Handler() http.Handler {
 // page, an endpoint, a browser file of the framework) under any method; it is
 // false where Handler would answer with its not-found page. It runs no
 // middleware and has no effect: an application with a router of its own asks
-// it before handing a request to Handler (docs/routing.md).
+// it before handing a request to Handler (docs/routing.md). A path that
+// Handler redirects to its canonical spelling is answered for that spelling.
 func Serves(r *http.Request) bool {
 	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
 		return true
 	}
-	clean := templstackClean(r.URL.EscapedPath())
-	unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
-	return templstackAsset(unescaped) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: clean})
+	canonical := templstackCanonical(r.URL.EscapedPath())
+	unescaped, _ := url.PathUnescape(canonical) // valid: the escaped path was
+	return templstackAsset(canonical) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: canonical})
 }
 
-// templstackAsset reports whether p, a decoded clean path, is the framework's
-// browser files or the directory that holds them.
+// templstackAsset reports whether p, a canonical escaped path, is the
+// framework's browser files or the directory that holds them.
 func templstackAsset(p string) bool {
 	return strings.HasPrefix(p, templstackui.AssetsPath) || p == strings.TrimSuffix(templstackui.AssetsPath, "/")
 }
@@ -118,9 +119,14 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	return templstackMux
 })
 
-// templstackFound reports whether a pattern of mux matches the path of u under
-// a method the tree serves.
+// templstackFound reports whether a pattern of mux matches the path of u, a
+// canonical one, under a method the tree serves. The mux takes a segment
+// that decodes to a slash alone for the end of the path (/%2F for /), so
+// such a path names nothing.
 func templstackFound(mux *http.ServeMux, u *url.URL) bool {
+	if strings.Contains(u.EscapedPath()+"/", "/%2F/") {
+		return false
+	}
 	for _, method := range []string{"GET"} {
 		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
 			return true
@@ -137,15 +143,34 @@ func templstackPage(mux *http.ServeMux, pattern string, h http.Handler) {
 	mux.Handle("POST "+strings.TrimPrefix(pattern, "GET "), templstackui.FormPost(h))
 }
 
-// templstackClean returns the escaped path as ServeMux cleans it: rooted,
-// without dot elements or repeated slashes, keeping a trailing slash.
-func templstackClean(p string) string {
-	if p == "" {
-		return "/"
+// templstackCanonical returns the canonical spelling of the escaped path p,
+// the normal form of RFC 3986: in each segment between slashes, escapes in
+// upper case and an escape of an unreserved character decoded, all else as
+// written, but an escaped . or .. kept escaped, data as the mux reads it;
+// then the path as ServeMux cleans it: rooted, without dot elements or
+// repeated slashes, keeping a trailing slash.
+func templstackCanonical(p string) string {
+	segments := strings.Split(p, "/")
+	for i, s := range segments {
+		var b strings.Builder
+		for j := 0; j < len(s); j++ {
+			if s[j] != '%' {
+				b.WriteByte(s[j])
+				continue
+			}
+			e := strings.ToUpper(s[j : j+3]) // valid: an escaped path is
+			if c, _ := url.PathUnescape(e); strings.Contains("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~", c) {
+				e = c
+			}
+			b.WriteString(e)
+			j += 2
+		}
+		segments[i] = b.String()
+		if v := segments[i]; (v == "." || v == "..") && v != s {
+			segments[i] = strings.Repeat("%2E", len(v))
+		}
 	}
-	if p[0] != '/' {
-		p = "/" + p
-	}
+	p = "/" + strings.Join(segments, "/")
 	clean := path.Clean(p)
 	if p[len(p)-1] == '/' && clean != "/" {
 		clean += "/"

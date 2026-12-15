@@ -241,6 +241,13 @@ const (
 	shardLocalText = "reads state that is not an argument of this shard, so a change of it does not render the shard again; pass the signal as an argument of the shard, or read it in a reactive text"
 )
 
+// besideRef is the warning for the ref named ref spread on el beside a
+// value that may carry a ref.
+func besideRef(el, ref string) string {
+	return "<" + el + "> spreads ref " + ref + " and another value that may carry a ref, and HTML keeps only the first data-ts-ref: " +
+		"a ref in that value would be dropped; write { Join(" + ref + ".Attr(), attrs)... } with that value as attrs, which fails the render when both carry one"
+}
+
 func TestWarnings(t *testing.T) {
 	for name, want := range map[string][]string{
 		"implicit": {
@@ -298,9 +305,12 @@ func TestWarnings(t *testing.T) {
 			`names.templ:19:24: event "templstack:shard" is dispatched on the document only and never reaches the window: write { on.Document(on.Event(...))... }`,
 			`names.templ:20:14: the runtime dispatches no event "TEMPLSTACK:leave"; its events are ` + frameworkNames,
 		},
-		"ownref": {
-			"dialog.templ:14:12: <dialog> spreads ref own and another value that may carry a ref, and HTML keeps only the first data-ts-ref: " +
-				"a ref in that value would be dropped; write { Join(own.Attr(), attrs)... } with that value as attrs, which fails the render when both carry one",
+		"ownref": { // beside.templ: Known and Leave are silent, Unknown warns
+			"beside.templ:60:9: " + besideRef("div", "own"),
+			"beside.templ:61:9: " + besideRef("div", "other"),
+			"beside.templ:62:9: " + besideRef("div", "third"),
+			"beside.templ:62:29: " + besideRef("div", "fourth"),
+			"dialog.templ:14:12: " + besideRef("dialog", "own"),
 		},
 		"plainstate": {
 			"state.templ:9:5: reads state but is rendered once on the server" + hint,

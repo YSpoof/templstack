@@ -78,7 +78,9 @@ html[data-templstack-busy]::before {
 ## Paths below `/_templstack/`
 
 These paths are not an interface: a framework version may rename or drop any
-of them. Load the runtime with `@ui.Scripts()`.
+of them. Load the runtime with `@ui.Scripts()`. Each answers under its plain
+spelling only: the route tree's handler redirects another percent-encoding,
+and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 
 | Path | Meaning |
 | --- | --- |

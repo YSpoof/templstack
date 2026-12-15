@@ -37,9 +37,12 @@ type Rule struct {
 //		ui.Rule{Path: "/docs/", Header: http.Header{"X-Robots-Tag": {"noindex"}}},
 //	))
 //
-// The request target *, a path that is not clean, a path under AssetsPath
-// and a path holding an encoded slash, backslash or NUL, or a . or ..
-// segment, go to h untouched. Otherwise every matching header rule sets its
+// A path that is not in its canonical spelling (docs/routing.md,
+// "Requests"), unclean ones included, is redirected to it with 307, query
+// kept, as the generated Handler does, before any rule or h sees it. The
+// request target * and a path under AssetsPath go to h untouched. A path
+// holding an encoded slash, backslash or NUL, or a . or .. segment, gets
+// header rules, matched on its segments, but no redirect rule. Otherwise every matching header rule sets its
 // headers, in the order given, a later value replacing an earlier one; then
 // the most specific matching redirect rule answers, as a page that
 // redirects does; without one, h serves the request. A redirect rule wins
@@ -51,7 +54,8 @@ type Rule struct {
 // Rules panics, naming the rule, on a rule it cannot apply: a pattern the
 // mux refuses, a method, a host or AssetsPath in it, two redirect patterns
 // the mux finds conflicting, a destination the redirect rule refuses (an
-// absolute one needs AllowRedirect of its origin before Rules is called), a
+// absolute one needs AllowRedirect of its origin before Rules is called, a
+// path of the site in its canonical spelling only), a
 // wildcard Path does not have, and a header the framework or the handler
 // sets (Cache-Control, Content-Type, Location, Set-Cookie, an X-Templstack-
 // name and others; docs/routing.md).
@@ -165,7 +169,14 @@ func (pr *pathRules) loop() string {
 		to := start.sample
 		for range len(pr.ordered) + 1 {
 			r, err := http.NewRequest(http.MethodGet, to, nil)
-			if !LocalPath(to) || err != nil || !ruled(r) {
+			if !LocalPath(to) || err != nil {
+				break
+			}
+			// The rules see the destination in its canonical spelling.
+			canonical := canonicalPath(r.URL.EscapedPath())
+			r.URL.Path, _ = url.PathUnescape(canonical) // valid: the escaped path was
+			r.URL.RawPath = canonical
+			if !ruled(r) || !redirectable(r) {
 				break
 			}
 			next, _ := ruleFor(pr.redirects, r).(*redirectRule)
@@ -335,6 +346,16 @@ func newRedirectRule(rule Rule) (*redirectRule, error) {
 		}
 		return nil, fmt.Errorf("Redirect %q is no redirect destination: a path that starts with one /, or an absolute http or https URL", rule.Redirect)
 	}
+	// A path of this site in another spelling would be redirected to the
+	// canonical one, and from there by this rule again.
+	if start == 0 {
+		if _, err := url.PathUnescape(dest); err != nil {
+			return nil, fmt.Errorf("Redirect %q has a malformed escape", rule.Redirect)
+		}
+		if canonical := canonicalPath(dest); canonical != dest {
+			return nil, fmt.Errorf("Redirect %q is not in its canonical spelling (docs/routing.md, Requests), to which a request is redirected first: write %q", rule.Redirect, canonical+tail)
+		}
+	}
 	return rr, nil
 }
 
@@ -409,6 +430,16 @@ func escapeQuery(q string) string {
 }
 
 func (pr *pathRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// A path in another spelling gets the generated handler's redirect here
+	// already, so neither a rule nor a handler beside the tree (an
+	// http.ServeMux decodes segments) sees it. A request without a path
+	// (CONNECT host:port) has no spelling: it goes to next untouched.
+	escaped := r.URL.EscapedPath()
+	if canonical := canonicalPath(escaped); r.RequestURI != "*" && escaped != "" && canonical != escaped {
+		unescaped, _ := url.PathUnescape(canonical) // valid: the escaped path was
+		http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: canonical, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
+		return
+	}
 	if !ruled(r) {
 		pr.next.ServeHTTP(w, r)
 		return
@@ -420,7 +451,7 @@ func (pr *pathRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if ruleFor(pr.redirects, r) != nil {
+	if redirectable(r) && ruleFor(pr.redirects, r) != nil {
 		pr.redirects.ServeHTTP(w, r) // sets the wildcard values
 		return
 	}
@@ -437,18 +468,23 @@ func ruleFor(mux *http.ServeMux, r *http.Request) http.Handler {
 	return nil
 }
 
-// ruled reports whether rules apply to r. The request target *, a path
-// that is not clean and the framework's paths go to the handler untouched,
-// tested as the generated Handler tests them, so its 400 and 307 come
-// first. A path holding an encoded slash, backslash or NUL, or a . or ..
-// segment, matches no rule: a wildcard value never holds a separator the
-// client hid.
+// ruled reports whether rules apply to r: not to the request target * nor
+// to the framework's paths, tested as the generated Handler tests them, so
+// its 400 comes first; not to a request without a path (CONNECT) or a path
+// in another spelling (ServeHTTP redirects it first).
 func ruled(r *http.Request) bool {
 	escaped := r.URL.EscapedPath()
-	if r.RequestURI == "*" || cleanPath(escaped) != escaped || underAssets(r.URL.Path) {
-		return false
-	}
-	lower := strings.ToLower(escaped)
+	return r.RequestURI != "*" && canonicalPath(escaped) == escaped && !underAssets(escaped)
+}
+
+// redirectable reports whether redirect rules apply to r, to which rules
+// apply: not to a path holding an encoded slash, backslash or NUL, or a . or
+// .. segment once decoded, so a wildcard value never holds a separator the
+// client hid (nor a segment that is an encoded slash alone, which the mux
+// would take for the end of the path). Header rules apply, matched on the
+// segments.
+func redirectable(r *http.Request) bool {
+	lower := strings.ToLower(r.URL.EscapedPath())
 	if strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c") || strings.Contains(lower, "%00") {
 		return false
 	}
@@ -460,22 +496,43 @@ func ruled(r *http.Request) bool {
 	return true
 }
 
-// underAssets reports whether the decoded path p is under AssetsPath, with
-// or without its trailing slash.
+// underAssets reports whether the path p is under AssetsPath, with or
+// without its trailing slash.
 func underAssets(p string) bool {
 	return strings.HasPrefix(p, AssetsPath) || p == strings.TrimSuffix(AssetsPath, "/")
 }
 
-// cleanPath returns the escaped path p as ServeMux cleans it, as the
-// generated templstackClean does: rooted, without dot elements or repeated
-// slashes, keeping a trailing slash.
-func cleanPath(p string) string {
-	if p == "" {
-		return "/"
+// unreserved holds the unreserved characters of RFC 3986.
+const unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+
+// canonicalPath returns the canonical spelling of the escaped path p, as
+// the generated templstackCanonical does: the normal form of RFC 3986 for
+// each segment between slashes (escapes in upper case, an escape of an
+// unreserved character decoded, all else as written), but an escaped . or
+// .. kept escaped; then the path as ServeMux cleans it: rooted, without dot
+// elements or repeated slashes, keeping a trailing slash.
+func canonicalPath(p string) string {
+	segments := strings.Split(p, "/")
+	for i, s := range segments {
+		var b strings.Builder
+		for j := 0; j < len(s); j++ {
+			if s[j] != '%' {
+				b.WriteByte(s[j])
+				continue
+			}
+			e := strings.ToUpper(s[j : j+3]) // valid: an escaped path is
+			if c, _ := url.PathUnescape(e); strings.Contains(unreserved, c) {
+				e = c
+			}
+			b.WriteString(e)
+			j += 2
+		}
+		segments[i] = b.String()
+		if v := segments[i]; (v == "." || v == "..") && v != s {
+			segments[i] = strings.Repeat("%2E", len(v))
+		}
 	}
-	if p[0] != '/' {
-		p = "/" + p
-	}
+	p = "/" + strings.Join(segments, "/")
 	clean := path.Clean(p)
 	if p[len(p)-1] == '/' && clean != "/" {
 		clean += "/"

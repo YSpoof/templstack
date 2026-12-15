@@ -142,7 +142,8 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 // named by their content, cached for a year; exprs.js and pages.js there,
 // and every file at its plain path, are revalidated on every use, so a new
 // build is picked up at once, and an unchanged file costs a 304. Another
-// HASH or an unknown name answers 404 with Cache-Control: no-store. Files
+// HASH, an unknown name, or a name spelled with a percent-escape answers
+// 404 with Cache-Control: no-store. Files
 // go gzip-compressed to a browser that accepts it. In development mode it
 // answers 403 to a request for a name other than a local one (see
 // TEMPLSTACK_DEV_HOSTS).
@@ -163,6 +164,12 @@ func Assets() http.Handler {
 		r, report := collectFailures(r)
 		defer report()
 		noteEntry(r)
+		// Every name served here is plain ASCII without escapes, so a path
+		// that escapes a character is no name: one spelling per file.
+		if r.URL.EscapedPath() != r.URL.Path {
+			notFound(rw, r)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, callPath) {
 			calls.ServeHTTP(rw, r)
 			return

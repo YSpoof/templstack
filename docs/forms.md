@@ -144,7 +144,8 @@ templ Page() {
   the server and never shows a later error of a form submitted in place: pass
   the form to a generic `templ Field[T any](f ui.Form[T], name string)`.
   `templstack generate` warns for `Error`, `Pending` and `Failed` read in an
-  argument of a component call.
+  argument of a component call, but not in one of `@Text` or `@Effect`, which
+  follow the form: `@Effect(f.Pending(), func(v bool) { ... })`.
 
 ## Where a form posts
 

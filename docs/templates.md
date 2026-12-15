@@ -56,8 +56,10 @@ The dot import brings these names: `State`, `Signal`, `Derived`, `Computed`,
 `Lazy`, `Debounce`, `Class`, `Style`, `Append`, `With`, `Without`, `Event`,
 `Ref`, `ElementRef`, `ElementByID`, `Keep`, `ConfirmLeave`, `Dispatch`,
 `ParseInt`, `ParseDecimal`, `ParsedInt`; a test (`rx/exported_test.go`) keeps
-the list. If your package declares one of them, `templstack generate` reports it
-once, at the declaration (`testdata/errors/collisionfiles`); rename it, or use
+the list. If your package declares one of them, as a type, function, variable
+or constant, in a Go file or a template, `templstack generate` reports it once,
+at the declaration (`internal/templgen/testdata/errors/collisionfiles`,
+`collisionnames`); rename it, or use
 the prefix instead: `import
 "github.com/yspoof/templstack/rx"`, `rx.State(ctx, 0)`. Names only generated code uses live in
 `github.com/yspoof/templstack/rx/ref`; Go helpers that need a referenced form import it
@@ -206,7 +208,11 @@ templ Button(attrs templ.Attributer, label string) {
   given, `<dialog { Join(own.Attr(), attrs)... }>`: two refs then fail the
   render. Two separate spreads that each carry a ref are not caught at run
   time: the generator warns on an element that spreads its own ref's `Attr()`
-  next to a parameter or variable.
+  next to a value that may carry one: a parameter or variable, a call of the
+  application that returns attributes, or another ref's `Attr()`. A form's
+  `Attrs()`, the framework's own attribute calls (`Attr`, `Attrs`, `Bind` and
+  its forms, `Keep`, `ConfirmLeave`, the handlers and triggers of `on`) and a
+  `templ.Attributes{...}` literal carry none, so they do not warn.
 - A ref whose methods the element lacks (`ShowModal` on a `<div>`) does
   nothing, logged once in development mode (`docs/refs.md`).
 - Refused as arguments: `Bind`, `BindGroup`, `BindAt` and `BindField`, whose

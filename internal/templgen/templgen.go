@@ -19,6 +19,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -70,11 +71,23 @@ func (l ErrorList) Error() string {
 	return strings.Join(lines, "\n")
 }
 
+// sorted sorts l by position, with the names that rx, imported with a dot,
+// meets first: other errors may follow from them.
 func (l ErrorList) sorted() ErrorList {
 	slices.SortStableFunc(l, func(a, b Error) int {
-		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Column, b.Column))
+		return cmp.Or(cmp.Compare(laterThanCollision(a), laterThanCollision(b)),
+			cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Column, b.Column))
 	})
 	return l
+}
+
+// laterThanCollision is 0 for the report of a name that rx, imported with a
+// dot, meets, and 1 for any other error.
+func laterThanCollision(e Error) int {
+	if strings.Contains(e.Msg, dotCollision) {
+		return 0
+	}
+	return 1
 }
 
 // Generator generates packages. It keeps the type-checked imports between
@@ -388,8 +401,11 @@ const dotCollision = ` already declared through dot-import of package rx ("` + r
 // remapAt is remap with at moving a position in a file to its template. An
 // error repeated at one place is reported once: the type checker reports a
 // collision with a dot-imported name once per file that has the import.
+// An error that names a colliding name follows from the collision, as the
+// files with the import see rx's object, and is dropped.
 func remapAt(err error, files []*file, at func(*file, token.Position, string) Error) error {
 	var out ErrorList
+	collisions := map[string]bool{}
 	seen := map[Error]bool{}
 	add := func(e Error) {
 		if !seen[e] {
@@ -409,6 +425,7 @@ func remapAt(err error, files []*file, at func(*file, token.Position, string) Er
 			}
 			p, msg = e.Fset.Position(e.Pos), e.Msg
 			if name, ok := strings.CutSuffix(msg, dotCollision); ok {
+				collisions[name] = true
 				msg += "; rx imported with a dot brings " + name + " into each file that imports it so: rename this declaration, or import rx by its name in each of those files"
 			}
 		case *scanner.Error:
@@ -423,7 +440,22 @@ func remapAt(err error, files []*file, at func(*file, token.Position, string) Er
 		}
 		add(at(files[i], p, msg))
 	}
+	out = slices.DeleteFunc(out, func(e Error) bool { return laterThanCollision(e) == 1 && namesAny(e.Msg, collisions) })
 	return out.sorted()
+}
+
+// identifier matches a Go identifier in an error message.
+var identifier = regexp.MustCompile(`[\p{L}_][\p{L}\p{N}_]*`)
+
+// namesAny reports whether msg names one of names as a name of the package:
+// a whole identifier, not a selected one such as the Join of strings.Join.
+func namesAny(msg string, names map[string]bool) bool {
+	for _, m := range identifier.FindAllStringIndex(msg, -1) {
+		if names[msg[m[0]:m[1]]] && (m[0] == 0 || msg[m[0]-1] != '.') {
+			return true
+		}
+	}
+	return false
 }
 
 // templates returns the paths of the templates in dir. A symbolic link is

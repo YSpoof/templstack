@@ -404,15 +404,16 @@ the parameter, and its doc comment says when:
 
 - a `string` or rest value that is empty, `.` or `..`, or holds `/`, `\` or a
   NUL byte;
-- a typed value whose `MarshalText` fails or returns an empty text, `.` or
-  `..`, or a text that the type's `UnmarshalText` refuses (a typed text may
+- a typed value whose `MarshalText` fails or returns an empty text, `.`, `..`
+  or `/`, or a text that the type's `UnmarshalText` refuses (a typed text may
   hold `/` or `\`: it is escaped and arrives unchanged);
 - a value that gives a URL a more specific route serves: `Post(slug)` at
   `/{slug}` beside the page `/docs` panics for `"docs"`, as `Files(path...)`
   beside `files/new` does for `Files("new")`;
-- a URL whose decoded path starts with the segment `_templstack`, which the
-  framework's browser files serve: `Post("_templstack")`, a typed
-  `"_templstack/x"`, or a root rest link `Home("_templstack")`.
+- a URL whose path starts with the segment `_templstack`, which the
+  framework's browser files serve: `Post("_templstack")` or a root rest link
+  `Home("_templstack", "x")`; a typed `"_templstack/x"` is one segment,
+  `/_templstack%2Fx`, and reaches the page.
 
 A link panics because a refused value is a bug in the caller, but a value a
 user chose and the application stores (a slug, a file name) reaches every page
@@ -478,6 +479,12 @@ mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { io
 mux.Handle("/", Handler())
 server := &http.Server{Addr: *addr, Handler: ui.Hosts(mux, *addr), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 ```
+
+`ui.Rules` (Redirects and headers by path) around such a mux redirects a path
+that is not in its canonical spelling before any rule or handler sees it. A
+handler of the application mounted beside the tree without `ui.Rules` sees
+paths as sent (`GET /%68ealthz` reaches `/healthz`): compare the canonical
+form, or route by `Serves`.
 
 An application with a router of its own, which routes by raw path and has no
 `http.ServeMux`, asks the tree before it hands a request over: `Serves(r)`,
@@ -545,12 +552,33 @@ The handler answers `GET` and `HEAD` on a page's URL, and `POST` for a form
 submission (`?_form=NAME`, `docs/forms.md`); `templstackPage` registers both.
 Any other method there gets 405, and so does a `POST` without `_form`, also
 with a wrong parameter type (`POST /posts/abc`). Any other path
-gets the error page. A path that is not clean (a `.` or `..` element, repeated
-slashes, no leading slash) is redirected with 307 to the clean path, query kept,
-first. The prefix `/_templstack/`, with or without its slash and also when
-percent-encoded (`/%5Ftemplstack`), belongs to the browser files and is never
-given to a page. The request target `*` (`OPTIONS *`) is not redirected; it
-gets 400.
+gets the error page.
+
+Each path has one canonical spelling, the normal form of RFC 3986 (section
+6.2.2) for every segment between slashes: escapes in upper case, an escape of
+an unreserved character (letter, digit, `-`, `.`, `_`, `~`) decoded, every
+other escape and raw character left as it is, but an escaped `.` or `..`
+segment kept escaped (`%2E`, data as the mux reads it); then the path cleaned
+(no `.` or `..` element, no repeated slashes). A request in another spelling is
+redirected first, for every method, with 307 to the canonical one, query kept,
+in one step: `/posts/../%61bout` goes to `/about`, `/caf%c3%a9` to
+`/caf%C3%A9`. Reserved characters raw and escaped are both canonical and give a
+parameter the same value (`/tags/a$b`, `/tags/a%24b`), so links of typed links,
+`url.PathEscape` and `encodeURIComponent` are served without a redirect, while a
+literal segment, only letters, digits, `-`, `.` and `~`, has one spelling.
+An encoded slash stays inside its
+segment, so `/a%2Fb` is never the page `/a/b`, `/%2F` names nothing and
+`/_templstack%2Fx` is not the browser files; a malformed escape (`/%zz`) gets
+400 from `net/http`. The prefix `/_templstack/`, with or without its slash,
+belongs to the browser files and is never given to a page. The request target
+`*` (`OPTIONS *`) is not redirected; it gets 400.
+
+A rule of the application's own that runs before the handler and reads the
+path (an allowlist, a method rule) compares the canonical spelling, or asks
+`Serves` and lets the handler redirect first. `ui.Page` and `ui.Assets`
+mounted on a mux of the application's own get no redirect: `ui.Assets` serves
+its names under their plain spelling only, and a page behind `ui.Page` sees
+whatever spelling that mux let through.
 
 ## Redirects and headers by path
 
@@ -570,21 +598,25 @@ A rule has `Path` and either `Redirect` with `Status` (301, 302, 303, 307 or
 written down) or `Header`. `Path` is a pattern of `http.ServeMux` without method
 or host: literal segments, `{name}`, a last `{name...}`, a trailing `/` for a
 subtree, `{$}` for the exact path. `/docs/` does not match `/docs`: the mux's
-own redirect to the slash is no rule, and rules never answer a redirect you did
-not write.
+own redirect to the slash is no rule, and the only redirect you did not write
+is the one to a path's canonical spelling.
 
 For each request, in order [`ui/rules.go`]:
 
-1. The request target `*`, a path that is not clean and the prefix
-   `/_templstack/` (as in Requests, encoded or not, with or without its slash)
-   go to the handler untouched: its 400 and 307 come first, and the browser
+1. A path not in its canonical spelling (Requests), unclean ones included, is
+   redirected with 307 to it, query kept, as `Handler()` does, before any rule
+   or handler sees it.
+2. The request target `*`, a request without a path (`CONNECT host:port`) and
+   the prefix `/_templstack/` (with or without its slash) go to the handler
+   untouched: its 400 comes first, and the browser
    files, calls and shards never see a rule.
-2. A path holding `%2F`, `%5C` or `%00` (any case), or a segment that decodes to
-   `.` or `..`, matches no rule and goes to the handler.
-3. Every matching header rule sets its headers, in the order given; a later
+3. A path holding `%2F`, `%5C` or `%00`, or a segment that decodes to `.` or
+   `..`, gets the header rules, matched on its segments (`/docs/a%2Fb` is
+   below `/docs/`), and no redirect rule.
+4. Every matching header rule sets its headers, in the order given; a later
    rule's value for a name replaces an earlier one's.
-4. The most specific matching redirect rule (the mux's precedence) answers.
-5. Otherwise the handler serves the request.
+5. The most specific matching redirect rule (the mux's precedence) answers.
+6. Otherwise the handler serves the request.
 
 Rules win over pages: a redirect rule for `/about` serves the redirect even
 when `/about` is a page, without a warning, since the handler is opaque. They
@@ -602,7 +634,10 @@ none (`/old?page=2` to `/new?page=2`); a destination with its own query keeps
 only its own; a fragment of the destination stays after the query. A
 destination that the request's path or query makes longer than 4096 bytes, the
 limit of every destination, gets `414 URI Too Long`, not logged: the visitor's
-doing, not a bug.
+doing, not a bug. A destination path of the site must be in its canonical
+spelling (Requests): `ui.Rules` panics at `Redirect: "/%61"` or `"/a//"`,
+naming the spelling to write, since a request would be redirected back to the
+canonical one and around again.
 
 A redirect rule answers as a page that renders `@ui.Redirect` does
 (`docs/navigation.md`): a document load gets the status and `Location`; the

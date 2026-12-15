@@ -100,6 +100,20 @@ func TestAssetsNotFound(t *testing.T) {
 	}
 }
 
+// TestAssetsOneSpelling: a name is served under its plain spelling only,
+// also with Assets mounted alone, where no generated handler redirected
+// another spelling first.
+func TestAssetsOneSpelling(t *testing.T) {
+	for _, path := range []string{"/_templstack/%72untime.js", "/_templstack/runtime%2Ejs", "/_templstack/call/x%2Fy", "/_templstack/l%69ve"} {
+		if rec := request(http.MethodGet, path); rec.Code != http.StatusNotFound || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: status %d, Cache-Control %q, want 404 no-store", path, rec.Code, rec.Header().Get("Cache-Control"))
+		}
+	}
+	if rec := request(http.MethodGet, ui.AssetsPath+"runtime.js"); rec.Code != http.StatusOK {
+		t.Errorf("runtime.js: status %d, want 200", rec.Code)
+	}
+}
+
 func TestAssetsMethods(t *testing.T) {
 	rec := request(http.MethodPost, ui.AssetsPath+"runtime.js")
 	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET, HEAD" {

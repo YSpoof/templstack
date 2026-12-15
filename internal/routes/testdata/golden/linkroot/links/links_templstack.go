@@ -32,11 +32,11 @@ func templstackURL(s string) templstackc.SafeURL {
 	return templstackc.SafeURL(s)
 }
 
-// templstackAssets returns the path p. It panics when p, decoded, starts
+// templstackAssets returns the path p, escaped. It panics when p starts
 // with the segment _templstack: the handler gives such a path to the
 // framework's browser files.
 func templstackAssets(link, param, p string) string {
-	if d, _ := url.PathUnescape(p); d == "/_templstack" || strings.HasPrefix(d, "/_templstack/") {
+	if p == "/_templstack" || strings.HasPrefix(p, "/_templstack/") {
 		panic(link + ": parameter " + param + " gives the URL " + strconv.Quote(p) + ", which the framework's browser files serve: a first segment may not be _templstack")
 	}
 	return p

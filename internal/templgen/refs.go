@@ -57,16 +57,49 @@ func (r *rewriter) refAttrs() {
 }
 
 // besideSpread warns when the Attr call of the ref named name is spread on
-// an element next to a spread that is no marker call, a parameter or a
-// variable, which may carry a ref of its own: HTML keeps the first
-// data-ts-ref, so one of the two would do nothing. Join sees both refs.
+// an element next to a spread that may carry a ref of its own: HTML keeps
+// the first data-ts-ref, so one of the two would do nothing. Join sees both
+// refs.
 func (r *rewriter) besideSpread(call *ast.CallExpr, name string) {
 	el, at := r.spread(call), r.source(call.Pos())
-	if el == nil || !slices.ContainsFunc(el.spreads, func(p position) bool { return p != at && !r.markers[p] }) {
+	if el == nil || !slices.ContainsFunc(el.spreads, func(p position) bool { return p != at && r.mayCarryRef(p) }) {
 		return
 	}
 	r.warnAt(call.Pos(), "<"+el.name+"> spreads ref "+name+" and another value that may carry a ref, and HTML keeps only the first data-ts-ref: "+
 		"a ref in that value would be dropped; write { Join("+name+".Attr(), attrs)... } with that value as attrs, which fails the render when both carry one")
+}
+
+// mayCarryRef reports whether the spread at p may carry a ref: it is not a
+// call whose result the generator knows, a marker (rx's forms, on's
+// handlers and triggers), a form's Attrs or a templ.Attributes literal. A
+// parameter, a variable, the application's call and another ref's Attr
+// may.
+func (r *rewriter) mayCarryRef(p position) bool {
+	if r.markers[p] {
+		return false
+	}
+	switch e := ast.Unparen(r.spreadExpr(p)).(type) {
+	case *ast.CompositeLit:
+		return !isNamed(r.pkg.Info.TypeOf(e), templPath, "Attributes")
+	case *ast.CallExpr:
+		sel, ok := ast.Unparen(e.Fun).(*ast.SelectorExpr)
+		s := r.pkg.Info.Selections[sel]
+		return !ok || s == nil || s.Kind() != types.MethodVal || sel.Sel.Name != "Attrs" || !isNamed(s.Recv(), uiPath, "Form")
+	}
+	return true
+}
+
+// spreadExpr returns the Go expression of the spread at template position
+// p, the outermost expression that starts there, or nil.
+func (r *rewriter) spreadExpr(p position) ast.Expr {
+	var found ast.Expr
+	ast.Inspect(r.ast, func(n ast.Node) bool {
+		if e, ok := n.(ast.Expr); ok && found == nil && r.source(e.Pos()) == p {
+			found = e
+		}
+		return found == nil
+	})
+	return found
 }
 
 // elementsByID checks the calls of rx.ElementByID in the template's Go code:

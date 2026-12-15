@@ -46,7 +46,7 @@ It covers, for its directory and those below:
 - a group's pages and endpoints: `staff`, a group with `StaffOnly`, guards
   `/dashboard`. An unknown path never selects a group's own level.
 
-Not covered: the clean-path redirect, the browser files under `/_templstack/`,
+Not covered: the redirect to the canonical path, the browser files under `/_templstack/`,
 `OPTIONS *`, the mux's 405 for another method on a page URL, and the checks
 of a form submission that need no application code (405 without `_form`,
 403, 404, 415): they run before it. A form submission's function runs

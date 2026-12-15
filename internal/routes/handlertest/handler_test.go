@@ -148,10 +148,11 @@ func TestParameterFirstHandler(t *testing.T) {
 		{"GET", "/_templstack/runtime.js", 200, "assets /_templstack/runtime.js"},
 		{"GET", "/_templstack/members", 200, "assets /_templstack/members"},
 		{"GET", "/_templstack", 200, "assets /_templstack"}, // not a value for a root parameter
-		// The decoded path decides, as for the browser files and the mux.
-		{"GET", "/%5Ftemplstack", 200, "assets /_templstack"},
-		{"GET", "/%5ftemplstack/runtime.js", 200, "assets /_templstack/runtime.js"},
-		{"GET", "/%5Ftemplstack%2Fmembers", 200, "assets /_templstack/members"},
+		// Another spelling is redirected; an encoded slash makes one segment,
+		// the parameter's value, which a string parameter refuses.
+		{"GET", "/%5Ftemplstack", 307, ""},
+		{"GET", "/%5ftemplstack/runtime.js", 307, ""},
+		{"GET", "/_templstack%2Fmembers", 404, ""},
 		{"GET", "/ana", 200, "rootparam.Post ana"},
 		{"GET", "/nothing/at/all", 404, ""},
 	})
@@ -448,11 +449,10 @@ func TestPageListWithoutHandler(t *testing.T) {
 	}
 }
 
-// TestEscapedPaths: the path is cleaned in its escaped form, so encoded
-// slashes and dots are data inside a segment, not structure. A string or
-// rest parameter whose decoded value is . or .., or holds a slash, a
-// backslash or a NUL byte, names no page; a typed parameter's UnmarshalText
-// decides.
+// TestEscapedPaths: encoded slashes and dots are data inside a segment, not
+// structure. A string or rest parameter whose decoded value is . or .., or
+// holds a slash, a backslash or a NUL byte, names no page; a typed
+// parameter's UnmarshalText decides.
 func TestEscapedPaths(t *testing.T) {
 	const missing = "app.Layout{app.Oops 404}"
 	serve(t, tails.Handler(), []exchange{
@@ -470,7 +470,7 @@ func TestEscapedPaths(t *testing.T) {
 		{"GET", "/files/a/b%5Cc", 404, missing},
 		{"GET", "/files/a/b%00c/d", 404, missing},
 		{"GET", "/docs/%2E%2E", 404, missing},
-		{"GET", "/docs/%2e", 404, missing},
+		{"GET", "/docs/%2E", 404, missing},
 		{"GET", "/files/a/%2E%2E", 404, missing},
 		{"GET", "/posts/7/%2E%2E", 404, missing},
 	})
@@ -495,10 +495,13 @@ func TestEscapedPaths(t *testing.T) {
 		{"GET", "/tags/a%5Cb", 200, "app.Layout{tags.Tag a\\b}"},
 	})
 	// A dot element written as such is structure: the path is redirected.
+	// Another spelling of an encoded dot is redirected to %2E.
 	for path, want := range map[string]string{
 		"/files/a/../b":    "/files/b",
 		"/files/a/./b":     "/files/a/b",
 		"/files/a%2F/../b": "/files/b",
+		"/docs/%2e":        "/docs/%2E",
+		"/files/a/%2e.":    "/files/a/%2E%2E",
 	} {
 		r := httptest.NewRequest("GET", path, nil)
 		rec := httptest.NewRecorder()

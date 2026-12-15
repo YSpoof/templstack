@@ -67,31 +67,41 @@ func (t *tree) emit(routes []*route) *Output {
 	for _, imp := range imports {
 		fmt.Fprintf(b, "\t%s %s\n", imp.alias, strconv.Quote(imp.path))
 	}
-	// An unclean path is redirected to its clean form first, for every
-	// method, as the mux does, so no unclean name reaches the browser files
-	// or a page. The path is cleaned in its escaped form, as the mux cleans
-	// it: an encoded slash or dot is data inside a segment, not structure,
-	// so /files/a%2F..%2Fb is not redirected. A string or rest parameter
-	// whose decoded value is . or .., or holds a slash, a backslash or a NUL
-	// byte, names no page instead, so no value stands for a directory or a
-	// path; a typed parameter's UnmarshalText decides. The target
-	// is built from the cleaned path and the raw query alone: a path-absolute
-	// reference, never a copy of the request URL, which a proxy-style request
-	// line gives a scheme and host. The cleaned path starts with a single
-	// slash, so //host/x becomes /host/x and is never read as a host. The
-	// request target *, of OPTIONS *, is no path: it goes to the mux, which
-	// answers it with 400, as it does without this handler.
+	// A path that is not in its canonical spelling is redirected to it
+	// first, for every method, as the mux redirects an unclean path, so
+	// every later reader (the browser files, the mux, middleware, a page)
+	// sees one spelling of each literal path. The canonical spelling is the
+	// normal form of RFC 3986 for each segment of the escaped path (escapes
+	// upper case, escapes of unreserved characters decoded), then the path
+	// cleaned as the mux cleans it: /%61bout becomes /about,
+	// /posts/../%61bout too in one redirect. A reserved character raw or
+	// escaped stays as written, so a link built by url.PathEscape or by
+	// encodeURIComponent is served without a redirect: the mux gives a
+	// parameter the same value for both, and literal segments hold no
+	// reserved character (validSegment). An encoded
+	// slash or dot stays data inside its segment, as the mux reads it, so
+	// /files/a%2F..%2Fb and /files/%2E%2E are not redirected. A string or rest
+	// parameter whose decoded value is . or .., or holds a slash, a
+	// backslash or a NUL byte, names no page, so no value stands for a
+	// directory or a path; a typed parameter's UnmarshalText decides. A
+	// malformed escape never gets here: net/http answers it with 400. The
+	// target is built from the canonical path and the raw query alone: a
+	// path-absolute reference, never a copy of the request URL, which a
+	// proxy-style request line gives a scheme and host. The cleaned path
+	// starts with a single slash, so //host/x becomes /host/x and is never
+	// read as a host. The request target *, of OPTIONS *, is no path: it
+	// goes to the mux, which answers it with 400, as it does without this
+	// handler.
 	//
 	// The browser files are served before the mux: their pattern would have
 	// no method, and beside a page pattern that starts with a parameter,
 	// such as GET /{name}/posts, neither would be more specific, so the mux
 	// would refuse the second. The prefix without its trailing slash goes to
 	// them too, so that a root parameter page never sees the value _templstack
-	// (the browser files answer it with 404). The test reads the decoded path,
-	// as the browser files do, so /%5Ftemplstack/x goes to them too: the mux
-	// decodes the segment before it matches. A page URL whose first segment
-	// is _templstack elsewhere needs no care: a directory of that name is never
-	// part of a route tree.
+	// (the browser files answer it with 404). The test reads the canonical
+	// path on segments, so /_templstack%2Fx, one segment, is not theirs. A
+	// page URL whose first segment is _templstack elsewhere needs no care: a
+	// directory of that name is never part of a route tree.
 	//
 	// A path that matches no page or handler under GET, or under a method a
 	// handler lists, is not found, whatever the method; one that does is
@@ -128,12 +138,12 @@ func Handler() http.Handler {
 			return
 		}
 		escaped := r.URL.EscapedPath()
-		if clean := templstackClean(escaped); clean != escaped {
-			unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
-			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
+		if canonical := templstackCanonical(escaped); canonical != escaped {
+			unescaped, _ := url.PathUnescape(canonical) // valid: the escaped path was
+			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: canonical, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 			return
 		}
-		if templstackAsset(r.URL.Path) {
+		if templstackAsset(escaped) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
@@ -149,18 +159,19 @@ func Handler() http.Handler {
 // page, an endpoint, a browser file of the framework) under any method; it is
 // false where Handler would answer with its not-found page. It runs no
 // middleware and has no effect: an application with a router of its own asks
-// it before handing a request to Handler (docs/routing.md).
+// it before handing a request to Handler (docs/routing.md). A path that
+// Handler redirects to its canonical spelling is answered for that spelling.
 func Serves(r *http.Request) bool {
 	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
 		return true
 	}
-	clean := templstackClean(r.URL.EscapedPath())
-	unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
-	return templstackAsset(unescaped) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: clean})
+	canonical := templstackCanonical(r.URL.EscapedPath())
+	unescaped, _ := url.PathUnescape(canonical) // valid: the escaped path was
+	return templstackAsset(canonical) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: canonical})
 }
 
-// templstackAsset reports whether p, a decoded clean path, is the framework's
-// browser files or the directory that holds them.
+// templstackAsset reports whether p, a canonical escaped path, is the
+// framework's browser files or the directory that holds them.
 func templstackAsset(p string) bool {
 	return strings.HasPrefix(p, %[1]s.AssetsPath) || p == strings.TrimSuffix(%[1]s.AssetsPath, "/")
 }
@@ -184,9 +195,14 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 
 `)
 	// No pattern names a host (route.patterns), so the path alone decides.
-	fmt.Fprintf(b, `// templstackFound reports whether a pattern of mux matches the path of u under
-// a method the tree serves.
+	fmt.Fprintf(b, `// templstackFound reports whether a pattern of mux matches the path of u, a
+// canonical one, under a method the tree serves. The mux takes a segment
+// that decodes to a slash alone for the end of the path (/%%2F for /), so
+// such a path names nothing.
 func templstackFound(mux *http.ServeMux, u *url.URL) bool {
+	if strings.Contains(u.EscapedPath()+"/", "/%%2F/") {
+		return false
+	}
 	for _, method := range []string{%s} {
 		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
 			return true
@@ -207,15 +223,34 @@ func templstackPage(mux *http.ServeMux, pattern string, h http.Handler) {
 
 `, e.support)
 	}
-	b.WriteString(`// templstackClean returns the escaped path as ServeMux cleans it: rooted,
-// without dot elements or repeated slashes, keeping a trailing slash.
-func templstackClean(p string) string {
-	if p == "" {
-		return "/"
+	b.WriteString(`// templstackCanonical returns the canonical spelling of the escaped path p,
+// the normal form of RFC 3986: in each segment between slashes, escapes in
+// upper case and an escape of an unreserved character decoded, all else as
+// written, but an escaped . or .. kept escaped, data as the mux reads it;
+// then the path as ServeMux cleans it: rooted, without dot elements or
+// repeated slashes, keeping a trailing slash.
+func templstackCanonical(p string) string {
+	segments := strings.Split(p, "/")
+	for i, s := range segments {
+		var b strings.Builder
+		for j := 0; j < len(s); j++ {
+			if s[j] != '%' {
+				b.WriteByte(s[j])
+				continue
+			}
+			e := strings.ToUpper(s[j : j+3]) // valid: an escaped path is
+			if c, _ := url.PathUnescape(e); strings.Contains("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~", c) {
+				e = c
+			}
+			b.WriteString(e)
+			j += 2
+		}
+		segments[i] = b.String()
+		if v := segments[i]; (v == "." || v == "..") && v != s {
+			segments[i] = strings.Repeat("%2E", len(v))
+		}
 	}
-	if p[0] != '/' {
-		p = "/" + p
-	}
+	p = "/" + strings.Join(segments, "/")
 	clean := path.Clean(p)
 	if p[len(p)-1] == '/' && clean != "/" {
 		clean += "/"

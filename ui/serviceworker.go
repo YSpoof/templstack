@@ -135,7 +135,13 @@ func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.
 			return
 		}
 		registered := w.Source != "" || !render.Dev
-		switch r.URL.Path {
+		// The files answer their plain spelling only, as Assets does; another
+		// goes on to next, which redirects it or answers its not-found page.
+		plain := r.URL.Path
+		if r.URL.EscapedPath() != plain {
+			plain = ""
+		}
+		switch plain {
 		case AssetsPath + workerFile:
 			if registered {
 				serveWorkerScript(rw, r, newAsset([]byte("// templstack build "+currentBuild()+"\n"+body)), true)

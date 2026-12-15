@@ -11,7 +11,8 @@ import (
 // TestFormReadAsArgument: the read of a form (Error, Pending, Failed) that a
 // component receives as a plain value is reported at the argument, once per
 // argument, also nested in another expression; the form itself, a read in
-// a function literal and a read that is no plain value are not.
+// a function literal, a read that is no plain value and the arguments of
+// rx's reactive forms, which the rewrite makes reactive, are not.
 func TestFormReadAsArgument(t *testing.T) {
 	const head = `package page
 
@@ -19,9 +20,12 @@ import (
 	"strings"
 
 	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
 )
 
 type Input struct{ Name string }
+
+var _ Signal[int]
 
 var form = ui.NewForm("templgenTest.formargs", func(cx *ui.Cx, in Input) error { return nil })
 
@@ -54,20 +58,28 @@ templ Page() {
 		body string
 		want []string
 	}{
-		"error":      {`@Field("Name", form.Error("Name"))`, []string{`page.templ:34:17: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
-		"pending":    {`@Flag(form.Pending())`, []string{`page.templ:34:8: form.Pending()` + warn + "the flag" + tail + "pending state" + rest}},
-		"failed":     {`@Field("Name", form.Failed())`, []string{`page.templ:34:17: form.Failed()` + warn + "the text" + tail + "failure" + rest}},
-		"comparison": {`@Flag(form.Error("Name") != "")`, []string{`page.templ:34:8: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
-		"nested":     {`@Field("Name", strings.ToUpper(form.Error("Name")))`, []string{`page.templ:34:17: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
-		"two":        {`@Field(form.Error("Name"), form.Error("Name"))`, []string{`page.templ:34:9: form.Error("Name")` + warn + "the text" + tail + "error" + rest, `page.templ:34:29: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
-		"children":   {"@Field(\"Name\", form.Error(\"Name\")) {\n\t\t\tx\n\t\t}", []string{`page.templ:34:17: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
-		"component":  {`@Wrap(Field("Name", form.Error("Name")))`, []string{`page.templ:34:22: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
-		"call":       {`{! Field("Name", form.Error("Name")) }`, []string{`page.templ:34:19: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
-		"multiline":  {"@Field(\n\t\t\t\"Name\",\n\t\t\tform.Error(\"Name\"),\n\t\t)", []string{`page.templ:36:4: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
+		"error":      {`@Field("Name", form.Error("Name"))`, []string{`page.templ:37:17: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
+		"pending":    {`@Flag(form.Pending())`, []string{`page.templ:37:8: form.Pending()` + warn + "the flag" + tail + "pending state" + rest}},
+		"failed":     {`@Field("Name", form.Failed())`, []string{`page.templ:37:17: form.Failed()` + warn + "the text" + tail + "failure" + rest}},
+		"comparison": {`@Flag(form.Error("Name") != "")`, []string{`page.templ:37:8: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
+		"nested":     {`@Field("Name", strings.ToUpper(form.Error("Name")))`, []string{`page.templ:37:17: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
+		"two":        {`@Field(form.Error("Name"), form.Error("Name"))`, []string{`page.templ:37:9: form.Error("Name")` + warn + "the text" + tail + "error" + rest, `page.templ:37:29: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
+		"children":   {"@Field(\"Name\", form.Error(\"Name\")) {\n\t\t\tx\n\t\t}", []string{`page.templ:37:17: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
+		"component":  {`@Wrap(Field("Name", form.Error("Name")))`, []string{`page.templ:37:22: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
+		"call":       {`{! Field("Name", form.Error("Name")) }`, []string{`page.templ:37:19: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
+		"multiline":  {"@Field(\n\t\t\t\"Name\",\n\t\t\tform.Error(\"Name\"),\n\t\t)", []string{`page.templ:39:4: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
 		"form":       {`@Generic(form, "Name")`, nil},
 		"handler":    {`@Handler(func() { form.Reset(); _ = form.Error("Name") })`, nil},
 		"constant":   {`@Field("Name", "x")`, nil},
 		"templ read": {`<p>{ form.Error("Name") }</p>`, nil},
+		"effect":     {`@Effect(form.Pending(), func(v bool) { _ = v })`, nil},
+		"effect cmp": {`@Effect(form.Error("Name") != "", func(v bool) { _ = v })`, nil},
+		"text":       {`@Text(form.Error("Name"))`, nil},
+		"text if":    {`@Text(If(form.Pending(), "saving", form.Failed()))`, nil},
+		"text fmt":   {`@Text(Format(form.Error("Name")))`, nil},
+		"attr":       {`<button { Attr("disabled", form.Pending())... }></button>`, nil},
+		"class":      {`<p { Class("", "busy", form.Pending())... }></p>`, nil},
+		"in effect":  {`@Wrap(Field("Name", form.Error("Name")))` + "\n\t" + `@Effect(form.Pending(), func(v bool) { _ = v })`, []string{`page.templ:37:22: form.Error("Name")` + warn + "the text" + tail + "error" + rest}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, warnings, err := generateTemplate(t, head+"\t"+c.body+"\n}\n")

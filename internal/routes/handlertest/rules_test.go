@@ -23,18 +23,19 @@ func behindRules(h http.Handler) http.Handler {
 }
 
 // TestRulesLeaveFrameworkPaths: the framework's paths of
-// TestParameterFirstHandler, decoded or not, with or without the slash,
-// reach the generated handler behind rules untouched, without a rule's
-// header.
+// TestParameterFirstHandler in any spelling, with or without the slash, and
+// every path not in its canonical spelling reach the generated handler
+// behind rules untouched, without a rule's header.
 func TestRulesLeaveFrameworkPaths(t *testing.T) {
 	h := behindRules(rootparam.Handler())
 	serve(t, h, []exchange{
 		{"GET", "/_templstack/runtime.js", 200, "assets /_templstack/runtime.js"},
 		{"GET", "/_templstack/members", 200, "assets /_templstack/members"},
 		{"GET", "/_templstack", 200, "assets /_templstack"},
-		{"GET", "/%5Ftemplstack", 200, "assets /_templstack"},
-		{"GET", "/%5ftemplstack/runtime.js", 200, "assets /_templstack/runtime.js"},
-		{"GET", "/%5Ftemplstack%2Fmembers", 200, "assets /_templstack/members"},
+		{"GET", "/%5Ftemplstack", 307, ""},
+		{"GET", "/%5ftemplstack/runtime.js", 307, ""},
+		{"GET", "/%5Ftemplstack%2Fmembers", 307, ""},
+		{"GET", "/%61na", 307, ""}, // another spelling: the handler's redirect first
 		{"POST", "/_templstack/call/x", 200, "assets /_templstack/call/x"},
 	})
 	for _, path := range []string{"/_templstack/runtime.js", "/_templstack", "/%5Ftemplstack/runtime.js", "/%5ftemplstack"} {

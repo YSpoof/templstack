@@ -46,7 +46,8 @@ func serveRules(t *testing.T, h http.Handler, method, target string, header ...s
 }
 
 // TestRuleDestinations: the destinations of testdata/rules.json, the
-// requests no rule matches, and the 414 of a destination the request makes
+// requests no rule matches, those redirected to their canonical spelling
+// first, and the 414 of a destination the request makes
 // longer than the destination rule allows.
 func TestRuleDestinations(t *testing.T) {
 	var table struct {
@@ -86,6 +87,8 @@ func TestRuleDestinations(t *testing.T) {
 			got = "414"
 		case rec.Code == http.StatusOK && rec.Body.String() == "next":
 			got = "no match"
+		case rec.Code == http.StatusTemporaryRedirect: // to the canonical spelling, before any rule
+			got = "canonical " + got
 		case rec.Code != http.StatusPermanentRedirect:
 			got = fmt.Sprintf("%d %q", rec.Code, rec.Body)
 		}
@@ -149,6 +152,13 @@ func TestRulesRefused(t *testing.T) {
 		{[]Rule{redirect("/x/{x}", "{x}")}, []string{"no redirect destination"}},
 		{[]Rule{redirect("/x/{rest...}", "{rest...}")}, []string{"no redirect destination"}},
 		{[]Rule{redirect("/x", "/a b")}, []string{"no redirect destination"}},
+		// A destination path in another spelling would loop through the
+		// redirect to the canonical one: /a -> /%61 -> /a.
+		{[]Rule{redirect("/a", "/%61")}, []string{`rule 1 (Path "/a")`, "canonical spelling", `"/a"`}},
+		{[]Rule{redirect("/a/", "/a//")}, []string{`"/a/"`, "canonical spelling", `write "/a/"`}},
+		{[]Rule{redirect("/x/{id}", "/caf%c3%a9/{id}?q=%c3")}, []string{"canonical spelling", `write "/caf%C3%A9/{id}?q=%c3"`}},
+		{[]Rule{redirect("/x", "/a%zz")}, []string{`"/x"`, "malformed escape"}},
+		{[]Rule{redirect("/x", "/a%")}, []string{"malformed escape"}},
 		{[]Rule{redirect("/x/{x}", "https://other.example/{x}")}, []string{`"/x/{x}"`, "https://other.example", "ui.AllowRedirect"}},
 		{[]Rule{header("Cache-Control", "public, max-age=600")}, []string{`"/docs/"`, "Cache-Control"}},
 		{[]Rule{header("cache-control", "no-store")}, []string{"Cache-Control"}},
@@ -194,6 +204,9 @@ func TestRulesRefused(t *testing.T) {
 		header("Content-Disposition", "attachment"),
 		redirect("/x/{x}", "https://pay.example/{x}?a=1#b"),
 		redirect("/p/{id}/{rest...}", "/q/v{id}/{rest...}#top"),
+		redirect("/x", "/caf%C3%A9"),
+		redirect("/y", "/a$b/a%24b"),
+		redirect("/z", "https://pay.example/%61//b"), // another origin's path is its own
 		{Path: "/a", Redirect: "/b", Status: 301},
 		{Path: "/a", Redirect: "/b", Status: 302},
 		{Path: "/a", Redirect: "/b", Status: 303},
@@ -246,6 +259,72 @@ func TestRuleLoops(t *testing.T) {
 
 // TestRulesOrder: what reaches the handler untouched, the order of header
 // and redirect rules, and rules over the handler's pages.
+// TestRulesBesideAFileServer: a file server beside the tree cleans a path
+// with an encoded slash alone as a segment and serves the file; the header
+// rules apply to it all the same.
+func TestRulesBesideAFileServer(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/x.html", []byte("file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(dir))))
+	mux.Handle("/", nextHandler)
+	h := Rules(mux, Rule{Path: "/", Header: http.Header{"X-Robots-Tag": {"noindex"}}})
+	for _, target := range []string{"/static/x.html", "/static/%2F/x.html"} {
+		rec := serveRules(t, h, "GET", target)
+		if rec.Code != 200 || rec.Body.String() != "file" || rec.Header().Get("X-Robots-Tag") != "noindex" {
+			t.Errorf("GET %s: %d %q, X-Robots-Tag %q; want 200 file noindex", target, rec.Code, rec.Body, rec.Header().Get("X-Robots-Tag"))
+		}
+	}
+}
+
+// TestRulesWithoutPath: a request without a path, as CONNECT host:port,
+// goes to the handler untouched: there is no spelling to redirect.
+func TestRulesWithoutPath(t *testing.T) {
+	h := Rules(nextHandler, Rule{Path: "/", Header: http.Header{"X-Robots-Tag": {"noindex"}}})
+	r := httptest.NewRequest(http.MethodConnect, "/", nil)
+	r.URL, r.RequestURI = &url.URL{Host: "example.com:443"}, "example.com:443"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	if rec.Code != 200 || rec.Body.String() != "next" || rec.Header().Get("Location") != "" || rec.Header().Get("X-Robots-Tag") != "" {
+		t.Errorf("CONNECT: %d %q, Location %q, X-Robots-Tag %q; want the handler's answer", rec.Code, rec.Body, rec.Header().Get("Location"), rec.Header().Get("X-Robots-Tag"))
+	}
+}
+
+// TestRulesBesideOtherHandlers: the composition of docs/routing.md, a mux
+// with a route of the application beside the tree, behind rules. Another
+// spelling of the plain route's path does not reach it without the rules:
+// the rules redirect it to the canonical one, which they then apply to.
+func TestRulesBesideOtherHandlers(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "ok") })
+	mux.HandleFunc("GET /static/", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "file") })
+	mux.Handle("/", nextHandler) // the tree
+	h := Rules(mux,
+		Rule{Path: "/", Header: http.Header{"X-Robots-Tag": {"noindex"}}},
+		Rule{Path: "/old", Redirect: "/healthz", Status: 308},
+	)
+	for _, c := range []struct {
+		target, location, robots, body string
+		status                         int
+	}{
+		{"/healthz", "", "noindex", "ok", 200},
+		{"/%68ealthz", "/healthz", "", "", 307},
+		{"/static/x.html", "", "noindex", "file", 200},
+		{"/%73tatic/x.html", "/static/x.html", "", "", 307},
+		{"/old", "/healthz", "noindex", "", 308},
+		{"/%6Fld?q=1", "/old?q=1", "", "", 307},
+	} {
+		rec := serveRules(t, h, "GET", c.target)
+		if rec.Code != c.status || rec.Header().Get("Location") != c.location || rec.Header().Get("X-Robots-Tag") != c.robots ||
+			c.body != "" && rec.Body.String() != c.body {
+			t.Errorf("GET %s: %d, Location %q, X-Robots-Tag %q, %q; want %d %q %q %q", c.target, rec.Code,
+				rec.Header().Get("Location"), rec.Header().Get("X-Robots-Tag"), rec.Body, c.status, c.location, c.robots, c.body)
+		}
+	}
+}
+
 func TestRulesOrder(t *testing.T) {
 	h := Rules(nextHandler,
 		Rule{Path: "/", Header: http.Header{"X-Robots-Tag": {"noindex"}, "X-Frame-Options": {"SAMEORIGIN"}}},
@@ -270,17 +349,40 @@ func TestRulesOrder(t *testing.T) {
 		{"GET", "/about", 307, "/team", "noindex", "SAMEORIGIN"},
 		{"GET", "/admin/users", 200, "", "noindex", "DENY"},
 		{"GET", "/docs", 200, "", "noindex", "SAMEORIGIN"},
-		{"GET", "/old/%2Fevil.example", 200, "", "", ""},
-		// Unclean paths, the request target * and the framework's paths go
-		// to the handler untouched.
-		{"POST", "//blog/a", 200, "", "", ""},
-		{"GET", "/blog/../about", 200, "", "", ""},
-		{"GET", "/blog//a", 200, "", "", ""},
+		// A path holding an encoded slash, backslash or NUL, or an escaped dot
+		// segment, gets the header rules, matched on its segments, but no
+		// redirect rule: a wildcard value never holds a separator the client
+		// hid.
+		{"GET", "/old/%2Fevil.example", 200, "", "noindex", "SAMEORIGIN"},
+		{"GET", "/docs/a%2Fb", 200, "", "noindex", "SAMEORIGIN"},
+		{"GET", "/blog/a%5Cb", 200, "", "noindex", "SAMEORIGIN"},
+		{"GET", "/admin/a%2Fb", 200, "", "noindex", "DENY"},
+		{"GET", "/admin/%2E%2E", 200, "", "noindex", "DENY"},
+		{"GET", "/admin%2Fusers", 200, "", "noindex", "SAMEORIGIN"}, // one segment, not under /admin/
+		{"GET", "/a/b%00c", 200, "", "noindex", "SAMEORIGIN"},
+		// So does a segment that is an encoded slash alone, which the tree's
+		// mux would take for the end of the path; a handler beside the tree
+		// may serve it.
+		{"GET", "/%2F", 200, "", "noindex", "SAMEORIGIN"},
+		{"GET", "/feed/%2F/rss", 200, "", "noindex", "SAMEORIGIN"},
+		// The request target * and the framework's paths go to the handler
+		// untouched.
 		{"OPTIONS", "*", 200, "", "", ""},
 		{"GET", "/_templstack/runtime.js", 200, "", "", ""},
-		{"GET", "/%5Ftemplstack/runtime.js", 200, "", "", ""},
-		{"GET", "/%5ftemplstack", 200, "", "", ""},
 		{"GET", "/_templstack", 200, "", "", ""},
+		// A path not in its canonical spelling, unclean ones included, is
+		// redirected to it before any rule or the handler sees it, as the
+		// generated handler redirects it; the canonical request then gets
+		// the rules.
+		{"POST", "//blog/a", 307, "/blog/a", "", ""},
+		{"GET", "/blog/../about", 307, "/about", "", ""},
+		{"GET", "/blog//a", 307, "/blog/a", "", ""},
+		{"GET", "/%5Ftemplstack/runtime.js", 307, "/_templstack/runtime.js", "", ""},
+		{"GET", "/%5ftemplstack", 307, "/_templstack", "", ""},
+		{"GET", "/%61bout", 307, "/about", "", ""},
+		{"GET", "/%61dmin/users?x=1", 307, "/admin/users?x=1", "", ""},
+		{"GET", "/blog/%61", 307, "/blog/a", "", ""},
+		{"GET", "/blog/%2e%2e/about", 307, "/blog/%2E%2E/about", "", ""},
 	} {
 		rec := serveRules(t, h, c.method, c.target)
 		frame := strings.Join(rec.Header().Values("X-Frame-Options"), ",")

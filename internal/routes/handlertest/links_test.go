@@ -27,7 +27,8 @@ type linkCase struct {
 // TestLinks requests every typed link of the trees linked and linkroot from
 // the tree's own handler: each reaches its page or endpoint, whose body
 // shows that the values arrived unchanged, spaces, %, ?, # and non-ASCII
-// letters included.
+// letters included. Each link is its own canonical spelling: the handler
+// answers it with no redirect.
 func TestLinks(t *testing.T) {
 	const odd = "a b%?#é" // every character a segment must escape
 	green, n, code := kinds.Color("green"), 0, shared.Code("A B%?#É")
@@ -62,6 +63,8 @@ func TestLinks(t *testing.T) {
 		{links.UsersUserLikes("a+b;c,d"), "user.Likes a+b;c,d"},
 		{links.Files("a+b", "c;d,e"), "Files 2 [a+b|c;d,e]"},
 		{links.TagsTag(tags.Name("a+b;c,d")), "tags.Tag a+b;c,d"},
+		// One segment: not the browser files, which are matched on segments.
+		{links.Post(linked.Slug("_templstack/x")), "Post _templstack/x"},
 	})
 	if got, want := links.UsersUserLikes("a b?#%é"), templ.SafeURL("/users/a%20b%3F%23%25%C3%A9/likes"); got != want {
 		t.Errorf("escaped link %q, want %q", got, want)
@@ -127,7 +130,7 @@ func TestLinkPanics(t *testing.T) {
 		{"literal sibling", `Post: parameter slug gives the URL "/docs"`, func() templ.SafeURL { return links.Post(linked.Slug("docs")) }},
 		{"literal sibling of a rest", `Files: parameter path gives the URL "/files/new"`, func() templ.SafeURL { return tailslinks.Files("new") }},
 		{"browser files", `Post: parameter slug gives the URL "/_templstack"`, func() templ.SafeURL { return links.Post(linked.Slug("_templstack")) }},
-		{"browser files by an escaped slash", `Post: parameter slug gives the URL "/_templstack%2Fx"`, func() templ.SafeURL { return links.Post(linked.Slug("_templstack/x")) }},
+		{"slash alone text", `TagsTag: parameter name is "/"`, func() templ.SafeURL { return links.TagsTag(tags.Name("/")) }},
 		{"browser files by a root rest", `Home: parameter path gives the URL "/_templstack"`, func() templ.SafeURL { return rootlinks.Home("_templstack") }},
 		{"browser files below", `Home: parameter path gives the URL "/_templstack/x"`, func() templ.SafeURL { return rootlinks.Home("_templstack", "x") }},
 		{"literal sibling of an optional", `Docs: parameter lang gives the URL "/docs/intro"`, func() templ.SafeURL { intro := "intro"; return tailslinks.Docs(&intro) }},
@@ -175,7 +178,7 @@ func TestLinkOKs(t *testing.T) {
 		{"literal sibling", `Post: parameter slug gives the URL "/docs"`, func() (templ.SafeURL, bool) { return links.PostOK(linked.Slug("docs")) }},
 		{"literal sibling of a rest", `Files: parameter path gives the URL "/files/new"`, func() (templ.SafeURL, bool) { return tailslinks.FilesOK("new") }},
 		{"browser files", `Post: parameter slug gives the URL "/_templstack"`, func() (templ.SafeURL, bool) { return links.PostOK(linked.Slug("_templstack")) }},
-		{"browser files by an escaped slash", `Post: parameter slug gives the URL "/_templstack%2Fx"`, func() (templ.SafeURL, bool) { return links.PostOK(linked.Slug("_templstack/x")) }},
+		{"slash alone text", `TagsTag: parameter name is "/"`, func() (templ.SafeURL, bool) { return links.TagsTagOK(tags.Name("/")) }},
 		{"browser files by a root rest", `Home: parameter path gives the URL "/_templstack"`, func() (templ.SafeURL, bool) { return rootlinks.HomeOK("_templstack") }},
 		{"browser files below", `Home: parameter path gives the URL "/_templstack/x"`, func() (templ.SafeURL, bool) { return rootlinks.HomeOK("_templstack", "x") }},
 		{"literal sibling of an optional", `Docs: parameter lang gives the URL "/docs/intro"`, func() (templ.SafeURL, bool) { intro := "intro"; return tailslinks.DocsOK(&intro) }},

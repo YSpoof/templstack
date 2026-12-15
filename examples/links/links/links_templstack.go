@@ -179,15 +179,15 @@ func templstackString(link, param, v string) string {
 
 // templstackText escapes the text of a path value of a named type. It
 // panics when MarshalText fails or gives a text the page refuses: empty,
-// . or .., or one that the type's UnmarshalText refuses.
+// . or .., a slash alone, or one that the type's UnmarshalText refuses.
 func templstackText[T encoding.TextMarshaler, P templstackPointer[T]](link, param string, v T) string {
 	text, err := v.MarshalText()
 	if err != nil {
 		panic(link + ": parameter " + param + ": " + err.Error())
 	}
 	s := string(text)
-	if s == "" || s == "." || s == ".." {
-		panic(link + ": parameter " + param + " is " + strconv.Quote(s) + ", which names no page: a value may not be empty, . or ..")
+	if s == "" || s == "." || s == ".." || s == "/" {
+		panic(link + ": parameter " + param + " is " + strconv.Quote(s) + ", which names no page: a value may not be empty, ., .. or /")
 	}
 	var back T
 	if err := P(&back).UnmarshalText(text); err != nil {

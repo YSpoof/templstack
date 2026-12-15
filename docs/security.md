@@ -102,8 +102,9 @@ its own is behind the chain of the nearest registered package above it by
 import path, decided at run time: one the generator did not see (its only file
 is for another system or behind a build tag, its directory is one the walk
 skips, a nested module) is behind its directory's guard all the same
-[`ui/middlewareunseen_test.go`]. It does not cover the clean-path redirect, the browser
-files, `OPTIONS *`, or the mux's 405 on a page URL. Where the framework cannot
+[`ui/middlewareunseen_test.go`]. It sees a path only in its canonical spelling:
+any other is redirected before the first middleware (`docs/routing.md`,
+Requests). It does not cover that redirect, the browser files, `OPTIONS *`, or the mux's 405 on a page URL. Where the framework cannot
 tell, it fails closed:
 
 - the chain runs inside the call and shard endpoints, and in a program with

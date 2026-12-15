@@ -1,0 +1,10 @@
+package collisionuses
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Page(j Join) {
+	{{ var other Join }}
+	{{ lit := Join{Sep: "-"} }}
+	<p>{ j.Sep }{ other.Sep }{ lit.Sep }{ joined(defaultJoin) }</p>
+	<p>{ Format(1) }{ QueryFlag() }{ Keep + 1 }{ Format(Keep) }</p>
+}

@@ -1,0 +1,65 @@
+package ownref
+
+import (
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+type Settings struct {
+	Name string
+	Open bool
+}
+
+type Row struct {
+	Key  int
+	Done bool
+}
+
+// Known spreads a ref beside values whose result the generator knows,
+// which never carry a ref: silent.
+templ Known(f ui.Form[Settings], key string) {
+	{{ own := Ref(ctx) }}
+	{{ keyed := Ref(ctx) }}
+	{{ held := Ref(ctx) }}
+	{{ g := f.At(key) }}
+	<form { own.Attr()... } { f.Attrs()... }></form>
+	<form { keyed.Attr()... } { f.At(key).Attrs()... }></form>
+	<form { held.Attr()... } { g.Attrs()... }></form>
+	{{ name := State(ctx, "") }}
+	{{ open := State(ctx, Settings{}) }}
+	{{ rows := State(ctx, []Row{}) }}
+	{{ choice := State(ctx, "a") }}
+	{{ a, b, c, d, e, h, i, j, k := Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx) }}
+	<input { a.Attr()... } { Attrs("data-n", name.Get())... }/>
+	<input { b.Attr()... } { Attr("data-n", name.Get())... }/>
+	<input { c.Attr()... } { Bind(name)... }/>
+	<input type="radio" value="a" { d.Attr()... } { BindGroup(choice, "a")... }/>
+	<input type="checkbox" { e.Attr()... } { BindAt(rows, 1, "Done")... }/>
+	<input type="checkbox" { h.Attr()... } { BindField(open, "Open")... }/>
+	<video id="intro" { i.Attr()... } { Keep()... }></video>
+	<div { j.Attr()... } { on.Click(func() { name.Set("") })... } { on.Visible(func() { name.Set("seen") })... }></div>
+	<div { k.Attr()... } { templ.Attributes{"data-a": "b"}... }></div>
+}
+
+// Leave spreads a ref beside the page's leave guard: silent.
+templ Leave() {
+	{{ own := Ref(ctx) }}
+	{{ dirty := State(ctx, false) }}
+	<form { own.Attr()... } { ConfirmLeave(dirty.Get(), "Discard your changes?")... }></form>
+}
+
+// Unknown spreads a ref beside values that may carry one: a templ.Attributes
+// that is no literal, an application's call and a second ref's Attr. Each
+// warns.
+templ Unknown(attrs templ.Attributes) {
+	{{ own, other, third, fourth := Ref(ctx), Ref(ctx), Ref(ctx), Ref(ctx) }}
+	{{ held := attrs }}
+	<div { own.Attr()... } { held... }></div>
+	<div { other.Attr()... } { extra()... }></div>
+	<div { third.Attr()... } { fourth.Attr()... }></div>
+}
+
+func extra() templ.Attributer { return templ.Attributes{} }

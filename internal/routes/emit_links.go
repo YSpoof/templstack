@@ -36,15 +36,15 @@ func templstackInt(link, param string, v int) string { return strconv.Itoa(v) }
 	"templstackText": {[]string{"encoding", "net/url", "strconv"}, nil, `
 // templstackText escapes the text of a path value of a named type. It
 // panics when MarshalText fails or gives a text the page refuses: empty,
-// . or .., or one that the type's UnmarshalText refuses.
+// . or .., a slash alone, or one that the type's UnmarshalText refuses.
 func templstackText[T encoding.TextMarshaler, P templstackPointer[T]](link, param string, v T) string {
 	text, err := v.MarshalText()
 	if err != nil {
 		panic(link + ": parameter " + param + ": " + err.Error())
 	}
 	s := string(text)
-	if s == "" || s == "." || s == ".." {
-		panic(link + ": parameter " + param + " is " + strconv.Quote(s) + ", which names no page: a value may not be empty, . or ..")
+	if s == "" || s == "." || s == ".." || s == "/" {
+		panic(link + ": parameter " + param + " is " + strconv.Quote(s) + ", which names no page: a value may not be empty, ., .. or /")
 	}
 	var back T
 	if err := P(&back).UnmarshalText(text); err != nil {
@@ -103,12 +103,12 @@ func templstackShadow(link, p string, shadows ...string) string {
 	return p
 }
 `},
-	"templstackAssets": {[]string{"net/url", "strconv", "strings"}, nil, `
-// templstackAssets returns the path p. It panics when p, decoded, starts
+	"templstackAssets": {[]string{"strconv", "strings"}, nil, `
+// templstackAssets returns the path p, escaped. It panics when p starts
 // with the segment _templstack: the handler gives such a path to the
 // framework's browser files.
 func templstackAssets(link, param, p string) string {
-	if d, _ := url.PathUnescape(p); d == "/_templstack" || strings.HasPrefix(d, "/_templstack/") {
+	if p == "/_templstack" || strings.HasPrefix(p, "/_templstack/") {
 		panic(link + ": parameter " + param + " gives the URL " + strconv.Quote(p) + ", which the framework's browser files serve: a first segment may not be _templstack")
 	}
 	return p

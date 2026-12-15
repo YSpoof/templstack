@@ -382,8 +382,10 @@ var formReads = map[string]struct{ given, later string }{
 // plain value computed from a read of a form (Error, Pending, Failed): the
 // component renders the value once on the server, so the browser cannot
 // update it after a submission in place. The form itself as an argument,
-// and a read inside a function literal (a handler), are fine. Calls nested
-// in the arguments, such as a component given to another, are checked too.
+// and a read inside a function literal (a handler), are fine, and so are
+// the arguments of a marker (@Text, @Effect), which the rewrite turns into
+// reactive expressions. Calls nested in the arguments, such as a component
+// given to another, are checked too.
 func (p *implicitPass) componentArgs(e parser.Expression) {
 	expr, start, _ := p.goExpr(e)
 	if expr == nil {
@@ -394,7 +396,8 @@ func (p *implicitPass) componentArgs(e parser.Expression) {
 		case *ast.FuncLit:
 			return false
 		case *ast.CallExpr:
-			if isNamed(p.info.TypeOf(n), templPath, "Component") {
+			_, marker := markers[rxCall(p.info, n)]
+			if !marker && isNamed(p.info.TypeOf(n), templPath, "Component") {
 				for _, arg := range n.Args {
 					p.formArg(e, start+p.tf.Offset(arg.Pos())-p.tf.Offset(expr.Pos()), arg)
 				}

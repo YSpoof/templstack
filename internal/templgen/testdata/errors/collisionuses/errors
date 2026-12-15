@@ -1,0 +1,6 @@
+join.go:8:6: Join already declared through dot-import of package rx ("github.com/yspoof/templstack/rx"); rx imported with a dot brings Join into each file that imports it so: rename this declaration, or import rx by its name in each of those files
+join.go:16:6: QueryFlag already declared through dot-import of package rx ("github.com/yspoof/templstack/rx"); rx imported with a dot brings QueryFlag into each file that imports it so: rename this declaration, or import rx by its name in each of those files
+join.go:18:5: Keep already declared through dot-import of package rx ("github.com/yspoof/templstack/rx"); rx imported with a dot brings Keep into each file that imports it so: rename this declaration, or import rx by its name in each of those files
+join.go:14:9: undefined: undefinedName
+page.templ: rx.Signal[bool] does not satisfy templ.stringable (rx.Signal[bool] missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~complex64 | ~complex128 | ~string | ~bool) (at page_templ.go:86:45 of the generated Go)
+page.templ:9:47: func(names ...string) templ.Attributer does not satisfy render.Scalar | ~int64 (func(names ...string) templ.Attributer missing in ~bool | ~string | ~int | ~float64 | ~int64)
