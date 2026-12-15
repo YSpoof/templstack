@@ -106,6 +106,8 @@ type file struct {
 	spreads map[position]*element
 	shifts  []shift
 	errs    ErrorList
+	// warns are the warnings of the template's tree, which the walk finds.
+	warns ErrorList
 	// aliased holds the paths the tree imports under the generator's alias.
 	aliased map[string]bool
 	// edits are the rewrite's changes to src, sorted, for moving positions
@@ -156,7 +158,7 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 			errs = append(errs, *err)
 			continue
 		}
-		errs = append(errs, f.errs...)
+		errs, warnings = append(errs, f.errs...), append(warnings, f.warns...)
 		list = append(list, f)
 		overlay.Files[f.goName] = f.src
 	}
@@ -259,6 +261,7 @@ func generate(path, name string) (*file, *Error) {
 		}
 		return nil, e
 	}
+	dropTemplImport(t)
 	f := &file{
 		templPath: path,
 		name:      name,
@@ -311,7 +314,7 @@ func (f *file) regenerate() *Error {
 		return &Error{File: f.templPath, Msg: err.Error()}
 	}
 	f.src, f.sourceMap = b.Bytes(), out.SourceMap
-	f.texts, f.spreads, f.errs = map[position]string{}, map[position]*element{}, nil
+	f.texts, f.spreads, f.errs, f.warns = map[position]string{}, map[position]*element{}, nil, nil
 	f.tree()
 	return nil
 }

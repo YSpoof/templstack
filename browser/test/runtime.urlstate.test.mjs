@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { bound, comment, fakeFetch, h, makeDocument, withWindow } from "./fakeDom.mjs";
-import { start } from "./testStart.mjs";
+import { captureErrors, start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";
 import { applyUrl, dropWrites, flushWrites, queryWriteDelay, queryWriteGap, setAddressWriter, urlKeys } from "../urlState.js";
 
@@ -212,4 +212,82 @@ test("a refused write is reported once; writes are spaced a second apart", async
     t.mock.timers.tick(2000);
   }
   assert.equal(s.errors.length, 1, "reported once");
+});
+
+// A marker before the page's first element (an effect written before
+// <!DOCTYPE html>) binds its URL state like any other.
+test("a URL-state signal first read by a marker before the first element is bound", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const errors = captureErrors(t);
+  const effects = { e: [[(s) => s.get(), "s"], [() => () => {}, ""]] };
+  const effect = comment(`ts! e.0 e.1 ${JSON.stringify([[[0, "t", "a", ["q", "load", "a"]]], []])}`);
+  const doc = makeDocument(effect, h("html", {}, h("body", {}, h("p", {}, "text"))));
+  const window = withWindow(doc, "https://site.test/?load=b");
+  const written = [];
+  setAddressWriter(doc, (url) => {
+    written.push(url.href);
+    window.location = url;
+  });
+  const owner = start(doc, effects);
+  assert.deepEqual(urlKeys(doc), ["load"]);
+  owner.signals.get("0").set("c");
+  await settle();
+  t.mock.timers.tick(queryWriteDelay);
+  assert.deepEqual(written, ["https://site.test/?load=c"]);
+  assert.deepEqual(errors, []);
+});
+
+// Presence flags (add-query-flag): Query's binding with the member "flag".
+const flag = (id, value, key = "add") => q(id, "b", value, ["q", key, false, "flag"]);
+
+test("a flag binds in Query's key space, checked strictly", (t) => {
+  const s = page(t, "https://site.test/", [
+    flag(0, false),
+    q(1, "t", "", ["q", "add", ""]), // a Query on the flag's key
+    flag(2, false, "q"),
+    q(3, "t", "", ["q", "q", ""]), // a flag's key taken by a Query
+    q(4, "t", "", ["q", "t", "", "flag"]), // a flag of another type
+    q(5, "b", false, ["q", "on", true, "flag"]), // a flag true at first
+    q(6, "b", false, ["q", "x", false, "flags"]),
+    q(7, "b", false, ["q", "y", false, "flag", 1]),
+  ]);
+  assert.deepEqual(urlKeys(s.doc), ["add", "q"]);
+  assert.equal(s.errors.length, 6, s.errors.map((e) => String(e[1])).join("\n"));
+});
+
+// Scenarios "Open", "Close" and "A value is kept".
+test("a flag writes key= when set true and removes the key when set false; a pair that reads true stays", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const s = page(t, "https://site.test/?sort=new", [flag(0, false), q(1, "t", "", ["q", "q", ""])]);
+  const written = [];
+  setAddressWriter(s.doc, (url) => {
+    written.push(url.href);
+    s.window.location = url;
+  });
+  const [add, text] = [s.owner.signals.get("0"), s.owner.signals.get("1")];
+  add.set(true);
+  await settle();
+  t.mock.timers.tick(queryWriteDelay);
+  assert.deepEqual(written, ["https://site.test/?sort=new&add="]);
+  add.set(false);
+  await settle();
+  t.mock.timers.tick(queryWriteGap);
+  assert.equal(written.at(-1), "https://site.test/?sort=new");
+  s.window.location = new URL("https://site.test/?add=1");
+  applyUrl(s.doc, s.window.location);
+  assert.equal(add.get(), true);
+  text.set("go");
+  await settle();
+  t.mock.timers.tick(queryWriteGap);
+  assert.equal(written.at(-1), "https://site.test/?add=1&q=go", "add=1 stays");
+  assert.deepEqual(s.errors, []);
+});
+
+test("applyUrl sets a flag by the presence of its key", (t) => {
+  const s = page(t, "https://site.test/?add=", [flag(0, true)]);
+  const add = s.owner.signals.get("0");
+  for (const [search, want] of [["", false], ["?add", true], ["?add=false", true], ["?add&add", false], ["?b=1", false]]) {
+    applyUrl(s.doc, new URL(`https://site.test/${search}`));
+    assert.equal(add.get(), want, search);
+  }
 });

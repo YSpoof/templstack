@@ -16,8 +16,9 @@ import (
 
 // Form is a form whose submissions the server decodes into a T and hands to
 // the form's function. A template writes an ordinary <form> with
-// { f.Attrs()... } and fields named after T's fields; see NewForm.
-type Form[T any] struct{ name string }
+// { f.Attrs()... } and fields named after T's fields; see NewForm. A Form
+// is also an instance of its form: the form itself, or one that At returns.
+type Form[T any] struct{ name, key string }
 
 // form is a registered form.
 type form struct {
@@ -137,20 +138,56 @@ func lookupForm(name string) *form {
 
 func init() {
 	render.FormPlaced = formPlaced
-	render.FormOf = func(c any) (string, bool) {
+	render.FormOf = func(c any) (string, string, bool) {
 		f, ok := c.(formCapture)
 		if !ok {
-			return "", false
+			return "", "", false
 		}
-		return f.formName(), true
+		return f.formName(), f.formKey(), true
 	}
 }
 
 // formCapture is implemented by every form value, whatever its type
 // parameter.
-type formCapture interface{ formName() string }
+type formCapture interface {
+	formName() string
+	formKey() string
+}
 
 func (f Form[T]) formName() string { return f.name }
+func (f Form[T]) formKey() string  { return f.key }
+
+// At returns the instance of f with key, such as a row's id, for a form
+// placed several times on a page: each instance has its own errors, values
+// and pending state, and everything f offers works on it, written
+// {{ rf := f.At(row.ID) }} in a template. f itself is the instance without
+// a key. key is 1 to 128 bytes of UTF-8 without control characters; At
+// panics, naming the form, for a key outside that rule and on an instance
+// that already has a key. The key travels in the page and back with a
+// submission, so the visitor controls it there (Cx.FormKey). A key that
+// comes from the visitor (a path parameter, a shard argument) is checked
+// before At: look the row up and use the key of the row found; At panics on
+// a key outside the rule.
+func (f Form[T]) At(key string) Form[T] {
+	if f.key != "" {
+		panic(fmt.Sprintf("ui: form %q: At on the instance %q, which has a key already", f.name, f.key))
+	}
+	if !render.ValidFormKey(key) {
+		panic(fmt.Sprintf("ui: form %q: At: the key %.40q is not 1 to %d bytes of UTF-8 without control characters", f.name, key, render.FormKeyBytes))
+	}
+	return Form[T]{name: f.name, key: key}
+}
+
+// FormKey returns the key of the instance (Form.At) whose submission the
+// form's function handles, "" for the form itself and outside a form's
+// function. The visitor sends it: check it as any input, such as that the
+// row it names is one they may change.
+func (cx *Cx) FormKey() string {
+	if !cx.form {
+		return ""
+	}
+	return cx.request.URL.Query().Get(formKeyQuery)
+}
 
 // Attrs returns the attributes of the form's <form> element: method="post",
 // the action, the page's own URL with _form set, and the marker by which

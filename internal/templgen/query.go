@@ -4,15 +4,17 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/types"
+	"slices"
 	"strconv"
 
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// queries checks every call of Query and Snapshot of package rx in the
-// file: the key a constant string by the key rule, and no declaration in a
-// shard component, where the URL cannot be the source and a key could meet
-// a second signal (add-url-state, add-snapshots). The type of the initial
+// queries checks every call of Query, QueryFlag and Snapshot of package rx
+// in the file: the key a constant string by the key rule, and no
+// declaration in a shard component, where the URL cannot be the source and
+// a key could meet a second signal (add-url-state, add-snapshots,
+// add-query-flag). The type of the initial
 // value is the type checker's: Query's constraint names the four allowed
 // types.
 func (r *rewriter) queries() {
@@ -29,7 +31,7 @@ func (r *rewriter) queries() {
 			}
 			id, _, _ := callee(nil, nil, call.Fun)
 			fn, ok := r.pkg.Info.Uses[id].(*types.Func)
-			if !ok || !isRxFunc(fn) || (fn.Name() != "Query" && fn.Name() != "Snapshot") || len(call.Args) != 3 {
+			if !ok || !isRxFunc(fn) || !slices.Contains([]string{"Query", "QueryFlag", "Snapshot"}, fn.Name()) || len(call.Args) < 2 {
 				return true
 			}
 			name, what := fn.Name(), "URL state"

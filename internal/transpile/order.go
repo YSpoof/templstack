@@ -42,6 +42,13 @@ func (t *translator) checkOrder(root ast.Node) {
 			t.checkUnit(written, n.Cond)
 		case *ast.RangeStmt:
 			t.checkUnit(written, n.X)
+		case *ast.SwitchStmt:
+			t.checkUnit(written, n.Tag)
+		case *ast.CaseClause:
+			// Each value is compared alone, after the ones before it.
+			for _, e := range n.List {
+				t.checkUnit(written, e)
+			}
 		case *ast.ValueSpec:
 			t.checkUnit(written, n.Values...)
 		}

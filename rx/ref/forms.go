@@ -151,7 +151,7 @@ func optionsMarker(ctx context.Context, name, kind, event, ref string, options [
 		panic(fmt.Sprintf("ref.%s: event %q: %v", name, event, err))
 	}
 	checkEvent(name, event)
-	return templ.OrderedAttributes{marker(ctx, kind, event+"/"+text, ref, captures)}
+	return deferredMarker(ctx, kind, event+"/"+text, ref, captures)
 }
 
 // TriggerRef is the generated form of on.Visible, on.SizeChange,
@@ -182,7 +182,7 @@ func TriggerRef(ctx context.Context, name, ref string, every time.Duration, opti
 	if err := render.ValidTrigger(field); err != nil {
 		panic("ref.TriggerRef: " + err.Error())
 	}
-	return templ.OrderedAttributes{marker(ctx, "t", field, ref, captures)}
+	return deferredMarker(ctx, "t", field, ref, captures)
 }
 
 // Options is the generated form of the options of a handler, which keeps
@@ -193,7 +193,7 @@ func Options(options ...on.Option) []on.Option { return options }
 // or d. It panics on an invalid event name.
 func handlerMarker(ctx context.Context, name, kind, event, ref string, captures []any) templ.Attributer {
 	checkEvent(name, event)
-	return templ.OrderedAttributes{marker(ctx, kind, event, ref, captures)}
+	return deferredMarker(ctx, kind, event, ref, captures)
 }
 
 // checkEvent panics on an invalid event name of the form name.
@@ -275,18 +275,35 @@ func validRef(ref string) bool {
 // ctx. A signal of another render would carry an identity that means
 // another signal in this page, so it fails the render.
 func bindingPayload(ctx context.Context, ref string, captures []any) (string, error) {
-	if !validRef(ref) {
-		return "", fmt.Errorf("rx: %q is not an expression reference", ref)
-	}
-	if err := scriptServed(ctx, ref); err != nil {
+	if err := checkBinding(ctx, ref, captures); err != nil {
 		return "", err
 	}
+	return encodePayload(ctx, ref, captures)
+}
+
+// checkBinding returns the error bindingPayload fails with before it
+// encodes anything: an invalid reference, a table the handler does not
+// serve, a capture of another render or of the wrong type.
+func checkBinding(ctx context.Context, ref string, captures []any) error {
+	if !validRef(ref) {
+		return fmt.Errorf("rx: %q is not an expression reference", ref)
+	}
+	if err := scriptServed(ctx, ref); err != nil {
+		return err
+	}
 	if err := foreign(ctx, captures); err != nil {
-		return "", fmt.Errorf("rx: binding %s: %w", ref, err)
+		return fmt.Errorf("rx: binding %s: %w", ref, err)
 	}
 	if err := checkCaptures(ref, captures); err != nil {
-		return "", fmt.Errorf("rx: binding %s: %w", ref, err)
+		return fmt.Errorf("rx: binding %s: %w", ref, err)
 	}
+	return nil
+}
+
+// encodePayload encodes the captures of the binding ref, checked by
+// checkBinding; in a render that keeps a signal table it records their
+// entries there.
+func encodePayload(ctx context.Context, ref string, captures []any) (string, error) {
 	payload, err := render.From(ctx).Payload(formCaptures(ctx, captures))
 	if err != nil {
 		return "", fmt.Errorf("rx: binding %s: %w", ref, err)

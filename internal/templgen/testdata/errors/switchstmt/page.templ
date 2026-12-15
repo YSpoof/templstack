@@ -1,0 +1,19 @@
+package switchstmt
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page() {
+	{{ mode := State(ctx, "") }}
+	<button type="button" { on.Click(func() {
+		switch mode.Get() {
+		case "a":
+			fallthrough
+		default:
+			mode.Set("b")
+		}
+	})... }>next</button>
+}

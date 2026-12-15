@@ -207,6 +207,7 @@ func TestBindAtPanics(t *testing.T) {
 		{"a named key type and an unnamed key", func() { ref.BindAtRef(ctx, rx.State(ctx, []namedKeyRow{{}}), "a", "Note") }, "needs a Key field of type string"},
 		{"an unknown field", func() { ref.BindAtRef(ctx, good, 1, "Prize") }, `has no field "Prize"`},
 		{"an unexported field", func() { ref.BindAtRef(ctx, good, 1, "note") }, `has no field "note"`},
+		{"a field name with quotes and a line break", func() { ref.BindAtRef(ctx, good, 1, "a\"b\nc") }, `has no field "a\"b\nc"`},
 		{"an embedded field, named by a variable", func() {
 			name := "Label"
 			ref.BindAtRef(ctx, rx.State(ctx, []exportedEmbedded{{}}), 0, name)
@@ -215,8 +216,8 @@ func TestBindAtPanics(t *testing.T) {
 		{"a slice field", func() { ref.BindAtRef(ctx, rx.State(ctx, []oddFields{{}}), 0, "Tags") }, "holds no string, bool, int or float64"},
 		{"a struct field", func() { ref.BindAtRef(ctx, rx.State(ctx, []oddFields{{}}), 0, "Pair") }, "holds no string, bool, int or float64"},
 		{"an int64 field", func() { ref.BindAtContentRef(ctx, rx.State(ctx, []oddFields{{}}), 0, "Big") }, "holds no string, bool, int or float64"},
-		{"an option on a bool field", func() { ref.BindAtRef(ctx, good, 1, "Done", rx.Lazy) }, "a checkbox writes its signal on each click"},
-		{"an option on a bool field, content form", func() { ref.BindAtContentRef(ctx, good, 1, "Done", rx.Debounce(time.Second)) }, "a checkbox writes its signal on each click"},
+		{"an option on a bool field", func() { ref.BindAtRef(ctx, good, 1, "Done", rx.Lazy) }, "a checkbox or details element writes its signal at once"},
+		{"an option on a bool field, content form", func() { ref.BindAtContentRef(ctx, good, 1, "Done", rx.Debounce(time.Second)) }, "a checkbox or details element writes its signal at once"},
 		{"two options", func() { ref.BindAtRef(ctx, good, 1, "Note", rx.Lazy, rx.Lazy) }, "takes one option"},
 		{"an empty option", func() { ref.BindAtRef(ctx, good, 1, "Note", rx.BindOption{}) }, "rx.BindAt"},
 		{"a refused delay", func() { ref.BindAtRef(ctx, good, 1, "Note", rx.Debounce(0)) }, "rx.BindAt"},

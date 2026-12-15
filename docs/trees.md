@@ -55,6 +55,10 @@ Every other name answers as a name that does not exist (404), and a page that
 places another tree's shard or form, or a component whose expressions its
 handler does not serve, fails with 500 ("How a mistake fails", below).
 
+A tree's `Serves(r)` tells an application with a router of its own whether
+`Handler()` has something of its own for r's path (`docs/routing.md`), for that
+tree only.
+
 `exprs.js` holds the expression tables of the tree's own template files and of
 those of no tree whose package its root imports, directly or through other
 packages, in any module (`TreeSpec.Imports`, which `templstack generate`

@@ -7,10 +7,11 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
 
 	templstackc "github.com/a-h/templ"
 	_ "github.com/yspoof/templstack/examples/listeners/features/share"
-	templstackr1 "github.com/yspoof/templstack/examples/listeners/lan/p"
+	templstackr_p "github.com/yspoof/templstack/examples/listeners/lan/p"
 	templstackui "github.com/yspoof/templstack/ui/gen"
 )
 
@@ -24,14 +25,7 @@ import (
 // another site gets 403 (ui.TrustOrigin admits an origin); one marked
 // open, as //templstack:handler POST open, is not, for other sites to call.
 func Handler() http.Handler {
-	templstackMux := http.NewServeMux()
-	templstackPage(templstackMux, "GET /p/{token}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackString(templstackR.PathValue("token"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr1.Page(templstackP1)
-	}, nil))
+	templstackMux := templstackRoutes()
 	templstackAssets := templstackui.Assets()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Development mode serves local names only, for every path.
@@ -54,11 +48,11 @@ func Handler() http.Handler {
 			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, templstackui.AssetsPath) || r.URL.Path == strings.TrimSuffix(templstackui.AssetsPath, "/") {
+		if templstackAsset(r.URL.Path) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
-		if !templstackFound(templstackMux, r) {
+		if !templstackFound(templstackMux, r.URL) {
 			templstackui.RouteNotFound(templstackNotFound).ServeHTTP(w, r)
 			return
 		}
@@ -66,13 +60,45 @@ func Handler() http.Handler {
 	})
 }
 
-// templstackFound reports whether a pattern of mux matches the path of r under
+// Serves reports whether the tree has something of its own for r's path (a
+// page, an endpoint, a browser file of the framework) under any method; it is
+// false where Handler would answer with its not-found page. It runs no
+// middleware and has no effect: an application with a router of its own asks
+// it before handing a request to Handler (docs/routing.md).
+func Serves(r *http.Request) bool {
+	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
+		return true
+	}
+	clean := templstackClean(r.URL.EscapedPath())
+	unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
+	return templstackAsset(unescaped) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: clean})
+}
+
+// templstackAsset reports whether p, a decoded clean path, is the framework's
+// browser files or the directory that holds them.
+func templstackAsset(p string) bool {
+	return strings.HasPrefix(p, templstackui.AssetsPath) || p == strings.TrimSuffix(templstackui.AssetsPath, "/")
+}
+
+// templstackRoutes returns the mux of the tree's pages and endpoints, which
+// Handler and Serves share: built on the first call, and read only after.
+var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
+	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /p/{token}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackString(templstackR.PathValue("token"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_p.Page(templstackP1)
+	}, nil))
+	return templstackMux
+})
+
+// templstackFound reports whether a pattern of mux matches the path of u under
 // a method the tree serves.
-func templstackFound(mux *http.ServeMux, r *http.Request) bool {
-	lookup := r.WithContext(r.Context())
+func templstackFound(mux *http.ServeMux, u *url.URL) bool {
 	for _, method := range []string{"GET"} {
-		lookup.Method = method
-		if _, pattern := mux.Handler(lookup); pattern != "" {
+		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
 			return true
 		}
 	}
@@ -114,7 +140,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Name:    "github.com/yspoof/templstack/examples/listeners/lan",
 	Path:    "github.com/yspoof/templstack/examples/listeners/lan",
 	Package: "lan",
-	Pages:   []string{"/p/{}"},
+	Pages: []string{
+		"/p/{}",
+	},
 	Imports: []string{},
 })
 

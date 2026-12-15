@@ -19,3 +19,8 @@ var url = 1
 
 // ServiceWorker would collide with the generated one.
 func ServiceWorker() {}
+
+// Serves would collide with the generated one.
+func Serves() {}
+
+var sync = 1

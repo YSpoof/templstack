@@ -53,7 +53,7 @@ var signUp = ui.NewForm("forms.signUp", func(cx *ui.Cx, in SignUp) error {
 - The function runs for anyone who can load the page: it validates its input
   and checks that the visitor may do what it asks, as a procedure does.
 - A form is guarded by the middleware of the package whose code created it,
-  as a procedure is (`docs/routing.md`): it is submitted only to a page whose
+  as a procedure is (`docs/middleware.md`): it is submitted only to a page whose
   request ran that middleware, so `POST /about?_form=admin.purge` for a form
   of `/admin` is 404 and its function never runs, and it renders only there:
   `Attrs` of a guarded form on a page outside its middleware fails the render
@@ -139,7 +139,12 @@ templ Page() {
 - One component can render every field: pass it the form, the field's name
   and the value or a signal, as parameters or in one options struct, and let
   it read `f.Error(name)`. See "Shared field components" in
-  `docs/templates.md` and `examples/fieldcomponent`.
+  `docs/templates.md` and `examples/fieldcomponent`. An error passed to a
+  component as text, `@Field("Name", f.Error("Name"))`, is rendered once on
+  the server and never shows a later error of a form submitted in place: pass
+  the form to a generic `templ Field[T any](f ui.Form[T], name string)`.
+  `templstack generate` warns for `Error`, `Pending` and `Failed` read in an
+  argument of a component call.
 
 ## Where a form posts
 
@@ -356,6 +361,8 @@ any `X-Templstack-Redirect`, is `malformed response`.
 
 ## Rows
 
+For rows that each submit alone, see "One form, many instances".
+
 A slice of structs holds rows: the items of an order, each with a
 description, a quantity and a price, posted as one form. It works without
 JavaScript, and each field of a row takes its own error.
@@ -508,6 +515,47 @@ for i, key := range keys.Get() {
   This relies on implicit submission as Chrome, Firefox and Safari implement
   it; `examples/formrows` checks it in Chrome.
 
+## One form, many instances
+
+Use "Rows" when one submit saves every row together, such as the items of
+an order. Use an instance per row when each row submits alone, such as a
+"Rename" button per row: `f.At(key)` is `f` for that row, with its own
+errors, values, pending state and failure, so one row is busy or shows its
+error while another submits.
+
+```templ
+// examples/forms/app.templ
+for _, row := range shelved() {
+	{{ rf := renameRow.At(row.ID) }}
+	{{ v := rf.Values(Rename{Title: row.Title}) }}
+	<form { rf.Attrs()... }>
+		<input name="Title" value={ v.Title }/>
+		<button disabled?={ rf.Pending() }>Rename</button>
+		<span>{ rf.Error("Title") }</span>
+	</form>
+}
+```
+
+- Bind the instance to a variable, `{{ rf := f.At(k) }}`, and use `rf` as
+  any form: `Attrs`, `Error`, `Values`, `Pending`, `Failed`, `Reset`, the
+  progress reads, a component's argument, a shard. `f` itself is the
+  instance without a key, as before. `f.At(k)` inside a reactive
+  expression is refused at generation.
+- A key is 1 to 128 bytes of UTF-8 without control characters, such as a
+  row's id; `At` panics, naming the form, for a key outside that rule and
+  on an instance that already has a key.
+- A key that comes from the visitor (a path parameter, a shard argument) is
+  checked before `At`: look the row up and use the key of the row found;
+  `At` panics on a key outside the rule.
+- The submission carries the key, `?_form=NAME&_key=KEY`, with JavaScript
+  and without; a `_key` that breaks the rule is a 400. Without JavaScript
+  the page rendered again shows the errors and values on that instance
+  only.
+- The key comes back from the visitor: the server uses it only to pick the
+  instance that shows the outcome. The form's function reads it with
+  `cx.FormKey()` and checks it as any input: that the row exists and that
+  the visitor may change it.
+
 ## After a deploy
 
 A page loaded before a deploy may submit to the new server. With the
@@ -619,7 +667,7 @@ templ Rows(keys Signal[[]int]) {
 ```
 
 - A change of a signal argument renders the shard again, a request after
-  each pause in typing (`docs/shards.md`). Values that must follow typing (a
+  each pause in typing (`docs/shardoptions.md`). Values that must follow typing (a
   row's total, the order's) therefore live outside the argument: in state
   made inside the shard, which the inputs are bound to by key
   (`BindAt(amounts, key, "Price")`, "A field of a row, by key" in

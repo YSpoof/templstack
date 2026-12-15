@@ -17,8 +17,8 @@ import (
 // handler with options is written as HandlerRef, which keeps them; one that
 // calls e.PreventDefault() as ActiveHandlerRef.
 func (r *rewriter) handler(spread, call *ast.CallExpr, typeArgs string, m marker, t target) (string, bool) {
-	if r.spread(spread) == nil {
-		r.errorAt(spread.Pos(), "a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>")
+	if !r.placed(spread) {
+		r.errorAt(spread.Pos(), "a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>"+forwarded)
 		return "", false
 	}
 	args := call.Args

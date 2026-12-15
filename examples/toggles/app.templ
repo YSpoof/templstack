@@ -1,5 +1,6 @@
 package main
 
+import "github.com/yspoof/templstack/on"
 import "github.com/yspoof/templstack/ui"
 import . "github.com/yspoof/templstack/rx"
 
@@ -8,12 +9,14 @@ import . "github.com/yspoof/templstack/rx"
 //
 // Class and Style are spread on the element and write its whole class and
 // style attribute: the static part, then each name or property that its
-// condition or value lets through.
+// condition or value lets through. Bind on a details element binds its open
+// state: the visitor's toggle writes more, and the button closes it.
 //
 //templstack:page
 templ Toggles() {
 	{{ highlight := State(ctx, true) }}
 	{{ percent := State(ctx, 40) }}
+	{{ more := State(ctx, true) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -35,6 +38,11 @@ templ Toggles() {
 			<div class="track" style="width: 200px; background: #ddd">
 				<div { Class("bar", "full", percent.Get() == 100)... } { Style("height: 1em; background: teal", "width", Format(percent.Get())+"%")... }></div>
 			</div>
+			<details class="more" { Bind(more)... }>
+				<summary>more</summary>
+				<button type="button" class="close" { on.Click(func() { more.Set(false) })... }>close</button>
+			</details>
+			<p class="state">open: { more.Get() }</p>
 		</body>
 	</html>
 }

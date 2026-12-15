@@ -1,0 +1,169 @@
+# Middleware
+
+What runs before everything a directory serves, what it covers and in what
+order, with the route tree `golden/middleware` of
+`internal/routes/testdata/golden`; routing in general is in `docs/routing.md`.
+
+A function marked `//templstack:middleware` is the middleware
+of its directory: it runs before everything served for that directory and the
+directories below it. Its form is the standard one, so any Go middleware fits:
+
+```go
+// admin/auth.go
+//templstack:middleware
+func RequireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Admin") == "" {
+			http.Redirect(w, r, "/signin", http.StatusSeeOther)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+```
+
+The directive takes no words and sits directly above the function. A
+directory holds at most one, exported below the root; compose two in Go,
+`return session(requireAdmin(next))`. The middleware of a request is that of
+the root down to the directory that serves it, outermost first: with
+`logRequests` at the root, `GET /admin/users` runs `logRequests`, then
+`RequireAdmin`, then the page. `admin/users`, without its own, has the chain of
+`admin`.
+
+It covers, for its directory and those below:
+
+- pages, with their layouts and their error page, in one request: a page that
+  fails renders its error page behind the same middleware, once. A page marked
+  `root` or `bare` leaves out layouts, never middleware (`admin/print.go`).
+  Path parameters are converted inside the chain, so the middleware runs
+  before a 404 for a value that does not parse.
+- endpoints. One behind the cross-origin protection has it outside the
+  middleware: a forged cross-site `POST /admin/export` gets 403 and the
+  middleware does not run.
+- a path that names no page, as the error page picks it: the deepest
+  directory, not a group, whose URL starts the path. `/admin/nothing` runs
+  `RequireAdmin`, so it asks for sign-in instead of telling which pages exist.
+- a group's pages and endpoints: `staff`, a group with `StaffOnly`, guards
+  `/dashboard`. An unknown path never selects a group's own level.
+
+Not covered: the clean-path redirect, the browser files under `/_templstack/`,
+`OPTIONS *`, the mux's 405 for another method on a page URL, and the checks
+of a form submission that need no application code (405 without `_form`,
+403, 404, 415): they run before it. A form submission's function runs
+behind the page's chain. For logging,
+compression or headers of the whole site, wrap the handler instead:
+`Handler: logging(Handler())` in the `http.Server` (`docs/server.md`, Deploying).
+
+A value the middleware puts in the request's context with
+`context.WithValue` reaches the page, its layouts, its error page and every
+component, through `ctx` and `ui.Request(ctx)`.
+
+The framework answers `Cache-Control: private, no-store` by itself only when
+the request read the session (`ui.Session`, `ui.StartSession`,
+`ui.EndSession`, a flash). A middleware that decides by its own cookie or
+header sets the header itself before it calls `next`:
+`w.Header().Set("Cache-Control", "private, no-store")`. The framework keeps
+it.
+A page whose request read the session is answered `private, no-store` whatever
+the middleware set.
+
+A middleware of a directory with a path parameter (`shares/{token}`) also
+guards the procedures, shards, streams and forms its package declares. A form
+posts to the page's URL and has the path value; a procedure call, a shard
+rendered again and a stream are requests to `/_templstack/...`, where
+`r.PathValue("token")` is empty, so a middleware that checks it refuses every
+one. Declare those in a package whose middleware does not read the path value,
+or pass the token as an argument and check it in the function.
+
+The handler registers a chain for every directory with Go files at or below
+one with middleware, with its package's import path (`main` for a root
+package `main`), and imports each such package, blank when it holds no marked
+function (`admin/jobs`). The procedures and shards created by that package's
+code are served behind its chain (`docs/server.md`, `docs/shards.md`). A
+package with a marked function may not import the root package, like any
+route package. The handler
+imports only packages the root can import: a package `main`, one below an
+`internal` directory, one whose every file has a build constraint, and one
+with no marked function that imports the root (directly or through others)
+are registered by their import path alone, and their code is behind the
+chain once whatever imports them runs it. The generator sees only the files
+the generating machine's build includes and the directories its walk enters,
+so a package whose only file is for another system or behind a build tag
+(`//go:build enterprise`), one in `testdata`, `vendor`, `node_modules` or a
+directory whose name starts with `_` or `.`, and one of a nested module get no
+chain of their own. At run time, such a package takes the chain of the nearest
+registered package above it by path segments: `admin/audit` is behind
+`admin`'s, `administrators` beside `admin` is not. The generated code, for
+`golden/middleware`:
+
+```go
+templstackPage(templstackMux, "GET /admin", templstackui.Behind(templstackM_admin, templstackui.Route(...)))
+templstackMux.Handle("POST /admin/export", templstackui.RouteProtect(templstackui.Behind(templstackM_admin, http.HandlerFunc(...))))
+...
+var templstackM = templstackui.Chain(nil, ".../golden/middleware", logRequests)
+var templstackM_admin = templstackui.Chain(templstackM, ".../golden/middleware/admin", templstackr_admin.RequireAdmin)
+var templstackM_admin__users = templstackui.Chain(templstackM_admin, ".../golden/middleware/admin/users")
+...
+
+// templstackMissing serves a path that names no page, behind the middleware
+// of the deepest directory, not a group, whose URL starts the path.
+func templstackMissing(templstackR *http.Request) http.Handler {
+	templstackH := templstackui.RouteNotFound(templstackNotFound)
+	templstackS := templstackSegments(templstackR)
+	switch {
+	...
+	case len(templstackS) >= 1 && templstackS[0] == "admin":
+		return templstackui.Behind(templstackM_admin, templstackH)
+	...
+	}
+	return templstackui.Behind(templstackM, templstackH)
+}
+```
+
+A tree without the directive generates the same file as before. Errors
+(`testdata/errors/middleware`): `middleware Endpoint must be func(next
+http.Handler) http.Handler`; `//templstack:middleware takes no arguments`; `a
+second middleware in this directory, which already has middleware
+RequireAdmin at admin/a.go:6: a directory holds at most one middleware;
+compose two in Go, as return First(Second(next))`; a method, type parameters,
+an unexported name below the root and a detached directive as for the other
+directives.
+
+At start-up, `gen.Chain` panics when one program registers a package twice with
+other middleware: `ui: package P is registered twice with other middleware: two
+route trees cannot share a package`. The chain of a package decides which
+middleware guards the procedures and shards its code creates, so a package has
+one. It takes two chains for one import path in one program: two generated
+handlers that both list the package (a generated file left stale after a
+directory below it became the root of another tree), or a hand-written
+`gen.Chain` call. Generate every tree again, keep each package in one tree, and
+leave `gen.Chain` to the generated handler. The same package registered again
+with the same middleware is the same chain, not an error. Every package below a
+middleware that the generator sees is registered, also one the handler does not
+import (a package `main`, one below an `internal` directory, one whose files
+all have a build constraint the generating machine satisfies, one that imports
+the root); every other package below it takes the chain of the nearest
+registered package above it at run time.
+
+Attribution reads the package of each function on the creating stack by the
+name the runtime reports, so the handler of every tree, with middleware or
+without, proves it works at start: registering its tree (`gen.Tree`) panics
+with `ui: the route handler of P runs as package "X": this build rewrites
+function names (an obfuscator?)` unless `ui`'s own functions and the root
+package's carry their import paths (the root's: `main` for a package `main`).
+Such a build would otherwise serve every guarded procedure, shard and form
+without its middleware, or in no tree, silently
+(`TestAttributionProvenForEveryTree`). The proof covers `ui` and the root
+package; an obfuscator told to rewrite only some packages below the root is not
+detected: do not rewrite names. A test binary names a root package `main` by
+its import path; the chain registered as `main` covers it there too, so a test
+of the root package exercises its guards.
+
+### Route trees and isolation
+
+A tree's `Handler()` serves only the procedures, streams, shards and forms
+that the code of its own packages created, and a directory may attach a package
+outside the tree with `//templstack:attach`, so that the directory's
+middleware guards it. What a handler serves, the attach directive, the move
+from programs that served every name, and two trees on two listeners are in
+`docs/trees.md`.

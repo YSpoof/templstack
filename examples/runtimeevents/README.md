@@ -1,9 +1,10 @@
 # Events for scripts
 
-A page's own script works with the runtime through two events on `document`:
+A page's own script works with the runtime through events on `document`:
 `templstack:shard` after a shard's markup changed, so the script sets up what
-the new markup holds, and `templstack:error` when any request of the runtime
-failed, so one message covers every procedure, stream, shard and form.
+the new markup holds, `templstack:error` when any request of the runtime
+failed, so one message covers every procedure, stream, shard and form, and
+`templstack:beforeshard` before a shard's update, which the script may hold.
 
 Run it from the repository's root and open <http://127.0.0.1:8080>:
 
@@ -19,16 +20,45 @@ and the message at the top says
 which request failed and why (`status 500`). Stop the server and press it
 again: the message says there is no connection (reason `network`).
 
+The ticker renders again every second. Press `Press and hold` and keep it
+down: the tick stops, since the script holds the shard's updates while a
+pointer (mouse, pen or finger) is down inside it; release it: the click is
+counted and the waiting update is applied. The recipe, at the end of
+`events.js`, is the one to copy: on `pointerdown` inside the shard it makes a
+promise, which every `templstack:beforeshard` of that shard holds
+(`e.detail.hold`); the last `pointerup` or `pointercancel` resolves it in a
+later task, after the click a mouse release dispatches. The runtime waits 5
+seconds at most, then applies the update anyway.
+
+What it does not do: it does not ignore a click on a control that moved
+under the pointer (an update applied after the 5 seconds, or between a
+finger's release and its click). Where a wrong click costs, add this guard
+beside the recipe: a click inside the shard after an update since its
+`pointerdown` is dropped.
+
+```js
+let moved = false;
+ticker.addEventListener("pointerdown", () => (moved = false), true);
+document.addEventListener("templstack:shard", (e) => e.detail.name === "runtimeevents.ticker" && (moved = true));
+ticker.addEventListener("click", (e) => moved && e.detail > 0 && (e.preventDefault(), e.stopPropagation()), true);
+```
+
+A click from the keyboard (`e.detail` 0) has no press to protect and passes.
+
 - `events.js`: the script. `setUp` runs at load, on `templstack:shard` and on
   `templstack:navigate`; it is idempotent, since a render keeps the element
   and resets the attributes the script wrote. The `templstack:error` listener
   reads `kind`, `name`, `status` and `reason`.
 - `server.go`: the shard `stamp`, the procedure `broken` (`cx.Fail(500)`),
-  and `app`, the generated handler with `/events.js` beside it.
+  the polled shard `ticker` and its procedure `press`, and `app`, the
+  generated handler with `/events.js` beside it.
 - `app.templ`: the page, loading `events.js` after `@ui.Scripts()`.
-- `runtimeevents_test.go`: the page, the script and the two requests.
-- The events in the browser: `browser/test/runtime.announce.test.mjs` and
-  `browser/e2e/runtimeevents_e2e_test.go`.
+- `runtimeevents_test.go`: the page, the script and the requests.
+- The events in the browser: `browser/test/runtime.announce.test.mjs`,
+  `browser/test/runtime.shardhold.test.mjs`,
+  `browser/e2e/runtimeevents_e2e_test.go` and
+  `browser/e2e/shardhold_e2e_test.go`, which presses the ticker's button
+  with a real pointer and runs this `events.js`.
 
 Read `docs/reference.md` (Events, `data-templstack-busy`), `docs/shards.md`
 (Scripts and shards) and `docs/server.md` (Failing with a status). After

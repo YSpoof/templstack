@@ -26,7 +26,7 @@ var templstackTree = %[1]s.Tree(%[1]s.TreeSpec{
 	Name:    %[2]s,
 	Path:    %[3]s,
 	Package: %[4]s,
-	Pages:   []string{%[5]s},
+	Pages: %[5]s,
 	Imports: []string{},
 })
 

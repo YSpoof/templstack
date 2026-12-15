@@ -47,6 +47,14 @@ func queryValue(raw, key string) (string, bool) {
 	return found, count == 1 && len(found) <= QueryValueBytes
 }
 
+// QueryHas reports whether the raw query holds key, whatever its value: the
+// reading of a presence flag (rx.QueryFlag). A key whose value Query would
+// not read (several pairs, a value over QueryValueBytes) reads false.
+func QueryHas(raw, key string) bool {
+	_, ok := queryValue(raw, key)
+	return ok
+}
+
 // ReadQuery returns the value of key in the raw query as a T in its text
 // form (an int and a float64 in canonical form, a bool as true or false),
 // or initial when the query holds none, several, or one that is not of

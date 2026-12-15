@@ -11,7 +11,7 @@ import (
 func TestRequestFlashWrite(t *testing.T) {
 	set := &Flash{Kind: "info", Text: "b"}
 	for _, send := range []bool{true, false} {
-		rec := NewRequest(httptest.NewRequest("GET", "/", nil), "session")
+		rec := NewRequest(httptest.NewRequest("GET", "/", nil), "session", false)
 		rec.Flash(func(f *FlashState, written bool) {
 			if written {
 				t.Error("written before Write")
@@ -36,7 +36,7 @@ func TestRequestFlashWrite(t *testing.T) {
 // Reset restores the flash with the cookies: a failed render neither sends
 // the flash it set nor deletes the one it read.
 func TestRequestResetRestoresTheFlash(t *testing.T) {
-	rec := NewRequest(httptest.NewRequest("GET", "/", nil), "session")
+	rec := NewRequest(httptest.NewRequest("GET", "/", nil), "session", false)
 	rec.Flash(func(f *FlashState, _ bool) { f.Event = true })
 	saved := rec.Cookies()
 	rec.Flash(func(f *FlashState, _ bool) {

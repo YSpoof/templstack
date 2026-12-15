@@ -1,0 +1,41 @@
+package forwarded
+
+import (
+	"time"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/golden/forwarded/kit"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page forwards a handler, a wrapped handler, triggers, a ref and a Join to
+// components of this package and of another, one of which passes its
+// parameter on.
+templ Page() {
+	{{ count := State(ctx, 0) }}
+	{{ open := State(ctx, false) }}
+	{{ dlg := Ref(ctx) }}
+	@kit.Button(on.Click(func() { count.Set(count.Get() + 1) }), "Add")
+	@Box(on.Window(on.KeyDown(func(e Event) { open.Set(e.Key() == "Escape") })))
+	@Box((on.Mount(func() { count.Set(1) })))
+	@kit.Dialog(Join(dlg.Attr(), on.Close(func() { open.Set(false) }), Attr("title", count.Get())))
+	@Box(on.Visible(func() { dlg.ShowModal() }, on.Once)) {
+		<p>inside</p>
+	}
+	@Relay(on.DblClick(func() { count.Set(0) }, on.Prevent))
+	<div { Join(on.Interval(time.Second, func() { count.Set(count.Get() + 1) }), on.Click(func() { count.Set(2) }))... }></div>
+}
+
+// Box spreads what its caller forwards on its own element.
+templ Box(attrs templ.Attributer) {
+	<div class="box" { attrs... }>
+		{ children... }
+	</div>
+}
+
+// Relay passes what its caller forwards on to another component.
+templ Relay(attrs templ.Attributer) {
+	@kit.Button(attrs, "Relay")
+}

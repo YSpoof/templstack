@@ -3,10 +3,12 @@ package uitest
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"testing/synctest"
 
+	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture"
 	"github.com/yspoof/templstack/ui/uitest/internal/other"
 )
@@ -159,6 +161,32 @@ func TestCookies(t *testing.T) {
 	})
 	mustFail(t, func(ft testing.TB) { New(ft, newSpy()).SetCookie("__Host-theme", "x") }, "uitest.SetCookie")
 	mustFail(t, func(ft testing.TB) { New(ft, newSpy()).Cookie("a b") }, "uitest.Cookie")
+}
+
+// Requirement "Cookies of a handler declared plain HTTP": a client's
+// requests are HTTPS, so ui.PlainHTTP answers them with the cookies of the
+// secure form, which Cookie, SetCookie and Flash read and write.
+func TestPlainHTTPHandler(t *testing.T) {
+	inModes(t, func(t *testing.T) {
+		c := New(t, ui.PlainHTTP(fixture.App(), "localhost"))
+		if !Value[bool](c.Call(fixture.SignIn, "ana", "secret")) || c.Cookie("session") == "" {
+			t.Fatal("sign-in: no session")
+		}
+		if a := c.Get("/members"); a.Status != http.StatusOK {
+			t.Errorf("GET /members: %d", a.Status)
+		}
+		c.SetCookie("theme", "dark")
+		if a := c.Get("/theme"); !strings.Contains(a.Clean(), `<p class="theme">dark</p>`) || c.Cookie("theme") != "dark" {
+			t.Errorf("theme: %s", a.Body)
+		}
+		a := c.Submit("/signup", fixture.SignUp, url.Values{"Name": {"linus"}, "Age": {"42"}})
+		if kind, text := a.Flash(); kind != "success" || text != "Saved" {
+			t.Errorf("flash: %q %q", kind, text)
+		}
+		if page := c.Get("/welcome"); !strings.Contains(page.Clean(), `<p class="flash flash-success">Saved</p>`) {
+			t.Errorf("the destination's flash:\n%s", page.Body)
+		}
+	})
 }
 
 // Requirement "Any other request": Do sends the request as it is, the

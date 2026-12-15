@@ -1,0 +1,50 @@
+package fixture
+
+import (
+	"context"
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Steps is the page for /steps: the shard Stepper, instance 1, and the
+// shard Pair, instance 2, which places Stepper again, instance 2.1.
+//
+//templstack:page
+templ Steps() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<title>Steps</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			@Stepper.Component()
+			@Pair.Component()
+		</body>
+	</html>
+}
+
+// stepper shows its step, a signal of its own scope that starts at the
+// page's query parameter step: 0 in a shard request, which has none. Its
+// second signal, which no marker captures, never reaches the browser.
+templ stepper() {
+	{{ step := State(ctx, firstStep(ctx)) }}
+	{{ _ = State(ctx, "unseen") }}
+	<p class="step">{ step.Get() }</p>
+}
+
+// pair shows a note of its own scope and places Stepper.
+templ pair() {
+	{{ note := State(ctx, "pair") }}
+	<p class="note">{ note.Get() }</p>
+	@Stepper.Component()
+}
+
+// firstStep returns the query parameter step of the request, 0 for none.
+func firstStep(ctx context.Context) int {
+	n, _ := strconv.Atoi(ui.Request(ctx).URL.Query().Get("step"))
+	return n
+}

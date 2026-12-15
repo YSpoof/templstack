@@ -1,0 +1,11 @@
+package crossform
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/golden/crossform/shared"
+
+// Page passes the form to the component of the other package, which reads
+// its error: no warning.
+templ Page() {
+	<form { signup.Attrs()... }>
+		@shared.Field(signup, "Email")
+	</form>
+}

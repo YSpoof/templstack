@@ -1,0 +1,6 @@
+package forminstances
+
+templ Bad(id string) {
+	<p>{ rename.At(id).Error("Title") }</p>
+	<button disabled?={ rename.At(id).Pending() }>x</button>
+}

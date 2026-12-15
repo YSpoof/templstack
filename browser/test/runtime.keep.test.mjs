@@ -98,6 +98,46 @@ test("development reports a listed name the list does not keep, once per shard",
   assert.match(String(errors[0][0]), /lists href, which it does not keep/);
 });
 
+// A kept element without a key or id is morphed like any other; development
+// says so once, as a navigation does (keepPage.js). A keyed one says nothing.
+const answerWithKeep = async (t, attributes, options) => {
+  const errors = captureErrors(t);
+  const { fetch } = fakeFetch(() => [200, "text/html", "<new>"]);
+  const old = h("p", { ...attributes, "data-templstack-keep": "" }, "old");
+  const doc = makeDocument(shard("panel", "1", [[0, "i", "0"]], old));
+  doc.fragments.set("<new>", () => [h("p", { ...attributes, "data-templstack-keep": "" }, "new")]);
+  const { signals } = start(doc, table, { fetch, ...options });
+  signals.get("0").set(1n);
+  await settle();
+  await settle();
+  return { errors, doc, old };
+};
+
+test("development reports a kept element without a key in a shard's answer", async (t) => {
+  const { errors, doc } = await answerWithKeep(t, {}, { dev: true });
+  assert.equal(doc.textContent, "new", "the element is morphed like any other");
+  assert.equal(errors.length, 1);
+  assert.match(String(errors[0][0]), /has no data-templstack-key or id, or an empty one; it is not kept$/);
+});
+
+test("an empty key is reported too", async (t) => {
+  const { errors } = await answerWithKeep(t, { id: "" }, { dev: true });
+  assert.equal(errors.length, 1);
+});
+
+test("without development mode a kept element without a key says nothing", async (t) => {
+  const { errors, doc } = await answerWithKeep(t, {}, {});
+  assert.equal(errors.length, 0);
+  assert.equal(doc.textContent, "new");
+});
+
+test("a kept element with a key reports nothing in a shard's answer", async (t) => {
+  const { errors, doc, old } = await answerWithKeep(t, { id: "k" }, { dev: true });
+  assert.equal(errors.length, 0);
+  assert.equal(old.textContent, "old");
+  assert.equal(doc.textContent, "old");
+});
+
 // Tests the review of add-keep asked for.
 
 test("a bound element that becomes kept whole is static after the update", async () => {

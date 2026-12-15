@@ -10,8 +10,9 @@ import (
 )
 
 // TestStart renders the page and checks the attributes it starts from: the
-// class and the style of the highlighted text, and the bar, whose width is
-// the percentage and whose class "full" is left out below 100.
+// class and the style of the highlighted text, the bar, whose width is the
+// percentage and whose class "full" is left out below 100, and the details
+// element, open because its signal starts true.
 func TestStart(t *testing.T) {
 	home := uitest.New(t, Handler()).Get("/")
 	if home.Status != http.StatusOK {
@@ -23,6 +24,8 @@ func TestStart(t *testing.T) {
 		`<span class="toggled on" style="font-weight:bold;">toggled</span>`,
 		`<span class="label">40%</span>`,
 		`<div class="bar" style="height:1em;background:teal;width:40%;"></div>`,
+		`<details class="more" open>`,
+		`<p class="state">open: true</p>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %s:\n%s", want, page)

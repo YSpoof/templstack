@@ -140,7 +140,7 @@ func TestEncodeShard(t *testing.T) {
 		{`[["2:1","t","go",["q","search","go"]],"10"]`, nil, signalID{instance: "2", n: 1}, "go", 10},
 		{`[[3,"t","go"],"10"]`, []any{"gol", 5}, signalID{n: 3}, "gol", 5},
 	} {
-		path, body, err := encodeShard("uiWireTest.shard", "2.1", c.placed, c.args)
+		path, body, err := encodeShard("uiWireTest.shard", "2.1", c.placed, "", c.args)
 		if err != nil || path != shardPath+"uiWireTest.shard" {
 			t.Fatalf("encodeShard(%s): %q %v", c.placed, path, err)
 		}
@@ -162,7 +162,7 @@ func TestEncodeShard(t *testing.T) {
 		{`[[3,"t","go"],"10"]`, []any{5, 5}},
 		{`["go","10"]`, nil},
 	} {
-		if _, _, err := encodeShard("uiWireTest.shard", "1", c.placed, c.args); err == nil {
+		if _, _, err := encodeShard("uiWireTest.shard", "1", c.placed, "", c.args); err == nil {
 			t.Errorf("encodeShard(%s, %v) passed", c.placed, c.args)
 		}
 	}
@@ -180,6 +180,10 @@ func TestFormTarget(t *testing.T) {
 		if err != nil || target != want || name != "uiWireTest.form" {
 			t.Errorf("formTarget(%q) = %q %q %v, want %q", page, target, name, err, want)
 		}
+	}
+	// An instance (Form.At) posts with its key; a _key of the page goes.
+	if target, _, err := formTarget("/a?_key=old&x=1", wireForm.At("7 8")); err != nil || target != "/a?x=1&_form=uiWireTest.form&_key=7+8" {
+		t.Errorf("formTarget of an instance = %q %v", target, err)
 	}
 	target, _, _ := formTarget("/a", wireForm)
 	r := httptest.NewRequest(http.MethodPost, "https://localhost"+target, strings.NewReader("Name=x"))

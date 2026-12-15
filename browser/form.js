@@ -1,8 +1,10 @@
-// Forms submitted in place (add-forms): the state of each form of a page
-// (errors, pending, failed, the upload's progress), which expressions read
-// through a form capture ([NAME, ERRORS] in a payload), and the submission
-// of a <form> that carries the marker data-ts-form="[NAME]", or
-// "[NAME, LIMIT]" for a multipart form (form-uploads). The limits and the
+// Forms submitted in place (add-forms): the state of each form instance of a
+// page (errors, pending, failed, the upload's progress), which expressions
+// read through a form capture ([NAME, ERRORS] in a payload, [NAME, KEY,
+// ERRORS] for an instance with a key, add-form-instances), and the
+// submission of a <form> that carries the marker data-ts-form="[NAME]", or
+// "[NAME, LIMIT]" for a multipart form (form-uploads), or
+// "[NAME, LIMIT, KEY]" for an instance with a key. The limits and the
 // answers are the server's (browser/testdata/forms.json).
 
 import { follow } from "./expr.js";
@@ -13,7 +15,7 @@ import { refreshNames, refreshShards } from "./shardRefresh.js";
 import { staleAnswer, staleText } from "./stale.js";
 import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
 import { call, get, getAttribute, has, hasAttribute, listen, unlisten } from "./dom.js";
-import { tableForm } from "./signalTable.js";
+import { formParts, instanceKey, isName, tableForm } from "./signalTable.js";
 
 /**
  * The limits of a submission, the server's. A multipart form's limit of its
@@ -49,13 +51,14 @@ const isErrors = (v) =>
   v !== null && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([key, message]) => isErrorKey(key) && typeof message === "string");
 
 /**
- * formState returns the state of form name for the page of ctx, created by
- * the first capture of it with the errors the server rendered; later
- * captures (a shard's new content) never change it, and their bindings show
- * it (runtimeState).
+ * formState returns the state of the instance key ("" for the form itself)
+ * of form name for the page of ctx, created by the first capture of it with
+ * the errors the server rendered; later captures (a shard's new content)
+ * never change it, and their bindings show it (runtimeState).
  */
-const formState = (name, errors, ctx) => {
-  const known = ctx.forms.get(name);
+const formState = (name, key, errors, ctx) => {
+  const id = instanceKey(name, key);
+  const known = ctx.forms.get(id);
   if (known) return known;
   const shown = runtimeState(signal(errors));
   const sending = runtimeState(signal(0));
@@ -68,7 +71,7 @@ const formState = (name, errors, ctx) => {
   const sent = runtimeState(signal(0));
   const total = runtimeState(signal(0));
   const state = { name, shown, sending, failed, pending, sent, total, controller: null };
-  ctx.forms.set(name, state);
+  ctx.forms.set(id, state);
   return state;
 };
 
@@ -82,17 +85,27 @@ const clearErrors = (state) =>
   });
 
 /**
- * form decodes a form capture [NAME, ERRORS], or NAME, whose errors the
- * render's signal table holds (signalTable.js), into the object translated
- * code reads: error(field), pending(), failed(), progress(), sent() and
- * total(), and the handler statements reset() and cancel().
+ * captured returns [NAME, KEY, ERRORS] of a form capture: [NAME, ERRORS] or
+ * [NAME, KEY, ERRORS] inline, or a reference to the render's signal table
+ * (signalTable.js), NAME or [NAME, KEY]; KEY is "" for the form itself.
+ */
+const captured = (capture, ctx) => {
+  if (isName(capture)) return [capture, "", tableForm(ctx, capture)];
+  if (Array.isArray(capture) && capture.length === 2 && capture.every(isName)) return [...capture, tableForm(ctx, instanceKey(...capture))];
+  return formParts(capture);
+};
+
+/**
+ * form decodes a form capture (captured) into the object translated code
+ * reads: error(field), pending(), failed(), progress(), sent() and total(),
+ * and the handler statements reset() and cancel().
  */
 export const form = (capture, ctx) => {
-  const value = typeof capture === "string" ? [capture, tableForm(ctx, capture)] : capture;
-  if (!Array.isArray(value) || value.length !== 2 || typeof value[0] !== "string" || value[0] === "" || !isErrors(value[1])) {
-    throw new Error("form capture expected, [NAME, ERRORS]");
+  const value = captured(capture, ctx);
+  if (value === null || !isErrors(value[2])) {
+    throw new Error("form capture expected, [NAME, ERRORS] or [NAME, KEY, ERRORS]");
   }
-  const state = formState(value[0], value[1], ctx);
+  const state = formState(...value, ctx);
   return {
     error: (field) => {
       const errors = state.shown.get();
@@ -268,36 +281,55 @@ const focusFirst = (el, errors) => {
 
 /**
  * withForm returns the document's URL without its hash, with _form set to
- * name.
+ * name and _key to key, or without _key for the form itself (key "").
  */
-const withForm = (location, name) => {
+const withForm = (location, name, key) => {
   const url = new URL(location.href);
   url.hash = "";
   url.searchParams.set("_form", name);
+  url.searchParams.delete("_key");
+  if (key !== "") url.searchParams.set("_key", key);
   return url.href;
 };
 
 /**
+ * isMarker reports whether parsed is a form marker: [NAME], [NAME, LIMIT]
+ * with a limit above 0, or [NAME, LIMIT, KEY] with a limit of 0 or more.
+ */
+const isMarker = (parsed) => {
+  if (!Array.isArray(parsed) || !isName(parsed[0])) return false;
+  const [, limit, key] = parsed;
+  switch (parsed.length) {
+    case 1:
+      return true;
+    case 2:
+      return Number.isSafeInteger(limit) && limit > 0;
+    case 3:
+      return Number.isSafeInteger(limit) && limit >= 0 && isName(key);
+  }
+  return false;
+};
+
+/**
  * bindForm makes the <form> el, whose marker value is ["NAME"], or
- * ["NAME", LIMIT] for a multipart form, submit in place: the listener runs
- * after the element's own submit handlers (the runtime binds the marker
- * last) and leaves alone what is the browser's.
+ * ["NAME", LIMIT] for a multipart form, or ["NAME", LIMIT, "KEY"] for an
+ * instance with a key (LIMIT 0 when not multipart), submit in place: the
+ * listener runs after the element's own submit handlers (the runtime binds
+ * the marker last) and leaves alone what is the browser's.
  */
 export const bindForm = (el, value, ctx) => {
   let name;
   let limit = 0; // the upload limit of a multipart form
+  let key = ""; // the instance's key, "" for the form itself
   try {
     const parsed = JSON.parse(value);
-    const ok = Array.isArray(parsed) && typeof parsed[0] === "string" && parsed[0] !== "";
-    if (!ok || (parsed.length !== 1 && (parsed.length !== 2 || !Number.isSafeInteger(parsed[1]) || parsed[1] <= 0))) {
-      throw new Error("[NAME] or [NAME, LIMIT] expected");
-    }
-    [name, limit = 0] = parsed;
+    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT] or [NAME, LIMIT, KEY] expected");
+    [name, limit = 0, key = ""] = parsed;
   } catch (error) {
     console.error("templstack: binding data-ts-form skipped", error);
     return;
   }
-  const state = formState(name, {}, ctx);
+  const state = formState(name, key, {}, ctx);
   /**
    * failed sets failed() to reason and tells the page (templstack:error);
    * status is the answer's, 0 when there was none. A page replaced in place
@@ -382,7 +414,7 @@ export const bindForm = (el, value, ctx) => {
     try {
       let response;
       try {
-        response = await ctx.fetch(withForm(get(get(el, "ownerDocument"), "defaultView").location, name), init);
+        response = await ctx.fetch(withForm(get(get(el, "ownerDocument"), "defaultView").location, name, key), init);
       } catch (error) {
         if (controller.signal.aborted) throw error;
         throw Object.assign(new Error("network"), { short: "network" });

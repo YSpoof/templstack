@@ -11,6 +11,7 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/uitest"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture"
 )
@@ -144,6 +145,14 @@ func TestSignUp(t *testing.T) {
 	noted := c.Submit("/signup", dialog, url.Values{"Note": {"call ana"}, "Keep": {"on"}}, uitest.InPlace())
 	if stayed, keep := noted.Stayed(); !stayed || !keep {
 		t.Errorf("stay: %d %v %v", noted.Status, stayed, keep)
+	}
+}
+
+func TestPlainSignIn(t *testing.T) {
+	c := uitest.NewPlain(t, ui.PlainHTTP(Handler(), "192.168.1.5:8080"), "192.168.1.5:8080")
+	uitest.Value[bool](c.Call(signIn, "ana", "secret"))
+	if c.Cookie("session") == "" {
+		t.Error("the sign-in left no session")
 	}
 }
 

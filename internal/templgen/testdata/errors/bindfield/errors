@@ -1,0 +1,8 @@
+bad.templ:9:26: Car has no field "Modle"
+bad.templ:10:26: Car has no field "model"
+bad.templ:11:26: Car has no field "Label"
+bad.templ:12:26: field "Tags" of Car has type []string: BindField binds a field that holds a string, bool, int or float64
+bad.templ:13:26: field "Big" of Car has type int64: BindField binds a field that holds a string, bool, int or float64
+bad.templ:14:21: BindField binds a field of a struct: pass a signal of a struct, not Signal[string]
+bad.templ:15:21: BindField binds a field of a struct: pass a signal of a struct, not Signal[[]Car]
+bad.templ:16:36: a select writes its signal on each choice; Lazy and Debounce apply to text and number fields

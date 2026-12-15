@@ -14,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/render"
 )
 
 // readSharedLoose reads the members of a table of browser/testdata that
@@ -115,7 +117,7 @@ func TestReadStayAndFlash(t *testing.T) {
 		}
 	}
 	rw := submitFlash("stay", true)
-	if kind, text := readFlash(rw.Code, rw.Header()); kind != "success" || text != "Saved" {
+	if kind, text := readFlash(rw.Code, rw.Header(), false); kind != "success" || text != "Saved" {
 		t.Errorf("flash in place: %q %q", kind, text)
 	}
 	if stayed, _ := readStay(http.StatusOK, rw.Header()); stayed {
@@ -124,10 +126,10 @@ func TestReadStayAndFlash(t *testing.T) {
 	for _, dev := range []bool{true, false} {
 		setDev(t, dev)
 		rw := submit(editPage(false), "/items?_form=uiFlashTest.save", "Case=redirect", false, func(r *http.Request) { r.Host = "localhost" })
-		if kind, text := readFlash(rw.Code, rw.Header()); rw.Code != http.StatusSeeOther || kind != "success" || text != "Saved" {
+		if kind, text := readFlash(rw.Code, rw.Header(), false); rw.Code != http.StatusSeeOther || kind != "success" || text != "Saved" {
 			t.Errorf("dev %v: flash of the redirect %d: %q %q", dev, rw.Code, kind, text)
 		}
-		if kind, text := readFlash(http.StatusOK, rw.Header()); kind != "" || text != "" {
+		if kind, text := readFlash(http.StatusOK, rw.Header(), false); kind != "" || text != "" {
 			t.Errorf("dev %v: the cookie of a 200 read: %q %q", dev, kind, text)
 		}
 	}
@@ -217,7 +219,7 @@ func TestTestCookie(t *testing.T) {
 	const value = "a b;c=ç"
 	for _, dev := range []bool{true, false} {
 		setDev(t, dev)
-		c, err := testCookie("theme", value)
+		c, err := testCookie("theme", value, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -237,19 +239,19 @@ func TestTestCookie(t *testing.T) {
 			t.Errorf("dev %v: Cookie read %q of %v", dev, read, c)
 		}
 		written := rw.Result().Cookies()
-		wire, _ := testCookieName("theme")
+		wire, _ := testCookieName("theme", false)
 		if len(written) != 1 || written[0].Name != wire {
 			t.Fatalf("dev %v: %v", dev, written)
 		}
 		if got, ok := decodeCookie(written[0].Value); !ok || got != value+"!" {
 			t.Errorf("dev %v: decodeCookie = %q %v", dev, got, ok)
 		}
-		if wire, err := testCookieName("session"); err != nil || wire != wireName(sessionCookie) {
+		if wire, err := testCookieName("session", false); err != nil || wire != wireName(render.Dev, sessionCookie) {
 			t.Errorf("dev %v: session: %q %v", dev, wire, err)
 		}
 	}
 	for _, name := range []string{"__Host-x", "a b", ""} {
-		if _, err := testCookieName(name); err == nil {
+		if _, err := testCookieName(name, false); err == nil {
 			t.Errorf("%q passed", name)
 		}
 	}

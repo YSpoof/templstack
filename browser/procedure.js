@@ -271,12 +271,23 @@ const sharedProcedure = (name, policy, restart, ctx) => {
       // A lasting call's request outlives the page: it gets a signal of its
       // own.
       const lasts = lasting.has(owner);
-      const turn = gate.begin(lasts ? new AbortController().signal : abortSignalOf(ctx.page ?? ctx.owner));
+      const page = ctx.page ?? ctx.owner;
+      const turn = gate.begin(lasts ? new AbortController().signal : abortSignalOf(page));
       /**
        * halted returns the error of a call that is no longer wanted: its
        * owner was released, or the policy dropped or replaced it.
        */
       const halted = () => (abort.aborted ? disposed(name) : turn.stopped());
+      /**
+       * heard tells whether the page still takes the answer's own effects:
+       * Failed(), the flash, the emitted events and the failure. They are
+       * the page's, not the handler's: a call whose owner alone was released
+       * (a render of the handler's part) still tells them while its page
+       * stays. A call its policy dropped or replaced tells nothing, nor one
+       * whose page was released (a navigation in place). A stream's request
+       * ends with its owner, so its release is no failure of the stream.
+       */
+      const heard = () => turn.stopped() === null && (!abort.aborted || (kind === "procedure" && !page.disposed));
       // A call may start inside an effect's apply; its bookkeeping is not a
       // read of that effect.
       bookkeeping(() => calls.set(calls.get() + 1));
@@ -315,6 +326,12 @@ const sharedProcedure = (name, policy, restart, ctx) => {
         // In a microtask: after the code that awaits the call wrote its
         // values, in the same update, and outside this call's success.
         if (answer.refresh?.length > 0) queueMicrotask(() => refreshShards(ctx, answer.refresh));
+        // The answer's own effects, also for a handler that stops below; a
+        // redirect's events are its destination's (below).
+        if (answer.redirect === undefined && heard()) {
+          bookkeeping(() => failed.set(""));
+          answered = answer;
+        }
         stop = halted();
         if (stop) throw stop;
         // A leave handler's call answered with a redirect is done: its page
@@ -340,20 +357,18 @@ const sharedProcedure = (name, policy, restart, ctx) => {
           if (shown !== false && shown !== "document" && abort.aborted && turn.stopped() === null) emitOn(ctx.view, answer.events);
           throw redirected(name, answer.redirect);
         }
-        bookkeeping(() => failed.set(""));
-        answered = answer;
         return answer.value;
       } catch (error) {
         if (error?.redirected || error?.disposed) throw error;
-        const stop = halted();
-        if (stop) throw stop;
         // An error of the stream's own function is the handler's, not a
         // failure of the call.
-        if (error?.short !== undefined) {
+        if (error?.short !== undefined && heard()) {
           bookkeeping(() => failed.set(error.short));
           // A restarting stream announced its run of failures already.
           if (!error.announced) failedWith = error;
         }
+        const stop = halted();
+        if (stop) throw stop;
         throw error;
       } finally {
         turn.end();

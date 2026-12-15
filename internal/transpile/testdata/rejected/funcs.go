@@ -106,12 +106,13 @@ func grow(x, y float64) float64 {
 	return x
 }
 
-func withSwitch(n int) int {
+func withFallthrough(n int) int {
 	switch n {
 	case 1:
+		fallthrough
+	default:
 		return 2
 	}
-	return 0
 }
 
 func withDefer(n int) int {
@@ -189,7 +190,7 @@ var Funcs = []any{
 	func() float64 { return fusedRaw(0.1, 10, -1) },  // want "in function fusedRaw: multiplying float64 values outside float64(...) is not supported in a reactive expression; write float64(a * b)"
 	func() float64 { return grow(0.1, 10) },          // want "in function grow: x *= on float64 is not supported in a reactive expression; write x = float64(x*y)"
 	func(e rx.Event) bool { return leave() || true }, // want "in function leave: navigating"
-	func() int { return withSwitch(1) },              // want "in function withSwitch: switch statement is not supported"
+	func() int { return withFallthrough(1) },         // want "in function withFallthrough: fallthrough is not supported"
 	func() int { return withDefer(1) },               // want "in function withDefer: defer statement is not supported"
 	func() int { return withGoto(1) },                // want "in function withGoto: goto statement is not supported"
 	func() int { return withLabel(1) },               // want "in function withLabel: label is not supported"

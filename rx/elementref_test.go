@@ -69,3 +69,22 @@ func TestRefInAShard(t *testing.T) {
 		t.Errorf("render again: payload %s", payload)
 	}
 }
+
+// An element found by its id: its methods do nothing on the server, it is no
+// capture, and Attr panics, saying to write the id on the element.
+func TestElementByID(t *testing.T) {
+	r := ElementByID("loadButton")
+	for _, m := range []func(){r.Focus, r.Blur, r.Select, r.ScrollIntoView, r.Click, r.ShowModal, r.Show, r.Close, r.ShowPopover, r.HidePopover, r.Reset, r.RequestSubmit} {
+		m()
+	}
+	if _, ok := irender.RefOf(r); ok {
+		t.Error("RefOf takes an element found by its id for a ref")
+	}
+	defer func() {
+		want := `rx.ElementByID: an element found by its id has no Attr; write id="..." on it`
+		if msg, _ := recover().(string); msg != want {
+			t.Errorf("panic %q", msg)
+		}
+	}()
+	r.Attr()
+}

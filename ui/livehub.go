@@ -10,7 +10,7 @@ import (
 
 // The registry of live shards and their connections (design decisions 4, 7
 // and 8 of add-live-shards): per name the generation, the time of the last
-// frame and a pending trailing frame; per connection the names it kept and
+// frame; per connection the names it kept and
 // the names marked since it last wrote. Nothing here writes to a
 // connection or waits for one: Invalidate marks names and wakes the
 // connection's own goroutine.
@@ -43,11 +43,10 @@ type liveHub struct {
 
 // liveName is the state of one live shard.
 type liveName struct {
-	epoch    uint64
-	counter  uint32 // the frame counter, from the hub's random start
-	last     time.Time
-	trailing bool // a trailing frame is pending
-	conns    map[*liveConn]struct{}
+	epoch   uint64
+	counter uint32 // the frame counter, from the hub's random start
+	last    time.Time
+	conns   map[*liveConn]struct{}
 }
 
 // liveConn is a connection's side of the registry: the names marked since
@@ -97,24 +96,30 @@ func (n *liveName) generation() uint64 { return n.epoch<<32 | uint64(n.counter) 
 // invalidate applies the rate rule to name: a frame at once when the last
 // one is older than liveFrameEvery, else one trailing frame at the end of
 // the interval, which a later call within it joins.
+//
+// The rule holds for each clock alone: a testing/synctest bubble has its
+// own, which starts in 2000 and whose timers never run once the bubble
+// ended. So a last frame in the caller's future counts as long ago, and
+// each call within the interval arms its own timer, and only the first to
+// run writes the frame: a timer of another clock, maybe never to run, holds
+// no frame back.
 func (h *liveHub) invalidate(name string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	n := h.name(name)
-	if n.trailing {
+	since := h.now().Sub(n.last)
+	if n.last.IsZero() || since < 0 || since >= liveFrameEvery {
+		h.frame(n, name)
 		return
 	}
-	if wait := liveFrameEvery - h.now().Sub(n.last); !n.last.IsZero() && wait > 0 {
-		n.trailing = true
-		h.afterFunc(wait, func() {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			n.trailing = false
+	gen := n.generation()
+	h.afterFunc(liveFrameEvery-since, func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if n.generation() == gen { // no frame since this call
 			h.frame(n, name)
-		})
-		return
-	}
-	h.frame(n, name)
+		}
+	})
 }
 
 // frame moves the generation of name, n, and marks it on every connection

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { setImmediate as settle, setTimeout as waitFor } from "node:timers/promises";
 import { effect } from "../reactive.js";
 import { keyedTarget, liveViews } from "../keyedModel.js";
-import { captureErrors, start } from "./testStart.mjs";
+import { captureErrors, owner, start } from "./testStart.mjs";
 import { h, makeDocument, on } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs"; // a field's form
 
@@ -312,21 +312,6 @@ test("two inputs of one row field follow each other", async () => {
   assert.equal(two.value, "typed");
   assert.equal(rowsOf(s)[0].Note, "typed");
 });
-
-/**
- * owner is a part of the page that bindings belong to: dispose runs what they
- * registered.
- */
-const owner = () => {
-  const stops = [];
-  return {
-    onDispose: (fn) => {
-      stops.push(fn);
-      return () => {};
-    },
-    dispose: () => stops.splice(0).forEach((fn) => fn()),
-  };
-};
 
 test("a view lives while a binding of its key and field does, and a rebound key reports again", (t) => {
   const errors = captureErrors(t);

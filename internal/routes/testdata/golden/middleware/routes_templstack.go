@@ -8,14 +8,15 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 
-	templstackr1 "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/about"
-	templstackr2 "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin"
+	templstackr_about "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/about"
+	templstackr_admin "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin"
 	_ "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/jobs"
-	templstackr3 "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/posts"
-	templstackr4 "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/users"
-	templstackr5 "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/staff"
-	templstackr6 "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/team"
+	templstackr_admin__posts "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/posts"
+	templstackr_admin__users "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/users"
+	templstackr_staff "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/staff"
+	templstackr_team "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/team"
 	templstackui "github.com/yspoof/templstack/internal/routes/testdata/support"
 	templstackc "github.com/yspoof/templstack/internal/routes/testdata/templ"
 )
@@ -30,66 +31,7 @@ import (
 // another site gets 403 (ui.TrustOrigin admits an origin); one marked
 // open, as //templstack:handler POST open, is not, for other sites to call.
 func Handler() http.Handler {
-	templstackMux := http.NewServeMux()
-	templstackPage(templstackMux, "GET /about", templstackui.Behind(templstackM2, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr1.Index())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	})))
-	templstackPage(templstackMux, "GET /admin", templstackui.Behind(templstackM3, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr2.Index())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	})))
-	templstackPage(templstackMux, "GET /admin/broken", templstackui.Behind(templstackM3, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr2.Broken())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	})))
-	templstackMux.Handle("POST /admin/export", templstackui.RouteProtect(templstackui.Behind(templstackM3, http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
-		templstackr2.Export(templstackW, templstackR)
-	}))))
-	templstackMux.Handle("GET /admin/feed", templstackui.Behind(templstackM3, http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
-		templstackr2.Feed(templstackW, templstackR)
-	})))
-	templstackPage(templstackMux, "GET /admin/posts/{id}", templstackui.Behind(templstackM5, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackui.Wrap(Layout(), templstackr3.Post(templstackP1))
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	})))
-	templstackPage(templstackMux, "GET /admin/print", templstackui.Behind(templstackM3, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr2.Print()
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	})))
-	templstackPage(templstackMux, "GET /admin/users", templstackui.Behind(templstackM6, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr4.Index())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	})))
-	templstackPage(templstackMux, "GET /dashboard", templstackui.Behind(templstackM7, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr5.Dashboard())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	})))
-	templstackPage(templstackMux, "GET /{$}", templstackui.Behind(templstackM1, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	})))
-	templstackPage(templstackMux, "GET /{team}", templstackui.Behind(templstackM8, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackString(templstackR.PathValue("team"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackui.Wrap(Layout(), templstackr6.Index(templstackP1))
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	})))
+	templstackMux := templstackRoutes()
 	templstackAssets := templstackui.Assets()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Development mode serves local names only, for every path.
@@ -112,11 +54,11 @@ func Handler() http.Handler {
 			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, templstackui.AssetsPath) || r.URL.Path == strings.TrimSuffix(templstackui.AssetsPath, "/") {
+		if templstackAsset(r.URL.Path) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
-		if !templstackFound(templstackMux, r) {
+		if !templstackFound(templstackMux, r.URL) {
 			templstackMissing(r).ServeHTTP(w, r)
 			return
 		}
@@ -124,13 +66,97 @@ func Handler() http.Handler {
 	})
 }
 
-// templstackFound reports whether a pattern of mux matches the path of r under
+// Serves reports whether the tree has something of its own for r's path (a
+// page, an endpoint, a browser file of the framework) under any method; it is
+// false where Handler would answer with its not-found page. It runs no
+// middleware and has no effect: an application with a router of its own asks
+// it before handing a request to Handler (docs/routing.md).
+func Serves(r *http.Request) bool {
+	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
+		return true
+	}
+	clean := templstackClean(r.URL.EscapedPath())
+	unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
+	return templstackAsset(unescaped) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: clean})
+}
+
+// templstackAsset reports whether p, a decoded clean path, is the framework's
+// browser files or the directory that holds them.
+func templstackAsset(p string) bool {
+	return strings.HasPrefix(p, templstackui.AssetsPath) || p == strings.TrimSuffix(templstackui.AssetsPath, "/")
+}
+
+// templstackRoutes returns the mux of the tree's pages and endpoints, which
+// Handler and Serves share: built on the first call, and read only after.
+var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
+	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /about", templstackui.Behind(templstackM_about, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackr_about.Index())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackPage(templstackMux, "GET /admin", templstackui.Behind(templstackM_admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackr_admin.Index())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackPage(templstackMux, "GET /admin/broken", templstackui.Behind(templstackM_admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackr_admin.Broken())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackMux.Handle("POST /admin/export", templstackui.RouteProtect(templstackui.Behind(templstackM_admin, http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
+		templstackr_admin.Export(templstackW, templstackR)
+	}))))
+	templstackMux.Handle("GET /admin/feed", templstackui.Behind(templstackM_admin, http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
+		templstackr_admin.Feed(templstackW, templstackR)
+	})))
+	templstackPage(templstackMux, "GET /admin/posts/{id}", templstackui.Behind(templstackM_admin__posts, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackui.Wrap(Layout(), templstackr_admin__posts.Post(templstackP1))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackPage(templstackMux, "GET /admin/print", templstackui.Behind(templstackM_admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackr_admin.Print()
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackPage(templstackMux, "GET /admin/users", templstackui.Behind(templstackM_admin__users, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackr_admin__users.Index())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackPage(templstackMux, "GET /dashboard", templstackui.Behind(templstackM_staff, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackr_staff.Dashboard())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackPage(templstackMux, "GET /{$}", templstackui.Behind(templstackM, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), Home())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackPage(templstackMux, "GET /{team}", templstackui.Behind(templstackM_team, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackString(templstackR.PathValue("team"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackui.Wrap(Layout(), templstackr_team.Index(templstackP1))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	return templstackMux
+})
+
+// templstackFound reports whether a pattern of mux matches the path of u under
 // a method the tree serves.
-func templstackFound(mux *http.ServeMux, r *http.Request) bool {
-	lookup := r.WithContext(r.Context())
+func templstackFound(mux *http.ServeMux, u *url.URL) bool {
 	for _, method := range []string{"GET", "POST"} {
-		lookup.Method = method
-		if _, pattern := mux.Handler(lookup); pattern != "" {
+		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
 			return true
 		}
 	}
@@ -164,16 +190,14 @@ func templstackClean(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var (
-	templstackM1 = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware", logRequests)
-	templstackM2 = templstackui.Chain(templstackM1, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/about")
-	templstackM3 = templstackui.Chain(templstackM1, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin", templstackr2.RequireAdmin)
-	templstackM4 = templstackui.Chain(templstackM3, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/jobs")
-	templstackM5 = templstackui.Chain(templstackM3, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/posts")
-	templstackM6 = templstackui.Chain(templstackM3, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/users")
-	templstackM7 = templstackui.Chain(templstackM1, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/staff", templstackr5.StaffOnly)
-	templstackM8 = templstackui.Chain(templstackM1, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/team", templstackr6.Member)
-)
+var templstackM = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware", logRequests)
+var templstackM_about = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/about")
+var templstackM_admin = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin", templstackr_admin.RequireAdmin)
+var templstackM_admin__jobs = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/jobs")
+var templstackM_admin__posts = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/posts")
+var templstackM_admin__users = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/users")
+var templstackM_staff = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/staff", templstackr_staff.StaffOnly)
+var templstackM_team = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/team", templstackr_team.Member)
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -182,19 +206,19 @@ func templstackMissing(templstackR *http.Request) http.Handler {
 	templstackS := templstackSegments(templstackR)
 	switch {
 	case len(templstackS) >= 2 && templstackS[0] == "admin" && templstackS[1] == "jobs":
-		return templstackui.Behind(templstackM4, templstackH)
+		return templstackui.Behind(templstackM_admin__jobs, templstackH)
 	case len(templstackS) >= 2 && templstackS[0] == "admin" && templstackS[1] == "posts":
-		return templstackui.Behind(templstackM5, templstackH)
+		return templstackui.Behind(templstackM_admin__posts, templstackH)
 	case len(templstackS) >= 2 && templstackS[0] == "admin" && templstackS[1] == "users":
-		return templstackui.Behind(templstackM6, templstackH)
+		return templstackui.Behind(templstackM_admin__users, templstackH)
 	case len(templstackS) >= 1 && templstackS[0] == "about":
-		return templstackui.Behind(templstackM2, templstackH)
+		return templstackui.Behind(templstackM_about, templstackH)
 	case len(templstackS) >= 1 && templstackS[0] == "admin":
-		return templstackui.Behind(templstackM3, templstackH)
+		return templstackui.Behind(templstackM_admin, templstackH)
 	case len(templstackS) >= 1 && templstackS[0] != "":
-		return templstackui.Behind(templstackM8, templstackH)
+		return templstackui.Behind(templstackM_team, templstackH)
 	}
-	return templstackui.Behind(templstackM1, templstackH)
+	return templstackui.Behind(templstackM, templstackH)
 }
 
 // templstackTree is this route tree: its handler serves its pages, the URL
@@ -208,7 +232,17 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Name:    "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware",
 	Path:    "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware",
 	Package: "middleware",
-	Pages:   []string{"/", "/about", "/admin", "/admin/broken", "/admin/posts/{}", "/admin/print", "/admin/users", "/dashboard", "/{}"},
+	Pages: []string{
+		"/",
+		"/about",
+		"/admin",
+		"/admin/broken",
+		"/admin/posts/{}",
+		"/admin/print",
+		"/admin/users",
+		"/dashboard",
+		"/{}",
+	},
 	Imports: []string{},
 })
 
@@ -224,7 +258,7 @@ func ServiceWorker(next http.Handler, w templstackui.Worker) http.Handler {
 // path, nearest first. With none, the answer is the plain 404.
 func templstackNotFound(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 	templstackS := templstackSegments(templstackR)
-	return templstackErrors(templstackS, templstackStatus, templstackE1)
+	return templstackErrors(templstackS, templstackStatus, templstackE)
 }
 
 // templstackErrors returns the error pages of pages, nearest first, each built
@@ -254,8 +288,8 @@ func templstackSegments(r *http.Request) []string {
 	return s
 }
 
-// templstackE1 renders the error page of the root inside its layouts.
-func templstackE1(templstackS []string, templstackStatus int) templstackc.Component {
+// templstackE renders the error page of the root inside its layouts.
+func templstackE(templstackS []string, templstackStatus int) templstackc.Component {
 	return templstackui.Wrap(Layout(), Oops(templstackStatus))
 }
 

@@ -7,8 +7,9 @@ import (
 	. "github.com/yspoof/templstack/rx"
 )
 
-// Page is the page for /: the sign-up form, and a list whose dialog adds
-// items. Without JavaScript the browser posts a form to this page; a
+// Page is the page for /: the sign-up form, a list whose dialog adds
+// items, and a shelf whose rows each hold their own instance of one form.
+// Without JavaScript the browser posts a form to this page; a
 // failure is this page again with status 422, the errors next to the
 // fields and the input kept. With JavaScript the runtime submits it in
 // place. The flash of a redirect shows at the top; the flash of an answer
@@ -61,6 +62,20 @@ templ Page() {
 					<span class="add-failed">{ addItem.Failed() }</span>
 				</form>
 			</dialog>
+			<h2>Shelf</h2>
+			<ul class="shelf">
+				for _, row := range shelved() {
+					{{ rf := renameRow.At(row.ID) }}
+					{{ v := rf.Values(Rename{Title: row.Title}) }}
+					<li>
+						<form { rf.Attrs()... }>
+							<input name="Title" value={ v.Title }/>
+							<button class="rename" disabled?={ rf.Pending() }>{ If(rf.Pending(), "Saving…", "Rename") }</button>
+							<span class="row-error">{ rf.Error("Title") }{ rf.Error("") }</span>
+						</form>
+					</li>
+				}
+			</ul>
 		</body>
 	</html>
 }

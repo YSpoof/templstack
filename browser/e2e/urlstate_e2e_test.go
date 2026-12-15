@@ -170,3 +170,51 @@ func TestURLStateReloadInTheBrowser(t *testing.T) {
 		})
 	}
 }
+
+//go:embed urlStateEarlyE2e.js
+var urlStateEarlyDriver string
+
+// urlStateEarlyKey is the expression key of the page below: 0 reads n, 1
+// sets load from it, 2 sets n.
+const urlStateEarlyKey = "e2e0ea71"
+
+const urlStateEarlyExpressions = `[[(n) => n.get(), "s"], [(load) => (v) => load.set("c" + v), "s"], [(n) => () => n.set(1n), "s"]]`
+
+// urlStateEarlyPage is a page whose only reference to load (URL state, "a"
+// at first, rendered as "b" from the address) is an effect written before
+// <!DOCTYPE html>, so it binds before the page's first element. A button
+// sets n, which the effect reads.
+const urlStateEarlyPage = `<!--ts! ` + navToken + ` ` + urlStateEarlyKey + `.0 ` + urlStateEarlyKey + `.1 [[[1,"i","0"]],[[0,"t","b",["q","load","a"]]]]-->` +
+	`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">` +
+	`<script src="/e2e/recorder.js"></script>` +
+	`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + navToken + `" data-templstack-build="` + navBuild + `" data-templstack-head="navhead1"></script>` +
+	`<title>Early</title></head><body>` +
+	`<button id="set" data-ts-` + urlStateEarlyKey + `.2="` + navToken + ` e click [[1,&quot;i&quot;,&quot;0&quot;]]">set</button>` +
+	`<script type="module" src="/e2e/early.js"></script></body></html>`
+
+// TestURLStateBoundBeforeTheFirstElement: URL state first read by a marker
+// before the page's first element is bound to the address like any other.
+func TestURLStateBoundBeforeTheFirstElement(t *testing.T) {
+	gen.RegisterScript(urlStateEarlyKey, urlStateEarlyExpressions)
+	mux := http.NewServeMux()
+	script := func(body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			w.Write([]byte(body))
+		}
+	}
+	mux.Handle(ui.AssetsPath, ui.Assets())
+	mux.Handle(ui.AssetsPath+"pages.js", script(`export default ["/early"];`))
+	mux.Handle("/e2e/recorder.js", script(recorder))
+	mux.Handle("/e2e/early.js", script(urlStateEarlyDriver))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("X-Templstack-Page", navBuild)
+		w.Write([]byte(urlStateEarlyPage))
+	})
+	seen := realTimeResult(t, mux, "/early?load=b")
+	want := map[string]any{"ready": true, "before": "?load=b", "after": "?load=c1", "consoleErrors": []any{}}
+	if !reflect.DeepEqual(seen, want) {
+		t.Errorf("saw %v, want %v", seen, want)
+	}
+}

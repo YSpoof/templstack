@@ -26,6 +26,9 @@ type Answer struct {
 	typ reflect.Type
 	// cut: StreamFirst cancelled the stream after its values.
 	cut bool
+	// plain: the client is on a plain HTTP page outside the local machine;
+	// local: on the local machine (NewPlain).
+	plain, local bool
 }
 
 // Event is an application event an answer carries: its name and its

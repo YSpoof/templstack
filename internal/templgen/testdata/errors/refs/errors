@@ -1,7 +1,17 @@
 refs.templ:13:7: ref field is already on an element; a ref names one element, so create one per element
-refs.templ:14:10: the Attr of an element reference can only be spread directly into an element, as <input { field.Attr()... }/>
+refs.templ:14:10: the Attr of an element reference can only be spread directly into an element, as <input { field.Attr()... }/>, or passed to a component as an argument
 refs.templ:16:34: using the element reference field except to call its methods is not supported in a reactive expression
 refs.templ:16:41: using the element reference other except to call its methods is not supported in a reactive expression
 refs.templ:19:9: ref row is declared outside this loop, so every item would spread it on another element; declare the ref inside the loop, {{ row := Ref(ctx) }}, one per item
 refs.templ:29:11: ref either is already on an element; a ref names one element, so create one per element
 refs.templ:31:36: acting on an element outside a handler is not supported in a reactive expression
+refs.templ:36:5: acting on an element outside a handler: call ElementByID in a handler or an effect function
+refs.templ:37:10: using rx.ElementByID except to call a method of its result, as rx.ElementByID("loadButton").Focus()
+refs.templ:38:7: an element found by its id has no Attr; write id="loadButton" on the element
+refs.templ:39:37: the id of rx.ElementByID must be a constant string, as rx.ElementByID("loadButton")
+refs.templ:40:37: rx.ElementByID(""): an id has at least one character and no spaces
+refs.templ:41:37: rx.ElementByID("load button"): an id has at least one character and no spaces
+refs.templ:42:30: using rx.ElementByID except to call a method of its result, as rx.ElementByID("loadButton").Focus()
+refs.templ:42:57: using the element reference c except to call its methods is not supported in a reactive expression
+refs.templ:43:25: an element found by its id has no Attr; write id="loadButton" on the element
+refs.templ:45:36: acting on an element outside a handler is not supported in a reactive expression

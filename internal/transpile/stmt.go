@@ -14,6 +14,11 @@ func (t *translator) block(list []ast.Stmt) string {
 			parts = append(parts, js)
 		}
 	}
+	return braces(parts)
+}
+
+// braces joins statements into a JavaScript block.
+func braces(parts []string) string {
 	if len(parts) == 0 {
 		return "{}"
 	}
@@ -37,9 +42,18 @@ func (t *translator) stmt(s ast.Stmt) string {
 		return t.forStmt(s)
 	case *ast.RangeStmt:
 		return t.rangeStmt(s)
+	case *ast.SwitchStmt:
+		return t.switchStmt(s)
+	case *ast.TypeSwitchStmt:
+		t.fail(s.Pos(), "type switch statement"+notSupported+"; switch on a value instead, or use if statements")
+		return ""
 	case *ast.BranchStmt:
 		if s.Label == nil && (s.Tok == token.BREAK || s.Tok == token.CONTINUE) {
 			return s.Tok.String() + ";"
+		}
+		if s.Tok == token.FALLTHROUGH {
+			t.fail(s.Pos(), "fallthrough"+notSupported+"; repeat the statements or use one case with several values")
+			return ""
 		}
 	case *ast.ReturnStmt:
 		switch len(s.Results) {
@@ -264,6 +278,50 @@ func (t *translator) forStmt(s *ast.ForStmt) string {
 		post = " " + t.simple(s.Post)
 	}
 	return "for (" + init + ";" + cond + ";" + post + ") " + t.block(s.Body.List)
+}
+
+// switchStmt translates an expression switch to `switch (true)`, each case
+// a boolean: the translator's own == of the tag and each value, joined by
+// ||, or the condition of a tagless case. JavaScript tries the cases in
+// source order until one matches and runs default only when none does,
+// wherever it stands, as Go does, and || stops at the first matching value.
+// Each case ends in break, since JavaScript falls through and Go does not; a
+// break in a case ends the switch in both. The tag is evaluated once, into
+// a variable, before any case; the initializer shares its block, which
+// limits its scope as Go does.
+func (t *translator) switchStmt(s *ast.SwitchStmt) string {
+	before := len(t.errs)
+	var head []string
+	if s.Init != nil {
+		head = append(head, t.stmt(s.Init))
+	}
+	var tag string
+	if s.Tag != nil {
+		// Go keywords cannot be Go names, so this name meets no user name.
+		tag = t.fresh("switch$")
+		head = append(head, "let "+tag+" = "+t.expr(s.Tag)+";")
+	}
+	var cases []string
+	for _, c := range s.Body.List {
+		clause := c.(*ast.CaseClause)
+		label := "default"
+		if clause.List != nil {
+			values := make([]string, len(clause.List))
+			for i, e := range clause.List {
+				values[i] = t.expr(e)
+				if s.Tag != nil && len(t.errs) == before {
+					values[i] = t.operate(e.Pos(), token.EQL, t.typeOf(s.Tag), tag, values[i])
+				}
+			}
+			label = "case " + strings.Join(values, " || ")
+		}
+		cases = append(cases, label+": "+t.block(clause.Body)+" break;")
+	}
+	js := "switch (true) " + braces(cases)
+	if len(head) > 0 {
+		js = braces(append(head, js))
+	}
+	return js
 }
 
 // fieldUpdate is update for a struct field: current op value.

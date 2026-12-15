@@ -16,10 +16,12 @@ const settle = async () => {
 };
 
 // declare binds, on the page on screen, page as URL state (an int, 1 at
-// first) and adds links to /a?page=2 (id p2) and /a?page=2&tag=go (id
-// other), and a GET form to /a (class pager) with page=4.
+// first) and add as a presence flag (false at first), and adds links to
+// /a?page=2 (id p2), /a?page=2&tag=go (id other) and /a?add= (id add).
 const declare = (s) => {
   s.doc.body.appendChild(h("p", { id: "shown", ...bound("title", "a.0", [[0, "i", "1", ["q", "page", "1"]]]) }));
+  s.doc.body.appendChild(h("p", bound("title", "a.0", [[1, "b", false, ["q", "add", false, "flag"]]])));
+  s.doc.body.appendChild(h("a", { href: "/a?add=", id: "add" }));
   s.doc.body.appendChild(h("a", { href: "/a?page=2", id: "p2" }));
   s.doc.body.appendChild(h("a", { href: "/a?page=2&tag=go", id: "other" }));
   s.current.owner = start(s.doc.body, { a: [[(page) => page.get(), "s"]] });
@@ -77,6 +79,23 @@ for (const [driver, setup] of [["history", history], ["api", api]]) {
     else await s.window.go({ url: "/a", navigationType: "traverse", key: "k0" });
     await settle();
     assert.deepEqual([s.address(), s.page.get(), s.requests.length], [`${origin}/a`, 1n, 0]);
+  });
+
+  // Scenario "Link to the flag".
+  test(`${driver}: a link to a presence flag sets it without a fetch; back and forward set it again`, async (t) => {
+    const s = await setup(t);
+    const add = s.current.owner.signals.get("1");
+    await s.click("add");
+    await settle();
+    assert.deepEqual([s.address(), add.get(), s.entries(), s.requests.length], [`${origin}/a?add=`, true, 2, 0]);
+    if (driver === "history") s.history.back();
+    else await s.window.go({ url: "/a", navigationType: "traverse", key: "k0" });
+    await settle();
+    assert.deepEqual([s.address(), add.get()], [`${origin}/a`, false]);
+    if (driver === "history") s.history.forward();
+    else await s.window.go({ url: "/a?add=", navigationType: "traverse", key: "k1" });
+    await settle();
+    assert.deepEqual([s.address(), add.get(), s.requests.length], [`${origin}/a?add=`, true, 0]);
   });
 
   // Scenario "Another parameter".

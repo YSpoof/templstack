@@ -1,8 +1,9 @@
 /**
- * Keyed bindings: data-ts-model="[SIGNAL, KEY, FIELD]" binds a field to the
- * field FIELD of the row of a slice signal whose Key field equals KEY. The
- * models of model.js take the view this module returns as they take a
- * signal.
+ * Bindings to a field of a signal's value: data-ts-model="[SIGNAL, KEY,
+ * FIELD]" binds a form field to the field FIELD of the row of a slice signal
+ * whose Key field equals KEY, and data-ts-model="[SIGNAL, [FIELD]]" to the
+ * field FIELD of the struct a signal holds. The models of model.js take the
+ * view this module returns as they take a signal.
  */
 
 import { check, decodeSignal, isIntText, isScalarType, signalInfo } from "./wire.js";
@@ -12,29 +13,49 @@ const zeros = { i: 0n, f: 0, t: "", b: false };
 const names = { i: "int", f: "float64", t: "string", b: "bool" };
 
 /**
- * The views, per slice signal, then per key and field: one view, with the
- * count of the bindings that own it, for the bindings of a pair. A view goes
- * with its last binding.
+ * The views of each signal, by key and field for a row, by field for a
+ * struct: one view per field, shared by its bindings and counted by them. A
+ * view goes with its last binding.
  */
 const views = new WeakMap();
 
 /**
- * liveViews returns how many views the slice signal rows has.
+ * liveViews returns how many views the signal s has.
  */
-export const liveViews = (rows) => views.get(rows)?.size ?? 0;
+export const liveViews = (s) => views.get(s)?.size ?? 0;
 
 /**
- * view returns the signal-like object over the field of the first row of rows
- * with the key. Reads show the row's field, the field's zero value for a key
- * no row has. A write builds a new slice with that one row replaced and sets
- * rows with it; a write to a key no row has is dropped. The optimistic layers
- * are the slice signal's.
+ * sharedView returns the view of s named id, which make builds for its first
+ * binding. The binding of ctx owns it until ctx's owner is disposed. model.js
+ * keys its followers and clicks by the view, so the bindings of one field
+ * share it.
  */
-const view = (rows, key, field, zero, ctx) => {
+const sharedView = (s, id, make, ctx) => {
+  if (!views.has(s)) views.set(s, new Map());
+  const shared = views.get(s);
+  if (!shared.has(id)) shared.set(id, { view: make(), owners: 0 });
+  const held = shared.get(id);
+  held.owners++;
+  ctx.owner.onDispose(() => {
+    if (--held.owners > 0) return;
+    shared.delete(id);
+    if (shared.size === 0) views.delete(s);
+  });
+  return held.view;
+};
+
+/**
+ * rowView returns the signal-like object over the field of the first row of
+ * rows with the key. Reads show the row's field, the field's zero value for a
+ * key no row has. A write builds a new slice with that one row replaced and
+ * sets rows with it; a write to a key no row has is dropped. The optimistic
+ * layers are those of rows, the view's source.
+ */
+const rowView = (rows, key, field, zero, ctx) => {
   const find = (list) => list.find((row) => row.Key === key);
   let reported = false;
   return {
-    slice: rows,
+    source: rows,
     get() {
       const row = find(rows.get());
       return row === undefined ? zero : row[field];
@@ -79,16 +100,41 @@ export const keyedTarget = ([entry, keyText, field], ctx) => {
   const fieldType = fields.get(field);
   check(isScalarType(fieldType), "a keyed binding needs a field that holds a string, bool, int or float64");
   const key = keyType.kind === "i" ? BigInt(keyText) : keyText;
-  if (!views.has(rows)) views.set(rows, new Map());
-  const shared = views.get(rows);
   const id = JSON.stringify([keyType.kind, keyText, field]);
-  if (!shared.has(id)) shared.set(id, { view: view(rows, key, field, zeros[fieldType.kind], ctx), owners: 0 });
-  const held = shared.get(id);
-  held.owners++;
-  ctx.owner.onDispose(() => {
-    if (--held.owners > 0) return;
-    shared.delete(id);
-    if (shared.size === 0) views.delete(rows);
-  });
-  return { s: held.view, kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
+  return { s: sharedView(rows, id, () => rowView(rows, key, field, zeros[fieldType.kind], ctx), ctx), kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
+};
+
+/**
+ * fieldView returns the signal-like object over the field of the struct s
+ * holds. A write sets s to a copy of the struct with that one field changed;
+ * a write of the value the field holds changes nothing. s is the view's
+ * source: it holds the optimistic layers.
+ */
+const fieldView = (s, field) => ({
+  source: s,
+  get: () => s.get()[field],
+  value: () => s.value()[field],
+  set(next) {
+    const value = untracked(() => s.value());
+    if (Object.is(value[field], next)) return;
+    s.set(Object.freeze({ ...value, [field]: next }));
+  },
+});
+
+/**
+ * fieldTarget decodes the payload [SIGNAL, [FIELD]] and returns the view of
+ * the field and its type code. It throws, without the field's name in its
+ * message, when the signal does not hold a struct, the list does not hold
+ * one string, or the field names no scalar field of the struct.
+ */
+export const fieldTarget = ([entry, path], ctx) => {
+  const s = decodeSignal(entry, ctx);
+  const { type } = signalInfo.get(s);
+  check(type.kind === "struct", "a field binding needs a signal of a struct");
+  check(path.length === 1 && typeof path[0] === "string", "a field binding names one field");
+  const [field] = path;
+  const fieldType = new Map(type.fields).get(field);
+  check(fieldType !== undefined, "a field binding needs a field of the struct");
+  check(isScalarType(fieldType), "a field binding needs a field that holds a string, bool, int or float64");
+  return { s: sharedView(s, field, () => fieldView(s, field), ctx), kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
 };

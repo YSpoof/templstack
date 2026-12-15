@@ -24,8 +24,10 @@ Experimental. What works, each with its guide and its example
 - Calls of package functions in expressions: `docs/functions.md`; `money`.
 - Derived values, effects, class and style toggles, structs and slices in
   state: `docs/reactivity.md`; `counter`, `effects`, `toggles`, `lists`.
-- Handler options, element references, window and document events:
-  `docs/reactivity.md`; `handleroptions`, `refs`, `windowevents`.
+- Handler options, window and document events: `docs/reactivity.md`;
+  `handleroptions`, `windowevents`.
+- Element references, `ElementByID` for an element of another shard:
+  `docs/refs.md`; `refs`.
 - Triggers, a flash or failed request handled with no script (`on.Flash`,
   `on.Failure`): `docs/triggers.md`; `triggers`, `toasts`.
 - Conditional `e.PreventDefault()` in a handler: `docs/reactivity.md`;
@@ -46,11 +48,11 @@ Experimental. What works, each with its guide and its example
 - Redirects, chosen statuses, the error hook: `docs/server.md`; `redirects`,
   `statuses`, `errorhook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
-  middleware, typed links, path rules: `docs/routing.md`; `routing`,
-  `layouts`, `params`, `endpoints`, `middleware`, `links`, `rules`.
+  typed links, path rules: `docs/routing.md`; middleware: `docs/middleware.md`;
+  `routing`, `layouts`, `params`, `endpoints`, `middleware`, `links`, `rules`.
 - Route tree isolation: each `Handler()` serves only its own tree, packages
   attached with `//templstack:attach`, two trees on two listeners behind
-  `ui.Hosts`: `docs/trees.md`, `docs/listeners.md`, `docs/security.md`; `listeners`.
+  `ui.Hosts` or `ui.PlainHTTP`: `docs/trees.md`, `docs/listeners.md`, `docs/security.md`; `listeners`.
 - The page head: `docs/templates.md`; `pagehead`.
 - Navigation in place, prefetch triggers, pending and current marks:
   `docs/navigation.md`; `navigation`, `prefetch`, `marks`.
@@ -60,14 +62,14 @@ Experimental. What works, each with its guide and its example
   `leave`.
 - Runtime events for the page's own scripts, and the busy mark:
   `docs/shards.md`, `docs/server.md`, `docs/reference.md`; `runtimeevents`.
-- State in the address (`Query`) and state kept with a history entry
-  (`Snapshot`): `docs/navigation.md`, `docs/reactivity.md`; `urlstate`,
-  `snapshots`.
+- State in the address (`Query`, `QueryFlag`) and state kept with a history
+  entry (`Snapshot`): `docs/urlstate.md`, `docs/navigation.md`,
+  `docs/reactivity.md`; `urlstate`, `snapshots`.
 - Keep across navigation (`Keep()`): `docs/navigation.md`; `keepnav`.
 - Shards, their state, refresh, updates in place with keyed rows:
   `docs/shards.md`; `shards`, `shardstate`, `refresh`, `morph`.
-- Deferred, lazy, debounced and polled shards: `docs/shards.md`;
-  `deferred`, `shardoptions`.
+- Deferred shards: `docs/shards.md`; lazy, debounced and polled shards:
+  `docs/shardoptions.md`; `deferred`, `shardoptions`.
 - Keep through a shard's update (`Keep()`): `docs/shards.md`; `keep`.
 - View transitions for shards and navigations: `docs/shards.md`, `docs/navigation.md`; `transitions`.
 - The stale-page check after a deploy: `docs/server.md` (Deploying); no
@@ -161,6 +163,8 @@ examples, the browser pages and `internal/integration`, under its own cap.
   toggles; re-rendering parts of a page; procedures; URLs; route trees, what
   each handler serves; links followed in place; `templstack generate` and
   `templstack dev`.
+- `docs/middleware.md`, `docs/shardoptions.md`: middleware of a directory; when
+  a shard asks (debounce, polling, lazy loading).
 - `docs/testing.md`: tests with `ui/uitest`.
 - `docs/forms.md`, `docs/sessions.md`: POST forms; cookies and sessions.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP
@@ -169,9 +173,9 @@ examples, the browser pages and `internal/integration`, under its own cap.
 - `docs/styles.md`: Tailwind CSS, and daisyUI on request, without Node.
 - `docs/serviceworker.md`: the built-in service worker, your own, the web
   manifest, removing it.
-- `docs/expressions.md`, `docs/security.md`, `docs/reference.md`: reactive
-  expressions; what to check and what the framework checks; headers, paths,
-  directives, limits.
+- `docs/expressions.md`, `docs/security.md`, `docs/securityanswers.md`,
+  `docs/reference.md`: reactive expressions; what to check and what the
+  framework checks; headers, paths, directives, limits.
 
 ## License
 

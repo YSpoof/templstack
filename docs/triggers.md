@@ -81,7 +81,7 @@ on.Visible takes the option on.Once only
 on.SizeChange takes the options on.Debounce and on.Throttle only
 an interval is a whole number of milliseconds from 100ms to 1h, not 10ms
 the period of on.Interval has to be a constant, such as 5*time.Second
-a trigger of package on can only be spread directly into an element, as <div { on.Visible(...)... }>
+a trigger of package on can only be spread directly into an element, as <div { on.Visible(...)... }>, or passed to a component as an argument
 ```
 
 and, for `on.Leave` (`testdata/errors/leavehook`), each option at its
@@ -118,6 +118,9 @@ Handlers of a flash or a failure.
 - They run after the request's bookkeeping and the document's listeners,
   once per announcement each, in registration order; one that throws stops
   no other. `Pending()` reads false; the markup updates a microtask later.
+- A call whose handler a render of its shard abandoned before the answer
+  still announces its flash, emitted events and failure; a call of a page
+  replaced in place announces nothing.
 - Not through the DOM: the runtime calls them, each with its own copy. Via
   the events a script cannot forge, replay, change or stop what they get.
 - A function literal; it may do what a handler does, `Reset` and `Cancel`

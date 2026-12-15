@@ -62,7 +62,7 @@ func connect(t *testing.T, url string, c *uitest.Client) <-chan string {
 			lines <- scanner.Text()
 		}
 	}()
-	if line := next(t, lines); line != `["open",["live.cards"]]` {
+	if line := next(t, lines); line != `["open",["live.cards"],2000]` {
 		t.Fatalf("open frame %s", line)
 	}
 	return lines

@@ -15,7 +15,7 @@ func All() map[string]any {
 		Constant, Integer, Float, Boolean, Strings, Named,
 		Cond, Names, Signals, Function, Assign, Control,
 		TextForm, Events, Dot, Composite, DerivedValues, FormatCalls,
-		PackageFuncs, StringFuncs, Parsing, Money, FormNames, Shared,
+		PackageFuncs, StringFuncs, Parsing, Money, FormNames, Shared, Switch,
 	} {
 		maps.Copy(all, part)
 	}

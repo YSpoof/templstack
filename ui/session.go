@@ -17,7 +17,7 @@ import (
 
 const (
 	// sessionCookie is the reserved name of the session's cookie,
-	// __Host-session outside development mode.
+	// __Host-session where cookies take the prefix (wireName).
 	sessionCookie = "session"
 	// tokenBytes is the size of a session token before encoding: 256
 	// random bits need neither salt nor key.
@@ -33,10 +33,12 @@ var tokenEncoding = base64.RawURLEncoding.Strict()
 // with the browser session) and returns the token's SHA-256 in lower-case
 // hexadecimal, 64 characters, which the application stores with the
 // session's data and expiry. It never keeps a token the request carried,
-// so a token an attacker planted signs no one in. A session the request
-// had stays in the application's store: delete it, by the id Session
-// returned before the call, on a sign-in. Starting again renews the
-// expiry. ctx is as for Cookie. A negative maxAge panics.
+// so a token an attacker planted signs no one in. A session the request had
+// stays in the application's store: delete it, by the id Session returned
+// before the call, on a sign-in. Starting again renews the expiry. Over
+// plain HTTP behind PlainHTTP the digest is of the token marked plain, so
+// the id is not the secure form's. ctx is as for Cookie. A negative maxAge
+// panics.
 func StartSession(ctx context.Context, maxAge time.Duration) string {
 	rec := record(ctx, "ui.StartSession")
 	if maxAge < 0 {
@@ -46,8 +48,8 @@ func StartSession(ctx context.Context, maxAge time.Duration) string {
 	b := make([]byte, tokenBytes)
 	_, _ = rand.Read(b) // never fails
 	token := tokenEncoding.EncodeToString(b)
-	setCookie(rec, "ui.StartSession", wireName(sessionCookie), token, maxAge)
-	return sessionID(token)
+	setCookie(rec, "ui.StartSession", wireName(rec.PlainCookies(), sessionCookie), token, maxAge)
+	return sessionID(rec.PlainCookies(), token)
 }
 
 // Session returns the id of the session of the request ctx belongs to: the
@@ -68,18 +70,18 @@ func Session(ctx context.Context) string {
 
 // currentSession returns the id of the request's session, or "".
 func currentSession(rec *render.Request) string {
-	wire := wireName(sessionCookie)
+	wire := wireName(rec.PlainCookies(), sessionCookie)
 	if c := rec.Lookup(wire); c != nil {
 		if c.MaxAge < 0 {
 			return ""
 		}
-		return sessionID(c.Value)
+		return sessionID(rec.PlainCookies(), c.Value)
 	}
 	token, _ := rec.Incoming(wire)
 	if b, err := tokenEncoding.DecodeString(token); err != nil || len(b) != tokenBytes {
 		return ""
 	}
-	return sessionID(token)
+	return sessionID(rec.PlainCookies(), token)
 }
 
 // EndSession deletes the session's cookie on the answer of the request ctx
@@ -91,11 +93,17 @@ func currentSession(rec *render.Request) string {
 func EndSession(ctx context.Context) {
 	rec := record(ctx, "ui.EndSession")
 	rec.ReadSession()
-	setCookie(rec, "ui.EndSession", wireName(sessionCookie), "", -1)
+	setCookie(rec, "ui.EndSession", wireName(rec.PlainCookies(), sessionCookie), "", -1)
 }
 
-// sessionID returns the id of a session token.
-func sessionID(token string) string {
+// sessionID returns the id of a session token, in the plain cookie form
+// when plain. Outside development mode the id of a plain cookie is the
+// digest of "plain:" and the token: a token sent in clear on a PlainHTTP
+// listener is no session of a TLS listener sharing the store.
+func sessionID(plain bool, token string) string {
+	if plain && !render.Dev {
+		token = "plain:" + token
+	}
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }

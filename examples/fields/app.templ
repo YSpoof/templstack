@@ -3,8 +3,15 @@ package main
 import "github.com/yspoof/templstack/ui"
 import . "github.com/yspoof/templstack/rx"
 
-// Fields is the page for /: a field of each kind bound to a signal, and a
-// summary that follows them all.
+// Car is the value of a small dialog: one signal holds both fields.
+type Car struct {
+	Model string
+	Year  int
+}
+
+// Fields is the page for /: a field of each kind bound to a signal, two
+// fields bound to the fields of a struct signal, and a summary that follows
+// them all.
 //
 // The signal is the source of truth, but the textarea's content and the
 // selected option are written as well, from the same initial values: they
@@ -21,6 +28,7 @@ templ Fields() {
 	{{ volume := State(ctx, 0.5) }}
 	{{ color := State(ctx, initialColor) }}
 	{{ size := State(ctx, "medium") }}
+	{{ car := State(ctx, Car{Model: "Golf", Year: 2020}) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -52,6 +60,8 @@ templ Fields() {
 					<label><input type="radio" name="size" class={ "size-" + s } { BindGroup(size, s)... }/> { s }</label>
 				}
 			</p>
+			<p><label>Model <input type="text" class="carModel" { BindField(car, "Model")... }/></label></p>
+			<p><label>Year <input type="number" class="carYear" { BindField(car, "Year")... }/></label></p>
 			<p class="summary">
 				<span class="sName">{ name.Get() }</span>,
 				<span class="sNote">{ note.Get() }</span>,
@@ -59,7 +69,8 @@ templ Fields() {
 				<span class="sAge">{ age.Get() }</span>,
 				<span class="sVolume">{ volume.Get() }</span>,
 				<span class="sColor">{ color.Get() }</span>,
-				<span class="sSize">{ size.Get() }</span>
+				<span class="sSize">{ size.Get() }</span>,
+				<span class="sCar">{ car.Get().Model } { car.Get().Year }</span>
 			</p>
 		</body>
 	</html>

@@ -1,0 +1,19 @@
+package kit
+
+import "github.com/a-h/templ"
+
+// Button is a shared button. Its caller forwards handlers, triggers and
+// reactive attributes as attrs: @kit.Button(on.Click(func() { ... }), "Add").
+templ Button(attrs templ.Attributer, label string) {
+	<button type="button" class="btn" { attrs... }>{ label }</button>
+}
+
+// Dialog is a shared dialog around what its caller writes inside it, with
+// a button that closes it. Its caller forwards a ref, to open it, and an
+// on.Close: @kit.Dialog(Join(dlg.Attr(), on.Close(func() { ... }))) { ... }.
+templ Dialog(attrs templ.Attributer) {
+	<dialog class="dialog" { attrs... }>
+		{ children... }
+		<form method="dialog"><button class="close">Close</button></form>
+	</dialog>
+}

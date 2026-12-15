@@ -1,0 +1,181 @@
+# Security: answers, addresses and events
+
+For an application author: what a redirect, a failure, a path rule, an error
+report, the address of the page and an emitted event can and cannot do. The rest of the security page
+is `docs/security.md`.
+
+## Events a procedure emits
+
+`cx.Emit` makes the browser dispatch an event on the window. What an answer
+can do with that is narrow [`ui/emit.go`, `browser/appEvents.js`]:
+
+- The name holds `-`, `:` or `.`, which no event of a browser specification
+  does, and does not start with `templstack:`, the prefix of the framework's
+  own events: an answer cannot forge a `click`, a `submit`, a
+  `DOMContentLoaded` or the runtime's `templstack:navigate`, in any case.
+  Events of other libraries are not covered: a name such as `sl-change` is
+  allowed. The browser checks the rule again, from the shared table
+  `browser/testdata/procedures.json`.
+- The event is a `CustomEvent` that does not bubble, dispatched on the
+  window, with `isTrusted` false. It reaches the handlers bound to that name
+  with `on.Window(on.Event(...))` and the page's own scripts.
+- The detail is one text of at most 256 bytes; at most 8 events per answer,
+  4096 bytes of header. A detail that is not a text, from any source, reads
+  as the empty string in a handler. Shown through a binding, the text is
+  escaped like any text; no form of the framework inserts it as markup.
+- A header the browser refuses dispatches nothing and is reported once in
+  the console; the call's result is still delivered.
+
+The detail goes to every listener of the name on the page: put nothing in it
+that the visitor may not see, as for any result.
+
+## URL state
+
+A value of `Query` (`docs/urlstate.md`) is visitor input reflected from the
+address: anyone can craft a link that sets it. The rules of any signal apply
+where it is shown (text is escaped, attributes and URLs are checked as for
+every binding); the server reads at most 1024 bytes and only the type's text
+form, anything else gives the initial value. Never use it for authorization:
+check on the server whatever a procedure or a shard does with it.
+
+A link in user content on the page (`?id=other`) moves the address to another
+URL state without a fetch, while what the server rendered for the first value
+stays on screen beside the new value. Render what depends on URL state through
+shards (which take the signal and check access on the server for each value)
+or bindings, never as structure the server rendered once.
+
+## Path parameters
+
+Path parameters of type `string` and `[]string` never hold `/`, `\` or NUL, nor
+equal `.` or `..`, so a value cannot be used as a path. Typed parameters get
+the decoded value as it is (`.` and `..` excepted): their `UnmarshalText` must
+refuse what it cannot take. [`internal/routes/emit.go`]
+
+A typed link panics on a value its page refuses, so a stored path value a user
+chose (a slug `docs`, `_templstack`, `..`) would make every page that links to
+it fail: check such values with the link's `OK` companion when they are stored
+(`docs/routing.md`). [`internal/routes/emit_links.go`]
+
+## Redirect destinations
+
+A redirect (`ui.Redirect`, `ui.Moved`, `cx.Redirect`, `docs/server.md`) goes
+only to a destination of one rule, the same on the server and in the browser
+and pinned by `browser/testdata/redirects.json`
+[`internal/render/redirect.go`, `ui/redirect.go`, `browser/navigateRules.js`]:
+
+- a path that starts with exactly one `/`, query and fragment kept as written;
+- an absolute URL, `https://` or `http://` in lower case, a host and an
+  optional port up to 65535, of an origin the program admitted with
+  `ui.AllowRedirect("https://pay.example")` (`http://localhost:3000` for
+  development). An origin compares as written, without regard to case:
+  `https://pay.example` does not admit `https://pay.example:443`.
+  `ui.TrustOrigin` admits no destination.
+
+`ui.AllowRedirect(origin string) error` returns an error for anything that is
+not such an origin and then admits nothing, so every redirect there would
+answer 500: check it where the program starts.
+
+```go
+if err := ui.AllowRedirect("https://pay.example"); err != nil {
+	log.Fatal(err)
+}
+```
+
+Refused: the empty text, more than 4096 bytes as written (a longer `Location`
+is a header browsers or proxies may refuse, which a guard that adds the request
+URI as `?next=` reaches with a long request), a `//` start (another host), a
+backslash, a space, a control character or any character outside printable
+ASCII (percent-encode it), user information, a relative form (`login`, `?q`),
+another scheme (`javascript:`). A refused destination answers 500 and the log names it, with
+no `Location`: a silent fallback would hide the bug and send a visitor where
+they did not expect. One refused for its length alone answers 414, not logged
+and not reported: the framework cannot tell a destination the application wrote
+from one it built from the request, and only the latter, as long as the
+visitor made it, reaches the limit in practice; any visitor could otherwise
+fill the log and fire the error hook at will. A destination built from the
+request is checked with `ui.LocalPath` first, and what does not fit is left
+out: `signInLink` in `examples/sessions/procs.go` drops `next` (`docs/sessions.md`). Why: a redirect to a value from the visitor (`?next=`) is
+the classic open redirect. Your job: test such a value with
+`ui.LocalPath(next)` before you redirect to it, and fall back to a path of your
+own (`examples/sessions/procs.go`). An endpoint that redirects with
+`http.Redirect` applies the same test itself.
+
+In the browser the runtime checks the form again before it navigates, so a
+forged header cannot send the page elsewhere; it never sees the admitted
+origins and trusts an absolute URL in a header only because the server checked
+it. A page fetch's redirect counts only with the page's own
+`X-Templstack-Page`; the answers of the call and shard endpoints, reached with
+`X-Templstack-Request`, need no build header. `ui.Go` and `ui.Replace` take an
+absolute URL only as a constant of the source, which the generator checks; a
+value computed in the browser must be a path.
+
+A guard in a layout (`examples/statuses/staff/layout.templ`) runs when the
+layout renders, after the page function of a Go page ran: do the check in the
+page function too, or keep its work lazy.
+
+## Failing with a status
+
+`ui.Fail(status)` and `cx.Fail(status)` (`docs/server.md`) send the status
+and nothing the application wrote: a page gets its error page, which renders
+only from the status and the request, or the plain status text (`Forbidden`);
+a procedure call and a shard request get the status text alone (or the
+number, for a status Go has no text for), with
+`Cache-Control: no-store`. There is no message argument on purpose: text next
+to a failure is where server details leak (a database error, why a check
+refused, who else is on a list), and every caller of a procedure reads it. A
+message meant for the visitor is a result: return it, and decide what it says
+as for any result. A chosen status is not logged. [`ui/fail.go`, `ui/cx.go`, `ui/call.go`;
+`ui/fail_test.go`: `TestFailPlainAnswer`, `TestFailNotLogged`;
+`ui/failcall_test.go`: `TestProcedureFail`, `TestShardFail`]
+
+A guard that fails in a layout sends nothing of the page: the render stops,
+and the error page renders with the status, falling back up the tree. When the
+guarded layout is around the nearest error page too, that error page fails
+the same way and the next one up renders, outside the guard
+(`examples/statuses/staff/layout.templ`;
+`internal/routes/handlertest/statuses_test.go`: `TestChosenStatuses`). As with
+any guard in a layout, it does not cover the procedures and shards of the
+page: check the visitor in them too. That example decides by `?as=`, a value
+the visitor writes: it demonstrates `ui.Fail` and the error pages, not access
+control. For access control use middleware, as `examples/middleware` does.
+
+## Path rules
+
+`ui.Rules` (`docs/routing.md`) builds redirects from path wildcards. A
+hand-written wrapper is the easy open redirect: `r.PathValue` is decoded, so
+`"/" + rest` for `GET /old/%2Fevil.example` is `//evil.example`, another host,
+and `"/new/" + rest` turns `%3F` into a query. The rules escape each segment of
+a wildcard's value, match no path that holds `%2F`, `%5C`, `%00` or a `.` or
+`..` segment, check every destination with sample values when `ui.Rules` is
+called and again on every answer (a refusal is a 500, logged; an address the
+visitor made longer than 4096 bytes is a 414, not logged), and keep the
+framework's paths and its clean-path redirect first [`ui/rules.go`].
+
+The rules run before the request record and before every directory's
+middleware: a redirect rule answers a guarded path without the guard running,
+so never point a rule at a path whose answer should depend on the visitor; a
+header rule's header lands on the guard's own answer too; and a rule's answer
+never carries a session's cookies.
+
+A header rule may not set `Cache-Control`: pages carry `private, no-cache`
+unless one is set before them, and a rule's `public` would let a shared cache
+give one render, with its marker token, to every visitor (The marker token). For
+the same reason it may not set the cache fields a CDN obeys in place of
+`Cache-Control`: `CDN-Cache-Control` and every other name ending in
+`-Cache-Control` (RFC 9213's targeted fields, such as
+`Cloudflare-CDN-Cache-Control`), `Surrogate-Control` and `Edge-Control`. It
+may not set what describes one answer (`Content-Type`, `Content-Length`,
+`Content-Encoding`, `Content-Range`, `Content-Location`, `Location`, `Vary`,
+`ETag`, `Last-Modified`, `Accept-Ranges`, `Allow`), `Set-Cookie`, the
+framework's `X-Templstack-` headers or hop-by-hop headers, nor a value with CR,
+LF or NUL.
+
+## Error reports
+
+The error hook (`ui.OnError`, `docs/server.md`) receives what the log has:
+the error and the panic value as written, a refused redirect destination
+(which may hold a visitor's `?next=` text), and a stack of functions and
+file:line without argument values. The same rule holds as for the log: keep
+secrets out of panic messages and errors. Nothing of it reaches the browser,
+and a refused request (any visitor can send one) is never reported.
+[`ui/failure.go`; `ui/failureendpoint_test.go`: `TestProcedureFailuresTold`]

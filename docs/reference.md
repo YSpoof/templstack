@@ -14,7 +14,7 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
 | `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, which no click may ever use; a server may leave it out of its page views, but must answer it as any page fetch; `docs/navigation.md` |
 | `X-Templstack-Refresh: NAME,NAME` | response of a successful procedure call: the shards `cx.Refresh` named, which the browser renders again; `docs/shards.md` |
-| `X-Templstack-Poll: MS` | response of a shard request, 200 or unchanged 204: the wait before the next poll that `ui.PollIn` asked for, 0 (stop) or 1000 to 86400000; `docs/shards.md` |
+| `X-Templstack-Poll: MS` | response of a shard request, 200 or unchanged 204: the wait before the next poll that `ui.PollIn` asked for, 0 (stop) or 1000 to 86400000; `docs/shardoptions.md` |
 | `X-Templstack-Digest` | response of a successful shard request: the digest of its content, 22 characters of base64url. Request: the digest of the content the page shows, sent while the instance's values are those it was rendered for; the same digest is answered 204 without a body; `docs/shards.md` |
 | `X-Templstack-Redirect` | response, status 204: the destination of a redirect, for a page fetched with `X-Templstack-Navigate: 1`, a procedure call, a shard request or a form submission; `docs/server.md` |
 | `X-Templstack-Stay` | response of a form submission of the runtime, status 204: `1` after `cx.Stay()`, `keep` after `cx.Stay(ui.KeepValues)`; the page stays; `docs/forms.md` |
@@ -41,13 +41,14 @@ explains them. Every entry was checked against the code.
 | `data-templstack-transition` | on `html`, a link, a form or an ancestor: navigations in place run in a view transition of type `forward` or `back`; on an element around a shard (not `html`): its updates, of type `shard`; `off` wins; `docs/navigation.md`, `docs/shards.md` |
 | `data-templstack-keep` | written by `{ Keep()... }` (the render's token) or `{ Keep("class", ...)... }` (the token, then the names; package `rx`) on an element with an `id` or `data-templstack-key`: the whole element, or those attributes, keep the visitor's version when a shard renders again or a navigation in place leads to a page that marks the same element; a mark without the token of its render is ignored; `docs/shards.md`, `docs/navigation.md` |
 | `data-templstack-key` | on an element in a shard: its key among its siblings when the shard renders again (else its `id`); `docs/shards.md` |
-| `data-templstack-live` | set by the runtime on the `html` element of a page with live shards: `connecting`, `open`, or the cause of the last end, `reconnect`, `hidden`, `shutdown`, `lost`, `capped` or `refused`; `docs/liveshards.md` |
+| `data-templstack-live` | set by the runtime on the `html` element of a page with live shards: `connecting`, `open`, or the cause of the last end, `reconnect`, `hidden`, `shutdown`, `lost`, `capped` or `refused`: the documented signal of the connection's state for styles and scripts, with no event; `docs/liveshards.md` |
 
 The binding markers, the `data-ts-*` attributes and the comment markers such as
 `<!--ts$ ...-->` (`ts` for templstack), are an implementation detail: do not
 write them by hand. The head region's comments, `<!--ts^ TOKEN-->` and
 `<!--/ts^ TOKEN-->`, hold the page's title and descriptive metadata
-(`docs/navigation.md`).
+(`docs/navigation.md`). The fields of a shard's start comment and their order
+(`every=`, `live=`) are not an interface either: tests assert on content.
 
 `data-templstack-busy` is for CSS, as `data-templstack-pending` is. It
 counts the time the page has been busy without a break, not the time of one
@@ -139,8 +140,9 @@ Each stands in the comment block above a declaration (`docs/routing.md`).
 ## Files the tools write
 
 - `NAME_templ.go` beside each `NAME.templ`, and `routes_templstack.go` in the root of
-  a route tree, which declares `Handler()` and `ServiceWorker(next, ui.Worker)`
-  (`docs/serviceworker.md`): commit both (`docs/dev.md`).
+  a route tree, which declares `Handler()`, `Serves(r)` (whether the tree has
+  something of its own for r's path, `docs/routing.md`) and
+  `ServiceWorker(next, ui.Worker)` (`docs/serviceworker.md`): commit both (`docs/dev.md`).
 - `.templstack/dev/app`, and `app.new` while building: `templstack dev`'s binary.
 - `.templstack-*.tmp`: a file being written, gone after the rename.
 - `styles_templstack.css` and `styles_templstack.go` in the root of a route tree
@@ -177,8 +179,12 @@ digest.
   `NotFound`, `Page`, `Proc0` to `Proc3`, `RegisterPages`, `Request`, `Scripts`,
   `ServiceWorker` and `Worker` (`docs/serviceworker.md`; in a program with
   route trees the tree's generated `ServiceWorker` instead),
-  `Hosts(next, hosts...)`, the host allowlist of a plain HTTP listener
-  (`docs/security.md`),
+  `Hosts(next, hosts...)`, the host allowlist of a plain HTTP listener;
+  `PlainHTTP(next, hosts...)`, the same for a handler served over plain HTTP
+  in production, whose cookies then go without `__Host-` and `Secure`;
+  `HostsFunc(next, allow)` and `PlainHTTPFunc(next, allow)`, both with the
+  application's rule instead of a list (`docs/listeners.md`,
+  `docs/security.md`),
   `Shard0` to `Shard3`, `Styles` (`docs/styles.md`), `TrustOrigin`, `Value`,
   `Wrap` (`docs/templates.md`).
   `Proc0` to `Proc3` and `Shard0` to `Shard3` have `Pending` and `Failed`,
@@ -187,18 +193,20 @@ digest.
   and loads it once the page is bound, `Lazy(args..., fallback)`, which loads
   it when its fallback nears the viewport, and `Refresh`, in event handlers and `Effect`
   functions; `Shard` is any of them, what `Cx.Refresh` takes in a procedure
-  (`docs/shards.md`). `ShardOption`, made by `Debounce(d)`, `Every(d)` and
+  (`docs/shardoptions.md`). `ShardOption`, made by `Debounce(d)`, `Every(d)` and
   `Live(...LiveOption)`, is passed after the function to `NewShard0` to
-  `NewShard3` (`docs/shards.md`); `LiveOption` has no values yet.
+  `NewShard3` (`docs/shardoptions.md`); `Reconnect(d) LiveOption`, `d` from 1 s
+  to 30 s, bounds the wait of a page after a lost live connection (default
+  30 s).
   `Invalidate(s Shard)` renders a live shard again on every visible page
   that shows it, from any goroutine (`docs/liveshards.md`). `PollIn(d)` in a
-  polled shard's render sets the wait before its next poll (`docs/shards.md`).
+  polled shard's render sets the wait before its next poll (`docs/shardoptions.md`).
   `TrustOrigin(origin string) error` covers procedures, shards and protected
   endpoints: it admits a request whose `Origin` differs from its `Host`. For
   procedures and shards it never admits one the browser marks cross-site; a
   protected endpoint accepts that from a trusted origin.
   Redirects: `Redirect`, `Moved`, `Cx.Redirect`, `LocalPath` and
-  `AllowRedirect(origin string) error` (`docs/server.md`, `docs/security.md`).
+  `AllowRedirect(origin string) error` (`docs/server.md`, `docs/securityanswers.md`).
   `TrustOrigin` and `AllowRedirect` return an error for a malformed origin,
   which then admits nothing: check it, as in
   `if err := ui.AllowRedirect(origin); err != nil { log.Fatal(err) }`.
@@ -225,10 +233,12 @@ digest.
   (`docs/forms.md`); a file field is a `*multipart.FileHeader` or a slice of
   them; a slice of structs holds rows, whose fields `Form.Name(rows, i,
   field)` names (`Items.0.Price`), and `Again(in)` shows the form again with
-  the input `in` ("Rows").
+  the input `in` ("Rows"); `Form.At(key)` is the instance of a form placed
+  once per row, its state its own, and `Cx.FormKey` the key a submission
+  carries ("One form, many instances").
   Flash messages: `Flash`, `Flashed` (`docs/sessions.md`).
   Redirects and headers by path: `Rules`, `Rule` (`docs/routing.md`,
-  `docs/security.md`).
+  `docs/securityanswers.md`).
   Failures: `OnError(func(r *http.Request, f Failure))`, the one error hook,
   and `Failure` (`Kind`, `Name`, `Status`, `Err`, `Panic`, `Stack`;
   `docs/server.md`).
@@ -241,14 +251,18 @@ digest.
   path, `TreeWorker` and `Worker`, for the root package's `ServiceWorker`;
   `RootPackage` stays for files generated before);
   not for applications.
-- `github.com/yspoof/templstack/rx`, imported with a dot: `Append`, `Attr`, `Attrs`, `Bind`,
+- `github.com/yspoof/templstack/rx`, imported with a dot: `Append`, `Attr`, `Attrs`, `Bind`
+  (`ref.OpenRef` wraps a Go helper's binding of a `<details>`, `docs/templates.md`),
   `BindGroup`, `BindAt` (a field of a row of a slice signal, by key;
   `ref.BindAtRef` and `ref.BindAtContentRef` for Go helpers, `docs/templates.md`),
+  `BindField` (a field of a struct signal; `ref.BindFieldRef` and
+  `ref.BindFieldContentRef` for Go helpers, `docs/templates.md`),
   `BindOption`, `Class`, `Computed`, `Debounce`, `Derived`, `Dispatch`,
-  `Effect`, `ElementRef`, `Event` (`Value`, `Checked`, `Key`, `Detail`, `PreventDefault`), `Format`,
-  `If`, `Lazy`, `Ref`, `Signal`, `State`, `Style`, `Text`, `With`, `Without`;
-  `ConfirmLeave`, the leave guard (`docs/navigation.md`); `Query`, URL state
-  (`docs/reactivity.md`); `Snapshot`, state kept with the history entry
+  `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `PreventDefault`), `Format`,
+  `If`, `Join` (attributes passed to a component, `docs/templates.md`), `Lazy`,
+  `Ref`, `Signal`, `State`, `Style`, `Text`, `With`, `Without`;
+  `ConfirmLeave`, the leave guard (`docs/navigation.md`); `Query` and
+  `QueryFlag`, URL state (`docs/urlstate.md`); `Snapshot`, state kept with the history entry
   (`docs/reactivity.md`);
   `Keep`, an element that keeps the visitor's version (`docs/shards.md`,
   `docs/navigation.md`); `ParseInt` and `ParseDecimal`, which read a decimal
@@ -285,6 +299,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | Name | Meaning |
 | --- | --- |
 | `New(t, h) *Client` | a client of the handler `h`: one visitor, requests served in process as HTTPS to `localhost`, redirects not followed |
+| `NewPlain(t, h, host) *Client` | a client as `New`, but a browser on the plain HTTP page `http://host`: no TLS, no `Sec-Fetch-*`, a jar that keeps no `Secure` or prefixed cookie; on a local host (`localhost`, a loopback address) it sends `Sec-Fetch-*` and keeps them, as a browser does there |
 | `Client.Header` | headers sent with every request, under the helper's own |
 | `Client.With(t) *Client` | the same handler and cookies, a copy of `Header`, reporting to `t`: for subtests |
 | `Client.Get(path) *Answer` | a page loaded as a document |
@@ -294,7 +309,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Client.StreamFirst(n, stream, args...) *Answer` | a stream's first n values, its request cancelled after them |
 | `Client.Refresh(p, args...) *Answer` | a shard's placement rendered again, with its arguments or new ones; scoped signals sent empty |
 | `Client.Submit(page, form, values, options...) *Answer` | a form submitted from `page`, without JavaScript or with `InPlace()` |
-| `Client.Do(r) *Answer` | any other request, made HTTPS to `localhost` |
+| `Client.Do(r) *Answer` | any other request, made to the client's origin (HTTPS to `localhost` for `New`) |
 | `Client.Cookie(name)`, `Client.SetCookie(name, value)` | a cookie read as `ui.Cookie` reads it, planted as `ui.SetCookie` writes it; no prefix in either mode |
 | `Answer` | `Status`, `Header`, `Body` as the handler wrote them |
 | `Answer.Clean()` | `Body` without the framework's markers, attributes, script and stylesheet |
@@ -348,6 +363,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | live connections, names per connection, body | 1000, 64 (`liveNames`), 64 KiB (`docs/liveshards.md`) |
 | live frames: per shard, a line, ping, maximum age | one per 100 ms (`liveFrameMs`), 4 KiB (`liveLineBytes`), 15 s, 10 min plus up to a tenth |
 | frame-caused shard requests under way per page | 4 (`liveRequests`) |
+| wait after a lost live connection | 1 s doubling to 30 s or `Reconnect`'s bound (1 s to 30 s); early attempts one per second |
 | a lazy shard's distance from the viewport when it loads | 200 px |
 | URL state: a value, the write delay | 1024 bytes (`browser/testdata/limits.json`), 300 ms |
 | snapshots: a record, records per tab | 65 536 characters, 50 (`browser/testdata/limits.json`) |
@@ -384,7 +400,8 @@ identities and shard instances in the server's forms.
 ## Events
 
 The runtime fires these custom events on `document`, for the page's own
-scripts; they do not bubble and cannot be cancelled
+scripts; they do not bubble and cannot be cancelled; only
+`templstack:beforeshard` lets a listener delay what follows
 (`examples/runtimeevents`):
 
 - `templstack:navigate` after each navigation in place, with
@@ -403,6 +420,27 @@ scripts; they do not bubble and cannot be cancelled
   the event fires, in document order, without its text and comments (empty
   for a shard without elements). An answer that was superseded replaced
   nothing and fires nothing.
+- `templstack:beforeshard` before a shard answer that changes the page is
+  applied, after it was received and checked, before anything of it changes
+  and before a view transition starts. `detail: { name, instance, hold }`,
+  `name` and `instance` as in `templstack:shard`. A listener calls
+  `e.detail.hold(promise)` during dispatch, as often as it needs, to make the
+  update wait: it is applied once every held promise settled, fulfilled or
+  rejected alike, or 5 seconds after the event, whichever comes first. A value
+  that is not a thenable is ignored; `hold` called after dispatch does
+  nothing (reported once in development mode). Without a hold the update is
+  applied in the same task, as without a listener. Every cause of a shard
+  update fires it: `Refresh()`, a signal argument's change, a poll, a frame of
+  a live shard, a procedure's or form's refresh header, a lazy or deferred
+  load; a page's first render, a navigation, a 204 and an answer equal to
+  the last one the instance received do not. A held update still shows as
+  pending (`Pending()`, `data-templstack-busy`) until it is applied. A newer
+  request of the instance drops the held answer, as a superseded one, and its
+  own answer fires its own event; an instance that leaves the page (a
+  navigation, its parent shard rendered again) drops it without an error.
+  Nothing else waits: other shards, procedures and navigation go on. The
+  recipe that holds a shard's updates while a pointer is down inside it is
+  in `examples/runtimeevents`.
 - `templstack:error` when a request of the runtime failed and its `Failed()`
   was set to a non-empty text. `detail: { kind, name, status, reason }`:
   `kind` is `procedure`, `stream`, `shard` or `form`; `reason` is the text
@@ -414,7 +452,8 @@ scripts; they do not bubble and cannot be cancelled
   runtime refuses before sending it (over a limit) fires it too, with
   `reason` `too large` and `status` 0, besides setting `Failed()`. Not fired for a form's 422 with
   field errors, a call that was dropped (superseded, replaced by its policy,
-  redirected, a procedure or stream whose part of the page was released), a
+  redirected, a stream whose part of the page was released, or a procedure
+  whose page was released), a
   form submission stopped by `f.Cancel()` or by the release of its page, a
   form of a page already replaced in place, a request whose page reloads
   for another build, or an error of a stream's own function, which
@@ -441,7 +480,9 @@ may call it again), flash first, before the code that awaits the call
 resumes; that of a form's 422 or stay comes after its `Pending()` ended and
 its busy count stopped. For every one of them, a listener and an `on.Flash`
 or `on.Failure` handler read `Pending()` false while the markup still shows
-pending: it updates in the next microtask.
+pending: it updates in the next microtask. `templstack:beforeshard` comes
+before that bookkeeping: its listeners read `Pending()` true and the old
+markup.
 
 `on.Flash` and `on.Failure` handlers (`docs/triggers.md`, Flash and
 failure handlers) run for `templstack:flash` and `templstack:error` without

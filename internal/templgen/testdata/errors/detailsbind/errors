@@ -1,0 +1,5 @@
+bad.templ:20:18: Bind on <details> takes a bool signal: its open state
+bad.templ:21:26: BindField on <details> takes a bool field: its open state
+bad.templ:22:29: BindAt on <details> takes a bool field: its open state
+bad.templ:23:24: a details element writes its signal on each toggle; Lazy and Debounce apply to text and number fields
+bad.templ:24:34: a details element writes its signal on each toggle; Lazy and Debounce apply to text and number fields

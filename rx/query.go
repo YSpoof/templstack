@@ -30,21 +30,39 @@ func (s Signal[T]) urlBinding() []any { return s.state.binding }
 // belongs to the page render: inside a shard Query panics; declare it in
 // the page and pass the signal to the shard as an argument.
 func Query[T int | float64 | string | bool](ctx context.Context, key string, initial T) Signal[T] {
+	return urlState(ctx, "Query", key, initial, func(raw string) T { return render.ReadQuery(raw, key, initial) })
+}
+
+// QueryFlag returns a bool signal of URL state, like Query, read by the
+// presence of key: {{ add := QueryFlag(ctx, "add") }} is true on /?add=,
+// /?add, /?add=1 and /?add=false, false on /. A key Query would not read
+// (several pairs, a value over 1024 bytes) reads false. Set(true) writes
+// key= unless the address already reads true (/?add=1 stays); Set(false)
+// removes every pair of key. Its key and place follow Query's rules, and one key is
+// declared once, by Query or by QueryFlag.
+func QueryFlag(ctx context.Context, key string) Signal[bool] {
+	return urlState(ctx, "QueryFlag", key, false, func(raw string) bool { return render.QueryHas(raw, key) }, "flag")
+}
+
+// urlState declares URL state for fn (Query, QueryFlag): the checks of the
+// key and the place, the value read from the page request's raw query, and
+// the binding ["q", key, initial, extra...].
+func urlState[T int | float64 | string | bool](ctx context.Context, fn, key string, initial T, read func(raw string) T, extra ...any) Signal[T] {
 	if !render.ValidStateKey(key) {
-		panic(fmt.Sprintf("Query: key %q is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes", key))
+		panic(fmt.Sprintf("%s: key %q is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes", fn, key))
 	}
 	s := State(ctx, initial)
 	rc := s.state.rc
 	if s.state.id.Instance != "" || rc.ShardRender {
-		panic(fmt.Sprintf("Query declares URL state %q inside shard instance %s; declare it in the page and pass the signal as an argument", key, s.state.id.Instance))
+		panic(fmt.Sprintf("%s declares URL state %q inside shard instance %s; declare it in the page and pass the signal as an argument", fn, key, s.state.id.Instance))
 	}
 	if !rc.DeclareState("q", key) {
-		panic(fmt.Sprintf("Query: key %q declared twice in this page; declare it once and pass the signal", key))
+		panic(fmt.Sprintf("%s: key %q declared twice in this page; declare it once and pass the signal", fn, key))
 	}
 	if rc.Request != nil {
-		s.state.value = render.ReadQuery(rc.Request.URL.RawQuery, key, initial)
+		s.state.value = read(rc.Request.URL.RawQuery)
 	}
 	entry, _, _ := render.ScalarEntry(reflect.ValueOf(initial))
-	s.state.binding = []any{"q", key, entry}
+	s.state.binding = append([]any{"q", key, entry}, extra...)
 	return s
 }

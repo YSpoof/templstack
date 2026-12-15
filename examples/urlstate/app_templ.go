@@ -17,9 +17,13 @@ import (
 
 import templstackref "github.com/yspoof/templstack/rx/ref"
 
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Search is the page for /: the term and the page number live in the URL's
 // query, q and page. Typing writes q back to the address; the pager's links
-// change page without fetching the page.
+// change page without fetching the page. The dialog is open while the
+// address holds add, whatever its value: /?add= opens it, closing it
+// removes the key.
 //
 //templstack:page
 func Search() templ.Component {
@@ -41,6 +45,8 @@ func Search() templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		q := Query(ctx, "q", "")
 		page := Query(ctx, "page", 1)
+		add := QueryFlag(ctx, "add")
+		dialog := Ref(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>URL state</title><link rel=\"icon\" href=\"data:,\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -83,7 +89,59 @@ func Search() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<p><a class=\"suggest\" href=\"/?add=\">Suggest a fruit</a></p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<dialog class=\"suggest\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "dialog", dialog.Attr())
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "dialog", templstackref.TriggerRef(ctx, "mount", "06584f85.0", 0, nil, func() {
+				if add.Get() {
+					dialog.ShowModal()
+				}
+			}, add, dialog))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "dialog", templstackref.OnRef(ctx, "close", "06584f85.1", func() { add.Set(false) }, add))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "><p>Suggestions open soon.</p><form method=\"dialog\"><button class=\"close\">Close</button></form></dialog>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.EffectRef("06584f85.2", "06584f85.3", func() any { return add.Get() }, func(open bool) {
+			if open {
+				dialog.ShowModal()
+			} else {
+				dialog.Close()
+			}
+		}, []any{add}, []any{dialog}).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -92,3 +150,9 @@ func Search() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("06584f85", "[[(add, dialog) => () => { if (add.get()) { dialog.showModal(); } }, [\"sb\", \"r\"]], [(add) => () => { add.set(false); }, [\"sb\"]], [(add) => add.get(), [\"sb\"]], [(dialog) => (open) => { if (open) { dialog.showModal(); } else { dialog.close(); } }, [\"r\"]]]")
+	templstackref.RegisterCaptures("06584f85", [][]string{{"sb", "r"}, {"sb"}, {"sb"}, {"r"}})
+}

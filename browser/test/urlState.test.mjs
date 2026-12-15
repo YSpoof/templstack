@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { onlyUrlState, queryText, readQuery, valueText, writeQuery } from "../urlState.js";
+import { onlyUrlState, queryText, readFlag, readQuery, valueText, writeFlag, writeQuery } from "../urlState.js";
 import { decodeValue, parseValueType } from "../wire.js";
 
 const table = (name) => JSON.parse(readFileSync(new URL(`../testdata/${name}`, import.meta.url), "utf8"));
@@ -14,8 +14,13 @@ const table = (name) => JSON.parse(readFileSync(new URL(`../testdata/${name}`, i
 const initialOf = (typeText, text) => (typeText === "b" ? text === "true" : decodeValue(parseValueType(typeText), text));
 
 test("query values are read and written by the shared table", () => {
-  const { parse, write, ...rest } = table("query.json");
+  const { parse, write, flag, ...rest } = table("query.json");
   assert.deepEqual(Object.keys(rest), []);
+  assert.ok(flag.length >= 10);
+  for (const c of flag) {
+    assert.deepEqual(Object.keys(c).sort(), ["key", "query", "value", "why"]);
+    assert.equal(readFlag(c.query, c.key), c.value, `flag, ${c.why}: ${c.query.slice(0, 40)}`);
+  }
   assert.ok(parse.length >= 40 && write.length >= 10);
   for (const c of parse) {
     assert.deepEqual(Object.keys(c).sort(), ["initial", "key", "query", "type", "value", "why"]);
@@ -44,4 +49,20 @@ test("a write sets a key in place, appends it, or removes it, and keeps the rest
   assert.equal(writeQuery("q=a&sort=new&q=b", "q", null), "sort=new");
   assert.equal(writeQuery("x=%ZZ&q=a", "q", "b"), "x=%ZZ&q=b", "a skipped pair keeps its text");
   assert.equal(writeQuery("", "q", null), "");
+});
+
+// Scenarios "Open", "Close" and "A value is kept".
+test("a presence flag writes key= when true, leaves a pair that reads true, and removes the key when false", () => {
+  for (const [query, on, want] of [
+    ["", true, "add="],
+    ["sort=new", true, "sort=new&add="],
+    ["add=1&sort=new", true, "add=1&sort=new"],
+    ["add", true, "add"],
+    ["add&sort=new&add=1", true, "add=&sort=new"],
+    ["sort=new&add=", false, "sort=new"],
+    ["add=1&add=2&b", false, "b"],
+    ["b", false, "b"],
+  ]) {
+    assert.equal(writeFlag(query, "add", on), want, `${query} set ${on}`);
+  }
 });

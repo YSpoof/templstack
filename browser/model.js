@@ -1,7 +1,9 @@
 // Two-way bindings: data-ts-model="[SIGNAL]" or, on a radio button,
 // data-ts-model="[SIGNAL, VALUE]", or for the field of a row,
-// data-ts-model="[SIGNAL, KEY, FIELD]" (keyedModel.js). The signal follows the
+// data-ts-model="[SIGNAL, KEY, FIELD]", or for the field of a struct,
+// data-ts-model="[SIGNAL, [FIELD]]" (keyedModel.js). The signal follows the
 // field's live state and the field follows the signal, from the first run on.
+// A details element binds a bool to its open state.
 
 import { text } from "./expr.js";
 import { get, getAttribute, has, hasAttribute, localName, ownerDocument } from "./dom.js";
@@ -9,7 +11,7 @@ import { check, decodeSignal, isScalarType, own, signalInfo } from "./wire.js";
 import { reportSkipped } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
 import { listenOwned, pendingWrites } from "./handlers.js";
-import { keyedTarget } from "./keyedModel.js";
+import { fieldTarget, keyedTarget } from "./keyedModel.js";
 import { parseModelOptions } from "./options.js";
 
 const htmlNamespace = "http://www.w3.org/1999/xhtml";
@@ -28,8 +30,8 @@ const parseFloat64 = (s) => {
   return Number.isFinite(n) ? n : undefined;
 };
 
-/** The signal that holds the optimistic layers of s: the slice a keyed binding's view writes into. */
-const layered = (s) => s.slice ?? s;
+/** The signal that holds the optimistic layers of s: the one a view of a field writes into. */
+const layered = (s) => s.source ?? s;
 
 /**
  * input writes what the visitor typed or chose into s, which ends its
@@ -211,6 +213,35 @@ const checkboxModel = (el, s, ctx) => {
 };
 
 /**
+ * A details element's open state is a bool. toggle fires a task after any
+ * change of it, also the runtime's own write, and one event stands for
+ * several changes in one task: the state is read when it fires, and written
+ * only when it differs from what the signal shows, so the runtime's own
+ * write, and a guess shown (add-optimistic), write nothing.
+ *
+ * A shard rendered again disposes its content before the morph keeps the
+ * element, maybe between the visitor's click and its toggle: the state is
+ * read then, while the element is in the page, so the new binding shows it
+ * (as a checkbox's click writes at once). shown is the state the runtime
+ * last wrote or read: only a state that differs from it is the visitor's, so
+ * an element that merely lags the signal (a click on a field of the signal
+ * under way, an effect not yet flushed) writes nothing back.
+ */
+const detailsModel = (el, s, ctx) => {
+  let shown = el.open;
+  follow(el, "open", s, ctx, (v) => (shown = v));
+  const read = () => {
+    shown = el.open;
+    if (shown !== untracked(() => s.get())) input(s, shown);
+  };
+  listenOwned(el, ["toggle"], read, ctx.owner);
+  ctx.owner.onDispose(() => {
+    if (get(el, "isConnected") === true && el.open !== shown) read();
+  });
+  return read;
+};
+
+/**
  * radioGroups holds, per signal, its radio buttons and their values.
  */
 const radioGroups = new WeakMap();
@@ -286,6 +317,7 @@ const modelFor = (el, code, radioValue) => {
   // A string also takes a number or range input: the text the browser reports.
   if (code === "t" && (tag === "textarea" || tag === "select" || textTypes.has(type) || type === "number" || type === "range")) return textModel;
   if (code === "b" && type === "checkbox") return checkboxModel;
+  if (code === "b" && tag === "details") return detailsModel;
   if ((code === "i" || code === "f") && (type === "number" || type === "range")) return numberModel(code);
   return null;
 };
@@ -312,6 +344,17 @@ const plainTarget = ([entry, radioValue], ctx) => {
 };
 
 /**
+ * targetOf decodes the payload by its form: [SIGNAL, KEY, FIELD] has three
+ * members, [SIGNAL, [FIELD]] a list in the second place, where a radio
+ * button's value is a string.
+ */
+const targetOf = (payload, ctx) => {
+  if (payload.length === 3) return keyedTarget(payload, ctx);
+  if (Array.isArray(payload[1])) return fieldTarget(payload, ctx);
+  return plainTarget(payload, ctx);
+};
+
+/**
  * bindModel binds data-ts-model's value: PAYLOAD, or PAYLOAD OPTIONS. The
  * payload is JSON and ends with ], which no option holds.
  */
@@ -320,8 +363,8 @@ export const bindModel = (el, value, ctx) => {
     const space = value.endsWith("]") ? -1 : value.lastIndexOf(" ");
     const options = space < 0 ? null : parseModelOptions(value.slice(space + 1));
     const payload = JSON.parse(space < 0 ? value : value.slice(0, space));
-    check(Array.isArray(payload) && payload.length >= 1 && payload.length <= 3, "payload must be [signal], [signal, value] or [signal, key, field]");
-    const { s, kind, what, radioValue } = payload.length === 3 ? keyedTarget(payload, ctx) : plainTarget(payload, ctx);
+    check(Array.isArray(payload) && payload.length >= 1 && payload.length <= 3, "payload must be [signal], [signal, value], [signal, [field]] or [signal, key, field]");
+    const { s, kind, what, radioValue } = targetOf(payload, ctx);
     const setup = kind === null ? null : modelFor(el, kind, radioValue);
     const type = getAttribute(el, "type");
     check(setup !== null, `no two-way binding of a ${what} to ${localName(el)}${type ? ` type=${type}` : ""}`);

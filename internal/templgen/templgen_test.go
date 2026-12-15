@@ -232,7 +232,7 @@ func templVersion(t *testing.T) string {
 // cannot follow it is reported, without failing generation.
 // frameworkNames lists the runtime's events in the warning for a name it
 // does not dispatch.
-const frameworkNames = "templstack:navigate, templstack:leave, templstack:shard, templstack:error and templstack:flash"
+const frameworkNames = "templstack:navigate, templstack:leave, templstack:shard, templstack:beforeshard, templstack:error and templstack:flash"
 
 // The texts of the warnings for if, for and switch.
 const (
@@ -286,6 +286,7 @@ func TestWarnings(t *testing.T) {
 			"state.templ:19:21: reads state but is rendered once on the server; write data-big?={ ... } for an attribute that follows it",
 			"state.templ:19:47: reads state but is rendered once on the server; class does not follow state, write it with { Class(static, name, condition)... }",
 		},
+		"crossform": nil,
 		"sharedhandlers": {
 			"shared.templ:58:7: reads state but is rendered once on the server; it calls label, a shared handler function, which a reactive text cannot call; call a package function with the values instead",
 		},
@@ -296,6 +297,10 @@ func TestWarnings(t *testing.T) {
 			`names.templ:18:14: event "templstack:navigate" is dispatched on the document only and never reaches an element: write { on.Document(on.Event(...))... }`,
 			`names.templ:19:24: event "templstack:shard" is dispatched on the document only and never reaches the window: write { on.Document(on.Event(...))... }`,
 			`names.templ:20:14: the runtime dispatches no event "TEMPLSTACK:leave"; its events are ` + frameworkNames,
+		},
+		"ownref": {
+			"dialog.templ:14:12: <dialog> spreads ref own and another value that may carry a ref, and HTML keeps only the first data-ts-ref: " +
+				"a ref in that value would be dropped; write { Join(own.Attr(), attrs)... } with that value as attrs, which fails the render when both carry one",
 		},
 		"plainstate": {
 			"state.templ:9:5: reads state but is rendered once on the server" + hint,

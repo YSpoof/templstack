@@ -3,7 +3,7 @@ package fixture
 import "github.com/yspoof/templstack/ui"
 
 // Members is the page for /members, behind a guard: a visitor who is not
-// signed in is redirected to the sign-in page.
+// signed in is redirected to the sign-in page. It places the shard Secret.
 //
 //templstack:page
 templ Members() {
@@ -15,10 +15,22 @@ templ Members() {
 		<html lang="en">
 			<head>
 				<title>Members</title>
+				@ui.Scripts()
 			</head>
 			<body>
 				<p class="who">{ name }</p>
+				@Secret.Component()
 			</body>
 		</html>
+	}
+}
+
+// secret shows who is signed in, and fails with 401 for a visitor who is
+// not.
+templ secret() {
+	if name := whoIs(ctx); name == "" {
+		@ui.Fail(401)
+	} else {
+		<p class="secret">{ name }</p>
 	}
 }

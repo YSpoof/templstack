@@ -1,0 +1,15 @@
+package plain
+
+// Fallback has <noscript> with static content: text, elements, a string
+// expression and a style.
+templ Fallback(msg string) {
+	<head>
+		<noscript>
+			<style>.js { display: none; }</style>
+		</noscript>
+	</head>
+	<div>
+		<noscript>Enable JavaScript. <a href="/help">Help</a></noscript>
+		<noscript><p>{ msg }</p></noscript>
+	</div>
+}

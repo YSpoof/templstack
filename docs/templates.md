@@ -7,7 +7,9 @@ Templates are [templ](https://templ.guide) files: `name.templ`, with
 `for`. This document covers only what the framework adds. For the syntax read
 [templ's guide](https://templ.guide/syntax-and-usage/basic-syntax), including
 [composition](https://templ.guide/syntax-and-usage/template-composition).
-One page to run: `examples/counter` (state, handlers, a bound field).
+One page to run: `examples/counter` (state, handlers, a bound field). A
+template may import `github.com/a-h/templ` itself, with no alias or as `templ`;
+the generated file imports it anyway, so the import is allowed and not needed.
 
 Template code imports the vocabulary, package `rx`, with a dot, so its names
 have no prefix: `State`, `If`, `Format`, `Event`. Handlers come from package
@@ -49,11 +51,12 @@ context: render through `ui.Page`, or use `ui.NewContext(ctx)` in a test.
 `Get()` reads and `Set(v)` writes; copies of a `Signal[T]` share one value.
 `ui.Request(ctx)` is the `*http.Request` being rendered, or nil outside HTTP.
 The dot import brings these names: `State`, `Signal`, `Derived`, `Computed`,
-`Query`, `Snapshot`, `Effect`, `If`, `Format`, `Text`, `Attr`, `Attrs`, `Bind`,
-`BindGroup`, `BindAt`, `BindOption`, `Lazy`, `Debounce`, `Class`, `Style`, `Append`,
-`With`, `Without`, `Event`, `Ref`, `ElementRef`, `Keep`, `ConfirmLeave`,
-`Dispatch`, `ParseInt`, `ParseDecimal`, `ParsedInt`; a test (`rx/exported_test.go`) keeps the
-list. If your package declares one of them, `templstack generate` reports it
+`Query`, `QueryFlag`, `Snapshot`, `Effect`, `If`, `Format`, `Text`, `Attr`,
+`Attrs`, `Join`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `BindOption`,
+`Lazy`, `Debounce`, `Class`, `Style`, `Append`, `With`, `Without`, `Event`,
+`Ref`, `ElementRef`, `ElementByID`, `Keep`, `ConfirmLeave`, `Dispatch`,
+`ParseInt`, `ParseDecimal`, `ParsedInt`; a test (`rx/exported_test.go`) keeps
+the list. If your package declares one of them, `templstack generate` reports it
 once, at the declaration (`testdata/errors/collisionfiles`); rename it, or use
 the prefix instead: `import
 "github.com/yspoof/templstack/rx"`, `rx.State(ctx, 0)`. Names only generated code uses live in
@@ -160,11 +163,57 @@ captured as a whole, so each expression captures the field paths it reads,
 - A name that is a parameter or a field is not checked at generation, as a
   constant `f.Error("Emial")` is: a name the form does not have shows no
   error.
-- A handler cannot be passed as a value: functions of `on` work only as a
-  direct spread on an element. Write the handler in the component, on the
-  signal or form it received, `<button { on.Click(func() { o.Value.Set("") })... }>`,
-  or let the caller write the element and render it with `{ children... }`.
+- A handler is not a value to keep: pass it to the component as an argument
+  (next section), or write it in the component on the signal or form it
+  received, `<button { on.Click(func() { o.Value.Set("") })... }>`.
 - `Class` and `Style` stay a direct spread on the component's own element.
+
+### Handlers and refs passed to a component
+
+A component takes handlers, triggers and an element reference from its caller
+in a parameter of type `templ.Attributer`, and spreads it on its own element
+(`examples/components`, package `kit`):
+
+```templ
+templ Button(attrs templ.Attributer, label string) {
+	<button type="button" class="btn" { attrs... }>{ label }</button>
+}
+
+// caller, in any package:
+@kit.Button(on.Click(func() { count.Set(count.Get() + 1) }), "Add")
+@kit.Dialog(Join(dlg.Attr(), on.Close(func() { open.Set(false) }))) { ... }
+```
+
+- A function of `on` (also inside `on.Window` and `on.Document`), a trigger
+  and a ref's `Attr()` stand as a direct argument of the component call, or of
+  `Join` when that `Join` is itself a direct argument or a direct spread.
+  Anywhere else (a variable, a field, a slice, a return value, another
+  function) they stay refused, as before.
+- `Join(parts...)` gives the attributes of every part in order; a nil part
+  adds nothing, and `Join()` forwards nothing. A nil `templ.Attributer` fails
+  the render in templ's runtime, so pass `Join()`, not `nil`.
+- The handler is translated where the caller writes it: it captures the
+  caller's signals and writes the same marker as a direct spread. A component
+  may pass its parameter on, `@Inner(attrs)`; one that never spreads it
+  renders, and neither the handler nor the signals it captures are in the
+  page: the marker and its signal table entries are written where templ
+  renders the spread. Spread it on one element: on two, both carry the same
+  markers.
+- Caller and component may handle one event on one element: both run, in the
+  order their spreads stand on the element.
+- A ref names one element, and HTML keeps the first of two `data-ts-ref`
+  attributes. A component with a ref of its own joins it with what it is
+  given, `<dialog { Join(own.Attr(), attrs)... }>`: two refs then fail the
+  render. Two separate spreads that each carry a ref are not caught at run
+  time: the generator warns on an element that spreads its own ref's `Attr()`
+  next to a parameter or variable.
+- A ref whose methods the element lacks (`ShowModal` on a `<div>`) does
+  nothing, logged once in development mode (`docs/refs.md`).
+- Refused as arguments: `Bind`, `BindGroup`, `BindAt` and `BindField`, whose
+  form depends on the element they are spread on; a form's `Attrs()`, which
+  needs its `<form>`; `ConfirmLeave` and `Keep`; `Class` and `Style`, which
+  replace the element's whole `class` or `style` and would meet the
+  component's own. Pass the signal and spread them in the component.
 
 ## Reactive text and attributes
 
@@ -284,7 +333,8 @@ element is first bound (`docs/triggers.md`).
 
 A handler acts on an element through a ref: `{{ field := Ref(ctx) }}`,
 `<input { field.Attr()... }/>`, `on.Click(func() { field.Focus() })`
-("Element references" in `docs/reactivity.md`).
+(`docs/refs.md`), or on an element of another shard through
+`ElementByID("loadButton").Focus()`.
 
 ## Form fields
 
@@ -292,7 +342,8 @@ A handler acts on an element through a ref: `{{ field := Ref(ctx) }}`,
 directions. The browser picks the binding by the element and the signal's type:
 a text input, textarea or select with a `Signal[string]`, a checkbox with a
 `Signal[bool]`, a number or range input with a `Signal[int]` or
-`Signal[float64]`. Number text that does not parse leaves the signal unchanged.
+`Signal[float64]`, a `<details>` with a `Signal[bool]` (its open state). Number
+text that does not parse leaves the signal unchanged.
 A number or range input also binds a `Signal[string]`, which holds the text the
 browser reports, `""` while it is not a number: what the form will submit, for
 `rx.ParseDecimal` to read (`docs/functions.md`). When the control corrects what
@@ -303,7 +354,8 @@ or an input that writes its own `value`, no `value` attribute, and on a checkbox
 that writes its own `checked`, no second one. A `value` or `checked` inside a
 conditional attribute, or written `checked?={ ... }`, is not the field's own.
 A Go helper cannot see the element: on those it returns `ref.BindContentRef`
-instead of `ref.BindRef`. `BindGroup(signal, value)` binds a radio button to a
+instead of `ref.BindRef`, and on a `<details>` it wraps the binding in
+`ref.OpenRef`. `BindGroup(signal, value)` binds a radio button to a
 `Signal[string]`. From `examples/fields/app.templ`:
 
 ```templ
@@ -321,6 +373,26 @@ instead of `ref.BindRef`. `BindGroup(signal, value)` binds a radio button to a
 </select>
 ```
 
+On a `<details>` the server writes `open` while the signal is true, and the
+signal follows every toggle, whoever made it: the visitor, the browser closing
+the others of a `name` group, a script, a handler's `Set` (`examples/toggles`).
+Give each `<details>` of a `name` group its own signal: with one shared signal
+the browser's closing of the others writes false back, and the group ends
+closed. `BindField` and `BindAt` bind it to a `bool` field the same way. The
+generator refuses another type there, and `Lazy` and `Debounce`. Prefer it to
+`open?={ more.Get() }`: a one-way attribute is written again at every render
+and closes a panel the visitor opened, while a bound one keeps what the visitor
+chose, and still lets code close it (`more.Set(false)`) or open it when a field
+inside shows an error (`more.Set(true)`). Do not also set the signal in a click
+handler on the `<summary>`: the click already toggles the element.
+
+```templ
+<details { Bind(more)... }>
+	<summary>Advanced</summary>
+	<button type="button" { on.Click(func() { more.Set(false) })... }>close</button>
+</details>
+```
+
 The signal is the source of truth for every bound field: when the page starts,
 the browser writes its value into a bound textarea and selects the matching
 option of a bound select. Write the content yourself, the text between the
@@ -332,7 +404,8 @@ A script of your own that writes a bound field (an input mask, a custom select
 over a hidden `<select>`) sets the property and dispatches the event the
 binding listens for: `input` or `change` after setting `value` on a text input,
 textarea or select; `input` on a number or range input; `change` after setting
-`checked` on a checkbox or radio button. With `Lazy` the signal waits for
+`checked` on a checkbox or radio button; nothing after setting `open` on a
+`<details>`, whose `toggle` the browser fires. With `Lazy` the signal waits for
 `change`; with `Debounce`, `input` writes after the delay and `change` at once.
 A write from the signal into the field sets the property and dispatches no
 event, and there is no hook for a script to observe it (the runtime events
@@ -389,6 +462,37 @@ for _, row := range rows.Get() {
 `examples/formrows` binds the quantity and the price of each row this way
 (`docs/forms.md`, "Rows").
 
+### A field of a struct
+
+A dialog of several values keeps them in one signal of a struct.
+`BindField(s, "Field")` binds a field to one field of the struct `s` holds,
+with no handler per field:
+
+```templ
+{{ car := State(ctx, Car{Model: "Golf", Year: 2020}) }}
+<input type="text" { BindField(car, "Model")... }/>
+<input type="number" { BindField(car, "Year", Lazy)... }/>
+<p>{ car.Get().Model } { car.Get().Year }</p>
+```
+
+- The field is one the struct declares itself, of type `string`, `bool`, `int`
+  or `float64` or a named type of one, as for `BindAt`. The elements, the
+  options and the parse rules are those of `Bind` for a signal of the field's
+  type.
+- A write sets the signal to a copy of the struct with that one field
+  changed: the other fields keep their values and every reader of the signal
+  runs once. The form field shows the signal's value when anything else sets
+  it.
+- The server writes `value` (or `checked`) from the struct; the marker holds
+  the signal and the field's name in a list: `[SIGNAL, [FIELD]]`.
+- `templstack generate` checks that the signal holds a struct and that a
+  constant field name is a field it binds, with `BindAt`'s messages, naming
+  `BindField`. A Go
+  helper calls `ref.BindFieldRef(ctx, s, field)`, or `ref.BindFieldContentRef`
+  where `Bind`'s helper is `ref.BindContentRef`.
+
+`examples/fields` binds two fields of a `Car` signal this way.
+
 ## Calling the server from a handler
 
 A handler calls a procedure, a server function, with `p.Call(args)`: declaring
@@ -410,7 +514,8 @@ some places. The generator refuses a reactive `{ expr }` inside `textarea`,
 `title`, `xmp`, `plaintext`, `iframe`, `noembed`, `noframes`, `noscript`,
 `script` and `style`, and directly inside `table`, `thead`, `tbody`, `tfoot`,
 `tr`, `colgroup` and `select`. Use `<td>{ n.Get() }</td>`. A component called
-inside one of the first eight renders its reactive text as plain text.
+inside one of the first eight renders its reactive text as plain text; content
+there that calls no component is generated as templ generates it.
 
 ## Generating
 

@@ -49,3 +49,22 @@ func TestOneSignalPerCall(t *testing.T) {
 		t.Errorf("signals of the two counters: %q, want two different", signals)
 	}
 }
+
+// TestSharedComponents: the shared Button and Dialog of package kit carry
+// the markers this page forwards: each button its click handler, the dialog
+// the page's ref and its close handler, beside the components' own
+// attributes.
+func TestSharedComponents(t *testing.T) {
+	answer := uitest.New(t, Handler()).Get("/")
+	if answer.Status != http.StatusOK {
+		t.Fatalf("GET /: status %d", answer.Status)
+	}
+	page := answer.Body
+	buttons := regexp.MustCompile(`<button type="button" class="btn" data-ts-[0-9a-f]+\.\d+="[^"]* click [^"]*">(Add|Open)</button>`).FindAllStringSubmatch(page, -1)
+	if len(buttons) != 2 || buttons[0][1] != "Add" || buttons[1][1] != "Open" {
+		t.Errorf("buttons %q in:\n%s", buttons, page)
+	}
+	if !regexp.MustCompile(`<dialog class="dialog" data-ts-ref="[^"]+" data-ts-[0-9a-f]+\.\d+="[^"]* close [^"]*">`).MatchString(page) {
+		t.Errorf("the dialog lacks the page's ref or its close handler:\n%s", page)
+	}
+}

@@ -176,13 +176,7 @@ func (t *translator) binary(e *ast.BinaryExpr) string {
 		return ""
 	}
 	operand := t.operandType(e)
-	if js, ok := structEqual(e.Op, operand, x, y); ok {
-		return js
-	}
-	js, ok := operator(e.Op, kindOf(operand), x, y)
-	if !ok {
-		t.reject(e.OpPos, "operator "+e.Op.String()+" on "+typeName(operand))
-	}
+	js := t.operate(e.OpPos, e.Op, operand, x, y)
 	if e.Op == token.MUL && kindOf(operand) == floatKind {
 		// Constant products never get here: expr writes them as literals.
 		switch {
@@ -269,10 +263,6 @@ func describe(n ast.Node) string {
 	case *ast.ArrayType, *ast.MapType, *ast.ChanType, *ast.FuncType,
 		*ast.StructType, *ast.InterfaceType:
 		return "type expression"
-	case *ast.SwitchStmt:
-		return "switch statement"
-	case *ast.TypeSwitchStmt:
-		return "type switch statement"
 	case *ast.SelectStmt:
 		return "select statement"
 	case *ast.RangeStmt:
@@ -294,4 +284,16 @@ func describe(n ast.Node) string {
 		return n.Tok.String() + " declaration"
 	}
 	return strings.TrimPrefix(fmt.Sprintf("%T", n), "*ast.")
+}
+
+// operate is the translator's op of x and y, both of type typ.
+func (t *translator) operate(pos token.Pos, op token.Token, typ types.Type, x, y string) string {
+	if js, ok := structEqual(op, typ, x, y); ok {
+		return js
+	}
+	js, ok := operator(op, kindOf(typ), x, y)
+	if !ok {
+		t.reject(pos, "operator "+op.String()+" on "+typeName(typ))
+	}
+	return js
 }

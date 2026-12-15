@@ -25,7 +25,8 @@ import { joinShard } from "./shardRefresh.js";
 import { joinLive } from "./live.js";
 import { pollHeaderOf, shardTiming } from "./shardTiming.js";
 import { shardDigest, unchanged, withDigest } from "./shardDigest.js";
-import { shardSwap } from "./transition.js";
+import { sameAsShown, shardSwap } from "./transition.js";
+import { holdShard } from "./shardHold.js";
 import { reloadForGone, staleAnswer, staleFetch, staleText } from "./stale.js";
 import { uploadFetch } from "./upload.js";
 import { requestLife } from "./optimistic.js";
@@ -421,9 +422,18 @@ const bindShard = (start, spec, ctx) => {
       const html = await response.text().catch(network);
       if (controller !== mine || mine.signal.aborted) return;
       try {
+        const token = responseToken(response, name, ctx.dev);
+        // A listener of templstack:beforeshard may hold an answer that
+        // changes the page (shardHold.js); without a hold it goes on in this
+        // task. A held answer stays pending and is dropped as a superseded
+        // one when a newer request or the instance's release aborts it.
+        const held = sameAsShown(start, html, token) ? null : holdShard(start, name, instance, mine.signal, ctx.dev);
+        if (held !== null) {
+          await held;
+          if (controller !== mine || mine.signal.aborted) return;
+        }
         // In a view transition when an element around the shard asked for
         // one (transition.js); the answer may be superseded until it runs.
-        const token = responseToken(response, name, ctx.dev);
         const swapped = shardSwap(start, end, html, token, () => {
           if (controller !== mine || mine.signal.aborted) return false;
           // Settled before the new content is bound: its bindings read

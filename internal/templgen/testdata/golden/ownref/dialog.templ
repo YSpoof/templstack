@@ -1,0 +1,30 @@
+package ownref
+
+import (
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Dialog spreads a ref of its own next to what its caller forwards: the
+// generator warns, since a ref in attrs would be dropped.
+templ Dialog(attrs templ.Attributer) {
+	{{ own := Ref(ctx) }}
+	<dialog { own.Attr()... } { attrs... }></dialog>
+}
+
+// Joined joins its own ref with what it is given: silent.
+templ Joined(attrs templ.Attributer) {
+	{{ own := Ref(ctx) }}
+	<dialog { Join(own.Attr(), attrs)... }></dialog>
+}
+
+// RefAlone spreads its ref beside a handler only, and what it is given on
+// another element: silent.
+templ RefAlone(attrs templ.Attributer) {
+	{{ own := Ref(ctx) }}
+	{{ open := State(ctx, false) }}
+	<dialog { own.Attr()... } { on.Close(func() { open.Set(false) })... }></dialog>
+	<dialog { attrs... }></dialog>
+}

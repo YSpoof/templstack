@@ -39,6 +39,16 @@ var (
 	List    = ui.NewShard0("fixture.list", list)
 )
 
+// The shards of the steps page.
+var (
+	Stepper = ui.NewShard0("fixture.stepper", stepper)
+	Pair    = ui.NewShard0("fixture.pair", pair)
+)
+
+// Secret is the shard of the members' page: it fails with 401 for a
+// visitor who is not signed in.
+var Secret = ui.NewShard0("fixture.secret", secret)
+
 // words is what results searches.
 var words = []string{"go", "gopher", "golang", "goroutine", "templ", "shard"}
 

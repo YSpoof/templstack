@@ -128,7 +128,8 @@ and touch read the attribute when they happen.
 The destination loads as a document when the network fails, the response is not
 HTML, its body holds a `noscript` (parsed with scripting off, as navigation
 parses, its content would be markup that a load reads as text; a `noscript` in
-the head is removed from the text first), or it answers with an HTTP redirect (never followed: the target might be
+the head is removed from the text first; `templstack generate` warns at a
+`noscript` outside `head`), or it answers with an HTTP redirect (never followed: the target might be
 an endpoint that must run once; a page's own redirect is the 204 answer
 described under Redirects, which is followed). An HTML response with an error status, such as the
 error page, is shown in place. That holds for any status of a rendered page:
@@ -368,7 +369,7 @@ addEventListener("pagehide", save); // the document goes away
 ## URL state
 
 A link, a GET form, `ui.Go` or `ui.Replace` to the page on screen whose URL
-differs only in the keys the page declared with `Query` (`docs/reactivity.md`)
+differs only in the keys the page declared with `Query` (`docs/urlstate.md`)
 is not fetched: an entry is added (or the current one replaced), the signals
 are set from the destination, the scroll position stays, nothing is
 prefetched, no pending mark is set and the leave guard does not ask, since the
@@ -544,7 +545,7 @@ The destination goes through the one function every navigation uses, `go`
 the list with the same head digest is shown in place; a path that is not a page,
 another head digest, a build mismatch or a network error loads it as a
 document; an absolute `http` or `https` URL (the server admitted its origin,
-`docs/security.md`) loads with `location.assign`. Before that the runtime checks
+`docs/securityanswers.md`) loads with `location.assign`. Before that the runtime checks
 the destination's form again, by the rule of `browser/testdata/redirects.json`:
 anything but a path that starts with exactly one `/` or an absolute `http(s)`
 URL is refused with one console error, and nothing navigates.

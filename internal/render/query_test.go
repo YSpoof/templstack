@@ -23,6 +23,12 @@ func TestSharedQuery(t *testing.T) {
 			Text  *string `json:"text"`
 			Why   string  `json:"why"`
 		} `json:"write"`
+		Flag []struct {
+			Query string `json:"query"`
+			Key   string `json:"key"`
+			Value bool   `json:"value"`
+			Why   string `json:"why"`
+		} `json:"flag"`
 	}
 	readShared(t, "query.json", &table)
 	if len(table.Parse) < 40 || len(table.Write) < 10 {
@@ -45,6 +51,14 @@ func TestSharedQuery(t *testing.T) {
 		}
 		if got != c.Value {
 			t.Errorf("%s: %q as %s: got %q, want %q", c.Why, c.Query, c.Type, got, c.Value)
+		}
+	}
+	if len(table.Flag) < 10 {
+		t.Fatalf("too few flag cases: %d", len(table.Flag))
+	}
+	for _, c := range table.Flag {
+		if got := QueryHas(c.Query, c.Key); got != c.Value {
+			t.Errorf("flag, %s: %.40q: got %v", c.Why, c.Query, got)
 		}
 	}
 	for _, c := range table.Write {

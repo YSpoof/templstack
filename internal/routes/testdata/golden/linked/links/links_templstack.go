@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	templstackt1 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/shared"
-	templstackt2 "github.com/yspoof/templstack/internal/routes/testdata/kinds"
+	templstackt_shared "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/shared"
+	templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds "github.com/yspoof/templstack/internal/routes/testdata/kinds"
 	templstackc "github.com/yspoof/templstack/internal/routes/testdata/templ"
 )
 
@@ -39,13 +39,13 @@ func ApiPing() templstackc.SafeURL {
 // CodesCode returns the URL of page Code in codes/code.go: /codes/code or /codes/code/{c}.
 // It panics when the MarshalText of c fails or gives an empty
 // text, . or .., or a text that UnmarshalText refuses, which the page refuses.
-func CodesCode(c *templstackt1.Code) templstackc.SafeURL {
+func CodesCode(c *templstackt_shared.Code) templstackc.SafeURL {
 	return templstackURL("/codes/code" + templstackOptional("CodesCode", "c", c, templstackText))
 }
 
 // CodesCodeOK returns the URL CodesCode gives and true, or "" and false where CodesCode panics:
 // check a path value a user chose with it before it is stored.
-func CodesCodeOK(c *templstackt1.Code) (templstackc.SafeURL, bool) {
+func CodesCodeOK(c *templstackt_shared.Code) (templstackc.SafeURL, bool) {
 	return templstackOK("CodesCode", func() templstackc.SafeURL { return CodesCode(c) })
 }
 
@@ -53,26 +53,26 @@ func CodesCodeOK(c *templstackt1.Code) (templstackc.SafeURL, bool) {
 // It panics when the MarshalText of c fails or gives an empty
 // text, . or .., or a text that UnmarshalText refuses, which the page refuses.
 // It panics when it gives a URL that a more specific route serves: /colors/shade.
-func ColorsMix(c templstackt2.Color) templstackc.SafeURL {
+func ColorsMix(c templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds.Color) templstackc.SafeURL {
 	return templstackURL(templstackShadow("ColorsMix", "/colors/"+templstackText("ColorsMix", "c", c), "c", "/colors/shade"))
 }
 
 // ColorsMixOK returns the URL ColorsMix gives and true, or "" and false where ColorsMix panics:
 // check a path value a user chose with it before it is stored.
-func ColorsMixOK(c templstackt2.Color) (templstackc.SafeURL, bool) {
+func ColorsMixOK(c templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds.Color) (templstackc.SafeURL, bool) {
 	return templstackOK("ColorsMix", func() templstackc.SafeURL { return ColorsMix(c) })
 }
 
 // ColorsShade returns the URL of page Shade in colors/shade.go: /colors/shade or /colors/shade/{c}.
 // It panics when the MarshalText of c fails or gives an empty
 // text, . or .., or a text that UnmarshalText refuses, which the page refuses.
-func ColorsShade(c *templstackt2.Color) templstackc.SafeURL {
+func ColorsShade(c *templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds.Color) templstackc.SafeURL {
 	return templstackURL("/colors/shade" + templstackOptional("ColorsShade", "c", c, templstackText))
 }
 
 // ColorsShadeOK returns the URL ColorsShade gives and true, or "" and false where ColorsShade panics:
 // check a path value a user chose with it before it is stored.
-func ColorsShadeOK(c *templstackt2.Color) (templstackc.SafeURL, bool) {
+func ColorsShadeOK(c *templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds.Color) (templstackc.SafeURL, bool) {
 	return templstackOK("ColorsShade", func() templstackc.SafeURL { return ColorsShade(c) })
 }
 
@@ -334,6 +334,6 @@ type templstackPointer[T any] interface {
 // compiler reports it here.
 var (
 	_ = templstackText[T]
-	_ = templstackText[templstackt1.Code]
-	_ = templstackText[templstackt2.Color]
+	_ = templstackText[templstackt_shared.Code]
+	_ = templstackText[templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds.Color]
 )

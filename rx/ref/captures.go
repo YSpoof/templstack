@@ -92,7 +92,7 @@ func captureType(c any) string {
 	if _, ok := render.ShardOf(c); ok {
 		return "h"
 	}
-	if _, ok := render.FormOf(c); ok {
+	if _, _, ok := render.FormOf(c); ok {
 		return "F"
 	}
 	value, signal := c, ""

@@ -1,0 +1,34 @@
+package forminstances
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Field is a shared field component that takes an instance as any form.
+templ Field[T any](f ui.Form[T], name, value string) {
+	<input name={ name } value={ value } aria-invalid={ If(f.Error(name) != "", "true", "false") }/>
+	<span class="error">{ f.Error(name) }</span>
+}
+
+// List holds one instance of rename per row: its own action and marker,
+// its own error and value after a failure, its own pending state, and a
+// handler that resets it.
+templ List(rows []Row) {
+	<ul>
+		for _, row := range rows {
+			{{ rf := rename.At(row.ID) }}
+			{{ v := rf.Values(Rename{Title: row.Title}) }}
+			<li>
+				<form { rf.Attrs()... }>
+					@Field(rf, "Title", v.Title)
+					<button disabled?={ rf.Pending() }>Rename</button>
+					<span class="failed">{ rf.Failed() }</span>
+					<button type="button" { on.Click(func() { rf.Reset() })... }>Clear</button>
+				</form>
+			</li>
+		}
+	</ul>
+}

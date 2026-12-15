@@ -22,10 +22,10 @@ import (
 // sends no half-done change of the visitor's state.
 
 const (
-	// hostPrefix starts the name of every cookie outside development
-	// mode: the browser accepts such a cookie only with Secure, Path=/
-	// and no Domain, from a secure page, so a subdomain or a plain http
-	// page cannot plant or overwrite it.
+	// hostPrefix starts the name of every cookie that is not plain
+	// (install): the browser accepts such a cookie only with Secure,
+	// Path=/ and no Domain, from a secure page, so a subdomain or a plain
+	// http page cannot plant or overwrite it.
 	hostPrefix = "__Host-"
 	// maxCookieSize bounds a cookie's name, prefix included, and encoded
 	// value together: a browser drops a cookie of name and value over
@@ -37,12 +37,15 @@ func init() { link.Install = install }
 
 // install returns rw and r with the request record, creating it when r
 // carries none: a framework entry inside another keeps the outer one's,
-// so a request has one record.
+// so a request has one record. The record holds the form of the request's
+// cookies: plain in development mode and on a request without TLS that
+// PlainHTTP let through, else with the __Host- prefix and Secure.
 func install(rw http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http.Request) {
 	if render.RequestFrom(r.Context()) != nil {
 		return rw, r
 	}
-	rec := render.NewRequest(r, wireName(sessionCookie))
+	plain := render.Dev || r.TLS == nil && plainDeclared(r.Context())
+	rec := render.NewRequest(r, wireName(plain, sessionCookie), plain)
 	return &cookieWriter{ResponseWriter: rw, rec: rec}, r.WithContext(render.WithRequest(r.Context(), rec))
 }
 
@@ -98,7 +101,7 @@ func (w *cookieWriter) send(status int) {
 	for _, c := range cookies {
 		w.Header().Add("Set-Cookie", c.String())
 	}
-	sendFlash(w.Header(), status, flash)
+	sendFlash(w.Header(), status, flash, w.rec.PlainCookies())
 }
 
 func (w *cookieWriter) WriteHeader(status int) {
@@ -147,10 +150,10 @@ func record(ctx context.Context, caller string) *render.Request {
 	return rec
 }
 
-// wireName returns the name a cookie has in the browser: with the
-// __Host- prefix outside development mode.
-func wireName(name string) string {
-	if render.Dev {
+// wireName returns the name a cookie has in the browser: name for plain
+// cookies, else with the __Host- prefix.
+func wireName(plain bool, name string) string {
+	if plain {
 		return name
 	}
 	return hostPrefix + name
@@ -159,16 +162,17 @@ func wireName(name string) string {
 // Cookie returns the value of the request's cookie name, as SetCookie set
 // it, or "" when the request carries none or its value does not decode. A
 // cookie set earlier in the same request is read instead, "" when it was
-// deleted. Outside development mode the cookie read is __Host-name, so a
-// cookie of development mode is never read in production. ctx is the ctx
-// of a component, the *ui.Cx of a procedure or form, or the request
-// context of a handler the framework serves; with another it panics. It
-// panics for the names SetCookie refuses, the session's among them: its
-// token is read only through Session.
+// deleted. The cookie read has the name SetCookie writes for the request,
+// __Host-name or name. A cookie of the other name is never read, so one of
+// development mode or of plain HTTP never passes for a secure one. ctx is
+// the ctx of a component, the *ui.Cx of a procedure or form, or the
+// request context of a handler the framework serves; with another it
+// panics. It panics for the names SetCookie refuses, the session's among
+// them: its token is read only through Session.
 func Cookie(ctx context.Context, name string) string {
 	rec := record(ctx, "ui.Cookie")
 	checkCookieName("ui.Cookie", name)
-	value, _ := readCookie(rec, wireName(name))
+	value, _ := readCookie(rec, wireName(rec.PlainCookies(), name))
 	return value
 }
 
@@ -206,11 +210,13 @@ func decodeCookie(raw string) (string, bool) {
 // keeps it that long, rounded up to whole seconds, at most 400 days (the
 // browsers' own cap).
 //
-// The flags are not options: Path=/, HttpOnly, SameSite=Lax, no Domain,
-// and outside development mode (TEMPLSTACK_DEV=1) Secure and the name
-// __Host-name, which a browser takes only from a secure page. value is any
-// text; it is percent-encoded. A cookie set during a page render that
-// fails, or on an answer with a 5xx status, is not sent.
+// The flags are not options: Path=/, HttpOnly, SameSite=Lax and no
+// Domain. Outside development mode (TEMPLSTACK_DEV=1) the cookie is also
+// Secure and named __Host-name, which a browser takes only from a secure
+// page. A request without TLS behind PlainHTTP is the exception: its
+// cookie is plain, as in development mode. value is any text; it is
+// percent-encoded. A cookie set during a page render that fails, or on an
+// answer with a 5xx status, is not sent.
 //
 // SetCookie panics, naming the cookie, for a name that is not an HTTP
 // token, that starts with __Host- or __Secure- in any case, or that is
@@ -220,7 +226,7 @@ func decodeCookie(raw string) (string, bool) {
 func SetCookie(ctx context.Context, name, value string, maxAge time.Duration) {
 	rec := record(ctx, "ui.SetCookie")
 	checkCookieName("ui.SetCookie", name)
-	wire, encoded := wireName(name), url.QueryEscape(value)
+	wire, encoded := wireName(rec.PlainCookies(), name), url.QueryEscape(value)
 	if size := len(wire) + len(encoded); size > maxCookieSize {
 		panic(fmt.Sprintf("ui.SetCookie: cookie %q is %d bytes as written (%s=...), over %d", name, size, wire, maxCookieSize))
 	}
@@ -274,10 +280,11 @@ func setCookie(rec *render.Request, caller, wire, encoded string, maxAge time.Du
 	}
 }
 
-// newCookie returns the cookie wire with the framework's flags; a negative
-// maxAge makes its deletion.
+// newCookie returns the cookie wire with the framework's flags, Secure when
+// wire has the __Host- prefix, which needs it; a negative maxAge makes its
+// deletion.
 func newCookie(wire, encoded string, maxAge time.Duration) *http.Cookie {
-	c := &http.Cookie{Name: wire, Value: encoded, Path: "/", HttpOnly: true, Secure: !render.Dev, SameSite: http.SameSiteLaxMode}
+	c := &http.Cookie{Name: wire, Value: encoded, Path: "/", HttpOnly: true, Secure: strings.HasPrefix(wire, hostPrefix), SameSite: http.SameSiteLaxMode}
 	switch {
 	case maxAge < 0:
 		c.Value, c.MaxAge = "", -1

@@ -1,0 +1,49 @@
+package switchstmt
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page switches in a handler, a shared handler function, an Effect
+// function and a package function.
+templ Page() {
+	{{ nick := State(ctx, "") }}
+	{{ name := State(ctx, "") }}
+	{{ mode := State(ctx, "list") }}
+	{{ seen := State(ctx, 0) }}
+	{{ next := func() {
+		switch m := mode.Get(); m {
+		case "list":
+			mode.Set("grid")
+		default:
+			mode.Set("list")
+		case "grid":
+			mode.Set("table")
+		}
+	} }}
+	@Effect(mode.Get(), func(m string) {
+		switch {
+		case m == "":
+			return
+		case len(m) > 4:
+			seen.Set(seen.Get() + 2)
+		default:
+			seen.Set(seen.Get() + 1)
+		}
+	})
+	<p>{ firstSet(nick.Get(), name.Get()) }</p>
+	<button type="button" { on.Click(next)... }>next</button>
+	<button type="button" { on.Click(func() {
+		for i := 0; i < 3; i++ {
+			switch i {
+			case 1:
+				continue
+			case 2:
+				break
+			}
+			seen.Set(seen.Get() + i)
+		}
+	})... }>count</button>
+}

@@ -35,12 +35,20 @@ func TestStateFromTheURL(t *testing.T) {
 }
 
 // TestBinding: the page's signals carry their binding to the URL, the key
-// and the initial value, inside the markers the browser reads.
+// and the initial value, inside the markers the browser reads; the flag's
+// binding ends with "flag", and its value is the presence of add.
 func TestBinding(t *testing.T) {
-	page := html.UnescapeString(uitest.New(t, Handler()).Get("/?q=a&page=2").Body)
-	for _, want := range []string{`[0,"t","a",["q","q",""]]`, `[1,"i","2",["q","page","1"]]`} {
-		if !strings.Contains(page, want) {
-			t.Errorf("the page lacks %s:\n%s", want, page)
+	client := uitest.New(t, Handler())
+	for path, wants := range map[string][]string{
+		"/?q=a&page=2": {`[0,"t","a",["q","q",""]]`, `[1,"i","2",["q","page","1"]]`, `[2,"b",false,["q","add",false,"flag"]]`},
+		"/?add=":       {`[2,"b",true,["q","add",false,"flag"]]`},
+		"/?add=no":     {`[2,"b",true,["q","add",false,"flag"]]`},
+	} {
+		page := html.UnescapeString(client.Get(path).Body)
+		for _, want := range wants {
+			if !strings.Contains(page, want) {
+				t.Errorf("%s lacks %s:\n%s", path, want, page)
+			}
 		}
 	}
 }

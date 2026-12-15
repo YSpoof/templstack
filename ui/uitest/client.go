@@ -8,24 +8,21 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/yspoof/templstack/ui/internal/link"
 )
 
-// origin is where a client's requests go and come from.
-const origin = "https://localhost"
-
-// home is the URL of origin's root, where Cookie and SetCookie read and
-// write.
-var home = &url.URL{Scheme: "https", Host: "localhost", Path: "/"}
-
 // Client is one visitor of one handler: it serves each request to the
 // handler in the test's process, as an HTTPS request to localhost, which
 // development mode serves too, and does not follow redirects. It keeps the
 // cookies its answers set, the Secure and __Host- ones included, and sends
-// them with its later requests; two clients share no cookie.
+// them with its later requests; two clients share no cookie. Its requests
+// carry TLS, so a handler behind ui.PlainHTTP gives it the cookies of the
+// secure form outside development mode, as one behind ui.Hosts does. A
+// client of NewPlain is a browser on a plain HTTP page instead.
 //
 // A client reaches only what its handler serves: with the generated
 // Handler of one route tree, a name of another tree is answered as that
@@ -48,33 +45,79 @@ type Client struct {
 	t   testing.TB
 	h   http.Handler
 	jar *cookiejar.Jar
+	// origin is where the requests go and come from: https://localhost,
+	// or http://host for NewPlain.
+	origin url.URL
 }
 
 // New returns a client of h that reports to t.
 func New(t testing.TB, h http.Handler) *Client {
 	t.Helper()
+	return newClient(t, "uitest.New", h, url.URL{Scheme: "https", Host: "localhost"})
+}
+
+// NewPlain returns a client of h that reports to t, as New does, but on the
+// plain HTTP page http://host, as a browser: host is what the address bar
+// holds after http://, a host name or an address with an optional port,
+// written as an entry of ui.Hosts, but without :80, which a browser does
+// not send.
+//
+// Its requests carry no TLS, Host: host, and Origin: http://host where New's
+// carry Origin. On a host outside the local machine, a browser on a plain
+// page sends no Sec-Fetch-* header, so the framework's cross-origin check
+// compares Origin with Host; the jar keeps no cookie with Secure or a
+// __Host- or __Secure- name, so behind ui.PlainHTTP it keeps the
+// framework's cookies, behind ui.Hosts, outside development mode, none, and
+// a sign-in does not last; Cookie, SetCookie and Answer.Flash use the plain
+// names.
+//
+// A browser treats localhost, a name under .localhost and a loopback address
+// as a secure context although there is no TLS, so for such a host, as
+// "127.0.0.1:47600" of a local tool, the client sends the Sec-Fetch-*
+// headers of New's requests and its jar keeps the secure cookies, and
+// Cookie, SetCookie and Answer.Flash work behind both ui.Hosts and
+// ui.PlainHTTP: Cookie reads whichever form the jar holds, and SetCookie
+// plants both forms.
+//
+// Development mode serves only an IP address, localhost, a name ending in
+// .localhost or one of TEMPLSTACK_DEV_HOSTS: another name is answered 403.
+func NewPlain(t testing.TB, h http.Handler, host string) *Client {
+	t.Helper()
+	if reason := link.BadHost(host); reason != "" {
+		t.Fatalf("uitest.NewPlain: host %q: %s", host, reason)
+	}
+	if strings.HasSuffix(host, ":80") {
+		t.Fatalf("uitest.NewPlain: host %q: a browser sends no port for http's default one: write %q", host, strings.TrimSuffix(host, ":80"))
+	}
+	return newClient(t, "uitest.NewPlain", h, url.URL{Scheme: "http", Host: strings.ToLower(host)})
+}
+
+// newClient returns a client of h on origin that reports to t; caller
+// names the function in a failure.
+func newClient(t testing.TB, caller string, h http.Handler, origin url.URL) *Client {
+	t.Helper()
 	if h == nil {
-		t.Fatalf("uitest.New: the handler is nil")
+		t.Fatalf("%s: the handler is nil", caller)
 	}
 	jar, err := cookiejar.New(nil)
 	if err != nil {
-		t.Fatalf("uitest.New: %v", err)
+		t.Fatalf("%s: %v", caller, err)
 	}
-	return &Client{Header: http.Header{}, t: t, h: h, jar: jar}
+	return &Client{Header: http.Header{}, t: t, h: h, jar: jar, origin: origin}
 }
 
 // With returns a client that reports to t, for a subtest or a parallel
-// test: it shares the handler and the cookies of c and starts with a copy
-// of its Header, which only reads c's, so subtests may call With at once.
-// Its answers report to t too, so a subtest never fails its parent from
-// its own goroutine.
+// test: it shares the handler, the origin and the cookies of c and starts
+// with a copy of its Header, which only reads c's, so subtests may call
+// With at once. Its answers report to t too, so a subtest never fails its
+// parent from its own goroutine.
 func (c *Client) With(t testing.TB) *Client {
 	t.Helper()
 	header := c.Header.Clone()
 	if header == nil {
 		header = http.Header{}
 	}
-	return &Client{Header: header, t: t, h: c.h, jar: c.jar}
+	return &Client{Header: header, t: t, h: c.h, jar: c.jar, origin: c.origin}
 }
 
 // Get loads the page at path, a path with an optional query, as a browser
@@ -95,13 +138,14 @@ func (c *Client) Navigate(path string) *Answer {
 	return c.send(http.MethodGet, path, link.Navigation, "", nil)
 }
 
-// Do sends r with its method, path, query, headers and body, made an HTTPS
-// request to localhost, for what no other helper sends: a refused or a
-// forged request, a header of the framework. The client's Header goes
-// under r's headers; the cookies of the client are added unless r has a
-// Cookie header, and the cookies of the answer are kept. No other header
-// is added. As the host is replaced, the refusal of another host in
-// development mode cannot be reached through Do.
+// Do sends r with its method, path, query, headers and body, made a
+// request to the client's origin (an HTTPS request to localhost for New),
+// for what no other helper sends: a refused or a forged request, a header
+// of the framework. The client's Header goes under r's headers; the
+// cookies of the client are added unless r has a Cookie header, and the
+// cookies of the answer are kept. No other header is added. As the host is
+// replaced, the refusal of another host in development mode cannot be
+// reached through Do of a client of New.
 func (c *Client) Do(r *http.Request) *Answer {
 	c.t.Helper()
 	if r == nil || r.URL == nil {
@@ -111,7 +155,7 @@ func (c *Client) Do(r *http.Request) *Answer {
 	if method == "" {
 		method = http.MethodGet
 	}
-	out := httptest.NewRequestWithContext(r.Context(), method, origin+r.URL.RequestURI(), r.Body)
+	out := httptest.NewRequestWithContext(r.Context(), method, c.origin.String()+r.URL.RequestURI(), r.Body)
 	if r.Body != nil {
 		out.ContentLength = r.ContentLength
 	}
@@ -124,33 +168,64 @@ func (c *Client) Do(r *http.Request) *Answer {
 }
 
 // Cookie returns the value of the client's cookie name as ui.Cookie reads
-// it, "" when there is none. name has no prefix in either mode; the
-// session's and the flash's may be read too.
+// it, "" when there is none, in the form of the client's requests: the
+// secure one outside development mode for New, the plain one for NewPlain
+// on a host that is not local. A NewPlain client of a local host reads
+// whichever form it holds. name has no prefix in any mode; the session's and
+// the flash's may be read too.
 func (c *Client) Cookie(name string) string {
 	c.t.Helper()
-	wire, err := link.CookieName(name)
-	if err != nil {
-		c.t.Fatalf("uitest.Cookie: %v", err)
-	}
-	for _, cookie := range c.jar.Cookies(home) {
-		if cookie.Name == wire {
-			value, _ := link.DecodeCookie(cookie.Value)
-			return value
+	for _, plain := range c.forms() {
+		wire, err := link.CookieName(name, plain)
+		if err != nil {
+			c.t.Fatalf("uitest.Cookie: %v", err)
+		}
+		for _, cookie := range c.jar.Cookies(c.pageURL("/")) {
+			if cookie.Name == wire {
+				value, _ := link.DecodeCookie(cookie.Value)
+				return value
+			}
 		}
 	}
 	return ""
 }
 
-// SetCookie stores the cookie name with value in the client as ui.SetCookie
-// writes it, for the mode the test runs in, until the client's end. name
-// has no prefix in either mode; the session's may be planted too.
+// SetCookie stores the cookie name with value in the client until its end,
+// as ui.SetCookie writes it in the form Cookie reads. name has no prefix in
+// any mode; the session's may be planted too. A NewPlain client of a local
+// host plants both forms, so the handler finds the one it reads, behind
+// ui.Hosts or ui.PlainHTTP; the form the handler sets next replaces the
+// other.
 func (c *Client) SetCookie(name, value string) {
 	c.t.Helper()
-	cookie, err := link.TestCookie(name, value)
-	if err != nil {
-		c.t.Fatalf("uitest.SetCookie: %v", err)
+	for _, plain := range c.forms() {
+		cookie, err := link.TestCookie(name, value, plain)
+		if err != nil {
+			c.t.Fatalf("uitest.SetCookie: %v", err)
+		}
+		c.jar.SetCookies(c.pageURL("/"), []*http.Cookie{cookie})
 	}
-	c.jar.SetCookies(home, []*http.Cookie{cookie})
+}
+
+// plain reports whether the client is on a plain HTTP page outside the
+// local machine (NewPlain, a host that is not local): its names are plain.
+func (c *Client) plain() bool { return c.origin.Scheme == "http" && !c.local() }
+
+// local reports whether the client is on a plain HTTP page on the local
+// machine, which a browser treats as a secure context: the framework gives
+// its requests the names of either form, by the handler.
+func (c *Client) local() bool {
+	return c.origin.Scheme == "http" && link.LocalHost(c.origin.Host)
+}
+
+// forms returns the forms of a cookie name the client reads and plants, as
+// the plain argument of link.CookieName and link.TestCookie, in the order
+// they are read.
+func (c *Client) forms() []bool {
+	if c.local() {
+		return []bool{false, true}
+	}
+	return []bool{c.plain()}
 }
 
 // checkPath fails the test, naming helper, when path is no path of the
@@ -176,9 +251,9 @@ func (c *Client) request(method, target string, kind link.RequestKind, contentTy
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
-	r := httptest.NewRequest(method, origin+target, reader)
+	r := httptest.NewRequest(method, c.origin.String()+target, reader)
 	addHeader(r.Header, c.Header)
-	addHeader(r.Header, link.RequestHeaders(kind, origin))
+	addHeader(r.Header, link.RequestHeaders(kind, c.origin.String()))
 	if contentType != "" {
 		r.Header.Set("Content-Type", contentType)
 	}
@@ -195,15 +270,34 @@ func addHeader(to, from http.Header) {
 
 // addCookies adds the client's cookies for the URL of r to r.
 func (c *Client) addCookies(r *http.Request) {
-	for _, cookie := range c.jar.Cookies(cookieURL(r)) {
+	for _, cookie := range c.jar.Cookies(c.pageURL(r.URL.Path)) {
 		r.AddCookie(cookie)
 	}
 }
 
-// cookieURL returns the URL of r on origin, which the jar matches cookies'
-// paths against.
-func cookieURL(r *http.Request) *url.URL {
-	return &url.URL{Scheme: home.Scheme, Host: home.Host, Path: r.URL.Path}
+// pageURL returns the URL of path on the client's origin, which the jar
+// matches cookies against: https for a local host, whose page a browser
+// sends Secure cookies to.
+func (c *Client) pageURL(path string) *url.URL {
+	u := c.origin
+	if c.local() {
+		u.Scheme = "https"
+	}
+	u.Path = path
+	return &u
+}
+
+// kept returns the cookies of an answer the jar stores: every one, but for
+// a client on a plain HTTP page outside the local machine none with Secure or a __Host- or __Secure-
+// name, which a browser takes from a secure page only.
+func (c *Client) kept(cookies []*http.Cookie) []*http.Cookie {
+	if !c.plain() {
+		return cookies
+	}
+	return slices.DeleteFunc(cookies, func(k *http.Cookie) bool {
+		name := strings.ToLower(k.Name)
+		return k.Secure || strings.HasPrefix(name, "__host-") || strings.HasPrefix(name, "__secure-")
+	})
 }
 
 // serve serves r to the handler, keeps the cookies of the answer and
@@ -233,6 +327,25 @@ func (c *Client) serveTo(rec *httptest.ResponseRecorder, rw http.ResponseWriter,
 		c.h.ServeHTTP(rw, r)
 	}()
 	result := rec.Result()
-	c.jar.SetCookies(cookieURL(r), result.Cookies())
-	return &Answer{Status: result.StatusCode, Header: result.Header, Body: rec.Body.String(), t: c.t}
+	kept := c.kept(result.Cookies())
+	if c.local() {
+		kept = append(kept, otherForms(kept)...)
+	}
+	c.jar.SetCookies(c.pageURL(r.URL.Path), kept)
+	return &Answer{Status: result.StatusCode, Header: result.Header, Body: rec.Body.String(), t: c.t, plain: c.plain(), local: c.local()}
+}
+
+// otherForms returns, for each cookie, the deletion of the same cookie in
+// the other form, __Host- or not: the handler writes one form, so the one
+// SetCookie planted in the other is stale.
+func otherForms(cookies []*http.Cookie) []*http.Cookie {
+	var gone []*http.Cookie
+	for _, k := range cookies {
+		name, secure := strings.CutPrefix(k.Name, "__Host-")
+		if !secure {
+			name = "__Host-" + k.Name
+		}
+		gone = append(gone, &http.Cookie{Name: name, Path: "/", MaxAge: -1})
+	}
+	return gone
 }

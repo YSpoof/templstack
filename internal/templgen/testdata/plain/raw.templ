@@ -1,0 +1,14 @@
+package plain
+
+// Assets has <script>, <style>, <textarea> and <title> with static
+// content.
+templ Assets() {
+	<script>
+		document.documentElement.classList.add("js");
+	</script>
+	<style>
+		.card { color: red; }
+	</style>
+	<textarea name="t">static text</textarea>
+	<title>Static</title>
+}

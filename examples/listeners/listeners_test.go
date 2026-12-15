@@ -19,7 +19,7 @@ import (
 func TestTwoListeners(t *testing.T) {
 	// A client reaches only the host localhost, so both listeners list it.
 	siteHandler := ui.Hosts(web.Handler(), "localhost")
-	lanHandler := ui.Hosts(lan.Handler(), "localhost")
+	lanHandler := ui.PlainHTTP(lan.Handler(), "localhost")
 	site := uitest.New(t, siteHandler)
 	lanClient := uitest.New(t, lanHandler)
 	// web.hello is not exported from its package, so the test names its
@@ -59,7 +59,7 @@ func TestTwoListeners(t *testing.T) {
 		handler    http.Handler
 	}{
 		{"site", "/", ui.Hosts(web.Handler(), "127.0.0.1:8080")},
-		{"LAN", "/p/demo", ui.Hosts(lan.Handler(), "127.0.0.1:8080")},
+		{"LAN", "/p/demo", ui.PlainHTTP(lan.Handler(), "127.0.0.1:8080")},
 	} {
 		for host, want := range map[string]int{"127.0.0.1:8080": http.StatusOK, "evil.example:8080": http.StatusForbidden} {
 			rec := httptest.NewRecorder()
@@ -87,5 +87,29 @@ func TestTwoListeners(t *testing.T) {
 	siteHandler.ServeHTTP(rebound, r)
 	if rebound.Code != http.StatusForbidden {
 		t.Errorf("rebound name on the site: %d, want 403", rebound.Code)
+	}
+}
+
+// TestLANSession starts a session on the LAN listener as main serves it,
+// over plain HTTP to a LAN address: ui.PlainHTTP sends the cookie session
+// without Secure, which a browser keeps there, and the page reads it.
+func TestLANSession(t *testing.T) {
+	_, lanServer := servers("127.0.0.1:8080", "192.168.1.5:8080", "127.0.0.1:8081", "192.168.1.5:8081")
+	r := httptest.NewRequest(http.MethodPost, "http://192.168.1.5:8081/_templstack/call/lan.signin", strings.NewReader("[]"))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Templstack-Request", "1")
+	r.Header.Set("Origin", "http://192.168.1.5:8081")
+	rec := httptest.NewRecorder()
+	lanServer.Handler.ServeHTTP(rec, r)
+	cookie := rec.Header().Get("Set-Cookie")
+	if rec.Code != http.StatusOK || !strings.HasPrefix(cookie, "session=") || !strings.HasSuffix(cookie, "; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax") {
+		t.Fatalf("sign-in: %d, Set-Cookie %q", rec.Code, cookie)
+	}
+	r = httptest.NewRequest(http.MethodGet, "http://192.168.1.5:8081/p/demo", nil)
+	r.Header.Set("Cookie", strings.Split(cookie, ";")[0])
+	rec = httptest.NewRecorder()
+	lanServer.Handler.ServeHTTP(rec, r)
+	if !strings.Contains(rec.Body.String(), `<p class="session">A session is here.</p>`) {
+		t.Errorf("the page after the sign-in: %d\n%s", rec.Code, rec.Body)
 	}
 }

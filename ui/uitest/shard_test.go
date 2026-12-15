@@ -1,12 +1,18 @@
 package uitest
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture"
 )
 
@@ -55,6 +61,76 @@ func TestRefresh(t *testing.T) {
 	if s.count() != sent {
 		t.Errorf("%d requests sent for refused refreshes", s.count()-sent)
 	}
+}
+
+// shardBodies is a handler that records the signals of each shard request,
+// then serves it with h.
+type shardBodies struct {
+	h    http.Handler
+	mu   sync.Mutex
+	last string
+}
+
+func (s *shardBodies) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, ui.AssetsPath+"shard/") {
+		body, _ := io.ReadAll(r.Body)
+		var in struct {
+			Signals jsontext.Value `json:"signals"`
+		}
+		_ = json.Unmarshal(body, &in)
+		s.mu.Lock()
+		s.last = string(in.Signals)
+		s.mu.Unlock()
+		r.Body = io.NopCloser(bytes.NewReader(body))
+	}
+	s.h.ServeHTTP(w, r)
+}
+
+// signals returns the signals of the last shard request.
+func (s *shardBodies) signals() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.last
+}
+
+// Requirement "Rendering a shard again", the instance's own state: Refresh
+// sends what a browser sends, the values the answer's signal table holds
+// for the instance and the shards nested in it, but no signal that no
+// marker captures; a step the page rendered from its query keeps its
+// value, also from a placement of a shard's answer. Both clients alike.
+func TestRefreshSendsOwnState(t *testing.T) {
+	inModes(t, func(t *testing.T) {
+		for name, client := range map[string]func(h http.Handler) *Client{
+			"https": func(h http.Handler) *Client { return New(t, h) },
+			"plain": func(h http.Handler) *Client { return NewPlain(t, ui.PlainHTTP(h, "localhost:8080"), "localhost:8080") },
+		} {
+			s := &shardBodies{h: fixture.App()}
+			c := client(s)
+			page := c.Get("/steps?step=3")
+			for _, entry := range []string{`["1:0","i","3"]`, `["2:0","t","pair"]`, `["2.1:0","i","3"]`} {
+				if !strings.Contains(page.Body, entry) {
+					t.Fatalf("%s: the page's table lacks %s", name, entry)
+				}
+			}
+			for i, tc := range []struct {
+				answer  *Answer
+				shard   any
+				n       int
+				signals string
+				clean   string
+			}{
+				{page, fixture.Stepper, 1, `{"1:0":["i","3"]}`, `<p class="step">3</p>`},
+				{page, fixture.Stepper, 2, `{"2.1:0":["i","3"]}`, `<p class="step">3</p>`},
+				{page, fixture.Pair, 1, `{"2.1:0":["i","3"],"2:0":["t","pair"]}`, `<p class="note">pair</p><p class="step">3</p>`},
+				{c.Refresh(page.Shard(fixture.Pair, 1)), fixture.Stepper, 1, `{"2.1:0":["i","3"]}`, `<p class="step">3</p>`},
+			} {
+				a := c.Refresh(tc.answer.Shard(tc.shard, tc.n))
+				if got := s.signals(); got != tc.signals || a.Status != http.StatusOK || a.Clean() != tc.clean {
+					t.Errorf("%s, case %d: sent %s, answered %d %q; want %s, %q", name, i, got, a.Status, a.Clean(), tc.signals, tc.clean)
+				}
+			}
+		}
+	})
 }
 
 // A page without ui.Scripts announces no token: its shards are not found,

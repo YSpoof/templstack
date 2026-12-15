@@ -1,0 +1,57 @@
+package stocktest
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// One component per family of framework call, for TestStockGenerated.
+
+templ ImplicitText() {
+	{{ n := rx.State(ctx, 1) }}
+	<p>{ n.Get() }</p>
+}
+
+templ Text() {
+	{{ n := rx.State(ctx, 1) }}
+	<p>@rx.Text(n.Get())</p>
+}
+
+templ Derived() {
+	{{ n := rx.State(ctx, 1) }}
+	{{ d := rx.Derived(ctx, n.Get()*2) }}
+	<p>{ d.Get() }</p>
+}
+
+templ Click() {
+	{{ n := rx.State(ctx, 1) }}
+	<button { on.Click(func() { n.Set(n.Get() + 1) })... }>+</button>
+}
+
+var watch = ui.NewShard1("stocktest.watch", Watch)
+
+templ Watch(items rx.Signal[[]int]) {
+	if len(items.Get()) > 0 {
+		<p>some</p>
+	}
+}
+
+templ Shard() {
+	{{ items := rx.State(ctx, []int{1}) }}
+	@watch.Component(items)
+}
+
+type input struct{ Name string }
+
+var form = ui.NewForm("stocktest.form", func(cx *ui.Cx, in input) error { return nil })
+
+templ Form() {
+	<form { form.Attrs()... }>
+		<input name="Name"/>
+	</form>
+}
+
+templ Scripts() {
+	@ui.Scripts()
+}

@@ -14,7 +14,9 @@ test("accepted tables are read whole", () => {
   for (const c of data.accepted) {
     const { signals, forms } = parseTable(c.data);
     assert.deepEqual([...signals.values()], c.table.s ?? [], c.name);
-    assert.deepEqual([...forms.entries()], (c.table.f ?? []).map(([name, errors]) => [name, errors]), c.name);
+    // An instance's entry [NAME, KEY, ERRORS] is keyed [NAME, KEY].
+    const entries = (c.table.f ?? []).map((e) => [e.length === 3 ? JSON.stringify([e[0], e[1]]) : e[0], e.at(-1)]);
+    assert.deepEqual([...forms.entries()], entries, c.name);
   }
 });
 
@@ -103,9 +105,13 @@ test("a shard answer's nodes lose their table, also nested in an unclosed elemen
 test("a shard start's [id] resolves in the table (shards.json resolved)", async () => {
   const { shardArgument } = await import("../shardRequest.js");
   const { signalInfo } = await import("../wire.js");
+  const { createOwner } = await import("../reactive.js");
   const { resolved } = JSON.parse(readFileSync(new URL("../testdata/shards.json", import.meta.url), "utf8"));
   for (const c of resolved) {
-    const ctx = { signals: new Map(), signalTable: { ...parseTable(c.table), problem: null, reported: false } };
+    // A page with its document, as start makes it: URL state binds there.
+    const signals = new Map();
+    const page = createOwner(signals);
+    const ctx = { signals, page, root: makeDocument(), signalTable: { ...parseTable(c.table), problem: null, reported: false } };
     const want = JSON.parse(c.resolves);
     JSON.parse(c.payload).forEach((entry, i) => {
       if (Array.isArray(want[i]) && want[i].length === 1) {

@@ -29,6 +29,7 @@ func init() {
 	link.InTree = inTree
 	link.Attach = attachPackage
 	link.TreeWorker = treeWorker
+	link.LocalHost = localHost
 	render.ScriptServed = scriptServedHere
 }
 

@@ -21,6 +21,7 @@ templ Page(token string) {
 		<body>
 			<h1>Shared { token }</h1>
 			<button class="open" { on.Click(func() { answer.Set(share.Open.Call(token)) })... }>Open</button>
+			<button class="signin" { on.Click(func() { answer.Set(signIn.Call()) })... }>Start a session</button>
 			<p class="answer">{ answer.Get() }</p>
 			<p class="session">{ sessionState(ctx) }</p>
 		</body>

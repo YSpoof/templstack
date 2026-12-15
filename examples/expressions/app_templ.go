@@ -16,6 +16,17 @@ import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
+// parity names the remainder of n by 2, which keeps the sign of n: -7 % 2
+// is -1. A function the browser runs may use switch.
+func parity(n int) string {
+	switch n % 2 {
+	case 1, -1:
+		return "odd"
+	default:
+		return "even"
+	}
+}
+
 // Expressions is the page for /. The server computes every value once, in
 // Go; the browser computes it again on each change, in JavaScript that the
 // generator wrote from the same expression. The two agree, and the page
@@ -221,31 +232,39 @@ func Expressions() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</span></p><h2>Floats are written as JavaScript writes them</h2><p><code class=\"price\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</span> <span class=\"parity\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.11", price.Get(), price).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.11", parity(quantity.Get()), quantity).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</code> × ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</span></p><h2>Floats are written as JavaScript writes them</h2><p><code class=\"price\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.12", quantity.Get(), quantity).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.12", price.Get(), price).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, " = <strong class=\"total\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</code> × ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.13", float64(price.Get()*float64(quantity.Get())), price, quantity).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.13", quantity.Get(), quantity).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</strong></p><p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, " = <strong class=\"total\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.14", float64(price.Get()*float64(quantity.Get())), price, quantity).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</strong></p><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -253,11 +272,11 @@ func Expressions() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<button class=\"smaller\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<button class=\"smaller\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "11a64b6f.14", func() { small.Set(small.Get() / 10) }, small))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "11a64b6f.15", func() { small.Set(small.Get() / 10) }, small))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -271,15 +290,15 @@ func Expressions() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, ">÷ 10</button> <code class=\"small\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, ">÷ 10</button> <code class=\"small\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.15", small.Get(), small).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.16", small.Get(), small).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</code> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</code> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -287,11 +306,11 @@ func Expressions() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<button class=\"larger\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<button class=\"larger\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "11a64b6f.16", func() { small.Set(float64(small.Get() * 10)) }, small))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "11a64b6f.17", func() { small.Set(float64(small.Get() * 10)) }, small))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -305,39 +324,39 @@ func Expressions() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, ">× 10</button> has an exponent below 0.000001.</p><p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, ">× 10</button> has an exponent below 0.000001.</p><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.17", a.Get(), a).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.18", a.Get(), a).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, " × ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, " × ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.18", b.Get(), b).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.19", b.Get(), b).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, " − ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, " − ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.19", c.Get(), c).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.20", c.Get(), c).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, " = <strong class=\"fused\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, " = <strong class=\"fused\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.20", float64(a.Get()*b.Get())-c.Get(), a, b, c).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.21", float64(a.Get()*b.Get())-c.Get(), a, b, c).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</strong> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "</strong> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -345,11 +364,11 @@ func Expressions() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<button class=\"seven\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<button class=\"seven\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "11a64b6f.21", func() { a.Set(0.7) }, a))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "11a64b6f.22", func() { a.Set(0.7) }, a))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -363,7 +382,7 @@ func Expressions() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, ">a = 0.7</button></p><h2>Text is measured in bytes</h2><p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, ">a = 0.7</button></p><h2>Text is measured in bytes</h2><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -371,7 +390,7 @@ func Expressions() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<input type=\"text\" class=\"text\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<input type=\"text\" class=\"text\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -389,15 +408,15 @@ func Expressions() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "> <span class=\"bytes\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "> <span class=\"bytes\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.22", len(text.Get()), text).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("11a64b6f.23", len(text.Get()), text).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</span> bytes in UTF-8</p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</span> bytes in UTF-8</p></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -409,6 +428,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("11a64b6f", "[[(big) => big.get(), [\"si\"]], [(big) => () => { big.set($.add(big.get(), 1n)); }, [\"si\"]], [(exact) => exact.get(), [\"si\"]], [(exact) => () => { exact.set($.add(exact.get(), 1n)); }, [\"si\"]], [(quantity) => () => { quantity.set($.sub(quantity.get(), 1n)); }, [\"si\"]], [(quantity) => quantity.get(), [\"si\"]], [(quantity) => () => { quantity.set($.add(quantity.get(), 1n)); }, [\"si\"]], [(quantity) => quantity.get(), [\"si\"]], [(quantity) => $.div(quantity.get(), 2n), [\"si\"]], [(quantity) => $.rem(quantity.get(), 2n), [\"si\"]], [(quantity) => ($.float(quantity.get()) / 2), [\"si\"]], [(price) => price.get(), [\"sf\"]], [(quantity) => quantity.get(), [\"si\"]], [(price, quantity) => (price.get() * $.float(quantity.get())), [\"sf\", \"si\"]], [(small) => () => { small.set((small.get() / 10)); }, [\"sf\"]], [(small) => small.get(), [\"sf\"]], [(small) => () => { small.set((small.get() * 10)); }, [\"sf\"]], [(a) => a.get(), [\"sf\"]], [(b) => b.get(), [\"sf\"]], [(c) => c.get(), [\"sf\"]], [(a, b, c) => ((a.get() * b.get()) - c.get()), [\"sf\", \"sf\", \"sf\"]], [(a) => () => { a.set(0.7); }, [\"sf\"]], [(text) => $.len(text.get()), [\"st\"]]]")
-	templstackref.RegisterCaptures("11a64b6f", [][]string{{"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"sf"}, {"si"}, {"sf", "si"}, {"sf"}, {"sf"}, {"sf"}, {"sf"}, {"sf"}, {"sf"}, {"sf", "sf", "sf"}, {"sf"}, {"st"}})
+	templstackui.RegisterScript("11a64b6f", "[[(big) => big.get(), [\"si\"]], [(big) => () => { big.set($.add(big.get(), 1n)); }, [\"si\"]], [(exact) => exact.get(), [\"si\"]], [(exact) => () => { exact.set($.add(exact.get(), 1n)); }, [\"si\"]], [(quantity) => () => { quantity.set($.sub(quantity.get(), 1n)); }, [\"si\"]], [(quantity) => quantity.get(), [\"si\"]], [(quantity) => () => { quantity.set($.add(quantity.get(), 1n)); }, [\"si\"]], [(quantity) => quantity.get(), [\"si\"]], [(quantity) => $.div(quantity.get(), 2n), [\"si\"]], [(quantity) => $.rem(quantity.get(), 2n), [\"si\"]], [(quantity) => ($.float(quantity.get()) / 2), [\"si\"]], [(quantity) => { const parity = (n) => { { let switch$ = $.rem(n, 2n); switch (true) { case (switch$ === 1n) || (switch$ === (-1n)): { return \"odd\"; } break; default: { return \"even\"; } break; } } }; return parity(quantity.get()); }, [\"si\"]], [(price) => price.get(), [\"sf\"]], [(quantity) => quantity.get(), [\"si\"]], [(price, quantity) => (price.get() * $.float(quantity.get())), [\"sf\", \"si\"]], [(small) => () => { small.set((small.get() / 10)); }, [\"sf\"]], [(small) => small.get(), [\"sf\"]], [(small) => () => { small.set((small.get() * 10)); }, [\"sf\"]], [(a) => a.get(), [\"sf\"]], [(b) => b.get(), [\"sf\"]], [(c) => c.get(), [\"sf\"]], [(a, b, c) => ((a.get() * b.get()) - c.get()), [\"sf\", \"sf\", \"sf\"]], [(a) => () => { a.set(0.7); }, [\"sf\"]], [(text) => $.len(text.get()), [\"st\"]]]")
+	templstackref.RegisterCaptures("11a64b6f", [][]string{{"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"sf"}, {"si"}, {"sf", "si"}, {"sf"}, {"sf"}, {"sf"}, {"sf"}, {"sf"}, {"sf"}, {"sf", "sf", "sf"}, {"sf"}, {"st"}})
 }

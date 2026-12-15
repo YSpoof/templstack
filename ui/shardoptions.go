@@ -22,7 +22,7 @@ const (
 // NewShard3.
 type ShardOption struct {
 	word string // the marker word's name
-	ms   int64  // its number, in milliseconds
+	ms   int64  // its number, in milliseconds; Live's Reconnect bound, 0 for none
 }
 
 // Debounce makes a change of a signal argument wait d without a further
@@ -54,8 +54,8 @@ func Every(d time.Duration) ShardOption {
 
 // optionWords returns the marker words of the options of shard name, in the
 // order debounce, every, and whether it is live, whose word placedWords
-// adds, and panics on a kind given twice or an option not made by
-// Debounce, Every or Live.
+// adds. It records a live shard's Reconnect bound, and panics on a kind
+// given twice or an option not made by Debounce, Every or Live.
 func optionWords(name string, options []ShardOption) (words []string, live bool) {
 	byWord := map[string]ShardOption{}
 	for _, o := range options {
@@ -72,7 +72,10 @@ func optionWords(name string, options []ShardOption) (words []string, live bool)
 			words = append(words, word+"="+strconv.FormatInt(o.ms, 10))
 		}
 	}
-	_, live = byWord[liveWord]
+	o, live := byWord[liveWord]
+	if o.ms > 0 {
+		reconnectBounds.Store(name, o.ms) // Reconnect's bound, written in the open frame
+	}
 	return words, live
 }
 

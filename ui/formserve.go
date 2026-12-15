@@ -23,8 +23,12 @@ import (
 // before the page's middleware in a route tree (formPost); then the page,
 // the body and the form's function (serveForm, from servePage).
 
-// formQuery is the query parameter that names the form a POST submits.
-const formQuery = "_form"
+// formQuery is the query parameter that names the form a POST submits, and
+// formKeyQuery the one that names its instance (Form.At).
+const (
+	formQuery    = "_form"
+	formKeyQuery = "_key"
+)
 
 // stayHeader marks the answer to a submission of the runtime whose function
 // called cx.Stay: a success that does not navigate. Its value is 1, or keep
@@ -64,9 +68,10 @@ func formPost(h http.Handler) http.Handler {
 // 403 for a request from another site or origin (as procedures: no token
 // and no custom header needed, so a form without JavaScript passes), 404
 // when _form names no form, 412 for a submission of the runtime from a page
-// of another build (refuseStale), 415 for a body that is not URL-encoded
-// UTF-8, or not multipart/form-data for a form with a file field. A
-// submission that passes has its body bounded by the form's limit.
+// of another build (refuseStale), 400 for a _key that is empty, repeated or
+// no key of an instance, 415 for a body that is not URL-encoded UTF-8, or
+// not multipart/form-data for a form with a file field. A submission that
+// passes has its body bounded by the form's limit.
 func checkForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
 	name := r.URL.Query().Get(formQuery)
 	if name == "" {
@@ -91,6 +96,10 @@ func checkForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
 	f := lookupForm(name)
 	if f == nil || !servedHere(r.Context(), formEndpoint.key, name) {
 		http.NotFound(rw, r)
+		return nil, false
+	}
+	if keys, ok := r.URL.Query()[formKeyQuery]; ok && (len(keys) != 1 || !render.ValidFormKey(keys[0])) {
+		http.Error(rw, "400 bad request", http.StatusBadRequest)
 		return nil, false
 	}
 	limit := int64(render.FormBodyBytes)
@@ -255,7 +264,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	if shown.IsValid() {
 		input = shown
 	}
-	outcome := &render.FormOutcome{Name: name, Input: render.WithoutFiles(input, f.fields), Errors: errs}
+	outcome := &render.FormOutcome{Name: name, Key: r.URL.Query().Get(formKeyQuery), Input: render.WithoutFiles(input, f.fields), Errors: errs}
 	return r.WithContext(render.WithFormOutcome(r.Context(), outcome)), false
 }
 

@@ -1,0 +1,22 @@
+package plain
+
+// Layout places its children; its title holds a string expression.
+templ Layout(title string) {
+	<html>
+		<head>
+			<title>{ title }</title>
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home calls Layout with children, and Card and List of the other files.
+templ Home() {
+	@Layout("Home") {
+		@Card("a", 1, true, nil)
+		@List([]string{"x", "y"}, 0)
+		<p>body</p>
+	}
+}

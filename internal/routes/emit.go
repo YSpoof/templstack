@@ -11,8 +11,9 @@ import (
 
 // Generated names start with templstack, which the root package may not use, so
 // they cannot meet its names. Path parameters are held in variables named
-// by their position, templstackP1, templstackP2, and so on; error pages are rendered
-// by functions templstackE1, templstackE2, one per directory that has one.
+// by their position in the route, templstackP1, templstackP2, and so on; error
+// pages are rendered by functions named by their directory, one per directory
+// that has one (see nameOf).
 const (
 	reqName = "templstackR"
 	okName  = "templstackOK"
@@ -45,7 +46,7 @@ func (t *tree) emit(routes []*route) *Output {
 	e := &emitter{t: t, errFuncs: map[*dir]string{}}
 	for _, d := range t.dirs {
 		if d.errorPage != nil {
-			e.errFuncs[d] = "templstackE" + strconv.Itoa(len(e.errFuncs)+1)
+			e.errFuncs[d] = nameOf("templstackE", d.Rel)
 		}
 	}
 	e.nameChains()
@@ -62,32 +63,9 @@ func (t *tree) emit(routes []*route) *Output {
 	if ints {
 		b.WriteString("\t\"strconv\"\n")
 	}
-	b.WriteString("\t\"strings\"\n\n")
+	b.WriteString("\t\"strings\"\n\t\"sync\"\n\n")
 	for _, imp := range imports {
 		fmt.Fprintf(b, "\t%s %s\n", imp.alias, strconv.Quote(imp.path))
-	}
-	fmt.Fprintf(b, `)
-
-// Handler serves every page of the route tree inside its layouts, its
-// endpoints, and the framework's browser files. A page's URL answers GET and
-// HEAD, POST for a form submission (its query's _form names a form), and 405
-// to other methods; every other path gets the error page with
-// status 404, and a page that fails gets it with status 500. An endpoint
-// that answers a method other than GET, HEAD or OPTIONS is behind the
-// cross-origin protection of procedure calls: a browser's request from
-// another site gets 403 (ui.TrustOrigin admits an origin); one marked
-// open, as //templstack:handler POST open, is not, for other sites to call.
-func Handler() http.Handler {
-	templstackMux := http.NewServeMux()
-`)
-	for _, r := range routes {
-		for _, withTail := range r.variants() {
-			if r.page.kind == handlerKind {
-				e.handler(r, withTail)
-			} else {
-				e.page(r, withTail)
-			}
-		}
 	}
 	// An unclean path is redirected to its clean form first, for every
 	// method, as the mux does, so no unclean name reaches the browser files
@@ -120,7 +98,20 @@ func Handler() http.Handler {
 	// the mux's, which answers 405 for a method that matches nothing there.
 	// Registering the not-found page on "/" instead would match every method
 	// and path, and keep the mux from answering 405.
-	fmt.Fprintf(b, `	templstackAssets := %[1]s.Assets()
+	fmt.Fprintf(b, `)
+
+// Handler serves every page of the route tree inside its layouts, its
+// endpoints, and the framework's browser files. A page's URL answers GET and
+// HEAD, POST for a form submission (its query's _form names a form), and 405
+// to other methods; every other path gets the error page with
+// status 404, and a page that fails gets it with status 500. An endpoint
+// that answers a method other than GET, HEAD or OPTIONS is behind the
+// cross-origin protection of procedure calls: a browser's request from
+// another site gets 403 (ui.TrustOrigin admits an origin); one marked
+// open, as //templstack:handler POST open, is not, for other sites to call.
+func Handler() http.Handler {
+	templstackMux := templstackRoutes()
+	templstackAssets := %[1]s.Assets()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Development mode serves local names only, for every path.
 		if %[1]s.RefuseDevHost(w, r) {
@@ -142,32 +133,69 @@ func Handler() http.Handler {
 			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, %[1]s.AssetsPath) || r.URL.Path == strings.TrimSuffix(%[1]s.AssetsPath, "/") {
+		if templstackAsset(r.URL.Path) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
-		if !templstackFound(templstackMux, r) {
-			%[3]s.ServeHTTP(w, r)
+		if !templstackFound(templstackMux, r.URL) {
+			%[2]s.ServeHTTP(w, r)
 			return
 		}
 		templstackMux.ServeHTTP(w, r)
 	})
 }
 
-// templstackFound reports whether a pattern of mux matches the path of r under
+// Serves reports whether the tree has something of its own for r's path (a
+// page, an endpoint, a browser file of the framework) under any method; it is
+// false where Handler would answer with its not-found page. It runs no
+// middleware and has no effect: an application with a router of its own asks
+// it before handing a request to Handler (docs/routing.md).
+func Serves(r *http.Request) bool {
+	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
+		return true
+	}
+	clean := templstackClean(r.URL.EscapedPath())
+	unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
+	return templstackAsset(unescaped) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: clean})
+}
+
+// templstackAsset reports whether p, a decoded clean path, is the framework's
+// browser files or the directory that holds them.
+func templstackAsset(p string) bool {
+	return strings.HasPrefix(p, %[1]s.AssetsPath) || p == strings.TrimSuffix(%[1]s.AssetsPath, "/")
+}
+
+// templstackRoutes returns the mux of the tree's pages and endpoints, which
+// Handler and Serves share: built on the first call, and read only after.
+var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
+	templstackMux := http.NewServeMux()
+`, e.support, e.notFound())
+	for _, r := range routes {
+		for _, withTail := range r.variants() {
+			if r.page.kind == handlerKind {
+				e.handler(r, withTail)
+			} else {
+				e.page(r, withTail)
+			}
+		}
+	}
+	b.WriteString(`	return templstackMux
+})
+
+`)
+	// No pattern names a host (route.patterns), so the path alone decides.
+	fmt.Fprintf(b, `// templstackFound reports whether a pattern of mux matches the path of u under
 // a method the tree serves.
-func templstackFound(mux *http.ServeMux, r *http.Request) bool {
-	lookup := r.WithContext(r.Context())
-	for _, method := range []string{%[2]s} {
-		lookup.Method = method
-		if _, pattern := mux.Handler(lookup); pattern != "" {
+func templstackFound(mux *http.ServeMux, u *url.URL) bool {
+	for _, method := range []string{%s} {
+		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
 			return true
 		}
 	}
 	return false
 }
 
-`, e.support, e.lookupMethods(routes), e.notFound())
+`, e.lookupMethods(routes))
 	if slices.ContainsFunc(routes, func(r *route) bool { return r.page.kind != handlerKind }) {
 		fmt.Fprintf(b, `// templstackPage registers a page's handler for its GET pattern, which
 // covers HEAD, and for POST on the same path, which serves the submissions of
@@ -203,19 +231,24 @@ func templstackClean(p string) string {
 	return &Output{Source: b.Bytes(), Types: e.paramTypes()}
 }
 
-// pageList lists, quoted, the entries of the browser runtime's list of
-// pages: the patterns of the pages and the ! entries of the handlers.
+// pageList returns the browser runtime's list of pages, as a slice literal:
+// the patterns of the pages and the ! entries of the handlers, sorted, one on
+// each line, so that a page added to the tree adds a line and changes none.
 func pageList(routes []*route) string {
 	var pages []string
 	for _, r := range routes {
 		pages = append(pages, r.pagePatterns()...)
 	}
 	pages = append(pages, notPages(routes)...)
-	for i, p := range pages {
-		pages[i] = strconv.Quote(p)
-	}
 	slices.Sort(pages)
-	return strings.Join(slices.Compact(pages), ", ")
+	pages = slices.Compact(pages)
+	var b strings.Builder
+	b.WriteString("[]string{\n")
+	for _, p := range pages {
+		b.WriteString("\t\t" + strconv.Quote(p) + ",\n")
+	}
+	b.WriteString("\t}")
+	return b.String()
 }
 
 // page writes the registration of a page inside its layouts, with the tail
@@ -399,8 +432,8 @@ func (e *emitter) typeRef(p param) string {
 type importSpec struct{ alias, path string }
 
 // imports names the support package, the component type's package and
-// every package of the tree that the handler calls into, numbered in the
-// order of their directories. It returns the import specifications sorted
+// every package of the tree that the handler calls into, each named by its
+// directory. It returns the import specifications sorted
 // by path, as gofmt sorts them.
 func (e *emitter) imports(routes []*route, read []param) []importSpec {
 	config := e.t.config
@@ -417,7 +450,7 @@ func (e *emitter) imports(routes []*route, read []param) []importSpec {
 	e.aliases = map[*dir]string{}
 	for _, d := range e.t.dirs[1:] {
 		if used[d] {
-			e.aliases[d] = "templstackr" + strconv.Itoa(len(e.aliases)+1)
+			e.aliases[d] = nameOf("templstackr", d.Rel)
 			specs = append(specs, importSpec{e.aliases[d], d.ImportPath})
 		}
 	}
@@ -432,14 +465,12 @@ func (e *emitter) imports(routes []*route, read []param) []importSpec {
 			e.typeAliases[d.ImportPath] = alias
 		}
 	}
-	extra := 0
 	for _, p := range read {
 		if p.pkg == "" {
 			continue
 		}
 		if p.pkg != e.t.dirs[0].ImportPath && e.typeAliases[p.pkg] == "" {
-			extra++
-			e.typeAliases[p.pkg] = "templstackt" + strconv.Itoa(extra)
+			e.typeAliases[p.pkg] = typeAlias(e.t.dirs[0].ImportPath, p.pkg)
 			specs = append(specs, importSpec{e.typeAliases[p.pkg], p.pkg})
 		}
 		e.textTypes = append(e.textTypes, e.typeRef(p))

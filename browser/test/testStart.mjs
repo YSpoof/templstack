@@ -31,6 +31,21 @@ export const captureErrors = (t) => {
 };
 
 /**
+ * owner is a part of the page that bindings belong to: dispose runs what they
+ * registered.
+ */
+export const owner = () => {
+  const stops = [];
+  return {
+    onDispose: (fn) => {
+      stops.push(fn);
+      return () => {};
+    },
+    dispose: () => stops.splice(0).forEach((fn) => fn()),
+  };
+};
+
+/**
  * reactive returns the nodes of a reactive text: start comment, text, end.
  */
 export const reactive = (ref, payload, ...text) => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), ...text, comment("/ts$")];

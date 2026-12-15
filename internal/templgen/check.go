@@ -14,27 +14,42 @@ import (
 func (f *file) tree() {
 	for _, n := range f.t.Nodes {
 		if h, ok := n.(*parser.HTMLTemplate); ok {
-			f.walk(h.Children, "")
+			f.walk(h.Children, "", ancestry{})
 		}
 	}
 }
 
-// walk visits nodes whose nearest enclosing element is parent. Control flow
+// ancestry tells what encloses a node in its file: an element, and a head.
+type ancestry struct{ element, head bool }
+
+// walk visits nodes whose nearest enclosing element is parent, and whose
+// elements up holds, in this file. Control flow
 // is not an element in the page, so its children keep the parent; the
 // children of a component call land wherever the component puts them, which
 // is unknown here, except for the generator's own PlainChildren. Everything
 // inside a plain element such as <textarea> or <title> is text to the
 // browser, so their descendants keep them as parent.
-func (f *file) walk(nodes []parser.Node, parent string) {
+//
+// A <noscript> that has an element around it in this file, none of them a
+// <head>, is reported: client navigation parses the next page with scripting
+// off and loads a page whose body holds one as a document. One with no
+// element around it is the top of a component, which may be placed in a head.
+func (f *file) walk(nodes []parser.Node, parent string, up ancestry) {
 	for _, n := range nodes {
 		switch n := n.(type) {
 		case *parser.Element:
 			f.attributes(newElement(n.Name), n.Attributes, false)
 			name := strings.ToLower(n.Name)
+			if name == "noscript" && up.element && !up.head {
+				f.warns = append(f.warns, Error{
+					File: f.templPath, Line: int(n.NameRange.From.Line) + 1, Column: int(n.NameRange.From.Col),
+					Msg: noscriptInBody,
+				})
+			}
 			if plainElements[parent] {
 				name = parent
 			}
-			f.walk(n.Children, name)
+			f.walk(n.Children, name, ancestry{element: true, head: up.head || name == "head"})
 		case *parser.RawElement:
 			f.attributes(newElement(n.Name), n.Attributes, false)
 		case *parser.ScriptElement:
@@ -43,27 +58,30 @@ func (f *file) walk(nodes []parser.Node, parent string) {
 			// @Text(expr) is a component call without children.
 			f.texts[at(n.Expression.Range.From)] = parent
 			if n.Expression.Value == plainChildren {
-				f.walk(n.Children, parent)
+				f.walk(n.Children, parent, up)
 				continue
 			}
-			f.walk(n.Children, "")
+			f.walk(n.Children, "", up)
 		case *parser.CallTemplateExpression:
 			f.texts[at(n.Expression.Range.From)] = parent
 		case *parser.IfExpression:
-			f.walk(n.Then, parent)
+			f.walk(n.Then, parent, up)
 			for _, elseIf := range n.ElseIfs {
-				f.walk(elseIf.Then, parent)
+				f.walk(elseIf.Then, parent, up)
 			}
-			f.walk(n.Else, parent)
+			f.walk(n.Else, parent, up)
 		case *parser.ForExpression:
-			f.walk(n.Children, parent)
+			f.walk(n.Children, parent, up)
 		case *parser.SwitchExpression:
 			for _, c := range n.Cases {
-				f.walk(c.Children, parent)
+				f.walk(c.Children, parent, up)
 			}
 		}
 	}
 }
+
+// noscriptInBody is the warning for a <noscript> outside <head>.
+const noscriptInBody = "a <noscript> element outside <head> makes every navigation to this page load the whole document; put it in <head> or leave it out (docs/navigation.md)"
 
 // element is what the checks of spread attributes need to know about the
 // element they stand on.

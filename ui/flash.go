@@ -52,8 +52,9 @@ const (
 //   - any other answer carries the cookie, for the next render.
 //
 // The last call in a request wins. Outside development mode the cookie is
-// Secure: a page over plain HTTP gets no flash after a redirect, while the
-// event still arrives.
+// Secure: a page over plain HTTP gets no flash after a redirect, only the
+// event. Behind PlainHTTP the cookie is not Secure there, and the flash
+// arrives.
 //
 // kind is 1 to 32 bytes of a to z, 0 to 9 and -; text is 1 to 1024 bytes
 // of UTF-8. Flash panics for another kind or text, without the text in the
@@ -97,7 +98,7 @@ func Flash(ctx context.Context, kind, text string) {
 // for Cookie.
 func Flashed(ctx context.Context) (kind, text string) {
 	rec := record(ctx, "ui.Flashed")
-	raw, carried := rec.Incoming(wireName(flashCookie))
+	raw, carried := rec.Incoming(wireName(rec.PlainCookies(), flashCookie))
 	var got *render.Flash
 	rec.Flash(func(f *render.FlashState, _ bool) {
 		if !f.ReadDone {
@@ -123,13 +124,14 @@ func Flashed(ctx context.Context) (kind, text string) {
 // f from the record. An answer that carries a flash, or a flash cookie's
 // deletion, is one visitor's: it is answered Cache-Control: private,
 // no-store, whatever was set before, so no shared cache hands it to another.
-func sendFlash(h http.Header, status int, f render.FlashState) {
+// plain is the form of the request's cookies (wireName).
+func sendFlash(h http.Header, status int, f render.FlashState, plain bool) {
 	cookie := func(f *render.Flash) {
 		value, maxAge := "", time.Duration(-1)
 		if f != nil {
 			value, maxAge = encodeFlash(f), flashLife
 		}
-		h.Add("Set-Cookie", newCookie(wireName(flashCookie), value, maxAge).String())
+		h.Add("Set-Cookie", newCookie(wireName(plain, flashCookie), value, maxAge).String())
 		h.Set("Cache-Control", "private, no-store")
 	}
 	redirect := redirectAnswer(status, h)
@@ -161,17 +163,17 @@ func sendFlash(h http.Header, status int, f render.FlashState) {
 // the click fetches the page, which shows the flash once. The cookie is
 // left alone, also when a middleware read the flash before. A cookie that
 // holds no flash does not count: the page is rendered as for any prefetch.
+// r carries the request record (install).
 func declinePrefetch(rw http.ResponseWriter, r *http.Request) bool {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead ||
 		r.Header.Get(navigateHeader) != "1" || r.Header.Get(prefetchHeader) != "1" {
 		return false
 	}
-	if c, err := r.Cookie(wireName(flashCookie)); err != nil || decodeFlash(c.Value) == nil {
+	rec := render.RequestFrom(r.Context())
+	if c, err := r.Cookie(wireName(rec.PlainCookies(), flashCookie)); err != nil || decodeFlash(c.Value) == nil {
 		return false
 	}
-	if rec := render.RequestFrom(r.Context()); rec != nil {
-		rec.Flash(func(f *render.FlashState, _ bool) { f.Carried = false })
-	}
+	rec.Flash(func(f *render.FlashState, _ bool) { f.Carried = false })
 	rw.Header().Set("Cache-Control", "no-store")
 	rw.WriteHeader(http.StatusNoContent)
 	return true

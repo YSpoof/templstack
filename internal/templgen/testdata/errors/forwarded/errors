@@ -1,0 +1,16 @@
+forwarded.templ:14:10: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>, or passed to a component as an argument
+forwarded.templ:15:15: a trigger of package on can only be spread directly into an element, as <div { on.Visible(...)... }>, or passed to a component as an argument
+forwarded.templ:18:17: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>, or passed to a component as an argument
+forwarded.templ:19:12: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>, or passed to a component as an argument
+forwarded.templ:20:12: the Attr of an element reference can only be spread directly into an element, as <input { field.Attr()... }/>, or passed to a component as an argument
+forwarded.templ:21:7: Bind cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; spread it directly on the element, and pass a component the signal
+forwarded.templ:22:12: BindGroup cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; spread it directly on the element, and pass a component the signal
+forwarded.templ:23:7: Class can only be spread directly into an element, as <div { Class(...)... }>
+forwarded.templ:24:7: Style can only be spread directly into an element, as <div { Style(...)... }>
+forwarded.templ:25:7: ConfirmLeave can only be spread directly into an element, as <form { ConfirmLeave(...)... }>
+forwarded.templ:26:7: Keep can only be spread directly into an element, as <video id="intro" { Keep()... }>
+forwarded.templ:27:7: signup.Attrs() can only be spread on a <form> element: <form { signup.Attrs()... }>
+forwarded.templ:28:26: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>, or passed to a component as an argument
+forwarded.templ:29:39: a trigger of package on can only be spread directly into an element, as <div { on.Visible(...)... }>, or passed to a component as an argument
+forwarded.templ:30:46: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>, or passed to a component as an argument
+forwarded.templ:32:16: Bind cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; spread it directly on the element, and pass a component the signal

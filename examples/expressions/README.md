@@ -21,7 +21,8 @@ toward zero; press `÷ 10` and watch the float change to an exponent below
 characters. View the page's source: the server wrote the same text.
 
 - `app.templ`: the page `Expressions`; every value is a plain expression that
-  reads a signal, `float64(i)` converts an integer, and `len` counts bytes.
+  reads a signal, `float64(i)` converts an integer, `len` counts bytes, and
+  `parity`, a package function with a `switch`, runs in the browser too.
 - `expressions_test.go`: the starting values as the server writes them, and
   `a*b - c`, which is `0` and not what a fused multiply-subtract gives.
 

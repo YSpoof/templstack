@@ -6,7 +6,9 @@ fields and one of the form's own, the typed values kept after a failure, and
 a welcome flash after the redirect. Below it, a shopping list whose dialog
 stays open for the next entry: the list is rendered again, a flash shows in
 a toast, an error goes away as you type, and the dialog opens without the
-errors of its last use.
+errors of its last use. At the bottom, a shelf whose rows each hold their own
+instance of one form, `renameRow.At(row.ID)`: a row is busy, and fails, on
+its own.
 
 Run it from the repository's root and open <http://127.0.0.1:8080>:
 
@@ -21,7 +23,9 @@ the page shows `Welcome, ...!` once; reload and it is gone. Press `Add
 items`, then `Add` with the field empty: the error goes away as you type.
 Add `Tea`: the dialog stays open with the field empty, the list shows `Tea`
 and the toast `Added Tea.`. Add `Tea` again, close the dialog and open it:
-the error is gone, the text you typed is still there. Then turn JavaScript off
+the error is gone, the text you typed is still there. On the shelf, empty a
+row's title and press `Rename`: only that row shows the error; rename two rows
+quickly one after the other: both are sent. Then turn JavaScript off
 in the browser and do the same: the browser posts the form, and the page
 comes back with status 422, the errors and what you typed. Post it by hand:
 
@@ -35,13 +39,17 @@ curl -i -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
   redirects with `cx.Redirect`.
 - `items.go`: the dialog's form, which stays with `cx.Stay()`, refreshes the
   list's shard with `cx.Refresh`, emits `app:added` and sets a flash.
+- `shelf.go`: the rows and `renameRow`, whose function reads the row's key
+  with `cx.FormKey()` and checks it, since the visitor sends it.
 - `app.templ`: `{ signUp.Attrs()... }` on the `<form>`, `signUp.Error(...)`
   next to each field, `signUp.Values(...)` for the values after a failure,
   `signUp.Pending()` and `signUp.Failed()` for a submission in place,
   `ui.Flashed(ctx)` for the flash of a redirect, the toast, a signal that
   `on.Flash` fills with the flash of an answer in place (no script of the
   page's own), and the button whose handler calls `addItem.Reset()` before
-  it opens the dialog.
+  it opens the dialog; on the shelf, `{{ rf := renameRow.At(row.ID) }}` in
+  the row loop, and `rf.Attrs()`, `rf.Values`, `rf.Pending()` and
+  `rf.Error` as for any form.
 - `forms_test.go`: both kinds of submission on the wire, the flash's cookie
   and header, and what the framework refuses before the function runs;
   `forms_e2e_test.go` drives the page in headless Chrome

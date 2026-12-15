@@ -178,7 +178,9 @@ templstack daisyui [directory]
 It downloads `daisyui.mjs` and `daisyui-theme.mjs` of the pinned release,
 verifies both before writing either, and writes them into `styles/`. A file with
 other content is replaced (an update). It refuses outside a route tree and
-without `styles/app.css`. It never edits the entry; when the entry does not load
+without `styles/app.css`. A route tree has `app.templ` at its root: create it
+first, or the command stops with `<directory> is not in a route tree: no
+app.templ in it or above it`. It never edits the entry; when the entry does not load
 `"./daisyui.mjs"` yet it prints the lines to add:
 
 ```
@@ -245,6 +247,11 @@ The entry above scans only `.templ` and `.go` files, so the two `.mjs` files are
 never read for class names; daisyUI's guide adds `@source not
 "./daisyui{,*}.mjs";` for an entry that scans everything. A manual theme switch
 is the application's own business.
+
+A note for tests: daisyUI's open modal runs a scroll-driven animation
+(`set-page-has-scroll`) that never finishes. A test that waits until no
+animation runs must skip animations whose `animation.timeline` is not the
+document timeline.
 
 ## Content security policy
 

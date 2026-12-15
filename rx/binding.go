@@ -12,17 +12,20 @@ import (
 // element: <input type="text" { Bind(name)... }/>. The browser picks the
 // binding by the element and the signal's type: a text input, textarea or
 // select with a string signal, a checkbox with a bool signal, a number or
-// range input with an int or float64 signal. The field follows the signal
-// and the signal follows what the user enters; text that does not parse as
-// the signal's number type leaves the signal unchanged. A string signal
-// also binds to a number or range input: it holds the text the browser
-// reports, "" while the text is not a number. The server writes
-// the field's state: value with the text form of the signal's value, or
-// checked for a true bool signal. On a textarea and a select the value
-// attribute has no effect: write the initial content there yourself, the
-// text between the textarea's tags or the selected option, from the same
-// value the signal starts with. `templstack generate` rewrites Bind to ref.BindRef,
-// which takes the template's ctx; unrewritten it fails the render.
+// range input with an int or float64 signal, a details element with a bool
+// signal, its open state. The field follows the signal and the signal
+// follows what the user enters; text that does not parse as the signal's
+// number type leaves the signal unchanged. A string signal also binds to a
+// number or range input: it holds the text the browser reports, "" while the
+// text is not a number. A details element writes the signal each time it
+// opens or closes, whoever opened or closed it. The server writes the
+// field's state: value with the text form of the signal's value, checked for
+// a true bool signal, or open on a details element. On a textarea and a
+// select the value attribute has no effect: write the initial content there
+// yourself, the text between the textarea's tags or the selected option,
+// from the same value the signal starts with. `templstack generate` rewrites
+// Bind to ref.BindRef, which takes the template's ctx; unrewritten it fails
+// the render.
 //
 // On a text input, a textarea, a number or a range input, one option makes
 // the write to the signal wait: Bind(q, Debounce(300*time.Millisecond)) or
@@ -42,10 +45,27 @@ func Bind[T ~string | ~bool | ~int | ~float64](s Signal[T], options ...BindOptio
 // write replaces that one row in a new slice and sets the signal. A key that
 // no row has shows the field's zero value, and what is written to it is
 // dropped. The server writes the field's state from the row, as Bind does.
-// `templstack generate` rewrites BindAt to ref.BindAtRef and checks a
-// constant field name against the row type; unrewritten it fails the render.
+// The field name is a constant in a template; code that passes a variable
+// must not take it from the visitor. `templstack generate` rewrites BindAt
+// to ref.BindAtRef and checks a constant field name against the row type;
+// unrewritten it fails the render.
 func BindAt[R any, K ~int | ~string](rows Signal[[]R], key K, field string, options ...BindOption) templ.Attributer {
 	return unrewritten("rx.BindAt")
+}
+
+// BindField binds a form field to one field of the struct a signal holds,
+// in both directions, spread into the element: <input { BindField(car,
+// "Model")... }/>. The field is named by a string and follows BindAt's
+// rule: a field the struct declares itself that is a string, bool, int or
+// float64. Elements, options and parse rules are Bind's for a signal of the
+// field's type. A write sets the signal to a copy of the struct with that
+// one field changed. The server writes the field's state from the struct,
+// as Bind does. The field name is a constant in a template; code that passes
+// a variable must not take it from the visitor. `templstack generate`
+// rewrites BindField to ref.BindFieldRef and checks a constant field name
+// against the struct type; unrewritten it fails the render.
+func BindField[T any](s Signal[T], field string, options ...BindOption) templ.Attributer {
+	return unrewritten("rx.BindField")
 }
 
 // BindGroup binds a radio button to a string signal: the button is checked

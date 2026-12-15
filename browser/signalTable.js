@@ -5,7 +5,8 @@
 //   <!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...]}-->
 //
 // and the markers refer to them, a signal or derived value as [id], a form
-// by its name. A page holds its table before the body's end tag, a shard
+// by its name, an instance of a form with a key (ui.Form.At) as [NAME, KEY],
+// whose entry is [NAME, KEY, ERRORS]. A page holds its table before the body's end tag, a shard
 // answer at its end. Only a table with the render's token counts, the last
 // one; it is checked whole here, and its entries are decoded by wire.js and
 // form.js on every reference. A render without a table (ui.NewContext)
@@ -66,10 +67,32 @@ const isDerivedEntry = (e) => e.length === 4 && e[1] === "=" && typeof e[2] === 
 /** isErrorMap reports whether v is a plain object whose values are strings. */
 const isErrorMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((m) => typeof m === "string");
 
+/** isName reports whether v can be a form's name or an instance's key: a string that is not empty. */
+export const isName = (v) => typeof v === "string" && v !== "";
+
+/**
+ * instanceKey returns the key of a form instance in a page's maps: the name
+ * for the form itself (key ""), else [NAME, KEY] as JSON, which no name
+ * can be.
+ */
+export const instanceKey = (name, key) => (key === "" ? name : JSON.stringify([name, key]));
+
+/**
+ * formParts returns [NAME, KEY, ERRORS] of a form entry, [NAME, ERRORS] or
+ * [NAME, KEY, ERRORS], KEY "" for the form itself, or null for anything else.
+ * ERRORS is not checked.
+ */
+export const formParts = (e) => {
+  if (!Array.isArray(e) || !isName(e[0])) return null;
+  if (e.length === 2) return [e[0], "", e[1]];
+  return e.length === 3 && isName(e[1]) ? e : null;
+};
+
 /**
  * parseTable reads the JSON of a table and checks it whole: members s and
  * f only, arrays; each signal or derived entry well formed, each identity
- * once; each form entry [NAME, ERRORS], each name once. It throws for a
+ * once; each form entry [NAME, ERRORS] or [NAME, KEY, ERRORS], each name and
+ * key once, keyed by instanceKey. It throws for a
  * table that fails any check. The values are checked when a reference
  * decodes them, against the type the expression expects.
  */
@@ -90,10 +113,11 @@ export const parseTable = (text) => {
   }
   const forms = new Map();
   for (const entry of table.f ?? []) {
-    const ok = Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string" && entry[0] !== "" && isErrorMap(entry[1]);
-    if (!ok) throw new Error(`malformed form entry ${JSON.stringify(entry)}`);
-    if (forms.has(entry[0])) throw new Error(`form ${JSON.stringify(entry[0])} twice`);
-    forms.set(entry[0], entry[1]);
+    const parts = formParts(entry);
+    if (parts === null || !isErrorMap(parts[2])) throw new Error(`malformed form entry ${JSON.stringify(entry)}`);
+    const instance = instanceKey(parts[0], parts[1]);
+    if (forms.has(instance)) throw new Error(`form ${JSON.stringify(instance)} twice`);
+    forms.set(instance, parts[2]);
   }
   return { signals, forms };
 };
@@ -191,14 +215,14 @@ export const tableEntry = (ctx, id) => {
 };
 
 /**
- * tableForm returns the errors the table of ctx's render holds for form
- * name.
+ * tableForm returns the errors the table of ctx's render holds for the form
+ * instance of key, an instanceKey.
  */
-export const tableForm = (ctx, name) => {
+export const tableForm = (ctx, key) => {
   const state = ctx.signalTable;
-  if (state === undefined) throw new Error(`form ${JSON.stringify(name)} outside a render with a signal table`);
+  if (state === undefined) throw new Error(`form ${JSON.stringify(key)} outside a render with a signal table`);
   if (state.problem !== null) unavailable(state);
-  const errors = state.forms.get(name);
-  if (errors === undefined) throw new Error(`form ${JSON.stringify(name)} has no entry in the signal table`);
+  const errors = state.forms.get(key);
+  if (errors === undefined) throw new Error(`form ${JSON.stringify(key)} has no entry in the signal table`);
   return errors;
 };

@@ -28,6 +28,8 @@ func TestStartAgrees(t *testing.T) {
 		`<input type="radio" name="size" class="size-small" value="small">`,
 		`<input type="radio" name="size" class="size-medium" value="medium" checked>`,
 		`<input type="radio" name="size" class="size-large" value="large">`,
+		`<input type="text" class="carModel" value="Golf">`,
+		`<input type="number" class="carYear" value="2020">`,
 		`<span class="sName">Ada</span>`,
 		`<span class="sNote">first line</span>`,
 		`<span class="sNews">news</span>`,
@@ -35,6 +37,7 @@ func TestStartAgrees(t *testing.T) {
 		`<span class="sVolume">0.5</span>`,
 		`<span class="sColor">green</span>`,
 		`<span class="sSize">medium</span>`,
+		`<span class="sCar">Golf 2020</span>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %s:\n%s", want, page)
@@ -46,14 +49,14 @@ func TestStartAgrees(t *testing.T) {
 // button carries.
 var model = regexp.MustCompile(` data-ts-model="`)
 
-// TestBindings: the six fields and the three radio buttons carry a
-// binding marker for the browser.
+// TestBindings: the six fields, the three radio buttons and the two fields
+// of the car carry a binding marker for the browser.
 func TestBindings(t *testing.T) {
 	answer := uitest.New(t, Handler()).Get("/")
 	if answer.Status != http.StatusOK {
 		t.Fatalf("GET /: status %d", answer.Status)
 	}
-	if n := len(model.FindAllString(answer.Body, -1)); n != 6+3 {
-		t.Errorf("%d binding markers, want 9: six fields and three radio buttons", n)
+	if n := len(model.FindAllString(answer.Body, -1)); n != 6+3+2 {
+		t.Errorf("%d binding markers, want 11: six fields, three radio buttons and two fields of the car", n)
 	}
 }

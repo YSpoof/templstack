@@ -1,6 +1,7 @@
 // Command runtimeevents shows the runtime's events for a page's own script:
 // templstack:shard after a shard's markup changed, templstack:error when a
-// request failed. Regenerate its Go with
+// request failed, templstack:beforeshard before a shard's update, which the
+// script holds while a pointer is down. Regenerate its Go with
 //
 //	go run ./cmd/templstack generate examples/runtimeevents
 package main

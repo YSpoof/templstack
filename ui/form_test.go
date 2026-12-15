@@ -110,10 +110,10 @@ func TestFormOnTheServer(t *testing.T) {
 	} {
 		mustPanic(t, method, f, "form uiFormTest.signup: "+method+" is rewritten by templstack generate")
 	}
-	if name, ok := render.FormOf(formSignup); !ok || name != "uiFormTest.signup" {
+	if name, _, ok := render.FormOf(formSignup); !ok || name != "uiFormTest.signup" {
 		t.Errorf("FormOf: %q %v", name, ok)
 	}
-	if _, ok := render.FormOf(callNone); ok {
+	if _, _, ok := render.FormOf(callNone); ok {
 		t.Error("a procedure is a form")
 	}
 }

@@ -78,10 +78,19 @@ Set-Cookie: __Host-theme=dark; Path=/; Max-Age=31536000; HttpOnly; Secure; SameS
 
 In development mode (`TEMPLSTACK_DEV=1`, set by `templstack dev`) neither, so
 plain `http` works in every browser, on a LAN address too. The names differ by
-mode, so a cookie of development mode is never read in production. A
-production program served over plain `http` gets no cookie back (browsers
-treat `localhost` and `127.0.0.1` as secure): sign-in fails visibly instead of
-sending tokens in clear. Behind a TLS-terminating proxy nothing changes.
+mode, so a cookie of development mode is never read in production.
+
+By default a production program served over plain `http` gets no cookie back
+(browsers treat `localhost` and `127.0.0.1` as secure): sign-in fails visibly
+instead of sending tokens in clear. Behind a TLS-terminating proxy nothing
+changes.
+
+A handler served over plain `http` on purpose, a console on a LAN or a VPN, is
+wrapped in `ui.PlainHTTP(h, "host:port")` (`docs/listeners.md`). Its requests
+without TLS get every cookie, the session's and the flash's too, under the
+plain name without `Secure`; its requests with TLS keep `__Host-` and
+`Secure`. A cookie of one form is never read as the other
+(`TestPlainHTTPCookieForm`).
 
 ### When cookies are sent
 
@@ -119,11 +128,14 @@ func Session(ctx context.Context) (id string)
 func EndSession(ctx context.Context)
 ```
 
-The session's cookie (`session`, `__Host-session` outside development mode)
-holds a token of 32 random bytes, 43 characters of base64url. The session's id
-is the token's SHA-256 in lower-case hexadecimal, 64 characters: the
-application stores its data (who signed in, until when) under the id, so a dump
-of its table or a log line holds no token that signs anyone in.
+The session's cookie (`session`, or `__Host-session` in the secure form, "Flags"
+above) holds a token of 32 random bytes, 43 characters of base64url. The
+session's id is the token's SHA-256 in lower-case hexadecimal, 64 characters:
+the application stores its data (who signed in, until when) under the id, so a
+dump of its table or a log line holds no token that signs anyone in. A session
+started over plain HTTP has another id than the same token would have in the
+secure form (the digest of `plain:` and the token), so a token read from the
+network is no session of a TLS listener (`TestPlainHTTPSessionID`).
 
 - `StartSession(ctx, maxAge)` makes a new token, sets the cookie for `maxAge`
   (0: until the browser closes) and returns the new id. It never keeps a token
@@ -194,7 +206,7 @@ covers a sign-in or a sign-out in another tab (`docs/navigation.md`).
 
 A guard written in a layout (`ui.Redirect`, `ui.Fail`) covers the pages it
 wraps, not the procedures, shards or endpoints of the directory. A middleware
-(`//templstack:middleware`, `docs/routing.md`) covers all of them, and reads
+(`//templstack:middleware`, `docs/middleware.md`) covers all of them, and reads
 the session from the request's context:
 
 ```go
@@ -297,7 +309,7 @@ How each answer delivers it, by the first rule that applies:
 | Answer | The flash |
 | --- | --- |
 | a 5xx, or a page render that failed | not sent; a flash the request carried stays for the next render |
-| a redirect: a 303 (or another 3xx but 304), or the runtime's 204 with `X-Templstack-Redirect` | the cookie `flash` (`__Host-flash` outside development mode), 60 seconds; the destination's render reads it with `Flashed` |
+| a redirect: a 303 (or another 3xx but 304), or the runtime's 204 with `X-Templstack-Redirect` | the cookie `flash` (`__Host-flash` in the secure form), 60 seconds; the destination's render reads it with `Flashed` |
 | a procedure's result, or a form's stay or 422 in place (status 2xx or 422) | the header `X-Templstack-Flash`, no cookie; the runtime dispatches `templstack:flash` on the document, `detail: { kind, text }` |
 | a render that called `Flashed` and got it (a form's 422 page without JavaScript) | shown there, nothing more |
 | anything else (a page that set it and did not show it, a chosen failure status, an endpoint's own answer) | the cookie, for the next render |
@@ -368,8 +380,9 @@ Where a flash does not reach:
 
 - Outside development mode a page over plain `http` gets no cookie (it is
   `Secure`): a flash after a redirect, or for the next render, is lost on
-  such a listener. The event of a procedure's result or a form in place
-  needs no cookie and arrives.
+  such a listener. Behind `ui.PlainHTTP` the cookie is not `Secure` and the
+  flash arrives. The event of a procedure's result or a form in place needs
+  no cookie and arrives.
 - A page behind a shared cache never reaches the server, so its flash is
   neither shown nor deleted until a page that reaches it.
 - A flash cookie that no render reads within 60 seconds is gone: one set
@@ -379,6 +392,38 @@ Where a flash does not reach:
   can show it.
 - The back button may show an earlier page, flash included, from the
   browser's back-forward cache.
+
+## Security
+
+The security rules for cookies and sessions; all other rules are in
+`docs/security.md`.
+
+- Flags are not options: `Path=/`, `HttpOnly`, `SameSite=Lax`, no `Domain`.
+  The secure form ("Flags") adds `Secure` and the `__Host-` prefix, so no
+  subdomain and no plain `http` page plants or overwrites a cookie. A cookie
+  of one form is never read as the other. `SameSite=Lax` keeps cookies off
+  cross-site posts; the request checks of `docs/security.md` refuse those
+  anyway.
+- The session's cookie holds 256 random bits; the application stores the
+  token's SHA-256, never the token. `ui.StartSession` always makes a new token
+  (no fixation); `ui.Session` refuses a cookie that is not a token and never
+  vouches for an id: the application's store does.
+- Cookies set during a page render that fails, or on any 5xx answer, are not
+  sent, but for the deletion of the session's cookie, which a failed sign-out
+  still sends. A page whose request read the session answers `Cache-Control: private,
+  no-store`, whatever `Cache-Control` was set before, so no cache keeps a
+  signed-in page. Any other answer whose request read the session (an
+  endpoint's JSON, a middleware's own refusal) gets `private, no-store` when
+  it sets no `Cache-Control` itself, so a CDN that caches by default does not
+  keep it.
+- A guard in a layout covers pages only; a middleware covers the directory's
+  pages, endpoints, procedures and shards, and reads the session.
+- A `GET` page must never change state (sign out, delete, set anything but a
+  harmless preference): a page fetched ahead runs on hover, keyboard focus or
+  touch, and with `visible` without any intent, and any site can
+  link to a page and get the visitor's cookies sent with a top-level `GET`
+  (`SameSite=Lax`). Changes go through procedures or forms, behind the
+  cross-site checks.
 
 ## Not there
 

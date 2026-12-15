@@ -31,7 +31,7 @@ type marker struct {
 	// fires at (zero for an element event), or the target of on.Window and
 	// on.Document.
 	target target
-	form   string // the generated form of Bind, BindGroup and BindAt; the function of a trigger
+	form   string // the generated form of Bind, BindGroup, BindAt and BindField; the function of a trigger
 }
 
 type kind int
@@ -46,7 +46,7 @@ const (
 	effectKind              // Effect(expr, func(v T) { ... })
 	classKind               // Class(static, name, cond, ...)
 	styleKind               // Style(static, property, value, ...)
-	bindKind                // Bind(signal), BindGroup(signal, value), BindAt(rows, key, field)
+	bindKind                // Bind(signal), BindGroup(signal, value), BindAt(rows, key, field), BindField(s, field)
 	triggerKind             // on.Visible, on.SizeChange, on.Interval, on.Leave, on.Mount
 	leaveKind               // ConfirmLeave(condition, message)
 	keepKind                // Keep(names...)
@@ -63,6 +63,7 @@ var markers = map[string]marker{
 	"Bind":      {kind: bindKind, form: "BindRef"},
 	"BindGroup": {kind: bindKind, form: "BindGroupRef"},
 	"BindAt":    {kind: bindKind, form: "BindAtRef"},
+	"BindField": {kind: bindKind, form: "BindFieldRef"},
 
 	// The page's leave guard (leave.go).
 	"ConfirmLeave": {kind: leaveKind},
@@ -71,9 +72,9 @@ var markers = map[string]marker{
 	"Keep": {kind: keepKind},
 }
 
-// contentForms are the forms of Bind and BindAt that write the marker alone,
-// where the element has no value attribute or writes its own.
-var contentForms = map[string]string{"BindRef": "BindContentRef", "BindAtRef": "BindAtContentRef"}
+// contentForms are the forms of Bind, BindAt and BindField that write the
+// marker alone, where the element has no value attribute or writes its own.
+var contentForms = map[string]string{"BindRef": "BindContentRef", "BindAtRef": "BindAtContentRef", "BindFieldRef": "BindFieldContentRef"}
 
 // edit replaces src[start:end] with text.
 type edit struct {
@@ -105,6 +106,8 @@ type rewriter struct {
 	// forms are the edits of the calls of ui.Form's Attrs, Error and
 	// Values (forms.go), which text applies inside what it copies.
 	forms []edit
+	// args maps each call argument, without parentheses, to its call.
+	args map[ast.Expr]*ast.CallExpr
 }
 
 // rewrite returns the file's generated Go with every marker call in its
@@ -118,6 +121,7 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 		return nil, ErrorList{*err}, nil
 	}
 	r.texts, r.markers, r.removed = textValues(r.ast, pkg.Info), map[position]bool{}, map[*ast.Ident]bool{}
+	r.args = callArgs(r.ast)
 	for _, spec := range r.ast.Imports {
 		if p, _ := strconv.Unquote(spec.Path.Value); p == onPath && spec.Name != nil && spec.Name.Name == "." {
 			r.errorAt(spec.Pos(), `import github.com/yspoof/templstack/on by its name, not with a dot: as bare names its functions Click, Input, Change, ... would meet the names of this package; write import "github.com/yspoof/templstack/on" and on.Click(...)`)
@@ -361,12 +365,22 @@ func (r *rewriter) call(typeArgs string, m marker, call *ast.CallExpr) (string, 
 		// the data, would get two, so Bind writes the marker alone there.
 		form := m.form
 		el := r.spread(call)
+		if el == nil && r.placed(call) {
+			id, _, _ := callee(nil, nil, call.Fun)
+			r.errorAt(call.Pos(), id.Name+" cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; "+
+				"spread it directly on the element, and pass a component the signal")
+			return "", false
+		}
 		// owns are the attributes the binding would write: a field named by a
 		// variable may be a bool, so then both.
 		owns, options := []string{"value"}, 1 // options follow the arguments of the signal
 		switch {
-		case m.form == "BindAtRef":
-			field, ok := r.bindAt(call)
+		case m.form == "BindAtRef" || m.form == "BindFieldRef":
+			check, first := r.bindAt, 3
+			if m.form == "BindFieldRef" {
+				check, first = r.bindField, 2
+			}
+			field, ok := check(call)
 			if !ok {
 				return "", false
 			}
@@ -376,9 +390,29 @@ func (r *rewriter) call(typeArgs string, m marker, call *ast.CallExpr) (string, 
 			case isBool(field):
 				owns = []string{"checked"}
 			}
-			options = 3
+			options = first
 		case r.boolSignal(args[0]):
 			owns = []string{"checked"}
+		}
+		// A details element binds its open state, a bool, where a checkbox
+		// writes checked: ref.OpenRef renames it. A field named by a variable
+		// is checked by OpenRef at render.
+		details := el != nil && el.name == "details"
+		if details {
+			id, _, _ := callee(nil, nil, call.Fun)
+			switch {
+			case !slices.Contains(owns, "checked"):
+				what := "field"
+				if options == 1 {
+					what = "signal"
+				}
+				r.errorAt(args[options-1].Pos(), id.Name+" on <details> takes a bool "+what+": its open state")
+				return "", false
+			case len(args) > options:
+				r.errorAt(args[options].Pos(), "a details element writes its signal on each toggle; Lazy and Debounce apply to text and number fields")
+				return "", false
+			}
+			owns = []string{"open"}
 		}
 		if content, ok := contentForms[form]; ok && el != nil && (el.name == "textarea" || el.name == "select" || slices.ContainsFunc(owns, func(own string) bool { return el.fixed[own] })) {
 			form = content
@@ -393,6 +427,9 @@ func (r *rewriter) call(typeArgs string, m marker, call *ast.CallExpr) (string, 
 		texts := []string{"ctx"}
 		for _, a := range args {
 			texts = append(texts, r.text(a))
+		}
+		if details && form == m.form {
+			return r.form("OpenRef", "", r.form(form, typeArgs, texts...)), true
 		}
 		return r.form(form, typeArgs, texts...), true
 	case derivedKind:
@@ -440,6 +477,52 @@ func (r *rewriter) source(p token.Pos) position {
 // not a spread attribute of an element.
 func (r *rewriter) spread(n ast.Node) *element {
 	return r.f.spreads[r.source(n.Pos())]
+}
+
+// forwarded follows the placement errors of handlers, triggers and refs.
+const forwarded = ", or passed to a component as an argument"
+
+// placed reports whether n stands where a handler, a trigger or a ref's
+// Attr may: spread directly into an element, or forwarded to a component
+// that spreads it on its own element, as a direct argument of the
+// component's call, @Button(on.Click(...)), or of a Join that is spread
+// directly or is such an argument, @Dialog(Join(dlg.Attr(), on.Close(...))).
+func (r *rewriter) placed(n ast.Expr) bool {
+	if join := r.args[n]; join != nil && rxCall(r.pkg.Info, join) == "Join" {
+		n = join
+	}
+	return r.spread(n) != nil || r.forwardedArg(n)
+}
+
+// forwardedArg reports whether n is a direct argument of a component call:
+// the call an @ expression starts with, when it is no marker (@Text,
+// @Effect).
+func (r *rewriter) forwardedArg(n ast.Expr) bool {
+	call := r.args[n]
+	if call == nil {
+		return false
+	}
+	if _, ok := r.f.texts[r.source(call.Pos())]; !ok {
+		return false
+	}
+	id, _, _ := callee(nil, nil, call.Fun)
+	_, marker := r.marker(id)
+	return !marker
+}
+
+// callArgs maps each argument of a call in f, without parentheses, to the
+// call.
+func callArgs(f *ast.File) map[ast.Expr]*ast.CallExpr {
+	args := map[ast.Expr]*ast.CallExpr{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok {
+			for _, a := range call.Args {
+				args[ast.Unparen(a)] = call
+			}
+		}
+		return true
+	})
+	return args
 }
 
 func (r *rewriter) errorAt(p token.Pos, msg string) {

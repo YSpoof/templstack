@@ -63,6 +63,18 @@ ui: shard "NAME": argument 1 has type []int, a slice; the browser reads an array
 ui: shard "NAME": argument 2 has type rx.Computed[int], a derived value, which cannot be a shard argument; pass the signals it is derived from
 ```
 
+So does an `rx.ElementRef`, which belongs to the render that made it:
+`ui: shard "NAME": argument 1 has type rx.ElementRef, which cannot travel
+between browser and server`. To act on an element of the page around the shard,
+a handler in the shard finds it by its id, or dispatches an event the page
+listens to (`docs/refs.md`, `docs/reactivity.md`):
+
+```templ
+<button { on.Click(func() { ElementByID("confirmDialog").ShowModal() })... }>Delete</button>
+<button { on.Click(func() { Dispatch("app:ask", key) })... }>Delete</button>
+<!-- in the page: on.Event("app:ask", func(e Event) { ... }) on an element around the shard -->
+```
+
 ## When it renders again
 
 When a signal among the shard's arguments changes in the browser, the browser
@@ -111,7 +123,9 @@ var addTask = ui.NewProc1("todos.add", func(cx *ui.Cx, title string) string {
   translator refuses it ("refreshing a shard outside a handler"); on the server
   it panics, naming `cx.Refresh`.
 - A shard whose own handlers refresh it, or that calls a procedure that does,
-  refers to itself: Go stops with an `initialization cycle` error naming it.
+  refers to itself: Go stops with `initialization cycle: todoList refers to itself`,
+  or, when the way back runs through a procedure, `initialization cycle for
+  todoList` followed by lines such as `todoList refers to addTask`.
   Assign such a shard in `init`; the generator still recognizes its component:
 
   ```go
@@ -186,7 +200,8 @@ text. A search field can sit inside the shard that lists its results.
   element: with a unique `data-templstack-key` per row, a row the answer
   adds runs it and a kept row does not; without keys rows match by position
   and the mount follows the node, not the item (`docs/triggers.md`). A handler of the shard that is awaiting a procedure when the
-  answer arrives is abandoned, as before.
+  answer arrives is abandoned, as before: it does not continue, but the
+  call's flash, emitted events and failure are still announced to the page.
 - If the update fails, the content is replaced by the answer and one console
   error names the shard.
 
@@ -203,7 +218,9 @@ searching the whole document. Make the setup idempotent: an element kept by the
 update is still set up, so mark it (`el.dataset.ready`) or check before adding
 listeners. An update resets the text, classes, styles and attributes a script
 wrote on a kept element to the answer's; `Keep` (below) protects the
-attributes it names, or the whole element.
+attributes it names, or the whole element. `templstack:beforeshard` fires before
+the update, and `e.detail.hold(promise)` makes it wait, for a script that must
+finish first (`docs/reference.md`, `examples/runtimeevents`).
 
 ```js
 // setUp draws the charts inside root (an element, or the document) that are
@@ -271,134 +288,8 @@ A slow part (a report, a call to another service) need not hold the page:
 
 ## When a shard asks: debounce, polling, lazy loading
 
-Options after the function of `ui.NewShard0` to `ui.NewShard3` say when the
-browser asks; they hold wherever the shard is placed:
-
-```go
-var results = ui.NewShard1("shardoptions.results", Results, ui.Debounce(300*time.Millisecond))
-var clock = ui.NewShard0("shardoptions.clock", Clock, ui.Every(time.Second))
-```
-
-- `ui.Debounce(d)`, from 1 ms to 10 s: a change of a signal argument waits `d`
-  without a further change before the request goes out, so a search field
-  bound to the argument sends one request for a burst of keystrokes. The signal
-  and everything that reads it update at once; only the request waits, and it
-  carries the latest values. `results.Pending()` is true from the change: a
-  spinner bound to it shows while the visitor types and until the answer for
-  the last keystroke is shown. `Refresh()`, a deferred or lazy load and polling
-  do not wait.
-- `ui.Every(d)`, from 1 s to 24 h: each instance on the page renders again `d`
-  after its last request ended, so requests never overlap and any other
-  request restarts the interval. The first poll comes up to a tenth of `d`
-  later, by chance, so tabs and instances do not poll in step. No poll goes out while the document is
-  hidden; one that came due goes out when it shows. After a failure the wait
-  doubles, up to 8 times `d`, and returns to `d` after a success. An answer
-  with a 4xx status other than 408 and 429 (signed out, gone) stops the
-  polling until the next argument change or `Refresh()`. A released
-  instance (its part of the page replaced, the page left) stops. A poll keeps
-  navigation's prefetched pages, as a deferred load does. The render can
-  choose the next wait (`ui.PollIn`, below); an unchanged answer comes
-  without a body ("Unchanged answers").
-- `ui.Live()`: the server renders the shard again on every visible page that
-  shows it when it calls `ui.Invalidate(s)`, from any goroutine
-  (`docs/liveshards.md`).
-- Each kind at most once; out-of-range values panic when the program starts.
-
-`@comments.Lazy(post, Placeholder())` places a shard like `Defer`, but loads it
-when the fallback's first element comes within 200 px of the viewport. Give
-the fallback an element with the height the content will have. A fallback
-without an element, or a browser without `IntersectionObserver`, loads at
-once, as `Defer` does. Before its first load a lazy shard ignores
-`Refresh()` and changes of its arguments (nothing is shown that could be
-stale); its load carries the values of that moment. Two ways it never loads:
-inside an element with `display: none` (a closed tab, a collapsed panel) the
-fallback has no box and never comes near the viewport, so place a lazy shard
-in a part that is shown, or use `Defer` there; and the runtime watches the
-fallback's first element as it was bound, so code that replaces that element
-(a script of the application, a widget that rebuilds it) leaves it watching
-a removed node: keep the fallback's first element in place. Inside a render again `Lazy` renders like `Component`. A
-polled lazy or deferred shard starts polling after its load.
-
-The options travel as words of the shard's start comment (`debounce=300`,
-`every=5000`, `lazy`, and `live=GEN`, the live shard's generation); a shard
-without options writes the same comments as before.
-
-### When the render chooses: `ui.PollIn`
-
-[`ui/shardpoll.go`, `browser/shardTiming.js`]
-
-`@ui.PollIn(d)` in a polled shard's render asks for the next poll in `d`, so
-a shard polls fast while a job runs and stops when it is done:
-
-```templ
-templ Cards() {
-	if jobs.Running() {
-		@ui.PollIn(time.Second)
-	} else {
-		@ui.PollIn(0)
-	}
-	...
-}
-```
-
-It renders nothing; the answer carries `X-Templstack-Poll: MS`. A positive
-`d` below 1 s counts as 1 s, above 24 h as 24 h, then is rounded to
-milliseconds; of
-several asks the shortest positive one counts, zero only when every ask was
-zero. Zero stops polling until the shard's arguments change, `Refresh()` or a
-frame of a live shard. An answer without the header goes back to the
-interval of `ui.Every`; failures back off from the current interval, and
-zero stays zero. It counts only in the render again the request asks for:
-in a page's first render the first poll waits the interval of `ui.Every`,
-and a nested shard's ask is ignored. The render fails, as a failing
-component does, when `PollIn` is rendered outside every shard, in a shard
-registered without `ui.Every`, or with a negative `d`. The browser ignores a
-header that is not 0 or whole milliseconds from 1000 to 86400000, and
-reports it once per instance in development mode.
-
-### Unchanged answers
-
-[`ui/shardpoll.go`, `browser/shardDigest.js`]
-
-Every successful answer of a render again carries `X-Templstack-Digest`, 22
-characters: the first 16 bytes of the SHA-256 of the content, with the
-render's token removed and each ` nonce="N"` of the render's own nonce
-written as ` nonce=""`, so two renders of the same content under new tokens
-and nonces have one digest. After the browser applied an answer in which it
-kept no value of its own, it keeps the digest with the request body it would
-send then; a later request carries the digest only when its body is that
-text (the visitor typed nothing since). When the new render has the same
-digest the answer is 204 with it, `Cache-Control: no-store`, the poll header
-when asked, no body and no token: the checks, the middleware and the render
-ran as always, the transfer, the morph and `templstack:shard` do not, and
-the shard ends as a success. A 204 with another digest, or to a request
-without one, is a `malformed response`. A script's changes to text or
-attributes inside the shard survive an unchanged answer, since nothing is
-morphed; a changed answer resets them as before. The nonce is replaced as a
-whole attribute only; content that shows the nonce otherwise never matches,
-which costs the 204 only.
-
-### Polling: load and sessions
-
-[`ui/shardoptions.go`, `browser/shardTiming.js`]
-
-- `ui.Every` is at least 1 s: every visible tab with a polled shard sends one
-  request per instance per interval, each a full render on the server. Polls
-  pause while the document is hidden, never overlap a request of the same
-  instance, and back off to 8 times the interval after failures; budget the
-  server for the visible tabs times the instances. A 4xx answer other than
-  408 and 429 (a guard's 401 or 403 after sign-out) stops an instance's
-  polling until its arguments change or it is refreshed, so a tab left open
-  after sign-out stops asking.
-- A poll is an ordinary shard request: it carries the session cookie and
-  passes the shard's middleware. A store that extends a session on each use
-  keeps it alive for as long as a tab with a polled shard stays open: renew on
-  a visitor's action instead, or give a polled shard no reason to read the
-  session.
-- The option words travel in the shard's start comment, which carries the
-  page's token: data cannot add a poll or shorten an interval, and the
-  browser refuses a number outside the limits of
-  `browser/testdata/shards.json`.
+`ui.Debounce`, `ui.Every` and the other options that say when the browser asks
+for a shard have their own page: `docs/shardoptions.md`.
 
 ## Live shards
 
@@ -483,6 +374,8 @@ names): the runtime counts a mark only with the token of the render it came
 with, so user HTML that writes the attribute itself keeps nothing; such a
 `data-templstack-keep`, also one written by hand in a template, is ignored and
 reported once in development mode ("write { Keep()... }").
+An element without an `id` or a `data-templstack-key`, or with an empty one, is
+not kept: it is morphed like any other, and development mode says so once.
 
 - `Keep()`, the whole element: when the shard's answer has the element with the
   same key, the same name and also `Keep()`, the update
@@ -495,8 +388,9 @@ reported once in development mode ("write { Keep()... }").
   once in development mode); to apply one, render the frame without
   `Keep()` or with another key.
 - `Keep("class", ...)`, a list of attribute names: the element follows the answer, except that the
-  listed attributes keep the values, or the absence, they have on the page.
-  The list is the answer's. Only presentation state is kept: `class`,
+  listed attributes keep the values, or the absence, they have on the page,
+  also when a page script wrote them: `Keep("hidden", "open")` needs no
+  script to write them again after each render. The list is the answer's. Only presentation state is kept: `class`,
   `hidden`, `open`, `aria-*` but `aria-current`, `data-*` but every name starting with
   `data-ts` or `data-templstack`, each a string constant in lower case. Any
   other name (`href`, `src`, `style`, `on*`, ...) is an error of `templstack
@@ -508,7 +402,7 @@ reported once in development mode ("write { Keep()... }").
   is replaced, list or not.
 - The answer must carry the mark too: an answer that drops it, or drops
   the element, ends the keeping. Keys must not repeat among the siblings;
-  with repeated keys nothing is kept, and an empty key keeps nothing.
+  with repeated keys nothing is kept.
 - A whole kept element is static: no binding on it or inside it is bound, from
   the first render on, no link inside it gets `aria-current` or is fetched
   ahead by `data-templstack-preload="visible"` (it is never watched), and
@@ -591,12 +485,13 @@ shard on the page: `Pending()` is true while any instance is busy. A second
 shard name gives separate state. A page reached by navigation starts with
 `false` and the empty string. On the server they are `false` and empty, so the
 spinner above renders `hidden`. They may be read in any reactive expression,
-also in a handler, which does not become asynchronous; a shard's own component
-cannot read them (its variable would refer to itself while it is initialized).
+also in a handler, which does not become asynchronous. A shard's own component
+may read them too, when the shard variable is assigned in `init` (see
+`initialization cycle` under `Refresh`; `examples/formrows`).
 
 ## URL state as an argument
 
-URL state (`Query`, `docs/reactivity.md`) is declared in the page, never inside
+URL state (`Query`, `docs/urlstate.md`) is declared in the page, never inside
 a shard: a shard rendered again is a request to `/_templstack/shard/NAME`, which
 carries no page URL. Pass the signal as an argument; the shard renders again
 when it changes, also when back, forward or a link sets it from the URL.
@@ -628,8 +523,10 @@ When the server renders a different value for a signal of its own scope than
 the browser sent, the server's value is taken, unless the browser changed that
 signal meanwhile: then the browser's value stays, and the shard asks once more,
 with the current values, since the content came from the old one. That repeats
-until nothing is kept. A keyed binding (`BindAt`) writes the shard's own state
-with no request; the next request carries the value (`docs/forms.md`, "Rows").
+until nothing is kept. A keyed binding (`BindAt`) or a field binding
+(`BindField`) writes the shard's own state with no request; the next request
+carries the value (`docs/forms.md`, "Rows"; `docs/templates.md`, "A field of a
+struct").
 
 ## Structure inside a shard
 

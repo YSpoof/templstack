@@ -23,8 +23,10 @@ var step = 200 * time.Millisecond
 
 // cards shows the job's progress. It is live: the job's goroutine calls
 // ui.Invalidate(cards) after each step, and every visible page that shows
-// it renders it again, in every window.
-var cards = ui.NewShard0("live.cards", Cards, ui.Live())
+// it renders it again, in every window. After a lost connection a page
+// tries again at least every 2 s (ui.Reconnect), so it shows the job's
+// state at most about 2 s after the tool answers again.
+var cards = ui.NewShard0("live.cards", Cards, ui.Live(ui.Reconnect(2*time.Second)))
 
 // start starts a job unless one runs. Its goroutine has no request at
 // hand: ui.Invalidate needs none.

@@ -128,6 +128,25 @@ test("a form without a file in a shard rendered again while it is sent shows the
   assert.deepEqual(p.shown(), { ...rest, failed: "status 502", error: "taken", invalid: "" });
 });
 
+// The flash and the failure are the page's: the form element that was sent
+// is gone, its document still tells them.
+test("a form in a shard rendered again while it is sent still dispatches its flash and failure", async (t) => {
+  const p = page(t, '["signup"]');
+  const log = [];
+  p.doc.addEventListener("templstack:flash", (e) => log.push([e.type, e.detail]));
+  p.doc.addEventListener("templstack:error", (e) => log.push([e.type, e.detail.reason]));
+  await p.submit();
+  await p.rerender();
+  await p.answer(422, { ...json, "X-Templstack-Flash": "danger%3ACheck+the+form" }, '{"errors":{"Title":"taken"}}');
+  await p.submit();
+  await p.rerender();
+  await p.answer(502, {}, "");
+  assert.deepEqual(log, [
+    ["templstack:flash", { kind: "danger", text: "Check the form" }],
+    ["templstack:error", "status 502"],
+  ]);
+});
+
 // The form's state was first read in the shard's content: releasing that
 // content leaves it working for the rest of the page.
 test("the release of the content that first read a form's state leaves it working elsewhere", async (t) => {

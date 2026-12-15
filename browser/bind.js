@@ -11,7 +11,6 @@ import { bindRef } from "./refs.js";
 import { markCurrent } from "./current.js";
 import { bindForm } from "./form.js";
 import { bindGuard } from "./guard.js";
-import { notePage } from "./urlState.js";
 import { lastingOwner } from "./procedure.js";
 import { quietOwner } from "./appEvents.js";
 import { createOwner } from "./reactive.js";
@@ -422,7 +421,6 @@ const markerRanks = new Map([
 ]);
 
 export const bindElement = (el, ctx) => {
-  notePage(ctx.page, el); // the page's document, for its URL state
   // A copy, because a binding may change the list. The two-way binding
   // goes first, whatever the attribute order: its listeners then run before
   // every handler's, so a handler for input or change sees the signal

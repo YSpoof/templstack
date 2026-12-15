@@ -1,9 +1,14 @@
 // Element references (add-refs): data-ts-ref="TOKEN ID" names an element, and
 // a capture of type r decodes to an object whose methods call one DOM method
 // on the element the identity names when the method runs. Nothing else of
-// the element is reachable from a handler.
+// the element is reachable from a handler. rx.ElementByID (add-element-by-id)
+// gives the same methods on the element of an id, as $.byID(id).
 
 import { call, get, has, localName } from "./dom.js";
+// Cycles: bind.js imports bindRef, and expr.js exports byID while bind.js
+// imports expr.js. Safe, as each module uses the others' exports only when
+// called, never while the modules load.
+import { readDev } from "./bind.js";
 
 /**
  * methods are the DOM methods a ref offers, with their constant arguments.
@@ -22,6 +27,46 @@ const methods = {
   hidePopover: [],
   reset: [],
   requestSubmit: [],
+};
+
+/**
+ * reporter returns say(name, message), which logs message about the element
+ * that what names once per method name, in development mode only; logged
+ * holds the keys said so far.
+ */
+const reporter = ({ logged, dev }, what) => (name, message) => {
+  const key = `${what} ${name}`;
+  if (!dev || logged.has(key)) return;
+  logged.add(key);
+  console.error(`templstack: ${what}: ${message}`);
+};
+
+/**
+ * methodsOf returns the object translated code calls: each method looks its
+ * element up with find when it runs and calls one DOM method on it. With no
+ * element, or one not in the page, it calls missing(name) instead.
+ */
+const methodsOf = (find, missing, say) => {
+  const run = (name, args) => () => {
+    const el = find();
+    if ((el ?? null) === null || get(el, "isConnected") !== true) {
+      missing(name);
+      return;
+    }
+    if (!has(el, name)) {
+      say(name, `<${localName(el)}> has no method ${name}`);
+      return;
+    }
+    // A method may refuse the element's state: showPopover without the
+    // popover attribute, showModal on an open dialog. It then does nothing,
+    // and the handler goes on.
+    try {
+      call(el, name, ...args);
+    } catch (error) {
+      say(name, `${name} failed: ${error?.name ?? error}`);
+    }
+  };
+  return Object.fromEntries(Object.entries(methods).map(([name, args]) => [name, run(name, args)]));
 };
 
 /**
@@ -52,35 +97,40 @@ export const bindRef = (el, id, ctx) => {
 
 /**
  * decodeRef returns the object translated code calls for the ref id, a
- * valid identity or null.
+ * valid identity or null. A ref whose element is gone does nothing, silently.
  */
 export const decodeRef = (id, ctx) => {
   if (id === null) throw new Error("malformed element reference");
   const key = String(id);
   const { refs, logged } = registry(ctx.signals);
-  /**
-   * say logs message once per ref and method, in development mode only.
-   */
-  const say = (name, message) => {
-    if (!ctx.dev || logged.has(`${key} ${name}`)) return;
-    logged.add(`${key} ${name}`);
-    console.error(`templstack: ref ${key}: ${message}`);
-  };
-  const run = (name, args) => () => {
-    const el = refs.get(key)?.el;
-    if (el === undefined || get(el, "isConnected") !== true) return;
-    if (!has(el, name)) {
-      say(name, `<${localName(el)}> has no method ${name}`);
-      return;
-    }
-    // A method may refuse the element's state: showPopover without the
-    // popover attribute, showModal on an open dialog. It then does nothing,
-    // and the handler goes on.
-    try {
-      call(el, name, ...args);
-    } catch (error) {
-      say(name, `${name} failed: ${error?.name ?? error}`);
-    }
-  };
-  return Object.fromEntries(Object.entries(methods).map(([name, args]) => [name, run(name, args)]));
+  const say = reporter({ logged, dev: ctx.dev }, `ref ${key}`);
+  return methodsOf(() => refs.get(key)?.el, () => {}, say);
+};
+
+/**
+ * documents holds, per document, what development mode has said about ids
+ * and whether the page announces development mode, read once.
+ */
+const documents = new WeakMap();
+const documentState = (doc) => {
+  if (!documents.has(doc)) documents.set(doc, { logged: new Set(), dev: readDev(doc) !== null });
+  return documents.get(doc);
+};
+
+/**
+ * byID returns the object translated code calls for rx.ElementByID(id), an id
+ * the generator checked: each method looks the element up with
+ * getElementById when it runs, so the first in document order. The document
+ * is the global one: the runtime keeps one per tab, as navigation adopts a
+ * new page's body into it (navigatePage.js). With no such element,
+ * development mode says so once per id and method.
+ */
+export const byID = (id) => {
+  const doc = globalThis.document;
+  const say = reporter(documentState(doc), `id ${JSON.stringify(id)}`);
+  return methodsOf(
+    () => call(doc, "getElementById", id),
+    (name) => say(name, `no element in the page has this id; ${name} did nothing`),
+    say,
+  );
 };

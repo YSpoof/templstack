@@ -1,5 +1,6 @@
-// Command refs shows element references: a handler that focuses a field and
-// opens a dialog, which no state can do. Regenerate its Go with
+// Command refs shows element references: a handler that focuses a field,
+// opens a dialog, which no state can do, and gives the focus back to a
+// button of another shard by its id. Regenerate its Go with
 //
 //	go run ./cmd/templstack generate examples/refs
 package main

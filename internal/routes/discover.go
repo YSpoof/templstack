@@ -187,7 +187,7 @@ func generatedStyles(f File) bool {
 
 // reserved are the package-level names the generated file declares or
 // imports in the root package.
-var reserved = []string{"Handler", "ServiceWorker", "encoding", "http", "path", "strconv", "strings", "url"}
+var reserved = []string{"Handler", "Serves", "ServiceWorker", "encoding", "http", "path", "strconv", "strings", "sync", "url"}
 
 // reservedNames reports package-level names of the root package that the
 // generated file declares or imports, which would break its build.

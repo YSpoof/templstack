@@ -192,6 +192,24 @@ export const reloadForGone = (document, reload) => {
 };
 
 /**
+ * answerListeners holds, per window, the listener a successful answer of the
+ * server tells: live.js may connect again at once after a loss.
+ */
+const answerListeners = new WeakMap(); // window -> fn
+
+/**
+ * onServerAnswer sets the listener called on each successful (2xx) answer of
+ * the server to a request of the runtime in view, or a page of its build
+ * fetched in place.
+ */
+export const onServerAnswer = (view, fn) => answerListeners.set(view, fn);
+
+/**
+ * serverAnswered tells view's listener that the server answered.
+ */
+export const serverAnswered = (view) => answerListeners.get(view)?.();
+
+/**
  * staleFetch wraps fetch for the runtime's requests of a page of build
  * (null: none announced, nothing added): such a request carries the build.
  * Its 412 answer naming another build reloads the page through reload(),
@@ -199,11 +217,12 @@ export const reloadForGone = (document, reload) => {
  * question; the request then never settles, so the code waiting on it does
  * not go on and no failure shows before the page goes. A kept stale page is
  * asked once: its requests then fail, as staleText. view is the page's
- * window.
+ * window; a successful answer tells its listener (onServerAnswer).
  */
 export const staleFetch = (fetch, build, view, reload) => async (url, init = {}) => {
   if (build === null || view === null || init.headers?.["X-Templstack-Request"] !== "1") return fetch(url, init);
   const response = await fetch(url, { ...init, headers: { ...init.headers, [pageHeader]: build } });
+  if (response.ok) serverAnswered(view);
   if (!staleAnswer(response)) return response;
   const current = response.headers.get(pageHeader);
   if (current === build) return response;

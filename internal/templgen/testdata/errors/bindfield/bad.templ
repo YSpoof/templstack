@@ -1,0 +1,17 @@
+package bindfield
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Bad() {
+	{{ car := State(ctx, Car{}) }}
+	{{ name := State(ctx, "a") }}
+	{{ cars := State(ctx, []Car{}) }}
+	<input { BindField(car, "Modle")... }/>
+	<input { BindField(car, "model")... }/>
+	<input { BindField(car, "Label")... }/>
+	<input { BindField(car, "Tags")... }/>
+	<input { BindField(car, "Big")... }/>
+	<input { BindField(name, "Model")... }/>
+	<input { BindField(cars, "Model")... }/>
+	<select { BindField(car, "Model", Lazy)... }><option>a</option></select>
+}

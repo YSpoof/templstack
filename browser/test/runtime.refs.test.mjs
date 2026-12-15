@@ -1,5 +1,6 @@
 // Element references (add-refs): data-ts-ref names an element, a capture of
-// type r acts on it from a handler.
+// type r acts on it from a handler; rx.ElementByID (add-element-by-id) acts
+// on the element of an id.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
@@ -7,6 +8,8 @@ import { captureErrors, start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";
 import { Element, comment, fakeFetch, h, makeDocument, testToken } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs";
+import * as $ from "../expr.js";
+import { runtimeUrl } from "../bind.js";
 
 // d0.0 focuses the ref, d0.1 opens it as a modal, d0.2 scrolls to it, d0.3
 // submits it. dom.js caches the members it found, so a test that stubs a
@@ -181,4 +184,89 @@ test("a kept element bound again keeps its ref; an element the new content no lo
   await render("gone");
   button.dispatch("click");
   assert.equal(doc.querySelector("input"), null);
+});
+
+// rx.ElementByID (add-element-by-id): $.byID(id) finds the element with
+// getElementById of the global document at each call. d1.0 focuses
+// #loadButton, d1.1 submits it.
+const byIDTable = {
+  d1: [
+    [() => () => { $.byID("loadButton").focus(); }, []],
+    [() => () => { $.byID("loadButton").requestSubmit(); }, []],
+  ],
+};
+const byIDClick = (index) => ({ [`data-ts-d1.${index}`]: "e click []" });
+
+// byIDPage starts a page of nodes with a button that runs d1.index, as the
+// tab's document, in development mode when dev is true. It returns the
+// document and the button.
+const byIDPage = (t, index, nodes, dev = false) => {
+  const button = h("button", byIDClick(index));
+  const script = h("script", { src: runtimeUrl, ...(dev ? { "data-templstack-dev": "one" } : {}) });
+  const doc = makeDocument(script, ...nodes, button);
+  const original = globalThis.document;
+  globalThis.document = doc;
+  t.after(() => {
+    globalThis.document = original;
+  });
+  start(doc, byIDTable, { dev });
+  return { doc, button };
+};
+
+// Scenario "Element of another shard": the element is found at the call,
+// wherever it is in the page.
+test("an element found by its id gets the method", (t) => {
+  const opener = h("button", { id: "loadButton" });
+  const { doc, button } = byIDPage(t, 0, [comment("ts# panel 1 []"), opener, comment("/ts#")]);
+  button.dispatch("click");
+  assert.equal(doc.activeElement, opener);
+});
+
+test("an element added after the page was bound is found at the call", (t) => {
+  const { doc, button } = byIDPage(t, 0, []);
+  const opener = h("button", { id: "loadButton" });
+  doc.appendChild(opener);
+  button.dispatch("click");
+  assert.equal(doc.activeElement, opener);
+});
+
+// Scenario "Id not in the page".
+test("an id of an element taken out of the page does nothing", (t) => {
+  const errors = captureErrors(t);
+  const opener = h("button", { id: "loadButton" });
+  const { doc, button } = byIDPage(t, 0, [opener]);
+  doc.removeChild(opener);
+  button.dispatch("click");
+  assert.equal(doc.activeElement, null);
+  assert.equal(errors.length, 0);
+});
+
+// Scenario "Two elements with one id".
+test("of two elements with one id, the first in document order gets the method", (t) => {
+  const first = h("button", { id: "loadButton" });
+  const second = h("button", { id: "loadButton" });
+  const { doc, button } = byIDPage(t, 0, [h("p", {}, first), second]);
+  button.dispatch("click");
+  assert.equal(doc.activeElement, first);
+});
+
+test("a method the element of an id lacks does nothing, logged once in development mode", (t) => {
+  const errors = captureErrors(t);
+  for (const dev of [false, true]) {
+    const { button } = byIDPage(t, 1, [h("p", { id: "loadButton" })], dev);
+    button.dispatch("click");
+    button.dispatch("click");
+  }
+  assert.deepEqual(errors, [['templstack: id "loadButton": <p> has no method requestSubmit']]);
+});
+
+// Scenario "Absent id in development mode".
+test("an id no element has is logged once per id and method, in development mode only", (t) => {
+  const errors = captureErrors(t);
+  for (const dev of [false, true]) {
+    const { button } = byIDPage(t, 0, [], dev);
+    button.dispatch("click");
+    button.dispatch("click");
+  }
+  assert.deepEqual(errors, [['templstack: id "loadButton": no element in the page has this id; focus did nothing']]);
 });

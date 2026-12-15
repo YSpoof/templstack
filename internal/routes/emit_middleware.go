@@ -84,12 +84,12 @@ func (e *emitter) chainImports() []importSpec {
 	return out
 }
 
-// nameChains names the variable of each directory that registers a chain:
-// templstackM1, templstackM2, and so on, in the order of the directories.
+// nameChains names the variable of each directory that registers a chain
+// after the directory (see nameOf).
 func (e *emitter) nameChains() {
 	e.chains = map[*dir]string{}
 	for _, d := range e.t.guarded() {
-		e.chains[d] = "templstackM" + strconv.Itoa(len(e.chains)+1)
+		e.chains[d] = nameOf("templstackM", d.Rel)
 	}
 }
 
@@ -142,7 +142,9 @@ func (e *emitter) notFound() string {
 }
 
 // middleware writes the chains of the tree's directories and
-// templstackMissing; nothing for a tree without middleware.
+// templstackMissing; nothing for a tree without middleware. The chains are
+// one declaration each, not a block, which gofmt would align on the longest
+// name.
 func (e *emitter) middleware() {
 	if len(e.chains) == 0 {
 		return
@@ -151,7 +153,6 @@ func (e *emitter) middleware() {
 	b.WriteString(`// The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var (
 `)
 	for _, d := range e.t.guarded() {
 		pkg := d.ImportPath
@@ -167,9 +168,9 @@ var (
 		if d.middleware != nil {
 			args = append(args, e.ref(d.middleware))
 		}
-		fmt.Fprintf(b, "\t%s = %s.Chain(%s)\n", e.chains[d], e.support, strings.Join(args, ", "))
+		fmt.Fprintf(b, "var %s = %s.Chain(%s)\n", e.chains[d], e.support, strings.Join(args, ", "))
 	}
-	b.WriteString(")\n\n")
+	b.WriteString("\n")
 	if e.notFound() != "templstackMissing(r)" {
 		return
 	}

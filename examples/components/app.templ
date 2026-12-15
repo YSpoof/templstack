@@ -1,13 +1,19 @@
 package main
 
+import "github.com/yspoof/templstack/examples/components/kit"
 import "github.com/yspoof/templstack/on"
 import "github.com/yspoof/templstack/ui"
 import . "github.com/yspoof/templstack/rx"
 
-// Components is the page for /: one Panel around two calls of Counter.
+// Components is the page for /: one Panel around two calls of Counter, and
+// one around the shared Button and Dialog of package kit, which take their
+// handlers and the dialog's ref from this page.
 //
 //templstack:page
 templ Components() {
+	{{ clicks := State(ctx, 0) }}
+	{{ open := State(ctx, false) }}
+	{{ dlg := Ref(ctx) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -21,6 +27,14 @@ templ Components() {
 			@Panel("Two counters") {
 				@Counter("first", 3)
 				@Counter("second", -2)
+			}
+			@Panel("Shared components") {
+				<p>Clicks: <strong class="clicks">{ clicks.Get() }</strong>, dialog <strong class="state">{ If(open.Get(), "open", "closed") }</strong></p>
+				@kit.Button(on.Click(func() { clicks.Set(clicks.Get() + 1) }), "Add")
+				@kit.Button(on.Click(func() { open.Set(true); dlg.ShowModal() }), "Open")
+				@kit.Dialog(Join(dlg.Attr(), on.Close(func() { open.Set(false) }))) {
+					<p>A shared dialog, opened through this page's ref.</p>
+				}
 			}
 		</body>
 	</html>

@@ -8,9 +8,11 @@ import (
 )
 
 // Events is the page for /: a shard rendered again by a button, a button
-// whose procedure fails slowly, the page's own script, events.js, which
-// hears the runtime's templstack:shard and templstack:error on the document,
-// and a bar styled on data-templstack-busy.
+// whose procedure fails slowly, a polled shard with a button, the page's own
+// script, events.js, which hears the runtime's templstack:shard and
+// templstack:error on the document and holds the polled shard's updates
+// while a pointer is down in it (templstack:beforeshard), and a bar styled
+// on data-templstack-busy.
 //
 //templstack:page
 templ Events() {
@@ -34,6 +36,9 @@ templ Events() {
 			<div class="panel">
 				@stamp.Component()
 			</div>
+			<div class="ticker">
+				@ticker.Component()
+			</div>
 		</body>
 	</html>
 }
@@ -42,4 +47,12 @@ templ Events() {
 // the script sets up after every render.
 templ Stamp() {
 	<p class="stamp" data-stamp>render { strconv.FormatInt(renders.Add(1), 10) }</p>
+}
+
+// Ticker is the polled shard's component: the number of its render, the
+// presses of its button, and the button, which a new render must not cut
+// while it is held.
+templ Ticker() {
+	<p class="tick">tick { strconv.FormatInt(ticks.Add(1), 10) }, pressed { strconv.FormatInt(presses.Load(), 10) } times</p>
+	<button class="press" { on.Click(func() { press.Call() })... }>Press and hold</button>
 }

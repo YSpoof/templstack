@@ -29,6 +29,12 @@ try {
   one("#wrong").click();
   await wait(0);
   seen.stillHere = location.pathname;
+
+  // An id no element has: no error, and the focus stays where it was.
+  one("#field").focus();
+  one("#missing").click();
+  await wait(0);
+  seen.byIDMissing = document.activeElement?.id ?? "";
 } catch (error) {
   seen.error = String(error);
 }

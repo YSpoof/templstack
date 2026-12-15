@@ -3,6 +3,7 @@
 // always inside the signed 64-bit range.
 
 export { dispatch } from "./appEvents.js";
+export { byID } from "./refs.js";
 import { documentLoadPending } from "./documentLoad.js";
 
 /**

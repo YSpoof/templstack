@@ -1,0 +1,62 @@
+package pagetest
+
+import (
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Forwarded binds one handler twice, spread directly and forwarded to a
+// component, and forwards a handler to a component with a handler of its
+// own for the same event, and to one that never spreads it.
+templ Forwarded() {
+	{{ count := State(ctx, 0) }}
+	<button id="direct" { on.Click(func() { count.Set(count.Get() + 1) })... }>direct</button>
+	@FwdButton("forwarded", on.Click(func() { count.Set(count.Get() + 1) }))
+	@FwdBoth(on.Click(func() { count.Set(5) }))
+	@FwdIgnore(on.Click(func() { count.Set(9) }))
+}
+
+// FwdButton spreads what its caller forwards on its button.
+templ FwdButton(id string, attrs templ.Attributer) {
+	<button id={ id } { attrs... }>{ id }</button>
+}
+
+// FwdBoth handles the click its caller handles too, on one button.
+templ FwdBoth(attrs templ.Attributer) {
+	{{ own := State(ctx, 0) }}
+	<button id="both" { attrs... } { on.Click(func() { own.Set(1) })... }>both</button>
+}
+
+// FwdIgnore never spreads its parameter.
+templ FwdIgnore(attrs templ.Attributer) {
+	<p id="ignored">ignored</p>
+}
+
+// FwdShard is the component of a shard that forwards a handler on its
+// signal argument.
+templ FwdShard(n Signal[int]) {
+	@FwdButton("inShard", on.Click(func() { n.Set(n.Get() + 1) }))
+}
+
+// FwdNote forwards a handler that captures a signal no other marker
+// captures to a component that spreads it only when show is true.
+templ FwdNote(show bool) {
+	{{ note := State(ctx, "private note") }}
+	@FwdMaybe(show, on.Click(func() { note.Set("read") }))
+}
+
+// FwdMaybe spreads its parameter on a button only when show is true.
+templ FwdMaybe(show bool, attrs templ.Attributer) {
+	if show {
+		<button id="maybe" { attrs... }>maybe</button>
+	}
+}
+
+// FwdForeign forwards a handler on the signal it is given, which a test
+// creates in another render.
+templ FwdForeign(other Signal[int]) {
+	@FwdButton("foreign", on.Click(func() { other.Set(2) }))
+}

@@ -347,7 +347,9 @@ test("a shard update in a view transition that queues a follow-up dispatches tem
   );
 });
 
-test("a call whose part of the page was released dispatches nothing", async (t) => {
+// The handler stops, but the failure is the page's, which stays
+// (procedure.released.test.mjs has the flash and the events).
+test("a call whose part of the page was released still announces its failure", async (t) => {
   captureErrors(t);
   const { fetch, requests } = fakeFetch(null, { ignoreAbort: true });
   const button = () => h("button", { ...on("click", "c.0", ["posts.remove", [1, "b", false]]) });
@@ -364,7 +366,7 @@ test("a call whose part of the page was released dispatches nothing", async (t) 
   await flush();
   requests[0].respond(500, "text/plain", "boom");
   await flush();
-  assert.deepEqual(log.map(([type]) => type), ["templstack:shard"], "no templstack:error");
+  assert.deepEqual(log.map(([type]) => type), ["templstack:shard", "templstack:error"]);
 });
 
 test("a stream replaced by a newer one dispatches nothing", async (t) => {

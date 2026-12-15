@@ -20,8 +20,9 @@ func run(job *Job) {
 [`ui/live.go`, `ui/livehub.go`, `ui/liveserve.go`, `browser/live.js`]
 
 - `ui.Live()` is a shard option, beside `ui.Debounce` and `ui.Every`; given
-  twice it panics when the program starts. It takes `...ui.LiveOption`, of
-  which this version defines none.
+  twice it panics when the program starts. It takes `...ui.LiveOption`:
+  `ui.Reconnect(d)` bounds the wait after a lost connection ("Causes and
+  retries").
 - `ui.Invalidate(s)` tells every open page that shows `s` that it is stale.
   It is safe from any goroutine, inside a request or not, and never waits for
   a connection: a client that stopped reading holds neither the call nor the
@@ -40,7 +41,9 @@ func run(job *Job) {
   status 0 and a nil request (`docs/server.md`, `ui.OnError`).
 - At most one frame per shard every 100 ms: the first invalidation after a
   quiet interval goes out at once, later ones in the interval make one more
-  frame at its end, so the last call is always followed by a frame.
+  frame at its end, so the last call is always followed by a frame. The
+  interval runs on the caller's clock: fake time in a `testing/synctest`
+  bubble (`docs/testing.md`).
 - A live shard can also be polled (`ui.Every`): a request a frame causes
   restarts the poll timer.
 
@@ -90,7 +93,7 @@ one JSON array per line:
 
 | Frame | When |
 | --- | --- |
-| `["open", ["tool.cards"]]` | first: the names kept |
+| `["open", ["tool.cards"]]` | first: the names kept; `["open", ["tool.cards"], 5000]` when a kept shard has `ui.Reconnect`, the smallest bound in milliseconds |
 | `["refresh", "tool.cards", 4294967301]` | a name and its new generation |
 | `["ping"]` | every 15 s, whatever other frames were written |
 | `["reconnect"]` | at the maximum age, 10 min plus up to a tenth; the server closes |
@@ -98,24 +101,59 @@ one JSON array per line:
 
 Only names and generations travel. The browser renders nothing from a frame:
 an unknown frame, a malformed line, a line over 4 KiB or 45 s without a line
-ends the connection as lost. In development mode the browser reports once
+ends the connection as lost, and so does an open frame's bound outside 1000
+to 30000. In development mode the browser reports once
 each listed name that the open frame leaves out; an open frame that keeps no
 name ends the connection as refused.
 
 ## Causes and retries
 
-Every end has a cause, shown on the `html` element as
-`data-templstack-live` (`connecting`, `open`, or the cause) and logged by
-the server at debug level:
+Every end has a cause, shown on the `html` element as `data-templstack-live`
+(`connecting`, `open`, or the cause) and logged by the server at debug
+level. The attribute is the connection's signal for styles and scripts; there
+is no event for it.
 
 | Cause | When | Next |
 | --- | --- | --- |
 | `reconnect` | `["reconnect"]` | at once; nothing in the console |
 | `hidden` | the page is hidden or left | when it is shown |
-| `shutdown` | `["shutdown"]` | after a uniform 0 to 5 s, then as `lost` |
-| `lost` | network error, end without one of the two frames above, a bad line, 45 s of silence, another status | 1 s doubling to 30 s, plus up to a tenth; back to 1 s only after a connection stayed open 30 s |
-| `capped` | 429 or 503 | `Retry-After` (1 s to 10 min), else 60 s doubling to 10 min |
+| `shutdown` | `["shutdown"]` | after a uniform 0 to 5 s, never shortened, then as `lost` |
+| `lost` | network error, end without one of the two frames above, a bad line, 45 s of silence, another status | 1 s doubling to the bound (30 s, or `ui.Reconnect`'s), plus up to a tenth, never past the bound; back to 1 s only after a connection stayed open 30 s; at once on a hint (below) |
+| `capped` | 429 or 503 | `Retry-After` (1 s to 10 min), else 60 s doubling to 10 min; never shortened |
 | `refused` | 400, 403, 404, 405, 413, 415, an open frame that keeps nothing; a 412 of a page the visitor kept at a leave guard's question (a reload goes otherwise) | never again from that page, also when shown again, until its live names change |
+
+While a page waits after a `lost` end, it tries at once on a hint that
+the server answers again: the window's `online` event, the page shown
+(`visibilitychange`, `pageshow`), or a successful (2xx) answer of the server to
+another request of the runtime (a shard, procedure or stream request); a page
+of this build fetched by navigation counts too, whatever its status. Such an
+answer counts only when the last attempt got no HTTP answer at all (a network
+error): after an error status, or a connection cut once open, the server is
+known to be reachable and the live request itself fails, as behind a proxy that
+answers it 502 or cuts it, so the backoff stands. At most one such attempt a
+second; one that fails continues the backoff where it was. A connection that
+opens renders each live instance whose `Failed()` is set again, also with no
+frame for it: a server that kept running through a network loss sends none.
+
+`ui.Reconnect(d)`, given to `ui.Live`, bounds the wait after a loss: the page
+tries again at least every `d`, so it shows the current state at most about
+`d` after the server answers again. `d` is from 1 s to 30 s; another value
+panics, and so does the option given twice. The first wait stays 1 s. A page
+uses the smallest bound among its live shards, which the open frame names, so
+a page whose very first attempt fails waits by the default, 30 s. Every open
+page tries that often while the server is down: keep a low bound for tools and
+dashboards, as on a public site it is a burst of connections when the server
+comes back.
+
+```go
+var cards = ui.NewShard0("tool.cards", Cards, ui.Live(ui.Reconnect(5*time.Second)))
+```
+
+A banner while the page reconnects:
+
+```css
+html:is([data-templstack-live="lost"], [data-templstack-live="shutdown"]) .reconnecting { display: block; }
+```
 
 A full server or a proxy's 503 during a deploy is retried slowly, never
 given up. When the first attempt after a `lost` or `shutdown` end fails,
@@ -129,7 +167,7 @@ After a restart every page reconnects and every generation moved: at most 4
 frame-caused shard requests are under way per page, the others wait in
 document order. An instance that applied an answer since the page loaded
 sends its digest, and its answer is unchanged when its content is
-(`docs/shards.md`, "Unchanged answers"); one shown as the page rendered it
+(`docs/shardoptions.md`, "Unchanged answers"); one shown as the page rendered it
 sends none and gets the whole content. A frame for an instance with a request under way sends
 one more after it, never aborting it; one with a request queued, or a lazy
 shard not seen yet, sends nothing.
@@ -187,6 +225,8 @@ per-visitor live shards need an audience key, a later step.
 | ping | every 15 s; the browser gives up after 45 s without a line |
 | frames per shard | one per 100 ms, with a trailing frame |
 | frame-caused shard requests per page | 4 under way |
+| wait after a loss | 1 s doubling to 30 s, or to `ui.Reconnect`'s bound (1 s to 30 s); never past it |
+| early attempts after a loss | one per second at most |
 | a frame's write deadline | 10 s |
 
 The limits are constants. Behind a reverse proxy, a per-client limit of the

@@ -14,6 +14,9 @@ const limit = 10
 
 const home = "/home"
 
+// oddID is an id with characters a string literal escapes.
+const oddID = "a\"b</script>\u2028"
+
 type Celsius float64
 
 var (
@@ -166,6 +169,13 @@ var Cases = map[string]any{
 	},
 	"procHandler": func() { count.Set(double.Call(count.Get())) },
 	"sizeHandler": func(w, h int) { count.Set(w * h) },
+	"byIDHandler": func() { rx.ElementByID("loadButton").Focus(); count.Set(1) },
+	"byIDEscaped": func() { rx.ElementByID(oddID).Click() },
+	"byIDEffect": func(v int) {
+		if v > 0 {
+			rx.ElementByID("list").ScrollIntoView()
+		}
+	},
 	"refHandler": func() {
 		field.Focus()
 		field.ScrollIntoView()

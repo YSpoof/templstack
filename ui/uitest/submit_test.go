@@ -61,6 +61,16 @@ func TestSubmit(t *testing.T) {
 		if a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Clean(), `<span class="age-error">must be 13 or older</span>`) || a.FormErrors() != nil {
 			t.Errorf("failure: %d\n%s", a.Status, a.Clean())
 		}
+		// An instance (Form.At) posts with its key: its failure is not the
+		// page's keyless form's.
+		a = c.Submit("/signup", fixture.SignUp.At("7"), url.Values{"Name": {"linus"}, "Age": {"12"}})
+		if r := s.last(); r.URL.RequestURI() != "/signup?_form=fixture.signUp&_key=7" || a.Status != http.StatusUnprocessableEntity || strings.Contains(a.Clean(), "must be 13 or older") {
+			t.Errorf("instance: %s %d\n%s", r.URL, a.Status, a.Clean())
+		}
+		a = c.Submit("/signup", fixture.SignUp.At("7"), url.Values{"Name": {"linus"}, "Age": {"12"}}, InPlace())
+		if errs := a.FormErrors(); a.Status != http.StatusUnprocessableEntity || errs["Age"] != "must be 13 or older" {
+			t.Errorf("instance in place: %d %v", a.Status, errs)
+		}
 	})
 }
 

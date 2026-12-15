@@ -1,0 +1,25 @@
+package detailsbind
+
+import . "github.com/yspoof/templstack/rx"
+
+type panel struct {
+	Title string
+	Open  bool
+}
+
+type row struct {
+	Key  int
+	Note string
+}
+
+templ Bad() {
+	{{ title := State(ctx, "a") }}
+	{{ more := State(ctx, true) }}
+	{{ p := State(ctx, panel{}) }}
+	{{ rows := State(ctx, []row{{Key: 1}}) }}
+	<details { Bind(title)... }></details>
+	<details { BindField(p, "Title")... }></details>
+	<details { BindAt(rows, 1, "Note")... }></details>
+	<details { Bind(more, Lazy)... }></details>
+	<details { BindField(p, "Open", Lazy)... }></details>
+}

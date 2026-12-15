@@ -34,6 +34,7 @@ func init() {
 	link.CookieName = testCookieName
 	link.DecodeCookie = decodeCookie
 	link.TestCookie = testCookie
+	link.BadHost = badHost
 }
 
 // readToken returns the token of the markers of an answer with header h
@@ -95,14 +96,14 @@ func readStay(status int, h http.Header) (stayed, keep bool) {
 	return false, false
 }
 
-// readFlash returns the flash the answer delivers: by the header of an
+// readFlash returns the flash an answer delivers: by the header of an
 // answer that does not navigate, or by the cookie of a redirect; two empty
-// strings for none.
-func readFlash(status int, h http.Header) (kind, text string) {
+// strings for none. plain: the client is on a plain HTTP page.
+func readFlash(status int, h http.Header, plain bool) (kind, text string) {
 	raw := h.Get(flashHeader)
 	if raw == "" && redirectAnswer(status, h) {
 		for _, c := range (&http.Response{Header: h}).Cookies() {
-			if c.Name == wireName(flashCookie) {
+			if c.Name == wireName(render.Dev || plain, flashCookie) {
 				raw = c.Value
 			}
 		}
@@ -206,19 +207,21 @@ func isValueFrame(line []byte) bool {
 }
 
 // testCookieName returns the name the cookie name has in the browser in
-// the current mode. The reserved names are allowed, so a test can read or
-// plant them.
-func testCookieName(name string) (string, error) {
+// the current mode: an HTTPS client gets the secure form outside
+// development mode, also from a handler behind PlainHTTP; plain: the client
+// is on a plain HTTP page (uitest.NewPlain), which gets the plain name. The
+// reserved names are allowed, so a test can read or plant them.
+func testCookieName(name string, plain bool) (string, error) {
 	if problem := cookieNameProblem(name); problem != "" {
 		return "", errors.New(problem)
 	}
-	return wireName(name), nil
+	return wireName(render.Dev || plain, name), nil
 }
 
 // testCookie returns the cookie name with value as SetCookie writes it,
 // for a session that ends with the browser's.
-func testCookie(name, value string) (*http.Cookie, error) {
-	wire, err := testCookieName(name)
+func testCookie(name, value string, plain bool) (*http.Cookie, error) {
+	wire, err := testCookieName(name, plain)
 	if err != nil {
 		return nil, err
 	}

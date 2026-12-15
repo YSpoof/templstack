@@ -331,6 +331,7 @@ var frameworkEvents = []struct{ name, trigger string }{
 	{"templstack:navigate", ""},
 	{"templstack:leave", ""},
 	{"templstack:shard", ""},
+	{"templstack:beforeshard", ""},
 	{"templstack:error", "on.Failure(func(f on.RequestFailure) { ... })"},
 	{"templstack:flash", "on.Flash(func(f on.FlashMessage) { ... })"},
 }

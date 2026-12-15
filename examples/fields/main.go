@@ -1,6 +1,7 @@
 // Command fields shows two-way bindings: a field of each kind bound to a
-// signal with Bind, and a group of radio buttons with BindGroup. Regenerate
-// its Go with
+// signal with Bind, a group of radio buttons with BindGroup, and two fields
+// bound to the fields of a struct signal with BindField. Regenerate its Go
+// with
 //
 //	go run ./cmd/templstack generate examples/fields
 package main

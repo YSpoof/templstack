@@ -448,9 +448,9 @@ expression that cannot be translated.
 - **THEN** generation warns, as for a signal, that the condition is rendered once
 
 ### Requirement: Values of another render are refused
-`Bind`, `BindAt` and `BindGroup` SHALL refuse a signal that belongs to
-another render, and a derived value SHALL refuse to capture a signal of
-another render. The refusal SHALL be an error naming the call.
+`Bind`, `BindAt`, `BindField` and `BindGroup` SHALL refuse a signal that
+belongs to another render, and a derived value SHALL refuse to capture a
+signal of another render. The refusal SHALL be an error naming the call.
 
 #### Scenario: Signal kept from an earlier request
 - **WHEN** a component calls `Bind(s)` with `s` created in an earlier request and stored in a package variable
@@ -459,6 +459,10 @@ another render. The refusal SHALL be an error naming the call.
 #### Scenario: Keyed binding of a signal kept from an earlier request
 - **WHEN** a component calls `BindAt(rows, 1, "Price")` with `rows` created in an earlier request and stored in a package variable
 - **THEN** the render fails with an error naming `BindAt`
+
+#### Scenario: Field binding of a signal kept from an earlier request
+- **WHEN** a component calls `BindField(car, "Model")` with `car` created in an earlier request and stored in a package variable
+- **THEN** the render fails with an error naming `BindField`
 
 #### Scenario: Derived value over a foreign signal
 - **WHEN** `Derived(ctx, other.Get() + 1)` captures a signal of another render
@@ -769,21 +773,34 @@ the signal's text form as its `value`.
 
 ### Requirement: No second checked attribute
 The server SHALL write no `checked` attribute for `Bind` of a `bool` signal
-on a checkbox that writes its own `checked` attribute whatever the data.
+on a checkbox that writes its own `checked` attribute whatever the data, and
+no `open` attribute for `Bind` on a `<details>` that writes its own `open`
+attribute whatever the data.
 
 #### Scenario: Checkbox with its own checked
 - **WHEN** a page renders `<input type="checkbox" checked { Bind(news)... }/>` with `news` holding true
 - **THEN** the `input` element has exactly one `checked` attribute
 
+#### Scenario: Details with its own open
+- **WHEN** a page renders `<details open { Bind(more)... }>` with `more` holding true
+- **THEN** the `details` element has exactly one `open` attribute
+
 ### Requirement: Only where the element is seen
 The two requirements above SHALL apply where `Bind` is spread directly on the
-element in a template. A Go helper's `ref.BindRef`, or `Bind` passed to a
-component as an attribute value, SHALL write `value`, or `checked` for a
-`bool` signal, whatever the element it ends on.
+element in a template. A Go helper's `ref.BindRef` SHALL write `value`, or
+`checked` for a `bool` signal, whatever the element it ends on. A helper for a
+`<details>` SHALL wrap the binding in `ref.OpenRef`, which writes `open` in
+place of `checked` and fails the render for a binding that is not of a
+boolean. `Bind` passed to a component is refused (templ-integration,
+forwarded attributes).
 
 #### Scenario: Helper on a select
 - **WHEN** a Go helper returns `ref.BindRef(ctx, status)` and a template spreads it on a `select`
 - **THEN** the `select` has a `value` attribute; a helper for a `select` returns `ref.BindContentRef(ctx, status)` instead, which writes the marker alone
+
+#### Scenario: Helper on a details
+- **WHEN** a Go helper returns `ref.OpenRef(ref.BindRef(ctx, more))` with `more` holding true and a template spreads it on a `details`
+- **THEN** the `details` element has an `open` attribute and no `checked` attribute
 
 ### Requirement: Leave handler
 `on.Leave(func() { ... })`, spread on an element, SHALL run its function in
@@ -1177,3 +1194,182 @@ computation for it.
 #### Scenario: Derived value that captures itself
 - **WHEN** a table's derived entry refers, through other entries, to its own identity
 - **THEN** the bindings that read it are skipped and reported, and the runtime does not loop
+
+### Requirement: Field binding
+`{ BindField(s, field, options...)... }` SHALL bind a form field in both
+directions to the field named `field` of the struct held by `s`: what the
+user enters SHALL be written to that field, and later changes of the
+signal SHALL show in the form field. It SHALL work wherever `BindAt` works:
+on a page's signal, a signal inside a shard, a shard's state and a signal
+passed to a component.
+
+#### Scenario: Typing writes the field
+- **WHEN** a text input is bound with `BindField(car, "Model")`, `car` holds `{Model: "Golf", Year: 2020}`, and the user types `Polo`
+- **THEN** `car` holds `{Model: "Polo", Year: 2020}`
+
+#### Scenario: Handler write shows
+- **WHEN** a handler sets `car` to a struct whose `Model` is `Up`
+- **THEN** the input bound with `BindField(car, "Model")` shows `Up`
+
+### Requirement: Field types of a field binding
+The bound field SHALL be an exported field that the struct declares itself,
+not an embedded one nor one promoted from it, of type `string`, `bool`,
+`int` or `float64`, or a named type of one. The pairs of field type and
+element, the parse of a number and the options SHALL be those of `Bind` for
+a signal of the field's type.
+
+#### Scenario: Number field of a struct
+- **WHEN** a number input is bound with `BindField(car, "Year")`, `Year` an `int` holding `2020`, and the field's value becomes `20.5`
+- **THEN** `Year` still holds `2020`
+
+#### Scenario: Checkbox field of a struct
+- **WHEN** a checkbox is bound with `BindField(car, "Used")`, `Used` a `bool` holding `false`, and the user clicks it
+- **THEN** `Used` holds `true`
+
+### Requirement: A field write replaces the struct
+A write of a field binding SHALL set the signal to a copy of its struct
+with only that field changed; a write of the value the field already holds
+SHALL change nothing. Every reader of the signal SHALL see the new struct
+as after any `Set`, once per write.
+
+#### Scenario: Two fields of one signal
+- **WHEN** two inputs are bound to `Model` and `Year` of `car`, a text reads `car`, and the user types in each
+- **THEN** `car` holds both typed values, the text shows them, and a shard that takes `car` as its argument is rendered again once per write
+
+### Requirement: Server rendering of a field binding
+The server SHALL write the bound field's state from the struct in the
+signal: `value` with the text form of the field, or `checked` for a true
+`bool`, with the exceptions of `Bind` for elements that have no `value` or
+write their own.
+
+#### Scenario: Value from the struct
+- **WHEN** a page renders `<input type="number" { BindField(car, "Year")... }/>` with `car` holding `Year` `2020`
+- **THEN** the input has `value="2020"`
+
+### Requirement: Field binding checked before serving
+`templstack generate` SHALL fail at the call when the signal does not hold
+a struct, or a constant field name names no field of the struct or a field
+of another type than `Bind` takes, with `BindAt`'s messages, naming
+`BindField`. At render the same checks SHALL fail the render, naming
+`BindField`, for what generation could not see.
+
+#### Scenario: Misspelt field of a struct
+- **WHEN** a template writes `{ BindField(car, "Modle")... }` and the struct has no field `Modle`
+- **THEN** generation fails with an error at the field name naming the struct type
+
+#### Scenario: Signal of a scalar
+- **WHEN** a template writes `{ BindField(name, "Model")... }` with `name` a `Signal[string]`
+- **THEN** generation fails with an error saying that `BindField` needs a signal of a struct
+
+#### Scenario: Struct field name from a variable
+- **WHEN** a component calls `BindField(car, name)` with `name` holding `Nope`, a field the struct does not have
+- **THEN** the render fails with an error naming `BindField` and the field
+
+### Requirement: Field binding in a Go helper
+`BindField` SHALL have forms for Go helpers in package
+`github.com/yspoof/templstack/rx/ref`: `ref.BindFieldRef(ctx, s, field,
+options...)` and `ref.BindFieldContentRef` for the elements where `Bind`'s
+helper is `ref.BindContentRef`. Unrewritten, `BindField` SHALL fail the
+render with a message that the call has to stand in a template.
+
+#### Scenario: Field binding in a Go helper
+- **WHEN** a Go helper returns `ref.BindFieldRef(ctx, car, "Model")` for a spread on an input
+- **THEN** the input is bound like one written with `BindField`
+
+### Requirement: The marker of a field binding
+The marker of a field binding SHALL carry the signal as every binding
+carries it, then the field's name in a list of one, and the options of
+`Bind` after them: `[SIGNAL, [FIELD]] OPTIONS`, a form no other binding
+has.
+
+#### Scenario: Field marker content
+- **WHEN** a page renders `{ BindField(car, "Model", Lazy)... }`
+- **THEN** the marker holds the signal's entry, the list `["Model"]` and the option `lazy`
+
+### Requirement: Field bindings the browser cannot apply are skipped
+The browser SHALL skip a field binding, and report it in the console
+without the field's name, when the signal does not hold a struct, the list
+does not hold one string, the field names no scalar field of the struct,
+or the field's type has no binding to the element.
+
+#### Scenario: Forged struct field name
+- **WHEN** a marker of a field binding names a field that the signal's struct does not have
+- **THEN** the binding is skipped and the console holds a report
+
+### Requirement: Details binding
+`{ Bind(signal)... }` on a `<details>`, with a boolean signal, SHALL bind
+its open state both ways: the server SHALL write `open` when the signal is
+true, the element SHALL follow the signal, and the signal SHALL take the
+open state the element has when it reports a toggle, whoever caused it (the
+visitor, a named group, a script). The binding's own write SHALL set
+nothing new.
+
+#### Scenario: Visitor opens
+- **WHEN** a closed `<details { Bind(open)... }>` is on a page with `@Text(open.Get())` and the visitor clicks its summary
+- **THEN** the signal holds `true` and the text shows `true`
+
+#### Scenario: Handler closes
+- **WHEN** the element is open and a handler runs `open.Set(false)`
+- **THEN** the element is closed and the signal holds `false`, set once
+
+#### Scenario: Server writes open
+- **WHEN** a page renders `<details { Bind(open)... }>` with `open` holding true
+- **THEN** the element has the `open` attribute; with `open` false it has none
+
+### Requirement: A bound details works as a bound checkbox
+Where the signal of a bound `<details>` may come from, a signal shared by
+several elements and a part of the page rendered again SHALL work as for a
+bound checkbox: after a shard update the element shows the signal, which
+holds the visitor's state unless the server renders another value for a
+signal the visitor left alone since the request. `BindField` and `BindAt`
+with a field of a boolean type SHALL bind a `<details>` the same way.
+
+#### Scenario: Two elements on one signal
+- **WHEN** two `<details>` without a `name` are bound to one signal and the visitor opens one
+- **THEN** both are open
+
+#### Scenario: Named group
+- **WHEN** three `<details name="faq">` are bound to three signals, the first is open and the visitor opens the second
+- **THEN** the browser closes the first, its signal holds `false` and the second's holds `true`
+
+#### Scenario: Shard rendered again
+- **WHEN** a bound `<details>` inside a shard is open because the visitor opened it, and the shard renders again with its signal true
+- **THEN** the element is the same element and stays open
+
+#### Scenario: Field of a struct
+- **WHEN** a `<details { BindField(panel, "Open")... }>` is on a page and the visitor opens it
+- **THEN** `panel` holds a copy of its struct with `Open` true
+
+### Requirement: Details binding refusals
+The generator SHALL refuse, at the marker, `Bind` on a `<details>` with a
+signal that is not of a boolean type, and `BindField` or `BindAt` there with
+a constant field name whose field is not a boolean. It SHALL refuse the
+options `Lazy` and `Debounce` on a `<details>`.
+
+#### Scenario: String signal on details
+- **WHEN** a template writes `<details { Bind(title)... }>` with `title` a `Signal[string]`
+- **THEN** generation fails with `Bind on <details> takes a bool signal: its open state`
+
+#### Scenario: Options on details
+- **WHEN** a template writes `<details { Bind(open, Lazy)... }>`
+- **THEN** generation fails, saying a details element writes its signal on each toggle
+
+### Requirement: Element found by its id
+`ElementByID(id)` SHALL return an element reference that names the element
+with that DOM id when one of its methods is called, so a handler or an
+effect function SHALL be able to act on an element of another shard or
+render. Every method of a ref that acts on its element SHALL work on it; on
+the server they SHALL do nothing, and its `Attr()` SHALL panic, saying to
+write `id="..."` on the element.
+
+#### Scenario: Focus back to the opener of another shard
+- **WHEN** a dialog in one shard has `on.Close(func() { show.Set(false); ElementByID("loadButton").Focus() })` and `<button id="loadButton">` is in another shard, and the dialog closes
+- **THEN** the button has the focus
+
+#### Scenario: Id not in the page
+- **WHEN** a handler calls `ElementByID("missing").Focus()` and no element has that id
+- **THEN** nothing happens and the focus stays where it was
+
+#### Scenario: Attr on the server
+- **WHEN** a render calls `ElementByID("loadButton").Attr()`
+- **THEN** it panics with `rx.ElementByID: an element found by its id has no Attr; write id="..." on it`

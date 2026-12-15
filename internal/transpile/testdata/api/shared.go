@@ -39,6 +39,7 @@ func component(rows []sharedRow) map[string]any {
 	report := func() { label.Set("seen") }
 	var empty = func() {}
 	push := func(text string) { label.Set(text); signup.Reset() }
+	refocus := func() { rx.ElementByID("loadButton").Focus() }
 	cases := map[string]any{
 		"sharedCall": func() { choose() },
 		"sharedTwice": func(e rx.Event) {
@@ -71,6 +72,7 @@ func component(rows []sharedRow) map[string]any {
 		"sharedHold":      func() { hold() },
 		"sharedEffect":    func(n int) { report() },
 		"sharedEmpty":     func() { empty() },
+		"sharedByID":      func() { done.Set(false); refocus() },
 		"sharedOwnLocal":  func() { chosen := 1; _ = chosen; choose() },
 		// The handlers of on.Flash and on.Failure (transpile.ValueHandler)
 		// call shared functions as any handler does.

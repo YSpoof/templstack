@@ -9,10 +9,11 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 
 	templstackc "github.com/a-h/templ"
-	templstackr1 "github.com/yspoof/templstack/examples/endpoints/posts"
-	templstackr2 "github.com/yspoof/templstack/examples/endpoints/swatches"
+	templstackr_posts "github.com/yspoof/templstack/examples/endpoints/posts"
+	templstackr_swatches "github.com/yspoof/templstack/examples/endpoints/swatches"
 	templstackui "github.com/yspoof/templstack/ui/gen"
 )
 
@@ -26,32 +27,7 @@ import (
 // another site gets 403 (ui.TrustOrigin admits an origin); one marked
 // open, as //templstack:handler POST open, is not, for other sites to call.
 func Handler() http.Handler {
-	templstackMux := http.NewServeMux()
-	templstackMux.HandleFunc("GET /posts/feed", func(templstackW http.ResponseWriter, templstackR *http.Request) {
-		templstackr1.Feed(templstackW, templstackR)
-	})
-	templstackPage(templstackMux, "GET /posts/{id}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackui.Wrap(Layout(), templstackr1.Post(templstackP1))
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	}))
-	templstackMux.HandleFunc("GET /swatches/{hex}", func(templstackW http.ResponseWriter, templstackR *http.Request) {
-		templstackP1, templstackOK := templstackText[templstackr2.Hex](templstackR.PathValue("hex"))
-		if !templstackOK {
-			http.NotFound(templstackW, templstackR)
-			return
-		}
-		templstackr2.Swatch(templstackW, templstackR, templstackP1)
-	})
-	templstackPage(templstackMux, "GET /{$}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	}))
+	templstackMux := templstackRoutes()
 	templstackAssets := templstackui.Assets()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Development mode serves local names only, for every path.
@@ -74,11 +50,11 @@ func Handler() http.Handler {
 			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, templstackui.AssetsPath) || r.URL.Path == strings.TrimSuffix(templstackui.AssetsPath, "/") {
+		if templstackAsset(r.URL.Path) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
-		if !templstackFound(templstackMux, r) {
+		if !templstackFound(templstackMux, r.URL) {
 			templstackui.RouteNotFound(templstackNotFound).ServeHTTP(w, r)
 			return
 		}
@@ -86,13 +62,63 @@ func Handler() http.Handler {
 	})
 }
 
-// templstackFound reports whether a pattern of mux matches the path of r under
+// Serves reports whether the tree has something of its own for r's path (a
+// page, an endpoint, a browser file of the framework) under any method; it is
+// false where Handler would answer with its not-found page. It runs no
+// middleware and has no effect: an application with a router of its own asks
+// it before handing a request to Handler (docs/routing.md).
+func Serves(r *http.Request) bool {
+	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
+		return true
+	}
+	clean := templstackClean(r.URL.EscapedPath())
+	unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
+	return templstackAsset(unescaped) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: clean})
+}
+
+// templstackAsset reports whether p, a decoded clean path, is the framework's
+// browser files or the directory that holds them.
+func templstackAsset(p string) bool {
+	return strings.HasPrefix(p, templstackui.AssetsPath) || p == strings.TrimSuffix(templstackui.AssetsPath, "/")
+}
+
+// templstackRoutes returns the mux of the tree's pages and endpoints, which
+// Handler and Serves share: built on the first call, and read only after.
+var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
+	templstackMux := http.NewServeMux()
+	templstackMux.HandleFunc("GET /posts/feed", func(templstackW http.ResponseWriter, templstackR *http.Request) {
+		templstackr_posts.Feed(templstackW, templstackR)
+	})
+	templstackPage(templstackMux, "GET /posts/{id}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackui.Wrap(Layout(), templstackr_posts.Post(templstackP1))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	}))
+	templstackMux.HandleFunc("GET /swatches/{hex}", func(templstackW http.ResponseWriter, templstackR *http.Request) {
+		templstackP1, templstackOK := templstackText[templstackr_swatches.Hex](templstackR.PathValue("hex"))
+		if !templstackOK {
+			http.NotFound(templstackW, templstackR)
+			return
+		}
+		templstackr_swatches.Swatch(templstackW, templstackR, templstackP1)
+	})
+	templstackPage(templstackMux, "GET /{$}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), Home())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	}))
+	return templstackMux
+})
+
+// templstackFound reports whether a pattern of mux matches the path of u under
 // a method the tree serves.
-func templstackFound(mux *http.ServeMux, r *http.Request) bool {
-	lookup := r.WithContext(r.Context())
+func templstackFound(mux *http.ServeMux, u *url.URL) bool {
 	for _, method := range []string{"GET"} {
-		lookup.Method = method
-		if _, pattern := mux.Handler(lookup); pattern != "" {
+		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
 			return true
 		}
 	}
@@ -134,7 +160,11 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Name:    "main",
 	Path:    "github.com/yspoof/templstack/examples/endpoints",
 	Package: "main",
-	Pages:   []string{"!/posts/feed", "/", "/posts/{}"},
+	Pages: []string{
+		"!/posts/feed",
+		"/",
+		"/posts/{}",
+	},
 	Imports: []string{},
 })
 
@@ -150,7 +180,7 @@ func ServiceWorker(next http.Handler, w templstackui.Worker) http.Handler {
 // path, nearest first. With none, the answer is the plain 404.
 func templstackNotFound(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 	templstackS := templstackSegments(templstackR)
-	return templstackErrors(templstackS, templstackStatus, templstackE1)
+	return templstackErrors(templstackS, templstackStatus, templstackE)
 }
 
 // templstackErrors returns the error pages of pages, nearest first, each built
@@ -180,8 +210,8 @@ func templstackSegments(r *http.Request) []string {
 	return s
 }
 
-// templstackE1 renders the error page of the root inside its layouts.
-func templstackE1(templstackS []string, templstackStatus int) templstackc.Component {
+// templstackE renders the error page of the root inside its layouts.
+func templstackE(templstackS []string, templstackStatus int) templstackc.Component {
 	return templstackui.Wrap(Layout(), Missing(templstackStatus))
 }
 
@@ -203,7 +233,7 @@ func templstackText[T any, P interface {
 // encoding.TextUnmarshaler: for a type that does not, the compiler reports
 // it here.
 var (
-	_ encoding.TextUnmarshaler = (*templstackr2.Hex)(nil)
+	_ encoding.TextUnmarshaler = (*templstackr_swatches.Hex)(nil)
 )
 
 // templstackString reads a string path value: any but . and .., which would

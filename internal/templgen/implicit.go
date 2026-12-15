@@ -170,7 +170,10 @@ func (p *implicitPass) nodes(nodes []parser.Node) []parser.Node {
 			n.Children = p.nodes(n.Children)
 			p.boundText = bound
 		case *parser.TemplElementExpression:
+			p.componentArgs(n.Expression)
 			n.Children = p.nodes(n.Children)
+		case *parser.CallTemplateExpression:
+			p.componentArgs(n.Expression)
 		case *parser.IfExpression:
 			p.structure(n.Expression)
 			n.Then = p.nodes(n.Then)
@@ -366,6 +369,86 @@ var (
 	}, nil).Complete()
 	errorType = types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
 )
+
+// formReads names the reads of a form's state that follow a submission in
+// place in the browser, with what a component given the value misses.
+var formReads = map[string]struct{ given, later string }{
+	"Error":   {"the text", "error"},
+	"Pending": {"the flag", "pending state"},
+	"Failed":  {"the text", "failure"},
+}
+
+// componentArgs warns for each argument of a component call in e that is a
+// plain value computed from a read of a form (Error, Pending, Failed): the
+// component renders the value once on the server, so the browser cannot
+// update it after a submission in place. The form itself as an argument,
+// and a read inside a function literal (a handler), are fine. Calls nested
+// in the arguments, such as a component given to another, are checked too.
+func (p *implicitPass) componentArgs(e parser.Expression) {
+	expr, start, _ := p.goExpr(e)
+	if expr == nil {
+		return
+	}
+	ast.Inspect(expr, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.CallExpr:
+			if isNamed(p.info.TypeOf(n), templPath, "Component") {
+				for _, arg := range n.Args {
+					p.formArg(e, start+p.tf.Offset(arg.Pos())-p.tf.Offset(expr.Pos()), arg)
+				}
+			}
+		}
+		return true
+	})
+}
+
+// formArg warns at arg, which stands at offset in the value of e, when it
+// is a plain value that contains a read of a form.
+func (p *implicitPass) formArg(e parser.Expression, offset int, arg ast.Expr) {
+	if t, ok := p.info.TypeOf(arg).Underlying().(*types.Basic); !ok || t.Info()&(types.IsString|types.IsBoolean|types.IsNumeric) == 0 {
+		return
+	}
+	var read *ast.CallExpr
+	ast.Inspect(arg, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if _, lit := n.(*ast.FuncLit); lit || read != nil {
+			return false
+		}
+		if ok && p.formRead(call) != "" {
+			read = call
+		}
+		return read == nil
+	})
+	if read == nil {
+		return
+	}
+	r := formReads[p.formRead(read)]
+	line, col := e.Range.From.Line, e.Range.From.Col+uint32(offset)
+	if before := e.Value[:offset]; strings.Contains(before, "\n") {
+		line += uint32(strings.Count(before, "\n"))
+		col = uint32(len(before) - strings.LastIndex(before, "\n") - 1)
+	}
+	at := parser.Expression{Range: parser.Range{From: parser.Position{Line: line, Col: col}}}
+	p.warn(at, types.ExprString(read)+" is read once here: a component given "+r.given+" does not show a later "+r.later+" of a form submitted in place; pass the form (templ Field[T any](f ui.Form[T], ...)) and read it in the component")
+}
+
+// formRead returns the name of the state read of a form that call is, or "".
+func (p *implicitPass) formRead(call *ast.CallExpr) string {
+	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+	if !ok {
+		return ""
+	}
+	s := p.info.Selections[sel]
+	if s == nil || s.Kind() != types.MethodVal || !isNamed(s.Recv(), uiPath, "Form") {
+		return ""
+	}
+	if _, ok := formReads[s.Obj().Name()]; !ok {
+		return ""
+	}
+	return s.Obj().Name()
+}
 
 // structure warns when the header of an if, for or switch reads state: the
 // browser never renders the block again.
@@ -585,11 +668,11 @@ func places(fset *token.FileSet, list []*file) func(token.Pos) string {
 	}
 }
 
-// binds reports whether attrs spread Bind or BindAt of package rx.
+// binds reports whether attrs spread Bind, BindAt or BindField of package rx.
 func (p *implicitPass) binds(attrs []parser.Attribute) bool {
 	for _, a := range attrs {
 		if spread, ok := a.(*parser.SpreadAttributes); ok {
-			if expr, _, _ := p.goExpr(spread.Expression); slices.Contains([]string{"Bind", "BindAt"}, rxCall(p.info, expr)) {
+			if expr, _, _ := p.goExpr(spread.Expression); slices.Contains([]string{"Bind", "BindAt", "BindField"}, rxCall(p.info, expr)) {
 				return true
 			}
 		}

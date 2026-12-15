@@ -23,6 +23,7 @@ func TestStart(t *testing.T) {
 		`<code class="big">9223372036854775806</code>`,
 		`<code class="exact">9007199254740993</code>`,
 		`<span class="halves">7 / 2 = 3, remainder 1, as a float 3.5</span>`,
+		`<span class="parity">odd</span>`,
 		`<code class="price">19.99</code> × 7 =`,
 		`<strong class="total">139.92999999999998</strong>`,
 		`<code class="small">0.000001</code>`,

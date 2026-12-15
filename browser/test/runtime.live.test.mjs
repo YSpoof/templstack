@@ -151,6 +151,36 @@ test("a server that does not come back shows each live shard's failure once", as
   assert.equal(calls.filter(([level]) => level === "warn").length, 1);
 });
 
+// Scenario "Network back, nothing moved": the server kept running, so the
+// connection that opens sends no frame; each shard that failed during the
+// loss asks again and its Failed() clears. One that did not fail does not.
+test("a connection that opens again renders each failed live shard again, without a frame", async (t) => {
+  withTimers(t);
+  consoleOf(t);
+  let up = true;
+  const page = livePage([shard("tool.cards", "1", ["live=7"], []), shard("tool.log", "2", ["live=7"], [])], {
+    answer: (r) => (up ? [200, "text/html", "<p>new</p>"] : r.fail(new TypeError("network"))),
+  });
+  await flush();
+  await opened(page.live[0], ["tool.cards", "tool.log"]);
+  up = false;
+  page.live[0].failRead(new TypeError("network"));
+  await flush();
+  await tick(1000);
+  page.live[1].fail(new TypeError("network"));
+  await flush();
+  assert.equal(page.requests.length, 2, "each shard showed the failure");
+  up = true;
+  await tick(2000);
+  await opened(page.live[2], ["tool.cards", "tool.log"]);
+  assert.deepEqual(page.requests.slice(2).map(path), ["/_templstack/shard/tool.cards", "/_templstack/shard/tool.log"]);
+  page.live[2].failRead(new TypeError("network"));
+  await flush();
+  await tick(4000);
+  await opened(page.live[3], ["tool.cards", "tool.log"]);
+  assert.equal(page.requests.length, 4, "nothing failed: nothing more");
+});
+
 // Scenario "Frame resets the poll timer".
 test("a frame-caused request counts as the last request for the poll timer", async (t) => {
   withTimers(t);

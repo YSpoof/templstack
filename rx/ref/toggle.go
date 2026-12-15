@@ -140,3 +140,37 @@ func refusedStyle(name, ref string) {
 func marker(ctx context.Context, kind, name, ref string, captures []any) templ.KeyValue[string, any] {
 	return templ.KeyValue[string, any]{Key: "data-ts-" + ref, Value: render.Marker(ctx, kind+" "+name+" "+mustPayload(ctx, ref, captures))}
 }
+
+// deferredMarker is marker as the one attribute of a handler or a trigger,
+// which a caller may pass to a component: it panics at once on what
+// checkBinding refuses, a capture of another render among them, but
+// encodes the captures only when templ renders the spread, so that a
+// component that never spreads the value writes none of them to the page,
+// nor to its signal table.
+func deferredMarker(ctx context.Context, kind, name, ref string, captures []any) templ.Attributer {
+	if err := checkBinding(ctx, ref, captures); err != nil {
+		panic(err)
+	}
+	return &deferred{build: func() templ.OrderedAttributes {
+		payload, err := encodePayload(ctx, ref, captures)
+		if err != nil {
+			panic(err)
+		}
+		return templ.OrderedAttributes{{Key: "data-ts-" + ref, Value: render.Marker(ctx, kind+" "+name+" "+payload)}}
+	}}
+}
+
+// deferred is a list of attributes that build makes once, the first time
+// templ asks for them, also when several requests spread a cached value at
+// once; a value spread twice writes the same list twice. A panic of build
+// reaches the first caller, and later calls get no attributes.
+type deferred struct {
+	once  sync.Once
+	build func() templ.OrderedAttributes
+	items templ.OrderedAttributes
+}
+
+func (d *deferred) Items() []templ.KeyValue[string, any] {
+	d.once.Do(func() { d.items = d.build() })
+	return d.items
+}

@@ -8,10 +8,11 @@ import (
 )
 
 // Placement is a place where a page, or a shard's answer, placed a shard:
-// the shard, its instance and the arguments it was placed with. Answer.Shard
+// the shard, its instance, the arguments it was placed with and the values
+// the answer's signal table holds for the instance's scope. Answer.Shard
 // finds one; Client.Refresh renders it again.
 type Placement struct {
-	name, instance, args string
+	name, instance, args, signals string
 }
 
 // Shard returns the nth placement, counting from 1 in document order,
@@ -38,21 +39,24 @@ func (a *Answer) Shard(shard any, n int) Placement {
 		a.t.Fatalf("uitest.Shard: shard %s has no placement %d: the answer holds %d%s", name, n, len(found), hint)
 	}
 	s := found[n-1]
-	return Placement{name: s.Name, instance: s.Instance, args: s.Payload}
+	return Placement{name: s.Name, instance: s.Instance, args: s.Payload, signals: s.Signals}
 }
 
 // Refresh requests the content of the shard of p as the runtime does for
 // its instance: with the placed arguments, or with args, checked as Call
 // checks them against the shard's arguments, a signal argument taking the
-// value and keeping its identity. The signals of the instance's own scope
-// are sent empty, so content that reads its own state renders from initial
-// values, unlike in a browser.
+// value and keeping its identity. The signals of the instance's scope, its
+// own and those of shards nested in it, are sent with the values the
+// answer's signal table holds, as a browser sends them on its first
+// refresh; a signal no marker captures is not in the table and is not sent.
+// An answer rendered without a table (ui.NewContext), whose markers carry
+// their captures, sends none.
 func (c *Client) Refresh(p Placement, args ...any) *Answer {
 	c.t.Helper()
 	if p.name == "" {
 		c.t.Fatalf("uitest.Refresh: the placement is empty; take one from Answer.Shard")
 	}
-	path, body, err := link.EncodeShard(p.name, p.instance, p.args, args)
+	path, body, err := link.EncodeShard(p.name, p.instance, p.args, p.signals, args)
 	if err != nil {
 		c.t.Fatalf("uitest.Refresh: %v", err)
 	}

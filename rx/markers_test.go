@@ -418,7 +418,7 @@ func TestBindingErrors(t *testing.T) {
 		if message := mustPanic(t, func() { ref.AttrRef(ctx, "title", "0000000a.7", "", c...) }); !strings.Contains(message, "0000000a.7") {
 			t.Errorf("%s: AttrRef panic %q does not name the binding", name, message)
 		}
-		mustPanic(t, func() { ref.OnRef(ctx, "click", "0000000a.7", func() {}, c...) })
+		mustPanic(t, func() { ref.OnRef(ctx, "click", "0000000a.7", func() {}, c...).Items() })
 	}
 	err := ref.TextRef("0000000a.7", "", rx.State(other, 1)).Render(ctx, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "another render") {

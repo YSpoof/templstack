@@ -38,8 +38,8 @@ var valueTypes = map[string]string{"flash": "FlashMessage", "failure": "RequestF
 // function goName of package on: ref.TriggerRef with the trigger's name,
 // the interval as written (0 for the others) and the options as written.
 func (r *rewriter) trigger(call *ast.CallExpr, goName string) (string, bool) {
-	if r.spread(call) == nil {
-		r.errorAt(call.Pos(), "a trigger of package on can only be spread directly into an element, as <div { on.Visible(...)... }>")
+	if !r.placed(call) {
+		r.errorAt(call.Pos(), "a trigger of package on can only be spread directly into an element, as <div { on.Visible(...)... }>"+forwarded)
 		return "", false
 	}
 	name := triggers[goName]

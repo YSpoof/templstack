@@ -1,0 +1,131 @@
+//go:build e2e
+
+package e2e_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// shardHoldRecorder records, for the test, what happens inside the ticker:
+// the DOM changes, the clicks on its button with the tick shown at each,
+// and the framework's events about it.
+const shardHoldRecorder = `
+const ticker = document.querySelector(".ticker");
+const tick = () => document.querySelector("#tick").textContent;
+globalThis.e2e = { mutations: 0, clicks: [], before: 0, shards: 0, tick };
+new MutationObserver((records) => (e2e.mutations += records.length)).observe(ticker, { subtree: true, childList: true, characterData: true, attributes: true });
+ticker.addEventListener("click", (e) => e.target.closest("#press") && e2e.clicks.push(tick()));
+document.addEventListener("templstack:beforeshard", () => e2e.before++);
+document.addEventListener("templstack:shard", () => e2e.shards++);
+`
+
+var (
+	shardHoldRenders atomic.Int64
+	// shardHoldTicker has the name and the wrapper of the example's polled
+	// shard, whose updates its events.js holds while a pointer is down.
+	shardHoldTicker = ui.NewShard0("runtimeevents.ticker", func() templ.Component {
+		n := strconv.FormatInt(shardHoldRenders.Add(1), 10)
+		return rawHTML(func(ctx context.Context) string {
+			return `<p id="tick">` + n + `</p><button id="press" type="button">press ` + n + `</button>`
+		})
+	}, ui.Every(time.Second))
+)
+
+// TestShardHoldInTheBrowser presses the ticker's button with a real pointer
+// on a page running examples/runtimeevents/events.js: while it is down a
+// poll's answer is held and nothing inside the ticker changes; on release
+// the click reaches its handler, then the update is applied.
+func TestShardHoldInTheBrowser(t *testing.T) {
+	events, err := os.ReadFile("../../examples/runtimeevents/events.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := func(body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			w.Write([]byte(body))
+		}
+	}
+	page := inOrder(
+		rawHTML(func(ctx context.Context) string {
+			return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Shard hold</title>`
+		}),
+		ui.Scripts(),
+		rawHTML(func(ctx context.Context) string {
+			return `<script type="module" src="/events.js"></script><script type="module" src="/e2e/recorder.js"></script></head>` +
+				`<body><p class="trouble" hidden></p><div class="ticker">`
+		}),
+		shardHoldTicker.Component(),
+		rawHTML(func(ctx context.Context) string { return `</div></body></html>` }),
+	)
+	mux := http.NewServeMux()
+	mux.Handle(ui.AssetsPath, ui.Assets())
+	mux.Handle("/events.js", script(string(events)))
+	mux.Handle("/e2e/recorder.js", script(shardHoldRecorder))
+	mux.Handle("GET /{$}", ui.Page(func(r *http.Request) templ.Component { return page }))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c, stop := openPage(t, srv.URL+"/")
+	defer stop()
+	read := func(expression string, into any) {
+		if err := json.Unmarshal([]byte(c.evaluate(expression)), into); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var box struct{ X, Y float64 }
+	read(`(() => { const r = document.querySelector("#press").getBoundingClientRect(); return { X: r.x + r.width / 2, Y: r.y + r.height / 2 }; })()`, &box)
+	mouse := func(kind string) {
+		c.call("Input.dispatchMouseEvent", map[string]any{"type": kind, "x": box.X, "y": box.Y, "button": "left", "clickCount": 1})
+	}
+	until := func(check string, limit time.Duration) bool {
+		for start := time.Now(); c.evaluate(check) != "true"; time.Sleep(25 * time.Millisecond) {
+			if time.Since(start) > limit {
+				return false
+			}
+		}
+		return true
+	}
+	type seen struct {
+		Mutations, Shards int
+		Tick              string
+		Clicks            []string
+	}
+	const now = `({ Mutations: e2e.mutations, Shards: e2e.shards, Tick: e2e.tick(), Clicks: e2e.clicks })`
+
+	mouse("mousePressed")
+	var pressed seen
+	read(`(() => { e2e.mutations = 0; e2e.before = 0; e2e.shards = 0; return `+now+`; })()`, &pressed)
+	// The next poll comes within a second; its answer is held.
+	if !until(`e2e.before > 0`, 4*time.Second) {
+		t.Fatal("no templstack:beforeshard while the button was down")
+	}
+	time.Sleep(700 * time.Millisecond)
+	var held seen
+	read(now, &held)
+	if held.Mutations != 0 || held.Shards != 0 || held.Tick != pressed.Tick {
+		t.Errorf("while held: %+v, want no change from tick %s", held, pressed.Tick)
+	}
+	mouse("mouseReleased")
+	if !until(`e2e.shards > 0`, 3*time.Second) {
+		t.Fatal("the held update was not applied after the release")
+	}
+	var after seen
+	read(now, &after)
+	// The click came first, with the tick of the press; then the update.
+	if len(after.Clicks) != 1 || after.Clicks[0] != pressed.Tick || after.Mutations == 0 || after.Tick == pressed.Tick {
+		t.Errorf("after the release: %+v, want one click at tick %s, then a new tick", after, pressed.Tick)
+	}
+}

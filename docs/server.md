@@ -408,7 +408,7 @@ The answers, by request:
 | shard request | 204, `X-Templstack-Redirect`, `no-store`, no body, no token |
 
 A destination is a path that starts with exactly one `/`, or an absolute URL of
-an origin `ui.AllowRedirect` admitted (`docs/security.md`); anything else
+an origin `ui.AllowRedirect` admitted (`docs/securityanswers.md`); anything else
 answers 500 and the log names it. `ui.LocalPath(to)` tells whether a value is
 such a path, for a value from the visitor. Endpoints keep `http.Redirect`.
 
@@ -514,7 +514,7 @@ call's answer, its redirect answer too, and are dropped when it answers 500
 
 A procedure created by code of a package of a route tree is served behind the
 middleware of that package's directory (`//templstack:middleware`,
-`docs/routing.md`). What counts is the code
+`docs/middleware.md`). What counts is the code
 that created it, not its name: when `ui.NewProcN` runs, the framework reads the
 packages of the functions on the stack, so a creation through a wrapper of
 another package (`shared.Register("admin.purge", fn)`), from a function literal
@@ -746,7 +746,9 @@ they send it. Behind a proxy that passes `Host` on, list the public name.
 Behind a proxy that rewrites `Host` (to `localhost`, to an internal name),
 `ui.Hosts` sees only the rewritten value: check the host on the proxy instead
 (`docs/listeners.md`, Plain HTTP listeners and host names). A server that
-terminates TLS itself needs no `ui.Hosts`.
+terminates TLS itself needs no `ui.Hosts`. A handler served over plain HTTP in
+production on purpose, as a LAN console, takes `ui.PlainHTTP` instead, so
+its cookies work there (`docs/listeners.md`, `docs/security.md`).
 
 `ReadHeaderTimeout` bounds the wait for a request's header; `IdleTimeout` how
 long a kept-alive connection waits for its next request. Leave `ReadTimeout`

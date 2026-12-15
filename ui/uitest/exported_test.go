@@ -51,6 +51,7 @@ var exported = []string{
 	"Frames func[V any](a *Answer) (values []V, failed bool)",
 	"InPlace func() SubmitOption",
 	"New func(t testing.TB, h http.Handler) *Client",
+	"NewPlain func(t testing.TB, h http.Handler, host string) *Client",
 	"Placement struct",
 	"SubmitOption struct",
 	"Value func[R any](a *Answer) R",

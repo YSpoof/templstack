@@ -1,0 +1,12 @@
+// Package shared holds a field component of another package than the form
+// it reads.
+package shared
+
+import "github.com/yspoof/templstack/ui"
+
+// Field takes a form of any input type and reads its error, which follows
+// each submission in place.
+templ Field[T any](f ui.Form[T], name string) {
+	<input name={ name } aria-invalid={ f.Error(name) != "" }/>
+	<p hidden?={ f.Error(name) == "" }>{ f.Error(name) }</p>
+}

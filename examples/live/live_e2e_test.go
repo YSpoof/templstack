@@ -9,6 +9,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -172,6 +173,51 @@ func TestLiveInTheBrowser(t *testing.T) {
 	case <-stopped:
 	case <-time.After(10 * time.Second):
 		t.Fatal("quit did not end within 10 s")
+	}
+}
+
+// TestLiveReconnectInTheBrowser stops the tool's server for 8 s, long
+// enough for the default wait after a loss to reach 8 s, while the job's
+// state changes; with ui.Reconnect(2*time.Second) the page shows the new
+// state within 5 s of the server answering again on the same address.
+func TestLiveReconnectInTheBrowser(t *testing.T) {
+	known(t)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	serve := func(listener net.Listener) {
+		srv := &http.Server{Handler: Handler()}
+		go srv.Serve(listener)
+		t.Cleanup(func() { srv.Close() })
+		server.Store(srv)
+	}
+	serve(listener)
+	browser := startChrome(t)
+	page := browser.open("http://"+addr+"/", true)
+	page.waitFor(`document.documentElement.dataset.templstackLive === "open"`)
+
+	// The server goes away: listener and connections closed.
+	server.Load().Close()
+	page.waitFor(`document.documentElement.dataset.templstackLive === "lost"`)
+	job.Lock()
+	job.running, job.progress, job.abort = true, 55, make(chan struct{})
+	job.Unlock()
+	ui.Invalidate(cards)
+	time.Sleep(8 * time.Second)
+
+	listener, err = net.Listen("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := time.Now()
+	serve(listener)
+	page.waitFor(`document.querySelector(".state").textContent.includes("Running: 55%")`)
+	took := time.Since(back)
+	t.Logf("the page showed the new state %v after the server answered again", took.Round(time.Millisecond))
+	if took > 5*time.Second {
+		t.Errorf("the page showed the new state %v after the server answered again, want at most 5s", took)
 	}
 }
 

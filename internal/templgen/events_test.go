@@ -160,7 +160,7 @@ func TestFrameworkEventWarnings(t *testing.T) {
 		{"templstack:error", onWindow, []string{"never reaches the window", "on.Failure("}},
 		{"templstack:navigate", 0, []string{"never reaches an element"}},
 		{"Templstack:Flash", onDocument, []string{`no event "Templstack:Flash"`, "templstack:flash"}},
-		{"templstack:flsh", onDocument, []string{"templstack:navigate, templstack:leave, templstack:shard, templstack:error and templstack:flash"}},
+		{"templstack:flsh", onDocument, []string{"templstack:navigate, templstack:leave, templstack:shard, templstack:beforeshard, templstack:error and templstack:flash"}},
 	} {
 		problem, warning := customEventProblem(c.name, c.in, false)
 		if problem != "" || (warning == "") != (c.want == nil) {

@@ -1180,7 +1180,7 @@ get no `preventDefault`. A marker with `active` beside `prevent`, `passive`,
 
 ### Requirement: Event after a shard update
 
-The runtime SHALL dispatch `templstack:shard` on the page's `document` after a shard's markup was replaced by an answer (a deferred shard's first load, every render again), once the update is complete, also in a view transition. The detail SHALL be `{ name, instance, elements }`: elements are the shard's top-level elements on the page, in document order. A superseded answer, and an unchanged answer (204 with the digest sent), SHALL dispatch nothing. The event SHALL NOT bubble nor be cancelable.
+The runtime SHALL dispatch `templstack:shard` on the page's `document` after a shard's markup was replaced by an answer (a deferred shard's first load, every render again), once the update is complete, also in a view transition or a hold. The detail SHALL be `{ name, instance, elements }`, `elements` the shard's top-level elements on the page, in document order. A superseded or dropped answer and a 204 with the digest sent SHALL dispatch nothing. The event SHALL NOT bubble nor be cancelable.
 
 #### Scenario: Render again
 
@@ -1206,6 +1206,11 @@ The runtime SHALL dispatch `templstack:shard` on the page's `document` after a s
 
 - **WHEN** a poll of shard `search` is answered 204 with the digest it sent
 - **THEN** no `templstack:shard` is dispatched
+
+#### Scenario: Held update
+
+- **WHEN** a listener of `templstack:beforeshard` held the update
+- **THEN** `templstack:shard` is dispatched once the update was applied, after the hold ended
 
 ### Requirement: Event on a failed request
 
@@ -1668,3 +1673,93 @@ write on its first run, as for inline entries.
 #### Scenario: Kept value read through the table
 - **WHEN** the visitor toggles a scope signal during the request and the answer's table holds the old value
 - **THEN** the binding that reads it shows the browser's value and one follow-up request is sent
+
+### Requirement: Element looked up by its id at each call
+A method of an element found by its id SHALL look the element up with the
+page document's `getElementById` each time it is called, and SHALL call the
+same DOM method with the same constant arguments as a ref's. With no element
+of that id it SHALL do nothing; development mode SHALL log it once per id
+and method.
+
+#### Scenario: Two elements with one id
+- **WHEN** two elements have the id `loadButton` and a handler calls `focus` on it by id
+- **THEN** the first in document order has the focus
+
+#### Scenario: Element of another shard
+- **WHEN** a handler calls `$.byID("loadButton").focus()` and the button with that id is in another shard
+- **THEN** the button has the focus
+
+#### Scenario: Shard rendered again
+- **WHEN** the shard holding `id="loadButton"` is rendered again and a handler then calls `focus` on it by id
+- **THEN** the element of the new content has the focus
+
+#### Scenario: Absent id in development mode
+- **WHEN** a development page calls `focus` twice for an id no element has
+- **THEN** nothing happens and the console shows one error naming the id
+
+### Requirement: Event before a shard update
+
+After a shard answer that changes the page was received and checked, before anything of it is applied or a view transition starts, the runtime SHALL dispatch `templstack:beforeshard` on the page's `document`, not bubbling and not cancelable, with detail `{ name, instance, hold }`, `name` and `instance` as in `templstack:shard`. Every cause of a shard update SHALL dispatch it; a 204, content equal to the last answer the instance received, a page's first render and a navigation SHALL NOT.
+
+#### Scenario: Every cause
+
+- **WHEN** an answer that changes the shard arrives for a refresh, a signal argument change, a poll, a frame of a live shard, the refresh header of a procedure's or form's answer, or a lazy or deferred load
+- **THEN** one `templstack:beforeshard` with `name` and `instance` of the shard reaches a listener on `document` before any node of the shard changes
+
+#### Scenario: Unchanged answer
+
+- **WHEN** a poll is answered 204 with the digest it sent, or with content equal to the last answer
+- **THEN** no `templstack:beforeshard` is dispatched
+
+### Requirement: Holding a shard update
+
+`hold(value)` of a `templstack:beforeshard` detail, called during dispatch any number of times by any listener, SHALL delay the update until every held thenable settled, fulfilled or rejected, or 5 seconds passed, whichever comes first. A value that is not thenable SHALL be ignored. A call after dispatch SHALL do nothing and, in development mode, be reported once. Without a hold the answer SHALL be applied in the same task as without a listener.
+
+#### Scenario: No hold
+
+- **WHEN** a listener of `templstack:beforeshard` holds nothing, or no listener is registered
+- **THEN** the answer is applied in the same task in which it was read, as before this event existed
+
+#### Scenario: One hold
+
+- **WHEN** a listener calls `e.detail.hold(p)` and `p` is still pending
+- **THEN** no node of the shard changes and `Pending()` stays true until `p` settles; then the update is applied and `templstack:shard` follows
+
+#### Scenario: Several holds
+
+- **WHEN** two listeners each hold a promise
+- **THEN** the update waits until both settled
+
+#### Scenario: Rejected promise
+
+- **WHEN** a held promise rejects
+- **THEN** the update is applied as for a fulfilled one, with no failure
+
+#### Scenario: Bound
+
+- **WHEN** a held promise never settles
+- **THEN** the update is applied 5 seconds after the event
+
+#### Scenario: Late hold
+
+- **WHEN** a listener keeps `hold` and calls it after dispatch, in development mode
+- **THEN** nothing waits and the console reports it once
+
+#### Scenario: Pointer held on a control
+
+- **WHEN** a page script holds a shard's updates while a pointer is down inside it and a live frame or poll brings new content
+- **THEN** no node of the shard changes until the pointer is released, the click reaches its handler, and the update is applied after
+
+### Requirement: A held shard update
+
+While its update is held the instance SHALL stay pending. A newer request of the instance SHALL drop the held answer as a superseded one, and the newer answer SHALL dispatch its own `templstack:beforeshard`. The instance's release SHALL drop the held answer without an error or an event.
+
+#### Scenario: Newer answer while held
+
+- **WHEN** a refresh sends a newer request of the instance while its last answer is held
+- **THEN** the held answer is never applied and dispatches no `templstack:shard`; the newer answer dispatches its own `templstack:beforeshard`
+
+#### Scenario: Instance released while held
+
+- **WHEN** the page is left by navigation, or the parent shard renders again, while an update is held
+- **THEN** the held update is dropped without an error or an event

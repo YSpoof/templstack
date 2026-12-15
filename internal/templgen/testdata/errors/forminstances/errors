@@ -1,0 +1,2 @@
+bad.templ:4:7: rename.At(id) in a reactive expression: bind the instance outside it, {{ rf := rename.At(id) }}, and read rf
+bad.templ:5:22: rename.At(id) in a reactive expression: bind the instance outside it, {{ rf := rename.At(id) }}, and read rf

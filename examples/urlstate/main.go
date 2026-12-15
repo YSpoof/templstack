@@ -1,5 +1,6 @@
 // Command urlstate shows URL state: Query keeps a search term and a page
-// number in the address. Regenerate its Go with
+// number in the address, QueryFlag a dialog open while it holds add.
+// Regenerate its Go with
 //
 //	go run ./cmd/templstack generate examples/urlstate
 package main

@@ -107,8 +107,9 @@ var (
 	// of its values.
 	EncodeStream func(stream any, args []any) (path string, body []byte, value reflect.Type, err error)
 	// EncodeShard returns the path and the body of a request of the shard
-	// name for its instance, from the placed arguments or args.
-	EncodeShard func(name, instance, placed string, args []any) (path string, body []byte, err error)
+	// name for its instance, from the placed arguments or args, with
+	// signals, the JSON object of the instance's scope ("" for none).
+	EncodeShard func(name, instance, placed, signals string, args []any) (path string, body []byte, err error)
 	// FormTarget returns the URL the declared form posts to from page, and
 	// the form's name.
 	FormTarget func(page string, form any) (target, name string, err error)
@@ -127,8 +128,9 @@ var (
 	ReadEmits func(h http.Header) ([][2]string, error)
 	// ReadStay reports whether an answer stays, and keeps the values.
 	ReadStay func(status int, h http.Header) (stayed, keep bool)
-	// ReadFlash returns the flash an answer delivers.
-	ReadFlash func(status int, h http.Header) (kind, text string)
+	// ReadFlash returns the flash an answer delivers. plain: the client is
+	// on a plain HTTP page.
+	ReadFlash func(status int, h http.Header, plain bool) (kind, text string)
 	// ReadFormErrors returns the field errors of a submission's answer.
 	ReadFormErrors func(status int, h http.Header, body []byte) (map[string]string, error)
 	// ReadResult returns a call's result as a value of type t.
@@ -140,10 +142,16 @@ var (
 	ReadFrames   func(status int, h http.Header, body []byte, t reflect.Type, cut bool) (values []reflect.Value, failed bool, err error)
 	IsValueFrame func(line []byte) bool
 	// CookieName returns a cookie's name in the browser in this mode.
-	CookieName func(name string) (string, error)
+	// plain: the client is on a plain HTTP page (uitest.NewPlain).
+	CookieName func(name string, plain bool) (string, error)
 	// DecodeCookie decodes a cookie's value as ui.Cookie does.
 	DecodeCookie func(raw string) (string, bool)
 	// TestCookie returns the cookie name with value as ui.SetCookie writes
-	// it.
-	TestCookie func(name, value string) (*http.Cookie, error)
+	// it. plain: the client is on a plain HTTP page (uitest.NewPlain).
+	TestCookie func(name, value string, plain bool) (*http.Cookie, error)
+	// LocalHost reports whether host, a Host header value, names the local
+	// machine itself, which a browser treats as a secure context.
+	LocalHost func(host string) bool
+	// BadHost returns why host cannot be an entry of ui.Hosts, or "".
+	BadHost func(host string) string
 )

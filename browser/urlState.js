@@ -4,7 +4,8 @@
 // bindings, the writes back to the address, and which navigations change
 // only URL state.
 
-import { get, ownerDocument } from "./dom.js";
+import { documentOf } from "./appEvents.js";
+import { get } from "./dom.js";
 import { untracked } from "./reactive.js";
 import { check, decodeValue, encodeValue, own, parseValueType, signalInfo } from "./wire.js";
 
@@ -117,6 +118,13 @@ export const readQuery = (query, key, typeText, initial) => {
 };
 
 /**
+ * readFlag reads a presence flag (QueryFlag): whether query (without "?")
+ * holds key, whatever its value; false where queryValue finds none (several
+ * pairs, a value over the limit).
+ */
+export const readFlag = (query, key) => queryValue(query, key) !== null;
+
+/**
  * valueText returns the text form of a value of typeText.
  */
 export const valueText = (typeText, value) => String(encodeValue(parseValueType(typeText), value));
@@ -159,6 +167,16 @@ export const writeQuery = (query, key, text) => {
   return out.join("&");
 };
 
+/**
+ * writeFlag returns query with the presence flag key set to on: true leaves
+ * a query that reads true as it is (?add=1 stays) and writes key= otherwise;
+ * false removes every pair of key.
+ */
+export const writeFlag = (query, key, on) => {
+  if (!on) return writeQuery(query, key, null);
+  return readFlag(query, key) ? query : writeQuery(query, key, "");
+};
+
 // ---------------------------------------------------------------------------
 // Navigations that change only URL state (testdata/urlstate.json)
 
@@ -180,16 +198,6 @@ export const onlyUrlState = (destination, current, keys) => {
 
 // ---------------------------------------------------------------------------
 // The page's bindings
-
-/**
- * pageDocuments holds the document of each page, by its owner (ctx.page),
- * noted when the page's first element is bound (bind.js).
- */
-const pageDocuments = new WeakMap();
-
-export const notePage = (page, el) => {
-  if (!pageDocuments.has(page)) pageDocuments.set(page, ownerDocument(el));
-};
 
 /**
  * registries holds, per document, the bindings of the page on screen: per
@@ -222,24 +230,26 @@ const reportOnce = (registry, what, error) => {
 
 /**
  * bindSignal checks the binding member of an entry of signal s, [KIND, KEY,
- * ...]: q (URL state) with the initial value encoded as the value is, s (a
- * snapshot, add-snapshots) with the key alone. The first entry registers it
- * in the page's table; a second signal with the same key of the same kind,
- * or another binding of a bound signal, is refused. It returns s.
+ * ...]: q (URL state) with the initial value encoded as the value is, and
+ * "flag" after it for a presence flag of type b, initial false (QueryFlag);
+ * s (a snapshot, add-snapshots) with the key alone. The first entry
+ * registers it in the page's table; a second signal with the same key of the
+ * same kind, or another binding of a bound signal, is refused. It returns s.
  */
 export const bindSignal = (s, binding, ctx) => {
-  const document = pageDocuments.get(ctx.page);
-  if (document === undefined || document === null) return s;
-  const registry = registryOf(document);
   const [kind, key, initial] = Array.isArray(binding) ? binding : [];
+  const document = documentOf(ctx.root);
+  const registry = registryOf(document);
   try {
     check(Array.isArray(binding) && bindingKinds.includes(kind) && isStateKey(key), `malformed binding ${JSON.stringify(binding)}`);
-    check(binding.length === (kind === "q" ? 3 : 2), `malformed binding ${JSON.stringify(binding)}`);
+    const flag = kind === "q" && binding.length === 4 && binding[3] === "flag";
+    check(flag || binding.length === (kind === "q" ? 3 : 2), `malformed binding ${JSON.stringify(binding)}`);
     const { typeText } = signalInfo.get(s);
     check(kind !== "q" || scalarTypes.includes(typeText), `URL state ${key} of type ${typeText}`);
+    check(!flag || (typeText === "b" && initial === false), `URL flag ${key} of type ${typeText}, initial ${JSON.stringify(initial)}`);
     // initial: URL state's default; a snapshot's value when bound, which a
     // restore leaves alone once it changed (snapshot.js).
-    const entry = { signal: s, typeText, initial: kind === "q" ? decodeValue(parseValueType(typeText), initial) : untracked(() => s.value()) };
+    const entry = { signal: s, typeText, flag, initial: kind === "q" ? decodeValue(parseValueType(typeText), initial) : untracked(() => s.value()) };
     const name = `${kind} ${key}`;
     const known = registry.bound.get(s);
     if (known !== undefined) {
@@ -276,10 +286,12 @@ export const urlKeys = (document) => [...(registries.get(document)?.keys.q.keys(
 
 /**
  * applyUrl sets every URL-state signal of the page on screen from url, its
- * initial value where url holds none or one not of its form.
+ * initial value where url holds none or one not of its form; a presence
+ * flag by readFlag.
  */
 export const applyUrl = (document, url) => {
-  for (const [key, e] of registries.get(document)?.keys.q ?? []) e.signal.set(readQuery(url.search.slice(1), key, e.typeText, e.initial));
+  const query = url.search.slice(1);
+  for (const [key, e] of registries.get(document)?.keys.q ?? []) e.signal.set(e.flag ? readFlag(query, key) : readQuery(query, key, e.typeText, e.initial));
 };
 
 // ---------------------------------------------------------------------------
@@ -322,7 +334,8 @@ const schedule = (document, registry) => {
 /**
  * write replaces the address with the URL state's current values: a value
  * equal to the initial one removes its key, one over the limit is not
- * written (reported once) and its pair stays as it is.
+ * written (reported once) and its pair stays as it is; a presence flag is
+ * written by writeFlag.
  */
 const write = (document, registry) => {
   registry.timer = null;
@@ -330,7 +343,12 @@ const write = (document, registry) => {
   const url = new URL(window.location.href);
   let query = url.search.slice(1);
   for (const [key, e] of registry.keys.q) {
-    const text = valueText(e.typeText, untracked(() => e.signal.value()));
+    const value = untracked(() => e.signal.value());
+    if (e.flag) {
+      query = writeFlag(query, key, value);
+      continue;
+    }
+    const text = valueText(e.typeText, value);
     const encoded = queryText(text);
     if (text === valueText(e.typeText, e.initial)) query = writeQuery(query, key, null);
     else if (encoded === null) reportOnce(registry, `URL state ${JSON.stringify(key)} not written: its text is longer than ${queryValueBytes} bytes`);
@@ -408,6 +426,6 @@ export const withoutUrlState = (url, keys) => {
 
 /**
  * stateSignals returns the bindings of kind ("q" URL state, "s" snapshots)
- * of the page on screen: key -> { signal, typeText, initial }.
+ * of the page on screen: key -> { signal, typeText, flag, initial }.
  */
 export const stateSignals = (document, kind) => registries.get(document)?.keys[kind] ?? new Map();

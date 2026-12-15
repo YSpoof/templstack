@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/render"
 )
 
 // The live shards of the tests of the live connection.
@@ -334,10 +336,10 @@ func TestLiveServeCookies(t *testing.T) {
 	}
 	ending.Store(true)
 	c = connect(t, server, liveBody("uiLiveTest.guarded", "uiLiveTest.panics"), func(r *http.Request) {
-		r.AddCookie(&http.Cookie{Name: wireName(sessionCookie), Value: strings.Repeat("A", 43)})
+		r.AddCookie(&http.Cookie{Name: wireName(render.Dev, sessionCookie), Value: strings.Repeat("A", 43)})
 	})
 	cookies := c.res.Header.Values("Set-Cookie")
-	if len(cookies) != 1 || !strings.HasPrefix(cookies[0], wireName(sessionCookie)+"=") || !strings.Contains(cookies[0], "Max-Age=0") {
+	if len(cookies) != 1 || !strings.HasPrefix(cookies[0], wireName(render.Dev, sessionCookie)+"=") || !strings.Contains(cookies[0], "Max-Age=0") {
 		t.Errorf("ending middleware: Set-Cookie %q", cookies)
 	}
 }

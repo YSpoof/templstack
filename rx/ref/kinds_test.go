@@ -7,11 +7,13 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/a-h/templ"
 
 	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/rx/ref"
 	"github.com/yspoof/templstack/ui"
 )
@@ -104,5 +106,30 @@ func TestHandlerMarkers(t *testing.T) {
 			}()
 			form()
 		}()
+	}
+}
+
+// A handler value that outlives its render, spread for the first time by
+// many requests at once, builds its marker once: every spread gets the same
+// attribute, and the race detector sees no write to the render's tables.
+func TestDeferredMarkerConcurrentItems(t *testing.T) {
+	ctx := ui.NewContext(context.Background())
+	a := ref.OnRef(ctx, "click", "0000000a.0", func() {}, rx.State(ctx, "x"), 5)
+	const n = 64
+	got := make([][]templ.KeyValue[string, any], n)
+	var start, done sync.WaitGroup
+	start.Add(1)
+	for i := range n {
+		done.Go(func() {
+			start.Wait()
+			got[i] = a.Items()
+		})
+	}
+	start.Done()
+	done.Wait()
+	for i, items := range got {
+		if len(items) != 1 || items[0] != got[0][0] {
+			t.Fatalf("spread %d got %v, want %v", i, items, got[0])
+		}
 	}
 }

@@ -15,4 +15,4 @@ events.templ:21:26: event "play" is a standard event: on.Play binds play, which 
 events.templ:22:17: on.Command binds command, which fires only on elements and does not bubble, so it never reaches the window: spread { on.Command(func() { ... })... } on the element
 events.templ:23:60: e.Value() reads the element a handler is on, but a handler of on.Window listens on the window, which has no element to read; keep what it needs in state
 events.templ:25:26: the event name has to be a constant of type string, such as "my-event"
-events.templ:26:10: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>
+events.templ:26:10: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>, or passed to a component as an argument

@@ -66,13 +66,14 @@ var CommentEscaper = strings.NewReplacer("-", `\u002d`, "<", `\u003c`, ">", `\u0
 // the writer's derived writes it, the name for a procedure ([name, policy] for one
 // with a policy other than the default, [name, policy, "restart"] for a
 // stream declared with ui.Restart) or a shard, [NAME, ERRORS] for a
-// form (FormCapture), and the encoded value (EncodeValue) for any other
+// form (FormCapture), [NAME, KEY, ERRORS] for an instance with a key, and the encoded value (EncodeValue) for any other
 // value. A derived value reached several times is written in full once.
 func Payload(captures []any) (string, error) { return (*Context)(nil).Payload(captures) }
 
 // Payload is the function Payload for a marker of the render rc. In a
 // render that keeps a signal table (KeepTable) a signal or derived value is
-// written as [id] and a form as its name, and their entries go to the
+// written as [id] and a form as its name ([NAME, KEY] for an instance
+// with a key), and their entries go to the
 // table (table.go). rc may be nil.
 func (rc *Context) Payload(captures []any) (string, error) {
 	w := writer{rc: rc, seen: map[int]bool{}}
@@ -119,14 +120,13 @@ func (w writer) entry(c any) (any, error) {
 	}
 	if f, ok := c.(FormCapture); ok {
 		// The type F: the name and the errors the page starts from.
-		errs := f.Errors
-		if errs == nil {
-			errs = map[string]string{}
+		if f.Errors == nil {
+			f.Errors = map[string]string{}
 		}
 		if t := w.rc.recording(); t != nil {
-			return t.recordForm(f.Name, errs)
+			return t.recordForm(f)
 		}
-		return []any{f.Name, errs}, nil
+		return f.entry(), nil
 	}
 	if id, ok := RefOf(c); ok {
 		// The expression table gives the type r: the identity is the entry.

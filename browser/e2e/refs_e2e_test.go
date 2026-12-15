@@ -22,7 +22,8 @@ const refsKey = "e2e0ef00"
 const refsExpressions = `[` +
 	`[(field) => () => { field.focus(); field.select(); }, ["r"]],` + // 0: edit
 	`[(dialog) => () => { dialog.showModal(); }, ["r"]],` + // 1: open
-	`[(dialog) => () => { dialog.close(); }, ["r"]]` + // 2: close
+	`[(dialog) => () => { dialog.close(); }, ["r"]],` + // 2: close
+	`[() => () => { $.byID("nowhere").focus(); }, []]` + // 3: an id no element has
 	`]`
 
 func refMarker(id string) string { return ` data-ts-ref="` + pageToken + ` ` + id + `"` }
@@ -37,10 +38,14 @@ var refsPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><titl
 	// A paragraph named by a ref has no showModal: nothing happens.
 	`<p` + refMarker("2") + `>text</p>` +
 	`<button id="wrong"` + optionsMarkerOf(refsKey, "1", "e", "click", `[2]`) + `>wrong</button>` +
+	// ElementByID("nowhere"): nothing happens, the focus stays.
+	`<button id="missing"` + optionsMarkerOf(refsKey, "3", "e", "click", `[]`) + `>missing</button>` +
 	`<script type="module" src="/e2e/refs.js"></script></body></html>`
 
 // TestRefsInTheBrowser focuses and selects a field through a ref and opens
-// and closes a dialog as a modal.
+// and closes a dialog as a modal; a method of an element found by an id no
+// element has does nothing. The focus back to an element of another shard is
+// examples/refs/refs_e2e_test.go.
 func TestRefsInTheBrowser(t *testing.T) {
 	gen.RegisterScript(refsKey, refsExpressions)
 	mux := http.NewServeMux()
@@ -62,7 +67,7 @@ func TestRefsInTheBrowser(t *testing.T) {
 
 	seen := reactiveDump(t, srv.URL+"/")
 	want := map[string]any{
-		"ready": true, "focused": "field", "selected": true, "modal": true, "closed": true, "stillHere": "/",
+		"ready": true, "focused": "field", "selected": true, "modal": true, "closed": true, "stillHere": "/", "byIDMissing": "field",
 		"errors": []any{},
 	}
 	if !reflect.DeepEqual(seen, want) {

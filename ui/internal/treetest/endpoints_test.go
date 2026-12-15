@@ -213,8 +213,8 @@ func TestRefreshNamesOfOtherTreesDropped(t *testing.T) {
 }
 
 func TestPlainHTTPListener(t *testing.T) {
-	h := ui.Hosts(lanH, "192.168.1.5:8081")
-	do := func(name, host, origin string) *httptest.ResponseRecorder {
+	hosts, plain := ui.Hosts(lanH, "192.168.1.5:8081"), ui.PlainHTTP(lanH, "192.168.1.5:8081")
+	do := func(h http.Handler, name, host, origin string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "http://"+host+"/_templstack/call/"+name, strings.NewReader("[]"))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Templstack-Request", "1")
@@ -224,11 +224,14 @@ func TestPlainHTTPListener(t *testing.T) {
 		return rw
 	}
 	runs := lan.Runs.Load()
-	if rw := do("lan.open", "evil.example:8081", "http://evil.example:8081"); rw.Code != 403 || rw.Header().Get("Set-Cookie") != "" || lan.Runs.Load() != runs {
-		t.Errorf("rebound name: %d %v; want 403, nothing run", rw.Code, rw.Header())
-	}
-	if rw := do("lan.open", "192.168.1.5:8081", "http://192.168.1.5:8081"); rw.Code != 200 {
-		t.Errorf("call from the LAN page: %d %q", rw.Code, rw.Body)
+	for _, h := range []http.Handler{hosts, plain} {
+		if rw := do(h, "lan.open", "evil.example:8081", "http://evil.example:8081"); rw.Code != 403 || rw.Header().Get("Set-Cookie") != "" || lan.Runs.Load() != runs {
+			t.Errorf("rebound name: %d %v; want 403, nothing run", rw.Code, rw.Header())
+		}
+		if rw := do(h, "lan.open", "192.168.1.5:8081", "http://192.168.1.5:8081"); rw.Code != 200 {
+			t.Errorf("call from the LAN page: %d %q", rw.Code, rw.Body)
+		}
+		runs = lan.Runs.Load()
 	}
 	// Without the wrapper, any Host is served as before. Host example.com,
 	// the one every other test uses: this request may be the first plain one
@@ -239,9 +242,14 @@ func TestPlainHTTPListener(t *testing.T) {
 	if unwrapped.Code != 200 {
 		t.Errorf("handler without ui.Hosts, Host example.com: %d, want 200", unwrapped.Code)
 	}
-	rw := do("lan.theme", "192.168.1.5:8081", "http://192.168.1.5:8081")
+	rw := do(hosts, "lan.theme", "192.168.1.5:8081", "http://192.168.1.5:8081")
 	cookie := rw.Header().Get("Set-Cookie")
 	if !strings.HasPrefix(cookie, "__Host-theme=") || !strings.HasSuffix(cookie, "; Path=/; HttpOnly; Secure; SameSite=Lax") || strings.Contains(cookie, "Domain") || strings.Contains(cookie, "8081") {
 		t.Errorf("cookie set on plain HTTP: %q", cookie)
+	}
+	// Declared plain HTTP, the cookie goes without the prefix and Secure.
+	rw = do(plain, "lan.theme", "192.168.1.5:8081", "http://192.168.1.5:8081")
+	if cookie := rw.Header().Get("Set-Cookie"); !strings.HasPrefix(cookie, "theme=") || !strings.HasSuffix(cookie, "; Path=/; HttpOnly; SameSite=Lax") || strings.Contains(cookie, "Domain") {
+		t.Errorf("cookie set on plain HTTP declared: %q", cookie)
 	}
 }

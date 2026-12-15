@@ -3,9 +3,9 @@
 // writing the wire format by hand.
 //
 // A Client is one visitor of one handler: it serves each request in the
-// test's process, as an HTTPS request to localhost, keeps the cookies of
-// its answers and does not follow redirects. Every request returns an
-// Answer:
+// test's process, as an HTTPS request to localhost (NewPlain: from a plain
+// HTTP page of another host), keeps the cookies of its answers and does not
+// follow redirects. Every request returns an Answer:
 //
 //	c := uitest.New(t, Handler())
 //	page := c.Get("/")

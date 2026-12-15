@@ -29,6 +29,9 @@ the console reports it blocked: it carries no nonce.
   Chrome enforces the policy; the runtime started and the shard arrived. No
   test script runs in the page.
 
+No nonce is needed either: `script-src 'self'` is tested too, with the policy
+in `docs/security.md` (`browser/e2e/csp_e2e_test.go`).
+
 A page that uses `rx.Style` or daisyUI's `radial-progress` writes `style`
 attributes, which need `style-src-attr 'unsafe-inline'`. Under
 `require-trusted-types-for 'script'` shards and navigation in place do not

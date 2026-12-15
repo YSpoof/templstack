@@ -137,6 +137,37 @@ func TestLiveHubFirstAtOnce(t *testing.T) {
 	}
 }
 
+// A timer that has not run, maybe of another clock, holds no frame back: a
+// call after the interval's end writes at once and the late timer then
+// nothing; a last frame in the caller's future counts as long ago.
+func TestLiveHubOtherClock(t *testing.T) {
+	h, clock := fakeHub()
+	h.invalidate("x.a")
+	clock.advance(50 * time.Millisecond)
+	h.invalidate("x.a") // a trailing frame at 100 ms
+	clock.mu.Lock()
+	late := clock.timers
+	clock.timers, clock.now = nil, clock.now.Add(time.Second)
+	clock.mu.Unlock()
+	before := h.generation("x.a")
+	h.invalidate("x.a")
+	after := h.generation("x.a")
+	if after == before {
+		t.Fatal("a call after the interval waited for a timer that has not run")
+	}
+	late[0].f()
+	if h.generation("x.a") != after {
+		t.Error("a replaced timer wrote a frame")
+	}
+	clock.mu.Lock()
+	clock.now = clock.now.Add(-time.Hour)
+	clock.mu.Unlock()
+	h.invalidate("x.a")
+	if h.generation("x.a") == after {
+		t.Error("a last frame in the caller's future held the call back")
+	}
+}
+
 // Scenario "Frame moves the generation", also with no connection; a frame
 // of one name leaves the others.
 func TestLiveHubGeneration(t *testing.T) {

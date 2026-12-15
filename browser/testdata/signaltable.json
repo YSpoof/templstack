@@ -162,6 +162,35 @@
    "data": "{\"s\":[[0,\"t\",\"go\"]],\"f\":[[\"shop.order\",{}]]}"
   },
   {
+   "name": "form instances: a key per row, beside the keyless form",
+   "table": {
+    "f": [
+     [
+      "shop.order",
+      {}
+     ],
+     [
+      "shop.order",
+      "1",
+      {
+       "Name": "is required"
+      }
+     ],
+     [
+      "shop.order",
+      "2",
+      {}
+     ],
+     [
+      "other",
+      "1",
+      {}
+     ]
+    ]
+   },
+   "data": "{\"f\":[[\"shop.order\",{}],[\"shop.order\",\"1\",{\"Name\":\"is required\"}],[\"shop.order\",\"2\",{}],[\"other\",\"1\",{}]]}"
+  },
+  {
    "name": "empty",
    "table": {},
    "data": "{}"
@@ -272,6 +301,22 @@
   {
    "name": "members of another kind",
    "data": "{\"s\":[],\"f\":{}}"
+  },
+  {
+   "name": "form instance twice",
+   "data": "{\"f\":[[\"shop.order\",\"1\",{}],[\"shop.order\",\"1\",{\"Name\":\"x\"}]]}"
+  },
+  {
+   "name": "form key not a string",
+   "data": "{\"f\":[[\"shop.order\",1,{}]]}"
+  },
+  {
+   "name": "form key empty",
+   "data": "{\"f\":[[\"shop.order\",\"\",{}]]}"
+  },
+  {
+   "name": "form entry of four",
+   "data": "{\"f\":[[\"shop.order\",\"1\",\"2\",{}]]}"
   }
  ],
  "comments": [

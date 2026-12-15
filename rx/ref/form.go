@@ -21,51 +21,63 @@ import (
 // with _form set to the form's name (an existing _form replaced), and the
 // marker data-ts-form="TOKEN [NAME]" by which the runtime submits it in
 // place. A form with a file field also gets enctype="multipart/form-data",
-// and its marker is [NAME, LIMIT], LIMIT its upload limit in bytes. In a
-// shard rendered again, or outside HTTP, the action is "?_form=NAME": the
-// runtime posts to the document's URL. It panics when
+// and its marker is [NAME, LIMIT], LIMIT its upload limit in bytes. An
+// instance with a key (ui.Form.At) adds _key to the action and has the
+// marker [NAME, LIMIT, KEY], LIMIT 0 for a form without a file field. In a
+// shard rendered again, or outside HTTP, the action is "?_form=NAME" (and
+// "&_key=KEY"): the runtime posts to the document's URL. It panics when
 // form is no form, and when the form's package is behind middleware that
 // did not run for the render's request: a form is submitted only there.
 func FormRef(ctx context.Context, form any) templ.Attributer {
-	name := formName(form, "ref.FormRef")
+	name, key := formName(form, "ref.FormRef")
 	if err := render.FormPlaced(ctx, name); err != nil {
 		panic("ref.FormRef: " + err.Error())
 	}
 	attrs := templ.OrderedAttributes{
 		{Key: "method", Value: "post"},
-		{Key: "action", Value: formAction(ctx, name)},
+		{Key: "action", Value: formAction(ctx, name, key)},
 	}
 	entry := []any{name}
-	if limit, multipart := render.FormUpload(name); multipart {
+	limit, multipart := render.FormUpload(name)
+	if multipart {
 		attrs = append(attrs, templ.KeyValue[string, any]{Key: "enctype", Value: "multipart/form-data"})
+	}
+	if multipart || key != "" {
 		entry = append(entry, limit)
 	}
-	marker, _ := json.Marshal(entry) // a name and a number: cannot fail
+	if key != "" {
+		entry = append(entry, key)
+	}
+	marker, _ := json.Marshal(entry) // strings and a number: cannot fail
 	return append(attrs, templ.KeyValue[string, any]{Key: "data-ts-form", Value: render.Marker(ctx, string(marker))})
 }
 
-// formAction returns the action of the form name in the render of ctx.
-func formAction(ctx context.Context, name string) string {
+// formAction returns the action of the instance key of the form name in
+// the render of ctx.
+func formAction(ctx context.Context, name, key string) string {
 	var r *url.URL
 	if rc := render.From(ctx); rc != nil && rc.Request != nil {
 		r = rc.Request.URL
 	}
-	return render.FormAction(r, name)
+	return render.FormAction(r, name, key)
 }
 
 // FormError returns the message of field ("" for the form-level error) of
-// the failed submission of form that the render of ctx shows, or "".
+// the failed submission of form, an instance of a form, that the render of
+// ctx shows, or "".
 func FormError(ctx context.Context, form any, field string) string {
-	if o := render.FormOutcomeOf(ctx, formName(form, "ref.FormError")); o != nil {
+	name, key := formName(form, "ref.FormError")
+	if o := render.FormOutcomeOf(ctx, name, key); o != nil {
 		return o.Errors[field]
 	}
 	return ""
 }
 
-// FormValues returns the input of the failed submission of form that the
-// render of ctx shows, or else initial.
+// FormValues returns the input of the failed submission of form, an
+// instance of a form, that the render of ctx shows, or else initial.
 func FormValues[T any, F interface{ Values(T) T }](ctx context.Context, form F, initial T) T {
-	if o := render.FormOutcomeOf(ctx, formName(form, "ref.FormValues")); o != nil {
+	name, key := formName(form, "ref.FormValues")
+	if o := render.FormOutcomeOf(ctx, name, key); o != nil {
 		if v, ok := o.Input.Interface().(T); ok {
 			return v
 		}
@@ -73,28 +85,29 @@ func FormValues[T any, F interface{ Values(T) T }](ctx context.Context, form F, 
 	return initial
 }
 
-// formName returns the name of form, and panics, naming caller, when it is
-// no form.
-func formName(form any, caller string) string {
-	name, ok := render.FormOf(form)
+// formName returns the name and the key of form, and panics, naming
+// caller, when it is no form.
+func formName(form any, caller string) (name, key string) {
+	name, key, ok := render.FormOf(form)
 	if !ok {
 		panic(caller + ": the value is not a ui.Form")
 	}
-	return name
+	return name, key
 }
 
 // formCaptures returns captures with every form in the payload form
-// [NAME, ERRORS]: the errors of its failed submission that the render of
-// ctx shows, from which the browser's state of the form starts.
+// [NAME, ERRORS], or [NAME, KEY, ERRORS] for an instance with a key: the
+// errors of its failed submission that the render of ctx shows, from which
+// the browser's state of the instance starts.
 func formCaptures(ctx context.Context, captures []any) []any {
-	if !slices.ContainsFunc(captures, func(c any) bool { _, ok := render.FormOf(c); return ok }) {
+	if !slices.ContainsFunc(captures, func(c any) bool { _, _, ok := render.FormOf(c); return ok }) {
 		return captures
 	}
 	out := slices.Clone(captures)
 	for i, c := range out {
-		if name, ok := render.FormOf(c); ok {
-			entry := render.FormCapture{Name: name}
-			if o := render.FormOutcomeOf(ctx, name); o != nil {
+		if name, key, ok := render.FormOf(c); ok {
+			entry := render.FormCapture{Name: name, Key: key}
+			if o := render.FormOutcomeOf(ctx, name, key); o != nil {
 				entry.Errors = o.Errors
 			}
 			out[i] = entry

@@ -77,10 +77,13 @@ var wordForm = regexp.MustCompile(`^([a-z]+)(?:=(0|[1-9][0-9]{0,15}))?$`)
 
 // ShardStart is the start comment of a placed shard: the shard's name, the
 // instance and the payload, the JSON array of its arguments as written.
+// Signals is what a browser sends for the instance's scope, from the signal
+// table: a JSON object of [TYPE, value] by identity, "" for none.
 type ShardStart struct {
 	Name     string
 	Instance string
 	Payload  string
+	Signals  string
 }
 
 // PageToken returns the token the runtime's script element of html (in the
@@ -105,9 +108,12 @@ func PageToken(html string) string {
 // written without a token. A start comment of another token, or one the
 // runtime would refuse as malformed, is skipped. An argument [id] is
 // replaced by its entry in the signal table of html with token, as the
-// runtime resolves it; one the table lacks stays [id].
+// runtime resolves it; one the table lacks stays [id]. Signals holds the
+// table's entries of the instance's scope; a render without a table, whose
+// markers carry their captures, gives none.
 func ShardStarts(html, token string) []ShardStart {
 	entries := TableEntries(html, token)
+	scoped := scopedSignals(entries)
 	var starts []ShardStart
 	for seg := range segments(html) {
 		if seg.kind != commentSegment {
@@ -119,6 +125,7 @@ func ShardStarts(html, token string) []ShardStart {
 		}
 		if s, ok := readShardStart(spec); ok {
 			s.Payload = resolveArguments(s.Payload, entries)
+			s.Signals = scoped[s.Instance]
 			starts = append(starts, s)
 		}
 	}

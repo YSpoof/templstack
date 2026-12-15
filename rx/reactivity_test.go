@@ -218,6 +218,7 @@ func TestUnrewrittenReactivityFails(t *testing.T) {
 		"Bind":      func() { rx.Bind(rx.State(ctx, "")).Items() },
 		"BindGroup": func() { rx.BindGroup(rx.State(ctx, ""), "a").Items() },
 		"BindAt":    func() { rx.BindAt(rx.State(ctx, []noted{}), 1, "Note").Items() },
+		"BindField": func() { rx.BindField(rx.State(ctx, noted{}), "Note").Items() },
 	} {
 		if msg := mustPanic(t, f); !strings.Contains(msg, "rx."+name) || !strings.Contains(msg, "templstack generate") {
 			t.Errorf("%s: panic %q", name, msg)
@@ -236,18 +237,24 @@ type noted struct {
 	Note string
 }
 
-// TestBindAtOfAnotherRender is TestBindOfAnotherRender for a keyed binding:
-// the message names BindAt.
+// TestBindAtOfAnotherRender is TestBindOfAnotherRender for a keyed binding
+// and a field binding: the message names BindAt or BindField.
 func TestBindAtOfAnotherRender(t *testing.T) {
 	for _, on := range []bool{true, false} {
 		withTokens(t, on)
 		other := rx.State(ui.NewContext(context.Background()), []noted{{Key: 1}})
+		otherStruct := rx.State(ui.NewContext(context.Background()), noted{Key: 1})
 		ctx := ui.NewContext(context.Background())
-		for name, f := range map[string]func(){
-			"BindAtRef":        func() { ref.BindAtRef(ctx, other, 1, "Note") },
-			"BindAtContentRef": func() { ref.BindAtContentRef(ctx, other, 1, "Note") },
+		for name, c := range map[string]struct {
+			f    func()
+			call string
+		}{
+			"BindAtRef":           {func() { ref.BindAtRef(ctx, other, 1, "Note") }, "rx.BindAt: "},
+			"BindAtContentRef":    {func() { ref.BindAtContentRef(ctx, other, 1, "Note") }, "rx.BindAt: "},
+			"BindFieldRef":        {func() { ref.BindFieldRef(ctx, otherStruct, "Note") }, "rx.BindField: "},
+			"BindFieldContentRef": {func() { ref.BindFieldContentRef(ctx, otherStruct, "Note") }, "rx.BindField: "},
 		} {
-			if msg := mustPanic(t, f); !strings.Contains(msg, "another render") || !strings.HasPrefix(msg, "rx.BindAt: ") {
+			if msg := mustPanic(t, c.f); !strings.Contains(msg, "another render") || !strings.HasPrefix(msg, c.call) {
 				t.Errorf("%s, tokens %v: panic %q", name, on, msg)
 			}
 		}
@@ -309,14 +316,24 @@ func TestBindFromGoCode(t *testing.T) {
 	}
 }
 
-// TestBindAtFromGoCode calls BindAt from Go code outside a template: the
-// message names the form to write there.
+// TestBindAtFromGoCode calls BindAt and BindField from Go code outside a
+// template: the message names the form to write there.
 func TestBindAtFromGoCode(t *testing.T) {
-	helper := func(s rx.Signal[[]noted]) templ.Attributer { return rx.BindAt(s, 1, "Note") }
-	msg := mustPanic(t, func() { helper(rx.State(ui.NewContext(context.Background()), []noted{})).Items() })
-	for _, want := range []string{"rx.BindAt:", "templstack generate", "outside a template", "ref.BindAtRef(ctx, rows, key, field)"} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("message %q does not hold %q", msg, want)
+	ctx := ui.NewContext(context.Background())
+	keyed := func(s rx.Signal[[]noted]) templ.Attributer { return rx.BindAt(s, 1, "Note") }
+	field := func(s rx.Signal[noted]) templ.Attributer { return rx.BindField(s, "Note") }
+	for _, c := range []struct {
+		f    func()
+		want []string
+	}{
+		{func() { keyed(rx.State(ctx, []noted{})).Items() }, []string{"rx.BindAt:", "ref.BindAtRef(ctx, rows, key, field)"}},
+		{func() { field(rx.State(ctx, noted{})).Items() }, []string{"rx.BindField:", "ref.BindFieldRef(ctx, s, field)"}},
+	} {
+		msg := mustPanic(t, c.f)
+		for _, want := range append(c.want, "templstack generate", "outside a template") {
+			if !strings.Contains(msg, want) {
+				t.Errorf("message %q does not hold %q", msg, want)
+			}
 		}
 	}
 }

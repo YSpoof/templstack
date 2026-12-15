@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
 
 	. "github.com/yspoof/templstack/rx"
@@ -8,12 +9,16 @@ import (
 
 // Search is the page for /: the term and the page number live in the URL's
 // query, q and page. Typing writes q back to the address; the pager's links
-// change page without fetching the page.
+// change page without fetching the page. The dialog is open while the
+// address holds add, whatever its value: /?add= opens it, closing it
+// removes the key.
 //
 //templstack:page
 templ Search() {
 	{{ q := Query(ctx, "q", "") }}
 	{{ page := Query(ctx, "page", 1) }}
+	{{ add := QueryFlag(ctx, "add") }}
+	{{ dialog := Ref(ctx) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -26,6 +31,22 @@ templ Search() {
 			<h1>Search</h1>
 			<input type="search" class="query" placeholder="A fruit" { Bind(q)... }/>
 			@results.Component(q, page)
+			<p><a class="suggest" href="/?add=">Suggest a fruit</a></p>
+			<dialog class="suggest" { dialog.Attr()... } { on.Mount(func() {
+				if add.Get() {
+					dialog.ShowModal()
+				}
+			})... } { on.Close(func() { add.Set(false) })... }>
+				<p>Suggestions open soon.</p>
+				<form method="dialog"><button class="close">Close</button></form>
+			</dialog>
+			@Effect(add.Get(), func(open bool) {
+				if open {
+					dialog.ShowModal()
+				} else {
+					dialog.Close()
+				}
+			})
 		</body>
 	</html>
 }

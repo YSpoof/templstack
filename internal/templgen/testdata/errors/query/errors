@@ -1,4 +1,7 @@
 query.templ:12:13: Query declares URL state inside the shard Results; declare it in the page and pass the signal as an argument
-query.templ:17:21: the key of Query has to be a constant of type string, such as "q"
-query.templ:18:21: the key "_form" of Query is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes
-query.templ:19:21: the key "9lives" of Query is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes
+query.templ:13:12: QueryFlag declares URL state inside the shard Results; declare it in the page and pass the signal as an argument
+query.templ:18:21: the key of Query has to be a constant of type string, such as "q"
+query.templ:19:21: the key "_form" of Query is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes
+query.templ:20:21: the key "9lives" of Query is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes
+query.templ:21:25: the key of QueryFlag has to be a constant of type string, such as "q"
+query.templ:22:25: the key "_add" of QueryFlag is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes

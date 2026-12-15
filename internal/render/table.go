@@ -13,7 +13,8 @@ import (
 //	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...]}-->
 //
 // and its markers refer to them: a signal or derived value as [id], a form
-// by its name. A signal entry is [id, TYPE, value] (with URL state's or a
+// by its name, an instance of a form with a key as [NAME, KEY], whose entry
+// is [NAME, KEY, ERRORS]. A signal entry is [id, TYPE, value] (with URL state's or a
 // snapshot's binding as a fourth member), a derived entry [id, "=", REF,
 // PAYLOAD] whose payload refers to the entries it captures. Each entry holds
 // the value of the render's first capture, in order of first capture. Only
@@ -27,12 +28,12 @@ type table struct {
 	// way: their captures are written inline and not recorded.
 	paused int
 	// seen holds the identities (ID.Text) of the signals and derived values
-	// recorded, forms the names of the forms. Two signals of one identity
-	// (a forged shard request can name one twice) share the first's entry,
-	// as they are one signal in the browser: a table that declared an
-	// identity twice would be refused whole.
+	// recorded, forms the instances (name and key) of the forms. Two
+	// signals of one identity (a forged shard request can name one twice)
+	// share the first's entry, as they are one signal in the browser: a
+	// table that declared an identity twice would be refused whole.
 	seen  map[string]bool
-	forms map[string]bool
+	forms map[[2]string]bool
 	// signals and formEntries are the entries, encoded, in order of first
 	// capture; a derived value's slot is reserved before its payload is
 	// written, so it precedes what it captures.
@@ -44,7 +45,7 @@ type table struct {
 // its signal table, which SignalTable returns. Only the page render and a
 // shard's render again call it: they own the end of their output.
 func (rc *Context) KeepTable() {
-	rc.table = &table{seen: map[string]bool{}, forms: map[string]bool{}}
+	rc.table = &table{seen: map[string]bool{}, forms: map[[2]string]bool{}}
 }
 
 // PauseTable makes the captures of rc written until resume is called inline
@@ -155,17 +156,30 @@ func (t *table) recordDerived(id ID, payload func() (any, error)) (any, error) {
 	return reference(id), nil
 }
 
-// recordForm records the entry [NAME, ERRORS] of a form at its first
-// capture and returns the name.
-func (t *table) recordForm(name string, errs map[string]string) (any, error) {
-	if t.forms[name] {
-		return name, nil
+// recordForm records the entry of a form instance at its first capture,
+// [NAME, ERRORS] or [NAME, KEY, ERRORS], and returns its reference: the
+// name, or [NAME, KEY].
+func (t *table) recordForm(f FormCapture) (any, error) {
+	instance := [2]string{f.Name, f.Key}
+	if !t.forms[instance] {
+		raw, err := json.Marshal(f.entry(), json.Deterministic(true)) // the errors in order
+		if err != nil {
+			return nil, err
+		}
+		t.forms[instance] = true
+		t.formEntries = append(t.formEntries, raw)
 	}
-	raw, err := json.Marshal([]any{name, errs}, json.Deterministic(true)) // the errors in order
-	if err != nil {
-		return nil, err
+	if f.Key == "" {
+		return f.Name, nil
 	}
-	t.forms[name] = true
-	t.formEntries = append(t.formEntries, raw)
-	return name, nil
+	return []any{f.Name, f.Key}, nil
+}
+
+// entry returns the entry of a form instance: [NAME, ERRORS], or
+// [NAME, KEY, ERRORS] for one with a key.
+func (f FormCapture) entry() []any {
+	if f.Key == "" {
+		return []any{f.Name, f.Errors}
+	}
+	return []any{f.Name, f.Key, f.Errors}
 }

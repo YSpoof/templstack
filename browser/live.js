@@ -11,6 +11,8 @@
 
 import { get, listen, ownerDocument, precedes, removeAttribute, setAttribute } from "./dom.js";
 import { post } from "./procedure.js";
+import { onServerAnswer } from "./stale.js";
+import { shardState } from "./wire.js";
 
 /**
  * liveLimits are those of the shared table (browser/testdata/shards.json):
@@ -32,10 +34,18 @@ const stateAttribute = "data-templstack-live";
  */
 const silence = 45_000;
 /**
- * The waits before a new attempt, in milliseconds.
+ * The waits before a new attempt, in milliseconds. The wait after a loss
+ * doubles up to its bound: the one the last open frame named (ui.Reconnect,
+ * from boundLimits.min to boundLimits.max), else boundLimits.max.
  */
-const lostWait = { first: 1000, max: 30_000 };
+const lostFirst = 1000;
+const boundLimits = { min: 1000, max: 30_000 };
 const cappedWait = { first: 60_000, max: 600_000 };
+/**
+ * earlyGap is the least time between two early attempts (hurry), so a
+ * server that does not answer yet is not asked on every hint.
+ */
+const earlyGap = 1000;
 /**
  * lasting is how long a connection has to stay open to bring the wait after
  * a loss back to its first: a proxy that cuts it right after the open frame
@@ -62,16 +72,19 @@ export const joinLive = (ctx, start, name, gen, pushed) => {
   if (doc === null) return;
   let registry = registries.get(doc);
   if (registry === undefined) registries.set(doc, (registry = liveRegistry(doc)));
-  registry.join(ctx, { start, name, gen, pushed });
+  const state = shardState(name, ctx); // what the shard's Failed() reads
+  registry.join(ctx, { start, name, gen, pushed, failed: () => state.failed() !== "" });
 };
 
 /**
  * backoff returns a wait from first doubling n times up to max, plus a random
- * part of up to a tenth.
+ * part of up to a tenth; one that would pass bound is the random part less
+ * instead, so no wait passes it.
  */
-const backoff = ({ first, max }, n) => {
+const backoff = ({ first, max }, n, bound = Infinity) => {
   const base = Math.min(first * 2 ** n, max);
-  return base + Math.floor(Math.random() * (base / 10));
+  const spread = Math.floor(Math.random() * (base / 10));
+  return base + spread > bound ? base - spread : base + spread;
 };
 
 /**
@@ -92,10 +105,14 @@ const liveRegistry = (doc) => {
   let dev = false;
   let conn = null; // { controller, key, kept }
   let retry = null; // the timer of the next attempt
+  let retryCause = null; // the cause of the end it follows
+  let calm = null; // the timer of the second after an early attempt
+  let bound = boundLimits.max; // of the wait after a loss
   let refusedKey = null; // the names whose connection was refused for good
   let lostWaits = 0;
   let cappedWaits = 0;
   let afterLoss = false; // the next attempt is the first after a lost or shutdown end
+  let reached = false; // the last attempt got an HTTP answer
   let warned = false; // a warning was written since the last open
   const reportedDrops = new Set();
   let cutReported = false;
@@ -159,6 +176,31 @@ const liveRegistry = (doc) => {
     if (had) show(cause);
   };
 
+  /**
+   * hurry tries at once on a hint that the server answers again (online,
+   * shown, a successful answer to another request) while the page waits
+   * after a loss: at most once per earlyGap. A failed attempt continues the
+   * backoff; the wait a full server asked for (capped) and the spread after
+   * a shutdown are never shortened.
+   */
+  const hurry = () => {
+    if (retry === null || retryCause === "capped" || retryCause === "shutdown" || calm !== null || hidden()) return;
+    calm = setTimeout(() => (calm = null), earlyGap);
+    clearTimeout(retry);
+    retry = null;
+    decide();
+  };
+
+  /**
+   * answered hurries on a successful answer of the server to another
+   * request only when the last attempt got no HTTP answer at all: after one,
+   * the server is known to be reachable and only the live request fails
+   * (a proxy's error or cut), so the backoff stands.
+   */
+  const answered = () => {
+    if (!reached) hurry();
+  };
+
   // decide connects when the page should hold a connection and holds none
   // for its names, after the instances or the visibility changed.
   let deciding = false;
@@ -196,6 +238,7 @@ const liveRegistry = (doc) => {
     show("connecting");
     const body = JSON.stringify({ shards: Object.fromEntries(listed.map((name) => [name, generation(name)])) });
     let response;
+    reached = false;
     try {
       response = await post(fetch, livePath, body, mine.controller.signal);
     } catch {
@@ -203,6 +246,7 @@ const liveRegistry = (doc) => {
       return;
     }
     if (conn !== mine) return;
+    reached = true;
     const { status } = response;
     if (status === 200) {
       await read(mine, response, listed);
@@ -264,12 +308,15 @@ const liveRegistry = (doc) => {
   };
 
   /**
-   * open reads the first frame, ["open", [KEPT...]]: "refused" when it keeps
-   * nothing, else null.
+   * open reads the first frame, ["open", [KEPT...]] or ["open", [KEPT...],
+   * BOUND]: "refused" when it keeps nothing, else null. Every instance whose
+   * shard failed asks again: a server that kept running sends no frame for
+   * what failed while the connection was lost.
    */
   const open = (mine, line, listed) => {
     const [kind, kept, ...rest] = Array.isArray(line) ? line : [];
-    const valid = kind === "open" && rest.length === 0 && Array.isArray(kept) && kept.every((name) => listed.includes(name));
+    const [named = boundLimits.max] = rest;
+    const valid = kind === "open" && rest.length <= 1 && Array.isArray(kept) && kept.every((name) => listed.includes(name)) && Number.isSafeInteger(named) && named >= boundLimits.min && named <= boundLimits.max;
     if (!valid) throw new Error("no open frame");
     mine.kept = new Set(kept);
     if (dev) {
@@ -284,6 +331,10 @@ const liveRegistry = (doc) => {
       return "refused";
     }
     show("open");
+    bound = named;
+    for (const instance of instances) {
+      if (instance.failed()) push(instance);
+    }
     // Every end of a connection aborts it.
     const lasted = setTimeout(() => (lostWaits = 0), lasting);
     mine.controller.signal.addEventListener("abort", () => clearTimeout(lasted));
@@ -355,23 +406,34 @@ const liveRegistry = (doc) => {
         // After a shutdown the pages of a restart spread their first
         // attempts; later ones wait as after a loss.
         if (cause === "shutdown") wait = Math.floor(Math.random() * shutdownSpread);
-        else wait = backoff(lostWait, lostWaits++);
+        else wait = backoff({ first: lostFirst, max: bound }, lostWaits++, bound);
     }
     if (wait === 0) {
       decide();
       return;
     }
+    retryCause = cause;
     retry = setTimeout(() => {
       retry = null;
       decide();
     }, wait);
   };
 
+  /**
+   * visibilityChanged decides again when the page shows or hides; shown
+   * during a wait after a loss, it connects at once.
+   */
+  const visibilityChanged = () => {
+    hurry();
+    decide();
+  };
   if (view !== null) {
     listen(view, "pagehide", () => close("hidden"));
-    listen(view, "pageshow", decide);
+    listen(view, "pageshow", visibilityChanged);
+    listen(view, "online", hurry);
+    onServerAnswer(view, answered);
   }
-  listen(doc, "visibilitychange", decide);
+  listen(doc, "visibilitychange", visibilityChanged);
 
   return {
     join: (ctx, instance) => {

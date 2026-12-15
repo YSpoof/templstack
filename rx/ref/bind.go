@@ -3,6 +3,7 @@ package ref
 import (
 	"context"
 	"reflect"
+	"slices"
 
 	"github.com/a-h/templ"
 
@@ -38,7 +39,7 @@ func checkbox(call string, v reflect.Value, options []rx.BindOption) bool {
 		return false
 	}
 	if len(options) > 0 {
-		panic(call + ": a checkbox writes its signal on each click; Lazy and Debounce apply to text and number fields")
+		panic(call + ": a checkbox or details element writes its signal at once; Lazy and Debounce apply to text and number fields")
 	}
 	return true
 }
@@ -51,6 +52,21 @@ func checkbox(call string, v reflect.Value, options []rx.BindOption) bool {
 func BindContentRef[T ~string | ~bool | ~int | ~float64](ctx context.Context, s rx.Signal[T], options ...rx.BindOption) templ.Attributer {
 	checkbox("rx.Bind", reflect.ValueOf(s.Get()), options) // panics on options for a checkbox
 	return templ.OrderedAttributes{model(ctx, "rx.Bind", options, s)}
+}
+
+// OpenRef is the generated form of Bind, BindAt and BindField on a details
+// element: the bool form's attributes with checked written as open, the
+// element's state. A Go helper for a details wraps its binding in it:
+// ref.OpenRef(ref.BindRef(ctx, more)). It panics on a binding of a value
+// that is no bool, which writes no checked.
+func OpenRef(a templ.Attributer) templ.Attributer {
+	open := slices.Clone(a.Items())
+	i := slices.IndexFunc(open, func(item templ.KeyValue[string, any]) bool { return item.Key == "checked" })
+	if i < 0 {
+		panic("ref.OpenRef: a binding on <details> takes a bool: its open state")
+	}
+	open[i].Key = "open"
+	return templ.OrderedAttributes(open)
 }
 
 // BindGroupRef is the generated form of BindGroup, with the marker

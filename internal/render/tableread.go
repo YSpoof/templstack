@@ -69,8 +69,9 @@ func TableEntries(html, token string) map[string]jsontext.Value {
 // parseTable: an object of the members s and f only, arrays; each signal
 // entry [id, TYPE, value] or with a binding, each derived entry
 // [id, "=", REF, PAYLOAD], each identity once; each form entry
-// [NAME, ERRORS] with a name, string messages, each name once. A repeated
-// member counts last, as JSON.parse keeps it.
+// [NAME, ERRORS] or [NAME, KEY, ERRORS] with a name, a key and string
+// messages, each name and key once. A repeated member counts last, as
+// JSON.parse keeps it.
 func parseTable(text string) (map[string]jsontext.Value, bool) {
 	var members map[string]jsontext.Value
 	if json.Unmarshal([]byte(text), &members, jsontext.AllowDuplicateNames(true)) != nil || members == nil {
@@ -96,13 +97,13 @@ func parseTable(text string) (map[string]jsontext.Value, bool) {
 		}
 		entries[key] = e
 	}
-	names := map[string]bool{}
+	instances := map[[2]string]bool{}
 	for _, e := range forms {
-		name, ok := formEntryName(e)
-		if !ok || names[name] {
+		instance, ok := formEntryInstance(e)
+		if !ok || instances[instance] {
 			return nil, false
 		}
-		names[name] = true
+		instances[instance] = true
 	}
 	return entries, true
 }
@@ -125,23 +126,68 @@ func signalEntryKey(e jsontext.Value) (string, bool) {
 	return key, derived || signal
 }
 
-// formEntryName returns the name of a well-formed form entry.
-func formEntryName(e jsontext.Value) (string, bool) {
+// formEntryInstance returns the name and the key ("" for none) of a
+// well-formed form entry, [NAME, ERRORS] or [NAME, KEY, ERRORS].
+func formEntryInstance(e jsontext.Value) ([2]string, bool) {
 	var m []jsontext.Value
-	if e.Kind() != '[' || json.Unmarshal(e, &m) != nil || len(m) != 2 || m[0].Kind() != '"' || m[1].Kind() != '{' {
-		return "", false
+	if e.Kind() != '[' || json.Unmarshal(e, &m) != nil || (len(m) != 2 && len(m) != 3) || m[0].Kind() != '"' || m[len(m)-1].Kind() != '{' {
+		return [2]string{}, false
 	}
-	var name string
+	var name, key string
 	var errs map[string]jsontext.Value
-	if json.Unmarshal(m[0], &name) != nil || name == "" || json.Unmarshal(m[1], &errs, jsontext.AllowDuplicateNames(true)) != nil {
-		return "", false
+	if json.Unmarshal(m[0], &name) != nil || name == "" || json.Unmarshal(m[len(m)-1], &errs, jsontext.AllowDuplicateNames(true)) != nil {
+		return [2]string{}, false
+	}
+	if len(m) == 3 && (m[1].Kind() != '"' || json.Unmarshal(m[1], &key) != nil || key == "") {
+		return [2]string{}, false
 	}
 	for _, msg := range errs {
 		if msg.Kind() != '"' {
-			return "", false
+			return [2]string{}, false
 		}
 	}
-	return name, true
+	return [2]string{name, key}, true
+}
+
+// scopedSignals returns, by shard instance, the signal entries of entries
+// declared inside the instance or a shard nested in it ("INSTANCE:n",
+// "INSTANCE.m:n") as a JSON object of [TYPE, value] by identity: what the
+// browser sends with a request of the instance (scopedSignals,
+// browser/shardRequest.js). A derived entry has no value of its own and is
+// left out, as the browser leaves it out.
+func scopedSignals(entries map[string]jsontext.Value) map[string]string {
+	byScope := map[string]map[string][2]jsontext.Value{}
+	for key, e := range entries {
+		id, scoped := strings.CutPrefix(key, `"`)
+		if !scoped {
+			continue // an identity outside every shard
+		}
+		id = strings.TrimSuffix(id, `"`)
+		var m []jsontext.Value
+		var typ string
+		if json.Unmarshal(e, &m) != nil || json.Unmarshal(m[1], &typ) != nil || typ == "=" {
+			continue
+		}
+		scope, _, _ := strings.Cut(id, ":")
+		for {
+			if byScope[scope] == nil {
+				byScope[scope] = map[string][2]jsontext.Value{}
+			}
+			byScope[scope][id] = [2]jsontext.Value{m[1], m[2]}
+			i := strings.LastIndexByte(scope, '.')
+			if i < 0 {
+				break
+			}
+			scope = scope[:i]
+		}
+	}
+	out := make(map[string]string, len(byScope))
+	for scope, signals := range byScope {
+		if text, err := json.Marshal(signals, json.Deterministic(true)); err == nil {
+			out[scope] = string(text)
+		}
+	}
+	return out
 }
 
 // resolveArguments returns payload, a shard start comment's arguments,

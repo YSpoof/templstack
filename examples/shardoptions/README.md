@@ -30,5 +30,5 @@ placeholder comes near, not before.
   headless Chrome loads the page and prints the document once it settled;
   the clock was rendered again by its polls. No test script runs in the page.
 
-Read `docs/shards.md` (When a shard asks: debounce, polling, lazy loading).
+Read `docs/shardoptions.md`.
 After editing, regenerate: `go run ./cmd/templstack generate examples/shardoptions`.

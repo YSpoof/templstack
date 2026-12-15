@@ -18,9 +18,11 @@ import (
 //	<button { on.Click(func() { field.Focus() })... }>Edit</button>
 //
 // The methods run in the browser only, and do nothing on the server. In the
-// browser a method does nothing when the element is not in the page or has
-// no such method (development mode logs that once). Only the methods below
-// reach the element: a handler never holds it.
+// browser a method does nothing when the element is not in the page, and
+// nothing when the element has no such method (development mode logs that
+// once). Only the methods below reach the element: a handler never holds it.
+//
+// ElementByID returns one that finds its element by its id instead.
 type ElementRef struct {
 	state *refState
 }
@@ -39,10 +41,29 @@ func Ref(ctx context.Context) ElementRef {
 	return ElementRef{state: &refState{id: id, rc: rc}}
 }
 
+// ElementByID returns an element reference that finds its element by its
+// DOM id when a method is called, so that a handler can act on an element of
+// another shard or render:
+//
+//	<button id="loadButton">Load</button>
+//	<dialog { on.Close(func() { ElementByID("loadButton").Focus() })... }>
+//
+// id is a constant string of at least one character and no space, and the
+// result is used only to call a method at once, in a handler or an effect
+// function: the generator refuses anything else. In the browser a method does
+// nothing when no element has the id (development mode logs that once per id
+// and method); with two, it acts on the first in document order. It does not
+// check that the framework rendered that element: strip or prefix the ids of
+// user content shown on the page, so it cannot take one over (docs/refs.md).
+func ElementByID(id string) ElementRef { return ElementRef{} }
+
 // Attr names the element it is spread on, <dialog { r.Attr()... }>, with the
 // attribute data-ts-ref. A ref names one element: a second Attr in the same
 // render fails the render.
 func (r ElementRef) Attr() templ.Attributer {
+	if r.state == nil {
+		panic(`rx.ElementByID: an element found by its id has no Attr; write id="..." on it`)
+	}
 	if r.state.placed {
 		panic("rx.Ref: ref " + r.state.id.Text() + " is already on an element; a ref names one element, so create one per element")
 	}
@@ -50,7 +71,12 @@ func (r ElementRef) Attr() templ.Attributer {
 	return templ.OrderedAttributes{{Key: "data-ts-ref", Value: r.state.rc.Marker(r.state.id.Text())}}
 }
 
-func (r ElementRef) owner() *render.Context { return r.state.rc }
+func (r ElementRef) owner() *render.Context {
+	if r.state == nil {
+		return nil
+	}
+	return r.state.rc
+}
 
 // Focus moves the keyboard focus to the element.
 func (r ElementRef) Focus() {}

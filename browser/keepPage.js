@@ -10,7 +10,7 @@
 // data-templstack-keep without the token is ignored on both sides.
 
 import { call, get, hasAttribute, insertBefore, moveBefore, ownerDocument, parentNode, removeChild, set } from "./dom.js";
-import { copyKept, isKept, keepAttribute, keepsWhole, keptNames, keyOf, sameName, unverifiedText, verifyKeep } from "./keep.js";
+import { copyKept, isKept, keepAttribute, keepsWhole, keptNames, keyOf, noKeyText, sameName, unverifiedText, verifyKeep } from "./keep.js";
 
 /**
  * keepReport returns the report of one navigation: in development mode it
@@ -51,7 +51,7 @@ const scan = (body, report, verified) => {
   for (const el of call(body, "querySelectorAll", `[${keepAttribute}]`)) {
     if (insideWhole(parentNode(el), body) || !verified(el)) continue;
     const key = keyOf(el) ?? "";
-    if (key === "") report("noKey", "an element with data-templstack-keep has no data-templstack-key or id, or an empty one; it is not kept across the navigation");
+    if (key === "") report("noKey", `${noKeyText} across the navigation`);
     else if (repeated.has(key)) report("repeated", `the key ${key} of an element with data-templstack-keep repeats in the page; nothing is kept for it across the navigation`);
     else marked.set(key, el);
   }

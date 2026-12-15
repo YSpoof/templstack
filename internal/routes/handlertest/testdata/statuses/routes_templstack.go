@@ -8,11 +8,12 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 
 	templstackc "github.com/a-h/templ"
-	templstackr1 "github.com/yspoof/templstack/internal/routes/handlertest/testdata/statuses/admin"
-	templstackr2 "github.com/yspoof/templstack/internal/routes/handlertest/testdata/statuses/posts"
-	templstackr3 "github.com/yspoof/templstack/internal/routes/handlertest/testdata/statuses/strict"
+	templstackr_admin "github.com/yspoof/templstack/internal/routes/handlertest/testdata/statuses/admin"
+	templstackr_posts "github.com/yspoof/templstack/internal/routes/handlertest/testdata/statuses/posts"
+	templstackr_strict "github.com/yspoof/templstack/internal/routes/handlertest/testdata/statuses/strict"
 	templstackui "github.com/yspoof/templstack/ui/gen"
 )
 
@@ -26,36 +27,7 @@ import (
 // another site gets 403 (ui.TrustOrigin admits an origin); one marked
 // open, as //templstack:handler POST open, is not, for other sites to call.
 func Handler() http.Handler {
-	templstackMux := http.NewServeMux()
-	templstackPage(templstackMux, "GET /admin", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr1.Layout(), templstackr1.Index()))
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE2, templstackE1)
-	}))
-	templstackPage(templstackMux, "GET /gone", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Gone())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	}))
-	templstackPage(templstackMux, "GET /posts/{id}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr2.Layout(), templstackr2.Post(templstackP1)))
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE3, templstackE1)
-	}))
-	templstackPage(templstackMux, "GET /strict/denied", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr3.Denied())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE4, templstackE1)
-	}))
-	templstackPage(templstackMux, "GET /{$}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
-	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
-		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE1)
-	}))
+	templstackMux := templstackRoutes()
 	templstackAssets := templstackui.Assets()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Development mode serves local names only, for every path.
@@ -78,11 +50,11 @@ func Handler() http.Handler {
 			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, templstackui.AssetsPath) || r.URL.Path == strings.TrimSuffix(templstackui.AssetsPath, "/") {
+		if templstackAsset(r.URL.Path) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
-		if !templstackFound(templstackMux, r) {
+		if !templstackFound(templstackMux, r.URL) {
 			templstackui.RouteNotFound(templstackNotFound).ServeHTTP(w, r)
 			return
 		}
@@ -90,13 +62,67 @@ func Handler() http.Handler {
 	})
 }
 
-// templstackFound reports whether a pattern of mux matches the path of r under
+// Serves reports whether the tree has something of its own for r's path (a
+// page, an endpoint, a browser file of the framework) under any method; it is
+// false where Handler would answer with its not-found page. It runs no
+// middleware and has no effect: an application with a router of its own asks
+// it before handing a request to Handler (docs/routing.md).
+func Serves(r *http.Request) bool {
+	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
+		return true
+	}
+	clean := templstackClean(r.URL.EscapedPath())
+	unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
+	return templstackAsset(unescaped) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: clean})
+}
+
+// templstackAsset reports whether p, a decoded clean path, is the framework's
+// browser files or the directory that holds them.
+func templstackAsset(p string) bool {
+	return strings.HasPrefix(p, templstackui.AssetsPath) || p == strings.TrimSuffix(templstackui.AssetsPath, "/")
+}
+
+// templstackRoutes returns the mux of the tree's pages and endpoints, which
+// Handler and Serves share: built on the first call, and read only after.
+var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
+	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /admin", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_admin.Layout(), templstackr_admin.Index()))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_admin, templstackE)
+	}))
+	templstackPage(templstackMux, "GET /gone", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), Gone())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	}))
+	templstackPage(templstackMux, "GET /posts/{id}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackr_posts.Post(templstackP1)))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_posts, templstackE)
+	}))
+	templstackPage(templstackMux, "GET /strict/denied", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackr_strict.Denied())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_strict, templstackE)
+	}))
+	templstackPage(templstackMux, "GET /{$}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), Home())
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	}))
+	return templstackMux
+})
+
+// templstackFound reports whether a pattern of mux matches the path of u under
 // a method the tree serves.
-func templstackFound(mux *http.ServeMux, r *http.Request) bool {
-	lookup := r.WithContext(r.Context())
+func templstackFound(mux *http.ServeMux, u *url.URL) bool {
 	for _, method := range []string{"GET"} {
-		lookup.Method = method
-		if _, pattern := mux.Handler(lookup); pattern != "" {
+		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
 			return true
 		}
 	}
@@ -138,7 +164,13 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Name:    "github.com/yspoof/templstack/internal/routes/handlertest/testdata/statuses",
 	Path:    "github.com/yspoof/templstack/internal/routes/handlertest/testdata/statuses",
 	Package: "statuses",
-	Pages:   []string{"/", "/admin", "/gone", "/posts/{}", "/strict/denied"},
+	Pages: []string{
+		"/",
+		"/admin",
+		"/gone",
+		"/posts/{}",
+		"/strict/denied",
+	},
 	Imports: []string{},
 })
 
@@ -156,13 +188,13 @@ func templstackNotFound(templstackR *http.Request, templstackStatus int) []func(
 	templstackS := templstackSegments(templstackR)
 	switch {
 	case len(templstackS) >= 1 && templstackS[0] == "admin":
-		return templstackErrors(templstackS, templstackStatus, templstackE2, templstackE1)
+		return templstackErrors(templstackS, templstackStatus, templstackE_admin, templstackE)
 	case len(templstackS) >= 1 && templstackS[0] == "posts":
-		return templstackErrors(templstackS, templstackStatus, templstackE3, templstackE1)
+		return templstackErrors(templstackS, templstackStatus, templstackE_posts, templstackE)
 	case len(templstackS) >= 1 && templstackS[0] == "strict":
-		return templstackErrors(templstackS, templstackStatus, templstackE4, templstackE1)
+		return templstackErrors(templstackS, templstackStatus, templstackE_strict, templstackE)
 	}
-	return templstackErrors(templstackS, templstackStatus, templstackE1)
+	return templstackErrors(templstackS, templstackStatus, templstackE)
 }
 
 // templstackErrors returns the error pages of pages, nearest first, each built
@@ -192,24 +224,24 @@ func templstackSegments(r *http.Request) []string {
 	return s
 }
 
-// templstackE1 renders the error page of the root inside its layouts.
-func templstackE1(templstackS []string, templstackStatus int) templstackc.Component {
+// templstackE renders the error page of the root inside its layouts.
+func templstackE(templstackS []string, templstackStatus int) templstackc.Component {
 	return templstackui.Wrap(Layout(), Oops(templstackStatus))
 }
 
-// templstackE2 renders the error page of admin inside its layouts.
-func templstackE2(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr1.Layout(), templstackr1.Oops(templstackStatus)))
+// templstackE_admin renders the error page of admin inside its layouts.
+func templstackE_admin(templstackS []string, templstackStatus int) templstackc.Component {
+	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_admin.Layout(), templstackr_admin.Oops(templstackStatus)))
 }
 
-// templstackE3 renders the error page of posts inside its layouts.
-func templstackE3(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr2.Layout(), templstackr2.Oops(templstackStatus)))
+// templstackE_posts renders the error page of posts inside its layouts.
+func templstackE_posts(templstackS []string, templstackStatus int) templstackc.Component {
+	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackr_posts.Oops(templstackStatus)))
 }
 
-// templstackE4 renders the error page of strict inside its layouts.
-func templstackE4(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), templstackr3.Oops(templstackStatus))
+// templstackE_strict renders the error page of strict inside its layouts.
+func templstackE_strict(templstackS []string, templstackStatus int) templstackc.Component {
+	return templstackui.Wrap(Layout(), templstackr_strict.Oops(templstackStatus))
 }
 
 // templstackString reads a string path value: any but . and .., which would

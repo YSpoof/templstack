@@ -1,0 +1,31 @@
+package bindfield
+
+import (
+	"time"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Fields binds each element a field of a struct can have, an element that
+// writes its own value or checked, a named field type and a field named by
+// a variable.
+templ Fields(field string) {
+	{{ car := State(ctx, Car{Model: "Golf", Year: 2020}) }}
+	<input { BindField(car, "Model")... }/>
+	<input type="number" { BindField(car, "Cost")... }/>
+	<input type="number" { BindField(car, "Year", Lazy)... }/>
+	<input type="range" { BindField(car, "Price", Debounce(300*time.Millisecond))... }/>
+	<textarea { BindField(car, "Model", Lazy)... }>{ car.Get().Model }</textarea>
+	<select { BindField(car, "Color")... }><option value="red">red</option></select>
+	<input type="checkbox" { BindField(car, "Used")... }/>
+	<input type="checkbox" checked { BindField(car, "Used")... }/>
+	<input value="x" { BindField(car, "Model")... }/>
+	<input { BindField(car, field)... }/>
+	<input type="checkbox" checked { BindField(car, field)... }/>
+	@Panel(car)
+}
+
+// Panel binds a field of a signal passed to it.
+templ Panel(car Signal[Car]) {
+	<input { BindField(car, "Model")... }/>
+}

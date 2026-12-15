@@ -329,6 +329,32 @@ func TestShardStartsResolveTable(t *testing.T) {
 	}
 }
 
+// TestShardStartsSignals: each start carries the table's signal entries of
+// its instance and of the shards nested in it, as [TYPE, value] by
+// identity, what the browser's scopedSignals sends; no page-scope or
+// derived entry, no entry of an instance that only shares a prefix, and
+// none without a table.
+func TestShardStartsSignals(t *testing.T) {
+	shards := `<!--ts# TOKEN s.x 1 []--><!--ts# TOKEN s.x 1.2 []--><!--/ts# TOKEN--><!--/ts# TOKEN--><!--ts# TOKEN s.x 12 []--><!--/ts# TOKEN--><!--ts# TOKEN s.x 3 []--><!--/ts# TOKEN-->`
+	table := `<!--ts= TOKEN {"s":[[0,"i","5"],["1:0","i","1"],["1:1","=","x.d",[["1:0"]]],["1:2","t","go",["q","search","go"]],["1.2:0","b",true],["12:0","i","9"]]}-->`
+	want := map[string]string{
+		"1":   `{"1.2:0":["b",true],"1:0":["i","1"],"1:2":["t","go"]}`,
+		"1.2": `{"1.2:0":["b",true]}`,
+		"12":  `{"12:0":["i","9"]}`,
+		"3":   "",
+	}
+	for _, s := range ShardStarts(shards+table, "TOKEN") {
+		if s.Signals != want[s.Instance] {
+			t.Errorf("instance %s: %s, want %s", s.Instance, s.Signals, want[s.Instance])
+		}
+	}
+	for _, s := range ShardStarts(shards, "TOKEN") {
+		if s.Signals != "" {
+			t.Errorf("instance %s without a table: %s", s.Instance, s.Signals)
+		}
+	}
+}
+
 // StripFramework drops the signal table of the token and keeps one of
 // another token, as the browser ignores it.
 func TestStripFrameworkTable(t *testing.T) {

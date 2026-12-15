@@ -123,6 +123,12 @@ export const copyKept = (from, to, names) => {
 export const unverifiedText = "data-templstack-keep without the render's token is ignored; write { Keep()... } in the template";
 
 /**
+ * noKeyText is the development report of a mark on an element without a key;
+ * keepPage.js appends " across the navigation".
+ */
+export const noKeyText = "an element with data-templstack-keep has no data-templstack-key or id, or an empty one; it is not kept";
+
+/**
  * keepElements applies the rule to one level of a morph: olds are the old
  * children, news the answer's, kept the morph's pairing (news index -> old
  * or null), keyed whether keys are unique on both sides. options.token is
@@ -135,8 +141,9 @@ export const unverifiedText = "data-templstack-keep without the render's token i
  * visitor's listed attributes are copied onto the answer's element, which
  * the morph then follows.
  * options.keepReport(message) is told what the author may not expect: a
- * mark without the answer's token, a name a list holds that it does not
- * keep, a kept frame whose answer would load something else.
+ * mark without the answer's token, a mark on an element without a key, a
+ * name a list holds that it does not keep, a kept frame whose answer would
+ * load something else.
  */
 export const keepElements = (olds, news, kept, keyed, options = {}) => {
   const report = options.keepReport ?? (() => {});
@@ -149,9 +156,13 @@ export const keepElements = (olds, news, kept, keyed, options = {}) => {
   const named = (node) => (keyOf(node) ?? "") !== "";
   for (const old of olds) if (isKept(old) && named(old)) byKey.set(keyOf(old), old);
   news.forEach((node, i) => {
-    if (!marked(node) || !named(node)) return;
+    if (!marked(node)) return;
     if (!verifyKeep(node, token)) {
       report(unverifiedText);
+      return;
+    }
+    if (!named(node)) {
+      report(noKeyText);
       return;
     }
     const old = byKey.get(keyOf(node));

@@ -153,9 +153,9 @@ func encodeStream(stream any, args []any) (path string, body []byte, value refle
 // encodeShard returns the path and the body of a request of the shard name
 // for its placement instance, whose arguments the page wrote as placed.
 // Without args the placed arguments are sent; with args, checked as call
-// arguments, their values, a signal argument keeping its identity. The
-// signals of the instance's scope are sent empty.
-func encodeShard(name, instance, placed string, args []any) (path string, body []byte, err error) {
+// arguments, their values, a signal argument keeping its identity. signals
+// is the JSON object of the signals of the instance's scope, "" for none.
+func encodeShard(name, instance, placed, signals string, args []any) (path string, body []byte, err error) {
 	sh := lookupShard(name)
 	if sh == nil {
 		return "", nil, fmt.Errorf("shard %s was never created", name)
@@ -181,7 +181,10 @@ func encodeShard(name, instance, placed string, args []any) (path string, body [
 			return "", nil, fmt.Errorf("shard %s, argument %d: %w", name, i+1, err)
 		}
 	}
-	body, err = json.Marshal(map[string]any{"instance": instance, "args": out, "signals": map[string]any{}})
+	if signals == "" {
+		signals = "{}"
+	}
+	body, err = json.Marshal(map[string]any{"instance": instance, "args": out, "signals": jsontext.Value(signals)})
 	return shardPath + name, body, err
 }
 
@@ -215,10 +218,11 @@ func shardEntry(p shardParam, placed jsontext.Value, values []reflect.Value, i i
 	return []any{signal[0], p.descriptor, value}, nil
 }
 
-// formTarget returns the URL that the form form, a declared form value,
-// posts to from page, a path and query, and the form's name.
+// formTarget returns the URL that the form form, a declared form value or
+// an instance of one (Form.At), posts to from page, a path and query, and
+// the form's name.
 func formTarget(page string, form any) (target, name string, err error) {
-	name, ok := render.FormOf(form)
+	name, key, ok := render.FormOf(form)
 	if !ok {
 		return "", "", fmt.Errorf("%T is no form", form)
 	}
@@ -229,7 +233,7 @@ func formTarget(page string, form any) (target, name string, err error) {
 	if err != nil || !strings.HasPrefix(page, "/") || strings.HasPrefix(page, "//") || u.Host != "" {
 		return "", "", fmt.Errorf("the page %q is not a path that starts with one /", page)
 	}
-	action, err := url.Parse(render.FormAction(u, name))
+	action, err := url.Parse(render.FormAction(u, name, key))
 	if err != nil {
 		return "", "", err
 	}
@@ -246,15 +250,22 @@ func formFiles(name string) []string {
 }
 
 // requestHeaders returns the headers a browser and its runtime send with a
-// request of kind, from a page of origin.
+// request of kind, from a page of origin. Sec-Fetch-Site goes to a
+// trustworthy origin only: https, or a plain HTTP page on the local
+// machine. A browser sends no Sec-Fetch-* header from any other plain HTTP
+// page.
 func requestHeaders(kind link.RequestKind, origin string) http.Header {
 	h := http.Header{}
-	if kind == link.DocumentLoad {
-		h.Set("Sec-Fetch-Site", "none")
-		return h
+	if u, err := url.Parse(origin); err == nil && (u.Scheme == "https" || localHost(u.Host)) {
+		site := "same-origin"
+		if kind == link.DocumentLoad {
+			site = "none"
+		}
+		h.Set("Sec-Fetch-Site", site)
 	}
-	h.Set("Sec-Fetch-Site", "same-origin")
 	switch kind {
+	case link.DocumentLoad:
+		return h
 	case link.Navigation:
 		h.Set(navigateHeader, "1")
 		return h

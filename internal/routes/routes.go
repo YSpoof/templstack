@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
+	"go/format"
+	"go/scanner"
 	"go/token"
 	"slices"
 	"strings"
@@ -244,8 +246,36 @@ func GenerateOutput(config Config, dirs []Dir) (*Output, error) {
 	}
 	out := t.emit(routes)
 	out.tree = t
+	if out.Source, err = formatted(FileName, out.Source); err != nil {
+		return nil, err
+	}
 	if links != nil {
-		out.Links = &Links{Rel: links.dir.Rel, Source: t.emitLinks(links)}
+		src, err := formatted(LinksFileName, t.emitLinks(links))
+		if err != nil {
+			return nil, err
+		}
+		out.Links = &Links{Rel: links.dir.Rel, Source: src}
 	}
 	return out, nil
+}
+
+// formatted returns the source of the generated file name as gofmt writes
+// it, so that no generated file depends on the care of the text that emitted
+// it. An error means the generator wrote invalid Go: it names the file and
+// shows the lines around the reported position.
+func formatted(name string, src []byte) ([]byte, error) {
+	out, err := format.Source(src)
+	if err == nil {
+		return out, nil
+	}
+	line := 1
+	if list, ok := err.(scanner.ErrorList); ok && len(list) > 0 {
+		line = list[0].Pos.Line
+	}
+	lines := strings.Split(string(src), "\n")
+	var around strings.Builder
+	for i := max(line-2, 1); i <= min(line+2, len(lines)); i++ {
+		fmt.Fprintf(&around, "\n%5d  %s", i, lines[i-1])
+	}
+	return nil, fmt.Errorf("routes: the generated %s is not valid Go, a mistake of the generator: %w%s", name, err, around.String())
 }

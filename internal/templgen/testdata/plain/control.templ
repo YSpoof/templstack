@@ -1,0 +1,24 @@
+package plain
+
+import "strconv"
+
+// List has if, else if, else, for and switch.
+templ List(items []string, kind int) {
+	if len(items) == 0 {
+		<p>none</p>
+	} else if len(items) == 1 {
+		<p>one</p>
+	} else {
+		<ul>
+			for i, item := range items {
+				<li data-i={ strconv.Itoa(i) }>{ item }</li>
+			}
+		</ul>
+	}
+	switch kind {
+		case 0:
+			<span>zero</span>
+		default:
+			<span>other</span>
+	}
+}

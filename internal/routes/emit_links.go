@@ -3,7 +3,6 @@ package routes
 import (
 	"bytes"
 	"fmt"
-	"go/format"
 	"maps"
 	"net/url"
 	"path"
@@ -165,8 +164,8 @@ func (t *tree) emitLinks(s *linkSet) []byte {
 		}
 	}
 	slices.Sort(imported)
-	for i, p := range slices.Compact(imported) {
-		e.aliases[p] = "templstackt" + strconv.Itoa(i+1)
+	for _, p := range slices.Compact(imported) {
+		e.aliases[p] = typeAlias(t.dirs[0].ImportPath, p)
 	}
 	var funcs bytes.Buffer
 	for _, l := range s.links {
@@ -211,11 +210,7 @@ func templstackURL(s string) templstackc.SafeURL {
 		b.WriteString(linkHelpers[name].src)
 	}
 	e.assertions()
-	src, err := format.Source(b.Bytes())
-	if err != nil {
-		panic("routes: the links file does not format: " + err.Error() + "\n" + b.String())
-	}
-	return src
+	return b.Bytes()
 }
 
 // assertions writes, for every imported parameter type, an instantiation

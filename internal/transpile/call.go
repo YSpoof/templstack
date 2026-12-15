@@ -25,6 +25,9 @@ func (t *translator) call(c *ast.CallExpr) string {
 	if js, ok := t.dispatchCall(c, obj); ok {
 		return js
 	}
+	if t.elementByIDCall(c) {
+		return ""
+	}
 	if isProcConstructor(obj) {
 		t.reject(c.Pos(), "creating a procedure")
 		return ""

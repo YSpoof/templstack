@@ -17,6 +17,7 @@ import { aroundSwap } from "./transition.js";
 import { busyAttribute, navigationMarked } from "./busy.js";
 import { leavePage } from "./leave.js";
 import { documentLoadStarted } from "./documentLoad.js";
+import { serverAnswered } from "./stale.js";
 import { checkDestination, differsOnlyInFragment, followsInPlace, movesWithinPage, fragmentId, isPageList, matchesPage, prefetches, shouldHandle } from "./navigateRules.js";
 
 export const reloadAttribute = "data-templstack-reload";
@@ -298,6 +299,7 @@ export const createPages = (document, startPage, driver, patterns) => {
     const final = new URL(response.url || url);
     const page = response.headers.get("X-Templstack-Page");
     const redirect = response.headers.get(redirectHeader);
+    if (build !== null && page === build) serverAnswered(window);
     if (priority !== null && response.status === 204 && redirect === null) {
       throw Object.assign(new Error(`${url.href} is not fetched ahead`), { declined: true });
     }

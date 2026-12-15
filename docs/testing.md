@@ -41,8 +41,9 @@ func TestHome(t *testing.T) {
 comments, the signal table (`<!--ts= TOKEN ...-->`, which `Body` keeps) and the
 `data-ts-` attributes that carry the render's token, every
 attribute named `data-templstack` or starting with `data-templstack-`
-(author-written ones such as `data-templstack-reload` too, and any the
-framework adds later), the runtime's script element (`ui.Scripts()`'s or one
+(author-written ones such as `data-templstack-reload` too, `data-templstack-key`
+of a keyed row, which a test reads from `Body`, and any the framework adds
+later), the runtime's script element (`ui.Scripts()`'s or one
 written by hand at `/_templstack/runtime.js`), the `modulepreload` links of
 `ui.Scripts()`, whose URLs change with every framework version, and the
 stylesheet's link element. Nothing else changes, so a test can compare exact
@@ -74,7 +75,15 @@ A client keeps the cookies its answers set, the session's `__Host-` cookie
 included, sends them with its later requests and drops deleted ones. Two
 clients share none. `c.Cookie(name)` reads a cookie as `ui.Cookie` does,
 `c.SetCookie(name, value)` plants one as `ui.SetCookie` writes it; the name
-has no prefix in either mode, and the session's may be read or planted.
+has no prefix in either mode, and the session's may be read or planted. The
+client's requests are HTTPS, so a handler behind `ui.PlainHTTP` gives it the
+cookies of the secure form, as `ui.Hosts` does (`TestPlainHTTPHandler`); for
+the plain form, see "Plain HTTP" below.
+
+A cookie the application names itself, such as a legacy `sid`, goes in the
+client's header: after `c.Header.Set("Cookie", "sid=legacy")` every request,
+`Do` included, carries it beside the jar's cookies; a `Cookie` header of the
+request given to `Do` replaces them (`TestRecipeOwnCookie`).
 
 ## Headers
 
@@ -128,6 +137,37 @@ from its own goroutine. The clients share one cookie jar, safe for
 concurrent use; set `c.Header` before parallel subtests start, and change
 only a subtest's own client's `Header` after.
 
+## Plain HTTP
+
+`uitest.NewPlain(t, h, "192.168.1.5:8080")` is a browser on the plain HTTP
+page `http://192.168.1.5:8080`, for a handler served with `ui.PlainHTTP`, or
+with `ui.Hosts` over plain HTTP by mistake.
+
+```go
+func TestPlainSignIn(t *testing.T) {
+	c := uitest.NewPlain(t, ui.PlainHTTP(Handler(), "192.168.1.5:8080"), "192.168.1.5:8080")
+	uitest.Value[bool](c.Call(signIn, "ana", "secret"))
+	if c.Cookie("session") == "" {
+		t.Error("the sign-in left no session")
+	}
+}
+```
+
+It sends no TLS and no `Sec-Fetch-*`, so the cross-origin check compares
+`Origin` with `Host`. Its jar keeps what that browser keeps: behind
+`ui.Hosts` outside development mode nothing, so a sign-in does not last.
+Development mode answers 403 to a name other than an IP address,
+`localhost`, `.localhost` or `TEMPLSTACK_DEV_HOSTS`
+(`ui/uitest/plain_test.go`).
+
+A local host (`localhost`, a name under `.localhost`, a loopback address)
+is different: a browser treats it as a secure context although there is no
+TLS, so its client sends the `Sec-Fetch-*` headers of `New`'s requests and
+keeps `Secure` and `__Host-` cookies, and `Cookie`, `SetCookie` and
+`Flash` work behind `ui.Hosts` and `ui.PlainHTTP` alike. For a local tool
+behind its own host guard: `uitest.NewPlain(t, guard(Handler()),
+"127.0.0.1:47600")` (`ui/uitest/plainlocal_test.go`).
+
 ## Any other request
 
 ```go
@@ -146,9 +186,10 @@ func TestStaleBuild(t *testing.T) {
 
 `c.Do(r)` sends a request no helper sends, such as a refused or forged one,
 or one with `X-Templstack-Page`. It keeps `r`'s method, path, headers and
-body, makes it an HTTPS request to `localhost`, puts `c.Header` under `r`'s
-headers and adds the client's cookies unless `r` has a `Cookie` header. It
-adds no other header. `Do` and `Body` depend on the wire format.
+body, makes it a request to the client's origin (HTTPS to `localhost` for
+`New`), puts `c.Header` under `r`'s headers and adds the client's cookies
+unless `r` has a `Cookie` header. It adds no other header. `Do` and `Body`
+depend on the wire format.
 
 ## Procedures and streams
 
@@ -215,6 +256,19 @@ run the test in a `testing/synctest` bubble, where a stream that waits a
 second between values takes no real time. A client starts no goroutine of
 its own, so it works in a bubble.
 
+Live shards work in a bubble too. `ui.Invalidate` needs no connection, so
+code under test calls it in a bubble or not, and its 100 ms rule runs on the
+caller's clock: in a bubble the first frame goes out at once and the
+trailing one after 100 ms of fake time (`time.Sleep`, then
+`synctest.Wait`). A test that ends with a trailing frame pending leaves the
+shard working for the other tests of the binary. A live connection opened
+in a bubble must end before the test function returns: cancel its request's
+context and wait for the handler, or the bubble reports it blocked. While it
+is open, nothing outside the bubble may call `ui.Invalidate` for its shards
+(a parallel test, a goroutine started earlier): Go stops the test binary with
+`send on synctest channel from outside bubble`. `uitest` has no helper that
+reads live frames yet.
+
 ## Shards
 
 ```go
@@ -235,9 +289,16 @@ A signal argument the page placed as `[0]` takes its type and value from the
 answer's signal table; one the table lacks fails `Refresh`, naming the shard
 and the identity. `c.Refresh(placement)` renders it again with the placed arguments, or with
 new ones, checked as `Call` checks them; a signal argument takes the value
-and keeps its identity. The signals of the shard's own scope are sent
-empty, so content that reads its own state renders from initial values,
-where a browser would send the visitor's.
+and keeps its identity. It sends the signals of the shard's scope, its own
+and those of shards nested in it, with the values the answer's signal table
+holds, as a browser does on its first refresh; a signal no marker captures
+never reaches the browser and is not sent either. A test cannot set a state
+value directly: reach it as the page does, through the arguments or a
+preceding call, and refresh a placement of the answer that shows it.
+
+A placement is not bound to its client: to test what a visitor who is
+signed out gets, take it from a signed-in client's page and refresh it from
+a client without the session, then read `Status` (`TestRecipeShardSignedOut`).
 
 ## Forms
 
@@ -292,11 +353,24 @@ func TestSignUp(t *testing.T) {
 ## Known gaps
 
 - The refusal of another host in development mode cannot be tested through
-  `Do`, which replaces the host with `localhost`.
-- The client's cookie jar checks neither the `__Host-` rules nor `SameSite`:
-  a cookie a browser would reject can pass.
-- Scoped signals of a shard are sent empty (see Shards), and no JavaScript
-  runs: what the runtime does with an answer is the browser tests' work.
+  `Do` of a client of `New`, which replaces the host with `localhost`; a
+  client of `NewPlain` reaches it.
+- The jar of a client of `New` checks neither the `__Host-` rules nor
+  `SameSite`, and that of `NewPlain` no `SameSite`: a cookie a browser would
+  reject can pass.
+- A browser sends `Origin: null` on a form posted from a page with
+  `Referrer-Policy: no-referrer`, which the framework's check refuses over
+  plain HTTP (no `Sec-Fetch-Site` there); `NewPlain` sends
+  `Origin: http://host`, so a test passes where such a page fails.
+- `NewPlain` fails the test for a host with `:80`: a browser sends no port
+  for http's default one, so write `"lan.example"`, or a test passes where
+  the browser, sending `Host: lan.example`, gets 403.
+- A shard's scoped signals are sent with the values the page rendered,
+  never with ones a visitor changed in the browser (see Shards), and no
+  JavaScript runs: what the runtime does with an answer is the browser tests' work, and so
+  is what a content security policy refuses: both the nonce policy of
+  `examples/csp` and `script-src 'self'` run in headless Chrome
+  (`docs/security.md`).
 
 ## What is promised
 

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
 
@@ -10,7 +12,9 @@ import (
 // Refs is the page for /: a field that Edit focuses and selects, and a
 // dialog that a button opens as a modal and another closes. Escape closes
 // the dialog too; on.Close then sets the state, as the dialog's own button
-// does by itself.
+// does by itself. Below, a second dialog in a shard of its own, open while
+// the URL state dialog is true, gives the focus back to the button of
+// another shard that opens it.
 //
 //templstack:page
 templ Refs() {
@@ -18,6 +22,7 @@ templ Refs() {
 	{{ dialog := Ref(ctx) }}
 	{{ name := State(ctx, "Ada") }}
 	{{ open := State(ctx, false) }}
+	{{ show := Query(ctx, "dialog", false) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -40,6 +45,45 @@ templ Refs() {
 				<p>Hello, { name.Get() }.</p>
 				<button class="close" { on.Click(func() { dialog.Close(); open.Set(false) })... }>Close</button>
 			</dialog>
+			@loader.Component()
+			@notice.Component(show)
 		</body>
 	</html>
+}
+
+// Loader is the shard of the button that opens the dialog: it adds a history
+// entry whose URL state opens it, so Back closes it and Forward opens it
+// again. Each render gives the button a new key, so a render again replaces
+// it.
+templ Loader() {
+	{{ n := renders.Add(1) }}
+	<p>
+		<button id="loadButton" data-templstack-key={ strconv.FormatInt(n, 10) } { on.Click(func() { ui.Go("/?dialog=true") })... }>Load</button>
+		Rendered { strconv.FormatInt(n, 10) } times.
+	</p>
+}
+
+// Notice is the shard of the dialog, open while show, the page's URL state,
+// is true: at the start (a restored page), and on each change. When it
+// closes, the focus goes back to the button of the other shard, which the
+// browser cannot do when that button never had the focus (opened by Forward
+// or a restored page) or was replaced meanwhile (Load again).
+templ Notice(show Signal[bool]) {
+	{{ dialog := Ref(ctx) }}
+	<dialog class="notice" { dialog.Attr()... } { on.Mount(func() {
+		if show.Get() {
+			dialog.ShowModal()
+		}
+	})... } { on.Close(func() { show.Set(false); ElementByID("loadButton").Focus() })... }>
+		<p>Loaded.</p>
+		<button class="again" { on.Click(func() { loader.Refresh() })... }>Load again</button>
+		<button class="done" { on.Click(func() { dialog.Close() })... }>Close</button>
+	</dialog>
+	@Effect(show.Get(), func(v bool) {
+		if v {
+			dialog.ShowModal()
+		} else {
+			dialog.Close()
+		}
+	})
 }

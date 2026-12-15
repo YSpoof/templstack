@@ -96,3 +96,57 @@ func TestQueryPanics(t *testing.T) {
 		}()
 	}
 }
+
+// A flag starts from the page request's query; the cases of the presence
+// rule are browser/testdata/query.json's, which QueryHas runs.
+func TestQueryFlagStartsFromTheRequest(t *testing.T) {
+	for target, want := range map[string]bool{"/?add=": true, "/": false} {
+		if got := rx.QueryFlag(pageAt(target), "add").Get(); got != want {
+			t.Errorf("%.40s: got %v", target, got)
+		}
+	}
+	if rx.QueryFlag(ui.NewContext(context.Background()), "add").Get() {
+		t.Error("without a request: true")
+	}
+}
+
+// A flag's entries carry Query's binding with the member "flag".
+func TestQueryFlagEntriesCarryTheBinding(t *testing.T) {
+	ctx := pageAt("/?add=")
+	add := rx.QueryFlag(ctx, "add")
+	items := ref.AttrRef(ctx, "title", "00000a5e.0", "x", add).Items()
+	want := irender.Marker(ctx, `b title [[0,"b",true,["q","add",false,"flag"]]]`)
+	if len(items) != 2 || items[1].Value != want {
+		t.Errorf("got %v, want %q", items, want)
+	}
+}
+
+// Scenario "A flag and a value on one key", and a flag in a shard.
+func TestQueryFlagPanics(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		f    func(ctx context.Context)
+		want string
+	}{
+		{"flag then value", func(ctx context.Context) { rx.QueryFlag(ctx, "add"); rx.Query(ctx, "add", "") }, `Query: key "add" declared twice`},
+		{"value then flag", func(ctx context.Context) { rx.Query(ctx, "add", ""); rx.QueryFlag(ctx, "add") }, `QueryFlag: key "add" declared twice`},
+		{"flag twice", func(ctx context.Context) { rx.QueryFlag(ctx, "add"); rx.QueryFlag(ctx, "add") }, `QueryFlag: key "add" declared twice`},
+		{"in a shard", func(ctx context.Context) {
+			ctx, _, err := irender.EnterShard(ctx, "x.s")
+			if err != nil {
+				t.Fatal(err)
+			}
+			rx.QueryFlag(ctx, "add")
+		}, "QueryFlag declares URL state \"add\" inside shard instance"},
+		{"reserved", func(ctx context.Context) { rx.QueryFlag(ctx, "_form") }, `QueryFlag: key "_form" is not an ASCII letter`},
+	} {
+		func() {
+			defer func() {
+				if got, _ := recover().(string); !strings.Contains(got, c.want) {
+					t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
+				}
+			}()
+			c.f(pageAt("/"))
+		}()
+	}
+}

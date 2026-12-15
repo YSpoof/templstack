@@ -96,15 +96,42 @@ var Strings = []any{
 
 // Statements lists statements outside the vocabulary.
 var Statements = []any{
-	func(v int) int { // want "switch statement"
+	func(v int) int { // want "fallthrough is not supported in a reactive expression; repeat the statements or use one case with several values"
 		switch v {
 		case 1:
+			fallthrough
+		case 2:
 			return 1
 		}
 		return 0
 	},
-	func(v any) { // want "type switch statement"
+	func(v any) { // want "type switch statement is not supported in a reactive expression; switch on a value instead, or use if statements"
 		switch v.(type) {
+		}
+	},
+	func() int { // want "operator == on rx.Signal[int]"
+		switch count {
+		case count:
+			return 1
+		}
+		return 0
+	},
+	func() int { // want "reading a next to a call that may change it"
+		a := 1
+		f := func() int { a = 10; return 0 }
+		switch 1 {
+		case a + f():
+			return 1
+		}
+		return 0
+	},
+	func() { // want "label"
+	outer:
+		for {
+			switch {
+			case true:
+				break outer
+			}
 		}
 	},
 	func() { // want "range loop"
@@ -331,6 +358,21 @@ var Refs = []any{
 	func() { box.Attr() },                      // want "calling Attr of an element reference"
 	func() bool { return box == box },          // want "using the element reference box"
 }
+
+// ElementsByID lists uses of rx.ElementByID other than a method call with a
+// constant id in a handler or an effect function.
+var ElementsByID = []any{
+	func() { rx.ElementByID(s).Focus() },                                // want "the id of rx.ElementByID must be a constant string, as rx.ElementByID(\"loadButton\")"
+	func() { rx.ElementByID("").Focus() },                               // want "rx.ElementByID(\"\"): an id has at least one character and no spaces"
+	func() { rx.ElementByID("load button").Blur() },                     // want "rx.ElementByID(\"load button\"): an id has"
+	func() { b := rx.ElementByID("loadButton"); b.Focus() },             // want "using rx.ElementByID except to call a method of its result, as rx.ElementByID(\"loadButton\").Focus()"
+	func() { rx.ElementByID("loadButton").Attr() },                      // want "an element found by its id has no Attr; write id=\"loadButton\" on the element"
+	func() bool { rx.ElementByID("loadButton").Focus(); return true }(), // want "acting on an element outside a handler"
+	func() { _ = focusOpener() },                                        // want "acting on an element outside a handler"
+}
+
+// focusOpener is a package function: pure, so it cannot act on the page.
+func focusOpener() bool { rx.ElementByID("loadButton").Focus(); return true }
 
 // Optimistic lists SetOptimistic outside the root literal of a handler, a
 // trigger or an Effect function.

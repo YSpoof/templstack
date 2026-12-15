@@ -12,8 +12,9 @@ func isForm(t types.Type) bool { return isNamed(t, uiPath, "Form") }
 // formCall translates f.Error(x), f.Progress(), f.Sent() and f.Total() of
 // a form, reactive reads of the page's form state, and f.Reset() and
 // f.Cancel(), statements of a handler only, f.Name(r, i, x), the name of a
-// row's field, and rejects Values and Attrs, which run on the server only;
-// Pending and Failed are procState's. It returns false for any other call.
+// row's field, and rejects Values and Attrs, which run on the server only,
+// and At, whose instance is bound outside the expression; Pending and
+// Failed are procState's. It returns false for any other call.
 func (t *translator) formCall(c *ast.CallExpr, sel *ast.SelectorExpr) (string, bool) {
 	switch method := t.method(sel, isForm); method {
 	case "Error":
@@ -38,6 +39,10 @@ func (t *translator) formCall(c *ast.CallExpr, sel *ast.SelectorExpr) (string, b
 		return "(" + t.expr(c.Args[0]) + ` + "." + $.itoa(` + t.expr(c.Args[1]) + `) + "." + ` + t.expr(c.Args[2]) + ")", true
 	case "Values", "Attrs":
 		t.reject(c.Pos(), types.ExprString(sel)+", which runs on the server only,")
+		return "", true
+	case "At":
+		// An instance is a value the expression captures.
+		t.fail(c.Pos(), types.ExprString(c)+" in a reactive expression: bind the instance outside it, {{ rf := "+types.ExprString(c)+" }}, and read rf")
 		return "", true
 	}
 	return "", false

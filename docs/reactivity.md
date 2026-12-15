@@ -5,7 +5,7 @@ page. The browser keeps the text, attributes, classes and styles up to date
 from signals. Structure (`if`, `for`) is not rendered in the browser: see the
 last section. Write the code with `import . "github.com/yspoof/templstack/rx"`; see
 `docs/templates.md` for the basics (state, reactive text, attributes, event
-handlers). The examples here come from `examples/counter`, `toggles`, `effects`, `lists`, `refs` and
+handlers). The examples here come from `examples/counter`, `toggles`, `effects`, `lists` and
 `internal/templgen/testdata`.
 One page to run: `examples/counter` (a derived value; `examples/README.md` lists the others).
 
@@ -20,8 +20,11 @@ One page to run: `examples/counter` (a derived value; `examples/README.md` lists
 Reads are explicit (`Get()`), as in Solid. An effect names the value it
 watches, and its function is not tracked. `templstack generate` rewrites `Derived`,
 `Effect`, `Class` and `Style` into forms that tell the browser what to run;
-plain `templ generate` leaves them unrewritten, and the render fails with a
-message that names `templstack generate`. Errors and warnings have
+plain `templ generate` leaves them unrewritten, and the render of an `Effect`,
+`Class` or `Style` fails with a message that names `templstack generate`. An
+unrewritten `Derived` does not fail: it renders as a constant that never
+changes in the browser, which is what the generator leaves for a `Derived`
+whose expression reads no state, with a warning. Errors and warnings have
 the form `file.templ:line:column: message`; warnings follow `warning: `
 (`cmd/templstack/generate_test.go`).
 
@@ -57,47 +60,8 @@ its captures, which the browser reads too. [`internal/render/table.go`,
 
 ## URL state
 
-```templ
-{{ q := Query(ctx, "q", "") }}
-{{ page := Query(ctx, "page", 1) }}
-<input type="search" { Bind(q)... }/>
-@results.Component(q, page)
-```
-
-`Query(ctx, key, initial)` returns a signal like `State`, of type `int`,
-`float64`, `string` or `bool`, whose value lives in the page URL's query under
-`key`. The server starts it from the page request's URL when exactly one pair
-carries the key and its value is in the type's text form (an `int` or a
-`float64` as the browser writes it: `5`, `1.5`, `-0`, `NaN`; a `bool` as `true`
-or `false`; at most 1024 bytes); anything else (absent, repeated, malformed,
-`05`, `1.50`) gives `initial`, never an error page. So a reload, a shared link
-and a visitor without JavaScript get the state the URL names.
-
-A change is written back to the address bar 300 ms after the last one, and at
-least a second after the previous write (browsers limit how often a page may
-replace its address),
-replacing the current history entry, never adding one: the key's pair is set
-where it was or appended, and removed when the value equals `initial`; other
-pairs and the fragment stay. A field bound with `Bind(q, Debounce(...))` writes
-the signal after its own delay, and the 300 ms start then. The address gets
-the signal's value, never an optimistic guess (`SetOptimistic`): a guess taken
-back writes nothing. A waiting write is
-made at once when a navigation starts or the page is hidden, and dropped by
-back or forward; while a navigation is under way nothing is written, and a
-change made meanwhile is written if the page stays. A link, a GET form, `ui.Go` or `ui.Replace` to the page on
-screen that changes only its URL-state keys adds an entry (or replaces it) and
-sets the signals without a fetch, a pending mark or the leave guard's question;
-back and forward between such entries set them again at the entry's scroll
-position (`docs/navigation.md`).
-
-A key is an ASCII letter, then ASCII letters, digits, `-`, `_` and `.`, at most
-32 bytes, a constant, declared once per page. URL state belongs to the page
-render: `Query` inside a shard fails (`Query declares URL state ... inside
-shard instance ...; declare it in the page and pass the signal as an
-argument`); pass the signal to the shard instead, which then renders again when
-it changes. Structure outside shards that reads it stays as rendered, as for
-any state: a page whose title depends on the value declares it with `State`
-and links normally.
+URL state, a signal whose value lives in the page URL's query (`Query`,
+`QueryFlag`), has its own page: `docs/urlstate.md`.
 
 ## Snapshots
 
@@ -178,6 +142,11 @@ made together lead to one call with the latest value, and a value equal to the
 last one calls nothing. `apply` may set signals and call procedures; while a
 call waits for the server the same effect is not called again, and changes
 meanwhile collapse into one more call afterwards. An effect renders nothing.
+
+An effect that a render makes (a page, a shard's answer) starts from the value
+that render shows and runs on later changes in the browser. It does not run
+because a shard rendered again with another value. To act when the server
+renders a state, put `on.Mount` on an element that exists only in that state.
 
 Within one update (`browser/reactive.js`): all texts, attributes, toggles and
 fields are current before any function runs. Functions run in document order.
@@ -286,8 +255,9 @@ be hidden or imitated. Bind such properties only to values you choose.
 ## Two-way bindings
 
 `{ Bind(signal)... }` binds a text input, textarea, select, checkbox, number or
-range input to a signal, `BindGroup` a radio button, and `BindAt(rows, key,
-"Field")` a field of the row of a slice signal that has the key. See "Form
+range input to a signal, `BindGroup` a radio button, `BindAt(rows, key,
+"Field")` a field of the row of a slice signal that has the key, and
+`BindField(s, "Field")` a field of the struct a signal holds. See "Form
 fields" in `docs/templates.md`.
 
 ## Procedure state
@@ -640,59 +610,8 @@ of the element, spread like handlers: `docs/triggers.md`.
 
 ## Element references
 
-```templ
-{{ field := Ref(ctx) }}
-{{ dialog := Ref(ctx) }}
-{{ open := State(ctx, false) }}
-<input { field.Attr()... }/>
-<button { on.Click(func() { field.Focus(); field.Select() })... }>Edit</button>
-<button { on.Click(func() { open.Set(true) })... }>Open</button>
-<dialog { dialog.Attr()... } { on.Close(func() { open.Set(false) })... }>
-	<button { on.Click(func() { dialog.Close() })... }>Close</button>
-</dialog>
-@Effect(open.Get(), func(v bool) {
-	if v {
-		dialog.ShowModal()
-	}
-})
-```
-
-(`internal/templgen/testdata/golden/refs`.) Some acts have no state to set:
-moving the focus, opening a `<dialog>` as a modal, showing a popover.
-`Ref(ctx)` returns an `ElementRef` of the render; `{ r.Attr()... }` names the
-element it is spread on; a handler or an effect function calls one of its
-methods, each one DOM method:
-
-| Method | DOM |
-| --- | --- |
-| `Focus`, `Blur`, `Select`, `Click` | `focus()`, `blur()`, `select()`, `click()` |
-| `ScrollIntoView` | `scrollIntoView({ block: "nearest", inline: "nearest" })`: as little scrolling as needed |
-| `ShowModal`, `Show`, `Close` | the `<dialog>` methods |
-| `ShowPopover`, `HidePopover` | the popover methods |
-| `Reset`, `RequestSubmit` | the `<form>` methods |
-
-Nothing else of the element is reachable. A method does nothing when the
-element is not in the page, has no such method, or refuses its state
-(`ShowPopover` without the `popover` attribute, `ShowModal` on an open
-dialog); the rest of the handler runs. Development mode logs the last two
-once per ref and method: `templstack: ref 2: <p> has no method showModal`,
-`templstack: ref 2: showModal failed: InvalidStateError`. In a shard rendered
-again the ref names the element of the new content. A ref names one element:
-a second `Attr()` in one render fails the render (`rx.Ref: ref 0 is already
-on an element; a ref names one element, so create one per element`), and the
-generator refuses (`testdata/errors/refs`):
-
-```
-ref field is already on an element; a ref names one element, so create one per element
-ref row is declared outside this loop, so every item would spread it on another element; declare the ref inside the loop, {{ row := Ref(ctx) }}, one per item
-the Attr of an element reference can only be spread directly into an element, as <input { field.Attr()... }/>
-using the element reference field except to call its methods is not supported in a reactive expression
-acting on an element outside a handler is not supported in a reactive expression
-```
-
-A focus trap for menus that are not a `<dialog>` is not there yet: use
-`ShowModal`, which keeps the focus inside, or `inert` on the rest of the
-page.
+A handler acts on an element through `Ref(ctx)`, or on one of another shard
+through `ElementByID(id)`: `docs/refs.md`.
 
 ## Seeing the page's state
 
@@ -755,6 +674,11 @@ text of at most 256 bytes (more makes the handler fail there). `Dispatch`
 works only in a handler: an `Effect` function has no element. In an
 `on.Visible`, `on.Interval` or `on.Mount` handler it dispatches from the
 trigger's element. A procedure sends events with `cx.Emit` (`docs/server.md`).
+
+`on.Event` takes the name as a literal, so components that listen to one name
+all react to it: five dialogs sharing `app:close` all close. Give each component
+its own name, or send a payload that the handler compares (`if e.Detail() ==
+"orders" { ... }`).
 
 `e.Detail()` is the event's detail when it is a text, and the empty string
 for an event without one and for any other detail: a custom event of another

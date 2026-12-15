@@ -18,6 +18,20 @@ var renders atomic.Int64
 // stamp is the shard the button renders again.
 var stamp = ui.NewShard0("runtimeevents.stamp", Stamp)
 
+// ticks and presses count the renders of the polled shard and the presses
+// of its button.
+var ticks, presses atomic.Int64
+
+// ticker renders again every second; events.js holds its update while a
+// pointer is down inside it.
+var ticker = ui.NewShard0("runtimeevents.ticker", Ticker, ui.Every(time.Second))
+
+// press counts a press of the ticker's button; the next render shows it.
+var press = ui.NewProc0("runtimeevents.press", func(cx *ui.Cx) bool {
+	presses.Add(1)
+	return true
+})
+
 // broken always fails with a 500, after slowDown: the bar of
 // data-templstack-busy shows meanwhile, then the page's script shows one
 // message for it, as for any failed request.

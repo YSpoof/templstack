@@ -1,7 +1,9 @@
 # Security
 
 For an application author: what the framework does, and what stays your job.
-The files that prove each statement are named in brackets.
+The files that prove each statement are named in brackets. Redirects,
+failures, path rules, error reports, URL state, path parameters and emitted
+events are in `docs/securityanswers.md`.
 
 ## What reaches the browser
 
@@ -91,7 +93,7 @@ path there is the shard's, not the page's).
 
 ## Middleware
 
-`//templstack:middleware` (`docs/routing.md`) covers, for its directory and
+`//templstack:middleware` (`docs/middleware.md`) covers, for its directory and
 those below: pages with their layouts and error pages, endpoints (inside their
 cross-origin protection), paths that name no page (as the error page picks
 them), and procedures and shards created by code of the directory's package
@@ -169,10 +171,24 @@ with its test: `docs/trees.md`. Plain HTTP and host names: `docs/listeners.md`.
 Your job:
 
 - Wrap every handler served over plain HTTP with `ui.Hosts(h, "host:port")`
-  [`ui/hosts.go`], a listener on a loopback address too: a page of another
-  site under a name that resolves to the listener's address (DNS rebinding)
-  is same-origin to that name, so the cross-origin protection lets it call.
-  Without the wrapper the framework only warns, once.
+  or `ui.PlainHTTP` [`ui/hosts.go`], a loopback listener too: a page of
+  another site under a name that resolves to the listener's address (DNS
+  rebinding) is same-origin to that name, so the cross-origin protection lets
+  it call. Without the wrapper the framework only warns, once.
+  `ui.HostsFunc` and `ui.PlainHTTPFunc` take a rule instead of a list: one
+  that lets any host through gives up this protection. A session does not
+  protect what is served before one exists: a rebinding page reads and calls
+  every public page, procedure and form, the sign-in and a first-run setup
+  included, from inside the network, and a sign-in it makes with a guessed or
+  default password gives it a session under its own name; a rule by the
+  client's address does not stop it.
+- `ui.PlainHTTP` drops `Secure` and `__Host-` over plain HTTP: the session's
+  token, every cookie and every page travel in clear, and anyone on the path
+  can read or replace them. Without `__Host-`, another port of the same host
+  name, and a sibling host name of the same domain, can also plant these
+  cookies. Use it only on a network you trust (a LAN, a VPN). Behind a proxy
+  that ends TLS use `ui.Hosts`: `r.TLS` is nil there, so `ui.PlainHTTP` would
+  drop `Secure`.
 - Give each listener its own host name: cookies ignore the port, so every
   listener of one host name receives and may overwrite the others' cookies,
   sessions and flash.
@@ -198,28 +214,7 @@ directory, and cap connections per client at the server or the proxy.
 
 ## Events a procedure emits
 
-`cx.Emit` makes the browser dispatch an event on the window. What an answer
-can do with that is narrow [`ui/emit.go`, `browser/appEvents.js`]:
-
-- The name holds `-`, `:` or `.`, which no event of a browser specification
-  does, and does not start with `templstack:`, the prefix of the framework's
-  own events: an answer cannot forge a `click`, a `submit`, a
-  `DOMContentLoaded` or the runtime's `templstack:navigate`, in any case.
-  Events of other libraries are not covered: a name such as `sl-change` is
-  allowed. The browser checks the rule again, from the shared table
-  `browser/testdata/procedures.json`.
-- The event is a `CustomEvent` that does not bubble, dispatched on the
-  window, with `isTrusted` false. It reaches the handlers bound to that name
-  with `on.Window(on.Event(...))` and the page's own scripts.
-- The detail is one text of at most 256 bytes; at most 8 events per answer,
-  4096 bytes of header. A detail that is not a text, from any source, reads
-  as the empty string in a handler. Shown through a binding, the text is
-  escaped like any text; no form of the framework inserts it as markup.
-- A header the browser refuses dispatches nothing and is reported once in
-  the console; the call's result is still delivered.
-
-The detail goes to every listener of the name on the page: put nothing in it
-that the visitor may not see, as for any result.
+`docs/securityanswers.md`, "Events a procedure emits".
 
 ## Endpoints
 
@@ -390,32 +385,9 @@ A restored value is set as any change: an effect that saves a draft
 (autosave) sends it again after a restore, under the account of the page it
 was restored into, which the tag makes the same visitor's.
 
-## URL state
+## URL state and path parameters
 
-A value of `Query` (`docs/reactivity.md`) is visitor input reflected from the
-address: anyone can craft a link that sets it. The rules of any signal apply
-where it is shown (text is escaped, attributes and URLs are checked as for
-every binding); the server reads at most 1024 bytes and only the type's text
-form, anything else gives the initial value. Never use it for authorization:
-check on the server whatever a procedure or a shard does with it.
-
-A link in user content on the page (`?id=other`) moves the address to another
-URL state without a fetch, while what the server rendered for the first value
-stays on screen beside the new value. Render what depends on URL state through
-shards (which take the signal and check access on the server for each value)
-or bindings, never as structure the server rendered once.
-
-## Path parameters
-
-Path parameters of type `string` and `[]string` never hold `/`, `\` or NUL, nor
-equal `.` or `..`, so a value cannot be used as a path. Typed parameters get
-the decoded value as it is (`.` and `..` excepted): their `UnmarshalText` must
-refuse what it cannot take. [`internal/routes/emit.go`]
-
-A typed link panics on a value its page refuses, so a stored path value a user
-chose (a slug `docs`, `_templstack`, `..`) would make every page that links to
-it fail: check such values with the link's `OK` companion when they are stored
-(`docs/routing.md`). [`internal/routes/emit_links.go`]
+`docs/securityanswers.md`, "URL state" and "Path parameters".
 
 ## Pages of this application
 
@@ -488,51 +460,40 @@ generated one is the application's to check. Never set
   (a `script-src` path ending in `/_templstack/` covers them); no inline script, no `eval`, no
   `new Function`; `fetch` and `EventSource` go to your own origin, so
   `connect-src 'self'` is needed; the runtime sets styles through the style
-  object. The server writes `style="..."` attributes for `Style`, and templ
-  writes yours, so a policy that restricts inline style attributes would need to
-  allow them. `script-src 'self'` should be enough for scripts. Under
+  object, and `script-src 'self'` is enough for scripts (style attributes: see
+  the notes below). Under
   `require-trusted-types-for 'script'` shards, navigation in place and the
   service worker do not work: the runtime defines no Trusted Types policy,
   sets HTML through `innerHTML` and `DOMParser`, and passes a plain string
   to `navigator.serviceWorker.register` (a Trusted Types sink: the
   registration is refused and reported in the console, not left unhandled). Verified in headless Chrome, with the policy
-`default-src 'none'; script-src 'nonce-N' 'strict-dynamic'; connect-src
-'self'` (the test of `examples/csp/` also sets `style-src 'self'` and others):
-the runtime starts and a deferred shard loads (`TestRunsUnderThePolicy`,
-`examples/csp/csp_e2e_test.go`; see `examples/csp/`). No test runs `script-src 'self'`
-or Trusted Types. For styles under
-`style-src 'self'` see `docs/styles.md` (Content security policy) and
-`TestStyledInTheBrowser` in `internal/integration/styled_e2e_test.go`, under the policy of `examples/csp`.
+`default-src 'none'; script-src 'nonce-N' 'strict-dynamic'; connect-src 'self'`
+(also `style-src 'self'` and others): the runtime starts and a shard loads
+(`TestRunsUnderThePolicy`, `examples/csp/csp_e2e_test.go`). A policy without a
+nonce works too. Headless Chrome ran the policy below, sent with every answer,
+over a bound text, procedures, shards, a form sent in place (validation error,
+success), navigation in place and back, a shard in view transitions and the
+service worker. Any `securitypolicyviolation` event or console error fails the
+test, and a control page shows the policy is enforced (its inline script and
+`style` attribute are reported and do not run): `browser/e2e/csp_e2e_test.go`.
+No test runs Trusted Types.
+
+```
+default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'
+```
+
+- `worker-src 'self'` is for a tree with `ServiceWorker`; Chrome works without it.
+- `style-src 'self'` blocks every `style="..."` attribute in the markup: those
+  of `rx.Style`, of the daisyUI components that write one (`radial-progress`,
+  `countdown`; `docs/styles.md`) and your own. Styles set by script through the
+  style object are not blocked. Avoid the attributes, or add
+  `style-src-attr 'unsafe-inline'`.
+- Send one policy on every page: it is part of the head digest (`ui/head.go`),
+  and a page with another one is loaded as a document, not shown in place.
 
 ## Cookies and sessions
 
-`docs/sessions.md` [`ui/cookie.go`, `ui/session.go`].
-
-- Flags are not options: `Path=/`, `HttpOnly`, `SameSite=Lax`, no `Domain`;
-  outside development mode `Secure` and the `__Host-` prefix, so no subdomain
-  and no plain `http` page plants or overwrites a cookie, and a cookie of
-  development mode is never read in production. `SameSite=Lax` keeps cookies
-  off cross-site posts; the request checks above refuse those anyway.
-- The session's cookie holds 256 random bits; the application stores the
-  token's SHA-256, never the token. `ui.StartSession` always makes a new token
-  (no fixation); `ui.Session` refuses a cookie that is not a token and never
-  vouches for an id: the application's store does.
-- Cookies set during a page render that fails, or on any 5xx answer, are not
-  sent, but for the deletion of the session's cookie, which a failed sign-out
-  still sends. A page whose request read the session answers `Cache-Control: private,
-  no-store`, whatever `Cache-Control` was set before, so no cache keeps a
-  signed-in page. Any other answer whose request read the session (an
-  endpoint's JSON, a middleware's own refusal) gets `private, no-store` when
-  it sets no `Cache-Control` itself, so a CDN that caches by default does not
-  keep it.
-- A guard in a layout covers pages only; a middleware covers the directory's
-  pages, endpoints, procedures and shards, and reads the session.
-- A `GET` page must never change state (sign out, delete, set anything but a
-  harmless preference): a page fetched ahead runs on hover, keyboard focus or
-  touch, and with `visible` without any intent, and any site can
-  link to a page and get the visitor's cookies sent with a top-level `GET`
-  (`SameSite=Lax`). Changes go through procedures or forms, behind the
-  cross-site checks.
+The rules: `docs/sessions.md`, "Security" [`ui/cookie.go`, `ui/session.go`].
 
 ## Forms
 
@@ -657,144 +618,26 @@ or Trusted Types. For styles under
 `docs/shards.md`, "Kept elements and content from user data"
 [`browser/keep.js`, `browser/keepPage.js`].
 
-A `data-templstack-keep` counts only with the token of the render it came
-with, so content from user data cannot mark an element kept. It can still
-repeat a kept element's key (an `id`, a `data-templstack-key`), after which
-nothing is kept there, and it stays inside a kept element that renders it.
-Your job: have the sanitizer drop `data-ts-*` and `data-templstack-*`
-attributes and `id`s from user HTML (or prefix ids), render no user HTML
-inside a kept element unless it should stay as first shown, and list in
-`Keep(...)` no `data-*` name your own scripts read as an address or as code.
+A `data-templstack-keep` counts only with the token of the render it came with,
+so content from user data cannot mark an element kept. It can still repeat a
+kept element's key (an `id`, a `data-templstack-key`), after which nothing is
+kept there, and it stays inside a kept element that renders it. Your job: have
+the sanitizer drop `data-ts-*` and `data-templstack-*` attributes and `id`s from
+user HTML (or prefix ids; `ElementByID` acts on the first element of its id,
+`docs/refs.md`), render no user HTML inside a kept element unless it should stay
+as first shown, and list in `Keep(...)` no `data-*` name your own scripts read
+as an address or as code.
 
 ## Shard polling, timing and live shards
 
-`docs/shards.md`, "Polling: load and sessions", `docs/liveshards.md`, "Who
+`docs/shardoptions.md`, "Polling: load and sessions", `docs/liveshards.md`, "Who
 may listen". `ui.Every` is at least 1 s; a poll or live refresh carries the
 session cookie and passes the shard's middleware, so a store that extends a
 session on each use keeps it alive; option words carry the page's token, so
 data cannot add a poll. A live connection keeps a name only past its tree
 check and middleware; frames carry names, never content, to every listener.
 
-## Redirect destinations
+## Redirects, failures, paths and error reports
 
-A redirect (`ui.Redirect`, `ui.Moved`, `cx.Redirect`, `docs/server.md`) goes
-only to a destination of one rule, the same on the server and in the browser
-and pinned by `browser/testdata/redirects.json`
-[`internal/render/redirect.go`, `ui/redirect.go`, `browser/navigateRules.js`]:
-
-- a path that starts with exactly one `/`, query and fragment kept as written;
-- an absolute URL, `https://` or `http://` in lower case, a host and an
-  optional port up to 65535, of an origin the program admitted with
-  `ui.AllowRedirect("https://pay.example")` (`http://localhost:3000` for
-  development). An origin compares as written, without regard to case:
-  `https://pay.example` does not admit `https://pay.example:443`.
-  `ui.TrustOrigin` admits no destination.
-
-`ui.AllowRedirect(origin string) error` returns an error for anything that is
-not such an origin and then admits nothing, so every redirect there would
-answer 500: check it where the program starts.
-
-```go
-if err := ui.AllowRedirect("https://pay.example"); err != nil {
-	log.Fatal(err)
-}
-```
-
-Refused: the empty text, more than 4096 bytes as written (a longer `Location`
-is a header browsers or proxies may refuse, which a guard that adds the request
-URI as `?next=` reaches with a long request), a `//` start (another host), a
-backslash, a space, a control character or any character outside printable
-ASCII (percent-encode it), user information, a relative form (`login`, `?q`),
-another scheme (`javascript:`). A refused destination answers 500 and the log names it, with
-no `Location`: a silent fallback would hide the bug and send a visitor where
-they did not expect. One refused for its length alone answers 414, not logged
-and not reported: the framework cannot tell a destination the application wrote
-from one it built from the request, and only the latter, as long as the
-visitor made it, reaches the limit in practice; any visitor could otherwise
-fill the log and fire the error hook at will. A destination built from the
-request is checked with `ui.LocalPath` first, and what does not fit is left
-out: `signInLink` in `examples/sessions/procs.go` drops `next` (`docs/sessions.md`). Why: a redirect to a value from the visitor (`?next=`) is
-the classic open redirect. Your job: test such a value with
-`ui.LocalPath(next)` before you redirect to it, and fall back to a path of your
-own (`examples/sessions/procs.go`). An endpoint that redirects with
-`http.Redirect` applies the same test itself.
-
-In the browser the runtime checks the form again before it navigates, so a
-forged header cannot send the page elsewhere; it never sees the admitted
-origins and trusts an absolute URL in a header only because the server checked
-it. A page fetch's redirect counts only with the page's own
-`X-Templstack-Page`; the answers of the call and shard endpoints, reached with
-`X-Templstack-Request`, need no build header. `ui.Go` and `ui.Replace` take an
-absolute URL only as a constant of the source, which the generator checks; a
-value computed in the browser must be a path.
-
-A guard in a layout (`examples/statuses/staff/layout.templ`) runs when the
-layout renders, after the page function of a Go page ran: do the check in the
-page function too, or keep its work lazy.
-
-## Failing with a status
-
-`ui.Fail(status)` and `cx.Fail(status)` (`docs/server.md`) send the status
-and nothing the application wrote: a page gets its error page, which renders
-only from the status and the request, or the plain status text (`Forbidden`);
-a procedure call and a shard request get the status text alone (or the
-number, for a status Go has no text for), with
-`Cache-Control: no-store`. There is no message argument on purpose: text next
-to a failure is where server details leak (a database error, why a check
-refused, who else is on a list), and every caller of a procedure reads it. A
-message meant for the visitor is a result: return it, and decide what it says
-as for any result. A chosen status is not logged. [`ui/fail.go`, `ui/cx.go`, `ui/call.go`;
-`ui/fail_test.go`: `TestFailPlainAnswer`, `TestFailNotLogged`;
-`ui/failcall_test.go`: `TestProcedureFail`, `TestShardFail`]
-
-A guard that fails in a layout sends nothing of the page: the render stops,
-and the error page renders with the status, falling back up the tree. When the
-guarded layout is around the nearest error page too, that error page fails
-the same way and the next one up renders, outside the guard
-(`examples/statuses/staff/layout.templ`;
-`internal/routes/handlertest/statuses_test.go`: `TestChosenStatuses`). As with
-any guard in a layout, it does not cover the procedures and shards of the
-page: check the visitor in them too. That example decides by `?as=`, a value
-the visitor writes: it demonstrates `ui.Fail` and the error pages, not access
-control. For access control use middleware, as `examples/middleware` does.
-
-## Path rules
-
-`ui.Rules` (`docs/routing.md`) builds redirects from path wildcards. A
-hand-written wrapper is the easy open redirect: `r.PathValue` is decoded, so
-`"/" + rest` for `GET /old/%2Fevil.example` is `//evil.example`, another host,
-and `"/new/" + rest` turns `%3F` into a query. The rules escape each segment of
-a wildcard's value, match no path that holds `%2F`, `%5C`, `%00` or a `.` or
-`..` segment, check every destination with sample values when `ui.Rules` is
-called and again on every answer (a refusal is a 500, logged; an address the
-visitor made longer than 4096 bytes is a 414, not logged), and keep the
-framework's paths and its clean-path redirect first [`ui/rules.go`].
-
-The rules run before the request record and before every directory's
-middleware: a redirect rule answers a guarded path without the guard running,
-so never point a rule at a path whose answer should depend on the visitor; a
-header rule's header lands on the guard's own answer too; and a rule's answer
-never carries a session's cookies.
-
-A header rule may not set `Cache-Control`: pages carry `private, no-cache`
-unless one is set before them, and a rule's `public` would let a shared cache
-give one render, with its marker token, to every visitor (The marker token). For
-the same reason it may not set the cache fields a CDN obeys in place of
-`Cache-Control`: `CDN-Cache-Control` and every other name ending in
-`-Cache-Control` (RFC 9213's targeted fields, such as
-`Cloudflare-CDN-Cache-Control`), `Surrogate-Control` and `Edge-Control`. It
-may not set what describes one answer (`Content-Type`, `Content-Length`,
-`Content-Encoding`, `Content-Range`, `Content-Location`, `Location`, `Vary`,
-`ETag`, `Last-Modified`, `Accept-Ranges`, `Allow`), `Set-Cookie`, the
-framework's `X-Templstack-` headers or hop-by-hop headers, nor a value with CR,
-LF or NUL.
-
-## Error reports
-
-The error hook (`ui.OnError`, `docs/server.md`) receives what the log has:
-the error and the panic value as written, a refused redirect destination
-(which may hold a visitor's `?next=` text), and a stack of functions and
-file:line without argument values. The same rule holds as for the log: keep
-secrets out of panic messages and errors. Nothing of it reaches the browser,
-and a refused request (any visitor can send one) is never reported.
-[`ui/failure.go`; `ui/failureendpoint_test.go`: `TestProcedureFailuresTold`]
+`docs/securityanswers.md`: "Redirect destinations", "Failing with a status",
+"Path rules" and "Error reports".

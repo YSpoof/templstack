@@ -7,8 +7,9 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
 
-	templstackr1 "github.com/yspoof/templstack/internal/routes/testdata/golden/guardnoerror/admin"
+	templstackr_admin "github.com/yspoof/templstack/internal/routes/testdata/golden/guardnoerror/admin"
 	templstackui "github.com/yspoof/templstack/internal/routes/testdata/support"
 	templstackc "github.com/yspoof/templstack/internal/routes/testdata/templ"
 )
@@ -23,13 +24,7 @@ import (
 // another site gets 403 (ui.TrustOrigin admits an origin); one marked
 // open, as //templstack:handler POST open, is not, for other sites to call.
 func Handler() http.Handler {
-	templstackMux := http.NewServeMux()
-	templstackPage(templstackMux, "GET /admin/admin", templstackui.Behind(templstackM1, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr1.Index()
-	}, nil)))
-	templstackPage(templstackMux, "GET /{$}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
-	}, nil))
+	templstackMux := templstackRoutes()
 	templstackAssets := templstackui.Assets()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Development mode serves local names only, for every path.
@@ -52,11 +47,11 @@ func Handler() http.Handler {
 			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, templstackui.AssetsPath) || r.URL.Path == strings.TrimSuffix(templstackui.AssetsPath, "/") {
+		if templstackAsset(r.URL.Path) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
-		if !templstackFound(templstackMux, r) {
+		if !templstackFound(templstackMux, r.URL) {
 			templstackMissing(r).ServeHTTP(w, r)
 			return
 		}
@@ -64,13 +59,44 @@ func Handler() http.Handler {
 	})
 }
 
-// templstackFound reports whether a pattern of mux matches the path of r under
+// Serves reports whether the tree has something of its own for r's path (a
+// page, an endpoint, a browser file of the framework) under any method; it is
+// false where Handler would answer with its not-found page. It runs no
+// middleware and has no effect: an application with a router of its own asks
+// it before handing a request to Handler (docs/routing.md).
+func Serves(r *http.Request) bool {
+	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
+		return true
+	}
+	clean := templstackClean(r.URL.EscapedPath())
+	unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
+	return templstackAsset(unescaped) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: clean})
+}
+
+// templstackAsset reports whether p, a decoded clean path, is the framework's
+// browser files or the directory that holds them.
+func templstackAsset(p string) bool {
+	return strings.HasPrefix(p, templstackui.AssetsPath) || p == strings.TrimSuffix(templstackui.AssetsPath, "/")
+}
+
+// templstackRoutes returns the mux of the tree's pages and endpoints, which
+// Handler and Serves share: built on the first call, and read only after.
+var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
+	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /admin/admin", templstackui.Behind(templstackM_admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackr_admin.Index()
+	}, nil)))
+	templstackPage(templstackMux, "GET /{$}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return Home()
+	}, nil))
+	return templstackMux
+})
+
+// templstackFound reports whether a pattern of mux matches the path of u under
 // a method the tree serves.
-func templstackFound(mux *http.ServeMux, r *http.Request) bool {
-	lookup := r.WithContext(r.Context())
+func templstackFound(mux *http.ServeMux, u *url.URL) bool {
 	for _, method := range []string{"GET"} {
-		lookup.Method = method
-		if _, pattern := mux.Handler(lookup); pattern != "" {
+		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
 			return true
 		}
 	}
@@ -104,9 +130,7 @@ func templstackClean(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var (
-	templstackM1 = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardnoerror/admin", templstackr1.RequireAdmin)
-)
+var templstackM_admin = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardnoerror/admin", templstackr_admin.RequireAdmin)
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -115,7 +139,7 @@ func templstackMissing(templstackR *http.Request) http.Handler {
 	templstackS := templstackSegments(templstackR)
 	switch {
 	case len(templstackS) >= 1 && templstackS[0] == "admin":
-		return templstackui.Behind(templstackM1, templstackH)
+		return templstackui.Behind(templstackM_admin, templstackH)
 	}
 	return templstackH
 }
@@ -146,7 +170,10 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Name:    "github.com/yspoof/templstack/internal/routes/testdata/golden/guardnoerror",
 	Path:    "github.com/yspoof/templstack/internal/routes/testdata/golden/guardnoerror",
 	Package: "guardnoerror",
-	Pages:   []string{"/", "/admin/admin"},
+	Pages: []string{
+		"/",
+		"/admin/admin",
+	},
 	Imports: []string{},
 })
 

@@ -38,7 +38,7 @@ func TestSnapshotVisitorTag(t *testing.T) {
 		want   string // "" for no attribute; "new" for the tag of the session started
 	}{
 		{"no session", "", nil, ""},
-		{"a session", plantedToken, nil, wantTag(sessionID(plantedToken))},
+		{"a session", plantedToken, nil, wantTag(sessionID(false, plantedToken))},
 		{"not a token", "short", nil, ""},
 		{"started", plantedToken, func(ctx context.Context) { StartSession(ctx, 0) }, "new"},
 		{"ended", plantedToken, func(ctx context.Context) { EndSession(ctx) }, ""},
@@ -64,7 +64,7 @@ func TestSnapshotVisitorTag(t *testing.T) {
 		want := test.want
 		if want == "new" {
 			token := strings.TrimPrefix(strings.SplitN(rw.Header().Get("Set-Cookie"), ";", 2)[0], "__Host-session=")
-			want = wantTag(sessionID(token))
+			want = wantTag(sessionID(false, token))
 		}
 		got := ""
 		if m := visitorAttr.FindStringSubmatch(body); m != nil {
@@ -76,7 +76,7 @@ func TestSnapshotVisitorTag(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: tag %q, want %q: %s", test.name, got, want, body)
 		}
-		if strings.Contains(body, plantedToken) || strings.Contains(body, sessionID(plantedToken)) {
+		if strings.Contains(body, plantedToken) || strings.Contains(body, sessionID(false, plantedToken)) {
 			t.Errorf("%s: the page holds the token or the id: %s", test.name, body)
 		}
 		// Reading the session for the tag changes no header: a page that
@@ -109,10 +109,10 @@ func TestSnapshotVisitorOfASharedPage(t *testing.T) {
 		{"public, max-age=600", plantedToken, "?"},
 		{"public, max-age=600", "", "?"},
 		{"max-age=600", plantedToken, "?"},
-		{"Private, max-age=600", plantedToken, wantTag(sessionID(plantedToken))},
-		{"no-store", plantedToken, wantTag(sessionID(plantedToken))},
+		{"Private, max-age=600", plantedToken, wantTag(sessionID(false, plantedToken))},
+		{"no-store", plantedToken, wantTag(sessionID(false, plantedToken))},
 		{"private=\"Set-Cookie\", max-age=60", plantedToken, "?"},
-		{"", plantedToken, wantTag(sessionID(plantedToken))},
+		{"", plantedToken, wantTag(sessionID(false, plantedToken))},
 	} {
 		page := Page(func(*http.Request) templ.Component { return Scripts() })
 		h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

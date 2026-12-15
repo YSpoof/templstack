@@ -1,0 +1,37 @@
+package forwarded
+
+import (
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Page() {
+	{{ count := State(ctx, 0) }}
+	{{ name := State(ctx, "") }}
+	{{ dlg := Ref(ctx) }}
+	{{ h := on.Click(func() {}) }}
+	{{ j := Join(on.Mount(func() {})) }}
+	@Box(h)
+	@Box(j)
+	@Box(Join(Join(on.Click(func() {}))))
+	@Box(wrap(on.Click(func() {})))
+	@Box(wrap(dlg.Attr()))
+	@Box(Bind(name))
+	@Box(Join(BindGroup(name, "a")))
+	@Box(Class("a", "b", count.Get() > 0))
+	@Box(Style("", "width", "1px"))
+	@Box(ConfirmLeave(count.Get() > 0, "Leave?"))
+	@Box(Keep())
+	@Box(signup.Attrs())
+	@Box([]templ.Attributer{on.Click(func() {})}[0])
+	@Box(struct{ A templ.Attributer }{A: on.Mount(func() {})}.A)
+	{{ give := func() templ.Attributer { return on.Click(func() {}) } }}
+	@Box(give())
+	<input { Join(Bind(name))... }/>
+}
+
+templ Box(attrs templ.Attributer) {
+	<div { attrs... }></div>
+}

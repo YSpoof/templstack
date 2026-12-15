@@ -31,3 +31,17 @@ templ Page(items []string, wide bool) {
 	{{ d := Derived(ctx, func() int { field.Focus(); return n.Get() }()) }}
 	@Text(d.Get())
 }
+
+templ ByID(name string) {
+	{{ ElementByID("loadButton").Focus() }}
+	{{ b := ElementByID("loadButton") }}
+	<p { ElementByID("loadButton").Attr()... }></p>
+	<p { on.Click(func() { ElementByID(name).Focus() })... }></p>
+	<p { on.Click(func() { ElementByID("").Focus() })... }></p>
+	<p { on.Click(func() { ElementByID("load button").Focus() })... }></p>
+	<p { on.Click(func() { c := ElementByID("loadButton"); c.Focus() })... }></p>
+	<p { on.Click(func() { ElementByID("loadButton").Attr() })... }></p>
+	<p { on.Click(func() { b.Focus() })... }></p>
+	{{ d := Derived(ctx, func() int { ElementByID("loadButton").Focus(); return 1 }()) }}
+	@Text(d.Get())
+}

@@ -42,7 +42,7 @@ A called function:
 - reads only its parameters, its locals and the package's constants: a
   variable of any package is rejected, so no signal, procedure, shard, form
   or element reference reaches the body, and it cannot navigate (`ui.Go`,
-  `ui.Replace`, `ui.Back`) or `Dispatch`. Same arguments, same result: the
+  `ui.Replace`, `ui.Back`), `Dispatch` or act on an element (`ElementByID`). Same arguments, same result: the
   call is reactive only through its arguments, read at the call;
 - does not call itself, directly or through other functions;
 - is declared in a file without build constraints: no `//go:build` or
@@ -50,10 +50,10 @@ A called function:
   (`money_linux.go`), since the server may be built with another file than
   the one translated.
 
-Otherwise its body accepts what a function literal's body accepts. A method
-(`order.Total()`, `Order.Total(order)`), a function of another package other
-than the mapped calls below, and a function used as a value
-(`f := lineTotal`) are rejected.
+Otherwise its body accepts what a function literal's body accepts
+(`docs/expressions.md`), `switch` included. A method (`order.Total()`,
+`Order.Total(order)`), a function of another package other than the mapped
+calls below, and a function used as a value (`f := lineTotal`) are rejected.
 
 A rejection inside a called function is reported at the call in the
 template. The message names the function and the construct, and ends with the

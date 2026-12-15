@@ -1,0 +1,25 @@
+package detailsbind
+
+import . "github.com/yspoof/templstack/rx"
+
+// Details binds the open state of details elements: a bool signal, one of a
+// named bool type, a details that writes its own open, a field of a struct,
+// a field of a row, and a field named by a variable.
+templ Details(field string) {
+	{{ more := State(ctx, true) }}
+	{{ shown := State(ctx, Shown(false)) }}
+	{{ panel := State(ctx, Panel{Title: "a"}) }}
+	{{ rows := State(ctx, []Row{{Key: 1}}) }}
+	<details { Bind(more)... }><summary>more</summary></details>
+	<details name="faq" { Bind(shown)... }><summary>shown</summary></details>
+	<details open { Bind(more)... }><summary>own</summary></details>
+	<details { BindField(panel, "Open")... }><summary>field</summary></details>
+	<details { BindAt(rows, 1, "Open")... }><summary>row</summary></details>
+	<details { BindField(panel, field)... }><summary>variable</summary></details>
+	@Inner(more)
+}
+
+// Inner binds a signal passed to it.
+templ Inner(open Signal[bool]) {
+	<details { Bind(open)... }><summary>inner</summary></details>
+}

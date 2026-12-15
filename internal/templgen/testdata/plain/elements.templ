@@ -1,0 +1,22 @@
+package plain
+
+import "fmt"
+
+// Card has constant, expression, boolean, conditional and spread
+// attributes.
+templ Card(title string, n int, open bool, attrs templ.Attributes) {
+	<div class="card" id={ title } hidden?={ !open } data-n={ fmt.Sprint(n) } { attrs... }>
+		<h2>{ title }</h2>
+		<p>Count: { fmt.Sprint(n) }</p>
+		<img src="/a.png" alt="a"/>
+		<input
+			type="checkbox"
+			checked?={ open }
+			if open {
+				disabled
+			} else {
+				readonly
+			}
+		/>
+	</div>
+}

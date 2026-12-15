@@ -17,7 +17,6 @@
       "current.js",
       "form.js",
       "guard.js",
-      "urlState.js",
       "procedure.js",
       "appEvents.js",
       "reactive.js"
@@ -79,6 +78,7 @@
   "expr.js": {
     "static": [
       "appEvents.js",
+      "refs.js",
       "documentLoad.js"
     ],
     "dynamic": []
@@ -151,7 +151,9 @@
   "live.js": {
     "static": [
       "dom.js",
-      "procedure.js"
+      "procedure.js",
+      "stale.js",
+      "wire.js"
     ],
     "dynamic": []
   },
@@ -229,6 +231,7 @@
       "busy.js",
       "leave.js",
       "documentLoad.js",
+      "stale.js",
       "navigateRules.js"
     ],
     "dynamic": []
@@ -286,7 +289,8 @@
   },
   "refs.js": {
     "static": [
-      "dom.js"
+      "dom.js",
+      "bind.js"
     ],
     "dynamic": []
   },
@@ -310,6 +314,7 @@
       "shardTiming.js",
       "shardDigest.js",
       "transition.js",
+      "shardHold.js",
       "stale.js",
       "upload.js",
       "optimistic.js",
@@ -330,6 +335,12 @@
   },
   "shardDigest.js": {
     "static": [],
+    "dynamic": []
+  },
+  "shardHold.js": {
+    "static": [
+      "appEvents.js"
+    ],
     "dynamic": []
   },
   "shardMarker.js": {
@@ -417,6 +428,7 @@
   },
   "urlState.js": {
     "static": [
+      "appEvents.js",
       "dom.js",
       "reactive.js",
       "wire.js"

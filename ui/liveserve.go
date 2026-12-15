@@ -122,7 +122,7 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 // serveFrames writes the frames of the connection c and returns the cause
 // of its end.
 func serveFrames(ctx context.Context, w *liveWriter, c *liveConn, shutdown <-chan struct{}) string {
-	if !w.write(liveFrame(liveFrameOpen, c.names)) {
+	if !w.write(openFrame(c.names)) {
 		return "lost"
 	}
 	if len(c.names) == 0 {

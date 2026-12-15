@@ -9,20 +9,21 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 
-	templstackr1 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/api"
-	templstackr2 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/api/items"
-	templstackr3 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/codes"
-	templstackr4 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/colors"
-	templstackt3 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/links"
-	templstackr5 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/marketing"
-	templstackr6 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/pages"
-	templstackr7 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/posts"
-	templstackt1 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/shared"
-	templstackr8 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/tags"
-	templstackr9 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/tags/kind"
-	templstackr10 "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/users/user"
-	templstackt2 "github.com/yspoof/templstack/internal/routes/testdata/kinds"
+	templstackr_api "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/api"
+	templstackr_api__items "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/api/items"
+	templstackr_codes "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/codes"
+	templstackr_colors "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/colors"
+	templstackt_links "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/links"
+	templstackr_marketing "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/marketing"
+	templstackr_pages "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/pages"
+	templstackr_posts "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/posts"
+	templstackt_shared "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/shared"
+	templstackr_tags "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/tags"
+	templstackr_tags__kind "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/tags/kind"
+	templstackr_users__user "github.com/yspoof/templstack/internal/routes/testdata/golden/linked/users/user"
+	templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds "github.com/yspoof/templstack/internal/routes/testdata/kinds"
 	templstackui "github.com/yspoof/templstack/internal/routes/testdata/support"
 	templstackc "github.com/yspoof/templstack/internal/routes/testdata/templ"
 )
@@ -37,156 +38,7 @@ import (
 // another site gets 403 (ui.TrustOrigin admits an origin); one marked
 // open, as //templstack:handler POST open, is not, for other sites to call.
 func Handler() http.Handler {
-	templstackMux := http.NewServeMux()
-	templstackMux.Handle("/api/any", templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
-		templstackr1.Any(templstackW, templstackR)
-	})))
-	templstackMux.Handle("POST /api/hook", templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
-		templstackr1.Hook(templstackW, templstackR)
-	})))
-	{
-		templstackH := templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
-			templstackP1, templstackOK := templstackString(templstackR.PathValue("item"))
-			if !templstackOK {
-				http.NotFound(templstackW, templstackR)
-				return
-			}
-			templstackr2.Item(templstackW, templstackR, templstackP1, []string{})
-		}))
-		templstackMux.Handle("GET /api/items/{item}", templstackH)
-		templstackMux.Handle("POST /api/items/{item}", templstackH)
-	}
-	{
-		templstackH := templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
-			templstackP1, templstackOK := templstackString(templstackR.PathValue("item"))
-			if !templstackOK {
-				http.NotFound(templstackW, templstackR)
-				return
-			}
-			templstackP2, templstackOK := templstackRest(templstackR, 3)
-			if !templstackOK {
-				http.NotFound(templstackW, templstackR)
-				return
-			}
-			templstackr2.Item(templstackW, templstackR, templstackP1, templstackP2)
-		}))
-		templstackMux.Handle("GET /api/items/{item}/{rest...}", templstackH)
-		templstackMux.Handle("POST /api/items/{item}/{rest...}", templstackH)
-	}
-	templstackMux.HandleFunc("GET /api/ping", func(templstackW http.ResponseWriter, templstackR *http.Request) {
-		templstackr1.Ping(templstackW, templstackR)
-	})
-	templstackPage(templstackMux, "GET /codes/code", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr3.Code(nil)
-	}, nil))
-	templstackPage(templstackMux, "GET /codes/code/{c}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackText[templstackt1.Code](templstackR.PathValue("c"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr3.Code(&templstackP1)
-	}, nil))
-	templstackPage(templstackMux, "GET /colors/shade", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr4.Shade(nil)
-	}, nil))
-	templstackPage(templstackMux, "GET /colors/shade/{c}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackText[templstackt2.Color](templstackR.PathValue("c"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr4.Shade(&templstackP1)
-	}, nil))
-	templstackPage(templstackMux, "GET /colors/{c}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackText[templstackt2.Color](templstackR.PathValue("c"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr4.Mix(templstackP1)
-	}, nil))
-	templstackPage(templstackMux, "GET /docs", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Docs(nil)
-	}, nil))
-	templstackPage(templstackMux, "GET /docs/{lang}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackString(templstackR.PathValue("lang"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return Docs(&templstackP1)
-	}, nil))
-	templstackPage(templstackMux, "GET /files", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Files([]string{})
-	}, nil))
-	templstackPage(templstackMux, "GET /files/{path...}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackRest(templstackR, 1)
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return Files(templstackP1)
-	}, nil))
-	templstackPage(templstackMux, "GET /pages/list", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr6.List(nil)
-	}, nil))
-	templstackPage(templstackMux, "GET /pages/list/{n}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackInt(templstackR.PathValue("n"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr6.List(&templstackP1)
-	}, nil))
-	templstackPage(templstackMux, "GET /posts", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr7.Index()
-	}, nil))
-	templstackPage(templstackMux, "GET /posts/{id}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr7.Post(templstackP1)
-	}, nil))
-	templstackPage(templstackMux, "GET /pricing", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr5.Pricing()
-	}, nil))
-	templstackPage(templstackMux, "GET /tags/{kind}/{name}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackText[templstackt3.T](templstackR.PathValue("kind"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		templstackP2, templstackOK := templstackText[templstackr8.Name](templstackR.PathValue("name"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr9.Item(templstackP1, templstackP2)
-	}, nil))
-	templstackPage(templstackMux, "GET /tags/{name}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackText[templstackr8.Name](templstackR.PathValue("name"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr8.Tag(templstackP1)
-	}, nil))
-	templstackPage(templstackMux, "GET /users/{user}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		if _, templstackOK := templstackString(templstackR.PathValue("user")); !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr10.Profile()
-	}, nil))
-	templstackPage(templstackMux, "GET /users/{user}/likes", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackString(templstackR.PathValue("user"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return templstackr10.Likes(templstackP1)
-	}, nil))
-	templstackPage(templstackMux, "GET /{$}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
-	}, nil))
-	templstackPage(templstackMux, "GET /{slug}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		templstackP1, templstackOK := templstackText[Slug](templstackR.PathValue("slug"))
-		if !templstackOK {
-			return templstackui.NoPage()
-		}
-		return Post(templstackP1)
-	}, nil))
+	templstackMux := templstackRoutes()
 	templstackAssets := templstackui.Assets()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Development mode serves local names only, for every path.
@@ -209,11 +61,11 @@ func Handler() http.Handler {
 			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: clean, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 			return
 		}
-		if strings.HasPrefix(r.URL.Path, templstackui.AssetsPath) || r.URL.Path == strings.TrimSuffix(templstackui.AssetsPath, "/") {
+		if templstackAsset(r.URL.Path) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
-		if !templstackFound(templstackMux, r) {
+		if !templstackFound(templstackMux, r.URL) {
 			templstackui.RouteNotFound(templstackNotFound).ServeHTTP(w, r)
 			return
 		}
@@ -221,13 +73,187 @@ func Handler() http.Handler {
 	})
 }
 
-// templstackFound reports whether a pattern of mux matches the path of r under
+// Serves reports whether the tree has something of its own for r's path (a
+// page, an endpoint, a browser file of the framework) under any method; it is
+// false where Handler would answer with its not-found page. It runs no
+// middleware and has no effect: an application with a router of its own asks
+// it before handing a request to Handler (docs/routing.md).
+func Serves(r *http.Request) bool {
+	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
+		return true
+	}
+	clean := templstackClean(r.URL.EscapedPath())
+	unescaped, _ := url.PathUnescape(clean) // valid: the escaped path was
+	return templstackAsset(unescaped) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: clean})
+}
+
+// templstackAsset reports whether p, a decoded clean path, is the framework's
+// browser files or the directory that holds them.
+func templstackAsset(p string) bool {
+	return strings.HasPrefix(p, templstackui.AssetsPath) || p == strings.TrimSuffix(templstackui.AssetsPath, "/")
+}
+
+// templstackRoutes returns the mux of the tree's pages and endpoints, which
+// Handler and Serves share: built on the first call, and read only after.
+var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
+	templstackMux := http.NewServeMux()
+	templstackMux.Handle("/api/any", templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
+		templstackr_api.Any(templstackW, templstackR)
+	})))
+	templstackMux.Handle("POST /api/hook", templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
+		templstackr_api.Hook(templstackW, templstackR)
+	})))
+	{
+		templstackH := templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
+			templstackP1, templstackOK := templstackString(templstackR.PathValue("item"))
+			if !templstackOK {
+				http.NotFound(templstackW, templstackR)
+				return
+			}
+			templstackr_api__items.Item(templstackW, templstackR, templstackP1, []string{})
+		}))
+		templstackMux.Handle("GET /api/items/{item}", templstackH)
+		templstackMux.Handle("POST /api/items/{item}", templstackH)
+	}
+	{
+		templstackH := templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
+			templstackP1, templstackOK := templstackString(templstackR.PathValue("item"))
+			if !templstackOK {
+				http.NotFound(templstackW, templstackR)
+				return
+			}
+			templstackP2, templstackOK := templstackRest(templstackR, 3)
+			if !templstackOK {
+				http.NotFound(templstackW, templstackR)
+				return
+			}
+			templstackr_api__items.Item(templstackW, templstackR, templstackP1, templstackP2)
+		}))
+		templstackMux.Handle("GET /api/items/{item}/{rest...}", templstackH)
+		templstackMux.Handle("POST /api/items/{item}/{rest...}", templstackH)
+	}
+	templstackMux.HandleFunc("GET /api/ping", func(templstackW http.ResponseWriter, templstackR *http.Request) {
+		templstackr_api.Ping(templstackW, templstackR)
+	})
+	templstackPage(templstackMux, "GET /codes/code", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackr_codes.Code(nil)
+	}, nil))
+	templstackPage(templstackMux, "GET /codes/code/{c}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackText[templstackt_shared.Code](templstackR.PathValue("c"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_codes.Code(&templstackP1)
+	}, nil))
+	templstackPage(templstackMux, "GET /colors/shade", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackr_colors.Shade(nil)
+	}, nil))
+	templstackPage(templstackMux, "GET /colors/shade/{c}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackText[templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds.Color](templstackR.PathValue("c"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_colors.Shade(&templstackP1)
+	}, nil))
+	templstackPage(templstackMux, "GET /colors/{c}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackText[templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds.Color](templstackR.PathValue("c"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_colors.Mix(templstackP1)
+	}, nil))
+	templstackPage(templstackMux, "GET /docs", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return Docs(nil)
+	}, nil))
+	templstackPage(templstackMux, "GET /docs/{lang}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackString(templstackR.PathValue("lang"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return Docs(&templstackP1)
+	}, nil))
+	templstackPage(templstackMux, "GET /files", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return Files([]string{})
+	}, nil))
+	templstackPage(templstackMux, "GET /files/{path...}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackRest(templstackR, 1)
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return Files(templstackP1)
+	}, nil))
+	templstackPage(templstackMux, "GET /pages/list", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackr_pages.List(nil)
+	}, nil))
+	templstackPage(templstackMux, "GET /pages/list/{n}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackInt(templstackR.PathValue("n"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_pages.List(&templstackP1)
+	}, nil))
+	templstackPage(templstackMux, "GET /posts", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackr_posts.Index()
+	}, nil))
+	templstackPage(templstackMux, "GET /posts/{id}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_posts.Post(templstackP1)
+	}, nil))
+	templstackPage(templstackMux, "GET /pricing", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackr_marketing.Pricing()
+	}, nil))
+	templstackPage(templstackMux, "GET /tags/{kind}/{name}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackText[templstackt_links.T](templstackR.PathValue("kind"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		templstackP2, templstackOK := templstackText[templstackr_tags.Name](templstackR.PathValue("name"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_tags__kind.Item(templstackP1, templstackP2)
+	}, nil))
+	templstackPage(templstackMux, "GET /tags/{name}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackText[templstackr_tags.Name](templstackR.PathValue("name"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_tags.Tag(templstackP1)
+	}, nil))
+	templstackPage(templstackMux, "GET /users/{user}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		if _, templstackOK := templstackString(templstackR.PathValue("user")); !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_users__user.Profile()
+	}, nil))
+	templstackPage(templstackMux, "GET /users/{user}/likes", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackString(templstackR.PathValue("user"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackr_users__user.Likes(templstackP1)
+	}, nil))
+	templstackPage(templstackMux, "GET /{$}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return Home()
+	}, nil))
+	templstackPage(templstackMux, "GET /{slug}", templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackText[Slug](templstackR.PathValue("slug"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return Post(templstackP1)
+	}, nil))
+	return templstackMux
+})
+
+// templstackFound reports whether a pattern of mux matches the path of u under
 // a method the tree serves.
-func templstackFound(mux *http.ServeMux, r *http.Request) bool {
-	lookup := r.WithContext(r.Context())
+func templstackFound(mux *http.ServeMux, u *url.URL) bool {
 	for _, method := range []string{"GET", "POST"} {
-		lookup.Method = method
-		if _, pattern := mux.Handler(lookup); pattern != "" {
+		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
 			return true
 		}
 	}
@@ -269,7 +295,27 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Name:    "github.com/yspoof/templstack/internal/routes/testdata/golden/linked",
 	Path:    "github.com/yspoof/templstack/internal/routes/testdata/golden/linked",
 	Package: "linked",
-	Pages:   []string{"/", "/codes/code", "/codes/code/{}", "/colors/shade", "/colors/shade/{}", "/colors/{}", "/docs", "/docs/{}", "/files/{...}", "/pages/list", "/pages/list/{}", "/posts", "/posts/{}", "/pricing", "/tags/{}", "/tags/{}/{}", "/users/{}", "/users/{}/likes", "/{}"},
+	Pages: []string{
+		"/",
+		"/codes/code",
+		"/codes/code/{}",
+		"/colors/shade",
+		"/colors/shade/{}",
+		"/colors/{}",
+		"/docs",
+		"/docs/{}",
+		"/files/{...}",
+		"/pages/list",
+		"/pages/list/{}",
+		"/posts",
+		"/posts/{}",
+		"/pricing",
+		"/tags/{}",
+		"/tags/{}/{}",
+		"/users/{}",
+		"/users/{}/likes",
+		"/{}",
+	},
 	Imports: []string{},
 })
 
@@ -321,10 +367,10 @@ func templstackText[T any, P interface {
 // it here.
 var (
 	_ encoding.TextUnmarshaler = (*Slug)(nil)
-	_ encoding.TextUnmarshaler = (*templstackr8.Name)(nil)
-	_ encoding.TextUnmarshaler = (*templstackt1.Code)(nil)
-	_ encoding.TextUnmarshaler = (*templstackt2.Color)(nil)
-	_ encoding.TextUnmarshaler = (*templstackt3.T)(nil)
+	_ encoding.TextUnmarshaler = (*templstackr_tags.Name)(nil)
+	_ encoding.TextUnmarshaler = (*templstackt_links.T)(nil)
+	_ encoding.TextUnmarshaler = (*templstackt_shared.Code)(nil)
+	_ encoding.TextUnmarshaler = (*templstackx_github_x2Ecom__yspoof__templstack__internal__routes__testdata__kinds.Color)(nil)
 )
 
 // templstackString reads a string path value: any but . and .., which would

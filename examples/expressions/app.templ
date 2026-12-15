@@ -4,6 +4,17 @@ import "github.com/yspoof/templstack/on"
 import "github.com/yspoof/templstack/ui"
 import . "github.com/yspoof/templstack/rx"
 
+// parity names the remainder of n by 2, which keeps the sign of n: -7 % 2
+// is -1. A function the browser runs may use switch.
+func parity(n int) string {
+	switch n % 2 {
+	case 1, -1:
+		return "odd"
+	default:
+		return "even"
+	}
+}
+
 // Expressions is the page for /. The server computes every value once, in
 // Go; the browser computes it again on each change, in JavaScript that the
 // generator wrote from the same expression. The two agree, and the page
@@ -52,6 +63,7 @@ templ Expressions() {
 				<span class="quantity">{ quantity.Get() }</span>
 				<button class="more" { on.Click(func() { quantity.Set(quantity.Get() + 1) })... }>+</button>
 				<span class="halves">{ quantity.Get() } / 2 = { quantity.Get() / 2 }, remainder { quantity.Get() % 2 }, as a float { float64(quantity.Get()) / 2 }</span>
+				<span class="parity">{ parity(quantity.Get()) }</span>
 			</p>
 			<h2>Floats are written as JavaScript writes them</h2>
 			<p>

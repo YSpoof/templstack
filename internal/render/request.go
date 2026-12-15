@@ -20,6 +20,9 @@ type Request struct {
 	// failed one included: the session's, so a sign-out that fails after
 	// ending the session still signs out.
 	kept string
+	// plain reports that the request's cookies go without the __Host-
+	// prefix and Secure (package ui decides).
+	plain bool
 	// cookies are the cookies set so far, one per name, the last value,
 	// in the order their names were first set.
 	cookies []*http.Cookie
@@ -52,11 +55,16 @@ func RequestFrom(ctx context.Context) *Request {
 	return rec
 }
 
-// NewRequest returns the record of r. The deletion of the cookie kept is
-// sent with any answer.
-func NewRequest(r *http.Request, kept string) *Request {
-	return &Request{request: r, kept: kept}
+// NewRequest returns the record of r; plain says its cookies go without the
+// __Host- prefix and Secure. The deletion of the cookie kept is sent with
+// any answer.
+func NewRequest(r *http.Request, kept string, plain bool) *Request {
+	return &Request{request: r, kept: kept, plain: plain}
 }
+
+// PlainCookies reports whether the request's cookies go without the
+// __Host- prefix and Secure, as NewRequest was told.
+func (rec *Request) PlainCookies() bool { return rec.plain }
 
 // keptDeletion returns the deletion of the kept cookie set so far, or nil.
 // The caller holds mu.

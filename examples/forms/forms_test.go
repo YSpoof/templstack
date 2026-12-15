@@ -172,3 +172,23 @@ func TestFlashEscaped(t *testing.T) {
 		}
 	}
 }
+
+// TestShelf: each row's form is its own instance of renameRow: it posts
+// with its key, its failure shows on its row only, and a key that names no
+// row is refused like any input.
+func TestShelf(t *testing.T) {
+	c := uitest.New(t, Handler())
+	if page := c.Get("/"); !strings.Contains(page.Body, `action="/?_form=forms.renameRow&amp;_key=2"`) {
+		t.Errorf("no form for row 2 in\n%s", page.Body)
+	}
+	answer := c.Submit("/", renameRow.At("2"), url.Values{"Title": {" "}})
+	if answer.Status != 422 || strings.Count(answer.Clean(), "is required, at most 40 characters</span>") != 1 {
+		t.Errorf("row 2 without JavaScript: %d\n%s", answer.Status, answer.Clean())
+	}
+	if errs := c.Submit("/", renameRow.At("9"), url.Values{"Title": {"Tea"}}, uitest.InPlace()).FormErrors(); errs[""] != "no such row" {
+		t.Errorf("a key of no row: %v", errs)
+	}
+	if answer := c.Submit("/", renameRow.At("2"), url.Values{"Title": {"Rye"}}, uitest.InPlace()); answer.Status != http.StatusNoContent || shelved()[1].Title != "Rye" {
+		t.Errorf("rename: %d %v", answer.Status, shelved())
+	}
+}

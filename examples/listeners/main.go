@@ -1,6 +1,7 @@
 // Command listeners serves two route trees of one program on two
-// listeners: the site (web) on -addr, and a LAN listener (lan) on -lan that
-// serves one page, /p/{token}, and its procedure, behind ui.Hosts. Each
+// listeners: the site (web) on -addr, behind ui.Hosts, and a LAN listener
+// (lan) on -lan that serves one page, /p/{token}, and its procedures,
+// behind ui.PlainHTTP, which keeps its cookies on plain HTTP. Each
 // handler serves only its own tree: the site's names answer 404 on the LAN
 // listener and the other way round. Regenerate its Go with
 //
@@ -34,12 +35,15 @@ func main() {
 }
 
 // servers returns the site's server and the LAN listener's. Both are plain
-// HTTP, so ui.Hosts refuses every Host but the listed one: a page of another
-// site under a name that resolves to the address (DNS rebinding) reaches
-// nothing, also on 127.0.0.1, which the visitor's own browser reaches. Use
-// one host name per listener: cookies ignore the port.
+// HTTP, so ui.Hosts and ui.PlainHTTP refuse every Host but the listed one: a
+// page of another site under a name that resolves to the address (DNS
+// rebinding) reaches nothing, also on 127.0.0.1, which the visitor's own
+// browser reaches. The site is meant for HTTPS, as behind a proxy that ends
+// TLS, so its cookies stay Secure; the LAN listener is declared plain HTTP,
+// so its session works on http:// to a LAN address. Use one host name per
+// listener: cookies ignore the port.
 func servers(addr, siteHost, lanAddr, lanHost string) (site, lanServer *http.Server) {
 	site = &http.Server{Addr: addr, Handler: ui.Hosts(web.Handler(), siteHost), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
-	lanServer = &http.Server{Addr: lanAddr, Handler: ui.Hosts(lan.Handler(), lanHost), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	lanServer = &http.Server{Addr: lanAddr, Handler: ui.PlainHTTP(lan.Handler(), lanHost), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	return site, lanServer
 }

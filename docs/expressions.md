@@ -53,7 +53,8 @@ Calls:
 | `e.Value()`, `e.Checked()`, `e.Key()`, `e.Detail()` | read the handler's `Event`; see "Events" |
 | `ui.Go(to)`, `ui.Replace(to)`, `ui.Back()` | start a navigation in the browser, adding an entry, replacing the current one, or going back; only in a handler or the function of an `Effect`, elsewhere `navigating outside a handler` |
 | `Dispatch(name)`, `Dispatch(name, detail)` | dispatch an event of the application; only in a handler (`docs/reactivity.md`) |
-| `r.Focus()`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView()`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/reactivity.md`) |
+| `r.Focus()`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView()`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/refs.md`) |
+| `ElementByID("loadButton").Focus()`, and the other methods of a ref | act on the element with that id, found at the call; a constant id, the call written at once, only in a handler or the function of an `Effect` (`docs/refs.md`) |
 | `p.Call(args)` | call the procedure `p` and wait for its result; see "Procedure calls" |
 | `s.Each(args..., func(v V) { ... })` | read the stream `s`, where `p.Call` may stand (`docs/reactivity.md`) |
 | `sh.Refresh()` | render the shard `sh` again; only in a handler or the function of an `Effect` (`docs/shards.md`) |
@@ -70,14 +71,25 @@ Calls:
 | `ParseDecimal(s, places)` | a `ParsedInt`: the decimal text `s` times 10^`places`; see "Strings and parsing" in `docs/functions.md` |
 | `func() T { ... }()` | a function literal called in place |
 
+A library call outside this table is refused: `cmp.Or(f.Error(""), other)` gives
+`calling cmp.Or is not supported in a reactive expression`. Write
+`If(f.Error("") != "", f.Error(""), other)`.
+
 Statements inside a function literal: declaration with `:=` or `var` (a `var`
 without a value starts at the zero value), assignment with `=`, `+=`, `-=`,
 `*=`, `/=`, `%=`, `++` and `--`, `if` with optional initializer and `else`,
 `for` in three forms (`for {}`, `for cond {}` and `for init; cond; post {}`),
-`for` over a slice, `break`, `continue`, `return`, nested blocks and call
-statements. A function
+`for` over a slice, `switch`, `break`, `continue`, `return`, nested blocks and
+call statements. A function
 literal has any number of parameters and at most one result. It sees and
 changes the local variables of the literals around it.
+
+`switch` runs as in Go: with a tag (compared as `==` compares, the tag
+evaluated once) or without one, with an optional initializer, cases tried top
+to bottom until one matches, `default` anywhere, no fall-through, and `break`
+ends the switch, also inside a `for`. `fallthrough` is rejected (repeat the
+statements, or list several values in one case), and so is the type switch
+(switch on a value, or use `if`).
 
 ## Values in JavaScript
 
@@ -557,9 +569,9 @@ Anything not named above is rejected, including:
   types, structs with unexported, embedded or tagged fields, and functions
   captured from outside;
 - operators: bit operators on non-constant values, `%` on `float64`;
-- statements: `switch`, `range` over anything but a slice, `defer`, `go`,
-  labels, `goto`, multiple assignment, multiple results, assignment to a
-  captured variable or to a function variable;
+- statements: the type switch, `fallthrough`, `range` over anything but a
+  slice, `defer`, `go`, labels, `goto`, multiple assignment, multiple results,
+  assignment to a captured variable or to a function variable;
 - expressions: indexing and slicing a string, slicing a slice, `append`,
   `copy`, `make`, conversions other than the ones listed, calls to any function
   or method not listed (`strings.ToUpper(name)`) and functions of the package

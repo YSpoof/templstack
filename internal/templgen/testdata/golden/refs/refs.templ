@@ -24,3 +24,20 @@ templ Page() {
 		}
 	})
 }
+
+// ByID gives the focus back to a button of another shard by its id: from
+// the dialog's on.Close, a trigger, an effect function and a shared handler
+// function. On the server the calls do nothing.
+templ ByID() {
+	{{ show := State(ctx, false) }}
+	{{ refocus := func() { ElementByID("loadButton").Focus() } }}
+	<dialog { on.Close(func() { show.Set(false); ElementByID("loadButton").Focus() })... }></dialog>
+	<div { on.Visible(func() { ElementByID("list").ScrollIntoView() }, on.Once)... }></div>
+	<button { on.Click(refocus)... }>Back</button>
+	<button { on.Click(func() { show.Set(true); refocus() })... }>Again</button>
+	@Effect(show.Get(), func(v bool) {
+		if !v {
+			ElementByID("loadButton").Focus()
+		}
+	})
+}

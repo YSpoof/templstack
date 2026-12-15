@@ -5,3 +5,5 @@ app.go:14:6: the root package declares strings, which the generated routes_templ
 app.go:16:6: the root package declares path, which the generated routes_templstack.go declares or imports: rename it
 app.go:18:5: the root package declares url, which the generated routes_templstack.go declares or imports: rename it
 app.go:21:6: the root package declares ServiceWorker, which the generated routes_templstack.go declares or imports: rename it
+app.go:24:6: the root package declares Serves, which the generated routes_templstack.go declares or imports: rename it
+app.go:26:5: the root package declares sync, which the generated routes_templstack.go declares or imports: rename it

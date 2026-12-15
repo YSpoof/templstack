@@ -54,7 +54,7 @@ func TestUnseenPackagesBelowMiddleware(t *testing.T) {
 		t.Fatalf("status %d, standard error:\n%s", status, stderr)
 	}
 	routes := readFile(t, filepath.Join(dir, "routes_templstack.go"))
-	if !strings.Contains(routes, `/admin", templstackr1.Guard)`) || strings.Contains(routes, "admin/audit") || strings.Contains(routes, "admin/_old") {
+	if !strings.Contains(routes, `/admin", templstackr_admin.Guard)`) || strings.Contains(routes, "admin/audit") || strings.Contains(routes, "admin/_old") {
 		t.Errorf("chains:\n%s", routes)
 	}
 }
@@ -350,6 +350,32 @@ func TestWarningsDoNotFail(t *testing.T) {
 	status, stderr := runIn(t, dir, "generate", "a")
 	if want := "a/page.templ:7:5: warning: reads state but is rendered once on the server; to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument\n"; status != 0 || stderr != want {
 		t.Errorf("status %d, standard error %q; want 0, %q", status, stderr, want)
+	}
+}
+
+// A noscript element outside the head is a warning, not a failure.
+func TestNoscriptWarningDoesNotFail(t *testing.T) {
+	dir := copyTree(t)
+	page := []byte("package a\n\ntempl Page() {\n\t<body>\n\t\t<noscript>enable scripts</noscript>\n\t</body>\n}\n")
+	if err := os.WriteFile(filepath.Join(dir, "a/page.templ"), page, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	status, stderr := runIn(t, dir, "generate", "a")
+	if want := "a/page.templ:5:3: warning: a <noscript> element outside <head> makes every navigation to this page load the whole document; put it in <head> or leave it out (docs/navigation.md)\n"; status != 0 || stderr != want {
+		t.Errorf("status %d, standard error %q; want 0, %q", status, stderr, want)
+	}
+}
+
+// A form's error passed to a component as text is a warning, not a failure.
+func TestFormArgumentWarningDoesNotFail(t *testing.T) {
+	dir := copyTree(t)
+	page := []byte("package a\n\nimport \"github.com/yspoof/templstack/ui\"\n\ntype In struct{ Name string }\n\nvar form = ui.NewForm(\"a.page\", func(cx *ui.Cx, in In) error { return nil })\n\ntempl Field(text string) {\n\t<p>{ text }</p>\n}\n\ntempl Page() {\n\t@Field(form.Error(\"Name\"))\n}\n")
+	if err := os.WriteFile(filepath.Join(dir, "a/page.templ"), page, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	status, stderr := runIn(t, dir, "generate", "a")
+	if want := "a/page.templ:14:9: warning: form.Error(\"Name\") is read once here"; status != 0 || !strings.HasPrefix(stderr, want) {
+		t.Errorf("status %d, standard error %q; want 0, prefix %q", status, stderr, want)
 	}
 }
 

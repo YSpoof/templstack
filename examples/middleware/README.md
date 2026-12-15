@@ -33,6 +33,6 @@ visitor to look for. `examples/sessions` makes a real one.
   `X-Templstack-Redirect` for the runtime), the paths below `/admin`, and the
   checks that run before the middleware.
 
-Read `docs/routing.md` (Middleware), `docs/server.md` (Middleware) and
+Read `docs/middleware.md`, `docs/server.md` (Middleware) and
 `docs/security.md` (Middleware). After editing, regenerate:
 `go run ./cmd/templstack generate examples/middleware`.

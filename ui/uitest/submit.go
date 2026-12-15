@@ -63,7 +63,8 @@ func FileType(field, filename, contentType string, content []byte) SubmitOption 
 // rows included (Items.0.Description); values may hold what the form's
 // input cannot, such as "abc" for an int. A form with a file field is sent
 // as multipart/form-data, a file field without File as the empty part a
-// browser sends; any other form URL-encoded.
+// browser sends; any other form URL-encoded. form may be an instance,
+// f.At(key): the submission carries its key.
 func (c *Client) Submit(page string, form any, values url.Values, options ...SubmitOption) *Answer {
 	c.t.Helper()
 	c.checkPath("uitest.Submit", page)
@@ -183,10 +184,16 @@ func (a *Answer) Stayed() (stayed, keepValues bool) {
 }
 
 // Flash returns the kind and the text of the flash the answer delivers:
-// by the cookie of a redirect, which the client keeps for the destination's
-// render, or by the header of an answer that does not navigate. It returns
-// two empty strings when the answer delivers none.
+// by the cookie of a redirect, in the form of the client's requests (for a
+// NewPlain client of a local host, whichever form the handler wrote), which
+// the client keeps for the destination's render, or by the header of an
+// answer that does not navigate. It returns two empty strings when the
+// answer delivers none.
 func (a *Answer) Flash() (kind, text string) {
 	a.t.Helper()
-	return link.ReadFlash(a.Status, a.Header)
+	kind, text = link.ReadFlash(a.Status, a.Header, a.plain)
+	if kind == "" && a.local {
+		return link.ReadFlash(a.Status, a.Header, true)
+	}
+	return kind, text
 }

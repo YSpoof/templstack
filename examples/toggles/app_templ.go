@@ -21,7 +21,8 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 //
 // Class and Style are spread on the element and write its whole class and
 // style attribute: the static part, then each name or property that its
-// condition or value lets through.
+// condition or value lets through. Bind on a details element binds its open
+// state: the visitor's toggle writes more, and the button closes it.
 //
 //templstack:page
 func Toggles() templ.Component {
@@ -43,6 +44,7 @@ func Toggles() templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		highlight := State(ctx, true)
 		percent := State(ctx, 40)
+		more := State(ctx, true)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Toggles</title><link rel=\"icon\" href=\"data:,\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -171,7 +173,67 @@ func Toggles() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "></div></div></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "></div></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<details class=\"more\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "details", templstackref.OpenRef(templstackref.BindRef(ctx, more)))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "><summary>more</summary> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<button type=\"button\" class=\"close\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "6107096c.5", func() { more.Set(false) }, more))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, ">close</button></details><p class=\"state\">open: ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("6107096c.6", more.Get(), more).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</p></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -183,6 +245,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("6107096c", "[[(highlight) => highlight.get(), [\"sb\"]], [(highlight) => $.cond(highlight.get(), \"bold\", \"\"), [\"sb\"]], [(percent) => percent.get(), [\"si\"]], [(percent) => (percent.get() === 100n), [\"si\"]], [(percent) => ($.text(percent.get()) + \"%\"), [\"si\"]]]")
-	templstackref.RegisterCaptures("6107096c", [][]string{{"sb"}, {"sb"}, {"si"}, {"si"}, {"si"}})
+	templstackui.RegisterScript("6107096c", "[[(highlight) => highlight.get(), [\"sb\"]], [(highlight) => $.cond(highlight.get(), \"bold\", \"\"), [\"sb\"]], [(percent) => percent.get(), [\"si\"]], [(percent) => (percent.get() === 100n), [\"si\"]], [(percent) => ($.text(percent.get()) + \"%\"), [\"si\"]], [(more) => () => { more.set(false); }, [\"sb\"]], [(more) => more.get(), [\"sb\"]]]")
+	templstackref.RegisterCaptures("6107096c", [][]string{{"sb"}, {"sb"}, {"si"}, {"si"}, {"si"}, {"sb"}, {"sb"}})
 }

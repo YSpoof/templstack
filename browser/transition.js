@@ -204,6 +204,19 @@ export const wholeKept = (start, end) => {
 const shown = new WeakMap();
 
 /**
+ * shownContent is html, an answer whose markers carry token, as shown keeps
+ * it: without its token.
+ */
+const shownContent = (html, token) => (token === null ? html : html.replaceAll(token, ""));
+
+/**
+ * sameAsShown reports whether html, an answer whose markers carry token,
+ * equals the last answer the shard opened by start received: it changes
+ * nothing worth animating or holding (shardHold.js).
+ */
+export const sameAsShown = (start, html, token) => shown.get(start) === shownContent(html, token);
+
+/**
  * shardSwap runs swap, the update of the shard between start and end to
  * html, an answer whose markers carry token, around a view transition of
  * type shard when an element around it opted in and the answer differs from
@@ -214,7 +227,7 @@ const shown = new WeakMap();
  * one.
  */
 export const shardSwap = (start, end, html, token, swap) => {
-  const content = token === null ? html : html.replaceAll(token, "");
+  const content = shownContent(html, token);
   const same = shown.get(start) === content;
   const run = () => {
     if (swap() !== false) shown.set(start, content);
