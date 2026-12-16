@@ -277,8 +277,23 @@ func noRun(what string) string {
 	return "has an expression the browser cannot run: " + what + " is not supported in a reactive expression"
 }
 
+// rowWrite is the warning for the per-row signal named name set after a
+// wait.
+func rowWrite(name string) string {
+	return name + " is set after the handler waited for a procedure call, a stream, ui.CopyText or a resource read, and " + name +
+		" is State declared inside a loop, which follows the row's position: when the list changes while the call waits, " +
+		"the write lands on another row's state; keep row state in the list's signal (BindAt) or refresh the shard from the procedure (cx.Refresh)"
+}
+
 func TestWarnings(t *testing.T) {
 	for name, want := range map[string][]string{
+		"rowstate": {
+			"rows.templ:18:31: " + rowWrite("shown"),
+			"rows.templ:19:64: " + rowWrite("shown"),
+			"rows.templ:20:56: " + rowWrite("shown"),
+			"rows.templ:26:60: " + rowWrite("shown"),
+			"rows.templ:27:31: " + rowWrite("shown"), // a resource read waits
+		},
 		"implicit": { // 22:5 is a block
 			"implicit.templ:25:6: reads state but is rendered once on the server" + stops("has a for loop other than a range over a slice", "implicit.templ:25:6") + hint,
 			"implicit.templ:28:13: reads state but is rendered once on the server; class does not follow state, write it with { Class(static, name, condition)... }",

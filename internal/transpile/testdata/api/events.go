@@ -1,6 +1,11 @@
 package api
 
-import "github.com/yspoof/templstack/rx"
+import (
+	"time"
+
+	"github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
 
 // EventCases are the expressions of rx.Dispatch, in handlers and in the
 // functions of an Effect and a trigger with values, of the reads of the
@@ -51,11 +56,28 @@ var EventCases = map[string]any{
 		feedAll.Each(func(n int) { count.Set(n) })
 	},
 	"pointer": func(e rx.Event) { count.Set(e.ClientX() + e.ClientY() + e.PageX() + e.PageY()) },
+	"pointerFacts": func(e rx.Event) {
+		if e.PointerType() == "pen" {
+			count.Set(e.Button() + e.Buttons())
+		}
+	},
+	// The long press of docs/expressions.md: on.PointerDown sets held and
+	// starts a timer that reads it, on.PointerUp clears it.
+	"longPressDown": func() {
+		held.Set(true)
+		ui.After(600*time.Millisecond, func() {
+			if held.Get() {
+				flag.Set(true)
+			}
+		})
+	},
+	"longPressUp": func() { held.Set(false) },
 	"targetMatches": func(e rx.Event) {
 		if e.TargetMatches("button, a") {
 			count.Set(1)
 		}
 	},
+	"targetData":     func(e rx.Event) { label.Set(e.TargetData("li[data-key]", "track-id2")) },
 	"dispatchEffect": func(v string) { rx.Dispatch("app:status", v) },
 	"dispatchSize":   func(w, h int) { rx.Dispatch("app:size") },
 	"dispatchEffectAfterCall": func(v int) {

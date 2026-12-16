@@ -2049,3 +2049,25 @@ and on a second `stale` read directly.
 #### Scenario: Full server
 - **WHEN** the live connection is answered 503 and a restarting stream starts
 - **THEN** the stream's request carries no attach header and its values arrive in its own answer
+
+### Requirement: Kept style through the style object
+When a shard answer changes the `style` attribute of a kept element with a
+`Style` marker of the answer's token, the runtime SHALL set its declarations
+through the style object when the text is in the server's form, and leave it
+otherwise. Any other kept element SHALL get the attribute written.
+
+#### Scenario: Strict policy, new width
+- **WHEN** a kept element with a `Style` marker changes from `width:10px;` to `width:20px;` in a shard answer under `style-src 'self'`
+- **THEN** the element is 20 pixels wide and no policy violation is reported
+
+#### Scenario: Style gone from the answer
+- **WHEN** a kept element with a `Style` marker took `color:red;` from one shard answer and the next answer gives it no `style`
+- **THEN** it has no colour, also after its bindings run again
+
+#### Scenario: Element without a marker
+- **WHEN** a kept plain element's `style` changes in a shard answer under `style-src 'self'`
+- **THEN** its computed style is unchanged and the policy reports a violation
+
+#### Scenario: New element without a marker
+- **WHEN** a shard answer under `style-src 'self'` brings a new plain element with a `style` attribute
+- **THEN** the style does not apply and the policy reports a violation, as in the first document

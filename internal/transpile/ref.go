@@ -14,7 +14,7 @@ import (
 // browser (browser/refs.js).
 var refMethods = map[string]string{
 	"Focus": "focus", "Blur": "blur", "Select": "select", "ScrollIntoView": "scrollIntoView", "Click": "click",
-	"ShowModal": "showModal", "Show": "show", "Close": "close", "ShowPopover": "showPopover", "HidePopover": "hidePopover",
+	"ShowModal": "showModal", "Show": "show", "Close": "close", "ShowPopover": "showPopover", "ShowPopoverAt": "showPopoverAt", "HidePopover": "hidePopover",
 	"Reset": "reset", "RequestSubmit": "requestSubmit", "ScrollToChild": "scrollToChild", "RequestFullscreen": "requestFullscreen",
 }
 
@@ -71,52 +71,84 @@ func (t *translator) refCall(c *ast.CallExpr, sel *ast.SelectorExpr) (string, bo
 }
 
 // refArgs translates the arguments of a ref's method: the options of
-// ScrollIntoView by scrollArgs, any other as any argument.
+// ScrollIntoView by scrollArgs, the index of ScrollToChild as any argument
+// and its options by scrollArgs, the anchor of ShowPopoverAt by refValue,
+// any other as any argument.
 func (t *translator) refArgs(c *ast.CallExpr, method string) string {
-	if method == "ScrollIntoView" {
-		return t.scrollArgs(c)
+	switch method {
+	case "ScrollIntoView":
+		return t.scrollArgs(c, c.Args, method, "nearest")
+	case "ScrollToChild":
+		js := t.expr(c.Args[0])
+		if options := t.scrollArgs(c, c.Args[1:], method, "start"); options != "" {
+			js += ", " + options
+		}
+		return js
+	case "ShowPopoverAt":
+		return t.refValue(c.Args[0])
 	}
 	return t.args(c.Args)
 }
 
-// scrollAligns are the alignments of ScrollIntoView, variables of package
-// rx, with the block the browser takes.
+// refValue translates x, a ref passed to a ref's method: rx.ElementByID(id)
+// to $.byID(id), a ref to its capture, the object of its methods.
+func (t *translator) refValue(x ast.Expr) string {
+	byID := t.elementByID(x)
+	if byID == nil {
+		return t.procReceiver(x)
+	}
+	if _, ok := t.elementID(byID); !ok {
+		return ""
+	}
+	return "$.byID(" + t.expr(byID.Args[0]) + ")"
+}
+
+// scrollAligns are the alignments of ScrollIntoView and ScrollToChild,
+// variables of package rx, with the block the browser takes.
 var scrollAligns = map[string]string{"AlignNearest": "nearest", "AlignCenter": "center", "AlignStart": "start", "AlignEnd": "end"}
 
-const scrollOptionsRule = "the options of ScrollIntoView are written in the call: one of AlignNearest, AlignCenter, AlignStart and AlignEnd, " +
-	"and Smooth, as r.ScrollIntoView(AlignCenter, Smooth)"
+// scrollOptionsRule is the error for an option of method that is not one.
+func scrollOptionsRule(method string) string {
+	example := "r.ScrollIntoView(AlignCenter, Smooth)"
+	if method == "ScrollToChild" {
+		example = "r.ScrollToChild(i, AlignCenter, Smooth)"
+	}
+	return "the options of " + method + " are written in the call: one of AlignNearest, AlignCenter, AlignStart and AlignEnd, " +
+		"and Smooth, as " + example
+}
 
-// scrollArgs translates the options of ScrollIntoView, each a variable of
-// package rx written in the call, to the block of its alignment, "nearest"
-// without one, and "smooth" with Smooth; to nothing without options. It
-// reports any other argument, a second alignment and Smooth twice.
-func (t *translator) scrollArgs(c *ast.CallExpr) string {
+// scrollArgs translates options, the options of method in the call c, each
+// a variable of package rx written in the call, to the block of its
+// alignment, fallback without one, and "smooth" with Smooth; to nothing
+// without options. It reports any other argument, a second alignment and
+// Smooth twice.
+func (t *translator) scrollArgs(c *ast.CallExpr, options []ast.Expr, method, fallback string) string {
 	if c.Ellipsis.IsValid() {
-		t.fail(c.Pos(), scrollOptionsRule)
+		t.fail(c.Pos(), scrollOptionsRule(method))
 		return ""
 	}
 	align, smooth := "", false
-	for _, arg := range c.Args {
+	for _, arg := range options {
 		name := ""
 		if v, ok := t.callee(ast.Unparen(arg)).(*types.Var); ok && v.Pkg() != nil && v.Pkg().Path() == rxPath && v.Parent() == v.Pkg().Scope() {
 			name = v.Name()
 		}
 		switch {
 		case name == "Smooth" && smooth:
-			t.fail(arg.Pos(), "ScrollIntoView takes Smooth once")
+			t.fail(arg.Pos(), method+" takes Smooth once")
 		case name == "Smooth":
 			smooth = true
 		case scrollAligns[name] != "" && align != "":
-			t.fail(arg.Pos(), "ScrollIntoView takes one alignment, not "+align+" and "+name)
+			t.fail(arg.Pos(), method+" takes one alignment, not "+align+" and "+name)
 		case scrollAligns[name] != "":
 			align = name
 		default:
-			t.fail(arg.Pos(), scrollOptionsRule)
+			t.fail(arg.Pos(), scrollOptionsRule(method))
 		}
 	}
 	switch {
 	case smooth:
-		return strconv.Quote(cmp.Or(scrollAligns[align], "nearest")) + `, "smooth"`
+		return strconv.Quote(cmp.Or(scrollAligns[align], fallback)) + `, "smooth"`
 	case align != "":
 		return strconv.Quote(scrollAligns[align])
 	}

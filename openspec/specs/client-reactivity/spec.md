@@ -167,7 +167,8 @@ Any other name SHALL be refused and the render SHALL fail.
 The static part of `Class` and of `Style` SHALL be a constant; a value
 computed at run time SHALL be rejected at generation. The static part of
 `Style` MAY contain `(`, `)` and `,`, but SHALL be rejected when it contains
-`url(` or a backslash.
+`url(` or a backslash, or when the parentheses of a value do not balance;
+the runtime SHALL leave a style text with such a value unparsed.
 
 #### Scenario: Static part from a variable
 - **WHEN** a template writes `Style(base, "width", w.Get())` with `base` a variable
@@ -180,6 +181,10 @@ computed at run time SHALL be rejected at generation. The static part of
 #### Scenario: URL in the static part
 - **WHEN** a template writes `Style("background: url(x.png)", "width", w.Get())`
 - **THEN** generation fails with an error at the call
+
+#### Scenario: Unbalanced parentheses in the static part
+- **WHEN** a template writes `Style("width: calc(1px; color: red)", "height", h.Get())`
+- **THEN** generation fails with an error at the call, and the runtime does not apply `width:calc(1px;color:red);`
 
 ### Requirement: Class names
 A class name in `Class`, static or toggled, SHALL consist of one or more
@@ -608,19 +613,35 @@ SHALL be skipped and reported in the console.
 - **THEN** the binding is skipped and the console holds a report
 
 ### Requirement: Empty style value
-A style value of the empty string SHALL remove the property.
+A style value of the empty string SHALL remove the property and set again
+the static declarations of that property or its shorthand, so the element
+shows what the server renders for the same state.
 
 #### Scenario: Value becomes empty
 - **WHEN** a reactive `width` changes from `40%` to the empty string
 - **THEN** the element has no `width` property of its own
 
+#### Scenario: Static value comes back
+- **WHEN** `Style("color: red", "color", c.Get())` has `c` change from `blue` to the empty string
+- **THEN** the element is red
+
 ### Requirement: Toggles trust the server at start
-Class and style toggles SHALL trust the attribute the server wrote at start
-and SHALL NOT rewrite it on the first run.
+Class and style toggles SHALL NOT rewrite what the server wrote on their
+first run. An element with a `Style` marker whose style object is empty at
+bind SHALL get the declarations of its attribute, when in the server's form,
+through the style object before any of its style toggles applies.
 
 #### Scenario: First run
 - **WHEN** the runtime starts on a page with a class toggle
 - **THEN** the element's `class` attribute is unchanged until a signal changes
+
+#### Scenario: Style attribute not applied
+- **WHEN** the page's policy blocked the `style` attribute of an element with a style toggle of `left` `40px`
+- **THEN** the element's `left` is `40px` once the page is bound
+
+#### Scenario: First run reads a stored value
+- **WHEN** the policy blocked `display:grid;width:10px;` and the `width` toggle reads a stored `30px`
+- **THEN** the element is a grid `30px` wide once the page is bound
 
 ### Requirement: Effect whose start value could not be computed
 An effect whose watched value could not be computed at start SHALL run its
@@ -1497,8 +1518,9 @@ in handlers of `on.Window` and `on.Document` too.
 ### Requirement: Scrolling an element into view with options
 `ScrollIntoView` SHALL call the element's `scrollIntoView` with `block` the
 alignment given (`nearest` without one), `inline` `nearest`, and
-`behavior` `smooth` with `Smooth`; without `Smooth` it SHALL pass no
-`behavior`, so the CSS `scroll-behavior` of the scrolled boxes decides.
+`behavior` `smooth` with `Smooth` unless the visitor prefers reduced
+motion; otherwise it SHALL pass no `behavior`, so the CSS
+`scroll-behavior` of the scrolled boxes decides.
 
 #### Scenario: Centred and smooth
 - **WHEN** a handler calls `item.ScrollIntoView(AlignCenter, Smooth)`
@@ -1507,6 +1529,10 @@ alignment given (`nearest` without one), `inline` `nearest`, and
 #### Scenario: No options
 - **WHEN** a handler calls `item.ScrollIntoView()`
 - **THEN** the element's `scrollIntoView` gets `{ block: "nearest", inline: "nearest" }`
+
+#### Scenario: Reduced motion
+- **WHEN** the visitor prefers reduced motion and a handler calls `item.ScrollIntoView(AlignCenter, Smooth)`
+- **THEN** the element's `scrollIntoView` gets `{ block: "center", inline: "nearest" }`
 
 ### Requirement: Fullscreen
 `RequestFullscreen` SHALL call the element's `requestFullscreen`, and
@@ -1564,3 +1590,54 @@ is shown.
 #### Scenario: An entry of the application
 - **WHEN** the first entry holds a state of the application, the visitor follows a link in place and goes back, and the page calls `ui.BackOr("/list")` without the Navigation API
 - **THEN** the page `/list` replaces that entry
+
+### Requirement: Data of the matched element
+`e.TargetData(selector, name)` SHALL be the `data-NAME` attribute of the
+element `e.TargetMatches(selector)` would match, "" when there is none or
+it has no such attribute.
+
+#### Scenario: Row of a delegated click
+- **WHEN** a list's click handler asks `e.TargetData("li", "key")` for a click on a button inside `<li data-key="7">`
+- **THEN** it is `7`
+
+### Requirement: Pointer facts of the event
+`e.PointerType()` SHALL be the event's `pointerType`, "" for an event
+without one; `e.Button()` and `e.Buttons()` the event's `button` and
+`buttons`, 0 for an event without them.
+
+#### Scenario: Pen press
+- **WHEN** a `pointerdown` of a pen with the tip down reaches `on.PointerDown(func(e Event) { ... })`
+- **THEN** `e.PointerType()` is `pen` and `e.Buttons()` is 1
+
+### Requirement: Popover anchored to an element
+`ShowPopoverAt(anchor)` SHALL show the popover with the anchor's element as
+its source where the browser takes one, and SHALL show it unanchored where
+it does not or the anchor has no element in the page.
+
+#### Scenario: Anchored
+- **WHEN** a handler calls `menu.ShowPopoverAt(opener)` in a browser with the `source` option
+- **THEN** the menu is open and its CSS `position-anchor: auto` places it at the opener
+
+#### Scenario: Anchor gone
+- **WHEN** the anchor's element is not in the page
+- **THEN** the popover opens without a source
+
+### Requirement: Scrolling a container to a child with options
+`ScrollToChild(i, options...)` SHALL place the child at the start, centre,
+end or nearest edge of the element's client area on both axes, by its
+alignment, scroll only the element, and scroll smoothly with `Smooth`
+unless the visitor prefers reduced motion.
+
+#### Scenario: Centred inside a panel
+- **WHEN** a handler calls `panel.ScrollToChild(5, AlignCenter)` on a panel inside a scrolled page
+- **THEN** the child is centred in the panel within one pixel and the page's scroll is unchanged
+
+### Requirement: A keyed timer
+`ui.AfterKeyed(key, d, fn)` SHALL run its function once, `d` after the last
+call with the key from any handler of the page; an `Effect` or a trigger its
+content runs again shares the key within its part of the page. Leaving the
+page or releasing the part SHALL cancel it.
+
+#### Scenario: Three handlers, one timer
+- **WHEN** `on.Wheel` and `on.KeyDown` handlers call `ui.AfterKeyed("hold", 3*time.Second, fn)` 2 s apart
+- **THEN** `fn` runs once, 3 s after the second call

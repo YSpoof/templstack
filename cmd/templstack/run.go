@@ -57,15 +57,17 @@ func runGenerate(ctx context.Context, args []string, wd string, stderr io.Writer
 	if len(roots) == 0 {
 		roots = []string{"."}
 	}
-	if !generateAll(ctx, roots, wd, stderr) {
+	written, ok := generateAll(ctx, roots, wd, stderr)
+	if !ok {
 		return 1
 	}
+	warnIgnored(ctx, written, stderr)
 	return 0
 }
 
 // generateAll generates the templates and route handlers below roots, and
-// reports whether every package and tree succeeded. Problems are printed to
-// stderr, each once.
+// returns the generated files, as absolute paths, and whether every package
+// and tree succeeded. Problems are printed to stderr, each once.
 //
 // Every package is generated in memory first, in the order of the imports
 // among them, and the files generated for a package are what the packages
@@ -76,7 +78,7 @@ func runGenerate(ctx context.Context, args []string, wd string, stderr io.Writer
 // all, any other package when it succeeded and imports nothing left
 // unwritten. When ctx ends, generation stops between packages and nothing
 // more is written.
-func generateAll(ctx context.Context, roots []string, wd string, stderr io.Writer) bool {
+func generateAll(ctx context.Context, roots []string, wd string, stderr io.Writer) (written []string, ok bool) {
 	// Resolved like the roots, so messages relative to it stay short when
 	// it is reached through a symbolic link.
 	if resolved, err := filepath.EvalSymlinks(wd); err == nil {
@@ -94,12 +96,12 @@ func generateAll(ctx context.Context, roots []string, wd string, stderr io.Write
 	g, err := newGraph(dirs, linkImports)
 	if err != nil {
 		c.fail(err)
-		return false
+		return nil, false
 	}
 	results, failed := c.generate(ctx, g, links)
 	if ctx.Err() != nil {
 		c.fail(errors.New("templstack: interrupted; nothing written"))
-		return false
+		return nil, false
 	}
 	unwritten := c.unwritten(g, failed)
 	for _, dir := range dirs {
@@ -113,9 +115,11 @@ func generateAll(ctx context.Context, roots []string, wd string, stderr io.Write
 			}
 			if ctx.Err() != nil {
 				c.fail(errors.New("templstack: interrupted; nothing more written"))
-				return false
+				return nil, false
 			}
-			c.write(filepath.Join(dir, name), results[dir][name])
+			path := filepath.Join(dir, name)
+			c.write(path, results[dir][name])
+			written = append(written, path)
 		}
 		c.removeStale(dir, results[dir])
 		if !isRoot(dir) {
@@ -128,7 +132,7 @@ func generateAll(ctx context.Context, roots []string, wd string, stderr io.Write
 			c.removeStaleStyles(dir)
 		}
 	}
-	return !c.failed
+	return written, !c.failed
 }
 
 // treeLinks computes the typed links of every route tree among dirs, by

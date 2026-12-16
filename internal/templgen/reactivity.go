@@ -116,7 +116,7 @@ func (r *rewriter) toggles(call *ast.CallExpr, k toggleKind) (string, bool) {
 			given[n] = true
 		}
 	} else if _, bad := render.StaticDeclarations(static); bad != "" {
-		r.errorAt(args[0].Pos(), "static declaration "+strconv.Quote(bad)+" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , without url(")
+		r.errorAt(args[0].Pos(), "static declaration "+strconv.Quote(bad)+" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(")
 		return "", false
 	}
 	parts := []string{"ctx", r.text(args[0])}

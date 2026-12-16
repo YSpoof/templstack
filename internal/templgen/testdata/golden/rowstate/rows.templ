@@ -1,0 +1,46 @@
+package rowstate
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Rows warns for a write to the row's State after a call (Late, Inside,
+// Looped, After: a branch that waits and goes on; Fetched: a resource
+// read waits for its answer); a write before the first
+// call (Early), one to state of the page (Page), one to a row's signal taken
+// from a slice (Given), and one that no path reaches after a wait (Returned,
+// Other, Case) are silent.
+templ Rows(ids []int, given []Signal[string]) {
+	{{ page := State(ctx, "") }}
+	for _, id := range ids {
+		{{ shown := State(ctx, "") }}
+		<button { on.Click(func() { shown.Set(Pick.Call(id)) })... }>Late</button>
+		<button { on.Click(func() { c := Pick.Call(id); if c != "" { shown.Set(c) } })... }>Inside</button>
+		<button { on.Click(func() { for i := 0; i < 2; i++ { shown.Set("x"); Pick.Call(id) } })... }>Looped</button>
+		<button { on.Click(func() { shown.Set("x"); Pick.Call(id) })... }>Early</button>
+		<button { on.Click(func() { page.Set(Pick.Call(id)) })... }>Page</button>
+		<button { on.Click(func() { if id < 0 { Pick.Call(id); return }; shown.Set("x") })... }>Returned</button>
+		<button { on.Click(func() { if id < 0 { Pick.Call(id) } else { shown.Set("x") } })... }>Other</button>
+		<button { on.Click(func() { switch id { case 1: Pick.Call(id); default: shown.Set("x") } })... }>Case</button>
+		<button { on.Click(func() { if id < 0 { Pick.Call(id) }; shown.Set("x") })... }>After</button>
+		<button { on.Click(func() { shown.Set(Price.Get(ctx, id)) })... }>Fetched</button>
+		<span>{ shown.Get() }</span>
+	}
+	for _, s := range given {
+		<button { on.Click(func() { s.Set(Pick.Call(1)) })... }>Given</button>
+	}
+}
+
+// Kept is a block: its rows keep their State by key across the browser's
+// renders, so a write after a call reaches the row's own state: silent.
+templ Kept() {
+	{{ ids := State(ctx, []string{"a", "b"}) }}
+	for _, id := range ids.Get() {
+		<p id={ id }>
+			{{ shown := State(ctx, "") }}
+			{ shown.Get() }
+			<button { on.Click(func() { shown.Set(Name.Call(id)) })... }>Kept</button>
+		</p>
+	}
+}

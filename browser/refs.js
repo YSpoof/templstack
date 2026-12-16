@@ -14,34 +14,107 @@ import { readDev } from "./bind.js";
 
 /**
  * scrollToChild scrolls el, and only el, so that its element child number i
- * (a BigInt) starts where el's client area starts: left edges meet, right
- * edges in a right-to-left element (its computed direction), and top edges.
- * It measures both boxes and adds the difference to el's scroll position,
- * which works whatever way el scrolls. scrollTo gets no behavior: el's CSS
- * scroll-behavior decides. An index out of range, or a child that is not
- * rendered (no box), does nothing.
+ * (a BigInt) stands where block says in el's client area, on both axes:
+ * "start" (the default), "center", "end", or "nearest", as little as needed
+ * to show it. In a right-to-left element (its computed direction) the
+ * horizontal start is the right edge. It measures both boxes and adds the
+ * difference to el's scroll position, which works whatever way el scrolls,
+ * with el's own scrollTo, so no ancestor moves. behavior is "smooth" with
+ * Smooth, else absent: el's CSS scroll-behavior decides. An index out of
+ * range, or a child that is not rendered (no box), does nothing.
  */
-const scrollToChild = (el, i) => {
+const scrollToChild = (el, i, block = "start", behavior) => {
   const children = get(el, "children");
   const index = Number(i);
   if (index < 0 || index >= children.length || call(children[index], "getClientRects").length === 0) return;
   const box = call(el, "getBoundingClientRect");
   const child = call(children[index], "getBoundingClientRect");
   const left = box.left + get(el, "clientLeft");
+  const top = box.top + get(el, "clientTop");
+  const right = left + get(el, "clientWidth");
   // The window's own member, as a global object's operations are.
   const rtl = get(ownerDocument(el), "defaultView").getComputedStyle(el).direction === "rtl";
-  const dx = rtl ? child.right - (left + get(el, "clientWidth")) : child.left - left;
-  const dy = child.top - (box.top + get(el, "clientTop"));
-  call(el, "scrollTo", { left: get(el, "scrollLeft") + dx, top: get(el, "scrollTop") + dy });
+  // Right to left, the axis is mirrored, so that start is the right edge.
+  const dx = rtl ? -shift(block, -child.right, -child.left, -right, -left) : shift(block, child.left, child.right, left, right);
+  const dy = shift(block, child.top, child.bottom, top, top + get(el, "clientHeight"));
+  const to = { left: get(el, "scrollLeft") + dx, top: get(el, "scrollTop") + dy };
+  // A behavior of undefined is absent (Web IDL): CSS scroll-behavior decides.
+  call(el, "scrollTo", { ...to, behavior: motion(el, behavior) });
+};
+
+/**
+ * shift returns how far to scroll along one axis so that the child, from
+ * start to end, stands where block says in the area from areaStart to
+ * areaEnd.
+ */
+const shift = (block, start, end, areaStart, areaEnd) => {
+  switch (block) {
+    case "center":
+      return (start + end - areaStart - areaEnd) / 2;
+    case "end":
+      return end - areaEnd;
+    case "nearest":
+      // A child that covers the area on both sides is shown as well as it
+      // can be.
+      if (start < areaStart && end > areaEnd) return 0;
+      if (start < areaStart) return start - areaStart;
+      if (end > areaEnd) return end - areaEnd;
+      return 0;
+  }
+  return start - areaStart;
+};
+
+/**
+ * motion returns behavior, "smooth" for Smooth, unless the visitor prefers
+ * reduced motion: then undefined, as without Smooth, so CSS scroll-behavior
+ * decides. The media query of el's window is read when the call runs, so a
+ * change of the setting counts at once. A window without matchMedia, or
+ * whose matchMedia throws, keeps Smooth.
+ */
+const motion = (el, behavior) => {
+  if (behavior !== "smooth") return behavior;
+  try {
+    // The window's own member, as a global object's operations are.
+    const reduced = get(ownerDocument(el), "defaultView").matchMedia("(prefers-reduced-motion: reduce)").matches === true;
+    return reduced ? undefined : behavior;
+  } catch {
+    return behavior;
+  }
 };
 
 /**
  * scrollIntoView scrolls el into view with block, the alignment of its
- * options, "nearest" without one, and behavior "smooth" with Smooth;
- * without it, CSS scroll-behavior decides.
+ * options, "nearest" without one, and behavior "smooth" with Smooth, unless
+ * the visitor prefers reduced motion; otherwise CSS scroll-behavior decides.
  */
-const scrollIntoView = (el, block = "nearest", behavior) =>
-  call(el, "scrollIntoView", behavior === undefined ? { block, inline: "nearest" } : { block, inline: "nearest", behavior });
+const scrollIntoView = (el, block = "nearest", behavior) => call(el, "scrollIntoView", { block, inline: "nearest", behavior: motion(el, behavior) });
+
+/**
+ * finders holds, per object methodsOf returned, the function that finds its
+ * element, so that a method can take another ref (ShowPopoverAt's anchor)
+ * without the handler ever holding an element.
+ */
+const finders = new WeakMap();
+
+/**
+ * showPopoverAt shows el, a popover, with the element of anchor, a ref's
+ * object, as its source: the browser then anchors the popover to it for CSS
+ * (position-anchor) and puts it after the anchor in the focus order. An
+ * anchor without an element in the page shows it unanchored. A browser
+ * without the option ignores it (Web IDL drops an argument a method does not
+ * declare), and one that refuses the source with a TypeError (no
+ * HTMLElement) gets the plain call.
+ */
+const showPopoverAt = (el, anchor) => {
+  const source = finders.get(anchor)?.() ?? null;
+  if (source === null || get(source, "isConnected") !== true) return call(el, "showPopover");
+  try {
+    return call(el, "showPopover", { source });
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    return call(el, "showPopover");
+  }
+};
 
 /**
  * methods are the methods a ref offers: a DOM method with its constant
@@ -57,6 +130,7 @@ const methods = {
   show: [],
   close: [],
   showPopover: [],
+  showPopoverAt,
   hidePopover: [],
   reset: [],
   requestSubmit: [],
@@ -104,7 +178,9 @@ const methodsOf = (find, missing, say) => {
       failed(error);
     }
   };
-  return Object.fromEntries(Object.entries(methods).map(([name, how]) => [name, run(name, how)]));
+  const ref = Object.fromEntries(Object.entries(methods).map(([name, how]) => [name, run(name, how)]));
+  finders.set(ref, find);
+  return ref;
 };
 
 /**

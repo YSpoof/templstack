@@ -36,13 +36,20 @@ func TestElementByID(t *testing.T) {
 
 // Requirement "Translating the ScrollIntoView options": the options become
 // their words, the alignment first; RequestFullscreen is a method like
-// Focus.
+// Focus. ScrollToChild takes the same options after its index, start
+// without an alignment. Requirement "Translating ShowPopoverAt": the anchor is a ref or
+// ElementByID(id), passed as its decoded object.
 func TestScrollIntoViewOptions(t *testing.T) {
 	for key, want := range map[string]string{
 		"refScrollCenter":  `(field) => () => { field.scrollIntoView("center", "smooth"); }`,
 		"refScrollEnd":     `(field) => () => { field.scrollIntoView("end"); }`,
 		"byIDScrollSmooth": `() => () => { $.byID("list").scrollIntoView("nearest", "smooth"); }`,
 		"refFullscreen":    `(field, count) => () => { field.requestFullscreen(); count.set(1n); }`,
+		"refPopoverAt":     `(field, opener) => () => { field.showPopoverAt(opener); }`,
+		"refChildCenter":   `(field, count) => () => { field.scrollToChild(count.get(), "center", "smooth"); }`,
+		"byIDChildSmooth":  `() => () => { $.byID("track").scrollToChild(2n, "start", "smooth"); }`,
+		"refChildNearest":  `(field) => () => { field.scrollToChild(1n, "nearest"); }`,
+		"byIDPopoverAt":    `() => () => { $.byID("menu").showPopoverAt($.byID("open")); }`,
 		"refHandler":       "(field, count) => () => { field.focus(); field.scrollIntoView(); count.set(1n); }",
 	} {
 		js, err := apiCase(t, key)

@@ -247,3 +247,29 @@ change to a `.go` file: an application embeds its service worker
 #### Scenario: Ignored directory
 - **WHEN** a `.js` file below `testdata/` or `node_modules/` changes
 - **THEN** nothing is rebuilt
+
+### Requirement: Warning of ignored output
+After a successful run, `templstack generate` SHALL print one warning naming
+the ignore rule (`FILE:LINE:PATTERN`) when git ignores generated files. It
+SHALL print nothing without git on `PATH`, outside a work tree, or on any
+git error, and SHALL NOT fail for it.
+
+#### Scenario: Ignored output
+- **WHEN** the project's `.gitignore` holds `*_templ.go` and `generate` succeeds
+- **THEN** standard error holds one warning that names `.gitignore:1:*_templ.go`
+
+#### Scenario: Output not ignored
+- **WHEN** git ignores none of the generated files
+- **THEN** standard error is empty
+
+#### Scenario: No git
+- **WHEN** git is not on `PATH`
+- **THEN** standard error is empty and the status is 0
+
+#### Scenario: Un-ignore rule
+- **WHEN** `.gitignore` holds `*_templ.go` then `!*_templ.go`, or `!app_templ.go` for one file and the pattern ignores another
+- **THEN** no warning names a `!` rule: none for the first, the ignoring pattern for the second
+
+#### Scenario: Another repository
+- **WHEN** a generate root lies in another repository than the working directory
+- **THEN** git is asked in the root's repository

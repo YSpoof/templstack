@@ -15,6 +15,7 @@ import { headMarker } from "../navigatePage.js";
 import { regionMarker } from "../region.js";
 import { destinationForm, isPageList, maxDestination } from "../navigateRules.js";
 import { keepable } from "../keep.js";
+import { parseStyle } from "../style.js";
 import { start } from "./testStart.mjs";
 import { h, makeDocument } from "./fakeDom.mjs";
 import { bindingKinds, isStateKey, queryValueBytes } from "../urlState.js";
@@ -30,6 +31,7 @@ const known = [
   "classNames",
   "styleProperties",
   "styleValues",
+  "staticStyles",
   "eventNames",
   "urlAttributes",
   "urlSchemes",
@@ -73,6 +75,8 @@ for (const [list, valid] of [
   ["classNames", safeClassName],
   ["styleProperties", safeStyleProperty],
   ["styleValues", safeStyleValue],
+  // A style attribute in the server's form, as the runtime parses it.
+  ["staticStyles", (text) => parseStyle(text) !== null],
   ["urlAttributes", isUrlAttribute],
   ["urlSchemes", (scheme) => safeUrl(`${scheme}:x`)],
   ["safeUrls", safeUrl],

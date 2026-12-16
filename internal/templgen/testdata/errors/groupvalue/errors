@@ -1,0 +1,7 @@
+bad.templ:7:34: the element takes its value from BindGroup: remove the value attribute
+bad.templ:8:24: the element takes its value from BindGroup: remove the value attribute
+bad.templ:9:38: the element takes its value from BindGroup: remove the value attribute
+bad.templ:10:32: the element takes its checked from BindGroup: remove the checked attribute
+bad.templ:12:40: the element takes its value from BindGroup: remove the value attribute
+bad.templ:13:40: the element takes its checked from BindGroup: remove the checked attribute
+bad.templ:14:44: the element takes its value from BindGroup: remove the value attribute

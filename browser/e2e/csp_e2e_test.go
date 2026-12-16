@@ -62,7 +62,8 @@ func expect(t *testing.T, seen, want map[string]any) {
 
 // TestRunsUnderPolicyWithoutNonce loads the pages of the other tests under
 // selfPolicy: a bound text and a procedure, a shard refreshed and a deferred
-// shard, a block the browser renders again, a form sent in place with a validation error and with success, a
+// shard, a block the browser renders again (a Style in it applied through
+// the style object, a style attribute of its own blocked), a form sent in place with a validation error and with success, a
 // navigation in place and back (api driver) in a view transition, and a
 // shard in a view transition. A violation or a console error fails each.
 func TestRunsUnderPolicyWithoutNonce(t *testing.T) { runsUnder(t, selfPolicy) }
@@ -100,8 +101,11 @@ func runsUnder(t *testing.T, policy string) {
 		gen.RegisterScript(blockPolicyKey, blockPolicyExpressions)
 		srv := httptest.NewServer(underPolicy(policy, blockPolicyServer()))
 		defer srv.Close()
+		// Two parses of the panel, each with two style attributes.
 		expect(t, reactiveDump(t, srv.URL+"/"), map[string]any{
 			"ready": true, "opened": true, "counted": true, "closed": true, "reopened": "8more",
+			"styled":   map[string]any{"bar": "7px", "plain": "rgb(0, 0, 0)"},
+			"restyled": map[string]any{"bar": "8px", "plain": "rgb(0, 0, 0)"}, "parseViolations": 4.0,
 		})
 	})
 	t.Run("shardTransition", func(t *testing.T) {

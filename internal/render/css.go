@@ -25,7 +25,8 @@ var (
 
 	// staticStyleValue is a value in the static declarations, which are
 	// template text: styleValue's alphabet plus ( ) and , for rgb(1, 2, 3)
-	// or calc(1px + 2%), without the length limit; url( is refused apart.
+	// or calc(1px + 2%), without the length limit; url( and parentheses
+	// that do not balance are refused apart.
 	staticStyleValue = regexp.MustCompile(`^[A-Za-z0-9 .%#+_(),-]+$`)
 )
 
@@ -71,7 +72,10 @@ func ValidStyleValue(value string) bool { return styleValue.MatchString(value) }
 
 // StaticDeclarations checks the static part of Style, name: value pairs
 // separated by semicolons, and writes it as name:value; each. It reports
-// the first declaration that breaks the rules.
+// the first declaration that breaks the rules. A value's parentheses have
+// to balance, as browser/style.js requires of the server's form: a
+// semicolon inside them, calc(1px; color: red), would otherwise be read
+// one way by a browser and another by the runtime.
 func StaticDeclarations(static string) (css, bad string) {
 	for decl := range strings.SplitSeq(static, ";") {
 		if strings.TrimSpace(decl) == "" {
@@ -80,10 +84,27 @@ func StaticDeclarations(static string) (css, bad string) {
 		name, value, ok := strings.Cut(decl, ":")
 		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
 		if !ok || !propertyName.MatchString(name) || !staticStyleValue.MatchString(value) ||
-			strings.Contains(strings.ToLower(value), "url(") {
+			!balanced(value) || strings.Contains(strings.ToLower(value), "url(") {
 			return "", decl
 		}
 		css += name + ":" + value + ";"
 	}
 	return css, ""
+}
+
+// balanced reports whether every parenthesis of value closes one opened
+// before it, and every one opened is closed.
+func balanced(value string) bool {
+	depth := 0
+	for _, c := range value {
+		switch c {
+		case '(':
+			depth++
+		case ')':
+			if depth--; depth < 0 {
+				return false
+			}
+		}
+	}
+	return depth == 0
 }

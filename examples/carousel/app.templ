@@ -17,7 +17,10 @@ import (
 // or after the space key stopped it. A right click on the track opens a menu
 // at the pointer, whose items centre the carousel on the screen or go back
 // to the first slide; a click on an item closes it, one on its padding does
-// not. A button shows the carousel in fullscreen.
+// not. A button shows the carousel in fullscreen. Below, a playlist: one
+// click handler on the list reads the track of the row clicked, a ⋮ button
+// opens a menu anchored to it, and Next line centres a line of the lyrics
+// inside their panel.
 //
 //templstack:page
 templ Carousel() {
@@ -32,6 +35,12 @@ templ Carousel() {
 	{{ menuX := State(ctx, 0) }}
 	{{ menuY := State(ctx, 0) }}
 	{{ note := State(ctx, "") }}
+	{{ picked := State(ctx, "") }}
+	{{ opener := Ref(ctx) }}
+	{{ more := Ref(ctx) }}
+	{{ lyrics := Ref(ctx) }}
+	{{ line := State(ctx, 0) }}
+	{{ m := len(lyricLines) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -45,6 +54,9 @@ templ Carousel() {
 				.carousel:fullscreen { background: white; display: grid; place-content: center; }
 				.menu { margin: 0; padding: 0.25rem; list-style: none; background: white; border: 1px solid #888; }
 				@media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
+				.more { position-anchor: auto; position-area: bottom span-right; margin: 0; padding: 0.25rem; list-style: none; }
+				.lyrics { height: 6rem; width: 20rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+				.lyrics li { height: 2rem; }
 			</style>
 			@ui.Scripts()
 		</head>
@@ -98,6 +110,25 @@ templ Carousel() {
 				<li><button class="centre" { on.Click(func() { stage.ScrollIntoView(AlignCenter, Smooth) })... }>Centre on the screen</button></li>
 				<li><button class="first" { on.Click(func() { at.Set(0); track.ScrollToChild(0) })... }>First slide</button></li>
 			</menu>
+			<section class="playlist">
+				<h2>Playlist</h2>
+				<ul class="tracks" { on.Click(func(e Event) { picked.Set(e.TargetData("li", "track")) })... }>
+					for _, slide := range slides {
+						<li data-track={ slide }><button>Play <b>{ slide }</b></button></li>
+					}
+				</ul>
+				<p class="picked">{ "Picked: " + picked.Get() }</p>
+				<button class="opener" aria-label="More" { opener.Attr()... } { on.Click(func() { more.ShowPopoverAt(opener) })... }>⋮</button>
+				<menu class="more" popover { more.Attr()... }>
+					<li><button { on.Click(func() { more.HidePopover() })... }>Close</button></li>
+				</menu>
+				<ol class="lyrics" { lyrics.Attr()... }>
+					for _, text := range lyricLines {
+						<li>{ text }</li>
+					}
+				</ol>
+				<button class="line" { on.Click(func() { line.Set(step(line.Get(), 1, m)); lyrics.ScrollToChild(line.Get(), AlignCenter, Smooth) })... }>Next line</button>
+			</section>
 		</body>
 	</html>
 }

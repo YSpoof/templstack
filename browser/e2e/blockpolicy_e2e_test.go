@@ -22,16 +22,21 @@ const blockPolicyKey = "e2eb10c0"
 // block (internal/templgen/blockjs.go); the comment on each line gives its
 // index.
 const blockPolicyExpressions = `[` +
-	// 0: if open { <section id="panel">{ count }<button id="more">more</button></section> }
-	`[(open, count) => (b) => (open.get() ? "<section id=\"panel\">" + b.text("e2eb10c0.1", [count]) + "<button id=\"more\"" + b.on("e", "click", "e2eb10c0.3", [count]) + ">more</button></section>" : ""), ["sb", "si"]],` +
+	// 0: if open { <section id="panel">{ count }<button id="more">more</button><p id="bar" { Style("display:block", "width", px(count.Get()))... }></p><i id="plain" style="color:red">x</i></section> }
+	`[(open, count) => (b) => (open.get() ? "<section id=\"panel\">" + b.text("e2eb10c0.1", [count]) + "<button id=\"more\"" + b.on("e", "click", "e2eb10c0.3", [count]) + ">more</button>" +
+		"<p id=\"bar\"" + b.styles("display:block;", [["width", "e2eb10c0.4", [count]]]) + "></p><i id=\"plain\" style=\"color:red;\"></i></section>" : ""), ["sb", "si"]],` +
 	`[(n) => n.get(), ["si"]],` + // 1: the count as text
 	`[(o) => () => { o.set(!o.get()); }, ["sb"]],` + // 2: the toggle button
-	`[(n) => () => { n.set(n.get() + 1n); }, ["si"]]` + // 3: the more button, made by the block
+	`[(n) => () => { n.set(n.get() + 1n); }, ["si"]],` + // 3: the more button, made by the block
+	`[(n) => String(n.get()) + "px", ["si"]]` + // 4: the bar's width, made by the block
 	`]`
 
 // blockPolicyDriver opens the panel, which the browser renders (its markup
 // parsed through the runtime's policy), counts once with the button the
-// block made, closes the panel and opens it again, and writes what it saw.
+// block made, closes the panel and opens it again, and writes what it saw:
+// the width of the panel's bar, whose Style follows the count through its
+// style object, and the colour of an element with a style attribute of its
+// own, which a policy without style-src-attr 'unsafe-inline' blocks.
 const blockPolicyDriver = `const seen = { ready: await e2eReady() };
 const until = async (ok) => {
   for (let i = 0; i < 300 && !ok(); i++) {
@@ -44,13 +49,22 @@ const until = async (ok) => {
 const panel = () => document.querySelector("#panel");
 document.querySelector("#toggle").click();
 seen.opened = await until(() => panel() !== null);
+const bar = () => getComputedStyle(document.querySelector("#bar")).width;
+const plain = () => getComputedStyle(document.querySelector("#plain")).color;
+seen.styled = { bar: bar(), plain: plain() };
 document.querySelector("#more").click();
 seen.counted = await until(() => panel()?.textContent === "8more");
+seen.restyled = { bar: bar(), plain: plain() };
 document.querySelector("#toggle").click();
 seen.closed = await until(() => panel() === null);
 document.querySelector("#toggle").click();
 seen.reopened = (await until(() => panel() !== null)) ? panel().textContent : null;
-seen.errors = globalThis.e2eErrors;
+// Each style attribute of the block's markup reports one style-src-attr
+// violation as the runtime parses it, the Style element's included, as the
+// document's parse does; any other error or violation counts.
+const parsed = "violation: style-src-attr inline";
+seen.errors = globalThis.e2eErrors.filter((e) => e !== parsed);
+seen.parseViolations = globalThis.e2eErrors.length - seen.errors.length;
 const out = document.createElement("pre");
 out.id = "e2e";
 out.textContent = JSON.stringify(seen);

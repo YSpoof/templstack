@@ -36,7 +36,7 @@ templ Known(f ui.Form[Settings], key string) {
 	<input { a.Attr()... } { Attrs("data-n", name.Get())... }/>
 	<input { b.Attr()... } { Attr("data-n", name.Get())... }/>
 	<input { c.Attr()... } { Bind(name)... }/>
-	<input type="radio" value="a" { d.Attr()... } { BindGroup(choice, "a")... }/>
+	<input type="radio" { d.Attr()... } { BindGroup(choice, "a")... }/>
 	<input type="checkbox" { e.Attr()... } { BindAt(rows, 1, "Done")... }/>
 	<input type="checkbox" { h.Attr()... } { BindField(open, "Open")... }/>
 	<video id="intro" { i.Attr()... } { Keep()... }></video>

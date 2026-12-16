@@ -23,4 +23,5 @@ templ Toggles(base string, name string) {
 	<p { Style("", "width", 1)... }></p>
 	<p style="color: red" { Style("", "width", "1px")... }></p>
 	<p { Attr("style", If(on.Get(), "a", "b"))... }></p>
+	<p { Style("width: calc(1px; color: red)", "height", "1px")... }></p>
 }

@@ -29,7 +29,11 @@ var e2eDriver string
 // options. A request for fullscreen without a user activation is refused by
 // the browser and leaves no unhandled rejection. A space typed in the note
 // field is left alone (not prevented, autoplay goes on); on the page it is
-// prevented and stops the autoplay.
+// prevented and stops the autoplay. The playlist's one click handler reads
+// the data-track of the row a click came from with e.TargetData, ShowPopoverAt
+// opens the menu below its ⋮ button, and ScrollToChild(i, AlignCenter,
+// Smooth) centres a line of the lyrics in their panel, the page's scroll
+// unchanged.
 func TestCarouselInTheBrowser(t *testing.T) {
 	results := make(chan []byte, 1)
 	page := Handler()
@@ -70,6 +74,9 @@ func TestCarouselInTheBrowser(t *testing.T) {
 		}},
 		"fullscreen": []any{1.0, true, false},
 		"space":      []any{true, "Playing: press space to stop", false, "Stopped: press space to play"},
+		"picked":     []any{"Picked: Dusk", "Picked: "},
+		"anchored":   []any{true, true},
+		"lyrics":     []any{true, true, true},
 		"errors":     []any{},
 	}
 	if !reflect.DeepEqual(seen, want) {

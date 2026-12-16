@@ -1,9 +1,9 @@
 # Security: answers, addresses and events
 
 For an application author: what a redirect, a failure, a path rule, an error
-report, the address of the page, an emitted event, a server event, a message
-and a storage event can and cannot do. The rest of the security page
-is `docs/security.md`.
+report, the address of the page, an emitted event, a server event, a message,
+a storage event and a response taken for a page can and cannot do. The rest
+of the security page is `docs/security.md`.
 
 ## Events a procedure emits
 
@@ -45,6 +45,16 @@ the old session; on other replicas, and for a change of role in the
 application's store, the connection's maximum age bounds it, 11 minutes.
 Details are text of at most 256 bytes, dispatched as a `CustomEvent`'s
 detail, never put in markup; 64 events wait per connection at most.
+
+## Pages of this application
+
+The runtime follows a link in place only when the fetched response carries
+`X-Templstack-Page` with the build named on its own script element
+(`data-templstack-build`). Why: a same-origin HTML response from another handler,
+such as an uploaded file that copies a page's head, must never be bound as a
+page of the application. Your job: never set `X-Templstack-Page` on a response of
+your own. [`ui/build.go`, `ui/render.go`, `browser/navigatePage.js`,
+`browser/bind.js`]
 
 ## Messages and storage events
 

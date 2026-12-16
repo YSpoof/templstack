@@ -379,7 +379,10 @@ parameter of type `Event`:
 | `e.ClientWidth()`, `e.ClientHeight()` | `int`, the size of its visible area |
 | `e.ClientX()`, `e.ClientY()` | `int`, where the pointer was, from the top left of the window's visible area |
 | `e.PageX()`, `e.PageY()` | `int`, the same from the top left of the whole page |
+| `e.PointerType()` | `string`, `"mouse"`, `"touch"` or `"pen"` for a pointer event, "" for another event |
+| `e.Button()`, `e.Buttons()` | `int`, the button that changed and the buttons held down, as the DOM numbers them |
 | `e.TargetMatches(selector)` | `bool`, whether the event started on or inside an element that matches the constant CSS selector, below the handler's element |
+| `e.TargetData(selector, name)` | `string`, the attribute `data-NAME` of that element, "" without one |
 | `e.PreventDefault()` | a statement: prevents the event's default action (`docs/handleroptions.md`) |
 
 The event is a snapshot taken when the event fires: later changes to the
@@ -389,7 +392,8 @@ not the element the event started on. Each result is empty or false when the
 element or event has none. In JavaScript the methods are `e.value()`,
 `e.checked()`, `e.key()`, `e.detail()`, `e.open()`, `e.scrollLeft()`,
 `e.clientX()` and the other scroll, size and pointer methods by the same
-names, `e.targetMatches(selector)` and `e.preventDefault()`.
+names, `e.targetMatches(selector)`, `e.targetData(selector, name)` and
+`e.preventDefault()`.
 
 `e.Open()` reads the toggle event's new state: true when a popover was shown,
 a `<details>` opened or a `<dialog>` shown, false when it closed. In an engine
@@ -423,6 +427,22 @@ the pointer (`examples/carousel`):
 <menu hidden?={ !menu.Get() } { Style("position: fixed", "left", Format(x.Get())+"px", "top", Format(y.Get())+"px")... }>
 ```
 
+`e.PointerType()` reads the event's `pointerType`, "" for an event that is
+not a pointer event; `e.Button()` and `e.Buttons()` read `button` (0 the
+main button, 2 the secondary one) and `buttons` (a bit per button held: 1,
+2, 4; a pen's tip is 1) with the rule of the position reads: once, 0 where
+the event has none. A handler cannot wait for a later event, such as the
+`pointerup` of a press: a long press is a signal that the press sets and the
+release clears, and a timer that reads it (`docs/browsercalls.md`, "Waiting
+a moment"):
+
+```templ
+<button { on.PointerDown(func() { held.Set(true); ui.After(600*time.Millisecond, func() { if held.Get() { menu.Set(true) } }) })... } { on.PointerUp(func() { held.Set(false) })... }>
+```
+
+A press restarts the pending timer of the same call site, so a quick second
+press does not open the menu early.
+
 `e.TargetMatches("button, a")` tells a click on a button or a link of a list
 from a click on its empty space, with one handler on the list:
 
@@ -441,7 +461,27 @@ it) is not matched. In a handler of
 The selector is a constant string that is not empty (`the selector of
 TargetMatches is a constant string that is not empty, as
 e.TargetMatches("button, a")`); one the browser cannot parse makes the
-handler fail there, reported in the console. `on.NotEditable`
+handler fail there, reported in the console.
+
+`e.TargetData(selector, name)` reads the row a click came from, with one
+handler on a list whose rows any package may render:
+
+```templ
+<ul { on.Click(func(e Event) { picked.Set(e.TargetData("li", "key")) })... }>
+	<li data-key="7"><button>Play</button></li>
+</ul>
+```
+
+It finds the element as `TargetMatches` does, the nearest match, and returns
+its attribute `data-NAME`: `"7"` for a click on the button, `""` for a click
+on empty space of the list or on an `li` without `data-key`. In JavaScript it
+is `e.targetData("li", "key")`. The name is a constant of lower-case letters,
+digits and hyphens, so only `data-*` attributes are read (`the name of
+TargetData is a constant of lower-case letters, digits and hyphens, as
+e.TargetData("li", "track-id") for data-track-id`), and not one of the
+framework's markers (`the name of TargetData may not start with ts- or
+templstack-`); the selector follows the
+rule of `TargetMatches`. `on.NotEditable`
 (`docs/handleroptions.md`) is the fixed form for typing, which
 also keeps `on.Prevent` from acting.
 

@@ -492,13 +492,7 @@ sign-out what should not stay.
 
 ## Pages of this application
 
-The runtime follows a link in place only when the fetched response carries
-`X-Templstack-Page` with the build named on its own script element
-(`data-templstack-build`). Why: a same-origin HTML response from another handler,
-such as an uploaded file that copies a page's head, must never be bound as a
-page of the application. Your job: never set `X-Templstack-Page` on a response of
-your own. [`ui/build.go`, `ui/render.go`, `browser/navigatePage.js`,
-`browser/bind.js`]
+`docs/securityanswers.md`, "Pages of this application".
 
 ## Messages and storage events
 
@@ -607,7 +601,12 @@ default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img
 - `style-src 'self'` blocks every `style="..."` attribute in the markup: those
   of `rx.Style`, of the daisyUI components that write one (`radial-progress`,
   `countdown`; `docs/styles.md`) and your own. Styles set by script through the
-  style object are not blocked. Avoid the attributes, or add
+  style object are not blocked: the runtime applies `rx.Style` that way,
+  on elements with its marker only, when the page binds and on each change,
+  and for such an element's new style in a shard answer, so `rx.Style` with
+  at least one pair works from the moment the page is bound (unstyled
+  before; `docs/reactivity.md`, "Style under a strict policy"). Avoid the
+  other attributes, or add
   `style-src-attr 'unsafe-inline'`.
 - Send one policy on every page: it is part of the head digest (`ui/head.go`),
   and a page with another one is loaded as a document, not shown in place.

@@ -23,5 +23,11 @@ func Class(static string, pairs ...any) templ.Attributer { return unrewritten("r
 // to a small safe alphabet (see styleValue), on the server and in the
 // browser alike. Style renders the whole attribute, and the element must not
 // have a style attribute of its own. In the browser each value sets only its
-// own property. Unrewritten by `templstack generate`, it fails the render.
+// own property, through the element's style object; an empty value brings
+// back a static declaration of that property, as the server renders it.
+// Under a content security policy that ignores style attributes (style-src
+// without style-src-attr 'unsafe-inline') the element gets its declarations
+// through the style object when the page binds, when it has at least one
+// pair (docs/reactivity.md). Unrewritten by `templstack generate`,
+// it fails the render.
 func Style(static string, pairs ...any) templ.Attributer { return unrewritten("rx.Style") }

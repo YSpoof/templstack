@@ -83,6 +83,28 @@ func (e Event) PageX() int { return 0 }
 // PageY: see ClientX.
 func (e Event) PageY() int { return 0 }
 
+// PointerType returns the kind of pointer of a pointer event: "mouse",
+// "touch" or "pen", or what else the browser says; the empty string for an
+// event that is not a pointer event. A drawing area takes the pen only:
+//
+//	<canvas { on.PointerDown(func(e Event) { if e.PointerType() == "pen" { drawing.Set(true) } })... }>
+//
+// It reads the event, so a handler of on.Window or on.Document may call it.
+// On the server it is empty.
+func (e Event) PointerType() string { return "" }
+
+// Button and Buttons return the button and buttons of a mouse or pointer
+// event, as the DOM numbers them: Button which button changed (0 the main
+// one, 2 the secondary one), Buttons a bit for each button held down (1
+// the main one, 2 the secondary one, 4 the middle one; a pen's tip counts
+// as the main button). They follow the position reads: read once per run,
+// on the event, also in a handler of on.Window or on.Document, and 0 for an
+// event without them (a key). On the server they are 0.
+func (e Event) Button() int { return 0 }
+
+// Buttons: see Button.
+func (e Event) Buttons() int { return 0 }
+
 // TargetMatches reports whether the event started on an element that
 // matches selector, or inside one, within the element the handler is on: a
 // list's click handler tells a click on one of its buttons or links from a
@@ -100,6 +122,22 @@ func (e Event) PageY() int { return 0 }
 // waits. A selector the browser cannot parse makes the handler fail there.
 // On the server it is false.
 func (e Event) TargetMatches(selector string) bool { return false }
+
+// TargetData returns the attribute data-NAME of the element that
+// TargetMatches(selector) matches, the nearest one, or the empty string when
+// none matches or it has no such attribute: one handler on a list reads the
+// row a click came from, wherever inside the row it landed:
+//
+//	<ul { on.Click(func(e Event) { picked.Set(e.TargetData("li", "key")) })... }>
+//		<li data-key="7"><button>Play</button></li>
+//
+// The element is found as TargetMatches finds it. selector is a constant
+// string that is not empty, and name a constant of lower-case letters,
+// digits and hyphens, so only data-* attributes are read, and not one of
+// the framework's (ts-..., templstack-...); `templstack generate` checks
+// both. The browser reads it when the handler calls it: call
+// it before the handler waits. On the server it is empty.
+func (e Event) TargetData(selector, name string) string { return "" }
 
 // Detail returns the detail of the event when it is a text: the one that
 // Dispatch or a procedure's cx.Emit sent. For an event without a detail, and

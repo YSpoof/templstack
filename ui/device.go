@@ -39,6 +39,22 @@ func CopyText(text string) bool {
 // affected. It panics on the server.
 func After(d time.Duration, fn func()) { browserCall("ui.After") }
 
+// AfterKeyed runs fn once, d from now, in the browser, as After does, but
+// with one timer per key that every handler of the page shares: a call
+// replaces the pending timer of the same key from any handler, any element
+// and any call site, so "3 seconds after the last scroll of any kind" is
+//
+//	hold := func() { held.Set(true); ui.AfterKeyed("hold", 3*time.Second, func() { held.Set(false) }) }
+//
+// given to on.Wheel, on.TouchMove and on.KeyDown alike; After would keep one
+// timer per binding. key is a constant string that is not empty. The timers
+// of event handlers, on.Mount, on.Flash and on.Failure belong to the page:
+// leaving it cancels them. Those of an Effect and of the triggers its
+// content runs again belong to their part of the page, which shares keys
+// among its own calls only and cancels them when released. It panics on the
+// server.
+func AfterKeyed(key string, d time.Duration, fn func()) { browserCall("ui.AfterKeyed") }
+
 // Vibrate vibrates the device with pattern: a vibration, then a pause, a
 // vibration and so on, as navigator.vibrate takes it:
 //

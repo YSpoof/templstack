@@ -5,7 +5,9 @@
 // current dot and the page's own scroll. Then it opens the menu with a
 // right click at a position, centres the carousel from it, asks for
 // fullscreen without a user activation, and presses space in the note field
-// and on the page. It posts what it saw to /e2e/result.
+// and on the page. Below it picks a row of the playlist, opens the menu
+// anchored to its ⋮ button and centres a line of the lyrics in their panel.
+// It posts what it saw to /e2e/result.
 
 const errors = [];
 const consoleError = console.error;
@@ -122,6 +124,35 @@ try {
   const pressed = key(document.body);
   await until(() => one(".state").textContent.startsWith("Stopped"), 1000);
   seen.space = [typed, typedState, pressed, one(".state").textContent];
+
+  // One handler on the list: a click on the name inside a row's button
+  // reads the row's data-track; one on the list's padding reads none.
+  one(".tracks li:nth-child(3) b").click();
+  await until(() => one(".picked").textContent === "Picked: Dusk", 1000);
+  const dusk = one(".picked").textContent;
+  one(".tracks").click();
+  await until(() => one(".picked").textContent === "Picked: ", 1000);
+  seen.picked = [dusk, one(".picked").textContent];
+
+  // The menu opens below its ⋮ button, left edges meeting.
+  one(".opener").click();
+  const more = one(".more").getBoundingClientRect();
+  const opener = one(".opener").getBoundingClientRect();
+  seen.anchored = [one(".more").matches(":popover-open"), Math.abs(more.top - opener.bottom) < 1 && Math.abs(more.left - opener.left) < 1];
+  one(".more").hidePopover();
+
+  // Next line, four times: line 4 is centred in the panel, and the page
+  // keeps its scroll.
+  const lyrics = one(".lyrics");
+  const pageAt = window.scrollY;
+  for (let i = 0; i < 4; i++) one(".line").click();
+  const settled = Promise.withResolvers();
+  lyrics.addEventListener("scrollend", settled.resolve, { once: true });
+  setTimeout(settled.resolve, 3000);
+  await settled.promise;
+  const area = lyrics.getBoundingClientRect().top + lyrics.clientTop + lyrics.clientHeight / 2;
+  const fifth = lyrics.children[4].getBoundingClientRect();
+  seen.lyrics = [lyrics.scrollTop > 0, Math.abs((fifth.top + fifth.bottom) / 2 - area) <= 1, window.scrollY === pageAt];
 } catch (error) {
   seen.error = String(error);
 }

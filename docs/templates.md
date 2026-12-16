@@ -388,7 +388,10 @@ conditional attribute, or written `checked?={ ... }`, is not the field's own.
 A Go helper cannot see the element: on those it returns `ref.BindContentRef`
 instead of `ref.BindRef`, and on a `<details>` it wraps the binding in
 `ref.OpenRef`. `BindGroup(signal, value)` binds a radio button to a
-`Signal[string]`. From `examples/fields/app.templ`:
+`Signal[string]`; it writes the button's `value` and `checked`, and
+generation refuses a `value` or `checked` attribute written on the element
+beside it, also a conditional or `?=` one; a spread (`{ attrs... }`, and a
+reactive attribute, which becomes one) is not checked. From `examples/fields/app.templ`:
 
 ```templ
 {{ name := State(ctx, "Ada") }}

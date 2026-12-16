@@ -253,7 +253,7 @@ this value has type int; Style takes a string
 Class takes its static part, then pairs of a name and a value
 <p> has a class attribute of its own next to Class, which renders the whole attribute; put its content in the static part of Class
 <p> has a second Class; one Class takes every class toggle of an element
-static declaration "background: url(x.png)" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , without url(
+static declaration "background: url(x.png)" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(
 "backgroundColor" is not a valid property name: a property name holds lower-case letters, digits and hyphens, starts with a letter, and may start with -- for a custom property
 attribute style: a reactive style is written with Style, which checks each value
 ```
@@ -279,7 +279,7 @@ A value that follows state may be empty, or hold only letters, digits, space
 and `. % # + _ -`, at most 200 bytes. A width in percent is
 `Format(pct.Get()) + "%"` (`internal/transpile/testdata/api/state.go`). No parentheses, so no `url(...)`,
 `rgb(...)`, `calc(...)` or `var(...)`; no quotes, semicolons, commas or
-slashes. The static part may hold `( ) ,` (`rgb(1, 2, 3)`) but never `url(`.
+slashes. The static part may hold `( ) ,` (`rgb(1, 2, 3)`), its parentheses balanced, but never `url(`.
 Why: a reactive value comes from data. A function such as `url()` could make
 the browser fetch from an address someone chose, and a quote or semicolon could
 end the declaration.
@@ -293,6 +293,57 @@ valid simple value. A template that binds data a visitor influences to
 `box-shadow`, `outline` or `border`, or to a custom property the stylesheet uses
 there, lets that data cover the page. No script can be reached, but the page can
 be hidden or imitated. Bind such properties only to values you choose.
+
+### Style under a strict policy
+
+A content security policy with `style-src 'self'` and no `style-src-attr
+'unsafe-inline'` makes the browser ignore every `style` attribute of the
+markup, and blocks a script's `setAttribute("style", ...)`; writes through
+the element's style object (`el.style`) stay allowed. `Style` works under it
+this way:
+
+- The server still writes the whole `style` attribute, in its own form
+  (`name:value;` per declaration, static ones first): the first paint where
+  the policy allows it, and the page without JavaScript.
+- The runtime uses the style object only for an element with a `Style`
+  marker of the page's token, that is a `Style` with at least one pair: when
+  the page binds and that object holds nothing (the browser ignored the
+  attribute), each declaration of the attribute is set with `setProperty`,
+  static ones included. Text that is not in the server's form is left alone.
+  Where the browser applied the attribute nothing is written at bind.
+- A change sets its property; a value that becomes empty removes it and
+  brings back the static declaration of that property or its shorthand, so
+  the element shows what the server would render for the same state
+  (`Style("color: red", "color", c.Get())` is red while `c` is empty). A
+  value the browser reads back in another form (`#ff0000` as `rgb(255, 0,
+  0)`) is written again on each change, with the same result.
+- Under the policy the element is unstyled from the first paint until the
+  page is bound: keep what must hold at first paint (`position`, sizes) in a
+  class of your stylesheet. A `Style` without pairs writes no marker: its
+  attribute stays blocked, as any static `style` attribute.
+- A `style` attribute of your own beside `Style` is still refused by the
+  generator.
+- A shard answer that changes the `style` of a kept element with a `Style`
+  marker sets its declarations through the style object, and the attribute
+  keeps its old text; any other kept element gets the attribute written,
+  which the policy blocks, as on a first load.
+
+The same holds where the browser renders the markup: the rows of a block
+(`docs/structure.md`) carry `Style` markers of the page's token, so their
+`Style` elements get their declarations at bind and through the style object
+after; a style attribute of a row's own is blocked. Across a page swap
+(`docs/layouts.md`) a layout's `Style` element keeps its binding, the new
+region's elements bind with the answer's token, and a layout's shard brought
+in line with the new page takes its style through the style object too.
+
+The browser reports one violation per `style` attribute it ignores while it
+parses the page (`style-src-attr`, from the document) or the markup of a
+block, `Style` elements' included, and one for each attribute the runtime
+writes on an element without a marker; a `Style` element's writes report
+none. The policy itself is tested in Chrome only
+(`browser/e2e/callsthree_e2e_test.go`, `blockpolicy_e2e_test.go`); the Node
+tests use a fake that empties the style object
+(`runtime.blockstyle.test.mjs`, `navigate.regionStyle.test.mjs`).
 
 ## Two-way bindings
 
@@ -320,7 +371,11 @@ in its queue, and through a replacement under `ui.Latest`. A handler whose
 call is dropped or replaced stops at the `Call` without an error report,
 which a disabled button would otherwise need: `disabled?={ pay.Pending() }`
 still shows the state, and `ui.Drop` also covers the second click that comes
-before the page updates.
+before the page updates. The statements before the `Call` have run all
+the same: a handler that sets the row to save and then calls a `ui.Drop`
+procedure leaves the second click's row in the signals while the first call
+goes on. Write such state after the call, or skip the handler with `if
+!save.Pending() { ... }` around it.
 
 A shard variable has the same two methods for its requests:
 `results.Pending()` while a render of it is queued or under way, and

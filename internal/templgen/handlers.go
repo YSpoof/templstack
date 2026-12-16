@@ -52,6 +52,7 @@ func (r *rewriter) handler(spread, call *ast.CallExpr, typeArgs string, m marker
 	if !ok {
 		return "", false
 	}
+	r.rowWrites(js)
 	expr, ok := r.wrapped(handler, js)
 	if !ok {
 		return "", false

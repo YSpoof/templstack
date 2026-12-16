@@ -90,9 +90,10 @@ func TestSharedBoundAttributes(t *testing.T) {
 		IntTexts         []sharedCase `json:"intTexts"`
 		FloatTexts       []sharedCase `json:"floatTexts"`
 		// Checked by internal/render's test.
-		StateKeys  []sharedCase `json:"stateKeys"`
-		KeepNames  []sharedCase `json:"keepNames"`  // checked in internal/render
-		StoredKeys []sharedCase `json:"storedKeys"` // checked in internal/render
+		StateKeys    []sharedCase `json:"stateKeys"`
+		KeepNames    []sharedCase `json:"keepNames"`    // checked in internal/render
+		StoredKeys   []sharedCase `json:"storedKeys"`   // checked in internal/render
+		StaticStyles []sharedCase `json:"staticStyles"` // checked in internal/render
 	}
 	readShared(t, "names.json", &names)
 	for _, rule := range []struct {

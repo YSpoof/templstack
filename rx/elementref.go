@@ -96,8 +96,9 @@ func (r ElementRef) Select() {}
 //	<button { on.Click(func() { current.ScrollIntoView(AlignCenter, Smooth) })... }>Show</button>
 //
 // The options are written in the call; `templstack generate` refuses an
-// option held in a variable, two alignments and Smooth twice. Without Smooth
-// the CSS scroll-behavior of the scrolled boxes decides.
+// option held in a variable, two alignments and Smooth twice. Without Smooth,
+// or for a visitor who prefers reduced motion, the CSS scroll-behavior of the
+// scrolled boxes decides.
 func (r ElementRef) ScrollIntoView(options ...ScrollOption) {}
 
 // ScrollOption is an option of ScrollIntoView. `templstack generate` reads
@@ -114,19 +115,30 @@ var (
 	AlignStart = ScrollOption{}
 	// AlignEnd puts the element's bottom at the bottom of the visible area.
 	AlignEnd = ScrollOption{}
-	// Smooth scrolls smoothly, whatever CSS scroll-behavior says.
+	// Smooth scrolls smoothly, whatever CSS scroll-behavior says, unless
+	// the visitor prefers reduced motion (the media feature
+	// prefers-reduced-motion: reduce, read when the call runs): then the
+	// scroll is as without Smooth, so CSS scroll-behavior decides.
 	Smooth = ScrollOption{}
 )
 
 // ScrollToChild scrolls the element, and only it, so that its child element
-// number i, counted from 0 among its element children, starts where the
-// element's visible area starts, on both axes; in a right-to-left element
-// their right edges meet. The page itself does not scroll. Smooth scrolling
-// follows the element's CSS scroll-behavior, so a reduced-motion media
-// query can turn it off. An index out of range does nothing:
+// number i, counted from 0 among its element children, stands where the
+// options say in the element's visible area, on both axes: without an
+// alignment, or with AlignStart, its start edges meet the area's (in a
+// right-to-left element, the right edges); AlignCenter centres it, AlignEnd
+// meets the end edges, AlignNearest scrolls as little as needed to show it.
+// Nothing outside the element scrolls, not the page, not a scrolled box
+// around it: a lyrics panel centres its line without moving the page.
+// Smooth scrolls smoothly, unless the visitor prefers reduced motion;
+// without it the element's CSS scroll-behavior decides. An index out of
+// range does nothing:
 //
 //	<button { on.Click(func() { track.ScrollToChild(at.Get() + 1) })... }>Next</button>
-func (r ElementRef) ScrollToChild(i int) {}
+//	<audio { on.TimeUpdate(func() { lyrics.ScrollToChild(line.Get(), AlignCenter, Smooth) })... }>
+//
+// The options are written in the call, as for ScrollIntoView.
+func (r ElementRef) ScrollToChild(i int, options ...ScrollOption) {}
 
 // Click clicks the element, as a visitor would.
 func (r ElementRef) Click() {}
@@ -143,6 +155,21 @@ func (r ElementRef) Close() {}
 
 // ShowPopover shows an element with the popover attribute.
 func (r ElementRef) ShowPopover() {}
+
+// ShowPopoverAt shows an element with the popover attribute beside anchor,
+// another reference (often the button that opens it): the browser takes the
+// anchor's element as the popover's source, so CSS anchor positioning finds
+// it as the popover's implicit anchor (position-anchor: auto, anchor()), and
+// the popover comes after it in the focus order. Where the popover stands is
+// the stylesheet's:
+//
+//	<button { opener.Attr()... } { on.Click(func() { menu.ShowPopoverAt(opener) })... }>⋮</button>
+//	<menu popover class="beside" { menu.Attr()... }>...</menu>
+//
+// A browser without the option (before Chrome 133, Firefox 141, Safari
+// 18.4) shows the popover unanchored, and so does every browser when anchor
+// names no element in the page.
+func (r ElementRef) ShowPopoverAt(anchor ElementRef) {}
 
 // HidePopover hides an element with the popover attribute.
 func (r ElementRef) HidePopover() {}

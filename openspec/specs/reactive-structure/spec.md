@@ -197,3 +197,15 @@ that calls it.
 #### Scenario: Mixed case
 - **WHEN** a block's body holds `<sCRIPT>x()</sCRIPT>`
 - **THEN** generation warns that its body writes a <script> element
+
+### Requirement: Style in a block's rows under a strict policy
+The markup a block renders in the browser SHALL carry its `Style` markers
+with the page's token, so that under `style-src 'self'` without
+`style-src-attr 'unsafe-inline'` a `Style` element of a row gets its
+declarations through the style object at bind and on each change, and a
+kept element's style attribute without a `Style` marker SHALL be written as
+an attribute.
+
+#### Scenario: Row made by the browser
+- **WHEN** a block under the policy renders a new row whose paragraph has `Style("display:block", "width", w.Get())`
+- **THEN** the paragraph is shown with its width, follows `w`, and a style attribute of the row's own stays blocked

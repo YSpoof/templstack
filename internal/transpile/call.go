@@ -53,13 +53,16 @@ func (t *translator) call(c *ast.CallExpr) string {
 		}
 		if method := t.signalMethod(sel); method != "" {
 			t.reactive = t.reactive || method == "get"
+			if method == "set" {
+				t.lateWrite(c, sel)
+			}
 			return t.expr(sel.X) + "." + method + "(" + t.args(c.Args) + ")"
 		}
 		if t.method(sel, isEvent) == "PreventDefault" {
 			return t.preventDefault(c, sel)
 		}
-		if t.method(sel, isEvent) == "TargetMatches" {
-			return t.targetMatches(c, sel)
+		if m := t.method(sel, isEvent); m == "TargetMatches" || m == "TargetData" {
+			return t.targetRead(c, sel, m)
 		}
 		if method := t.eventMethod(sel); method != "" {
 			return t.eventReceiver(sel.X) + "." + method + "()"
@@ -205,6 +208,7 @@ var eventMethods = map[string]string{
 	"ScrollLeft": "scrollLeft", "ScrollTop": "scrollTop", "ScrollWidth": "scrollWidth", "ScrollHeight": "scrollHeight",
 	"ClientWidth": "clientWidth", "ClientHeight": "clientHeight",
 	"ClientX": "clientX", "ClientY": "clientY", "PageX": "pageX", "PageY": "pageY",
+	"PointerType": "pointerType", "Button": "button", "Buttons": "buttons",
 }
 
 // eventMethod returns the JavaScript name of a call of one of eventMethods

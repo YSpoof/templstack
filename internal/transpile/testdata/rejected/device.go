@@ -7,10 +7,12 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
-// wait is a delay that is no constant, pattern a vibration that is none.
+// wait is a delay that is no constant, pattern a vibration that is none,
+// key a timer's key that is none.
 var (
 	wait    = time.Second
 	pattern = []time.Duration{time.Second}
+	key     = "hold"
 )
 
 // copyIt calls ui.CopyText from a package function, which is pure.
@@ -35,6 +37,11 @@ var deviceCases = []any{
 	func() int { ui.After(time.Second, func() {}); return 1 },              // want "calling ui.After outside a handler"
 	func() { ui.After(time.Second, func() { count.Set(double.Call(1)) }) }, // want "calling a procedure in a nested function literal"
 	func() { ui.After(time.Second, func() { ui.CopyText("x") }) },          // want "calling ui.CopyText in a nested function literal"
+	func() { ui.AfterKeyed(key, time.Second, func() {}) },                  // want "the key of ui.AfterKeyed is a constant string that is not empty, as ui.AfterKeyed(\"hold\", 3*time.Second, func() { ... })"
+	func() { ui.AfterKeyed("", time.Second, func() {}) },                   // want "the key of ui.AfterKeyed is a constant string that is not empty"
+	func() { ui.AfterKeyed("hold", wait, func() {}) },                      // want "the delay of ui.AfterKeyed has to be a constant, such as 2*time.Second"
+	func() { ui.AfterKeyed("hold", time.Second, nil) },                     // want "ui.AfterKeyed takes a function literal, as ui.AfterKeyed(\"hold\", 2*time.Second, func() { ... })"
+	func() int { ui.AfterKeyed("hold", time.Second, func() {}); return 1 }, // want "calling ui.AfterKeyed outside a handler"
 	func() { // want "ui.Vibrate takes from 1 to 16 durations"
 		ui.Vibrate(1*time.Millisecond, 2*time.Millisecond, 3*time.Millisecond, 4*time.Millisecond, 5*time.Millisecond, 6*time.Millisecond,
 			7*time.Millisecond, 8*time.Millisecond, 9*time.Millisecond, 10*time.Millisecond, 11*time.Millisecond, 12*time.Millisecond,

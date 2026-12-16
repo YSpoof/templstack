@@ -364,6 +364,7 @@ func (r *rewriter) block(n parser.Node, c *candidate, next parser.Node, foreign 
 		}
 	}
 	ref, args := bb.finish()
+	r.built = append(r.built, stmt)
 	r.warns = append(r.warns, bb.warns...)
 	r.reads = append(r.reads, r.blockReads(r.offset(stmt.Pos()), r.offset(stmt.End()))...)
 	edits := append(bb.products, edit{r.offset(stmt.Pos()), r.offset(stmt.Pos()),

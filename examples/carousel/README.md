@@ -6,7 +6,9 @@ that pauses while the pointer is over it. The buttons scroll the track with
 `ScrollToChild`, and a scroll by hand moves the current dot when it ends.
 The space key stops and starts the autoplay, except while typing in the
 note field; a right click on the track opens a menu at the pointer; a button
-shows the carousel in fullscreen.
+shows the carousel in fullscreen. Below it, a playlist whose one click
+handler knows the row clicked, a ⋮ menu anchored to its button, and lyrics
+whose current line is centred in their panel.
 
 Run it from the repository's root and open <http://127.0.0.1:8080>:
 
@@ -30,6 +32,13 @@ item closes the menu, one between the items does not, and one elsewhere on
 the page does. Press
 `Fullscreen`, and `Exit fullscreen` or Escape to come back.
 
+In the playlist, press a `Play` button: `Picked:` names its track, read from
+the row's `data-track` by the list's one handler, wherever in the button the
+click landed. Press `⋮`: its menu opens right below it (Chrome 133, Firefox
+141, Safari 18.4 and later; elsewhere in the middle of the window). Press
+`Next line`: the lyrics panel scrolls until the line is in its middle, and
+the page does not move.
+
 - `app.templ`: `Ref(ctx)` names the track, `track.ScrollToChild(i)` scrolls
   it to slide `i`; `on.ScrollEnd` reads `e.ScrollLeft()` and
   `e.ClientWidth()`; `on.Interval` with `on.PointerEnter` and
@@ -39,16 +48,21 @@ the page does. Press
   `Style`, and one click handler on the menu closes it when
   `e.TargetMatches("button")`; `stage.ScrollIntoView(AlignCenter, Smooth)` centres the carousel;
   `stage.RequestFullscreen()` and `ui.ExitFullscreen()` with a signal flipped
-  in `on.Document(on.FullscreenChange(...))`.
-- `slides.go`: the slides, and `slideAt` and `step`, package functions the
-  handlers call in the browser.
+  in `on.Document(on.FullscreenChange(...))`. The playlist's list reads
+  `e.TargetData("li", "track")`; `more.ShowPopoverAt(opener)` anchors the
+  menu, placed by its CSS (`position-anchor: auto; position-area: ...`);
+  `lyrics.ScrollToChild(line.Get(), AlignCenter, Smooth)` centres a line.
+- `slides.go`: the slides and the lyrics, and `slideAt` and `step`, package
+  functions the handlers call in the browser.
 - `carousel_test.go`: the page the server renders, and the package functions.
 - `carousel_e2e_test.go`: the buttons, a dot, a scroll of the track and the
   autoplay in headless Chrome, the track below the fold; then the menu at
   the pointer, the centred scroll, a refused fullscreen request, and the
-  space key in the field and on the page.
+  space key in the field and on the page; then the playlist's picked row,
+  the anchored menu and the centred line.
 
 Read `docs/refs.md` ("Scrolling a container to a child", "Scrolling an
-element into view", "Fullscreen"), `docs/expressions.md` ("Events") and
+element into view", "Fullscreen", "A popover beside its opener"),
+`docs/expressions.md` ("Events") and
 `docs/handleroptions.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/carousel`.

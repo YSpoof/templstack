@@ -4,7 +4,7 @@
 
 export { dispatch } from "./appEvents.js";
 export { byID } from "./refs.js";
-export { after, copyText, exitFullscreen, postToWorker, vibrate } from "./device.js";
+export { after, afterKeyed, copyText, exitFullscreen, postToWorker, vibrate } from "./device.js";
 import { documentLoadPending } from "./documentLoad.js";
 
 /**

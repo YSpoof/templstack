@@ -1,6 +1,8 @@
 package refs
 
 import (
+	"time"
+
 	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
 
@@ -52,14 +54,23 @@ templ Calls() {
 	{{ stage := Ref(ctx) }}
 	{{ x := State(ctx, 0) }}
 	{{ status := State(ctx, "") }}
+	{{ menu := Ref(ctx) }}
+	{{ opener := Ref(ctx) }}
+	{{ hold := func() { x.Set(1); ui.AfterKeyed("hold", 3*time.Second, func() { x.Set(0) }) } }}
 	<li { item.Attr()... }>Item</li>
 	<button { on.Click(func() { item.ScrollIntoView(AlignCenter, Smooth) })... }>Show</button>
 	<button { on.Click(func() { ElementByID("list").ScrollIntoView(Smooth) })... }>List</button>
+	<button { on.Click(func() { ElementByID("list").ScrollToChild(x.Get(), AlignCenter, Smooth) })... }>Centre</button>
 	<section { stage.Attr()... } { on.ContextMenu(func(e Event) { x.Set(e.ClientX() + e.PageY()) }, on.Prevent)... }>
 		<button { on.Click(func() { stage.RequestFullscreen() })... }>Fullscreen</button>
 		<button { on.Click(func() { ui.ExitFullscreen() })... }>Exit</button>
 	</section>
 	<ul { on.Click(func(e Event) { if e.TargetMatches("button, a") { x.Set(1) } })... }></ul>
+	<ul { on.Click(func(e Event) { status.Set(e.TargetData("li", "key")) })... }><li data-key="7"><button>Play</button></li></ul>
+	<canvas { on.PointerDown(func(e Event) { if e.PointerType() == "pen" { x.Set(e.Buttons()) } })... } { on.Window(on.PointerUp(func(e Event) { x.Set(e.Button()) }))... }></canvas>
 	<button { on.Click(func() { ui.BackOr("/list") })... }>Back</button>
+	<div tabindex="0" { on.Wheel(hold)... } { on.KeyDown(hold)... }></div>
+	<button { opener.Attr()... } { on.Click(func() { menu.ShowPopoverAt(opener) })... }>Menu</button>
+	<menu popover { menu.Attr()... }><li><button { on.Click(func() { menu.ShowPopoverAt(ElementByID("list")) })... }>Again</button></li></menu>
 	@Effect(status.Get(), func(s string) { Dispatch("app:status", s) })
 }

@@ -1274,3 +1274,48 @@ and on every event handler, and SHALL refuse it written twice.
 #### Scenario: Twice
 - **WHEN** a template writes `on.Leave(func() { ... }, on.BeforeFetch, on.BeforeFetch)`
 - **THEN** generation fails, saying `on.BeforeFetch` is given twice
+
+### Requirement: Warning for per-row state written after a wait
+Generation SHALL warn, and not fail, when a handler sets a signal declared
+inside a `for` of the template on a path after the handler waited for a
+procedure call, a stream, `ui.CopyText` or a resource read. A wait in a
+branch that returns, in another branch of the same `if` or `switch`, or in
+a nested function literal SHALL not count, nor a `for` that is a block,
+whose rows keep their state by key.
+
+#### Scenario: Set after a call
+- **WHEN** a row's handler declared in the loop runs `shown.Set(pick.Call(id))` with `shown` a `State` of the row
+- **THEN** generation warns that the write may land on another row and names `BindAt` and a shard refresh
+
+#### Scenario: Set after a resource read
+- **WHEN** a row's handler runs `shown.Set(price.Get(ctx, id))` with `shown` a `State` of the row and `price` a resource
+- **THEN** generation warns that the write may land on another row
+
+#### Scenario: Row of a block
+- **WHEN** the loop reads state, so the browser renders it, and a keyed row's handler runs `shown.Set(name.Call(id))`
+- **THEN** there is no warning
+
+#### Scenario: Set before the call
+- **WHEN** the handler runs `shown.Set(id)` before `pick.Call(id)`
+- **THEN** there is no warning
+
+#### Scenario: Signal of the page
+- **WHEN** the signal set after the call is declared outside the loop
+- **THEN** there is no warning
+
+#### Scenario: Wait in a branch that returns
+- **WHEN** the handler runs `if id < 0 { pick.Call(id); return }; shown.Set("x")`
+- **THEN** there is no warning
+
+### Requirement: BindGroup owns the value and checked attributes
+`templstack generate` SHALL refuse a `value` or `checked` attribute on an
+element with `BindGroup`, which writes both, with an error naming the
+attribute to remove.
+
+#### Scenario: A value beside BindGroup
+- **WHEN** a template writes `<input type="radio" value="m" { BindGroup(size, "m")... }/>`
+- **THEN** generation fails with "the element takes its value from BindGroup: remove the value attribute"
+
+#### Scenario: A checked beside BindGroup
+- **WHEN** a template writes `<input type="radio" checked { BindGroup(size, "m")... }/>`
+- **THEN** generation fails with "the element takes its checked from BindGroup: remove the checked attribute"

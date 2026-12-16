@@ -11,6 +11,7 @@ import { runtimeUrl } from "../bind.js";
 import { createRun } from "../reactive.js";
 import { boot } from "../runtime.js";
 import { scopedSignals } from "../shardRequest.js";
+import { blocked } from "./fakeStyle.mjs";
 import { isStorageKey, storedBytes, storedOf } from "../storageState.js";
 
 const table = {
@@ -338,6 +339,19 @@ test("text, attribute, class and style bindings and a bound field show the store
   assert.equal(s.doc.querySelectorAll("p")[1].style.getPropertyValue("color"), "red");
   assert.equal(s.doc.querySelectorAll("input")[0].value, "Ana");
   assert.equal(s.doc.querySelectorAll("span")[0].getAttribute("title"), "", "true writes the attribute, absent as rendered");
+  assert.deepEqual(s.errors, []);
+});
+
+// Requirement "Toggles trust the server at start" (style-object-bounds):
+// under a strict policy a style binding that reads a stored value runs as
+// a write, yet the element's static declarations come back first.
+test("a stored style value keeps the static declarations a strict policy blocked", (t) => {
+  const entry = favs(0);
+  const s = page(t, [blocked(h("p", { style: "display:grid;color:blue;", "data-ts-a.3": `y color ${JSON.stringify(entry)}` }))], {
+    local: fakeStorage({ favs: '["7"]' }),
+  });
+  const p = s.doc.querySelectorAll("p")[0];
+  assert.deepEqual(Object.fromEntries(p.style.properties), { display: "grid", color: "red" });
   assert.deepEqual(s.errors, []);
 });
 

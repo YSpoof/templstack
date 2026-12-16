@@ -30,11 +30,15 @@ Write the addresses with `URL`, a slash-separated name inside the set:
 
 ```templ
 <link rel="stylesheet" href={ assets.Static.URL("app.css") }/>
-<script type="module" src={ assets.Static.URL("app.js") }></script>
+@ui.Script(assets.Static.URL("app.js"))
 ```
 
-templ writes such a `string` as it is (an address starting with `/` passes
-its URL check). The path is `/x/` or `/x/y/`, canonical, without
+`ui.Script` writes `<script type="module" src="...">`, with the render's
+nonce when there is one, and fails the render for a `src` that is not a
+path of the site (a script of another origin needs an integrity value,
+which `ui.Script` does not write). templ writes the `string` of `href` as it is (an address
+starting with `/` passes its URL check). The path is `/x/` or `/x/y/`,
+canonical, without
 percent-escapes, outside `/_templstack/`, or `ui.Files` panics. `fsys` is
 any `fs.FS` whose files seek: `embed.FS` and `os.DirFS` files do.
 `os.DirFS` follows symbolic links; `os.OpenRoot(dir)` then `.FS()` refuses
@@ -151,7 +155,7 @@ Under `script-src 'self'; style-src 'self'` scripts and stylesheets need
 nothing more; with `default-src 'none'` add `img-src 'self'`, `font-src
 'self'`, `media-src 'self'` for what the set holds (`docs/security.md`).
 Under nonces with `'strict-dynamic'`, which ignores `'self'`, a module's
-`script` element carries the render's nonce (`templ.GetNonce(ctx)`).
+`script` element needs the render's nonce: `ui.Script` writes it.
 Under `require-trusted-types-for 'script'` add `trusted-types templstack`:
 the runtime registers the worker through that policy (`docs/security.md`).
 

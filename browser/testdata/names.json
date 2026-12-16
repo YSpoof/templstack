@@ -2046,5 +2046,63 @@
    "value": "a\n",
    "valid": false
   }
+ ],
+ "staticStyles": [
+  {
+   "value": "",
+   "valid": true
+  },
+  {
+   "value": "display:grid;",
+   "valid": true
+  },
+  {
+   "value": "color:rgb(1, 2, 3);",
+   "valid": true
+  },
+  {
+   "value": "width:calc(1px + 2%);",
+   "valid": true
+  },
+  {
+   "value": "width:min(calc(1px + 2%), 10px);",
+   "valid": true
+  },
+  {
+   "value": "--accent:#f00;display:grid;",
+   "valid": true
+  },
+  {
+   "value": "width:calc(1px;color:red);",
+   "valid": false
+  },
+  {
+   "value": "width:calc(1px;",
+   "valid": false
+  },
+  {
+   "value": "color:red);",
+   "valid": false
+  },
+  {
+   "value": "width:)1px(;",
+   "valid": false
+  },
+  {
+   "value": "width:calc((1px);",
+   "valid": false
+  },
+  {
+   "value": "background:url(x.png);",
+   "valid": false
+  },
+  {
+   "value": "Width:1px;",
+   "valid": false
+  },
+  {
+   "value": "width:1px",
+   "valid": false
+  }
  ]
 }

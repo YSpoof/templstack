@@ -2282,3 +2282,14 @@ A region whose comments stand directly in a `table`, `thead`, `tbody`,
 #### Scenario: Layout places children in a table
 - **WHEN** the parser moved a page's paragraphs out of a region placed in a table
 - **THEN** the navigation replaces the body
+
+### Requirement: Style across a page swap
+A page swap SHALL leave a layout's `Style` element its marker, of the first
+page's token, and its binding; the new region's `Style` elements SHALL bind
+with the navigation answer's token; a layout's shard brought in line with
+the new page SHALL take the style of a kept `Style` element through the
+style object, its marker being of that page's token.
+
+#### Scenario: Strict policy, layout and region
+- **WHEN** under `style-src 'self'` a page swap keeps a layout paragraph with a `Style` binding and shows a region paragraph with one
+- **THEN** both are shown with their declarations and each follows its own signal

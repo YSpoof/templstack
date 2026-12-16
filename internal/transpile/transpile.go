@@ -69,6 +69,17 @@ type JS struct {
 	// PreventsDefault reports whether the handler calls the PreventDefault
 	// of its event: its listener must not be passive.
 	PreventsDefault bool
+	// LateWrites are the Set calls on signals captured from outside the
+	// root literal that run after it first waited for a procedure call, a
+	// stream or ui.CopyText (prevent.go). The generator warns when such a
+	// signal is a row's state.
+	LateWrites []LateWrite
+}
+
+// LateWrite is a Set at Pos of the captured Signal after a wait.
+type LateWrite struct {
+	Pos    token.Pos
+	Signal *types.Var
 }
 
 // Error is one construct that cannot be translated.
@@ -156,6 +167,7 @@ func (t *translator) finish(body string) (JS, error) {
 		Types:           descriptors,
 		Reactive:        t.reactive,
 		PreventsDefault: t.prevents,
+		LateWrites:      t.lateWrites,
 	}, nil
 }
 
@@ -192,6 +204,7 @@ type translator struct {
 	event        string                // the handler's event parameter, for rx.Dispatch
 	run          bool                  // the root literal sets an optimistic value or calls ui.After: it takes the run
 	prevents     bool                  // the root literal calls the PreventDefault of its event
+	lateWrites   []LateWrite           // Set calls after the root literal waited
 	valueHandler bool                  // the root literal is the handler of on.Flash or on.Failure (ValueHandler)
 	sites        map[*ast.CallExpr]int // the number of each call of ui.After (device.go)
 	fset         *token.FileSet

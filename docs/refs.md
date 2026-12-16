@@ -38,9 +38,10 @@ method:
 | `ScrollIntoView(options...)` | `scrollIntoView({ block: "nearest", inline: "nearest" })`: as little scrolling as needed; options below |
 | `ShowModal`, `Show`, `Close` | the `<dialog>` methods |
 | `ShowPopover`, `HidePopover` | the popover methods |
+| `ShowPopoverAt(anchor)` | `showPopover({ source })` with the element of the ref `anchor`; see "A popover beside its opener" |
 | `Reset`, `RequestSubmit` | the `<form>` methods |
 | `RequestFullscreen` | `requestFullscreen()`; see "Fullscreen" |
-| `ScrollToChild(i)` | scrolls the element to its child element `i`; see below |
+| `ScrollToChild(i, options...)` | scrolls the element, and nothing around it, to its child element `i`; see below |
 
 Nothing else of the element is reachable. A method does nothing when the
 element is not in the page, has no such method, or refuses its state
@@ -89,6 +90,34 @@ reads `booked` true and releases nothing; after Cancel or Escape it reads
 false and calls `release`. A failed `book` stops the handler at the call:
 the dialog stays open, and `book.Failed()` can say why.
 
+## A popover beside its opener
+
+`ShowPopoverAt(anchor)` shows a popover with the element of another ref,
+or of `ElementByID(id)`, as its source: a row's menu opens at the row's ⋮
+button.
+
+```templ
+{{ opener := Ref(ctx) }}
+{{ menu := Ref(ctx) }}
+<button { opener.Attr()... } { on.Click(func() { menu.ShowPopoverAt(opener) })... }>⋮</button>
+<menu popover class="beside" { menu.Attr()... }>...</menu>
+```
+
+```css
+.beside { position-anchor: auto; position-area: bottom span-right; margin: 0; }
+```
+
+The call becomes `menu.showPopoverAt(opener)`. The source gives two things:
+the popover's implicit anchor, which CSS anchor positioning uses
+(`position-anchor: auto`, `position-area`, `anchor()`), and a place in the
+focus order right after the opener. Where the popover stands is the
+stylesheet's: without such CSS it opens where a popover opens, in the middle
+of the window. Chrome 137, Firefox 144 and Safari 26 take the source
+(Chrome 133, Firefox 141 and Safari 18.4 without the focus order). An older
+browser ignores it and the popover opens unanchored; so does every browser
+when the anchor names no element in the page, and the runtime gives the
+plain call when the browser refuses the source with a `TypeError`.
+
 ## Scrolling an element into view
 
 `ScrollIntoView` takes options of package `rx`, written in the call: one
@@ -102,7 +131,7 @@ alignment, where the element ends up on the vertical axis, and `Smooth`:
 | --- | --- |
 | none, `AlignNearest` | `block: "nearest"`: as little scrolling as needed |
 | `AlignCenter`, `AlignStart`, `AlignEnd` | `block: "center"`, `"start"`, `"end"` |
-| `Smooth` | `behavior: "smooth"`; without it the CSS `scroll-behavior` of the scrolled boxes decides |
+| `Smooth` | `behavior: "smooth"`, unless the visitor prefers reduced motion; without it the CSS `scroll-behavior` of the scrolled boxes decides |
 
 `inline` stays `"nearest"`. The call becomes
 `current.scrollIntoView("center", "smooth")`; without options it stays
@@ -111,8 +140,20 @@ slice, two alignments and `Smooth` twice: `the options of ScrollIntoView are
 written in the call: one of AlignNearest, AlignCenter, AlignStart and
 AlignEnd, and Smooth, as r.ScrollIntoView(AlignCenter, Smooth)`,
 `ScrollIntoView takes one alignment, not AlignStart and AlignEnd`,
-`ScrollIntoView takes Smooth once`. `ScrollToChild` takes no options: it
-aligns start edges and follows the element's CSS `scroll-behavior`.
+`ScrollIntoView takes Smooth once`.
+
+`Smooth` respects the visitor: when `prefers-reduced-motion: reduce` matches
+(a setting of the system or the browser), the runtime passes no `behavior`,
+as without `Smooth`, so the scroll is instant unless the page's own CSS
+`scroll-behavior: smooth` says otherwise. It reads the media query of the
+window when the call runs, so a change of the setting counts at the next
+call. This changes what visitors with that setting see, and only them:
+earlier, `Smooth` scrolled smoothly for them too. The same holds for
+`ScrollToChild`.
+
+`ScrollIntoView` scrolls every scrolled
+box around the element, the page included; to scroll one container only, use
+`ScrollToChild` with the same options (below).
 
 ## Fullscreen
 
@@ -140,6 +181,22 @@ one is in fullscreen fires the event again with the page still in
 fullscreen; a navigation in place keeps the document, and its fullscreen,
 while the new page's signal starts false. Avoid both, or leave fullscreen
 first.
+
+A `<dialog>` cannot be the fullscreen element in practice: `RequestFullscreen`
+on a dialog's ref fails (development mode logs it). Request fullscreen on an
+element inside the dialog, a stage that holds its content. `ui.ExitFullscreen()` does nothing
+while a request is still pending (nothing is in fullscreen yet), so a dialog
+closed during the request would leave the page fullscreen once the request is
+granted: leave again in `on.FullscreenChange` when the dialog is closed.
+
+```templ
+<dialog { dlg.Attr()... } { on.Close(func() { open.Set(false); ui.ExitFullscreen() })... } { on.FullscreenChange(func() { if !open.Get() { ui.ExitFullscreen() } })... }>
+	<div class="stage" { stage.Attr()... }>...</div>
+	<button { on.Click(func() { stage.RequestFullscreen() })... }>Fullscreen</button>
+</dialog>
+```
+
+`on.FullscreenChange` fires on the stage and bubbles to the dialog.
 
 ## Scrolling a container to a child
 
@@ -169,6 +226,26 @@ none`, `hidden`), which has no box to scroll to. A carousel (`examples/carousel`
 The event's scroll methods (`e.ScrollLeft()`, `e.ClientWidth()` and the
 others, `docs/expressions.md`, "Events") let the current dot follow a scroll
 by hand. `ElementByID("track").ScrollToChild(2)` works the same way.
+
+`ScrollToChild` takes the options of `ScrollIntoView` after the index, on
+both axes: `AlignCenter` centres the child in the element's visible area,
+`AlignEnd` meets the end edges, `AlignNearest` scrolls as little as needed to
+show it, and `AlignStart`, the default, meets the start edges. `Smooth`
+scrolls smoothly; without it the CSS `scroll-behavior` decides, as before. A
+lyrics panel centres its line inside a fullscreen stage without moving the
+stage or the page (`examples/carousel`):
+
+```templ
+<ol class="lyrics" { lyrics.Attr()... }>...</ol>
+<button { on.Click(func() { lyrics.ScrollToChild(line.Get(), AlignCenter, Smooth) })... }>Now</button>
+```
+
+It becomes `lyrics.scrollToChild(line.get(), "center", "smooth")`; with
+`Smooth` alone the alignment is `"start"`. The position is computed from both
+boxes and set with the element's own `scrollTo`, so no box around it
+scrolls. The generator says `the options of ScrollToChild are written in
+the call: ..., as r.ScrollToChild(i, AlignCenter, Smooth)`, and refuses two
+alignments and `Smooth` twice, as for `ScrollIntoView`.
 
 A refresh of the page (`ui.RefreshPage()`) opens an open dialog or popover
 with a unique `id` again: `docs/refresh.md`.

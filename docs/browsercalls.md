@@ -72,6 +72,37 @@ another call site is never cancelled. In JavaScript the run (`run$`) carries the
 site's number. For something that repeats, use `on.Interval`
 (`docs/triggers.md`).
 
+## One timer for several handlers
+
+`ui.After` keeps one timer per binding, also when several handlers share one
+function (`docs/reactivity.md`, "Shared handler functions"): the function
+given to `on.Wheel`, `on.TouchMove` and `on.KeyDown` holds three timers,
+and the first to end clears the state while another kind of scroll goes on.
+`ui.AfterKeyed(key, d, func() { ... })` keeps one timer per key instead:
+any call with the key replaces the pending one, from any handler, element
+or call site of the page:
+
+```templ
+{{ hold := func() { held.Set(true); ui.AfterKeyed("hold", 3*time.Second, func() { held.Set(false) }) } }}
+<div { on.Wheel(hold)... } { on.TouchMove(hold)... } { on.KeyDown(hold)... }>
+```
+
+```js
+(held) => (e$, run$) => { held.set(true); $.afterKeyed(run$, "hold", 3000, () => { held.set(false); }); }
+```
+
+`held` turns false 3 seconds after the last wheel, touch or key event. The
+key is a constant string that is not empty (`the key of ui.AfterKeyed is a
+constant string that is not empty, as ui.AfterKeyed("hold", 3*time.Second,
+func() { ... })`); the delay and the function follow `ui.After`'s rules, with
+its messages naming `ui.AfterKeyed`. The last call's function is the one that
+runs. Keys belong to the owner of the timers, with `ui.After`'s lifetimes:
+the page for event handlers, `on.Mount`, `on.Flash` and `on.Failure`, so
+every handler of the page shares a key, and leaving the page cancels it;
+the part of the page for an `Effect` and for `on.Visible`, `on.SizeChange`
+and `on.Interval`, which share a key among the calls of that part only and
+lose it when the part is released.
+
 ## Vibrating
 
 `ui.Vibrate(d...)` vibrates the device: a vibration, a pause, a vibration

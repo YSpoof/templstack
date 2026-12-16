@@ -42,6 +42,7 @@ type sharedNames struct {
 	StateKeys        []sharedCase `json:"stateKeys"`
 	KeepNames        []sharedCase `json:"keepNames"`
 	StoredKeys       []sharedCase `json:"storedKeys"`
+	StaticStyles     []sharedCase `json:"staticStyles"`
 }
 
 type sharedLimits struct {
@@ -94,6 +95,9 @@ func TestSharedNames(t *testing.T) {
 		{"floatTexts", names.FloatTexts, func(s string) bool { _, err := parseFloat(s); return err == nil }},
 		{"stateKeys", names.StateKeys, ValidStateKey},
 		{"storedKeys", names.StoredKeys, ValidStorageKey},
+		// A style attribute in the server's form, which the server writes
+		// from the static part as it is and the runtime parses.
+		{"staticStyles", names.StaticStyles, func(s string) bool { css, bad := StaticDeclarations(s); return bad == "" && css == s }},
 	} {
 		if len(rule.cases) < 10 {
 			t.Errorf("%s: %d cases", rule.name, len(rule.cases))

@@ -4,6 +4,7 @@
 
 import { append, withToken } from "./fakeBuild.mjs";
 import { TreeWalker } from "./fakeTreeWalker.mjs";
+import { StyleDeclaration, parseStyle } from "./fakeStyle.mjs";
 
 /**
  * The network fakes live in fakeNet.mjs and the builders in fakeBuild.mjs;
@@ -30,17 +31,6 @@ const matches = (el, selector) =>
     }
     return true;
   });
-
-/**
- * parseStyle reads "color: red; margin: 0" into a map of properties.
- */
-const parseStyle = (text) =>
-  new Map(
-    text
-      .split(";")
-      .map((part) => part.split(":").map((s) => s.trim()))
-      .filter(([name, value]) => name && value !== undefined),
-  );
 
 /**
  * Members are accessors on the prototypes, as in browsers, so the runtime's
@@ -319,26 +309,6 @@ export class Comment extends Node {
  */
 const attr = (namespaceURI, name, localName, value) =>
   Object.defineProperties({ name, value: String(value) }, { namespaceURI: { value: namespaceURI }, localName: { value: localName } });
-
-/**
- * StyleDeclaration stands for an element's style, with its methods on the
- * prototype, where the runtime reaches them (dom.js).
- */
-class StyleDeclaration {
-  properties = new Map();
-
-  setProperty(name, value) {
-    this.properties.set(name, String(value));
-  }
-
-  removeProperty(name) {
-    this.properties.delete(name);
-  }
-
-  getPropertyValue(name) {
-    return this.properties.get(name) ?? "";
-  }
-}
 
 export class Element extends Node {
   #attributes = []; // { name, value } in insertion order

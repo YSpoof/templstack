@@ -143,6 +143,45 @@ test("targetMatches looks from the event's target up to the handler's element", 
   assert.throws(() => at(span).targetMatches("["), SyntaxError);
 });
 
+// Requirement "Pointer facts of the event": the pointer's type, "" for an
+// event without one; button and buttons as ints, read once, 0 where the
+// event has none.
+test("the event view reads the pointer type and buttons", () => {
+  let reads = 0;
+  const event = {
+    pointerType: "pen",
+    get button() {
+      reads++;
+      return 2;
+    },
+    buttons: 1,
+  };
+  const view = eventView(null, event);
+  assert.deepEqual([view.pointerType(), view.button(), view.buttons(), view.button()], ["pen", 2n, 1n, 2n]);
+  assert.equal(reads, 1);
+  const key = eventView(null, { key: "a" });
+  assert.deepEqual([key.pointerType(), key.button(), key.buttons()], ["", 0n, 0n]);
+  assert.equal(eventView(null, { pointerType: 3, buttons: NaN }).pointerType(), "");
+  assert.equal(eventView(null, { buttons: NaN }).buttons(), 0n);
+});
+
+// Requirement "Data of the matched element": the data attribute of the
+// element targetMatches matches, "" without a match or the attribute.
+test("targetData reads a data attribute of the element targetMatches matches", () => {
+  const { el, text } = fakeTree();
+  const list = el("list", null, { "data-key": "list" });
+  const row = el("li", list, { "data-key": "7", "data-track-id": "a b" });
+  const button = el("button", row);
+  const at = (target, handlerEl = list) => eventView(handlerEl, { target });
+  assert.equal(at(text(button)).targetData("li", "key"), "7");
+  assert.equal(at(button).targetData("li", "track-id"), "a b");
+  assert.equal(at(button).targetData("li", "none"), "", "no such attribute");
+  assert.equal(at(button).targetData("a", "key"), "", "no match");
+  assert.equal(at(button).targetData("list", "key"), "", "the handler's element does not count");
+  assert.equal(at(button, null).targetData("list", "key"), "list", "a window handler has no boundary");
+  assert.throws(() => at(button).targetData("[", "key"), SyntaxError);
+});
+
 // Scenario "Inside a custom element": a click inside an open shadow root
 // below the list reaches the list's handler with the host as its target
 // (the browser retargets it); the composed path starts inside the shadow

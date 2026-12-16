@@ -1,7 +1,7 @@
 // Event handlers: the listener of a handler marker on its element, the
 // element's window or its document, owned by the element's part of the page.
 
-import { call, get, has, listen as addListener, localName, ownerDocument } from "./dom.js";
+import { call, get, getAttribute, has, listen as addListener, localName, ownerDocument } from "./dom.js";
 import { check } from "./wire.js";
 import { joinLiveEvent } from "./live.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
@@ -25,6 +25,7 @@ export const eventView = (el, event) => {
   const value = el !== null && has(el, "value") ? String(get(el, "value") ?? "") : "";
   const checked = el !== null && has(el, "checked") && get(el, "checked") === true;
   const key = typeof event.key === "string" ? event.key : "";
+  const pointerType = typeof event.pointerType === "string" ? event.pointerType : "";
   /**
    * Only a text detail reaches a handler (add-app-events), never an object.
    */
@@ -35,8 +36,12 @@ export const eventView = (el, event) => {
   // root's host): it changes as the event travels on, so it is read now,
   // and matched when the handler asks.
   const started = event.target ?? null;
-  const view = { value: () => value, checked: () => checked, key: () => key, detail: () => detail, target };
-  view.targetMatches = (selector) => targetMatches(started, el, selector);
+  const view = { value: () => value, checked: () => checked, key: () => key, detail: () => detail, pointerType: () => pointerType, target };
+  view.targetMatches = (selector) => matched(started, el, selector) !== null;
+  view.targetData = (selector, name) => {
+    const match = matched(started, el, selector);
+    return (match !== null && getAttribute(match, `data-${name}`)) || "";
+  };
   /**
    * A toggle event says the new state; a <details> of an engine without
    * ToggleEvent only has its open property, read when first asked, as the
@@ -62,10 +67,10 @@ export const eventView = (el, event) => {
 };
 
 /**
- * pointer are the position properties a handler reads from its event, as
- * rounded ints: those of a mouse or pointer event.
+ * pointer are the properties a handler reads from its event as rounded
+ * ints: the position and the buttons of a mouse or pointer event.
  */
-const pointer = ["clientX", "clientY", "pageX", "pageY"];
+const pointer = ["clientX", "clientY", "pageX", "pageY", "button", "buttons"];
 
 /**
  * readPointer reads all of pointer from event at once, 0 for one that is
@@ -180,19 +185,20 @@ const inside = (el, event) => pathOf(event).includes(el) || call(el, "contains",
 const textless = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
 
 /**
- * targetMatches is e.TargetMatches(selector): whether target, the event's
- * target as the handler's listener saw it (the host of an open shadow root
- * the event came from), or the parent element of a text node, or one of
- * its ancestors matches selector, below el, which does not count; with el
- * null (a window or document handler) every ancestor counts. Members come
- * from the prototypes. A selector the browser cannot parse throws, so the
- * handler fails.
+ * matched is the element e.TargetMatches(selector) matches, and whose data
+ * e.TargetData reads, or null: target, the event's target as the handler's
+ * listener saw it (the host of an open shadow root the event came from), or
+ * the parent element of a text node, or the nearest of its ancestors that
+ * matches selector, below el, which does not count; with el null (a window
+ * or document handler) every ancestor counts. Members come from the
+ * prototypes. A selector the browser cannot parse throws, so the handler
+ * fails.
  */
-const targetMatches = (target, el, selector) => {
+const matched = (target, el, selector) => {
   const node = target !== null && has(target, "nodeType") && get(target, "nodeType") === 3 ? get(target, "parentNode") : target;
-  if (node === null || !has(node, "closest")) return false;
+  if (node === null || !has(node, "closest")) return null;
   const match = call(node, "closest", selector);
-  return match !== null && (el === null || (match !== el && call(el, "contains", match) === true));
+  return match !== null && (el === null || (match !== el && call(el, "contains", match) === true)) ? match : null;
 };
 
 /**

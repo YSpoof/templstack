@@ -1,8 +1,9 @@
 // The fake of the region tests (navigate.region*.test.mjs): pages of one
 // layout around a page region under the History driver, bound as the
 // runtime's boot binds them. layout holds what the server renders next:
-// the layout's guard, its shard menu (its content, deferred or not), the
-// visitor, the head digest, nodes of the test's own in the layout and the
+// the layout's guard, its shard menu (its content, deferred or not, and the
+// width of its element with a Style binding, menuStyle), the visitor, the
+// head digest, nodes of the test's own in the layout and the
 // region (extra), calls held for the test to answer (holdCalls), and
 // answers of the test's own by path.
 import { setImmediate } from "node:timers/promises";
@@ -10,6 +11,7 @@ import { install } from "../navigate.js";
 import { runtimeUrl } from "../bind.js";
 import { start as startRuntime, startPageRegion } from "../runtime.js";
 import { asPage, comment, fakeFetch, h, makeDocument, on, testBuild, withToken } from "./fakeDom.mjs";
+import { blocked } from "./fakeStyle.mjs";
 import { fakeWindow } from "./navigateHistoryFake.mjs";
 import { reactive } from "./testStart.mjs";
 import "./fakeDomExtra.mjs";
@@ -32,6 +34,7 @@ export const table = {
     [(save) => async () => { await save.call(); }, "p"], // e2.5: a call
     [(menu) => () => menu.refresh(), "h"], // e2.6: a shard's refresh
     [(s) => () => s.set("y"), "s"], // e2.7: a URL state's write
+    [(s) => s.get(), "s"], // e2.8: a Style value
   ],
 };
 
@@ -46,7 +49,7 @@ const tokenOf = () => `TESTTOKENTESTTOKENTESTTO${String.fromCharCode(65 + (rende
  * frames gives each path its layout: /c/... another one, with another
  * frame digest. guard: the layout's guard is true.
  */
-export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: false, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, holdLeave: false, extra: null, holdCalls: false };
+export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: false, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false };
 
 /**
  * region returns the page region of path. With layout.tableRegion the
@@ -83,9 +86,23 @@ const menu = () => {
 /**
  * menuContent is the menu of who; with layout.menuInput, a search field
  * bound to the instance's signal "1:0", which the server renders with q:
- * empty in a page, the value a shard request sent in its answer.
+ * empty in a page, the value a shard request sent in its answer; with
+ * layout.menuStyle, an element whose width is the signal "1:1", rendered
+ * as width, the same way.
  */
-const menuContent = (who, q = "") => [h("span", { id: "menu" }, `signed ${who}`), ...(layout.menuInput ? [h("input", { id: "q", "data-ts-model": JSON.stringify([["1:0", "t", q]]) })] : [])];
+const menuContent = (who, q = "", width = layout.menuStyle) => [
+  h("span", { id: "menu" }, `signed ${who}`),
+  ...(layout.menuInput ? [h("input", { id: "q", "data-ts-model": JSON.stringify([["1:0", "t", q]]) })] : []),
+  ...(width === null ? [] : [menuStyled(width)]),
+];
+
+/**
+ * menuStyled is the menu's element with Style("display:block", "width",
+ * w.Get()), w the instance's signal "1:1" rendered as width, its style
+ * attribute unapplied, as under a policy without style-src-attr
+ * 'unsafe-inline'.
+ */
+const menuStyled = (width) => blocked(h("b", { id: "menuStyled", style: `display:block;width:${width};`, "data-ts-e2.8": `y width ${JSON.stringify([["1:1", "t", width]])}` }));
 
 /**
  * page builds the document the server renders for path: the layout (nav,
@@ -134,7 +151,7 @@ export const page = (path) => {
  */
 export const setup = async (t, options = {}) => {
   log.length = 0;
-  Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, holdLeave: false, extra: null, holdCalls: false }, options);
+  Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false }, options);
   const own = options.answer ?? (() => undefined);
   const window = fakeWindow("/a");
   window.confirmed = [];
@@ -155,8 +172,9 @@ export const setup = async (t, options = {}) => {
       if (layout.holdShard) return undefined; // answered by the test
       if (layout.shardStatus !== 200) return [layout.shardStatus, "text/plain", "failed"];
       const q = r.body?.signals?.["1:0"]?.[1] ?? "";
-      const html = `menu ${layout.menu} q=${q}`;
-      doc.fragments.set(html, () => menuContent(layout.menu, q).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
+      const width = r.body?.signals?.["1:1"]?.[1] ?? layout.menuStyle;
+      const html = `menu ${layout.menu} q=${q} width=${width}`;
+      doc.fragments.set(html, () => menuContent(layout.menu, q, width).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
       return [200, "text/html", html, "", { "X-Templstack-Token": "SHARDTOKENSHARDTOKENSHARD2" }];
     }
     return own(path, r) ?? [200, "text/html", path];

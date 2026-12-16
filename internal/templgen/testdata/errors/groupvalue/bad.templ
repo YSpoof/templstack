@@ -1,0 +1,15 @@
+package groupvalue
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Bad(on bool, label string) {
+	{{ size := State(ctx, "m") }}
+	<input type="radio" value="m" { BindGroup(size, "m")... }/>
+	<input type="radio" { BindGroup(size, "m")... } value="m"/>
+	<input type="radio" value?={ on } { BindGroup(size, "m")... }/>
+	<input type="radio" checked { BindGroup(size, "m")... }/>
+	<input type="radio" { BindGroup(size, "m")... }/>
+	<input type="radio" value={ label } { BindGroup(size, "m")... }/>
+	<input type="radio" checked?={ on } { BindGroup(size, "m")... }/>
+	<input type="radio" if on { value="m" } { BindGroup(size, "m")... }/>
+}

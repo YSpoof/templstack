@@ -228,8 +228,18 @@ options.
   the wire), with keys or without, so after rows were added, removed or
   moved, a write to a `State` made per row lands on the row now at that
   position. Keep a row's state in the list's signal, bound with `BindAt`
-  (`docs/forms.md`, "Rows"), and write it by the row's key. The same holds
-  for `on.Mount`, `on.Flash` and `on.Failure`.
+  (`docs/forms.md`, "Rows"), and write it by the row's key, or refresh the
+  shard from the procedure (`cx.Refresh`). `templstack generate` warns at a
+  `Set` after a wait on a `State` declared inside a `for` of the same
+  template (`shown is set after the handler waited ...`): some path of the
+  handler runs that write after a wait (a procedure call, a stream,
+  `ui.CopyText` or a resource read), so it may reach another row; a wait
+  in a branch that returns, or in the other branch of an `if` or `switch`,
+  does not count. A `for` the browser renders (`docs/structure.md`) keeps
+  its rows' state by key, so a write there is not warned about. It does not see a `Set` in a `ui.After` function written
+  before the wait, one in a component called per row, nor one in a shared
+  handler function called from another handler. The same holds for `on.Mount`, `on.Flash` and
+  `on.Failure`.
 - What still stops at its wait: an `Effect` function and `on.Visible`,
   `on.SizeChange` and `on.Interval`, which the new content runs again
   (their call's flash, emitted events and failure are still announced), and

@@ -1,6 +1,7 @@
 package transpile_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,6 +28,10 @@ func TestEventSources(t *testing.T) {
 		"open":               `(flag) => (e) => { if ((!e.open())) { flag.set(true); } }`,
 		"dispatchShadow":     `(count) => (e$) => { let e = 1n; count.set(e); $.dispatch(e$, "app:x"); }`,
 		"targetMatches":      `(count) => (e) => { if (e.targetMatches("button, a")) { count.set(1n); } }`,
+		"targetData":         `(label) => (e) => { label.set(e.targetData("li[data-key]", "track-id2")); }`,
+		"pointerFacts":       `(count) => (e) => { if ((e.pointerType() === "pen")) { count.set($.add(e.button(), e.buttons())); } }`,
+		"longPressDown":      `(held, flag) => (e$, run$) => { held.set(true); $.after(run$, 1, 600, () => { if (held.get()) { flag.set(true); } }); }`,
+		"longPressUp":        `(held) => () => { held.set(false); }`,
 		"pointer":            `(count) => (e) => { count.set($.add($.add($.add(e.clientX(), e.clientY()), e.pageX()), e.pageY())); }`,
 		// Requirement "Translating Dispatch in an Effect function": the run
 		// carries the element the Effect or trigger stands in.
@@ -101,17 +106,19 @@ func TestValueHandlers(t *testing.T) {
 // the literal, nested literals included.
 func TestDeviceCalls(t *testing.T) {
 	for key, want := range map[string]string{
-		"copyIf":         `(label, flag) => async (e$, run$) => { if ((await $.copyText(run$, label.get()))) { flag.set(true); } else { flag.set(false); } }`,
-		"copyStatement":  `(count) => async (e$, run$) => { (await $.copyText(run$, "x")); count.set(1n); }`,
-		"exitFullscreen": `() => () => { $.exitFullscreen(); }`,
-		"copyEffect":     `() => async (v, run$) => { (await $.copyText(run$, v)); }`,
-		"afterRevert":    `(flag) => (e$, run$) => { flag.set(true); $.after(run$, 1, 2500, () => { flag.set(false); }); }`,
-		"afterTwo":       `(count, label) => (e, run$) => { $.after(run$, 1, 1000, () => { count.set(1n); }); $.after(run$, 2, 3600000, () => { label.set(e.key()); }); }`,
-		"afterEffect":    `(count) => (v, run$) => { $.after(run$, 1, 100, () => { count.set(v); }); }`,
-		"afterNested":    `(count) => (e$, run$) => { $.after(run$, 1, 1000, () => { $.after(run$, 2, 1000, () => { count.set(1n); }); }); }`,
-		"vibratePattern": `() => () => { $.vibrate([100, 50, 100]); }`,
-		"postMount":      `(label) => () => { $.postToWorker(("warm:" + label.get())); }`,
-		"copyThenCall":   `(flag, count, double) => async (e, run$) => { e.preventDefault(); flag.set((await $.copyText(run$, e.value()))); count.set((await double.call(1n))); }`,
+		"copyIf":           `(label, flag) => async (e$, run$) => { if ((await $.copyText(run$, label.get()))) { flag.set(true); } else { flag.set(false); } }`,
+		"copyStatement":    `(count) => async (e$, run$) => { (await $.copyText(run$, "x")); count.set(1n); }`,
+		"exitFullscreen":   `() => () => { $.exitFullscreen(); }`,
+		"copyEffect":       `() => async (v, run$) => { (await $.copyText(run$, v)); }`,
+		"afterKeyed":       `(flag) => (e$, run$) => { flag.set(true); $.afterKeyed(run$, "hold", 3000, () => { flag.set(false); }); }`,
+		"afterKeyedEffect": `(count) => (v, run$) => { $.afterKeyed(run$, "a-b", 1000, () => { count.set(v); }); }`,
+		"afterRevert":      `(flag) => (e$, run$) => { flag.set(true); $.after(run$, 1, 2500, () => { flag.set(false); }); }`,
+		"afterTwo":         `(count, label) => (e, run$) => { $.after(run$, 1, 1000, () => { count.set(1n); }); $.after(run$, 2, 3600000, () => { label.set(e.key()); }); }`,
+		"afterEffect":      `(count) => (v, run$) => { $.after(run$, 1, 100, () => { count.set(v); }); }`,
+		"afterNested":      `(count) => (e$, run$) => { $.after(run$, 1, 1000, () => { $.after(run$, 2, 1000, () => { count.set(1n); }); }); }`,
+		"vibratePattern":   `() => () => { $.vibrate([100, 50, 100]); }`,
+		"postMount":        `(label) => () => { $.postToWorker(("warm:" + label.get())); }`,
+		"copyThenCall":     `(flag, count, double) => async (e, run$) => { e.preventDefault(); flag.set((await $.copyText(run$, e.value()))); count.set((await double.call(1n))); }`,
 	} {
 		js, err := apiCase(t, key)
 		if err != nil {
@@ -126,5 +133,31 @@ func TestDeviceCalls(t *testing.T) {
 	const flash = `(label) => (f) => { $.vibrate([20]); label.set(f.Text); }`
 	if js, err := caseIn(t, apiPackage, "vibrateFlash", transpile.ValueHandler); err != nil || js.Source != flash {
 		t.Errorf("vibrateFlash: %v\n got %s\nwant %s", err, js.Source, flash)
+	}
+}
+
+// TestLateWrites: a Set whose argument waits, or that follows a wait, is a
+// late write of its captured signal; one before the first wait, or in a
+// handler that does not wait, is not.
+func TestLateWrites(t *testing.T) {
+	for key, want := range map[string][]string{
+		"dispatchAfterCall": {"count"},
+		"procSequence":      {"count", "label"},
+		"preventBeforeCall": {"count"},
+		"preventIf":         nil,
+		"longPressDown":     nil,
+	} {
+		js, err := apiCase(t, key)
+		if err != nil {
+			t.Errorf("%s: %v", key, err)
+			continue
+		}
+		var got []string
+		for _, w := range js.LateWrites {
+			got = append(got, w.Signal.Name())
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: late writes %v, want %v", key, got, want)
+		}
 	}
 }

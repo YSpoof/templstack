@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/yspoof/templstack/internal/gosrc"
+	"github.com/yspoof/templstack/internal/transpile"
 )
 
 const rxPath = "github.com/yspoof/templstack/rx"
@@ -125,6 +126,10 @@ type rewriter struct {
 	// consumer's.
 	consumers, reads []edit
 	followed         map[int]bool
+	// lateRows are the handlers' writes after a wait (rowstate.go), judged
+	// once the blocks are built; built are the statements of those blocks.
+	lateRows []transpile.LateWrite
+	built    []ast.Stmt
 }
 
 // rewrite returns the file's generated Go with every marker call in its
@@ -186,6 +191,7 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 		edits = append(edits, kept...)
 		r.publishedFields()
 	}
+	r.rowWarnings()
 	// The wrappers go first: an insertion applies before an edit at its
 	// offset.
 	edits = append(r.foreignSpreads(), edits...)
@@ -408,6 +414,16 @@ func (r *rewriter) call(typeArgs string, m marker, call *ast.CallExpr) (string, 
 			r.errorAt(call.Pos(), id.Name+" cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; "+
 				"spread it directly on the element, and pass a component the signal")
 			return "", false
+		}
+		// BindGroup always writes the value and checked of its radio button:
+		// written beside it they would be there twice.
+		if m.form == "BindGroupRef" && el != nil {
+			for _, name := range []string{"value", "checked"} {
+				if el.attrs[name] {
+					r.errorAt(call.Pos(), "the element takes its "+name+" from BindGroup: remove the "+name+" attribute")
+					return "", false
+				}
+			}
 		}
 		// owns are the attributes the binding would write: a field named by a
 		// variable may be a bool, so then both.

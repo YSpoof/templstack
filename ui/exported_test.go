@@ -17,6 +17,7 @@ import (
 // ui/gen.
 var exported = []string{
 	"After",
+	"AfterKeyed",
 	"Again",
 	"AllowRedirect",
 	"Assets",
@@ -115,6 +116,7 @@ var exported = []string{
 	"Restart",
 	"Rule",
 	"Rules",
+	"Script",
 	"Scripts",
 	"Secret",
 	"Sensitive",

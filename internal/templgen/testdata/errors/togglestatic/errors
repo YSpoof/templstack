@@ -1,5 +1,5 @@
 static.templ:7:13: the static part of Class has to be a constant of type string, such as "card"
 static.templ:8:13: the static part of Style has to be a constant of type string, such as "color: red"
-static.templ:9:13: static declaration "color: url(x.png)" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , without url(
-static.templ:10:13: static declaration "color: URL(x.png)" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , without url(
-static.templ:11:13: static declaration "color: red\\9" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , without url(
+static.templ:9:13: static declaration "color: url(x.png)" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(
+static.templ:10:13: static declaration "color: URL(x.png)" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(
+static.templ:11:13: static declaration "color: red\\9" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(

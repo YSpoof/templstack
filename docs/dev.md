@@ -37,7 +37,9 @@ JavaScript of the reactive expressions inside. For the root of a route tree
 `docs/routing.md`. It removes a generated file whose template is gone, and
 leaves a file alone when its content would not change. A generated file that
 is a symbolic link and must change is replaced by a regular file; the link's
-target is never written. Commit the generated files.
+target is never written. Commit the generated files: when git ignores them
+(a project from plain templ often lists `*_templ.go` in `.gitignore`), a
+successful run prints one warning that names the rule, and still succeeds.
 
 When the root of a tree holds `styles/app.css`, the run also builds the
 stylesheet with the pinned Tailwind CSS compiler, after the tree's templates,

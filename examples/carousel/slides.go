@@ -3,6 +3,20 @@ package main
 // slides are the carousel's five slides.
 var slides = []string{"Dawn", "Noon", "Dusk", "Night", "Storm"}
 
+// lyricLines are the lines of the lyrics panel.
+var lyricLines = []string{
+	"Grey light on the harbour wall",
+	"Gulls that will not land",
+	"A kettle and a radio",
+	"The tide that keeps its hand",
+	"Ropes that creak at noon",
+	"Paint that never dries",
+	"A ferry late as always",
+	"Salt in tired eyes",
+	"Lamps along the jetty",
+	"One more night, one more call",
+}
+
 // slideAt returns the slide a track scrolled to left shows, for slides as
 // wide as the track's visible width: the nearest one. left is negative in
 // a right-to-left track.

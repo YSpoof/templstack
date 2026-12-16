@@ -19,6 +19,7 @@ func init() {
 	deviceCalls = map[string]func(*translator, *ast.CallExpr) string{
 		"CopyText":       (*translator).copyText,
 		"After":          (*translator).after,
+		"AfterKeyed":     (*translator).afterKeyed,
 		"Vibrate":        (*translator).vibrate,
 		"PostToWorker":   func(t *translator, c *ast.CallExpr) string { return "$.postToWorker(" + t.args(c.Args) + ")" },
 		"ExitFullscreen": func(*translator, *ast.CallExpr) string { return "$.exitFullscreen()" },
@@ -59,19 +60,45 @@ func (t *translator) copyText(c *ast.CallExpr) string {
 // second call from the same site replaces the first; the delay, a constant
 // in the bounds of on.Interval; and the function, a literal written there.
 func (t *translator) after(c *ast.CallExpr) string {
-	d, fn := c.Args[0], c.Args[1]
-	ms, ok := t.millis(d, "the delay of ui.After", "2*time.Second", render.MinInterval, render.MaxDelay, "100ms to 1h")
+	// Numbered before the function, whose own calls come after it.
+	site := t.site(c)
+	timer, ok := t.timer("ui.After", "", c.Args[0], c.Args[1])
 	if !ok {
 		return ""
+	}
+	return "$.after(" + runParam + ", " + site + ", " + timer + ")"
+}
+
+// afterKeyed translates ui.AfterKeyed(key, d, fn) to $.afterKeyed(run$,
+// KEY, MS, fn): the key is a constant string that is not empty, the delay
+// and the function those of ui.After.
+func (t *translator) afterKeyed(c *ast.CallExpr) string {
+	if v := t.info.Types[c.Args[0]].Value; v == nil || v.Kind() != constant.String || constant.StringVal(v) == "" {
+		t.fail(c.Args[0].Pos(), `the key of ui.AfterKeyed is a constant string that is not empty, as ui.AfterKeyed("hold", 3*time.Second, func() { ... })`)
+		return ""
+	}
+	timer, ok := t.timer("ui.AfterKeyed", `"hold", `, c.Args[1], c.Args[2])
+	if !ok {
+		return ""
+	}
+	return "$.afterKeyed(" + runParam + ", " + t.expr(c.Args[0]) + ", " + timer + ")"
+}
+
+// timer translates the delay d and the function fn of name, a timer of
+// package ui whose example call starts with first, to "MS, fn", and marks
+// the root literal as taking the run.
+func (t *translator) timer(name, first string, d, fn ast.Expr) (string, bool) {
+	ms, ok := t.millis(d, "the delay of "+name, "2*time.Second", render.MinInterval, render.MaxDelay, "100ms to 1h")
+	if !ok {
+		return "", false
 	}
 	lit, ok := ast.Unparen(fn).(*ast.FuncLit)
 	if !ok {
-		t.fail(fn.Pos(), "ui.After takes a function literal, as ui.After(2*time.Second, func() { ... })")
-		return ""
+		t.fail(fn.Pos(), name+" takes a function literal, as "+name+"("+first+"2*time.Second, func() { ... })")
+		return "", false
 	}
 	t.run = true
-	site := t.site(c)
-	return "$.after(" + runParam + ", " + site + ", " + ms + ", " + t.expr(lit) + ")"
+	return ms + ", " + t.expr(lit), true
 }
 
 // maxVibrationSteps is the longest vibration pattern.

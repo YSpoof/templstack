@@ -4,7 +4,9 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/types"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/yspoof/templstack/internal/render"
 )
@@ -83,12 +85,34 @@ func (t *translator) eventParam() string {
 	return t.event
 }
 
-// targetMatches translates e.TargetMatches(selector), whose selector is a
-// constant string that is not empty, to the view's targetMatches.
-func (t *translator) targetMatches(c *ast.CallExpr, sel *ast.SelectorExpr) string {
+// targetRead translates e.TargetMatches(selector) and e.TargetData(selector,
+// name), named by method, to the view's targetMatches and targetData. The
+// selector is a constant string that is not empty; the name a constant of
+// lower-case letters, digits and hyphens, so only a data-* attribute is read.
+func (t *translator) targetRead(c *ast.CallExpr, sel *ast.SelectorExpr, method string) string {
 	if v := t.info.Types[c.Args[0]].Value; v == nil || v.Kind() != constant.String || constant.StringVal(v) == "" {
-		t.fail(c.Args[0].Pos(), `the selector of TargetMatches is a constant string that is not empty, as e.TargetMatches("button, a")`)
+		example := `e.TargetMatches("button, a")`
+		if method == "TargetData" {
+			example = `e.TargetData("li", "key")`
+		}
+		t.fail(c.Args[0].Pos(), "the selector of "+method+" is a constant string that is not empty, as "+example)
 		return ""
 	}
-	return t.eventReceiver(sel.X) + ".targetMatches(" + t.expr(c.Args[0]) + ")"
+	if method == "TargetData" {
+		if v := t.info.Types[c.Args[1]].Value; v == nil || v.Kind() != constant.String || !dataName.MatchString(constant.StringVal(v)) {
+			t.fail(c.Args[1].Pos(), `the name of TargetData is a constant of lower-case letters, digits and hyphens, as e.TargetData("li", "track-id") for data-track-id`)
+			return ""
+		}
+		if name := constant.StringVal(t.info.Types[c.Args[1]].Value); strings.HasPrefix(name, "ts-") || strings.HasPrefix(name, "templstack-") {
+			// data-ts-* and data-templstack-* hold the framework's markers,
+			// with the page's token: never application state.
+			t.fail(c.Args[1].Pos(), "the name of TargetData may not start with ts- or templstack-: those attributes are the framework's markers")
+			return ""
+		}
+	}
+	return t.eventReceiver(sel.X) + "." + strings.ToLower(method[:1]) + method[1:] + "(" + t.args(c.Args) + ")"
 }
+
+// dataName is the name of a data-* attribute after data-, as TargetData
+// takes it.
+var dataName = regexp.MustCompile(`^[a-z0-9-]+$`)

@@ -7,12 +7,20 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { captureErrors, start } from "./testStart.mjs";
 import { Element, h, makeDocument } from "./fakeDom.mjs";
-import "./fakeDomExtra.mjs";
+import { dictionary } from "./fakeDomExtra.mjs";
 
 const calls = [];
 let refuse = false;
+// A browser whose showPopover takes no source (sources "ignored", as Web
+// IDL drops an argument a method does not declare), or throws a TypeError
+// for an element that is no HTMLElement ("typeError").
+let sources = "taken";
+Element.prototype.showPopover = function (options) {
+  if (sources === "typeError" && options !== undefined) throw new TypeError("not an HTMLElement");
+  calls.push(sources === "ignored" || options === undefined ? ["showPopover", this] : ["showPopover", this, options.source]);
+};
 Element.prototype.scrollIntoView = function (options) {
-  calls.push(["scrollIntoView", this, options]);
+  calls.push(["scrollIntoView", this, dictionary(options)]);
 };
 Element.prototype.requestFullscreen = function () {
   calls.push(["requestFullscreen", this]);
@@ -27,6 +35,7 @@ const table = {
     [(r) => () => { r.scrollIntoView("center", "smooth"); }, ["r"]],
     [(r) => () => { r.scrollIntoView("end"); }, ["r"]],
     [(r, n) => () => { r.requestFullscreen(); n.set(n.get() + 1n); }, ["r", "si"]],
+    [(menu, opener) => () => { menu.showPopoverAt(opener); }, ["r", "r"]],
   ],
 };
 const click = (index, payload) => ({ [`data-ts-d0.${index}`]: `e click ${JSON.stringify(payload)}` });
@@ -67,4 +76,23 @@ test("a refused requestFullscreen leaves no unhandled rejection, logged once in 
   assert.equal(signals.get("1").get(), 2n);
   assert.deepEqual(unhandled, []);
   assert.deepEqual(errors.map((e) => e[0]), ["templstack: ref 0: requestFullscreen failed: NotAllowedError"]);
+});
+
+// Requirement "Popover anchored to an element": the anchor's element is the
+// source; without one in the page, or where the browser refuses it with a
+// TypeError, the popover opens unanchored.
+test("showPopoverAt shows the popover with the anchor's element as its source", () => {
+  const menu = h("div", { popover: "", "data-ts-ref": "0" });
+  const opener = h("button", { "data-ts-ref": "1" });
+  const gone = h("button", { "data-ts-ref": "2" });
+  const buttons = [1, 2].map((anchor) => h("button", click(4, [0, anchor])));
+  start(makeDocument(menu, opener, gone, ...buttons), table);
+  gone.parentNode.removeChild(gone);
+  for (const mode of ["taken", "typeError"]) {
+    calls.length = 0;
+    sources = mode;
+    for (const button of buttons) button.dispatch("click");
+    assert.deepEqual(calls, [mode === "taken" ? ["showPopover", menu, opener] : ["showPopover", menu], ["showPopover", menu]], mode);
+  }
+  sources = "taken";
 });

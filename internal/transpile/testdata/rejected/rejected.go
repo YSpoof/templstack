@@ -286,6 +286,8 @@ var Events = []any{
 // Shards lists shard uses other than reading Pending or Failed and calling
 // Refresh in a handler.
 var Shards = []any{
+	func() { box.ShowPopoverAt(rx.ElementByID("")) },                 // want "rx.ElementByID(\"\"): an id has at least one character and no spaces"
+	func() { box.ShowPopoverAt(rx.ElementByID(s)) },                  // want "the id of rx.ElementByID must be a constant string"
 	func() { p := search; _ = p },                                    // want "using the shard search except to read Pending or Failed or to call Refresh"
 	func() { _ = search },                                            // want "using the shard search except to read Pending or Failed or to call Refresh"
 	func() func() bool { return search.Pending },                     // want "selector search.Pending"
@@ -365,6 +367,9 @@ var Refs = []any{
 	func() { box.ScrollIntoView(rx.Smooth, rx.Smooth) },                 // want "ScrollIntoView takes Smooth once"
 	func() { box.ScrollIntoView(scrollOptions...) },                     // want "the options of ScrollIntoView are written in the call"
 	func() { rx.ElementByID("list").ScrollIntoView(rx.ScrollOption{}) }, // want "the options of ScrollIntoView are written in the call"
+	func() { box.ScrollToChild(1, centre) },                             // want "the options of ScrollToChild are written in the call: one of AlignNearest, AlignCenter, AlignStart and AlignEnd, and Smooth, as r.ScrollToChild(i, AlignCenter, Smooth)"
+	func() { box.ScrollToChild(1, rx.AlignEnd, rx.AlignCenter) },        // want "ScrollToChild takes one alignment, not AlignEnd and AlignCenter"
+	func() { box.ScrollToChild(1, scrollOptions...) },                   // want "the options of ScrollToChild are written in the call"
 }
 
 // centre and scrollOptions hold options of ScrollIntoView, which are

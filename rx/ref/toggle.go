@@ -92,7 +92,7 @@ func Prop(name, ref string, value string, captures ...any) StyleProp {
 func StyleRef(ctx context.Context, static string, props ...StyleProp) templ.Attributer {
 	css, bad := render.StaticDeclarations(static)
 	if bad != "" {
-		panic(fmt.Sprintf("rx.Style: static declaration %q is not name: value with a lower-case property name and a value of letters, digits, space and . %% # + _ - ( ) , without url(", bad))
+		panic(fmt.Sprintf("rx.Style: static declaration %q is not name: value with a lower-case property name and a value of letters, digits, space and . %% # + _ - ( ) , with balanced parentheses, without url(", bad))
 	}
 	var markers templ.OrderedAttributes
 	for _, p := range props {

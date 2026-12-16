@@ -2,6 +2,7 @@
 // handlers and two-way bindings of form fields.
 
 import { text } from "./expr.js";
+import { setStyle, styleProp } from "./style.js";
 import { attributeList, call, get, parseUrl, getAttribute, getAttributeNames, hasAttribute, localName, removeAttribute, setAttribute } from "./dom.js";
 import { bind, isIdentity, own, readsKept, reference } from "./wire.js";
 import { handlerTargets, listen } from "./handlers.js";
@@ -150,21 +151,25 @@ export const safeStyleValue = (value) => value.length <= 200 && /^[A-Za-z0-9 .%#
 
 /**
  * applyStyle reports false, and leaves the style alone, for a value the
- * rules refuse.
+ * rules refuse; prop is the binding's state (style.js), which writes the
+ * value through the style object as the server would render it.
  */
-const applyStyle = (el, name, value) => {
+const applyStyle = (el, name, value, prop) => {
   const next = text(value);
-  if (next === "") get(el, "style").removeProperty(name);
-  else if (safeStyleValue(next)) get(el, "style").setProperty(name, next);
-  else return false;
+  if (next !== "" && !safeStyleValue(next)) return false;
+  setStyle(el, prop, next);
   return true;
 };
 
 /**
  * bindValue binds an expression whose value apply writes to el. Its first
- * run only subscribes, except that a form field's live state is synced.
+ * run writes nothing, as the server rendered the same value, except that a
+ * form field's live state is synced and that a run that reads state the
+ * browser changed since the render writes. A Style binding keeps its state
+ * in prop (style.js), made before it first runs.
  */
 const bindValue = (el, name, spec, ctx, apply) => {
+  const prop = apply === applyStyle ? styleProp(el, name, ctx.owner) : null;
   bind(spec, ctx, (ref, fn, captures) => {
     let first = true;
     let refused = false;
@@ -177,8 +182,13 @@ const bindValue = (el, name, spec, ctx, apply) => {
         // Where the server rendered a value the browser has changed since (a
         // shard rendered again), the first run writes too.
         if (initial && readsKept(ctx)) initial = false;
+        if (initial && prop !== null) {
+          // The server's value, left out when the rules refuse it.
+          const shown = text(value);
+          prop.server = prop.value = safeStyleValue(shown) ? shown : "";
+        }
         if (apply === applyAttribute) applyAttribute(el, name, value, initial);
-        else if (!initial && apply(el, name, value) === false && !refused) {
+        else if (!initial && apply(el, name, value, prop) === false && !refused) {
           // Once per binding, and never the value: it may be what an
           // attacker wrote.
           refused = true;

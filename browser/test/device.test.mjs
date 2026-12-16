@@ -294,3 +294,29 @@ test("exitFullscreen leaves fullscreen only while an element is in it, and swall
   delete globalThis.document;
   $.exitFullscreen();
 });
+
+// Requirement "A keyed timer", scenario "Three handlers, one timer": runs
+// of different bindings of one page share the key; another key, and
+// another part of the page, keep their own; leaving cancels them.
+test("afterKeyed keeps one timer per key and owner, whatever binding calls it", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const page = owner();
+  const runs = [];
+  const wheel = runOf(timersOf(page));
+  const key = runOf(timersOf(page));
+  $.afterKeyed(wheel, "hold", 3000, () => runs.push("wheel"));
+  $.afterKeyed(key, "other", 3000, () => runs.push("other"));
+  t.mock.timers.tick(2000);
+  $.afterKeyed(key, "hold", 3000, () => runs.push("key"));
+  t.mock.timers.tick(1000);
+  assert.deepEqual(runs, ["other"]);
+  t.mock.timers.tick(2000);
+  assert.deepEqual(runs, ["other", "key"]);
+  assert.equal(page.held(), 0, "nothing held once no timer is pending");
+  const part = owner();
+  $.afterKeyed(runOf(timersOf(part)), "hold", 1000, () => runs.push("part"));
+  $.afterKeyed(wheel, "hold", 1000, () => runs.push("page"));
+  page.dispose();
+  t.mock.timers.tick(1000);
+  assert.deepEqual(runs, ["other", "key", "part"]);
+});

@@ -32,7 +32,9 @@ var (
 	helper     = func() int { return 1 }
 	label      rx.Signal[string]
 	flag       rx.Signal[bool]
+	held       rx.Signal[bool]
 	field      rx.ElementRef
+	opener     rx.ElementRef
 	// Procedures are only type-checked here, never created.
 	double ui.Proc1[int, int]
 	greet  ui.Proc2[string, int, string]
@@ -182,6 +184,11 @@ var Cases = map[string]any{
 	"refScrollEnd":      func() { field.ScrollIntoView(rx.AlignEnd) },
 	"byIDScrollSmooth":  func() { rx.ElementByID("list").ScrollIntoView(rx.Smooth) },
 	"refFullscreen":     func() { field.RequestFullscreen(); count.Set(1) },
+	"refPopoverAt":      func() { field.ShowPopoverAt(opener) },
+	"refChildCenter":    func() { field.ScrollToChild(count.Get(), rx.AlignCenter, rx.Smooth) },
+	"byIDChildSmooth":   func() { rx.ElementByID("track").ScrollToChild(2, rx.Smooth) },
+	"refChildNearest":   func() { field.ScrollToChild(1, rx.AlignNearest) },
+	"byIDPopoverAt":     func() { rx.ElementByID("menu").ShowPopoverAt(rx.ElementByID("open")) },
 	"refHandler": func() {
 		field.Focus()
 		field.ScrollIntoView()

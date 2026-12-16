@@ -7,7 +7,7 @@ import { setImmediate as settle } from "node:timers/promises";
 import { captureErrors, start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";
 import { Element, comment, fakeFetch, h, makeDocument, testToken } from "./fakeDom.mjs";
-import "./fakeDomExtra.mjs";
+import { dictionary } from "./fakeDomExtra.mjs";
 import * as $ from "../expr.js";
 import { runtimeUrl } from "../bind.js";
 
@@ -30,7 +30,7 @@ const click = (index, id) => ({ [`data-ts-d0.${index}`]: `e click ${JSON.stringi
 const withMethod = (t, name) => {
   const calls = [];
   Element.prototype[name] = function (...args) {
-    calls.push([this, ...args]);
+    calls.push([this, ...args.map(dictionary)]);
   };
   t.after(() => {
     delete Element.prototype[name];

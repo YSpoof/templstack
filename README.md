@@ -35,8 +35,11 @@ Experimental. What works, each with its guide and its example
   `ui.PostToWorker`, `ui.ExitFullscreen`), and a carousel with
   `ScrollToChild`, a menu at the pointer (`e.ClientX()`), a centred smooth
   `ScrollIntoView` and a space shortcut that leaves typing alone
-  (`on.NotEditable`): `docs/browsercalls.md`, `docs/refs.md`; `copy`,
-  `carousel`.
+  (`on.NotEditable`), a delegated list handler that reads the row's data
+  (`e.TargetData`), a popover anchored to its button (`ShowPopoverAt`) and a
+  line centred inside its panel only (`ScrollToChild(i, AlignCenter)`);
+  one timer for several handlers (`ui.AfterKeyed`): `docs/browsercalls.md`,
+  `docs/refs.md`; `copy`, `carousel`.
 - Triggers, a flash or failed request handled with no script (`on.Flash`,
   `on.Failure`): `docs/triggers.md`; `triggers`, `toasts`.
 - Conditional `e.PreventDefault()` in a handler: `docs/handleroptions.md`;

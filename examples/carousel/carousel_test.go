@@ -9,8 +9,9 @@ import (
 )
 
 // TestCarousel checks the page the server renders: five slides, the first
-// dot current, the track and the carousel named by refs, the menu and the
-// exit button hidden, and the space shortcut that leaves typing alone.
+// dot current, the track, the carousel, the ⋮ button, its menu and the lyrics
+// named by refs, the menu and the exit button hidden, the space shortcut
+// that leaves typing alone, and the playlist's rows with their track.
 func TestCarousel(t *testing.T) {
 	answer := uitest.New(t, Handler()).Get("/")
 	if answer.Status != http.StatusOK {
@@ -26,14 +27,18 @@ func TestCarousel(t *testing.T) {
 	if !strings.Contains(page, `aria-label="Slide 1" class="dot current"`) {
 		t.Errorf("the first dot is not the current one:\n%s", page)
 	}
-	if got := strings.Count(page, `data-ts-ref=`); got != 2 {
-		t.Errorf("%d refs, want 2 (the track and the carousel):\n%s", got, page)
+	if got := strings.Count(page, `data-ts-ref=`); got != 5 {
+		t.Errorf("%d refs, want 5 (the track, the carousel, the ⋮ button, its menu and the lyrics):\n%s", got, page)
 	}
 	for _, want := range []string{
 		`<menu class="menu" hidden`,
 		`<button class="exit" hidden`,
 		`Playing: press space to stop`,
 		`keydown/prevent,keys:space,notEditable`,
+		`<li data-track="Dusk"><button>Play <b>Dusk</b></button></li>`,
+		`<menu class="more" popover`,
+		`Picked: `,
+		`<li>One more night, one more call</li>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %s:\n%s", want, page)

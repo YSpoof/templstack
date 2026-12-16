@@ -113,6 +113,13 @@ for (const name of ["scrollTop", "scrollLeft"]) {
 // records its arguments in scrolling.calls; with scrolling.refuseOptions it
 // throws on the object, as an engine that does not know its behavior.
 export const scrolling = { calls: [], refuseOptions: false };
+
+/**
+ * dictionary returns options as a browser reads a dictionary argument: a
+ * member holding undefined is absent (Web IDL).
+ */
+export const dictionary = (options) =>
+  typeof options === "object" && options !== null ? Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) : options;
 Object.defineProperty(DocumentProto, "scrollingElement", {
   configurable: true,
   get() {
@@ -120,7 +127,7 @@ Object.defineProperty(DocumentProto, "scrollingElement", {
   },
 });
 Element.prototype.scrollTo = function scrollTo(left, top) {
-  scrolling.calls.push([...arguments]);
+  scrolling.calls.push([...arguments].map(dictionary));
   if (scrolling.refuseOptions && typeof left === "object") throw new TypeError("scrollTo: behavior");
   const to = typeof left === "object" ? left : { left, top };
   Object.assign(this, { scrollLeft: to.left, scrollTop: to.top });

@@ -1,6 +1,6 @@
 // Browser calls of handlers (add-browser-abilities, add-browser-calls-two):
 // the clipboard (ui.CopyText), timers of a handler's page or an Effect's
-// part of it (ui.After), vibration (ui.Vibrate), messages to the page's
+// part of it (ui.After, ui.AfterKeyed), vibration (ui.Vibrate), messages to the page's
 // service worker (ui.PostToWorker) and leaving fullscreen
 // (ui.ExitFullscreen). Each does nothing, and throws nothing, where the
 // browser lacks the ability.
@@ -93,6 +93,25 @@ export const after = (run, site, ms, fn) => {
     }
   }, ms);
   timers.pending.set(site, timer);
+};
+
+/**
+ * keyed holds, per owner of run's timers, the holder of its ui.AfterKeyed
+ * timers: one for every binding of the owner, so the page's handlers share
+ * a key; an Effect's part of the page has its own.
+ */
+const keyed = new WeakMap(); // owner -> holder
+
+/**
+ * afterKeyed is after with key, a string, as the site of a holder the owner
+ * of run's timers shares among its bindings: a call replaces the pending
+ * timer of the key from any of them. The owner's release cancels it, as
+ * for after.
+ */
+export const afterKeyed = (run, key, ms, fn) => {
+  const owner = run.timers.owner;
+  if (!keyed.has(owner)) keyed.set(owner, timersOf(owner));
+  after({ timers: keyed.get(owner) }, key, ms, fn);
 };
 
 /**

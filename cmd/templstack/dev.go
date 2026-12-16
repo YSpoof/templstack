@@ -39,7 +39,7 @@ func runDev(ctx context.Context, args []string, wd string, stdout, stderr io.Wri
 		// printed as they are found, and the loop keeps the running
 		// application.
 		Generate: func(ctx context.Context) error {
-			if !generateAll(ctx, []string{"."}, wd, stderr) {
+			if _, ok := generateAll(ctx, []string{"."}, wd, stderr); !ok {
 				return errors.New("see the problems above")
 			}
 			return nil

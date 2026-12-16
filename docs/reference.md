@@ -212,7 +212,7 @@ digest.
 - `github.com/yspoof/templstack/ui`, only what an application writes by hand: `Assets`, `AssetsPath`,
   `Cx`, `Head` (`docs/templates.md`), `NewContext`, `NewProc0` to `NewProc3`, `NewShard0` to `NewShard3`,
   `NewResource0` to `NewResource3` and `Resource0` to `Resource3` (`docs/resources.md`),
-  `NotFound`, `Page`, `Proc0` to `Proc3`, `RegisterPages`, `Request`, `Scripts`,
+  `NotFound`, `Page`, `Proc0` to `Proc3`, `RegisterPages`, `Request`, `Script` (`docs/files.md`), `Scripts`,
   `ServiceWorker` and `Worker` (`docs/serviceworker.md`; in a program with
   route trees the tree's generated `ServiceWorker` instead),
   `Hosts(next, hosts...)`, the host allowlist of a plain HTTP listener;
@@ -264,7 +264,7 @@ digest.
   one content hash, with `FileSet.URL(name)` (`docs/files.md`).
   Browser navigation: `Go`, `Replace`, `Back`, `BackOr`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
   `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
-  Browser calls: `CopyText` (awaited, a `bool`), `After`, `Vibrate`, `PostToWorker`, `ExitFullscreen` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
+  Browser calls: `CopyText` (awaited, a `bool`), `After`, `AfterKeyed` (one timer per key for the page's handlers), `Vibrate`, `PostToWorker`, `ExitFullscreen` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
   Procedure options (`ProcOption`) of `NewProc0` to `NewProc3`: `Refreshes`
   (a `RefreshOption`, also a `FormOption`), the shards whose render the
   answer may carry (`docs/singleflight.md`), and the call policy, `CallPolicy`
@@ -325,11 +325,11 @@ digest.
   `BindField` (a field of a struct signal; `ref.BindFieldRef` and
   `ref.BindFieldContentRef` for Go helpers, `docs/templates.md`),
   `BindOption`, `Class`, `Computed`, `Debounce`, `Derived`, `Dispatch`,
-  `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `Open`, `ScrollLeft`, `ScrollTop`, `ScrollWidth`, `ScrollHeight`, `ClientWidth`, `ClientHeight`, `ClientX`, `ClientY`, `PageX`, `PageY`, `TargetMatches`, `PreventDefault`), `Format`,
+  `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `Open`, `ScrollLeft`, `ScrollTop`, `ScrollWidth`, `ScrollHeight`, `ClientWidth`, `ClientHeight`, `ClientX`, `ClientY`, `PageX`, `PageY`, `PointerType`, `Button`, `Buttons`, `TargetMatches`, `TargetData`, `PreventDefault`), `Format`,
   `If`, `Join` (attributes passed to a component, `docs/templates.md`), `Lazy`,
   `Ref`, `Signal`, `State`, `Style`, `Text`, `With`, `Without`;
   `ScrollOption` with `AlignNearest`, `AlignCenter`, `AlignStart`, `AlignEnd`
-  and `Smooth`, the options of `ElementRef.ScrollIntoView` (`docs/refs.md`);
+  and `Smooth`, the options of `ElementRef.ScrollIntoView` and `ElementRef.ScrollToChild`, `Smooth` instant for a visitor who prefers reduced motion; `ElementRef.ShowPopoverAt(anchor)`, a popover anchored to another ref's element (`docs/refs.md`);
   `ConfirmLeave`, the leave guard (`docs/navigation.md`); `Query` and
   `QueryFlag`, URL state (`docs/urlstate.md`); `Snapshot`, state kept with the history entry
   (`docs/reactivity.md`); `LocalStorage` and `SessionStorage`, state kept in the

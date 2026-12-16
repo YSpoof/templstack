@@ -7,10 +7,13 @@
 // After morph every node's type, name, attributes, text and comment data
 // equal the new content's, except the live state of form controls (value,
 // checked, selected, the selection are never written: HTML's dirty flags
-// decide whether a changed default shows) and liveAttributes.
+// decide whether a changed default shows), liveAttributes, and the style
+// attribute of an element with a Style marker, whose new declarations go to
+// its style object instead (style.js).
 
 import { forgetMark, ownsMark } from "./current.js";
 import { keepElements, keyOf } from "./keep.js";
+import { answerStyle, forgetAnswer, styled } from "./style.js";
 import { attributeList, firstChild, get, getAttribute, getAttributeNS, insertBefore, localName, moveBefore, nextSibling, nodeType, removeAttributeNS, removeChild, setAttributeNS } from "./dom.js";
 
 const elementNode = 1;
@@ -158,25 +161,42 @@ const pair = (olds, news, keyed) => {
 };
 
 /**
+ * isStyle reports whether the attribute a is the style attribute.
+ */
+const isStyle = (a) => a.namespaceURI === null && a.name === "style";
+
+/**
  * syncAttributes makes el's attributes next's, except a live attribute. An
  * attribute is named by its namespace and local name, so a kept SVG element
  * that gains xlink:href has it in the XLink namespace, as the parser gives it.
  * The runtime's own marks (current.js: the pending link, aria-current) stay
  * when the answer lacks them; one the answer writes is the application's.
+ * The style of an element with a Style marker of the answer's token, or its
+ * absence, goes to its style object (style.js), the attribute left as it
+ * was; any other style is written as an attribute, which ends what the
+ * element took through its style object.
  */
-const syncAttributes = (el, next) => {
+const syncAttributes = (el, next, token) => {
   const live = isHtml(el) ? liveAttributes.get(localName(el)) : undefined;
+  const byObject = styled(next, token);
   const wanted = attributeList(next);
   const id = (a) => `${a.namespaceURI ?? ""} ${a.localName}`;
   const ids = new Set(wanted.map(id));
   for (const a of attributeList(el)) {
     const mark = a.namespaceURI === null && ownsMark(el, a.name);
-    if (a.name !== live && !mark && !ids.has(id(a))) removeAttributeNS(el, a.namespaceURI, a.localName);
+    if (a.name === live || mark || ids.has(id(a)) || (byObject && isStyle(a))) continue;
+    if (isStyle(a)) forgetAnswer(el);
+    removeAttributeNS(el, a.namespaceURI, a.localName);
   }
   for (const a of wanted) {
     if (a.namespaceURI === null) forgetMark(el, a.name);
+    if (isStyle(a)) {
+      if (byObject) continue;
+      if (getAttributeNS(el, null, "style") !== a.value) forgetAnswer(el);
+    }
     if (a.name !== live && getAttributeNS(el, a.namespaceURI, a.localName) !== a.value) setAttributeNS(el, a.namespaceURI, a.name, a.value);
   }
+  if (byObject) answerStyle(el, getAttributeNS(next, null, "style") ?? "");
 };
 
 /**
@@ -188,7 +208,7 @@ const update = (old, next, options) => {
     if (old.data !== next.data) old.data = next.data;
     return;
   }
-  syncAttributes(old, next);
+  syncAttributes(old, next, options.token);
   morph(old, null, null, Array.from(get(next, "childNodes")), options);
 };
 

@@ -8,6 +8,7 @@
   "bind.js": {
     "static": [
       "expr.js",
+      "style.js",
       "dom.js",
       "wire.js",
       "handlers.js",
@@ -255,6 +256,7 @@
     "static": [
       "current.js",
       "keep.js",
+      "style.js",
       "dom.js"
     ],
     "dynamic": []
@@ -597,6 +599,12 @@
     "dynamic": []
   },
   "streamRestart.js": {
+    "static": [
+      "dom.js"
+    ],
+    "dynamic": []
+  },
+  "style.js": {
     "static": [
       "dom.js"
     ],

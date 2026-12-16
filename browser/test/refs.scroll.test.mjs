@@ -1,7 +1,7 @@
 // ScrollToChild (add-browser-abilities): a ref scrolls its element, and only
 // it, so that one of its element children starts where it starts. The fake
 // lays children out in a row of 300-pixel slides (or a column of 200-pixel
-// rows with data-axis="y"), moved by the element's scroll position, before
+// rows with data-axis="y"), 200 pixels high, moved by the element's scroll position, before
 // anything binds, as dom.js caches the members it finds.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,17 +33,18 @@ Object.defineProperties(Element.prototype, {
   clientLeft: { configurable: true, get: () => track.border },
   clientTop: { configurable: true, get: () => track.border },
   clientWidth: { configurable: true, get: () => slide },
+  clientHeight: { configurable: true, get: () => row },
 });
 Element.prototype.getBoundingClientRect = function () {
-  const outer = { left: track.left, top: track.top, right: track.left + slide + 2 * track.border };
+  const outer = { left: track.left, top: track.top, right: track.left + slide + 2 * track.border, bottom: track.top + row + 2 * track.border };
   if (this.getAttribute("data-track") !== null) return outer;
   const parent = this.parentNode;
   const i = parent.children.indexOf(this);
   const start = outer.left + track.border;
   const top = outer.top + track.border - parent.scrollTop;
-  if (parent.getAttribute("data-axis") === "y") return { left: start, right: start + slide, top: top + i * row };
+  if (parent.getAttribute("data-axis") === "y") return { left: start, right: start + slide, top: top + i * row, bottom: top + (i + 1) * row };
   const left = rtl(parent) ? start - i * slide - parent.scrollLeft : start + i * slide - parent.scrollLeft;
-  return { left, right: left + slide, top };
+  return { left, right: left + slide, top, bottom: top + row };
 };
 
 const table = { d0: [[(r, i) => () => { r.scrollToChild(i.get()); }, ["r", "si"]]] };

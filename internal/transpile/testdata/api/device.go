@@ -30,8 +30,10 @@ var DeviceCases = map[string]any{
 	"afterNested": func() {
 		ui.After(time.Second, func() { ui.After(time.Second, func() { count.Set(1) }) })
 	},
-	"vibratePattern": func() { ui.Vibrate(100*time.Millisecond, 50*time.Millisecond, 100*time.Millisecond) },
-	"vibrateFlash":   func(f on.FlashMessage) { ui.Vibrate(20 * time.Millisecond); label.Set(f.Text) },
-	"postMount":      func() { ui.PostToWorker("warm:" + label.Get()) },
-	"copyThenCall":   func(e rx.Event) { e.PreventDefault(); flag.Set(ui.CopyText(e.Value())); count.Set(double.Call(1)) },
+	"afterKeyed":       func() { flag.Set(true); ui.AfterKeyed("hold", 3*time.Second, func() { flag.Set(false) }) },
+	"afterKeyedEffect": func(v int) { ui.AfterKeyed("a-b", time.Second, func() { count.Set(v) }) },
+	"vibratePattern":   func() { ui.Vibrate(100*time.Millisecond, 50*time.Millisecond, 100*time.Millisecond) },
+	"vibrateFlash":     func(f on.FlashMessage) { ui.Vibrate(20 * time.Millisecond); label.Set(f.Text) },
+	"postMount":        func() { ui.PostToWorker("warm:" + label.Get()) },
+	"copyThenCall":     func(e rx.Event) { e.PreventDefault(); flag.Set(ui.CopyText(e.Value())); count.Set(double.Call(1)) },
 }
