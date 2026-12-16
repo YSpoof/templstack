@@ -177,6 +177,34 @@ What to keep away from:
 - Precaching `runtimeFiles` without their `integrity`: a server deployed
   again during the install would fill the cache with the next build's files.
 
+### Messages from the page
+
+A handler sends your worker a string with `ui.PostToWorker(message)`: a
+statement in a handler, a trigger or an `Effect` function, the message any
+string expression. The worker receives it as the `data` of a `message`
+event. The browser waits until the worker is active, so a page's `on.Mount`
+reaches it on the first load too, before the worker controls the page;
+without service workers (a page that is not a secure context) nothing
+happens. The built-in worker ignores messages.
+
+```templ
+<main { on.Mount(func() { ui.PostToWorker("warm:" + section) })... }>
+```
+
+```js
+self.addEventListener("message", (event) => {
+  if (typeof event.data === "string" && event.data.startsWith("warm:")) {
+    // ... fetch and cache what the section needs
+  }
+});
+```
+
+Any script of the page can post to the worker too, so treat a message as a
+request, not as an order: check it as the worker would check a URL. An
+answer back to the page goes by the worker's own means, a
+`BroadcastChannel` or `client.postMessage`, which only a page's own script
+reads (`browser/e2e/postworker_e2e_test.go`).
+
 ## Removing the worker
 
 Remove the `ServiceWorker` wrapper and deploy. Without the wrapper,
@@ -205,5 +233,6 @@ HTTPS and on `localhost`.
 
 ## Not there
 
-An offline page, messages between the page and the worker, push
-notifications and background sync, a scope other than the whole site.
+An offline page, messages from the worker to the page's handlers (the page
+to the worker is there: `ui.PostToWorker`), push notifications and
+background sync, a scope other than the whole site.

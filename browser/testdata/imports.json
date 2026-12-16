@@ -73,6 +73,10 @@
     ],
     "dynamic": []
   },
+  "device.js": {
+    "static": [],
+    "dynamic": []
+  },
   "documentLoad.js": {
     "static": [],
     "dynamic": []
@@ -88,7 +92,8 @@
       "optimistic.js",
       "reactive.js",
       "wire.js",
-      "signalTable.js"
+      "signalTable.js",
+      "device.js"
     ],
     "dynamic": []
   },
@@ -96,6 +101,7 @@
     "static": [
       "appEvents.js",
       "refs.js",
+      "device.js",
       "documentLoad.js"
     ],
     "dynamic": []
@@ -135,7 +141,8 @@
       "dom.js",
       "wire.js",
       "options.js",
-      "optimistic.js"
+      "optimistic.js",
+      "device.js"
     ],
     "dynamic": []
   },
@@ -445,7 +452,8 @@
       "handlers.js",
       "optimistic.js",
       "leave.js",
-      "appEvents.js"
+      "appEvents.js",
+      "device.js"
     ],
     "dynamic": []
   },

@@ -1,0 +1,64 @@
+package main
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Carousel is the page for /: a track of five slides, each as wide as the
+// track, that snaps to a slide. Previous, Next and the dots scroll it to a
+// slide; a scroll by hand moves the current dot when it ends; every 3.5
+// seconds it goes on to the next slide, except while the pointer is over it.
+//
+//templstack:page
+templ Carousel() {
+	{{ track := Ref(ctx) }}
+	{{ at := State(ctx, 0) }}
+	{{ paused := State(ctx, false) }}
+	{{ n := len(slides) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Carousel</title>
+			<link rel="icon" href="data:,"/>
+			<style>
+				.track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; width: 20rem; }
+				.slide { flex: 0 0 100%; scroll-snap-align: start; margin: 0; height: 8rem; display: grid; place-items: center; background: #eee; }
+				.current { background: black; }
+				@media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
+			</style>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Carousel</h1>
+			<section
+				class="carousel"
+				{ on.PointerEnter(func() { paused.Set(true) })... }
+				{ on.PointerLeave(func() { paused.Set(false) })... }
+				{ on.Interval(3500*time.Millisecond, func() {
+					if !paused.Get() {
+						at.Set(step(at.Get(), 1, n))
+						track.ScrollToChild(at.Get())
+					}
+				})... }
+			>
+				<div class="track" { track.Attr()... } { on.ScrollEnd(func(e Event) { at.Set(slideAt(e.ScrollLeft(), e.ClientWidth())) })... }>
+					for _, slide := range slides {
+						<figure class="slide">{ slide }</figure>
+					}
+				</div>
+				<button class="previous" { on.Click(func() { at.Set(step(at.Get(), -1, n)); track.ScrollToChild(at.Get()) })... }>Previous</button>
+				for i := range slides {
+					<button aria-label={ "Slide " + strconv.Itoa(i+1) } { Class("dot", "current", at.Get() == i)... } { on.Click(func() { at.Set(i); track.ScrollToChild(i) })... }>{ strconv.Itoa(i + 1) }</button>
+				}
+				<button class="next" { on.Click(func() { at.Set(step(at.Get(), 1, n)); track.ScrollToChild(at.Get()) })... }>Next</button>
+			</section>
+		</body>
+	</html>
+}

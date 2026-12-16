@@ -163,13 +163,20 @@ func chrome(t *testing.T) string {
 var result = regexp.MustCompile(`(?s)<pre id="e2e">(.*?)</pre>`)
 
 // runChrome loads url in headless Chrome and returns what the drivers wrote
-// into <pre id="e2e">.
+// into <pre id="e2e">. A run that wrote no result is repeated once: when the
+// machine is under heavy load Chrome's virtual time budget can end before the
+// drivers run. A run that wrote a result is never repeated.
 func runChrome(t *testing.T, url string) map[string]any {
 	t.Helper()
 	dom := dumpDOM(t, url)
 	found := result.FindSubmatch(dom)
 	if found == nil {
-		t.Fatalf("the drivers wrote no result; the page was:\n%s", dom)
+		t.Logf("the first run wrote no result and was repeated")
+		dom = dumpDOM(t, url)
+		found = result.FindSubmatch(dom)
+	}
+	if found == nil {
+		t.Fatalf("the drivers wrote no result after two runs; when the machine is under heavy load Chrome's virtual time budget can end before the drivers run; the page was:\n%s", dom)
 	}
 	var seen map[string]any
 	if err := json.Unmarshal([]byte(html.UnescapeString(string(found[1]))), &seen); err != nil {

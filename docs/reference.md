@@ -232,6 +232,7 @@ digest.
   "Several instances").
   Browser navigation: `Go`, `Replace`, `Back`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
   `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
+  Browser calls: `CopyText` (awaited, a `bool`), `After`, `Vibrate`, `PostToWorker` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
   Call policies, the last argument of `NewProc0` to `NewProc3`: `CallPolicy`
   with `Overlap` (default), `Drop`, `Latest`, `Queue` (`docs/server.md`).
   Events: `Cx.Emit` (`docs/server.md`).
@@ -278,7 +279,7 @@ digest.
   `BindField` (a field of a struct signal; `ref.BindFieldRef` and
   `ref.BindFieldContentRef` for Go helpers, `docs/templates.md`),
   `BindOption`, `Class`, `Computed`, `Debounce`, `Derived`, `Dispatch`,
-  `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `PreventDefault`), `Format`,
+  `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `Open`, `ScrollLeft`, `ScrollTop`, `ScrollWidth`, `ScrollHeight`, `ClientWidth`, `ClientHeight`, `PreventDefault`), `Format`,
   `If`, `Join` (attributes passed to a component, `docs/templates.md`), `Lazy`,
   `Ref`, `Signal`, `State`, `Style`, `Text`, `With`, `Without`;
   `ConfirmLeave`, the leave guard (`docs/navigation.md`); `Query` and

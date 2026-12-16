@@ -4,14 +4,38 @@
 // the element is reachable from a handler. rx.ElementByID (add-element-by-id)
 // gives the same methods on the element of an id, as $.byID(id).
 
-import { call, get, has, localName } from "./dom.js";
+import { call, get, has, localName, ownerDocument } from "./dom.js";
 // Cycles: bind.js imports bindRef, and expr.js exports byID while bind.js
 // imports expr.js. Safe, as each module uses the others' exports only when
 // called, never while the modules load.
 import { readDev } from "./bind.js";
 
 /**
- * methods are the DOM methods a ref offers, with their constant arguments.
+ * scrollToChild scrolls el, and only el, so that its element child number i
+ * (a BigInt) starts where el's client area starts: left edges meet, right
+ * edges in a right-to-left element (its computed direction), and top edges.
+ * It measures both boxes and adds the difference to el's scroll position,
+ * which works whatever way el scrolls. scrollTo gets no behavior: el's CSS
+ * scroll-behavior decides. An index out of range, or a child that is not
+ * rendered (no box), does nothing.
+ */
+const scrollToChild = (el, i) => {
+  const children = get(el, "children");
+  const index = Number(i);
+  if (index < 0 || index >= children.length || call(children[index], "getClientRects").length === 0) return;
+  const box = call(el, "getBoundingClientRect");
+  const child = call(children[index], "getBoundingClientRect");
+  const left = box.left + get(el, "clientLeft");
+  // The window's own member, as a global object's operations are.
+  const rtl = get(ownerDocument(el), "defaultView").getComputedStyle(el).direction === "rtl";
+  const dx = rtl ? child.right - (left + get(el, "clientWidth")) : child.left - left;
+  const dy = child.top - (box.top + get(el, "clientTop"));
+  call(el, "scrollTo", { left: get(el, "scrollLeft") + dx, top: get(el, "scrollTop") + dy });
+};
+
+/**
+ * methods are the methods a ref offers: a DOM method with its constant
+ * arguments, or a function of the element and the method's arguments.
  * scrollIntoView scrolls as little as needed.
  */
 const methods = {
@@ -27,6 +51,7 @@ const methods = {
   hidePopover: [],
   reset: [],
   requestSubmit: [],
+  scrollToChild,
 };
 
 /**
@@ -43,17 +68,17 @@ const reporter = ({ logged, dev }, what) => (name, message) => {
 
 /**
  * methodsOf returns the object translated code calls: each method looks its
- * element up with find when it runs and calls one DOM method on it. With no
- * element, or one not in the page, it calls missing(name) instead.
+ * element up with find when it runs and acts on it. With no element, or one
+ * not in the page, it calls missing(name) instead.
  */
 const methodsOf = (find, missing, say) => {
-  const run = (name, args) => () => {
+  const run = (name, how) => (...args) => {
     const el = find();
     if ((el ?? null) === null || get(el, "isConnected") !== true) {
       missing(name);
       return;
     }
-    if (!has(el, name)) {
+    if (typeof how !== "function" && !has(el, name)) {
       say(name, `<${localName(el)}> has no method ${name}`);
       return;
     }
@@ -61,12 +86,13 @@ const methodsOf = (find, missing, say) => {
     // popover attribute, showModal on an open dialog. It then does nothing,
     // and the handler goes on.
     try {
-      call(el, name, ...args);
+      if (typeof how === "function") how(el, ...args);
+      else call(el, name, ...how);
     } catch (error) {
       say(name, `${name} failed: ${error?.name ?? error}`);
     }
   };
-  return Object.fromEntries(Object.entries(methods).map(([name, args]) => [name, run(name, args)]));
+  return Object.fromEntries(Object.entries(methods).map(([name, how]) => [name, run(name, how)]));
 };
 
 /**

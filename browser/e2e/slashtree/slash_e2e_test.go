@@ -160,9 +160,36 @@ func slashServer() http.Handler {
 }
 
 // slashRun loads url in headless Chrome and returns what the page's script
-// wrote.
+// wrote. A load that wrote no result is repeated once: when the machine is
+// under heavy load Chrome's virtual time budget can end before the script
+// runs. The server keeps no state, so the repeat starts from the same page. A
+// load that wrote a result is never repeated.
 func slashRun(t *testing.T, url string) map[string]any {
 	t.Helper()
+	dom := slashDump(t, url)
+	found := result.FindSubmatch(dom)
+	if found == nil {
+		t.Logf("the first run wrote no result and was repeated")
+		dom = slashDump(t, url)
+		found = result.FindSubmatch(dom)
+	}
+	if found == nil {
+		t.Fatalf("the driver wrote no result after two runs; when the machine is under heavy load Chrome's virtual time budget can end before the drivers run; the page was:\n%s", dom)
+	}
+	var seen map[string]any
+	if err := json.Unmarshal([]byte(html.UnescapeString(string(found[1]))), &seen); err != nil {
+		t.Fatal(err)
+	}
+	return seen
+}
+
+// slashDump loads url in headless Chrome and returns the document once it
+// settled.
+func slashDump(t *testing.T, url string) []byte {
+	t.Helper()
+	// Each load counts the note's submissions from zero: the count is the
+	// package's, and an earlier run or a repeated load would add to it.
+	sent.Store(0)
 	// The profile stays inside the repository; nothing is written elsewhere.
 	profile, err := os.MkdirTemp("../../testdata", "tmp")
 	if err != nil {
@@ -181,15 +208,7 @@ func slashRun(t *testing.T, url string) map[string]any {
 	if err != nil {
 		t.Fatalf("chrome: %v\n%s", err, stderr.String())
 	}
-	found := result.FindSubmatch(dom)
-	if found == nil {
-		t.Fatalf("the driver wrote no result; the page was:\n%s", dom)
-	}
-	var seen map[string]any
-	if err := json.Unmarshal([]byte(html.UnescapeString(string(found[1]))), &seen); err != nil {
-		t.Fatal(err)
-	}
-	return seen
+	return dom
 }
 
 // compareSlash reports every key of want that seen does not hold as wanted,

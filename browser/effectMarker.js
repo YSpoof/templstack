@@ -12,6 +12,7 @@ import { withRun } from "./optimistic.js";
 import { afterBindings, runLimit, sameValue, untracked } from "./reactive.js";
 import { check, own, payloadScope, reference, resolve } from "./wire.js";
 import { reportSkipped } from "./signalTable.js";
+import { timersOf } from "./device.js";
 
 /**
  * noStartValue stands for an effect's value before one has computed; it
@@ -90,6 +91,8 @@ export const bindEffect = (anchor, spec, ctx) => {
     let lastCallAt = -Infinity;
     let timer = null;
     ctx.owner.onDispose(() => clearTimeout(timer));
+    // ui.After finds the effect's timers on each run.
+    const timers = timersOf(ctx.owner);
     /**
      * call runs the function once, with the value computed in this update.
      * An async function is not called again until it settles; a change
@@ -119,7 +122,10 @@ export const bindEffect = (anchor, spec, ctx) => {
       seen = latest;
       const value = seen;
       busy = true;
-      const result = withRun((run) => reportFailure(applyRef, () => untracked(() => apply(value, run))));
+      const result = withRun((run) => {
+        run.timers = timers;
+        return reportFailure(applyRef, () => untracked(() => apply(value, run)));
+      });
       if (result === undefined) {
         busy = false;
         return;

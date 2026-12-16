@@ -25,7 +25,8 @@ handlers are in `docs/templates.md`, the rest of reactivity in
 ```
 
 `Ref(ctx)` returns an `ElementRef` of the render, and `{ r.Attr()... }` names
-the element it is spread on. Each method is one DOM method:
+the element it is spread on. Each method but `ScrollToChild` is one DOM
+method:
 
 | Method | DOM |
 | --- | --- |
@@ -34,6 +35,7 @@ the element it is spread on. Each method is one DOM method:
 | `ShowModal`, `Show`, `Close` | the `<dialog>` methods |
 | `ShowPopover`, `HidePopover` | the popover methods |
 | `Reset`, `RequestSubmit` | the `<form>` methods |
+| `ScrollToChild(i)` | scrolls the element to its child element `i`; see below |
 
 Nothing else of the element is reachable. A method does nothing when the
 element is not in the page, has no such method, or refuses its state
@@ -53,6 +55,35 @@ the Attr of an element reference can only be spread directly into an element, as
 using the element reference field except to call its methods is not supported in a reactive expression
 acting on an element outside a handler is not supported in a reactive expression
 ```
+
+## Scrolling a container to a child
+
+`ScrollToChild(i)` scrolls the element, and only it, so that its child
+element number `i`, counted from 0 among its element children, starts where
+the element's visible area starts: left edges meet (right edges in a
+right-to-left element, by its computed `direction`) and top edges meet, so a horizontal track, a vertical
+list and a right-to-left track all work. The page itself does not scroll,
+even when the element is below the fold. The browser measures both boxes
+when the method runs and calls `scrollTo` on the element without a
+`behavior`: the element's CSS `scroll-behavior: smooth` makes it smooth, and
+a `prefers-reduced-motion` media query can turn that off. An index out of
+range does nothing, and so does a child that is not rendered (`display:
+none`, `hidden`), which has no box to scroll to. A carousel (`examples/carousel`):
+
+```templ
+{{ track := Ref(ctx) }}
+{{ at := State(ctx, 0) }}
+<div class="track" { track.Attr()... } { on.ScrollEnd(func(e Event) { at.Set(slideAt(e.ScrollLeft(), e.ClientWidth())) })... }>
+	for i := range slides {
+		<figure>{ slides[i] }</figure>
+	}
+</div>
+<button { on.Click(func() { track.ScrollToChild(at.Get() + 1) })... }>Next</button>
+```
+
+The event's scroll methods (`e.ScrollLeft()`, `e.ClientWidth()` and the
+others, `docs/expressions.md`, "Events") let the current dot follow a scroll
+by hand. `ElementByID("track").ScrollToChild(2)` works the same way.
 
 A refresh of the page (`ui.RefreshPage()`) opens an open dialog or popover
 with a unique `id` again: `docs/refresh.md`.

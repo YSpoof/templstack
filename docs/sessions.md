@@ -327,6 +327,12 @@ Flash and failure handlers; a toast stack: `examples/toasts`):
 	{ on.Flash(func(f on.FlashMessage) { toast.Set(f) })... }>{ toast.Get().Text }</p>
 ```
 
+To let a message go after a time its kind chooses, keep a countdown with
+each message and count it down with one `on.Interval`, as `examples/toasts`
+does; `ui.After` suits one message at a time from one call site, since two
+call sites (one per kind) do not replace each other's timer. `on.Flash` may
+also buzz with `ui.Vibrate` (`docs/browsercalls.md`).
+
 Do not keep such an element whole with `Keep()` across navigations: nothing
 inside a whole kept element is bound, so its handler never runs. Keep it by
 a list of names (`Keep("class")`) or let each page render it.

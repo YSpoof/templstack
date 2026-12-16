@@ -12,6 +12,7 @@ import { delayed, eventView, listenOwned, reportFailure } from "./handlers.js";
 import { withRun } from "./optimistic.js";
 import { addLeave } from "./leave.js";
 import { addAnnounced } from "./appEvents.js";
+import { timersOf } from "./device.js";
 
 /**
  * observer returns a new observer of the global class name, which calls
@@ -147,6 +148,12 @@ export const bindTrigger = (el, field, ref, handler, owner) => {
   // The run follows the arguments (add-optimistic). A trigger without any
   // passes, where a handler gets its event, a view of its element, which
   // rx.Dispatch dispatches from.
-  const start = (...args) => withRun((run) => reportFailure(ref, () => handler(...(args.length > 0 ? args : [eventView(el, {})]), run)));
+  // ui.After finds the binding's timers on the run.
+  const timers = timersOf(owner);
+  const start = (...args) =>
+    withRun((run) => {
+      run.timers = timers;
+      return reportFailure(ref, () => handler(...(args.length > 0 ? args : [eventView(el, {})]), run));
+    });
   triggers[trigger.name](el, trigger, start, owner, ref);
 };

@@ -16,6 +16,15 @@ var EventCases = map[string]any{
 	},
 	"dispatchAfterCall": func() { count.Set(double.Call(1)); rx.Dispatch("app:done") },
 	"detail":            func(e rx.Event) { label.Set(e.Detail()) },
+	"scrollAt":          func(e rx.Event) { count.Set(e.ScrollLeft() / e.ClientWidth()) },
+	"scrollBox": func(e rx.Event) {
+		count.Set(e.ScrollTop() + e.ScrollWidth() + e.ScrollHeight() + e.ClientHeight())
+	},
+	"open": func(e rx.Event) {
+		if !e.Open() {
+			flag.Set(true)
+		}
+	},
 	"preventIf": func(e rx.Event) {
 		if open && e.Key() == "Enter" {
 			e.PreventDefault()

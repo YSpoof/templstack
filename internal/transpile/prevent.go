@@ -22,17 +22,17 @@ func (t *translator) preventDefault(c *ast.CallExpr, sel *ast.SelectorExpr) stri
 	}
 	if wait := t.waitsBefore(root, c.Pos()); wait != nil {
 		if f := t.sharedCallee(wait, root); f != nil {
-			t.fail(c.Pos(), late+f.Name()+", called before it, waits for a procedure call or a stream; call it first")
+			t.fail(c.Pos(), late+f.Name()+", called before it, waits for a procedure call, a stream or ui.CopyText; call it first")
 		} else {
-			t.fail(c.Pos(), late+"the handler waits for a procedure call or a stream before it; call it first")
+			t.fail(c.Pos(), late+"the handler waits for a procedure call, a stream or ui.CopyText before it; call it first")
 		}
 		return ""
 	}
 	if wait := t.waitingLoop(root, c.Pos()); wait != nil {
 		if f := t.sharedCallee(wait, root); f != nil {
-			t.fail(c.Pos(), late+f.Name()+", called in the loop around it, waits for a procedure call or a stream; call it before the loop")
+			t.fail(c.Pos(), late+f.Name()+", called in the loop around it, waits for a procedure call, a stream or ui.CopyText; call it before the loop")
 		} else {
-			t.fail(c.Pos(), late+"the loop around it waits for a procedure call or a stream, so a later pass comes after the wait; call it before the loop")
+			t.fail(c.Pos(), late+"the loop around it waits for a procedure call, a stream or ui.CopyText, so a later pass comes after the wait; call it before the loop")
 		}
 		return ""
 	}
@@ -49,11 +49,15 @@ func (t *translator) waits(n ast.Node) bool {
 	return t.waitsHere(n)
 }
 
-// waitsHere reports a procedure's Call or a stream's Each.
+// waitsHere reports a procedure's Call, a stream's Each or ui.CopyText.
 func (t *translator) waitsHere(n ast.Node) bool {
 	c, ok := n.(*ast.CallExpr)
 	if !ok {
 		return false
+	}
+	if t.isCopyText(c) {
+		// Also written CopyText, with ui imported with a dot.
+		return true
 	}
 	sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
 	return ok && (t.isProcCall(sel) || t.method(sel, isProc) == "Each")

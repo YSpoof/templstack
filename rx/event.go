@@ -23,6 +23,43 @@ func (e Event) Checked() bool { return e.checked }
 // string for other events.
 func (e Event) Key() string { return e.key }
 
+// Open reports, in an on.Toggle handler, whether the element is open now:
+// a popover shown, a <details> opened, a <dialog> shown. It reads the
+// event's new state, or the element's open property in a browser whose
+// toggle event has none, read when the handler first asks: a handler that
+// waits reads it first. It is false for other events. A handler of
+// on.Window or on.Document has no element: the generator refuses it there.
+func (e Event) Open() bool { return false }
+
+// ScrollLeft, ScrollTop, ScrollWidth, ScrollHeight, ClientWidth and
+// ClientHeight return the property of the same name of the element the
+// handler is on, in whole CSS pixels, rounded: how far it is scrolled, how
+// big its content is and how big its visible area is. They are read once
+// per run, the first time the handler calls one of them, so a handler that
+// waits for a procedure call reads them first. A carousel's dot follows its
+// track:
+//
+//	<div { on.ScrollEnd(func(e Event) { at.Set(slideAt(e.ScrollLeft(), e.ClientWidth())) })... }>
+//
+// A handler of on.Window or on.Document has no element: the generator
+// refuses them there. On the server they are 0.
+func (e Event) ScrollLeft() int { return 0 }
+
+// ScrollTop: see ScrollLeft.
+func (e Event) ScrollTop() int { return 0 }
+
+// ScrollWidth: see ScrollLeft.
+func (e Event) ScrollWidth() int { return 0 }
+
+// ScrollHeight: see ScrollLeft.
+func (e Event) ScrollHeight() int { return 0 }
+
+// ClientWidth: see ScrollLeft.
+func (e Event) ClientWidth() int { return 0 }
+
+// ClientHeight: see ScrollLeft.
+func (e Event) ClientHeight() int { return 0 }
+
 // Detail returns the detail of the event when it is a text: the one that
 // Dispatch or a procedure's cx.Emit sent. For an event without a detail, and
 // for one whose detail is anything else (another script's event may carry

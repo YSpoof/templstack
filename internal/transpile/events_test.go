@@ -22,6 +22,9 @@ func TestEventSources(t *testing.T) {
 		"dispatchNested":     `() => (e$) => { let later = () => { $.dispatch(e$, "app:later"); }; later(); }`,
 		"dispatchAfterCall":  `(count, double) => async (e$) => { count.set((await double.call(1n))); $.dispatch(e$, "app:done"); }`,
 		"detail":             `(label) => (e) => { label.set(e.detail()); }`,
+		"scrollAt":           `(count) => (e) => { count.set($.div(e.scrollLeft(), e.clientWidth())); }`,
+		"scrollBox":          `(count) => (e) => { count.set($.add($.add($.add(e.scrollTop(), e.scrollWidth()), e.scrollHeight()), e.clientHeight())); }`,
+		"open":               `(flag) => (e) => { if ((!e.open())) { flag.set(true); } }`,
 		"dispatchShadow":     `(count) => (e$) => { let e = 1n; count.set(e); $.dispatch(e$, "app:x"); }`,
 		"preventIf":          `(open, count) => (e) => { if ((open && (e.key() === "Enter"))) { e.preventDefault(); return; } count.set(1n); }`,
 		"preventBeforeCall":  `(count, double) => async (e) => { e.preventDefault(); count.set((await double.call(1n))); }`,
@@ -79,5 +82,39 @@ func TestValueHandlers(t *testing.T) {
 		if _, err := caseIn(t, apiPackage, key, transpile.ValueHandler); err == nil || err.Error() != want {
 			t.Errorf("%s: %v, want %q", key, err, want)
 		}
+	}
+}
+
+// Requirement "Translating ui.CopyText": an awaited call that makes the
+// root literal async, as a procedure call does, in a handler or an Effect
+// function; e.PreventDefault() before it stands. Requirement "Translating
+// ui.After": the run, a number per call site, the delay in milliseconds and
+// the literal, nested literals included.
+func TestDeviceCalls(t *testing.T) {
+	for key, want := range map[string]string{
+		"copyIf":         `(label, flag) => async () => { if ((await $.copyText(label.get()))) { flag.set(true); } else { flag.set(false); } }`,
+		"copyStatement":  `(count) => async () => { (await $.copyText("x")); count.set(1n); }`,
+		"copyEffect":     `() => async (v) => { (await $.copyText(v)); }`,
+		"afterRevert":    `(flag) => (e$, run$) => { flag.set(true); $.after(run$, 1, 2500, () => { flag.set(false); }); }`,
+		"afterTwo":       `(count, label) => (e, run$) => { $.after(run$, 1, 1000, () => { count.set(1n); }); $.after(run$, 2, 3600000, () => { label.set(e.key()); }); }`,
+		"afterEffect":    `(count) => (v, run$) => { $.after(run$, 1, 100, () => { count.set(v); }); }`,
+		"afterNested":    `(count) => (e$, run$) => { $.after(run$, 1, 1000, () => { $.after(run$, 2, 1000, () => { count.set(1n); }); }); }`,
+		"vibratePattern": `() => () => { $.vibrate([100, 50, 100]); }`,
+		"postMount":      `(label) => () => { $.postToWorker(("warm:" + label.get())); }`,
+		"copyThenCall":   `(flag, count, double) => async (e) => { e.preventDefault(); flag.set((await $.copyText(e.value()))); count.set((await double.call(1n))); }`,
+	} {
+		js, err := apiCase(t, key)
+		if err != nil {
+			t.Errorf("%s: %v", key, err)
+			continue
+		}
+		if js.Source != want {
+			t.Errorf("%s:\n got %s\nwant %s", key, js.Source, want)
+		}
+	}
+	// Requirement "Translating ui.Vibrate": in the handler of on.Flash too.
+	const flash = `(label) => (f) => { $.vibrate([20]); label.set(f.Text); }`
+	if js, err := caseIn(t, apiPackage, "vibrateFlash", transpile.ValueHandler); err != nil || js.Source != flash {
+		t.Errorf("vibrateFlash: %v\n got %s\nwant %s", err, js.Source, flash)
 	}
 }

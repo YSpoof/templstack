@@ -176,6 +176,8 @@ var Cases = map[string]any{
 			rx.ElementByID("list").ScrollIntoView()
 		}
 	},
+	"refScrollToChild":  func() { field.ScrollToChild(count.Get() + 1) },
+	"byIDScrollToChild": func() { rx.ElementByID("track").ScrollToChild(2) },
 	"refHandler": func() {
 		field.Focus()
 		field.ScrollIntoView()

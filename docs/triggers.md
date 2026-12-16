@@ -31,6 +31,12 @@ the page.
   Nothing runs while the page is hidden; when it shows again, a run that came
   due happens at once. The first run comes `d` after the page binds it. `d`
   is a constant whole number of milliseconds from 100ms to one hour.
+  For something to happen once, a moment after a click or a change, use
+  `ui.After(d, func() { ... })` in that handler or `Effect` function
+  instead (`docs/browsercalls.md`): it needs no element of
+  its own, runs once, and a second call from the same place restarts it.
+  `on.Interval` is for what repeats while the element is there: a clock, a
+  countdown, a poll.
 - `on.Leave(func() { ... })` runs when the page that holds the element is
   about to be left by a navigation in place, while the page's signals and
   elements still exist, and the swap waits for it at most 2 seconds; a

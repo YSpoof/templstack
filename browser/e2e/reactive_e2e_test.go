@@ -200,8 +200,21 @@ func reactiveServer() http.Handler {
 	return mux
 }
 
-// reactiveDump opens url in Chrome and returns what its driver wrote.
+// reactiveDump opens url in Chrome and returns what its driver wrote. The
+// server keeps no state, so a repeated load starts from the same page.
 func reactiveDump(t *testing.T, url string) map[string]any {
+	t.Helper()
+	found := driverResult(t, func() []byte { return reactiveChrome(t, url) })
+	t.Logf("the driver saw %s", html.UnescapeString(string(found)))
+	var seen map[string]any
+	if err := json.Unmarshal([]byte(html.UnescapeString(string(found))), &seen); err != nil {
+		t.Fatal(err)
+	}
+	return seen
+}
+
+// reactiveChrome opens url in Chrome and returns the document once it settled.
+func reactiveChrome(t *testing.T, url string) []byte {
 	t.Helper()
 	// The profile stays inside the repository; nothing is written elsewhere.
 	profile, err := os.MkdirTemp("../testdata", "tmp")
@@ -223,17 +236,7 @@ func reactiveDump(t *testing.T, url string) map[string]any {
 	if err != nil {
 		t.Fatalf("chrome: %v\n%s", err, stderr.String())
 	}
-
-	found := result.FindSubmatch(dom)
-	if found == nil {
-		t.Fatalf("the driver wrote no result; the page was:\n%s", dom)
-	}
-	t.Logf("the driver saw %s", html.UnescapeString(string(found[1])))
-	var seen map[string]any
-	if err := json.Unmarshal([]byte(html.UnescapeString(string(found[1]))), &seen); err != nil {
-		t.Fatal(err)
-	}
-	return seen
+	return dom
 }
 
 func TestReactiveInTheBrowser(t *testing.T) {

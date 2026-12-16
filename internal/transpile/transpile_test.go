@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -450,5 +451,22 @@ func TestReactive(t *testing.T) {
 		if js.Reactive != want {
 			t.Errorf("%s: Reactive = %v, want %v", key, js.Reactive, want)
 		}
+	}
+}
+
+// With ui imported with a dot, CopyText is a wait as ui.CopyText is: a shared
+// function that calls it waits, and e.PreventDefault() after it is refused.
+func TestDotImportCopyText(t *testing.T) {
+	const want = `(label, flag) => async () => { const copyCode = async () => { (await $.copyText(label.get())); }; (await copyCode()); flag.set(true); }`
+	if js, err := caseIn(t, dotPackage, "dotCopyShared"); err != nil || js.Source != want {
+		t.Errorf("dotCopyShared: %v\n got %s\nwant %s", err, js.Source, want)
+	}
+	const late = "e.PreventDefault() would run after the event was handled"
+	if _, err := caseIn(t, dotPackage, "dotCopyPrevent"); err == nil || !strings.Contains(err.Error(), late) {
+		t.Errorf("dotCopyPrevent: %v, want an error containing %q", err, late)
+	}
+	const order = "reading a next to a call that may change it"
+	if _, err := caseIn(t, dotPackage, "dotCopyOrder"); err == nil || !strings.Contains(err.Error(), order) {
+		t.Errorf("dotCopyOrder: %v, want an error containing %q", err, order)
 	}
 }

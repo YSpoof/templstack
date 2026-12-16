@@ -50,12 +50,16 @@ Calls:
 | `Format(v)` | `string`, the text form of a scalar; see "Text form" |
 | `s.Get()`, `s.Set(v)` | read and write a `Signal` |
 | `s.SetOptimistic(v)` | show a guess for a `Signal`; a statement of the handler's or `Effect` function's own body (`docs/reactivity.md`) |
-| `e.Value()`, `e.Checked()`, `e.Key()`, `e.Detail()` | read the handler's `Event`; see "Events" |
+| `e.Value()`, `e.Checked()`, `e.Key()`, `e.Detail()`, `e.Open()`, `e.ScrollLeft()` and the other scroll and size methods | read the handler's `Event`; see "Events" |
 | `ui.Go(to)`, `ui.Replace(to)`, `ui.Back()` | start a navigation in the browser, adding an entry, replacing the current one, or going back; only in a handler or the function of an `Effect`, elsewhere `navigating outside a handler` |
 | `Dispatch(name)`, `Dispatch(name, detail)` | dispatch an event of the application; only in a handler (`docs/reactivity.md`) |
-| `r.Focus()`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView()`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/refs.md`) |
+| `r.Focus()`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView()`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()`, `r.ScrollToChild(i)` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/refs.md`) |
 | `ElementByID("loadButton").Focus()`, and the other methods of a ref | act on the element with that id, found at the call; a constant id, the call written at once, only in a handler or the function of an `Effect` (`docs/refs.md`) |
 | `p.Call(args)` | call the procedure `p` and wait for its result; see "Procedure calls" |
+| `ui.CopyText(text)` | `bool`: copy text to the clipboard and wait for the browser; see `docs/browsercalls.md` |
+| `ui.After(d, func() { ... })` | run a function once after a constant delay; see `docs/browsercalls.md` |
+| `ui.Vibrate(d...)` | vibrate the device with constant durations; see `docs/browsercalls.md` |
+| `ui.PostToWorker(message)` | post a string to the page's service worker; see `docs/browsercalls.md` |
 | `s.Each(args..., func(v V) { ... })` | read the stream `s`, where `p.Call` may stand (`docs/reactivity.md`) |
 | `sh.Refresh()` | render the shard `sh` again; only in a handler or the function of an `Effect` (`docs/shards.md`) |
 | `p.Pending()`, `p.Failed()` | `bool` and `string`: state of the calls of a procedure or stream `p`, of the requests of a shard `p`, or of the submissions of a form `p`; allowed in any expression; see "Derived values and procedure state" |
@@ -353,6 +357,10 @@ parameter of type `Event`:
 | `e.Checked()` | `bool`, the checked state of that element |
 | `e.Key()` | `string`, the key of a keyboard event |
 | `e.Detail()` | `string`, the detail of an event of the application (`docs/reactivity.md`) |
+| `e.Open()` | `bool`, in an `on.Toggle` handler: whether the element is open now |
+| `e.ScrollLeft()`, `e.ScrollTop()` | `int`, how far that element is scrolled |
+| `e.ScrollWidth()`, `e.ScrollHeight()` | `int`, the size of its content |
+| `e.ClientWidth()`, `e.ClientHeight()` | `int`, the size of its visible area |
 | `e.PreventDefault()` | a statement: prevents the event's default action (`docs/reactivity.md`, Handler options) |
 
 The event is a snapshot taken when the event fires: later changes to the
@@ -360,7 +368,34 @@ element do not change it, which matters when the handler waits for a procedure
 call. `Value()` and `Checked()` read the element the handler is attached to,
 not the element the event started on. Each result is empty or false when the
 element or event has none. In JavaScript the methods are `e.value()`,
-`e.checked()`, `e.key()`, `e.detail()` and `e.preventDefault()`.
+`e.checked()`, `e.key()`, `e.detail()`, `e.open()`, `e.scrollLeft()` and
+the other scroll and size methods by the same names, and `e.preventDefault()`.
+
+`e.Open()` reads the toggle event's new state: true when a popover was shown,
+a `<details>` opened or a `<dialog>` shown, false when it closed. In an engine
+whose toggle event has no state (a `<details>` without `ToggleEvent`) it reads
+the element's `open` property, when the handler first asks: a handler that
+waits reads it first. A popover that saves a draft when it closes:
+
+```templ
+<div popover { on.Toggle(func(e Event) { if !e.Open() { saved.Set(true) } })... }>
+```
+
+The scroll and size methods return the element's property of the same name,
+rounded to an `int`. Reading them may force the browser to lay the page out,
+so they are read once, all six, the first time the handler calls one of
+them, and stay fixed for that run: read them before the handler waits for a
+procedure call. A throttled or debounced handler reads them when it runs, so
+`on.Scroll(..., on.Throttle(100*time.Millisecond))` sees the position of its
+run. A carousel's dot follows a scroll by hand (`examples/carousel`):
+
+```templ
+<div { on.ScrollEnd(func(e Event) { at.Set(slideAt(e.ScrollLeft(), e.ClientWidth())) })... }>
+```
+
+The methods that read the element (`Value`, `Checked`, `Open` and the scroll
+and size methods) are refused in a handler of `on.Window` or `on.Document`,
+which has no element.
 
 `e.PreventDefault()` acts on the live event, not on the snapshot, so it
 stands only where the event is still being handled: in the handler's own
@@ -371,9 +406,9 @@ ended, and not in a loop that holds one. Anywhere else, such as a nested
 function literal, it is rejected:
 
 ```
-e.PreventDefault() would run after the event was handled: the handler waits for a procedure call or a stream before it; call it first
+e.PreventDefault() would run after the event was handled: the handler waits for a procedure call, a stream or ui.CopyText before it; call it first
 e.PreventDefault() would run after the event was handled: a nested function literal may run at any time; call it in the handler's own body
-e.PreventDefault() would run after the event was handled: the loop around it waits for a procedure call or a stream, so a later pass comes after the wait; call it before the loop
+e.PreventDefault() would run after the event was handled: the loop around it waits for a procedure call, a stream or ui.CopyText, so a later pass comes after the wait; call it before the loop
 ```
 
 `Event` is allowed only as the parameter of the literal that is the whole
@@ -458,6 +493,11 @@ of its own body or inside an expression there. It is rejected:
 - in a nested function literal;
 - next to an integer division, as `10/d + double.Call(d)`. A procedure call is
   treated like a call of a function value in "Order of evaluation".
+
+## Browser calls
+
+`ui.CopyText`, `ui.After`, `ui.Vibrate` and `ui.PostToWorker` use an
+ability of the browser from a handler: `docs/browsercalls.md`.
 
 ## Package functions
 
@@ -555,8 +595,8 @@ using shared function label except to call it
 parameter s of bump of type rx.Signal[int]
 calling two, which returns more than one result,
 calling submit, which takes an Event: give it to the handler as on.KeyDown(submit), or pass it what it reads, as e.Value()
-e.PreventDefault() would run after the event was handled: save, called before it, waits for a procedure call or a stream; call it first
-calling save, which waits for a procedure call or a stream, in a nested function literal
+e.PreventDefault() would run after the event was handled: save, called before it, waits for a procedure call, a stream or ui.CopyText; call it first
+calling save, which waits for a procedure call, a stream or ui.CopyText, in a nested function literal
 calling hold, which sets an optimistic value, in a nested function literal
 in function choose: chosen names another variable at this handler; rename one of them
 in function bad: reading a next to a call that may change it

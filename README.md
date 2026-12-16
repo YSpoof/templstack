@@ -28,6 +28,10 @@ Experimental. What works, each with its guide and its example
   `handleroptions`, `windowevents`.
 - Element references, `ElementByID` for an element of another shard:
   `docs/refs.md`; `refs`.
+- Browser calls from a handler, the clipboard, a timer, vibration, a message
+  to the service worker (`ui.CopyText`, `ui.After`, `ui.Vibrate`,
+  `ui.PostToWorker`), and a carousel with `ScrollToChild`:
+  `docs/browsercalls.md`, `docs/refs.md`; `copy`, `carousel`.
 - Triggers, a flash or failed request handled with no script (`on.Flash`,
   `on.Failure`): `docs/triggers.md`; `triggers`, `toasts`.
 - Conditional `e.PreventDefault()` in a handler: `docs/reactivity.md`;
@@ -176,6 +180,8 @@ examples, the browser pages and `internal/integration`, under its own cap.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP
   and host names.
 - `docs/streams.md`: streams that stay open and start again.
+- `docs/browsercalls.md`: the clipboard, timers, vibration and messages to
+  the service worker from a handler.
 - `docs/styles.md`: Tailwind CSS, and daisyUI on request, without Node.
 - `docs/serviceworker.md`: the built-in service worker, your own, the web
   manifest, removing it.

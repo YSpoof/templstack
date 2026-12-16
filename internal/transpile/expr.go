@@ -77,7 +77,7 @@ func (t *translator) ident(id *ast.Ident) string {
 		if t.inside(obj) && isEvent(obj.Type()) {
 			// An event exists only during its handler in the browser, so it
 			// must not be stored, passed on or compared.
-			t.reject(id.Pos(), "using the event "+id.Name+" except to call Value, Checked, Key, Detail or PreventDefault")
+			t.reject(id.Pos(), "using the event "+id.Name+" except to call its methods")
 			return ""
 		}
 		if t.inside(obj) {

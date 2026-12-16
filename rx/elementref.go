@@ -90,6 +90,16 @@ func (r ElementRef) Select() {}
 // ScrollIntoView scrolls the page as little as needed to show the element.
 func (r ElementRef) ScrollIntoView() {}
 
+// ScrollToChild scrolls the element, and only it, so that its child element
+// number i, counted from 0 among its element children, starts where the
+// element's visible area starts, on both axes; in a right-to-left element
+// their right edges meet. The page itself does not scroll. Smooth scrolling
+// follows the element's CSS scroll-behavior, so a reduced-motion media
+// query can turn it off. An index out of range does nothing:
+//
+//	<button { on.Click(func() { track.ScrollToChild(at.Get() + 1) })... }>Next</button>
+func (r ElementRef) ScrollToChild(i int) {}
+
 // Click clicks the element, as a visitor would.
 func (r ElementRef) Click() {}
 

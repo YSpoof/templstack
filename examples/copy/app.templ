@@ -1,0 +1,44 @@
+package main
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Copy is the page for /: a command and a button that copies it. The
+// button shows "Copied" for 2.5 seconds, a second click restarting the
+// time, or says that the browser refused.
+//
+//templstack:page
+templ Copy() {
+	{{ command := "go run ./cmd/templstack dev" }}
+	{{ copied := State(ctx, false) }}
+	{{ failed := State(ctx, false) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Copy</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Copy</h1>
+			<pre><code>{ command }</code></pre>
+			<button
+				class="copy"
+				{ on.Click(func() {
+					ok := ui.CopyText(command)
+					copied.Set(ok)
+					failed.Set(!ok)
+					ui.After(2500*time.Millisecond, func() { copied.Set(false) })
+				})... }
+			>{ If(copied.Get(), "Copied", "Copy") }</button>
+			<p class="failed" hidden?={ !failed.Get() }>The browser did not let the page copy: select the command and copy it yourself.</p>
+		</body>
+	</html>
+}

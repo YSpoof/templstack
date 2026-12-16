@@ -5,6 +5,7 @@ import { call, get, has, listen as addListener, ownerDocument } from "./dom.js";
 import { check } from "./wire.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
 import { withRun } from "./optimistic.js";
+import { timersOf } from "./device.js";
 
 /**
  * eventView is what a handler with a ui.Event parameter receives: a snapshot
@@ -28,8 +29,38 @@ export const eventView = (el, event) => {
   const detail = typeof event.detail === "string" ? event.detail : "";
   // rx.Dispatch sends from here: currentTarget is null once dispatch ends.
   const target = el ?? event.currentTarget ?? null;
-  return { value: () => value, checked: () => checked, key: () => key, detail: () => detail, target };
+  const view = { value: () => value, checked: () => checked, key: () => key, detail: () => detail, target };
+  /**
+   * A toggle event says the new state; a <details> of an engine without
+   * ToggleEvent only has its open property, read when first asked, as the
+   * scroll and size are, so other handlers never read it.
+   */
+  let open = null;
+  view.open = () => (open ??= typeof event.newState === "string" ? event.newState === "open" : el !== null && has(el, "open") && get(el, "open") === true);
+  let box = null;
+  for (const name of geometry) {
+    view[name] = () => {
+      box ??= readGeometry(el);
+      return box[name];
+    };
+  }
+  return view;
 };
+
+/**
+ * geometry are the scroll and size properties a handler reads from its
+ * element, as rounded ints.
+ */
+const geometry = ["scrollLeft", "scrollTop", "scrollWidth", "scrollHeight", "clientWidth", "clientHeight"];
+
+/**
+ * readGeometry reads all of geometry from el at once, 0 for a property el
+ * lacks or a missing el. The event view calls it on the first ask only:
+ * reading them may force a layout, which a handler that never asks must
+ * not pay on every event.
+ */
+const readGeometry = (el) =>
+  Object.fromEntries(geometry.map((name) => [name, BigInt(el !== null && has(el, name) ? Math.round(Number(get(el, name)) || 0) : 0)]));
 
 /**
  * pendingWrites holds, per field bound with Lazy or Debounce, the function
@@ -183,13 +214,18 @@ export const listen = (el, kind, field, ref, handler, owner) => {
   const target = options.outside ? ownerDocument(el) : handlerTargets[kind](el);
   check(target !== null, "the element has no window");
   const source = kind === "e" ? el : null;
+  const timers = timersOf(owner);
   const run = delayed(options, owner, (view) => {
     // The waiting writes of el and of the focused field: a shortcut on
     // the window reads what was just typed.
     if (source !== null) pendingWrites.get(source)?.();
     const doc = ownerDocument(el);
     if (doc !== null && has(doc, "activeElement")) pendingWrites.get(get(doc, "activeElement"))?.();
-    withRun((run) => reportFailure(ref, () => handler(view, run)));
+    withRun((run) => {
+      // ui.After finds the binding's timers on the run.
+      run.timers = timers;
+      return reportFailure(ref, () => handler(view, run));
+    });
   });
   // A click whose pointerdown was inside el (a selection dragged out of a
   // field) is not a click outside.

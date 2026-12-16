@@ -384,7 +384,11 @@ func TestNavigateInTheBrowser(t *testing.T) {
 	}
 }
 
-func navigateInTheBrowser(t *testing.T, driver string) {
+// navigateDump loads the page in Chrome from a server of its own, so that a
+// repeated load counts requests from zero, and returns the dump and the
+// requests the server saw.
+func navigateDump(t *testing.T, driver string) ([]byte, *requests) {
+	t.Helper()
 	q := &requests{all: map[string]int{}, navigate: map[string]int{}, kinds: map[string][]string{}}
 	srv := httptest.NewServer(server(q, driver == "history"))
 	defer srv.Close()
@@ -409,14 +413,18 @@ func navigateInTheBrowser(t *testing.T, driver string) {
 	if err != nil {
 		t.Fatalf("chrome: %v\n%s", err, stderr.String())
 	}
+	return dom, q
+}
 
-	found := result.FindSubmatch(dom)
-	if found == nil {
-		t.Fatalf("the driver wrote no result; the page was:\n%s", dom)
-	}
-	t.Logf("the driver saw %s", html.UnescapeString(string(found[1])))
+func navigateInTheBrowser(t *testing.T, driver string) {
+	var q *requests
+	found := driverResult(t, func() (dom []byte) {
+		dom, q = navigateDump(t, driver)
+		return dom
+	})
+	t.Logf("the driver saw %s", html.UnescapeString(string(found)))
 	var seen map[string]any
-	if err := json.Unmarshal([]byte(html.UnescapeString(string(found[1]))), &seen); err != nil {
+	if err := json.Unmarshal([]byte(html.UnescapeString(string(found))), &seen); err != nil {
 		t.Fatal(err)
 	}
 

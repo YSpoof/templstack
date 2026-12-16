@@ -13,10 +13,12 @@ func TestElementByID(t *testing.T) {
 		source   string
 		captures []string
 	}{
-		"byIDHandler": {`(count) => () => { $.byID("loadButton").focus(); count.set(1n); }`, []string{"count"}},
-		"byIDEscaped": {`() => () => { $.byID("a\"b</script>\u2028").click(); }`, []string{}},
-		"byIDEffect":  {`() => (v) => { if ((v > 0n)) { $.byID("list").scrollIntoView(); } }`, []string{}},
-		"sharedByID":  {`(done) => () => { const refocus = () => { $.byID("loadButton").focus(); }; done.set(false); refocus(); }`, []string{"done"}},
+		"byIDHandler":       {`(count) => () => { $.byID("loadButton").focus(); count.set(1n); }`, []string{"count"}},
+		"byIDEscaped":       {`() => () => { $.byID("a\"b</script>\u2028").click(); }`, []string{}},
+		"byIDEffect":        {`() => (v) => { if ((v > 0n)) { $.byID("list").scrollIntoView(); } }`, []string{}},
+		"byIDScrollToChild": {`() => () => { $.byID("track").scrollToChild(2n); }`, []string{}},
+		"refScrollToChild":  {`(field, count) => () => { field.scrollToChild($.add(count.get(), 1n)); }`, []string{"field", "count"}},
+		"sharedByID":        {`(done) => () => { const refocus = () => { $.byID("loadButton").focus(); }; done.set(false); refocus(); }`, []string{"done"}},
 	} {
 		js, err := sharedCase(t, key)
 		if err != nil {

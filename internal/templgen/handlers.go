@@ -134,16 +134,22 @@ func (r *rewriter) handlerBody(handler ast.Expr) ast.Expr {
 	return handler
 }
 
+// elementReaders are the methods of an rx.Event that read the element a
+// handler is on.
+var elementReaders = map[string]bool{
+	"Value": true, "Checked": true, "Open": true, "ScrollLeft": true, "ScrollTop": true, "ScrollWidth": true,
+	"ScrollHeight": true, "ClientWidth": true, "ClientHeight": true,
+}
+
 // readsNoElement reports whether the handler of a wrapper of target t
-// leaves alone Value and Checked of its Event, which read the element a
-// handler is on; it reports the error otherwise, at the name of a shared
-// function given as the handler.
+// leaves alone the elementReaders of its Event; it reports the error
+// otherwise, at the name of a shared function given as the handler.
 func (r *rewriter) readsNoElement(handler ast.Expr, t target) bool {
 	ok := true
 	body := r.handlerBody(handler)
 	ast.Inspect(body, func(n ast.Node) bool {
 		sel, isSel := n.(*ast.SelectorExpr)
-		if !isSel || sel.Sel.Name != "Value" && sel.Sel.Name != "Checked" {
+		if !isSel || !elementReaders[sel.Sel.Name] {
 			return true
 		}
 		if s := r.pkg.Info.Selections[sel]; s != nil && isRxEvent(s.Recv()) {

@@ -16,6 +16,7 @@ import (
 // change of this list. What only generated code calls is in package
 // ui/gen.
 var exported = []string{
+	"After",
 	"Again",
 	"AllowRedirect",
 	"Assets",
@@ -24,6 +25,7 @@ var exported = []string{
 	"Back",
 	"CallPolicy",
 	"Cookie",
+	"CopyText",
 	"Cx",
 	"Debounce",
 	"Drop",
@@ -73,6 +75,7 @@ var exported = []string{
 	"PlainHTTP",
 	"PlainHTTPFunc",
 	"PollIn",
+	"PostToWorker",
 	"Proc0",
 	"Proc1",
 	"Proc2",
@@ -111,6 +114,7 @@ var exported = []string{
 	"TrustOrigin",
 	"UploadLimit",
 	"Value",
+	"Vibrate",
 	"Worker",
 	"Wrap",
 }

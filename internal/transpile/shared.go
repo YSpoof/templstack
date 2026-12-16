@@ -336,7 +336,7 @@ func (t *translator) sharedCall(c *ast.CallExpr, id *ast.Ident, v *types.Var) st
 	}
 	waits := t.sharedWaits(v)
 	if t.literals > 1 && waits {
-		t.reject(c.Pos(), "calling "+name+", which waits for a procedure call or a stream, in a nested function literal")
+		t.reject(c.Pos(), "calling "+name+", which waits for a procedure call, a stream or ui.CopyText, in a nested function literal")
 	}
 	if t.literals > 1 && t.sharedRun(v) {
 		t.reject(c.Pos(), "calling "+name+", which sets an optimistic value, in a nested function literal")

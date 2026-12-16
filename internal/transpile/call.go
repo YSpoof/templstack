@@ -25,6 +25,9 @@ func (t *translator) call(c *ast.CallExpr) string {
 	if js, ok := t.dispatchCall(c, obj); ok {
 		return js
 	}
+	if js, ok := t.deviceCall(c, obj); ok {
+		return js
+	}
 	if t.elementByIDCall(c) {
 		return ""
 	}
@@ -189,20 +192,18 @@ func (t *translator) signalMethod(sel *ast.SelectorExpr) string {
 	return ""
 }
 
-// eventMethod returns the JavaScript name of a Value, Checked or Key call
+// eventMethods are the methods of an rx.Event that read its view, with
+// their JavaScript names (browser/handlers.js, eventView).
+var eventMethods = map[string]string{
+	"Value": "value", "Checked": "checked", "Key": "key", "Detail": "detail", "Open": "open",
+	"ScrollLeft": "scrollLeft", "ScrollTop": "scrollTop", "ScrollWidth": "scrollWidth", "ScrollHeight": "scrollHeight",
+	"ClientWidth": "clientWidth", "ClientHeight": "clientHeight",
+}
+
+// eventMethod returns the JavaScript name of a call of one of eventMethods
 // on an rx.Event, or "" for any other selector.
 func (t *translator) eventMethod(sel *ast.SelectorExpr) string {
-	switch t.method(sel, isEvent) {
-	case "Value":
-		return "value"
-	case "Checked":
-		return "checked"
-	case "Key":
-		return "key"
-	case "Detail":
-		return "detail"
-	}
-	return ""
+	return eventMethods[t.method(sel, isEvent)]
 }
 
 // eventReceiver names the event parameter of the root literal, the only

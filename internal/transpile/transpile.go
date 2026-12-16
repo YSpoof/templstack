@@ -168,13 +168,14 @@ type translator struct {
 	errs         []error
 	literals     int // function literals around the node being translated
 	root         ast.Expr
-	async        bool // the root literal calls a procedure
+	async        bool // the root literal calls a procedure or ui.CopyText
 	products     []*ast.BinaryExpr
-	reactive     bool   // the expression reads state the browser can change
-	event        string // the handler's event parameter, for rx.Dispatch
-	run          bool   // the root literal sets an optimistic value: it takes the run
-	prevents     bool   // the root literal calls the PreventDefault of its event
-	valueHandler bool   // the root literal is the handler of on.Flash or on.Failure (ValueHandler)
+	reactive     bool                  // the expression reads state the browser can change
+	event        string                // the handler's event parameter, for rx.Dispatch
+	run          bool                  // the root literal sets an optimistic value or calls ui.After: it takes the run
+	prevents     bool                  // the root literal calls the PreventDefault of its event
+	valueHandler bool                  // the root literal is the handler of on.Flash or on.Failure (ValueHandler)
+	sites        map[*ast.CallExpr]int // the number of each call of ui.After (device.go)
 	fset         *token.FileSet
 	// Called functions (funcs.go).
 	decls   map[*types.Func]funcDecl // every function declaration of the package, built on first use

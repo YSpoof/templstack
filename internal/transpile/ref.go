@@ -14,7 +14,7 @@ import (
 var refMethods = map[string]string{
 	"Focus": "focus", "Blur": "blur", "Select": "select", "ScrollIntoView": "scrollIntoView", "Click": "click",
 	"ShowModal": "showModal", "Show": "show", "Close": "close", "ShowPopover": "showPopover", "HidePopover": "hidePopover",
-	"Reset": "reset", "RequestSubmit": "requestSubmit",
+	"Reset": "reset", "RequestSubmit": "requestSubmit", "ScrollToChild": "scrollToChild",
 }
 
 // The errors about element references that the generator reports too, for
@@ -31,9 +31,10 @@ func ElementByIDAttr(id string) string {
 
 func isRef(t types.Type) bool { return isNamed(t, rxPath, "ElementRef") }
 
-// refCall translates r.Method() on an rx.ElementRef captured from outside
-// the expression, or on rx.ElementByID(id), or returns false for any other
-// call. Like navigation it acts on the page, so only a handler or an effect
+// refCall translates r.Method(args) on an rx.ElementRef captured from
+// outside the expression, or on rx.ElementByID(id), or returns false for
+// any other call. The arguments, ScrollToChild's index, are translated as
+// any. Like navigation it acts on the page, so only a handler or an effect
 // function may do it, the expressions whose root is a function literal.
 func (t *translator) refCall(c *ast.CallExpr, sel *ast.SelectorExpr) (string, bool) {
 	method := t.method(sel, isRef)
@@ -63,9 +64,9 @@ func (t *translator) refCall(c *ast.CallExpr, sel *ast.SelectorExpr) (string, bo
 		return "", true
 	case byID != nil:
 		// The id is template text, a string literal of the output.
-		return "$.byID(" + t.expr(byID.Args[0]) + ")." + js + "()", true
+		return "$.byID(" + t.expr(byID.Args[0]) + ")." + js + "(" + t.args(c.Args) + ")", true
 	}
-	return t.procReceiver(sel.X) + "." + js + "()", true
+	return t.procReceiver(sel.X) + "." + js + "(" + t.args(c.Args) + ")", true
 }
 
 // elementByID returns x when it is a call of rx.ElementByID, or nil.

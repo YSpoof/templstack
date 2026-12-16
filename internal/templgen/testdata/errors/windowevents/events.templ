@@ -21,6 +21,8 @@ templ Events() {
 	<p { on.Window(on.Event("play", func() { n.Set("m") }))... }></p>
 	<p { on.Window(on.Command(func() { n.Set("n") }))... }></p>
 	<p { on.Window(on.Event("my-event", func(e Event) { n.Set(e.Value()) }))... }></p>
+	<p { on.Document(on.KeyUp(func(e Event) { n.Set(If(e.Open(), "p", "")) }))... }></p>
+	<p { on.Window(on.Scroll(func(e Event) { n.Set(Format(e.ScrollTop())) }))... }></p>
 	{{ name := n.Get() }}
 	<p { on.Window(on.Event(name, func() { n.Set("o") }))... }></p>
 	{{ w := on.Window(on.Click(func() { n.Set("k") })) }}

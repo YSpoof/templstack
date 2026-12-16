@@ -30,8 +30,10 @@ Reading order for a newcomer:
 | --- | --- | --- |
 | [appevents](appevents) | events of the application: `cx.Emit` heard on the window, `Dispatch` to the elements around | `docs/server.md`, `docs/reactivity.md` |
 | [attributes](attributes) | reactive attributes, boolean and URL attributes, `If`, a details toggle, a `picture` | `docs/templates.md` |
+| [carousel](carousel) | a carousel with no script: `ScrollToChild` for Previous, Next and the dots, `on.ScrollEnd` with `e.ScrollLeft()` and `e.ClientWidth()` for the current dot, `on.Interval` autoplay paused by `on.PointerEnter` | `docs/refs.md`, `docs/expressions.md` |
 | [components](components) | components, children, one state per call of a component; a shared `Button` and `Dialog` that take handlers and a ref from their caller (`Join`) | `docs/templates.md` |
 | [cookies](cookies) | a preference kept in a cookie: `ui.SetCookie` in a procedure, `ui.Cookie` in a render | `docs/sessions.md` |
+| [copy](copy) | a copy button with no script: `ui.CopyText` for the clipboard, `ui.After` for a "Copied" check that goes away after 2.5 seconds | `docs/browsercalls.md` |
 | [counter](counter) | signals, a derived value, a field bound to a signal | `docs/templates.md`, `docs/reactivity.md` |
 | [csp](csp) | a nonce-based content security policy around the handler | `docs/security.md` |
 | [daisyui](daisyui) | daisyUI through `templstack daisyui`: components as class names, light and dark themes | `docs/styles.md` |
