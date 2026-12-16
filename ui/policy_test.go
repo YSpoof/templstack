@@ -57,12 +57,12 @@ func TestPolicyInPayload(t *testing.T) {
 func TestPolicyRefused(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		policy []CallPolicy
+		policy []ProcOption
 		want   string
 	}{
-		{"uiPolicyTest.two", []CallPolicy{Drop, Queue}, "2 policies"},
-		{"uiPolicyTest.unknown", []CallPolicy{CallPolicy(9)}, "unknown policy 9"},
-		{"uiPolicyTest.negative", []CallPolicy{CallPolicy(-1)}, "unknown policy -1"},
+		{"uiPolicyTest.two", []ProcOption{Drop, Queue}, "2 policies"},
+		{"uiPolicyTest.unknown", []ProcOption{CallPolicy(9)}, "unknown policy 9"},
+		{"uiPolicyTest.negative", []ProcOption{CallPolicy(-1)}, "unknown policy -1"},
 	} {
 		message := func() (message string) {
 			defer func() { message, _ = recover().(string) }()
@@ -111,6 +111,13 @@ type proceduresTable struct {
 		Value []any `json:"value"`
 		Valid bool  `json:"valid"`
 	} `json:"restartEntries"`
+	SingleFlight struct {
+		MaxRiders int `json:"maxRiders"`
+		Entries   []struct {
+			Value []any `json:"value"`
+			Valid bool  `json:"valid"`
+		} `json:"entries"`
+	} `json:"singleFlight"`
 }
 
 func readProcedures(t *testing.T) proceduresTable {

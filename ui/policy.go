@@ -65,6 +65,12 @@ func init() {
 		}
 		return ""
 	}
+	render.ProcRefreshes = func(name string) []string {
+		if p := lookupEntry(name); p != nil {
+			return p.refreshes()
+		}
+		return nil
+	}
 	render.StreamRestarts = func(name string) bool {
 		p := lookupEntry(name)
 		return p != nil && p.stream != nil && p.stream.restart

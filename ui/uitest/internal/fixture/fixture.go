@@ -94,16 +94,31 @@ func items() []string {
 	return slices.Clone(listed.items)
 }
 
-// Add adds item to the list, refreshes the shard List and emits app:toast
-// with the detail "saved: ITEM".
+// Add adds item to the list, refreshes the shard List, which it declares,
+// and emits app:toast with the detail "saved: ITEM". The item "" adds
+// nothing and refreshes nothing.
 var Add = ui.NewProc1("fixture.add", func(cx *ui.Cx, item string) bool {
+	if item == "" {
+		return false
+	}
 	listed.Lock()
 	listed.items = append(listed.items, item)
 	listed.Unlock()
 	cx.Refresh(List)
 	cx.Emit("app:toast", "saved: "+item)
 	return true
-})
+}, ui.Refreshes(List))
+
+// Note adds its Note to the list, refreshes List, which it declares, and
+// stays.
+var Note = ui.NewForm("fixture.note", func(cx *ui.Cx, in DialogInput) error {
+	listed.Lock()
+	listed.items = append(listed.items, in.Note)
+	listed.Unlock()
+	cx.Refresh(List)
+	cx.Stay()
+	return nil
+}, ui.Refreshes(List))
 
 // sessions maps a session's token to the name signed in.
 var sessions sync.Map

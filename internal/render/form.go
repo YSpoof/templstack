@@ -35,6 +35,10 @@ var FormUpload = func(name string) (limit int64, multipart bool) { return 0, fal
 // Package ui sets it.
 var FormDirect = func(name string) []string { return nil }
 
+// FormRefreshes returns the names of the shards the form name declares
+// with ui.Refreshes, nil for none. Package ui sets it.
+var FormRefreshes = func(name string) []string { return nil }
+
 // FormPlaced returns an error when the form name may not stand in the
 // render of ctx: its package's middleware did not run for the request.
 // Package ui sets it.

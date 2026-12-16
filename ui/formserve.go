@@ -198,8 +198,18 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	// before the page renders again for a failure, whatever the function
 	// did.
 	defer cleanup()
-	openStored(values, f, tokenScope(name, r.URL.Query().Get(formKeyQuery)))
 	runtime := r.Header.Get(requestHeader) == "1"
+	// The shards a submission in place carries (singleflight.go), checked
+	// before anything else of the submission; a document submission's are
+	// dropped.
+	var riders []rider
+	if runtime && values.Shards != nil {
+		if riders, err = formRiders(values.Shards, f.refreshes()); err != nil {
+			http.Error(rw, "400 bad request", http.StatusBadRequest)
+			return nil, true
+		}
+	}
+	openStored(values, f, tokenScope(name, r.URL.Query().Get(formKeyQuery)))
 	if runtime {
 		flashAsEvent(r)
 	}
@@ -234,6 +244,10 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 			if cx.stay && runtime {
 				writeRefresh(rw.Header(), cx)
 				rw.Header().Set(stayHeader, stayValue(cx.keep))
+				if entries := renderInline(r, cx, riders, formEndpoint, name); entries != nil {
+					writeEnvelope(rw, shardsAnswer{Shards: entries})
+					return nil, true
+				}
 				rw.WriteHeader(http.StatusNoContent)
 				return nil, true
 			}

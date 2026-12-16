@@ -29,6 +29,9 @@ type form struct {
 	run       func(cx *Cx, in reflect.Value) error
 	limit     int64 // the upload limit of a multipart form, else 0
 	direct    *DirectUpload
+	// refreshes returns the names of the shards the form declares
+	// (Refreshes), nil for none.
+	refreshes func() []string
 	// againWarned is set once the warning of an Again answered to the
 	// runtime was logged: once per form, since a visitor chooses the header
 	// that makes a submission the runtime's.
@@ -77,7 +80,8 @@ var forms struct {
 // the submission is answered.
 //
 // The option Sensitive names fields that are never given back, such as a
-// password.
+// password. The option Refreshes declares the shards whose render the
+// answer of a submission in place that stays (cx.Stay) may carry.
 //
 // A field of type StoredFile, or []StoredFile for an input with multiple,
 // is filled by uploads that go straight from the browser to storage: its
@@ -99,8 +103,8 @@ func NewForm[T any](name string, fn func(cx *Cx, in T) error, opts ...FormOption
 	if err != nil {
 		panic(fmt.Sprintf("ui: form %q: %v", name, err))
 	}
-	limit, direct := formOptions(name, fields, opts)
-	f := &form{typ: typ, fields: fields, sensitive: render.SensitiveFields(fields), limit: limit, direct: direct, run: func(cx *Cx, in reflect.Value) error {
+	limit, direct, refreshes := formOptions(name, fields, opts)
+	f := &form{typ: typ, fields: fields, sensitive: render.SensitiveFields(fields), limit: limit, direct: direct, refreshes: refreshes, run: func(cx *Cx, in reflect.Value) error {
 		return fn(cx, in.Interface().(T))
 	}}
 	registerForm(name, f)
@@ -158,7 +162,7 @@ func lookupForm(name string) *form {
 // included), a file field, a path given twice, or no path panics at start,
 // naming the form.
 func Sensitive(paths ...string) FormOption {
-	return FormOption{sensitive: append([]string{}, paths...)}
+	return formSetting{sensitive: append([]string{}, paths...)}
 }
 
 func init() {

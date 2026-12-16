@@ -328,7 +328,10 @@ var addItem = ui.NewForm("items.add", func(cx *ui.Cx, in Item) error {
   it on a branch. An error returned is a failure as without `cx.Stay`.
 - `cx.Refresh` reaches the stay answer of the runtime only
   (`X-Templstack-Refresh`, as after a procedure call): a redirect's
-  destination and the page a document submission loads render anew.
+  destination and the page a document submission loads render anew. With
+  `ui.Refreshes(itemList)` the submission carries the list's request (the
+  pair `_shards`) and the stay answer its new content, 200 with
+  `{"shards": [...]}`: one round trip ([singleflight.md](singleflight.md)).
 - The events of `cx.Emit` and the flash (`ui.Flash`, `docs/sessions.md`)
   come with the stay answer. Set the flash after the last point where the
   function can fail: one set before `cx.Fail` reaches the next page.
@@ -339,8 +342,9 @@ The runtime's reaction to the stay answer, in order:
 
 1. the form's errors and `Failed()` are cleared;
 2. the controls are reset (the browser's `form.reset()`), unless `keep`;
-3. the shards `cx.Refresh` named are asked for again: from here their
-   `Pending()` is true, their new content arrives later;
+3. the shards `cx.Refresh` named are asked for again, or take the content
+   the answer carries (`ui.Refreshes`): their `Pending()` stays or becomes
+   true, their new content is shown later;
 4. `Pending()` of the form ends;
 5. `templstack:flash` is dispatched when the answer carries a flash;
 6. the events of `cx.Emit` are dispatched on the window.
@@ -588,7 +592,8 @@ says `too large`.
   redirect of a success is a redirect, and a 422 leaves the page as it is.
 - 204 with `X-Templstack-Stay`: see "Staying on the page".
 - 422: the form's errors are replaced; the fields keep what was typed, but
-  for the sensitive ones (`ui.Sensitive`), which are emptied; focus
+  for the sensitive ones (`ui.Sensitive`), which are emptied when they
+  still hold what was submitted; focus
   moves to the first control of the form, in document order, whose name has
   an error, when focus was in the form or on nothing; then, when the
   function set a flash, `templstack:flash`.

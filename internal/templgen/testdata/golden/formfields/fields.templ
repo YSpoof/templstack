@@ -36,7 +36,8 @@ templ Fields(plans []string) {
 
 // Bound writes controls whose value or checked something else writes: a
 // binding or a reactive attribute; Field writes the name and the aria
-// attributes only.
+// attributes only. A bool binding on a text input writes checked, not the
+// value: Field writes the value there.
 templ Bound() {
 	{{ v := signup.Values(Signup{}) }}
 	{{ name := State(ctx, v.Name) }}
@@ -45,12 +46,13 @@ templ Bound() {
 	<input id="bound" { signup.Field("Name")... } { Bind(name, Lazy)... }/>
 	<input type="hidden" { signup.Field("Name")... } { Bind(name)... }/>
 	<input type="checkbox" { signup.Field("Terms")... } { Bind(terms)... }/>
-	<input type="radio" value="free" { signup.Field("Plan")... } { BindGroup(plan, "free")... }/>
+	<input type="radio" { signup.Field("Plan")... } { BindGroup(plan, "free")... }/>
 	<input { signup.Field("Name")... } { Attr("value", name.Get())... }/>
 	<input type="checkbox" { signup.Field("Terms")... } { Attrs("checked", terms.Get())... }/>
 	<select { signup.Field("Plan")... } { Bind(plan)... }><option>free</option></select>
 	<textarea { signup.Field("Plan")... } { Bind(plan)... }>{ v.Plan }</textarea>
 	<input type="password" { signup.Field("Password")... } { Bind(name)... }/>
+	<input { signup.Field("Name")... } { Bind(terms)... }/>
 }
 
 // Instance writes a field of an instance passed to a component.

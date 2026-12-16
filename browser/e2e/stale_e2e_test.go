@@ -67,6 +67,8 @@ func stalePage() templ.Component {
 // reloaded page is served.
 func TestStalePageReloadsOnce(t *testing.T) {
 	gen.RegisterScript(staleKey, staleExpressions)
+	// A repeated run (-count) counts its own calls.
+	stalePings.Store(0)
 	mux := http.NewServeMux()
 	script := func(body string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {

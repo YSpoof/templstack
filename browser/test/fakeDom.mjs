@@ -436,6 +436,13 @@ export class Element extends Node {
     return this.#name === "select" ? Node.prototype.querySelectorAll.call(this, "option") : [];
   }
 
+  /**
+   * selectedOptions are a select's selected options, in document order.
+   */
+  get selectedOptions() {
+    return this.#options().filter((o) => o.selected);
+  }
+
   get value() {
     const options = this.#options();
     // An untouched textarea shows its text, its default value.
@@ -480,10 +487,11 @@ export class Element extends Node {
   }
 
   /**
-   * elements are a form's controls, in document order.
+   * elements are a form's listed elements, in document order: its controls,
+   * buttons, fieldsets and outputs, as in browsers.
    */
   get elements() {
-    return Node.prototype.querySelectorAll.call(this, "input,select,textarea,button");
+    return Node.prototype.querySelectorAll.call(this, "input,select,textarea,button,fieldset,output,object");
   }
 
   /**

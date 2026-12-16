@@ -81,6 +81,9 @@ Experimental. What works, each with its guide and its example
   visitor entered and the open dialogs kept: `docs/refresh.md`; `language`.
 - Shards, their state, refresh, updates in place with keyed rows:
   `docs/shards.md`; `shards`, `shard_state`, `refresh`, `morph`.
+- One round trip for a mutation that refreshes shards (`ui.Refreshes`): the
+  call's or the stay's answer carries their new content:
+  `docs/singleflight.md`; `refresh`, `forms`.
 - Deferred shards: `docs/shards.md`; lazy, debounced and polled shards:
   `docs/shardoptions.md`; `deferred`, `shard_options`.
 - Live shards, rendered again when the server says so, for every page or one
@@ -185,6 +188,8 @@ examples, the browser pages and `internal/integration`, under its own cap.
 - `docs/middleware.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
   a directory; redirects and headers by path; when a shard asks (debounce,
   polling, lazy loading).
+- `docs/singleflight.md`: shards rendered inside a procedure's or a form's
+  answer, one round trip (`ui.Refreshes`).
 - `docs/liveshards.md`, `docs/refresh.md`: shards the server renders again
   from any goroutine; refreshing the page in place.
 - `docs/functions.md`, `docs/refs.md`, `docs/triggers.md`: functions in

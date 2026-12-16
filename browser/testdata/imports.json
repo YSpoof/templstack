@@ -114,6 +114,8 @@
       "appEvents.js",
       "busy.js",
       "shardRefresh.js",
+      "policy.js",
+      "shardRequest.js",
       "stale.js",
       "reactive.js",
       "dom.js",
@@ -342,23 +344,17 @@
       "bind.js",
       "effectMarker.js",
       "appEvents.js",
-      "busy.js",
       "current.js",
       "prefetch.js",
       "shardMarker.js",
       "keep.js",
       "shardRequest.js",
       "shardRefresh.js",
+      "shardSend.js",
       "live.js",
-      "shardTiming.js",
-      "shardDigest.js",
-      "transition.js",
-      "shardHold.js",
       "stale.js",
       "upload.js",
-      "optimistic.js",
       "reactive.js",
-      "procedure.js",
       "wire.js",
       "carry.js",
       "signalTable.js",
@@ -390,7 +386,10 @@
     "dynamic": []
   },
   "shardRefresh.js": {
-    "static": [],
+    "static": [
+      "policy.js",
+      "shardDigest.js"
+    ],
     "dynamic": []
   },
   "shardRequest.js": {
@@ -398,6 +397,26 @@
       "dom.js",
       "wire.js",
       "storageState.js"
+    ],
+    "dynamic": []
+  },
+  "shardSend.js": {
+    "static": [
+      "expr.js",
+      "dom.js",
+      "appEvents.js",
+      "busy.js",
+      "shardRequest.js",
+      "shardRefresh.js",
+      "shardTiming.js",
+      "shardDigest.js",
+      "transition.js",
+      "shardHold.js",
+      "stale.js",
+      "optimistic.js",
+      "reactive.js",
+      "procedure.js",
+      "wire.js"
     ],
     "dynamic": []
   },

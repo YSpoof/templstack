@@ -7,6 +7,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json/v2"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"os/exec"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -66,7 +68,16 @@ func TestFormsInTheBrowser(t *testing.T) {
 			}
 		}
 	})
-	mux.Handle("/", withDriver(Handler()))
+	// Every POST the page sends, which /e2e/posts tells the driver.
+	var posts atomic.Int64
+	mux.HandleFunc("GET /e2e/posts", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, posts.Load()) })
+	h := Handler()
+	mux.Handle("/", withDriver(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			posts.Add(1)
+		}
+		h.ServeHTTP(w, r)
+	})))
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 	defer srv.CloseClientConnections()
@@ -79,6 +90,7 @@ func TestFormsInTheBrowser(t *testing.T) {
 		"clearedOnEdit": true,
 		"added":         true,
 		"listed":        true,
+		"addPosts":      1.0,
 		"afterStay":     stay,
 		"duplicate":     true,
 		"afterReopen":   map[string]any{"open": true, "field": "Tea", "cleared": true},

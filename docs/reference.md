@@ -13,13 +13,13 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md` |
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
 | `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, which no click may ever use; a server may leave it out of its page views, but must answer it as any page fetch; `docs/navigation.md` |
-| `X-Templstack-Refresh: NAME,NAME` | response of a successful procedure call: the shards `cx.Refresh` named, which the browser renders again; `docs/shards.md` |
+| `X-Templstack-Refresh: NAME,NAME` | response of a successful procedure call: the shards `cx.Refresh` named, which the browser renders again; those of `ui.Refreshes` whose render the answer carries too; `docs/shards.md`, `docs/singleflight.md` |
 | `X-Templstack-Refresh-Page: 1` | response of a successful procedure call, or the stay answer of a form submission of the runtime: `cx.RefreshPage` asks the browser to refresh the page in place, instead of the shards the answer names; `docs/refresh.md` |
 | `X-Templstack-Poll: MS` | response of a shard request, 200 or unchanged 204: the wait before the next poll that `ui.PollIn` asked for, 0 (stop) or 1000 to 86400000; `docs/shardoptions.md` |
 | `X-Templstack-Digest` | response of a successful shard request: the digest of its content, 22 characters of base64url. Request: the digest of the content the page shows, sent while the instance's values are those it was rendered for; the same digest is answered 204 without a body; `docs/shards.md` |
 | `X-Templstack-Redirect` | response, status 204: the destination of a redirect, for a page fetched with `X-Templstack-Navigate: 1`, a procedure call, a shard request or a form submission; `docs/server.md` |
 | `X-Templstack-Live: reconnect` | response, any status, whose request started a session (`ui.StartSession`) or ended one it carried (`ui.EndSession`): the page makes its live connection again, which keeps the audience it started with; not acted on for the live connection's own answer; `docs/liveshards.md`, "Audiences" |
-| `X-Templstack-Stay` | response of a form submission of the runtime, status 204: `1` after `cx.Stay()`, `keep` after `cx.Stay(ui.KeepValues)`; the page stays; `docs/forms.md` |
+| `X-Templstack-Stay` | response of a form submission of the runtime, status 204: `1` after `cx.Stay()`, `keep` after `cx.Stay(ui.KeepValues)`; the page stays; status 200 `application/json` `{"shards": [...]}` when it carries the render of shards (`ui.Refreshes`, `docs/singleflight.md`); `docs/forms.md` |
 | `X-Templstack-Flash` | response of a procedure call or a form submission of the runtime, status 2xx or 422, that does not redirect: the flash of `ui.Flash`: `kind:text` form-encoded as Go's `url.QueryEscape` writes it (a space as `+`, every byte but `A-Z a-z 0-9 - _ . ~` as `%XX`); the runtime decodes it and dispatches `templstack:flash` with `detail: { kind, text }`, which a page script reads instead of the header; `docs/sessions.md` |
 
 ## Attributes and markers
@@ -102,6 +102,9 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | `serviceWorker.js` | the service worker, scope `/` (`Service-Worker-Allowed: /`): under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) the built-in one or `Worker.Source` after a line naming the build; without it a worker that deletes the site's caches and unregisters; `docs/serviceworker.md` |
 | `serviceWorkerBuild.js` | under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) only: `version`, `buildFiles`, `publicFiles`, `runtimeFiles` (the tree's own `exprs.js` and `pages.js`), `integrity`; `docs/serviceworker.md` |
 
+A submission in place of a form declared with `ui.Refreshes` adds the pair
+`_shards` to its body, the requests of the shards' instances
+(`docs/singleflight.md`); a field's name never starts with `_`.
 A form's submission is a `POST` to its page's own URL with `_form` (and
 `_key` for an instance); the hooks of direct uploads add
 `_upload=begin|sign|complete|abort` with a JSON body, so `_upload` is a
@@ -245,7 +248,9 @@ digest.
   Browser navigation: `Go`, `Replace`, `Back`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
   `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
   Browser calls: `CopyText` (awaited, a `bool`), `After`, `Vibrate`, `PostToWorker` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
-  Call policies, the last argument of `NewProc0` to `NewProc3`: `CallPolicy`
+  Procedure options (`ProcOption`) of `NewProc0` to `NewProc3`: `Refreshes`
+  (a `RefreshOption`, also a `FormOption`), the shards whose render the
+  answer may carry (`docs/singleflight.md`), and the call policy, `CallPolicy`
   with `Overlap` (default), `Drop`, `Latest`, `Queue` (`docs/server.md`).
   Events: `Cx.Emit` (`docs/server.md`).
   Streams: `NewStream0` to `NewStream3`, `Stream0` to `Stream3` (`Each`,
@@ -259,7 +264,8 @@ digest.
   `context.Context` (`docs/sessions.md`); `SnapshotVisitor`, the visitor
   snapshots belong to under a session cookie of the application's own
   (`docs/security.md`).
-  Forms: `NewForm` with `FormOption` and its values `UploadLimit`,
+  Forms: `NewForm` with `FormOption` and its values `Refreshes`
+  (`docs/singleflight.md`), `UploadLimit`,
   `Sensitive` (fields never given back, `docs/forms.md`) and
   `Direct` (`DirectUpload` with `Begin`, `Sign`, `Complete`, `Abort`;
   `FileInfo`, `Parts`; a stored file field is a `StoredFile` or a slice of
@@ -344,6 +350,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `NewPlain(t, h, host) *Client` | a client as `New`, but a browser on the plain HTTP page `http://host`: no TLS, no `Sec-Fetch-*`, a jar that keeps no `Secure` or prefixed cookie; on a local host (`localhost`, a loopback address) it sends `Sec-Fetch-*` and keeps them, as a browser does there |
 | `Client.Header` | headers sent with every request, under the helper's own |
 | `Client.With(t) *Client` | the same handler and cookies, a copy of `Header`, reporting to `t`: for subtests |
+| `Client.Showing(placements...) *Client` | the same visitor, whose next calls and submissions in place carry the placements' requests, as for shards declared with `ui.Refreshes` (`docs/singleflight.md`) |
 | `Client.Get(path) *Answer` | a page loaded as a document |
 | `Client.Navigate(path) *Answer` | a page fetched by the runtime's navigation in place |
 | `Client.Call(proc, args...) *Answer` | a call of the declared procedure, the arguments checked as a call site checks them |
@@ -360,6 +367,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Answer.RefreshesPage()` | whether the answer asks to refresh the page (`cx.RefreshPage`) |
 | `Answer.Emitted() []Event` | the events of `cx.Emit`, in order; `Event` has `Name` and `Detail` |
 | `Answer.Shard(shard, n) Placement` | the nth placement of a shard, from 1, nested ones included; `Placement` is what `Refresh` takes |
+| `Answer.Rendered(p) *Answer` | the render the answer carries for the placement `p` (`Client.Showing`), as the answer of its own request; nil for none |
 | `Answer.FormErrors()` | the field errors of a 422 in place; empty map for none, nil for another answer |
 | `Answer.Stayed()` | a stay, and whether it keeps the values |
 | `Answer.Flash()` | the flash by a redirect's cookie or an answer's header |
@@ -373,6 +381,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | Limit | Value |
 | --- | --- |
 | request body, procedure or shard | 1 MiB, 1048576 bytes (`docs/server.md`) |
+| shard instances a call or a submission in place carries | 16, rendered for one POST, which middleware that limits by request counts once; their ids and values are the visitor's (`browser/testdata/procedures.json`, `docs/singleflight.md`) |
 | elements and fields in one value | 100000 |
 | nesting of slices and structs | 8 levels |
 | signals in a shard's scope | 4096 |

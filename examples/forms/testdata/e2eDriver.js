@@ -155,11 +155,16 @@ if (sessionStorage.getItem("e2eStep") === "document422") {
   result.clearedOnEdit = await until(() => error() === "");
 
   // A stay: the dialog stays open, the field is reset, the list shows the
-  // item, the flash and then the event arrive.
+  // item, the flash and then the event arrive; the list's new content came
+  // with the stay (ui.Refreshes): one POST.
+  const posts = async () => Number(await (await fetch("/e2e/posts")).text());
+  const before = await posts();
   input().value = "Tea";
   $(".add-submit").click();
   result.added = await until(() => added.length === 1);
   result.listed = await until(() => [...document.querySelectorAll(".items li")].some((li) => li.textContent === "Tea"));
+  await wait(100);
+  result.addPosts = (await posts()) - before;
   result.afterStay = { open: $("dialog.add").open, field: input().value, error: error(), url: location.pathname + location.search, history: history.length };
 
   // A refusal, then the dialog closed and opened again: Reset cleared the

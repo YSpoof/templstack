@@ -3,7 +3,7 @@
 // holds the swap, and the navigations that have neither.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fakeFetch, h, makeDocument } from "./fakeDom.mjs";
+import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { follow } from "../expr.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { leaveLimit } from "../leave.js";
@@ -175,3 +175,20 @@ test("a click handler's call is aborted with the page and sent without keepalive
   owner.dispose();
   assert.deepEqual([requests[0].init.keepalive, requests[0].aborted], [false, true]);
 });
+
+// A leave handler's call outlives its page: it carries no shard instance
+// (add-single-flight), whatever its procedure declares.
+for (const [driver, setup, clickB] of drivers) {
+  test(`${driver}: a leave handler's call of a procedure that declares shards carries none`, async (t) => {
+    let page;
+    const s = await setup(t, { start: () => page.owner.dispose() });
+    const panel = [comment("ts# app.panel 1 []"), h("p", {}, "panel"), comment("/ts#")];
+    page = leaving(s.doc, panel, { entry: ["app.save", "overlap", ["app.panel"]] });
+    clickB(s);
+    await settle();
+    assert.deepEqual(page.log.slice(1), [["call", "/a", ["7"]]], "the body is the plain array");
+    assert.equal(page.calls.length, 1);
+    answer(page.calls[0]);
+    await settle();
+  });
+}

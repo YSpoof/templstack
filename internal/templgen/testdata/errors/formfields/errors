@@ -14,3 +14,6 @@ bad.templ:19:52: an <input type="radio"> with signup.Field() needs its value wri
 bad.templ:20:49: an <input type="checkbox"> with signup.Field() needs its value written once, outside a condition and not as a reactive attribute
 bad.templ:22:11: an <input> with signup.Field() needs its type written as a constant, such as type="email"
 bad.templ:23:24: an <input type="radio"> with signup.Field() needs its value written once, outside a condition and not as a reactive attribute
+bad.templ:26:11: an <input> with signup.Field() needs its binding written once, outside a condition
+bad.templ:27:11: an <input> with signup.Field() needs its reactive value written once, outside a condition
+bad.templ:28:27: an <input> with signup.Field() needs its reactive checked written once, outside a condition

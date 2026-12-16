@@ -98,13 +98,32 @@ const (
 	SubmissionInPlace                    // a form submitted by the runtime
 )
 
+// Rider is a shard instance a call or a submission carries
+// (uitest.Client.Showing): the shard's name and the body of its request.
+type Rider struct {
+	Name string
+	Body []byte
+}
+
+// Inline is the render of a shard instance a mutation's answer carries:
+// HTML nil for an unchanged digest, Poll nil when the render asked none.
+type Inline struct {
+	Name, Instance, Token, Digest string
+	HTML                          *string
+	Poll                          *int64
+}
+
 // What ui/uitest calls: the encoders of requests (ui/testwire.go) and the
 // readers of answers (ui/testread.go).
 var (
 	// EncodeCall returns the path and the body of a call of the declared
-	// procedure proc with args, checked against its parameters, and the
-	// type of its result.
-	EncodeCall func(proc any, args []any) (path string, body []byte, result reflect.Type, err error)
+	// procedure proc with args, checked against its parameters, carrying
+	// riders, checked against the shards it declares, and the type of its
+	// result.
+	EncodeCall func(proc any, args []any, riders []Rider) (path string, body []byte, result reflect.Type, err error)
+	// FormRiders returns the pair of a submission in place of the form
+	// name that carries riders, checked against the shards it declares.
+	FormRiders func(name string, riders []Rider) (pair, value string, err error)
 	// EncodeStream is EncodeCall for a declared stream; the type is the one
 	// of its values.
 	EncodeStream func(stream any, args []any) (path string, body []byte, value reflect.Type, err error)
@@ -137,6 +156,12 @@ var (
 	ReadFlash func(status int, h http.Header, plain bool) (kind, text string)
 	// ReadFormErrors returns the field errors of a submission's answer.
 	ReadFormErrors func(status int, h http.Header, body []byte) (map[string]string, error)
+	// ReadInline returns the shard renders an answer carries, none for an
+	// answer without them.
+	ReadInline func(status int, h http.Header, body []byte) ([]Inline, error)
+	// InlineAnswer returns the answer of the shard's own request that the
+	// render e stands for.
+	InlineAnswer func(e Inline) (status int, h http.Header, body string)
 	// ReadResult returns a call's result as a value of type t.
 	ReadResult func(status int, h http.Header, body []byte, t reflect.Type) (reflect.Value, error)
 	// ReadFrames returns a stream's values of type t and whether it failed

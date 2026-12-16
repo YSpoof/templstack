@@ -156,6 +156,15 @@ func TestPlainSignIn(t *testing.T) {
 	}
 }
 
+func TestAddInOneTrip(t *testing.T) {
+	c := uitest.New(t, Handler())
+	shown := c.Get("/").Shard(list, 1)
+	answer := c.Showing(shown).Call(add, "milk")
+	if r := answer.Rendered(shown); r == nil || !strings.Contains(r.Clean(), "<li>milk</li>") {
+		t.Errorf("added: %d %q", answer.Status, answer.Body)
+	}
+}
+
 // TestDocsSnippets: every Go snippet of docs/testing.md is a test of this
 // file, so the guide's code runs.
 func TestDocsSnippets(t *testing.T) {

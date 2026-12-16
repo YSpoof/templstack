@@ -36,28 +36,29 @@ type Proc3[A, B, C, R Value] struct{ name string }
 // Arguments arrive from the browser and are user input: fn has to validate
 // them and check that the caller may do what it asks.
 //
-// policy, at most one, says what the browser does with a call made while
-// one is under way; see CallPolicy. Without it calls overlap.
-func NewProc0[R Value](name string, fn func(cx *Cx) R, policy ...CallPolicy) Proc0[R] {
-	registerProc(name, fn, policy)
+// opts are at most one CallPolicy, which says what the browser does with a
+// call made while one is under way (without it calls overlap), and
+// Refreshes, the shards whose render the answer may carry.
+func NewProc0[R Value](name string, fn func(cx *Cx) R, opts ...ProcOption) Proc0[R] {
+	registerProc(name, fn, opts)
 	return Proc0[R]{name: name}
 }
 
 // NewProc1 creates the procedure name from fn. See NewProc0.
-func NewProc1[A, R Value](name string, fn func(cx *Cx, a A) R, policy ...CallPolicy) Proc1[A, R] {
-	registerProc(name, fn, policy)
+func NewProc1[A, R Value](name string, fn func(cx *Cx, a A) R, opts ...ProcOption) Proc1[A, R] {
+	registerProc(name, fn, opts)
 	return Proc1[A, R]{name: name}
 }
 
 // NewProc2 creates the procedure name from fn. See NewProc0.
-func NewProc2[A, B, R Value](name string, fn func(cx *Cx, a A, b B) R, policy ...CallPolicy) Proc2[A, B, R] {
-	registerProc(name, fn, policy)
+func NewProc2[A, B, R Value](name string, fn func(cx *Cx, a A, b B) R, opts ...ProcOption) Proc2[A, B, R] {
+	registerProc(name, fn, opts)
 	return Proc2[A, B, R]{name: name}
 }
 
 // NewProc3 creates the procedure name from fn. See NewProc0.
-func NewProc3[A, B, C, R Value](name string, fn func(cx *Cx, a A, b B, c C) R, policy ...CallPolicy) Proc3[A, B, C, R] {
-	registerProc(name, fn, policy)
+func NewProc3[A, B, C, R Value](name string, fn func(cx *Cx, a A, b B, c C) R, opts ...ProcOption) Proc3[A, B, C, R] {
+	registerProc(name, fn, opts)
 	return Proc3[A, B, C, R]{name: name}
 }
 
@@ -112,6 +113,9 @@ type proc struct {
 	// policy is what the browser does with overlapping calls; the payload
 	// carries it.
 	policy CallPolicy
+	// refreshes returns the names of the shards the procedure declares
+	// (Refreshes), nil for none; a stream declares none.
+	refreshes func() []string
 	// stream is set for a stream (stream.go): procedures and streams share
 	// the table, so a name is unique across both.
 	stream *streamSpec
@@ -152,17 +156,28 @@ func checkProcType(name, what string, t reflect.Type) {
 }
 
 // registerProc records fn under name for the call endpoint, with its
-// policy.
-func registerProc(name string, fn any, policy []CallPolicy) {
+// options.
+func registerProc(name string, fn any, opts []ProcOption) {
 	v := namedFunc("procedure", name, fn)
-	pol := onePolicy(name, policy)
+	var policies []CallPolicy
+	var refreshes []RefreshOption
+	for _, o := range opts {
+		switch o := o.(type) {
+		case CallPolicy:
+			policies = append(policies, o)
+		case RefreshOption:
+			refreshes = append(refreshes, o)
+		}
+	}
+	pol := onePolicy(name, policies)
+	declared := declaredShards("procedure", name, refreshes)
 	params := make([]reflect.Type, v.Type().NumIn()-1)
 	for i := range params {
 		params[i] = v.Type().In(i + 1)
 		checkProcType(name, fmt.Sprintf("argument %d", i+1), params[i])
 	}
 	checkProcType(name, "the result", v.Type().Out(0))
-	addProc(procEndpoint.key, name, &proc{fn: v, params: params, policy: pol})
+	addProc(procEndpoint.key, name, &proc{fn: v, params: params, policy: pol, refreshes: declared})
 }
 
 // addProc records p, a procedure or a stream (kind: the key of its

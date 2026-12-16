@@ -319,7 +319,10 @@ run has ended and the shard requests pending at that moment have ended; then
 the signal's value shows: the result the handler wrote with `Set`, the value a
 shard render brought, or, after a failed call, the value it had before. So
 the page goes from the guess to the answer, and to the shards a call
-refreshed, without showing the old value in between. A `Set` during a layer
+refreshed, without showing the old value in between. The requests of the
+shards a procedure declares with `ui.Refreshes` ride with the call and are
+pending too: the layer ends once the content its answer carried is shown
+(`docs/singleflight.md`). A `Set` during a layer
 writes the value under it, shown when the layers end.
 
 - The run ends when the handler returns, or stops at a call that failed, was

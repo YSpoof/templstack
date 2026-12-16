@@ -75,7 +75,7 @@ Reading order for a newcomer:
 | [proc_policy](proc_policy) | the request policy of a procedure: `Overlap`, `Drop`, `Latest`, `Queue` | `docs/server.md` |
 | [procedures](procedures) | a server function called from a handler, `Pending`, `Failed` | `docs/server.md` |
 | [redirects](redirects) | `ui.Redirect`, `ui.Moved`, `cx.Redirect` after `ui.LocalPath`, `ui.AllowRedirect` | `docs/server.md`, `docs/securityanswers.md` |
-| [refresh](refresh) | `cx.Refresh` from a procedure, `x.Refresh()` in a handler | `docs/shards.md` |
+| [refresh](refresh) | `cx.Refresh` from a procedure, `x.Refresh()` in a handler; `ui.Refreshes(&list)`: the call's answer carries the list, one round trip | `docs/shards.md`, `docs/singleflight.md` |
 | [refs](refs) | element references: `Ref`, `Attr`, `Focus`, `Select`, `ShowModal`, `Close`, a dialog; `ElementByID` gives the focus back to a button of another shard | `docs/refs.md` |
 | [routing](routing) | pages from files, a path parameter, a layout, the error page | `docs/routing.md` |
 | [rules](rules) | `ui.Rules`: a redirect with a wildcard, one over a page followed in place, a header | `docs/rules.md` |

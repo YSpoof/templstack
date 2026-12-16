@@ -37,6 +37,8 @@ var (
 	List = ui.NewShard0("lan.list", func() templ.Component { return templ.Raw("list") })
 	// Refresh names a shard of lan and one of web.
 	Refresh = ui.NewProc0("lan.refresh", func(cx *ui.Cx) string { cx.Refresh(List, admin.Stats); return "" })
+	// Flight declares a shard of lan and one of web, and refreshes both.
+	Flight = ui.NewProc0("lan.flight", func(cx *ui.Cx) string { cx.Refresh(List, admin.Stats); return "" }, ui.Refreshes(List, admin.Stats))
 	// Stay is a form that stays on the page and refreshes a shard of lan
 	// and one of web.
 	Stay = ui.NewForm("lan.stay", func(cx *ui.Cx, in struct{ X string }) error {

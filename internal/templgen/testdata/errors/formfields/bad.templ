@@ -22,4 +22,8 @@ templ Bad(kind string) {
 	<input { signup.Field("Name")... } { Attr("type", If(show.Get(), "text", "password"))... }/>
 	<input type="radio" { signup.Field("Name")... } { Attrs("title", "x", "value", If(show.Get(), "a", "b"))... }/>
 	<input type="radio" value="a" { signup.Field("Name")... } { Attr("title", If(show.Get(), "a", "b"))... }/>
+	{{ name := State(ctx, "") }}
+	<input { signup.Field("Name")... } if kind != "" { { Bind(name)... } }/>
+	<input { signup.Field("Name")... } if kind != "" { { Attr("value", name.Get())... } }/>
+	<input type="checkbox" { signup.Field("Name")... } if kind != "" { { Attr("checked", show.Get())... } }/>
 }

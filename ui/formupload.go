@@ -11,34 +11,41 @@ import (
 // File uploads (form-uploads): a form whose input has a file field is a
 // multipart form, whose body is bounded by its upload limit.
 
-// FormOption changes a form created by NewForm: UploadLimit, Direct or
-// Sensitive.
-type FormOption struct {
+// formSetting is the FormOption of UploadLimit, Direct and Sensitive.
+type formSetting struct {
 	uploadLimit int64
 	direct      *DirectUpload
 	sensitive   []string // non-nil for Sensitive
 }
 
+func (formSetting) formOption() {}
+
 // formOptions marks the sensitive fields of the form name among fields
 // (Sensitive, panicking as it says), and returns its upload limit
-// (uploadLimit) and its direct upload hooks, nil without them
-// (directOption).
-func formOptions(name string, fields map[string]render.FormField, opts []FormOption) (limit int64, direct *DirectUpload) {
-	var limits []FormOption
+// (uploadLimit), its direct upload hooks, nil without them
+// (directOption), and its declared shards (declaredShards).
+func formOptions(name string, fields map[string]render.FormField, opts []FormOption) (limit int64, direct *DirectUpload, refreshes func() []string) {
+	var limits []formSetting
 	var directs []*DirectUpload
+	var declared []RefreshOption
 	for _, o := range opts {
-		switch {
-		case o.sensitive != nil:
-			if err := render.SetSensitive(fields, o.sensitive); err != nil {
-				panic(fmt.Sprintf("ui: form %q: %v", name, err))
+		switch o := o.(type) {
+		case RefreshOption:
+			declared = append(declared, o)
+		case formSetting:
+			switch {
+			case o.sensitive != nil:
+				if err := render.SetSensitive(fields, o.sensitive); err != nil {
+					panic(fmt.Sprintf("ui: form %q: %v", name, err))
+				}
+			case o.direct != nil:
+				directs = append(directs, o.direct)
+			default:
+				limits = append(limits, o)
 			}
-		case o.direct != nil:
-			directs = append(directs, o.direct)
-		default:
-			limits = append(limits, o)
 		}
 	}
-	return uploadLimit(name, fields, limits), directOption(name, fields, directs, len(limits) > 0)
+	return uploadLimit(name, fields, limits), directOption(name, fields, directs, len(limits) > 0), declaredShards("form", name, declared)
 }
 
 // UploadLimit sets the most bytes the body of a submission of a form with
@@ -47,11 +54,11 @@ func formOptions(name string, fields map[string]render.FormField, opts []FormOpt
 // not positive, given twice, or given to a form without a file field
 // panics, naming the form. Check the size or the type of one file in the
 // form's function, and return Invalid for it.
-func UploadLimit(bytes int64) FormOption { return FormOption{uploadLimit: bytes} }
+func UploadLimit(bytes int64) FormOption { return formSetting{uploadLimit: bytes} }
 
 // uploadLimit returns the upload limit of the form name with fields: 0 for
 // a form without a file field, else its option's or the default.
-func uploadLimit(name string, fields map[string]render.FormField, opts []FormOption) int64 {
+func uploadLimit(name string, fields map[string]render.FormField, opts []formSetting) int64 {
 	files := render.HasFiles(fields)
 	switch {
 	case len(opts) > 1:
@@ -74,6 +81,12 @@ func init() {
 			return f.limit, true
 		}
 		return 0, false
+	}
+	render.FormRefreshes = func(name string) []string {
+		if f := lookupForm(name); f != nil {
+			return f.refreshes()
+		}
+		return nil
 	}
 	render.FormDirect = func(name string) []string {
 		if f := lookupForm(name); f != nil && f.direct != nil {

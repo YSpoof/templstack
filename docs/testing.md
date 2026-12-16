@@ -314,6 +314,29 @@ A placement is not bound to its client: to test what a visitor who is
 signed out gets, take it from a signed-in client's page and refresh it from
 a client without the session, then read `Status` (`TestRecipeShardSignedOut`).
 
+For a procedure or form declared with `ui.Refreshes`
+([singleflight.md](singleflight.md)), `c.Showing(placements...)` returns a
+client, the same visitor, whose next calls and submissions in place carry
+the placements' requests as the runtime sends them; `answer.Rendered(p)`
+returns the render the answer carries for `p` as the answer of the
+placement's own request (status 200, its headers, the content as `Body`,
+so `Clean` and `Shard` work on it), or nil when there is none: the function
+did not refresh the shard, or the shard is behind other middleware.
+`Value`, `Stayed`, `Refreshes` and `Emitted` read such answers as any.
+A placement of a shard the procedure or form does not declare, more than
+16, or `Showing` with a submission without `InPlace` fails the test.
+
+```go
+func TestAddInOneTrip(t *testing.T) {
+	c := uitest.New(t, Handler())
+	shown := c.Get("/").Shard(list, 1)
+	answer := c.Showing(shown).Call(add, "milk")
+	if r := answer.Rendered(shown); r == nil || !strings.Contains(r.Clean(), "<li>milk</li>") {
+		t.Errorf("added: %d %q", answer.Status, answer.Body)
+	}
+}
+```
+
 ## Forms
 
 ```go

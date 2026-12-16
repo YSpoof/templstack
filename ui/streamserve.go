@@ -86,7 +86,7 @@ func serveStream(rw http.ResponseWriter, r *http.Request, protection *http.Cross
 		http.NotFound(rw, r)
 		return
 	}
-	serveChecked(rw, r, protection, streamEndpoint, name, p.params, func(rw http.ResponseWriter, r *http.Request, args []reflect.Value) {
+	serveChecked(rw, r, protection, streamEndpoint, name, p.params, nil, func(rw http.ResponseWriter, r *http.Request, args []reflect.Value, _ []rider) {
 		runStream(rw, r, p, name, args)
 	})
 }

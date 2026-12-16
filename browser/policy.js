@@ -2,7 +2,9 @@
 // call made while a call of the same procedure is under way on the page.
 // The server writes the policy into the procedure's payload entry: the name
 // alone for overlap, [name, policy] otherwise, and [name, policy, "restart"]
-// for a stream declared with ui.Restart, overlap written then.
+// for a stream declared with ui.Restart, overlap written then, and [name,
+// policy, SHARDS] for a procedure declared with ui.Refreshes, SHARDS the
+// names of the shards whose render its answer may carry.
 // browser/testdata/procedures.json pins the names for both sides.
 
 const fail = (message) => {
@@ -18,16 +20,31 @@ const policies = new Set(["drop", "latest", "queue"]);
 export const isPolicy = (value) => typeof value === "string" && policies.has(value);
 
 /**
+ * isShardName reports whether value is of the form of a shard's name, the
+ * server's rule of procedure and shard names.
+ */
+const shardNameForm = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+export const isShardName = (value) => typeof value === "string" && shardNameForm.test(value);
+
+/**
+ * isShardNames reports whether list is an array of unique shard names, not
+ * empty.
+ */
+export const isShardNames = (list) => Array.isArray(list) && list.length > 0 && list.every(isShardName) && new Set(list).size === list.length;
+
+/**
  * procedureEntry reads a procedure's payload entry: { name, policy,
- * restart }.
+ * restart, shards }, shards the names it declares with ui.Refreshes.
  */
 export const procedureEntry = (entry) => {
-  if (typeof entry === "string" && entry !== "") return { name: entry, policy: "overlap", restart: false };
+  if (typeof entry === "string" && entry !== "") return { name: entry, policy: "overlap", restart: false, shards: [] };
   const named = Array.isArray(entry) && typeof entry[0] === "string" && entry[0] !== "";
+  const written = named && entry.length === 3 && (isPolicy(entry[1]) || entry[1] === "overlap");
   const pair = named && entry.length === 2 && isPolicy(entry[1]);
-  const restart = named && entry.length === 3 && entry[2] === "restart" && (isPolicy(entry[1]) || entry[1] === "overlap");
-  if (!pair && !restart) fail(`procedure expected, got ${JSON.stringify(entry)}`);
-  return { name: entry[0], policy: entry[1], restart };
+  const restart = written && entry[2] === "restart";
+  const shards = written && isShardNames(entry[2]);
+  if (!pair && !restart && !shards) fail(`procedure expected, got ${JSON.stringify(entry)}`);
+  return { name: entry[0], policy: entry[1], restart, shards: shards ? entry[2] : [] };
 };
 
 /**

@@ -111,7 +111,9 @@ prefers to carry `aria-invalid`, is the author's.
   or `aria-describedby` of the element's own, or on an `<input>` whose
   `type` is not a constant, is written inside a condition or is a reactive
   attribute (`Attr("type", ...)`), and the same for the `value` of a
-  checkbox or radio; and `ErrorFor` beside an `id`. A show-password toggle
+  checkbox or radio; on an `<input>` whose binding or reactive `value` or
+  `checked` is written inside a condition (`if edit { { Bind(s)... } }`);
+  and `ErrorFor` beside an `id`. A show-password toggle
   is written in the explicit style, its `name` and `value` by hand. An input
   that gets its `type` from attributes passed in (`{ attrs... }`) cannot be
   seen at generation: only `ui.Sensitive` keeps its password out of the

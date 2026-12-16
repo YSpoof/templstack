@@ -151,6 +151,12 @@ func TestDialogStays(t *testing.T) {
 		kind != "success" || text != "Added Tea." || len(events) != 1 || events[0] != (uitest.Event{Name: "app:added", Detail: "Tea"}) || answer.Header.Get("Set-Cookie") != "" {
 		t.Errorf("in place: %d %v", answer.Status, answer.Header)
 	}
+	// Showing the list: the stay answer carries its new content.
+	list := c.Get("/").Shard(itemList, 1)
+	shown := c.Showing(list).Submit("/", addItem, url.Values{"Name": {"Rice"}}, uitest.InPlace())
+	if stayed, _ := shown.Stayed(); !stayed || shown.Rendered(list) == nil || !strings.Contains(shown.Rendered(list).Clean(), "<li>Tea</li><li>Rice</li>") {
+		t.Errorf("showing the list: %d %q", shown.Status, shown.Body)
+	}
 	answer = c.Submit("/", addItem, url.Values{"Name": {"Milk"}})
 	kind, text = answer.Flash()
 	if answer.Status != http.StatusSeeOther || answer.Redirect() != "/" || kind != "success" || text != "Added Milk." ||
@@ -165,7 +171,7 @@ func TestDialogStays(t *testing.T) {
 	// own.
 	page := uitest.New(t, Handler()).Get("/")
 	clean := page.Clean()
-	for _, want := range []string{"<li>Tea</li><li>Milk</li>", `<p class="toast" role="status" hidden data-kind=""></p>`} {
+	for _, want := range []string{"<li>Tea</li><li>Rice</li><li>Milk</li>", `<p class="toast" role="status" hidden data-kind=""></p>`} {
 		if !strings.Contains(clean, want) {
 			t.Errorf("the page lacks %s", want)
 		}

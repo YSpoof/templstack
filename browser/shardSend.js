@@ -1,0 +1,305 @@
+// The requests of a shard instance (runtime.js bindShard): the request
+// body, the digest, sending and its answer, the queue that makes several
+// changes one request, the schedule of shardTiming.js, and the ride that
+// sends the next request inside a mutation's (shardRefresh.js). replace
+// shows new content; it is bindShard's.
+
+import { follow } from "./expr.js";
+import { precedes } from "./dom.js";
+import { announce, announceFailure } from "./appEvents.js";
+import { countRequest, handOver } from "./busy.js";
+import { currentEntry, mediaType, responseToken, scopedSignals } from "./shardRequest.js";
+import { inlineResponse } from "./shardRefresh.js";
+import { pollHeaderOf, shardTiming } from "./shardTiming.js";
+import { shardDigest, unchanged, withDigest } from "./shardDigest.js";
+import { sameAsShown, shardSwap } from "./transition.js";
+import { holdShard } from "./shardHold.js";
+import { staleAnswer, staleText } from "./stale.js";
+import { requestLife } from "./optimistic.js";
+import { afterBindings } from "./reactive.js";
+import { post, redirectOf, shardLimitProblems } from "./procedure.js";
+import { shardState, signalInfo } from "./wire.js";
+
+const shardPath = "/_templstack/shard/";
+
+/**
+ * shardSend sets up the requests of the instance of shard name between the
+ * comments start and end, whose marker gave words and args, in ctx; label
+ * names it in reports. replace(html, sent, token) shows an answer's content
+ * and reports whether nothing was kept (runtime.js); elements() returns the
+ * content's top-level elements. It returns queue(), which asks for one
+ * request, the instance's timing (shardTiming.js) and ride().
+ */
+export const shardSend = ({ ctx, name, instance, label, start, end, words, args, replace, elements }) => {
+  let controller = null; // of the request under way
+  let queued = false;
+  let loading = false; // the next request is a load or a poll (ctx.loadFetch)
+  let waiting = false; // a debounced change waits for its request
+  const overLimit = new Set(); // the limits reported since the last request that fit
+  let refusedReported = false;
+  let refusedTo = null; // a redirect destination the navigation refused, reported once
+  /**
+   * The shard's request state, which expressions read as x.Pending() and
+   * x.Failed(): this instance is busy while a request is queued or under
+   * way, until its owner is released.
+   */
+  const state = shardState(name, ctx);
+  const requests = requestLife(ctx.owner); // what optimistic layers wait for
+  let busy = false;
+  /**
+   * settled is the request whose answer is being put in place: idle from
+   * then on, so the new content binds with the state settled.
+   */
+  let settled = null;
+  const update = () => {
+    if (waiting || queued) requests.queued();
+    const now = !ctx.owner.disposed && (waiting || queued || (controller !== null && controller !== settled));
+    if (now !== busy) state.busy((busy = now));
+  };
+  /**
+   * failure marks error with short, the text x.Failed() shows for it.
+   */
+  const failure = (short, error) => Object.assign(error, { short });
+  const network = (error) => {
+    throw failure("network", error);
+  };
+  ctx.owner.onDispose(() => {
+    controller?.abort();
+    update();
+  });
+
+
+  /**
+   * requestBody is what a request carries now: the arguments and the
+   * signals of the instance's scope with their current values.
+   */
+  const requestBody = () => ({
+    instance,
+    args: args.map((a) => (a.signal ? [a.id, signalInfo.get(a.signal).typeText, currentEntry(a.signal)] : a.entry)),
+    signals: scopedSignals(ctx.signals, instance),
+  });
+  /**
+   * The digest of the content on the page, sent while the values are those
+   * it was rendered for (shardDigest.js).
+   */
+  const digest = shardDigest();
+
+  /**
+   * send sends the instance's request; through, when given, is the fetch of
+   * a ride (ride below), which resolves to its inline answer or to null.
+   */
+  const send = async (through) => {
+    queued = false;
+    // A load is part of showing the page: it does not empty the cache of
+    // fetched pages, as a render again does (ctx.loadFetch).
+    const fetch = through ?? (loading ? ctx.loadFetch : ctx.fetch);
+    const counted = through !== undefined || !loading; // a load or a poll leaves the page's busy mark
+    loading = false;
+    if (ctx.owner.disposed) return;
+    // A newer request carries newer values; the older answer is not wanted.
+    controller?.abort();
+    const mine = (controller = new AbortController());
+    const body = requestBody();
+    // A request the server would refuse is not sent: the content stays as it
+    // is, and each limit is reported once until a request fits again.
+    const { text, problems } = shardLimitProblems(body);
+    if (problems.length > 0) {
+      controller = null;
+      update();
+      state.ended("too large");
+      timing.ended(false);
+      // Told once when the shard goes over, as the console report is: a
+      // failure handler that writes an argument of the shard would feed
+      // itself without a request in between.
+      if (overLimit.size === 0) announceFailure(start, "shard", name, 0, "too large");
+      for (const { kind, message } of problems) {
+        if (overLimit.has(kind)) continue;
+        overLimit.add(kind);
+        console.error(`templstack: shard ${name} (instance ${instance}) not rendered again: ${message}`);
+      }
+      return;
+    }
+    overLimit.clear();
+    let ok = false;
+    let status = 0; // of the answer, 0 for none
+    let poll = null; // the answer's X-Templstack-Poll, null for none
+    const sent = digest.sendWith(text);
+    // What scripts hear once the bookkeeping is done: the markup was
+    // replaced (also when a request the update queued superseded this one),
+    // or the text x.Failed() was set to.
+    let replaced = false;
+    let failed = null;
+    const done = counted ? countRequest(start) : () => {};
+    try {
+      const response = await post(withDigest(fetch, sent), shardPath + encodeURIComponent(name), text, mine.signal).catch(network);
+      // A ride released without an answer: the instance ends as it was.
+      if (response === null) {
+        ok = true;
+        return;
+      }
+      status = response.status;
+      if (response.status === 400 || response.status === 413) {
+        // A superseded request sets nothing, as any superseded answer.
+        if (controller !== mine || mine.signal.aborted) return;
+        state.ended((failed = `status ${response.status}`));
+        // Server and browser limits may drift apart: say it once, clearly.
+        if (!refusedReported) console.error(`templstack: shard ${name} (instance ${instance}) refused by the server with status ${response.status}; its content stays as it is (its state may exceed a server limit)`);
+        refusedReported = true;
+        return;
+      }
+      if (!response.ok) throw failure(staleAnswer(response) ? staleText : `status ${response.status}`, new Error(`status ${response.status}`));
+      const to = redirectOf(response);
+      if (to !== null) {
+        // The content stays until the destination replaces the page; a
+        // superseded answer is ignored, as any is. The shard stays pending
+        // until the destination is shown or the page is left.
+        if (controller !== mine || mine.signal.aborted) return;
+        // A refused destination was reported once; the same answer again
+        // is not.
+        if (to === refusedTo) return;
+        handOver(start, done); // the navigation's mark takes over
+        if ((await follow(to, { replace: true, external: true, redirect: true })) === false) refusedTo = to;
+        return;
+      }
+      if (response.status === 204) {
+        // The page shows this content already: nothing changes on it.
+        if (!unchanged(response, sent)) throw failure("malformed response", new Error("status 204 without the digest sent"));
+        if (controller !== mine || mine.signal.aborted) return;
+        poll = pollHeaderOf(response);
+        state.ended("");
+        ok = true;
+        return;
+      }
+      if (mediaType(response) !== "text/html") throw failure("malformed response", new Error(`status ${response.status} without HTML`));
+      const html = await response.text().catch(network);
+      if (controller !== mine || mine.signal.aborted) return;
+      try {
+        const token = responseToken(response, name, ctx.dev);
+        // A listener of templstack:beforeshard may hold an answer that
+        // changes the page (shardHold.js); without a hold it goes on in this
+        // task. A held answer stays pending and is dropped as a superseded
+        // one when a newer request or the instance's release aborts it.
+        const held = sameAsShown(start, html, token) ? null : holdShard(start, name, instance, mine.signal, ctx.dev);
+        if (held !== null) {
+          await held;
+          if (controller !== mine || mine.signal.aborted) return;
+        }
+        // In a view transition when an element around the shard asked for
+        // one (transition.js); the answer may be superseded until it runs.
+        const swapped = shardSwap(start, end, html, token, () => {
+          if (controller !== mine || mine.signal.aborted) return false;
+          // Settled before the new content is bound: its bindings read
+          // this instance idle and without the last failure, as the server
+          // rendered it. A follow-up request (replace's queue) makes it
+          // busy again.
+          settled = mine;
+          state.ended("");
+          update();
+          const clean = replace(html, body.signals, token);
+          digest.applied(clean ? response : null, () => JSON.stringify(requestBody()));
+          replaced = true;
+        });
+        if (swapped) {
+          await swapped;
+          if (controller !== mine || mine.signal.aborted) return;
+        }
+      } catch (error) {
+        // A valid answer the browser could not put on the page (its end
+        // comment was moved, say): not a malformed response.
+        throw failure("update failed", error);
+      }
+      poll = pollHeaderOf(response);
+      state.ended("");
+      ok = true;
+    } catch (error) {
+      // Superseded, or the shard's owner was disposed: nothing to report.
+      if (controller !== mine || mine.signal.aborted) return;
+      state.ended((failed = error.short ?? "malformed response"));
+      console.error(`templstack: shard ${name} failed`, error);
+    } finally {
+      if (controller === mine) {
+        controller = null;
+        timing.ended(ok, status, poll);
+      }
+      update();
+      done();
+      // Scripts set up what the markup holds (its top-level elements, as
+      // they are now), or show the failure, and may ask again from their
+      // listener.
+      if (replaced && !ctx.owner.disposed) announce(start, "templstack:shard", { name, instance, elements: elements() });
+      if (failed !== null) announceFailure(start, "shard", name, status, failed);
+    }
+  };
+
+  // queue asks for one request, sent once the bindings of the current update
+  // are up to date, with the values it left; several changes make one
+  // request, also a refresh followed by a signal write in one handler.
+  // A ride may have taken the queued request already: nothing to send then.
+  const sending = {
+    anchor: start,
+    before: (other) => precedes(start, other.anchor),
+    run: () => {
+      if (queued) requests.sent(send());
+    },
+  };
+  const queue = () => {
+    if (queued) return;
+    queued = true;
+    update();
+    afterBindings(sending);
+  };
+  // When the instance asks: debounce, polling, a deferred or lazy load.
+  const timing = shardTiming({
+    ctx,
+    label,
+    start,
+    end,
+    words,
+    queue,
+    quiet: () => {
+      loading = true;
+      queue();
+    },
+    wait: (on) => {
+      waiting = on;
+      update();
+    },
+    idle: () => !queued && controller === null,
+    underWay: () => !queued && controller !== null,
+  });
+  /**
+   * ride sends the instance's next request inside a mutation's
+   * (shardRefresh.js): it ends with the entry land gives, as its own answer
+   * would, or as it was with release. null when the instance sends nothing
+   * now: released, a lazy one not loaded, over a limit.
+   */
+  const ride = () => {
+    // The work the ride takes over: a request queued, a debounced change
+    // waiting, a request under way. A release sends it after all.
+    const owed = queued || waiting || controller !== null;
+    if (ctx.owner.disposed || !timing.ride()) return null;
+    const { promise, resolve } = Promise.withResolvers();
+    let sent = null;
+    // send is synchronous up to the fetch, so sent is set on its return.
+    const through = (url, init) => {
+      sent = { text: init.body, digest: init.headers["X-Templstack-Digest"] ?? null };
+      return promise;
+    };
+    requests.sent(send(through));
+    update();
+    if (sent === null) return null;
+    const mine = controller;
+    return {
+      name,
+      instance,
+      ...sent,
+      current: () => controller === mine && !mine.signal.aborted,
+      land: (entry) => resolve(inlineResponse(entry)),
+      release: () => {
+        resolve(null);
+        if (owed && controller === mine && !mine.signal.aborted) queue();
+      },
+    };
+  };
+  return { queue, timing, ride };
+};

@@ -360,7 +360,14 @@ type FormValues struct {
 	// Texts are the values sent, by name, of the fields that are no files,
 	// as sent: what a control shows again (FormOutcome.FieldText).
 	Texts map[string][]string
+	// Shards is the value of the pair ShardsPair, nil without it.
+	Shards []string
 }
+
+// ShardsPair is the pair of a submission in place that carries the shard
+// instances a form declared with ui.Refreshes may render (add-single-flight).
+// It names no field, since a field's name starts with a capital letter.
+const ShardsPair = "_shards"
 
 // DecodeForm reads a URL-encoded body into a new value of t, whose leaf
 // fields are fields (FormFields). A body over FormBodyBytes or with more
@@ -389,7 +396,7 @@ func DecodeForm(body io.Reader, t reflect.Type, fields map[string]FormField) (Fo
 }
 
 // decodePairs decodes the text values of a submission, by name, into a new
-// value of t, by the rules of DecodeForm. A file field takes only the empty
+// value of t, by the rules of DecodeForm, ShardsPair taken out. A file field takes only the empty
 // value, of a file input left empty, and stays without a file. The names
 // are looked up first, then the row slices are made (rowCount), then the
 // values set.
@@ -409,6 +416,13 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 		}
 		if !utf8.ValidString(name) {
 			return FormValues{}, errors.New("a field name is not UTF-8")
+		}
+		if name == ShardsPair {
+			if len(list) > 1 {
+				return FormValues{}, fmt.Errorf("%s is given %d times", name, len(list))
+			}
+			out.Shards = list
+			continue
 		}
 		f, row, ok := LookupField(fields, name)
 		if !ok {

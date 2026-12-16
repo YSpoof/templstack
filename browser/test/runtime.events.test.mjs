@@ -238,7 +238,7 @@ test("e.Detail() is a text detail, and empty for any other", async (t) => {
 // ui/emit_test.go), and the table holds only keys the tests know.
 test("application event names follow the shared table", () => {
   const shared = JSON.parse(readFileSync(new URL("../testdata/procedures.json", import.meta.url), "utf8"));
-  assert.deepEqual(Object.keys(shared).sort(), ["eventLimits", "eventNames", "policies", "restartEntries", "streamFrames", "streamLimits"]);
+  assert.deepEqual(Object.keys(shared).sort(), ["eventLimits", "eventNames", "policies", "restartEntries", "singleFlight", "streamFrames", "streamLimits"]);
   assert.deepEqual(shared.eventLimits, appEventLimits);
   assert.ok(shared.eventNames.length >= 10);
   for (const c of shared.eventNames) {

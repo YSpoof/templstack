@@ -222,6 +222,21 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       if (debounceTimer !== null) stopWaiting();
       else queue();
     },
+    /**
+     * ride tells whether the instance sends its request inside a
+     * mutation's now (runtime.js ride): not a lazy one not seen yet; a
+     * debounced change's wait ends without a request of its own.
+     */
+    ride: () => {
+      if (unseen()) return false;
+      refused = false;
+      if (debounceTimer !== null) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+        wait(false);
+      }
+      return true;
+    },
     bound: () => {
       if (every !== undefined && doc !== null) listen(doc, "visibilitychange", shown);
       if (words.has("defer")) loadContent();

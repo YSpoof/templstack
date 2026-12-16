@@ -30,7 +30,9 @@ import (
 // the marker [NAME, 0, KEY, FIELDS], KEY "" for the form itself and FIELDS
 // the paths of those fields, sorted. A form with sensitive fields
 // (ui.Sensitive) has the marker [NAME, LIMIT, KEY, FIELDS, SENSITIVE],
-// FIELDS [] without direct uploads and SENSITIVE their paths, sorted. In a
+// FIELDS [] without direct uploads and SENSITIVE their paths, sorted. A form
+// that declares shards (ui.Refreshes) has the marker [NAME, LIMIT, KEY,
+// FIELDS, SENSITIVE, SHARDS], SENSITIVE [] without sensitive fields. In a
 // shard rendered again, or outside HTTP, the action is "?_form=NAME" (and
 // "&_key=KEY"): the runtime posts to the document's URL. It panics when
 // form is no form, and when the form's package is behind middleware that
@@ -48,20 +50,24 @@ func FormRef(ctx context.Context, form any) templ.Attributer {
 	limit, multipart := render.FormUpload(name)
 	stored := render.FormDirect(name)
 	_, sensitive := render.FormSpec(name)
+	shards := render.FormRefreshes(name)
 	if multipart {
 		attrs = append(attrs, templ.KeyValue[string, any]{Key: "enctype", Value: "multipart/form-data"})
 	}
-	if multipart || key != "" || stored != nil || sensitive != nil {
+	if multipart || key != "" || stored != nil || sensitive != nil || shards != nil {
 		entry = append(entry, limit)
 	}
-	if key != "" || stored != nil || sensitive != nil {
+	if key != "" || stored != nil || sensitive != nil || shards != nil {
 		entry = append(entry, key)
 	}
-	if stored != nil || sensitive != nil {
+	if stored != nil || sensitive != nil || shards != nil {
 		entry = append(entry, append([]string{}, stored...))
 	}
-	if sensitive != nil {
-		entry = append(entry, sensitive)
+	if sensitive != nil || shards != nil {
+		entry = append(entry, append([]string{}, sensitive...))
+	}
+	if shards != nil {
+		entry = append(entry, shards)
 	}
 	marker, _ := json.Marshal(entry) // strings and a number: cannot fail
 	return append(attrs, templ.KeyValue[string, any]{Key: "data-ts-form", Value: render.Marker(ctx, string(marker))})

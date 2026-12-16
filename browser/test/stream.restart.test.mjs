@@ -126,11 +126,11 @@ test("the payload entry of a restarting stream, and the frames, are the shared t
   const shared = JSON.parse(readFileSync(new URL("../testdata/procedures.json", import.meta.url), "utf8"));
   assert.ok(shared.restartEntries.length >= 8);
   for (const { value, valid } of shared.restartEntries) {
-    if (valid) assert.deepEqual(procedureEntry(value), { name: value[0], policy: value[1], restart: true }, JSON.stringify(value));
+    if (valid) assert.deepEqual(procedureEntry(value), { name: value[0], policy: value[1], restart: true, shards: [] }, JSON.stringify(value));
     else assert.throws(() => procedureEntry(value), /procedure expected/, JSON.stringify(value));
   }
-  assert.deepEqual(procedureEntry(["feed", "drop"]), { name: "feed", policy: "drop", restart: false });
-  assert.deepEqual(procedureEntry("feed"), { name: "feed", policy: "overlap", restart: false });
+  assert.deepEqual(procedureEntry(["feed", "drop"]), { name: "feed", policy: "drop", restart: false, shards: [] });
+  assert.deepEqual(procedureEntry("feed"), { name: "feed", policy: "overlap", restart: false, shards: [] });
   assert.deepEqual(shared.streamFrames, streamFrames);
 });
 

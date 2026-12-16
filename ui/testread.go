@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/yspoof/templstack/internal/render"
@@ -30,6 +31,8 @@ func init() {
 	link.ReadFlash = readFlash
 	link.ReadFormErrors = readFormErrors
 	link.ReadResult = readResult
+	link.ReadInline = readInline
+	link.InlineAnswer = inlineAnswerOf
 	link.ReadFrames = readFrames
 	link.IsValueFrame = isValueFrame
 	link.CookieName = testCookieName
@@ -87,9 +90,11 @@ func readEmits(h http.Header) ([][2]string, error) {
 }
 
 // readStay reports whether the answer is a success that stays on the page,
-// and whether the controls keep their values.
+// and whether the controls keep their values: a 204, or a 200 that carries
+// the render of shards, of type application/json.
 func readStay(status int, h http.Header) (stayed, keep bool) {
-	if status != http.StatusNoContent {
+	media, _, _ := mime.ParseMediaType(h.Get("Content-Type"))
+	if status != http.StatusNoContent && (status != http.StatusOK || media != "application/json") {
 		return false, false
 	}
 	switch h.Get(stayHeader) {
@@ -146,7 +151,55 @@ func readResult(status int, h http.Header, body []byte, t reflect.Type) (reflect
 	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusOK || media != "application/json" {
 		return reflect.Value{}, fmt.Errorf("the answer has status %d and type %q, not a result of status 200: %q", status, h.Get("Content-Type"), excerpt(body))
 	}
+	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("{")) {
+		var answer struct {
+			Result jsontext.Value `json:"result"`
+		}
+		if err := json.Unmarshal(body, &answer); err != nil {
+			return reflect.Value{}, fmt.Errorf("the answer %.80s does not decode: %w", body, err)
+		}
+		body = answer.Result
+	}
 	return readTyped(body, t)
+}
+
+// readInline returns the shard renders an answer of status 200 carries
+// ({"result", "shards"} of a call, {"shards"} of a stay), none for any
+// other answer.
+func readInline(status int, h http.Header, body []byte) ([]link.Inline, error) {
+	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusOK || media != "application/json" || !bytes.HasPrefix(bytes.TrimSpace(body), []byte("{")) {
+		return nil, nil
+	}
+	var answer struct {
+		Shards []inlineEntry `json:"shards"`
+	}
+	if err := json.Unmarshal(body, &answer); err != nil {
+		return nil, fmt.Errorf("the shards of the answer do not decode: %w", err)
+	}
+	out := make([]link.Inline, len(answer.Shards))
+	for i, e := range answer.Shards {
+		out[i] = link.Inline{Name: e.Name, Instance: e.Instance, Token: e.Token, Digest: e.Digest, HTML: e.HTML, Poll: e.Poll}
+	}
+	return out, nil
+}
+
+// inlineAnswerOf returns the answer the shard's own request gets for the
+// render e: 200 with the content, its type, token, digest and poll, or the
+// 204 of an unchanged digest.
+func inlineAnswerOf(e link.Inline) (status int, h http.Header, body string) {
+	h = http.Header{}
+	h.Set(digestHeader, e.Digest)
+	if e.Poll != nil {
+		h.Set(pollHeader, strconv.FormatInt(*e.Poll, 10))
+	}
+	if e.HTML == nil {
+		return http.StatusNoContent, h, ""
+	}
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	if e.Token != "" {
+		h.Set(tokenHeader, e.Token)
+	}
+	return http.StatusOK, h, *e.HTML
 }
 
 // readTyped reads a typed value, [TYPE, value], as a value of type t.

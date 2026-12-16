@@ -41,8 +41,10 @@ func init() { list = ui.NewShard0("refresh.list", List) }
 // add adds an entry. Its argument comes from the browser, so it is checked
 // here. A refused title is an ordinary answer: the text says why, and an
 // empty text means added. Only a change asks for the list to render again:
-// cx.Refresh names the shard in the answer, and the browser renders every
-// instance of it on the page again.
+// cx.Refresh names the shard. add declares the list with ui.Refreshes, so
+// the browser sends the list's request with the call and the answer carries
+// its new content: one round trip. The list is assigned in init, so the
+// declaration takes its address.
 var add = ui.NewProc1("refresh.add", func(cx *ui.Cx, title string) string {
 	title = strings.TrimSpace(title)
 	switch {
@@ -54,7 +56,7 @@ var add = ui.NewProc1("refresh.add", func(cx *ui.Cx, title string) string {
 	addTitle(title)
 	cx.Refresh(list)
 	return ""
-})
+}, ui.Refreshes(&list))
 
 // toggle flips the entry with this ID. The ID comes from the browser: one
 // that names no kept entry changes nothing and answers false.

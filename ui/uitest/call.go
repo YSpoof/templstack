@@ -13,7 +13,8 @@ import (
 
 // Call calls the procedure declared as proc with args, as the runtime does,
 // and returns the answer: Value reads its result, Answer.Redirect,
-// Answer.Refreshes and Answer.Emitted what it asks of the page.
+// Answer.Refreshes and Answer.Emitted what it asks of the page, and
+// Answer.Rendered the shards of Showing it renders.
 //
 // args are checked against the procedure's parameters before the request,
 // as a call site checks them: the count must match; an argument assignable
@@ -24,7 +25,7 @@ import (
 // test, naming the argument's position and both types.
 func (c *Client) Call(proc any, args ...any) *Answer {
 	c.t.Helper()
-	path, body, result, err := link.EncodeCall(proc, args)
+	path, body, result, err := link.EncodeCall(proc, args, c.riders("uitest.Call"))
 	if err != nil {
 		c.t.Fatalf("uitest.Call: %v", err)
 	}

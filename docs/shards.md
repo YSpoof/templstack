@@ -133,6 +133,9 @@ var addTask = ui.NewProc1("todos.add", func(cx *ui.Cx, title string) string {
 
   func init() { todoList = ui.NewShard0("todos.list", TodoList) }
   ```
+- Declared with `ui.Refreshes(todoList)` (by address, `&todoList`, for one
+  assigned in `init`), the call's own answer carries the new content of each
+  instance: one round trip instead of two ([singleflight.md](singleflight.md)).
 
 ### Updated in place
 
@@ -482,6 +485,9 @@ answer keeps it true until the destination is shown or its load starts.
 response` (an answer that is not HTML), or `too large` (a request the browser
 did not send because it exceeds the server's limits, see Limits today). A
 successful render clears it; starting or superseding a request does not.
+An instance of a shard a procedure or form declares with `ui.Refreshes` is
+pending from the moment the call or submission is sent until its inline
+content is shown, or at once when the answer brings none for it.
 
 The state is per page and per shard name, shared by every instance of the
 shard on the page: `Pending()` is true while any instance is busy. A second
@@ -570,7 +576,9 @@ at most 8 levels; a nested shard sends no request when its parent renders again.
 ## What the component sees
 
 On a render again, `ui.Request(ctx)` is the shard request, not the page's, so
-`PathValue("id")` is empty: pass a path parameter as an argument. A status set
+`PathValue("id")` is empty: pass a path parameter as an argument. Rendered
+inside a mutation's answer (`ui.Refreshes`) it is the call's or the
+submission's request. A status set
 inside (`ui.NotFound`) is ignored. A failed or panicking render answers 500
 with no detail; the message and stack go to the log. A failure with a status
 (`ui.Fail`) answers that status (see Failing with a status).

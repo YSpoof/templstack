@@ -99,6 +99,9 @@ type element struct {
 	// spreads are where the Go code of its spread attributes starts in the
 	// template.
 	spreads []position
+	// conditional are those of spreads written inside a conditional
+	// attribute.
+	conditional []position
 	// computed are where its attribute names computed at run time start.
 	computed []position
 	// class and style count the Class and Style spreads the rewrite met.
@@ -130,6 +133,9 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 			pos := exprStart(a.Expression)
 			f.spreads[pos] = el
 			el.spreads = append(el.spreads, pos)
+			if conditional {
+				el.conditional = append(el.conditional, pos)
+			}
 		case *parser.ConditionalAttribute:
 			f.attributes(el, a.Then, true)
 			f.attributes(el, a.Else, true)

@@ -48,7 +48,7 @@ export const leaveMarker = (ref, payload, field = "leave") => ({ [`data-ts-${ref
  * (runtime.js, boot). field is the trigger's (leave/beforeFetch for
  * on.BeforeFetch); onCall runs as each call is sent.
  */
-export const leaving = (doc, extra = [], { type = "i", value = "7", answer, field, onCall } = {}) => {
+export const leaving = (doc, extra = [], { type = "i", value = "7", answer, field, onCall, entry = "app.save" } = {}) => {
   const log = [];
   const calls = fakeFetch((request) => {
     if (Array.isArray(request.body)) log.push(["call", doc.body.getAttribute("class"), request.body]);
@@ -63,7 +63,7 @@ export const leaving = (doc, extra = [], { type = "i", value = "7", answer, fiel
       forgetPages(doc);
     }
   };
-  doc.body.appendChild(h("form", { id: "draft", ...leaveMarker("c5.0", [[0, type, value], "app.save"], field) }, ...extra));
+  doc.body.appendChild(h("form", { id: "draft", ...leaveMarker("c5.0", [[0, type, value], entry], field) }, ...extra));
   doc.addEventListener("templstack:leave", (event) => log.push(["leave", doc.body.getAttribute("class"), event.detail.url, doc.getElementById("draft") !== null]));
   const owner = start(doc.body, table, { fetch });
   return { log, owner, calls: calls.requests, save: views.at(-1) };

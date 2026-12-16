@@ -1134,3 +1134,18 @@ was in flight), or that was added since, SHALL be left as it is, with no
 #### Scenario: Token renewed during the submission
 - **WHEN** a script writes a new token into a sensitive control while the submission is in flight, and the answer is a 422 in place or a stay that keeps the values
 - **THEN** the control keeps the new token and gets no `input` or `change`
+
+### Requirement: A binding beside Field is written once
+`templstack generate` SHALL refuse `Field` on an `<input>` whose binding
+(`Bind`, `BindAt`, `BindField`, `BindGroup`), or reactive `value` or
+`checked`, is written inside a condition. What a binding writes SHALL be
+decided by its type where the generator knows it: a bool binding writes
+`checked`, so on a text input `Field` still writes `value`.
+
+#### Scenario: Conditional binding
+- **WHEN** a template writes `<input { f.Field("Name")... } if edit { { Bind(name)... } }/>`
+- **THEN** generation fails: the binding is written inside a condition
+
+#### Scenario: Bool binding on a text input
+- **WHEN** a template writes `<input { f.Field("Name")... } { Bind(on)... }/>` with `on` a `Signal[bool]`
+- **THEN** `Field` writes the text sent as `value` after a failed submission

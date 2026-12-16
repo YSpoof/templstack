@@ -90,6 +90,24 @@ func TestRenderAgain(t *testing.T) {
 	}
 }
 
+// TestAddInOneTrip calls add as the browser does on a page that shows the
+// list: the call carries the list's request, and the answer its new
+// content, so the browser needs no second request. A refused title renders
+// nothing.
+func TestAddInOneTrip(t *testing.T) {
+	emptyTasks(t)
+	c := uitest.New(t, Handler())
+	shown := c.Get("/").Shard(list, 1)
+	answer := c.Showing(shown).Call(add, "Ship it")
+	rendered := answer.Rendered(shown)
+	if uitest.Value[string](answer) != "" || rendered == nil || !strings.Contains(rendered.Clean(), `<li class="open"><label><input type="checkbox"> Ship it</label></li>`) {
+		t.Fatalf("added: %q", answer.Body)
+	}
+	if answer := c.Showing(shown).Call(add, " "); answer.Rendered(shown) != nil {
+		t.Errorf("refused: %q", answer.Body)
+	}
+}
+
 // TestKeepsRecentEntries checks the cap: the list never holds more than
 // maxTasks entries, the newest ones, and IDs are not reused.
 func TestKeepsRecentEntries(t *testing.T) {

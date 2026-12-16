@@ -57,6 +57,9 @@ export class FakeFormData {
     }
     if (submitter?.getAttribute("name")) this.#pairs.push([submitter.getAttribute("name"), submitter.getAttribute("value") ?? ""]);
   }
+  append(name, value) {
+    this.#pairs.push([name, value]);
+  }
   [Symbol.iterator]() {
     return this.#pairs[Symbol.iterator]();
   }

@@ -183,3 +183,44 @@ test("a sensitive checkbox checked again during the submission stays checked", a
   await settle();
   assert.equal(p.remember.checked, true);
 });
+
+// Only an input, a select or a textarea holds what is sent: a button, a
+// fieldset or an output of a sensitive field's name is left alone.
+test("a button, fieldset or output named by a sensitive field is left alone", async (t) => {
+  const p = page(t, { formMarker: '["signin",0,"",[],["Password"]]', answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
+  const others = [h("button", { name: "Password", value: "go" }), h("fieldset", { name: "Password" }), h("output", { name: "Password" })];
+  for (const el of others) p.form.appendChild(el);
+  const seen = [];
+  for (const el of others) for (const type of ["input", "change"]) el.addEventListener(type, () => seen.push(`${el.localName} ${type}`));
+  await p.submit();
+  assert.equal(p.password.value, "");
+  assert.equal(others[0].value, "go");
+  assert.deepEqual(seen, []);
+});
+
+// A select-multiple sends each selected option: all of them are deselected,
+// also when the first one's value is "".
+test("a sensitive select-multiple loses every selected option", async (t) => {
+  const p = page(t, { formMarker: '["signin",0,"",[],["Codes"]]', answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
+  const options = [h("option", { value: "", selected: "" }, "none"), h("option", { value: "a", selected: "" }, "a"), h("option", { value: "b" }, "b")];
+  const codes = h("select", { name: "Codes", multiple: "" }, ...options);
+  p.form.appendChild(codes);
+  const seen = [];
+  for (const type of ["input", "change"]) codes.addEventListener(type, () => seen.push(type));
+  await p.submit();
+  assert.deepEqual(options.map((o) => o.selected), [false, false, false]);
+  assert.deepEqual(seen, ["input", "change"]);
+});
+
+test("a sensitive select-multiple chosen again during the submission keeps its options", async (t) => {
+  const gate = Promise.withResolvers();
+  const p = page(t, { formMarker: '["signin",0,"",[],["Codes"]]', answer: () => gate.promise.then(() => [422, json, JSON.stringify({ errors: { Email: "x" } })]) });
+  const options = [h("option", { value: "a", selected: "" }, "a"), h("option", { value: "b" }, "b")];
+  p.form.appendChild(h("select", { name: "Codes", multiple: "" }, ...options));
+  await p.submit();
+  options[1].selected = true;
+  gate.resolve();
+  await settle();
+  await settle();
+  assert.deepEqual(options.map((o) => o.selected), [true, true]);
+});

@@ -97,7 +97,7 @@ type DirectUpload struct {
 // *multipart.FileHeader field or with UploadLimit may not have it: those,
 // Direct given twice, and a nil Begin, Complete or Abort panic, naming the
 // form.
-func Direct(d DirectUpload) FormOption { return FormOption{direct: &d} }
+func Direct(d DirectUpload) FormOption { return formSetting{direct: &d} }
 
 // directOption returns the hooks of the form name, given as directs, after
 // the checks of Direct; limited reports an UploadLimit.

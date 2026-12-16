@@ -68,5 +68,23 @@
   {"value": ["app.clock", "Latest", "restart"], "valid": false},
   {"value": ["", "latest", "restart"], "valid": false},
   {"value": ["app.clock", "latest", "restart", 1], "valid": false}
- ]
+ ],
+ "singleFlight": {
+  "maxRiders": 16,
+  "entries": [
+   {"value": ["todos.add", "overlap", ["todos.list"]], "valid": true},
+   {"value": ["todos.add", "drop", ["todos.list", "todos.summary"]], "valid": true},
+   {"value": ["todos.add", "queue", ["a", "B-9_x.y"]], "valid": true},
+   {"value": ["todos.add", "overlap", []], "valid": false},
+   {"value": ["todos.add", "overlap", ["todos.list", "todos.list"]], "valid": false},
+   {"value": ["todos.add", "overlap", [""]], "valid": false},
+   {"value": ["todos.add", "overlap", ["../x"]], "valid": false},
+   {"value": ["todos.add", "overlap", [".x"]], "valid": false},
+   {"value": ["todos.add", "overlap", [1]], "valid": false},
+   {"value": ["todos.add", "overlap", "todos.list"], "valid": false},
+   {"value": ["todos.add", "Drop", ["todos.list"]], "valid": false},
+   {"value": ["todos.add", "overlap", ["todos.list"], "restart"], "valid": false},
+   {"value": ["", "overlap", ["todos.list"]], "valid": false}
+  ]
+ }
 }

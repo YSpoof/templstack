@@ -5,7 +5,6 @@ package e2e_test
 import (
 	_ "embed"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"testing"
 
@@ -54,7 +53,9 @@ var abilitiesPage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 // Chrome without a way to grant the clipboard permission, while a focused
 // tab may be allowed the write (both branches are tested in
 // browser/test/device.test.mjs); ui.After
-// reverts a signal after its delay, which a second click restarts.
+// reverts a signal after its delay, which a second click restarts. Chrome
+// runs in real time: under a virtual time budget the driver's timers would
+// run ahead of the clipboard's answer.
 func TestAbilitiesInTheBrowser(t *testing.T) {
 	gen.RegisterScript(abilitiesKey, abilitiesExpressions)
 	mux := http.NewServeMux()
@@ -71,10 +72,7 @@ func TestAbilitiesInTheBrowser(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(abilitiesPage))
 	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	seen := reactiveDump(t, srv.URL+"/")
+	seen := realTimeResult(t, mux, "/")
 	want := map[string]any{
 		"ready":       true,
 		"toggleShown": []any{"1", "0"}, "toggleHidden": []any{"1", "1"},

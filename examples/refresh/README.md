@@ -11,23 +11,25 @@ Run it from the repository's root and open <http://127.0.0.1:8080>:
 scripts/capped.sh go run ./examples/refresh
 ```
 
-Try: add an entry: the call's answer carries `X-Templstack-Refresh:
-refresh.list` (network tab), followed by one `POST` to
-`/_templstack/shard/refresh.list`. Tick an entry: the handler calls
+Try: add an entry: `add` declares the list with `ui.Refreshes(&list)`, so the
+call carries the list's request and its answer the list's new content, `{"result":
+..., "shards": [...]}` (network tab): one `POST`, no second request. Tick an entry: the handler calls
 `toggle`, then `list.Refresh()`, and the same request follows. Add an empty
 title: the procedure refuses and refreshes nothing. Open the page in two
 tabs: the other tab shows a change on its next refresh, not before; the server
 does not push.
 
 - `tasks.go`: the entries, kept in memory and capped; the procedures `add`,
-  which calls `cx.Refresh(list)`, and `toggle`; the shard `list`. It is
-  assigned in `init` because its own handlers refresh it, which would
-  otherwise be an initialization cycle.
+  which calls `cx.Refresh(list)` and declares it with `ui.Refreshes(&list)`,
+  and `toggle`; the shard `list`. It is assigned in `init` because its own
+  handlers refresh it, which would otherwise be an initialization cycle; the
+  declaration takes its address for the same reason.
 - `app.templ`: `Todos`, the page with the field and `@list.Component()`;
   `List`, the shard's component, whose checkbox calls `toggle` and then
   `list.Refresh()`.
 - `refresh_test.go`: the answer of each procedure with its header, the shard's
-  request on the wire, the cap.
+  request on the wire, the list in the call's answer (`Showing`, `Rendered`),
+  the cap. `refresh_e2e_test.go`: adding in Chrome costs one `POST`.
 
-Read `docs/shards.md` (Rendering again on request). After editing, regenerate:
+Read `docs/shards.md` (Rendering again on request) and `docs/singleflight.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/refresh`.

@@ -41,14 +41,16 @@ func serveCall(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 		http.NotFound(rw, r)
 		return
 	}
-	serveChecked(rw, r, protection, procEndpoint, name, p.params, func(rw http.ResponseWriter, r *http.Request, args []reflect.Value) {
-		runCall(rw, r, p, name, args)
+	serveChecked(rw, r, protection, procEndpoint, name, p.params, p.refreshes(), func(rw http.ResponseWriter, r *http.Request, args []reflect.Value, riders []rider) {
+		runCall(rw, r, p, name, args, riders)
 	})
 }
 
 // runCall runs the procedure p, called name, with args, read from the
-// request the middleware handed on, and answers.
-func runCall(rw http.ResponseWriter, r *http.Request, p *proc, name string, args []reflect.Value) {
+// request the middleware handed on, and answers; with the render of each
+// of riders whose shard the procedure refreshed (renderInline), the answer
+// is {"result": RESULT, "shards": ENTRIES}.
+func runCall(rw http.ResponseWriter, r *http.Request, p *proc, name string, args []reflect.Value, riders []rider) {
 	flashAsEvent(r)
 	cx := &Cx{ctx: r.Context(), request: r}
 	body, err := callResult(cx, p, args)
@@ -68,6 +70,10 @@ func runCall(rw http.ResponseWriter, r *http.Request, p *proc, name string, args
 		return
 	}
 	writeRefresh(rw.Header(), cx)
+	if entries := renderInline(r, cx, riders, procEndpoint, name); entries != nil {
+		writeEnvelope(rw, shardsAnswer{Result: body, Shards: entries})
+		return
+	}
 	rw.Header().Set("Content-Type", "application/json")
 	_, _ = rw.Write(body) // the client went away; nothing to do
 }
@@ -128,14 +134,72 @@ func stack() string {
 
 var errNotArray = errors.New("the body is not a JSON array")
 
-// decodeArgs reads the body, a JSON array with one entry per parameter. It
-// reads as it goes and stops after the first entry too many, so a long body
-// is refused without being held in memory.
-func decodeArgs(body io.Reader, params []reflect.Type) ([]reflect.Value, error) {
+// decodeCall reads the body of a call: a JSON array with one entry per
+// parameter, or, for a procedure that declares the shards declared, the
+// object {"args": ARRAY, "shards": RIDERS} (readRiders). It reads as it
+// goes and stops after the first entry too many, so a long body is refused
+// without being held in memory.
+func decodeCall(body io.Reader, params []reflect.Type, declared []string) ([]reflect.Value, []rider, error) {
 	dec := jsontext.NewDecoder(body)
-	if tok, err := dec.ReadToken(); err != nil || tok.Kind() != '[' {
-		return nil, cmp.Or(readError(err), errNotArray)
+	tok, err := dec.ReadToken()
+	var args []reflect.Value
+	var riders []rider
+	switch {
+	case err != nil:
+		return nil, nil, cmp.Or(readError(err), errNotArray)
+	case tok.Kind() == '[':
+		args, err = readCallArgs(dec, params)
+	case tok.Kind() == '{' && declared != nil:
+		args, riders, err = readCallObject(dec, params, declared)
+	default:
+		return nil, nil, errNotArray
 	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := dec.ReadToken(); err != io.EOF {
+		return nil, nil, cmp.Or(readError(err), errors.New("data after the body"))
+	}
+	return args, riders, nil
+}
+
+// readCallObject reads the members of {"args": ARRAY, "shards": RIDERS},
+// in any order, both required, after its opening brace.
+func readCallObject(dec *jsontext.Decoder, params []reflect.Type, declared []string) (args []reflect.Value, riders []rider, err error) {
+	read := map[string]bool{}
+	for dec.PeekKind() != '}' {
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return nil, nil, err
+		}
+		key := tok.String() // tok is valid until the next read only
+		switch key {
+		case "args":
+			if err = expect(dec, '[', "an array of arguments"); err == nil {
+				args, err = readCallArgs(dec, params)
+			}
+		case "shards":
+			riders, err = readRiders(dec, declared)
+		default:
+			err = fmt.Errorf("unknown member %.40q", key)
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		read[key] = true
+	}
+	if _, err := dec.ReadToken(); err != nil { // the closing brace
+		return nil, nil, err
+	}
+	if len(read) != 2 {
+		return nil, nil, errors.New(`the body needs "args" and "shards"`)
+	}
+	return args, riders, nil
+}
+
+// readCallArgs reads the entries of an array of arguments, one per
+// parameter, after its opening bracket, and the closing bracket.
+func readCallArgs(dec *jsontext.Decoder, params []reflect.Type) ([]reflect.Value, error) {
 	args := make([]reflect.Value, 0, len(params))
 	// PeekKind reports an invalid kind on an error; ReadValue then says which.
 	for dec.PeekKind() != ']' {
@@ -159,9 +223,6 @@ func decodeArgs(body io.Reader, params []reflect.Type) ([]reflect.Value, error) 
 	}
 	if len(args) != len(params) {
 		return nil, fmt.Errorf("%d arguments, want %d", len(args), len(params))
-	}
-	if _, err := dec.ReadToken(); err != io.EOF {
-		return nil, cmp.Or(readError(err), errors.New("data after the array"))
 	}
 	return args, nil
 }

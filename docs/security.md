@@ -118,6 +118,16 @@ tell, it fails closed:
 - a procedure or shard whose creating code belongs to packages of two
   different chains panics at start-up, and is refused (500) if the panic was
   recovered;
+- a shard declared with `ui.Refreshes` renders for the request as
+  middleware prepared it before the function ran: a procedure or form that
+  signs in, signs out or changes a role must not declare `ui.Refreshes`; it
+  uses `cx.RefreshPage()` or a redirect (`docs/singleflight.md`);
+- a shard declared with `ui.Refreshes` renders inside a call's or a form's
+  answer only when the shard's middleware ran for that request, as for a
+  page that places it; otherwise the browser asks for it with its own
+  request, behind its middleware (`docs/singleflight.md`). Its arguments
+  and signals are the visitor's, as in a shard request: decide by the
+  visitor in middleware, not by the path;
 - a page places a guarded shard only when the shard's middleware ran for its
   request; otherwise the render fails (500, logged);
 - a redirect of the middleware to a runtime fetch passes the destination rule

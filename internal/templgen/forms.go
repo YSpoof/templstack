@@ -167,8 +167,8 @@ var formControls = []string{"input", "select", "textarea"}
 // after the path, which tell what the element takes: kind "value" for a
 // text-like input, "checked" for a checkbox or radio, "" for the others (a
 // password and a file input among them) and for an element whose value or
-// checked is written by itself, a binding or a reactive attribute; own, the
-// option's value.
+// checked is written by itself, a binding or a reactive attribute, which on
+// an input it refuses inside a condition; own, the option's value.
 func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv types.Type, controls map[*element]int) (string, bool) {
 	what := types.ExprString(sel) + "()"
 	el := r.spread(call)
@@ -199,18 +199,35 @@ func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv t
 		r.errorAt(call.Pos(), "an <input> with "+what+" needs its type written once, as a constant: not inside a condition")
 		return "", false
 	}
-	reactive := r.reactiveNames(el)
+	// A binding or a reactive attribute writes the value or checked: Field
+	// writes none then, as beside the element's own. Written inside a
+	// condition, it may not.
+	reactive, bound := map[string]bool{}, map[string]bool{}
+	for _, p := range el.spreads {
+		names, binding := r.spreadWrites(p)
+		written, which := reactive, ""
+		if binding {
+			written, which = bound, "binding"
+		}
+		for _, name := range names {
+			written[name] = true
+			if !binding && (name == "value" || name == "checked") {
+				which = "reactive " + name
+			}
+		}
+		if which != "" && slices.Contains(el.conditional, p) {
+			r.errorAt(call.Pos(), "an <input> with "+what+" needs its "+which+" written once, outside a condition")
+			return "", false
+		}
+	}
 	typ, err := strconv.Unquote(cmp.Or(el.values["type"], `"text"`))
 	if err != nil || reactive["type"] {
 		r.errorAt(call.Pos(), "an <input> with "+what+" needs its type written as a constant, such as type=\"email\"")
 		return "", false
 	}
-	// A binding or a reactive attribute writes the value or checked: Field
-	// writes none then, as beside the element's own.
-	bound := r.binds(el)
 	switch typ = strings.ToLower(typ); {
 	// A hidden input is no control a visitor fixes: no aria attributes.
-	case typ == "hidden" && (el.attrs["value"] || bound || reactive["value"]):
+	case typ == "hidden" && (el.attrs["value"] || bound["value"] || reactive["value"]):
 		return `"name", ""`, true
 	case typ == "hidden":
 		return `"hidden", ""`, true
@@ -223,50 +240,95 @@ func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv t
 			r.errorAt(call.Pos(), `an <input type="`+typ+`"> with `+what+" needs its value written once, outside a condition and not as a reactive attribute")
 			return "", false
 		}
-		if el.attrs["checked"] || bound || reactive["checked"] {
+		if el.attrs["checked"] || bound["checked"] || reactive["checked"] {
 			return `"", ""`, true
 		}
 		// A browser sends a checkbox without a value as on.
 		return `"checked", ` + cmp.Or(el.values["value"], `"on"`), true
-	case el.attrs["value"] || bound || reactive["value"]:
+	case el.attrs["value"] || bound["value"] || reactive["value"]:
 		return `"", ""`, true
 	}
 	return `"value", ""`, true
 }
 
-// reactiveNames returns the constant names, in lower case, of the reactive
-// attributes spread on el with Attr or Attrs (a show-password toggle's
-// type): a value Field cannot see when it decides what to write back.
-func (r *rewriter) reactiveNames(el *element) map[string]bool {
-	names := map[string]bool{}
-	for _, p := range el.spreads {
-		call, ok := ast.Unparen(r.spreadExpr(p)).(*ast.CallExpr)
-		if !ok {
-			continue
+// spreadWrites returns the names, in lower case, of the attributes the
+// spread at p writes from signals, and whether it is a binding: the
+// constant names of Attr and Attrs (a show-password toggle's type), and
+// what a binding writes on a control. Field cannot see these values when it
+// decides what to write back.
+func (r *rewriter) spreadWrites(p position) (names []string, binding bool) {
+	call, ok := ast.Unparen(r.spreadExpr(p)).(*ast.CallExpr)
+	if !ok {
+		return nil, false
+	}
+	step := 0
+	switch fn := rxCall(r.pkg.Info, call); {
+	case markers[fn].kind == bindKind:
+		return r.bindWrites(fn, call.Args), true
+	case fn == "Attr":
+		step = len(call.Args)
+	case fn == "Attrs":
+		step = 2
+	}
+	for i := 0; step > 0 && i < len(call.Args); i += step {
+		if name, ok := r.constString(call.Args[i]); ok {
+			names = append(names, strings.ToLower(name))
 		}
-		step := 0
-		switch rxCall(r.pkg.Info, call) {
-		case "Attr":
-			step = len(call.Args)
-		case "Attrs":
-			step = 2
-		}
-		for i := 0; step > 0 && i < len(call.Args); i += step {
-			if name, ok := r.constString(call.Args[i]); ok {
-				names[strings.ToLower(name)] = true
+	}
+	return names, false
+}
+
+// bindWrites returns what the binding fn(args...) writes on a control, as
+// ref.BindRef and its kin do: checked for a bool, value for the others;
+// both for BindGroup, and where the type is not known here (a field named
+// by a variable).
+func (r *rewriter) bindWrites(fn string, args []ast.Expr) []string {
+	var t types.Type
+	switch {
+	case fn == "Bind" && len(args) > 0:
+		t = signalValue(r.pkg.Info.TypeOf(args[0]))
+	case fn == "BindField" && len(args) > 1:
+		t = r.namedField(signalValue(r.pkg.Info.TypeOf(args[0])), args[1])
+	case fn == "BindAt" && len(args) > 2:
+		if rows := signalValue(r.pkg.Info.TypeOf(args[0])); rows != nil {
+			if slice, ok := rows.Underlying().(*types.Slice); ok {
+				t = r.namedField(slice.Elem(), args[2])
 			}
 		}
 	}
-	return names
+	switch {
+	case t == nil:
+		return []string{"value", "checked"}
+	case isBool(t):
+		return []string{"checked"}
+	}
+	return []string{"value"}
 }
 
-// binds reports whether a binding of package rx is spread on el: Bind,
-// BindAt and BindField, with or without Lazy or Debounce, and BindGroup,
-// which write the control's value or checked.
-func (r *rewriter) binds(el *element) bool {
-	return slices.ContainsFunc(el.spreads, func(p position) bool {
-		return markers[rxCall(r.pkg.Info, r.spreadExpr(p))].kind == bindKind
-	})
+// signalValue returns T of a Signal[T], or nil.
+func signalValue(t types.Type) types.Type {
+	named, ok := types.Unalias(t).(*types.Named)
+	if !ok || named.TypeArgs().Len() != 1 {
+		return nil
+	}
+	return named.TypeArgs().At(0)
+}
+
+// namedField returns the type of the field of struct type owner that the
+// constant arg names, or nil.
+func (r *rewriter) namedField(owner types.Type, arg ast.Expr) types.Type {
+	name, ok := r.constString(arg)
+	if owner == nil || !ok {
+		return nil
+	}
+	st, ok := owner.Underlying().(*types.Struct)
+	if !ok {
+		return nil
+	}
+	if field := structField(st, name); field != nil {
+		return field.Type()
+	}
+	return nil
 }
 
 // formErrorFor checks f.ErrorFor(path): a constant path names a field, and

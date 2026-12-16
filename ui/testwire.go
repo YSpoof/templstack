@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/yspoof/templstack/internal/render"
@@ -21,6 +22,7 @@ import (
 
 func init() {
 	link.EncodeCall = encodeCall
+	link.FormRiders = formRidersPair
 	link.EncodeStream = encodeStream
 	link.EncodeShard = encodeShard
 	link.FormTarget = formTarget
@@ -113,8 +115,9 @@ func encodeArgs(args []reflect.Value) ([]byte, error) {
 }
 
 // encodeCall returns the path and the body of a call of the procedure proc,
-// a declared procedure value, with args, and the type of its result.
-func encodeCall(proc any, args []any) (path string, body []byte, result reflect.Type, err error) {
+// a declared procedure value, with args, carrying riders, and the type of
+// its result.
+func encodeCall(proc any, args []any, riders []link.Rider) (path string, body []byte, result reflect.Type, err error) {
 	name, ok := render.ProcOf(proc)
 	if _, stream := render.StreamOf(proc); !ok || stream {
 		return "", nil, nil, fmt.Errorf("%T is no procedure", proc)
@@ -127,8 +130,48 @@ func encodeCall(proc any, args []any) (path string, body []byte, result reflect.
 	if err != nil {
 		return "", nil, nil, err
 	}
-	body, err = encodeArgs(values)
+	if body, err = encodeArgs(values); err != nil || len(riders) == 0 {
+		return callPath + name, body, p.fn.Type().Out(0), err
+	}
+	shards, err := ridersValue("procedure "+name, p.refreshes(), riders)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	body, err = json.Marshal(struct {
+		Args   jsontext.Value `json:"args"`
+		Shards jsontext.Value `json:"shards"`
+	}{body, shards})
 	return callPath + name, body, p.fn.Type().Out(0), err
+}
+
+// ridersValue returns the JSON array of riders as the runtime sends them
+// with a call or submission of what, which declares the shards declared.
+func ridersValue(what string, declared []string, riders []link.Rider) (jsontext.Value, error) {
+	if len(riders) > maxRiders {
+		return nil, fmt.Errorf("%d placements; a call or submission carries at most %d", len(riders), maxRiders)
+	}
+	out := make([]any, len(riders))
+	for i, rd := range riders {
+		if !slices.Contains(declared, rd.Name) {
+			return nil, fmt.Errorf("shard %s is no shard %s declares with ui.Refreshes", rd.Name, what)
+		}
+		out[i] = struct {
+			Name    string         `json:"name"`
+			Request jsontext.Value `json:"request"`
+		}{rd.Name, rd.Body}
+	}
+	return json.Marshal(out)
+}
+
+// formRidersPair returns the pair _shards that carries riders in a
+// submission in place of the form name.
+func formRidersPair(name string, riders []link.Rider) (pair, value string, err error) {
+	f := lookupForm(name)
+	if f == nil {
+		return "", "", errors.New("the form was never created")
+	}
+	shards, err := ridersValue("form "+name, f.refreshes(), riders)
+	return render.ShardsPair, string(shards), err
 }
 
 // encodeStream returns the path and the body of a request of the stream

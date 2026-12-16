@@ -88,9 +88,23 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 			c.t.Fatalf("uitest.Submit: %q is no file field of form %s", f.field, name)
 		}
 	}
+	// The placements of Showing, checked before any request.
+	var pair, shards string
+	if len(c.showing) > 0 {
+		if !s.inPlace {
+			c.t.Fatalf("uitest.Submit: Showing needs InPlace: a document submission carries no shard")
+		}
+		var err error
+		if pair, shards, err = link.FormRiders(name, c.riders("uitest.Submit")); err != nil {
+			c.t.Fatalf("uitest.Submit: %v", err)
+		}
+	}
 	values, refused := c.withStored(values, target, name, s)
 	if refused != nil {
 		return refused
+	}
+	if pair != "" {
+		values.Set(pair, shards) // withStored returned a copy
 	}
 	kind := link.Submission
 	if s.inPlace {

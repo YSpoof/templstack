@@ -51,6 +51,8 @@ type Client struct {
 	// origin is where the requests go and come from: https://localhost,
 	// or http://host for NewPlain.
 	origin url.URL
+	// showing are the placements of Showing.
+	showing []Placement
 }
 
 // New returns a client of h that reports to t.

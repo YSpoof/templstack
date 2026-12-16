@@ -33,6 +33,9 @@ var (
 	// ProcPolicy returns the wire name of the call policy of procedure
 	// name, "" for the default, which travels as the name alone.
 	ProcPolicy = func(name string) string { return "" }
+	// ProcRefreshes returns the names of the shards procedure name declares
+	// with ui.Refreshes, nil for none.
+	ProcRefreshes = func(name string) []string { return nil }
 	// StreamRestarts reports whether stream name is declared with
 	// ui.Restart.
 	StreamRestarts = func(name string) bool { return false }
@@ -67,7 +70,8 @@ var CommentEscaper = strings.NewReplacer("-", `\u002d`, "<", `\u003c`, ">", `\u0
 // per capture: [id, TYPE, value] for a signal, a derived value as
 // the writer's derived writes it, the name for a procedure ([name, policy] for one
 // with a policy other than the default, [name, policy, "restart"] for a
-// stream declared with ui.Restart) or a shard, [NAME, ERRORS] for a
+// stream declared with ui.Restart, [name, policy, SHARDS] for one declared
+// with ui.Refreshes) or a shard, [NAME, ERRORS] for a
 // form (FormCapture), [NAME, KEY, ERRORS] for an instance with a key, and the encoded value (EncodeValue) for any other
 // value. A derived value reached several times is written in full once.
 func Payload(captures []any) (string, error) { return (*Context)(nil).Payload(captures) }
@@ -145,6 +149,10 @@ func (w writer) entry(c any) (any, error) {
 		policy := ProcPolicy(name)
 		if StreamRestarts(name) {
 			return []any{name, cmp.Or(policy, "overlap"), "restart"}, nil
+		}
+		// The shards a procedure declares with ui.Refreshes come third.
+		if shards := ProcRefreshes(name); shards != nil {
+			return []any{name, cmp.Or(policy, "overlap"), shards}, nil
 		}
 		if policy != "" {
 			return []any{name, policy}, nil

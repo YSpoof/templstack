@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 
@@ -372,9 +373,7 @@ func serveShard(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 // through the wire.
 func answerShard(rw http.ResponseWriter, r *http.Request, name string, sh *shard, in shardInput) {
 	refuseFlash(r, "a shard rendered again")
-	rc := &render.Context{ShardRender: true}
-	rc.KeepTable()
-	html, token, redirect, err := sh.render(r, rc, name, in)
+	a, err := renderShardAnswer(r, name, sh, in, r.Header.Get(digestHeader))
 	if errors.Is(err, errBadSent) {
 		http.Error(rw, "400 bad request: "+err.Error(), http.StatusBadRequest)
 		return
@@ -396,28 +395,60 @@ func answerShard(rw http.ResponseWriter, r *http.Request, name string, sh *shard
 		shardEndpoint.failed(rw, r, name, err)
 		return
 	}
-	if redirect.Redirected {
-		answerEndpointRedirect(rw, r, redirect.Redirect, shardEndpoint, name)
+	if a.redirect.Redirected {
+		answerEndpointRedirect(rw, r, a.redirect.Redirect, shardEndpoint, name)
 		return
 	}
-	if rc.PollAsked {
-		rw.Header().Set(pollHeader, strconv.FormatInt(rc.Poll.Milliseconds(), 10))
+	if a.poll != nil {
+		rw.Header().Set(pollHeader, strconv.FormatInt(a.poll.Milliseconds(), 10))
 	}
-	// The digest leaves out shard state no marker reads: it changes nothing
-	// shown. A 204 leaves the browser's value, which the next request sends.
-	shown := slices.Concat(bytes.TrimSuffix(html, []byte(rc.SignalTable())), []byte(rc.ShownTable()))
-	digest := answerDigest(shown, token, templ.GetNonce(r.Context()))
-	rw.Header().Set(digestHeader, digest)
-	if r.Header.Get(digestHeader) == digest {
+	rw.Header().Set(digestHeader, a.digest)
+	if a.unchanged {
 		// The page shows this content already: no body, no token.
 		rw.WriteHeader(http.StatusNoContent)
 		return
 	}
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if token != "" {
-		rw.Header().Set(tokenHeader, token)
+	if a.token != "" {
+		rw.Header().Set(tokenHeader, a.token)
 	}
-	_, _ = rw.Write(html) // the client went away; nothing to do
+	_, _ = rw.Write(a.html) // the client went away; nothing to do
+}
+
+// shardAnswer is a render again, written as a shard's answer or carried in
+// a mutation's (singleflight.go).
+type shardAnswer struct {
+	html   []byte
+	token  string
+	digest string
+	// poll is the wait the render asked for (PollIn), nil for none.
+	poll *time.Duration
+	// unchanged: the digest is the one the request carried, sent.
+	unchanged bool
+	// redirect is the redirect the render recorded; there is no content.
+	redirect render.Outcome
+}
+
+// renderShardAnswer renders sh, the shard name, for the request r and its
+// checked input in, as render does, and returns the answer with its digest,
+// unchanged when it equals sent ("" for none). The errors are render's.
+func renderShardAnswer(r *http.Request, name string, sh *shard, in shardInput, sent string) (shardAnswer, error) {
+	rc := &render.Context{ShardRender: true}
+	rc.KeepTable()
+	html, token, redirect, err := sh.render(r, rc, name, in)
+	if err != nil || redirect.Redirected {
+		return shardAnswer{redirect: redirect}, err
+	}
+	a := shardAnswer{html: html, token: token}
+	if rc.PollAsked {
+		a.poll = &rc.Poll
+	}
+	// The digest leaves out shard state no marker reads: it changes nothing
+	// shown. A 204 leaves the browser's value, which the next request sends.
+	shown := slices.Concat(bytes.TrimSuffix(html, []byte(rc.SignalTable())), []byte(rc.ShownTable()))
+	a.digest = answerDigest(shown, token, templ.GetNonce(r.Context()))
+	a.unchanged = sent == a.digest
+	return a, nil
 }
 
 // render renders the content of sh, the shard name, without the shard's

@@ -108,6 +108,10 @@ released is not sent. The policy is kept per procedure and page, not per
 arguments: a delete button on each row of a list keeps `ui.Overlap`, or a
 click on one row is dropped while another row's delete is under way.
 
+`ui.Refreshes(shards...)` beside a policy declares the shards whose new
+content the answer carries when the function names them with `cx.Refresh`:
+one round trip instead of two ([singleflight.md](singleflight.md)).
+
 The policy is a browser behaviour; the server serves every call it receives.
 A call that `ui.Latest` replaced may already have run, or may still run to its
 end: aborting the request cancels `cx.Context()`, which only a function that

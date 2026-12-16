@@ -206,7 +206,7 @@ func registerStream(name string, fn any, opts []StreamOption) {
 	send := t.In(t.NumIn() - 1)
 	checkStreamType(name, "the value", send.In(0))
 	policy, limits, again := streamOptions(name, opts)
-	addProc(streamEndpoint.key, name, &proc{fn: v, params: params, policy: policy, stream: &streamSpec{send: send, limits: limits, restart: again}})
+	addProc(streamEndpoint.key, name, &proc{fn: v, params: params, policy: policy, refreshes: func() []string { return nil }, stream: &streamSpec{send: send, limits: limits, restart: again}})
 }
 
 func checkStreamType(name, what string, t reflect.Type) {

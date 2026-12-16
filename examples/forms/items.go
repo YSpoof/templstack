@@ -34,8 +34,10 @@ var itemList = ui.NewShard0("forms.items", Items)
 
 // addItem adds an item and keeps the dialog open for the next one: the
 // runtime clears the form's errors, resets its field, renders the list
-// again, then shows the flash and dispatches app:added. Without
-// JavaScript the browser goes back to the page, which shows the flash.
+// again, then shows the flash and dispatches app:added. The list is
+// declared with ui.Refreshes, so the submission carries its request and
+// the stay answer its new content: one round trip. Without JavaScript the
+// browser goes back to the page, which shows the flash.
 var addItem = ui.NewForm("forms.addItem", func(cx *ui.Cx, in Item) error {
 	name := strings.TrimSpace(in.Name)
 	if name == "" || len(name) > 40 {
@@ -55,4 +57,4 @@ var addItem = ui.NewForm("forms.addItem", func(cx *ui.Cx, in Item) error {
 	ui.Flash(cx, "success", "Added "+name+".")
 	cx.Stay()
 	return nil
-})
+}, ui.Refreshes(itemList))

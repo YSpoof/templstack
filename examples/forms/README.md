@@ -49,7 +49,9 @@ so the flash of a redirect reaches the instance the destination lands on:
   `ui.Sensitive("Password")`; its function returns `ui.Invalid` errors,
   joined, or sets a flash with `ui.Flash` and redirects with `cx.Redirect`.
 - `items.go`: the dialog's form, which stays with `cx.Stay()`, refreshes the
-  list's shard with `cx.Refresh`, emits `app:added` and sets a flash.
+  list's shard with `cx.Refresh`, emits `app:added` and sets a flash. It
+  declares the list with `ui.Refreshes`, so the stay answer carries the
+  list's new content: one request (`docs/singleflight.md`).
 - `shelf.go`: the rows and `renameRow`, whose function reads the row's key
   with `cx.FormKey()` and checks it, since the visitor sends it.
 - `app.templ`: `{ signUp.Attrs()... }` on the `<form>`, `{ signUp.Field(...)... }`
