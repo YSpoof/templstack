@@ -851,6 +851,9 @@ func Stops(lvl level, name string, c templ.Component) templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "9868d5ca.12", q); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		for _, x := range []string{q.Get()} {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "<li>")
 			if templ_7745c5c3_Err != nil {
@@ -869,6 +872,9 @@ func Stops(lvl level, name string, c templ.Component) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -1386,6 +1392,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of stops.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("9868d5ca", "[[(inShard) => inShard.get(), [\"si\"]], [(n) => n.get(), [\"si\"]], [(d) => d.get(), [\"si\"]], [(s) => s.get(), [\"st\"]], [(m) => m.get(), [\"st\"]], [() => () => {}, []], [(k) => k.get(), [\"st\"]], [(s) => s.get(), [\"si\"]], [(s) => s.get(), [\"si\"]], [(n) => n.get(), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((m) => (m.get() > 0n))(c0)) {\no += \"<i>m</i>\";\n}\nreturn o;\n}, [\"si\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 28n))(c0)) {\n  b.enter(\"b0\");\n  const v_k = b.state(\"t\", ((x) => x)(c1));\n  o += b.text(\"9868d5ca.6\", [v_k]);\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((q) => [q.get()])(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    o += \"<li>\";\n    o += b.esc(((x) => x)(v_x));\n  o += \"<input></li>\";\n  }\n}\nreturn o;\n}, [\"st\"]], [() => (b) => {\nlet o = \"\";\nconst v_s = b.state(\"i\", (0n));\no += \"<b>\";\no += b.text(\"9868d5ca.7\", [v_s]);\no += \"</b>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((m) => (m.get() > 0n))(c0)) {\n  b.enter(\"b0\");\n  o += b.component(\"9868d5ca.13\");\n  b.leave();\n}\nreturn o;\n}, [\"si\"]], [() => (b) => {\nlet o = \"\";\nconst v_s = b.state(\"i\", (0n));\no += \"<b>\";\no += b.text(\"9868d5ca.8\", [v_s]);\no += \"</b>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((m) => (m.get() > 0n))(c0)) {\n  b.enter(\"b0\");\n  o += b.component(\"9868d5ca.15\");\n  b.leave();\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 3n))(c0)) {\no += \"<b>direct</b>\";\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 1n))(c0)) {\no += \"<b>html</b>\";\n}\nreturn o;\n}, [\"si\"]]]")
+	templstackui.RegisterScript("9868d5ca", "[[(inShard) => inShard.get(), [\"si\"]], [(n) => n.get(), [\"si\"]], [(d) => d.get(), [\"si\"]], [(s) => s.get(), [\"st\"]], [(m) => m.get(), [\"st\"]], [() => () => {}, []], [(k) => k.get(), [\"st\"]], [(s) => s.get(), [\"si\"]], [(s) => s.get(), [\"si\"]], [(n) => n.get(), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((m) => (m.get() > 0n))(c0)) {\no += \"<i>m</i>\";\n}\nreturn o;\n}, [\"si\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 28n))(c0)) {\n  b.enter(\"b0\");\n  const v_k = b.state(\"t\", ((x) => x)(c1));\n  o += b.text(\"9868d5ca.6\", [v_k]);\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((q) => [q.get()])(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li>\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"<input></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"st\"]], [() => (b) => {\nlet o = \"\";\nconst v_s = b.state(\"i\", (0n));\no += \"<b>\";\no += b.text(\"9868d5ca.7\", [v_s]);\no += \"</b>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((m) => (m.get() > 0n))(c0)) {\n  b.enter(\"b0\");\n  o += b.component(\"9868d5ca.13\");\n  b.leave();\n}\nreturn o;\n}, [\"si\"]], [() => (b) => {\nlet o = \"\";\nconst v_s = b.state(\"i\", (0n));\no += \"<b>\";\no += b.text(\"9868d5ca.8\", [v_s]);\no += \"</b>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((m) => (m.get() > 0n))(c0)) {\n  b.enter(\"b0\");\n  o += b.component(\"9868d5ca.15\");\n  b.leave();\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 3n))(c0)) {\no += \"<b>direct</b>\";\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 1n))(c0)) {\no += \"<b>html</b>\";\n}\nreturn o;\n}, [\"si\"]]]")
 	templstackref.RegisterCaptures("9868d5ca", [][]string{{"si"}, {"si"}, {"si"}, {"st"}, {"st"}, {}, {"st"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si", "t"}, {"st"}, {}, {"si"}, {}, {"si"}, {"si"}, {"si"}})
 }

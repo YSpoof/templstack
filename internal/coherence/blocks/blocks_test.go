@@ -75,6 +75,7 @@ func cases() map[string][]templ.Component {
 	for _, l := range lists {
 		c["Rows"] = append(c["Rows"], view.Rows(l))
 		c["RowState"] = append(c["RowState"], view.RowState(l))
+		c["RowLists"] = append(c["RowLists"], view.RowLists(l))
 	}
 	return c
 }

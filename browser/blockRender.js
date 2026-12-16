@@ -77,16 +77,22 @@ const attribute = (name, templURL, v) => {
 /**
  * renderContext returns the context b of one run of a block's function:
  * ctx is the block's binding context; slots keeps the state of the body
- * (blockState). b.live is the list the markers' @N name.
+ * (blockState). b.live is the list the markers' @N name outside rows; each
+ * row of b.lists, the lists of rows in the order the function wrote them,
+ * has a list of its own, { key, start, end, live }, where start and end are
+ * the row's offsets in the markup (blockRows.js). With flat, the rows'
+ * markers name b.live too, as markup that is not split into rows.
  */
-export const renderContext = (ctx, slots) => {
+export const renderContext = (ctx, slots, flat = false) => {
   const live = [];
+  const lists = [];
+  let current = live; // the list the markers being written name
   const token = ctx.token;
   // A block binds only on a page with a token (runtime.js commentMarker).
   const marker = (fields) => `${token} ${fields}`;
   const push = (entry) => {
-    live.push(entry);
-    return `@${live.length - 1}`;
+    current.push(entry);
+    return `@${current.length - 1}`;
   };
   // Each function is looked up once per render.
   const functions = new Map();
@@ -114,6 +120,7 @@ export const renderContext = (ctx, slots) => {
   const markerAttr = (kind, target, ref, captures) => ` data-ts-${ref}="${esc(marker(`${kind} ${target} ${push({ ref, fn: fn(ref), captures })}`))}"`;
   const b = {
     live,
+    lists,
     esc,
     url,
     float,
@@ -198,8 +205,45 @@ export const renderContext = (ctx, slots) => {
     state: (typeText, initial) => slots.state(typeText, initial),
     enter: (key) => slots.enter(key),
     leave: () => slots.leave(),
+    /** list writes RowsOpen's comment and opens a list of rows. */
+    list() {
+      lists.push([]);
+      return `<!--ts%r ${marker("")}-->`;
+    },
+    /** listEnd writes RowsClose's comment. */
+    listEnd: () => `<!--/ts%r ${token}-->`,
+    /** row starts the row of key at offset at: its state and live list. */
+    row(at, key) {
+      slots.enter(`r${key}`);
+      const row = { key, start: at, end: at, live: flat ? live : [] };
+      lists.at(-1).push(row);
+      current = row.live;
+    },
+    /** rowEnd ends the row under way at offset at. */
+    rowEnd(at) {
+      slots.leave();
+      lists.at(-1).at(-1).end = at;
+      current = live;
+    },
   };
   return b;
+};
+
+/**
+ * segment sets b.skeleton, the markup of the render b without its rows, and
+ * each row's html, its range of the markup.
+ */
+export const segment = (b) => {
+  let skeleton = "";
+  let at = 0;
+  for (const rows of b.lists) {
+    for (const row of rows) {
+      skeleton += b.html.slice(at, row.start);
+      row.html = b.html.slice(row.start, row.end);
+      at = row.end;
+    }
+  }
+  b.skeleton = skeleton + b.html.slice(at);
 };
 
 /**
@@ -236,6 +280,8 @@ export const blockState = (ctx) => {
     end() {
       slots = next;
     },
+    /** signals returns the signals of the last run that completed. */
+    signals: () => [...slots.values()],
     enter(key) {
       path.push(text(key));
     },

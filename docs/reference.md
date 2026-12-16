@@ -56,7 +56,9 @@ write them by hand. The head region's comments, `<!--ts^ TOKEN-->` and
 `<!--/ts^ TOKEN-->`, hold the page's title and descriptive metadata
 (`docs/navigation.md`); a block's comments, `<!--ts% TOKEN REF PAYLOAD-->` and
 `<!--/ts% TOKEN-->` (`<!--/ts% TOKEN STATES-->` when its body declares state),
-hold an `if`, `for` or `switch` the browser renders again (`docs/structure.md`)
+hold an `if`, `for` or `switch` the browser renders again (`docs/structure.md`),
+and a list's comments, `<!--ts%r TOKEN -->` and `<!--/ts%r TOKEN-->`, the rows
+of one of its loops that it renders again one by one
 (`docs/navigation.md`). The fields of a shard's start comment and their order
 (`every=`, `live=`) are not an interface either: tests assert on content.
 

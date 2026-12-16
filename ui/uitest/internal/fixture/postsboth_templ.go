@@ -61,6 +61,9 @@ func PostsBoth() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "10d3d5e0.0", Posts, page); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		for _, p := range Posts.Get(templstackref.Consumed(ctx), page.Get()) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<li data-templstack-key=\"")
 			if templ_7745c5c3_Err != nil {
@@ -93,6 +96,9 @@ func PostsBoth() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -108,6 +114,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of postsboth.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("10d3d5e0", "[[(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((Posts, page) => Posts.get(page.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((p_ID) => $.itoa(p_ID))(v_p[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((p_Title) => p_Title)(v_p[\"Title\"]));\n  o += \"</li>\";\n  }\n}\nreturn o;\n}, [\"q\", \"si\"]]]")
+	templstackui.RegisterScript("10d3d5e0", "[[(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((Posts, page) => Posts.get(page.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    b.row(o.length, ((p_ID) => $.itoa(p_ID))(v_p[\"ID\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((p_ID) => $.itoa(p_ID))(v_p[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((p_Title) => p_Title)(v_p[\"Title\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\", \"si\"]]]")
 	templstackref.RegisterCaptures("10d3d5e0", [][]string{{"q", "si"}})
 }

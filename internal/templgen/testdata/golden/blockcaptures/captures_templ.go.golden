@@ -87,6 +87,9 @@ func AllRead() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if show.Get() {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, u := range users {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<li data-e=\"")
 				if templ_7745c5c3_Err != nil {
@@ -184,6 +187,9 @@ func AllRead() templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -215,6 +221,9 @@ func View() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if show.Get() {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, c := range cards {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<li>")
 				if templ_7745c5c3_Err != nil {
@@ -233,6 +242,9 @@ func View() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
 			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
@@ -476,11 +488,17 @@ func ThroughFullComponent() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if show.Get() {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, u := range users {
 				templ_7745c5c3_Err = userAll(u).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
 			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
@@ -715,6 +733,9 @@ func Stated() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "f40c33cb.15", list); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		for _, u := range list.Get() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<li>")
 			if templ_7745c5c3_Err != nil {
@@ -733,6 +754,9 @@ func Stated() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -765,6 +789,9 @@ func Alias() templ.Component {
 		}
 		if show.Get() {
 			os := owners
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, o := range os {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<li>")
 				if templ_7745c5c3_Err != nil {
@@ -796,6 +823,9 @@ func Alias() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
 			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
@@ -889,6 +919,9 @@ func Parens() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if show.Get() {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, o := range owners {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<li>")
 				if templ_7745c5c3_Err != nil {
@@ -920,6 +953,9 @@ func Parens() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
 			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
@@ -993,6 +1029,9 @@ func FilteredCards() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "f40c33cb.19", cards, q); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		for _, c := range filterCards(cards, q.Get()) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<li>")
 			if templ_7745c5c3_Err != nil {
@@ -1011,6 +1050,9 @@ func FilteredCards() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -1043,6 +1085,9 @@ func Helped() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if show.Get() {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, o := range owners {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<li>")
 				if templ_7745c5c3_Err != nil {
@@ -1074,6 +1119,9 @@ func Helped() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
 			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
@@ -1166,6 +1214,9 @@ func Handed() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if show.Get() {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, o := range owners {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "<li id=\"")
 				if templ_7745c5c3_Err != nil {
@@ -1223,6 +1274,9 @@ func Handed() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
 			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
@@ -1517,6 +1571,9 @@ func Appended() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if show.Get() {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, u := range users {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "<li id=\"")
 				if templ_7745c5c3_Err != nil {
@@ -1575,6 +1632,9 @@ func Appended() templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -1608,6 +1668,9 @@ func HandedAlias() templ.Component {
 		}
 		if show.Get() {
 			us := users
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, u := range us {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "<li id=\"")
 				if templ_7745c5c3_Err != nil {
@@ -1665,6 +1728,9 @@ func HandedAlias() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
 			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
@@ -1773,6 +1839,9 @@ func HandedParens() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if show.Get() {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, u := range users {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<li id=\"")
 				if templ_7745c5c3_Err != nil {
@@ -1830,6 +1899,9 @@ func HandedParens() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
 			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
@@ -1948,6 +2020,9 @@ func HandedWindow() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if show.Get() {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			for _, u := range users {
 				{
 					templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
@@ -2002,6 +2077,9 @@ func HandedWindow() templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -2014,6 +2092,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of captures.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("f40c33cb", "[[(picked, o) => () => { picked.set(o); }, [\"s{Name:t,Email:t}\", \"{Name:t,Email:t}\"]], [(picked, me) => () => { picked.set(me.get()); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(n, users) => () => { n.set($.length(users)); }, [\"si\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(u$1, bonus) => { const score = (u) => { return $.len(u.Name); }; return $.add(score(u$1), bonus.get()); }, [\"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"si\"]], [(total) => (v) => { total.set(v); }, [\"si\"]], [(list, u) => () => { list.set($.append(list.get(), [u])); }, [\"s[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(picked, u) => () => { picked.set(u); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(picked, users) => () => { picked.set($.index(users, 0n)); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(picked, u) => () => { picked.set(u); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(where, r_Home) => () => { where.set(r_Home); }, [\"s{Street:t,City:t}\", \"{Street:t,City:t}\"]], [(picked, u) => () => { picked.set(u); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      o += \"<li data-e=\\\"\";\n      o += b.esc(((u_Email) => u_Email)(v_u[\"Email\"]));\n      o += \"\\\" data-a=\\\"\";\n      o += b.esc(String(((u_Admin) => u_Admin)(v_u[\"Admin\"])));\n      o += \"\\\" data-t=\\\"\";\n      o += b.esc(((u_Team) => u_Team)(v_u[\"Team\"]));\n      o += \"\\\" data-p=\\\"\";\n      o += b.esc(((u_Phone) => u_Phone)(v_u[\"Phone\"]));\n      o += \"\\\" data-o=\\\"\";\n      o += b.esc(((u_Office) => u_Office)(v_u[\"Office\"]));\n      o += \"\\\" data-d=\\\"\";\n      o += b.esc(String(((u_Desk) => u_Desk)(v_u[\"Desk\"])));\n      o += \"\\\">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n    o += \"</li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  {\n    const s2 = ((cards) => cards)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_c = s2[i2];\n      o += \"<li>\";\n      o += b.esc(((c_Name) => c_Name)(v_c[\"Name\"]));\n    o += \"</li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t}]\"]], [() => (b, v_u) => {\nlet o = \"\";\no += \"<li data-e=\\\"\";\no += b.esc(((u_Email) => u_Email)(v_u[\"Email\"]));\no += \"\\\" data-a=\\\"\";\no += b.esc(String(((u_Admin) => u_Admin)(v_u[\"Admin\"])));\no += \"\\\" data-t=\\\"\";\no += b.esc(((u_Team) => u_Team)(v_u[\"Team\"]));\no += \"\\\" data-p=\\\"\";\no += b.esc(((u_Phone) => u_Phone)(v_u[\"Phone\"]));\no += \"\\\" data-o=\\\"\";\no += b.esc(((u_Office) => u_Office)(v_u[\"Office\"]));\no += \"\\\" data-d=\\\"\";\no += b.esc(String(((u_Desk) => u_Desk)(v_u[\"Desk\"])));\no += \"\\\">\";\no += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      o += b.component(\"f40c33cb.13\", ((u) => u)(v_u));\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_u = s1[i1];\n    o += \"<li>\";\n    o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n  o += \"</li>\";\n  }\n}\nreturn o;\n}, [\"s[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  const v_os = ((owners) => owners)(c1);\n  {\n    const s2 = ((os) => os)(v_os);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_o = s2[i2];\n      o += \"<li>\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \" \";\n      o += b.esc(((o_Email) => o_Email)(v_o[\"Email\"]));\n    o += \"</li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show, owners) => (show.get() && ($.length(owners) > 0n)))(c0, c1)) {\n  o += \"<p>\";\n  o += b.esc(((owners) => $.index(owners, 0n).Name)(c1));\n  o += \" \";\n  o += b.esc(((owners) => $.index(owners, 0n).Email)(c1));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  {\n    const s2 = ((owners) => owners)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_o = s2[i2];\n      o += \"<li>\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \" \";\n      o += b.esc(((o_Email) => o_Email)(v_o[\"Email\"]));\n    o += \"</li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((cards, q$1) => { const filterCards = (list, q) => { let out = []; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let c = range$[for$]; { if ((c.Name === q)) { out = $.append(out, [c]); } } } return out; }; return filterCards(cards, q$1.get()); })(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_c = s1[i1];\n    o += \"<li>\";\n    o += b.esc(((c_Name) => c_Name)(v_c[\"Name\"]));\n  o += \"</li>\";\n  }\n}\nreturn o;\n}, [\"[{Name:t}]\", \"st\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  {\n    const s2 = ((owners) => owners)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_o = s2[i2];\n      o += \"<li>\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \" \";\n      o += b.esc(((o$1) => { const contact = (o) => { return o.Email; }; return contact(o$1); })(v_o));\n    o += \"</li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  {\n    const s2 = ((owners) => owners)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_o = s2[i2];\n      o += \"<li id=\\\"\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \"\\\">\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \" <button\";\n      o += b.on(\"e\", \"click\", \"f40c33cb.0\", [c2, v_o]);\n    o += \">pick</button></li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\", \"s{Name:t,Email:t}\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      o += \"<li id=\\\"\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"\\\">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \" <button\";\n      o += b.on(\"e\", \"click\", \"f40c33cb.5\", [c2, v_u]);\n    o += \">add</button></li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  const v_us = ((users) => users)(c1);\n  {\n    const s2 = ((us) => us)(v_us);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      o += \"<li id=\\\"\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"\\\">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \" <button\";\n      o += b.on(\"e\", \"click\", \"f40c33cb.6\", [c2, v_u]);\n    o += \">pick</button></li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show, users) => (show.get() && ($.length(users) > 0n)))(c0, c1)) {\n  o += \"<p>\";\n  o += b.esc(((users) => $.index(users, 0n).Name)(c1));\n  o += \"</p><button\";\n  o += b.on(\"e\", \"click\", \"f40c33cb.7\", [c2, c1]);\no += \">pick</button>\";\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      o += \"<li id=\\\"\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"\\\">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \" <button\";\n      o += b.on(\"e\", \"click\", \"f40c33cb.8\", [c2, v_u]);\n    o += \">pick</button></li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      o += \"<li id=\\\"\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"\\\"\";\n      o += b.on(\"w\", \"keydown\", \"f40c33cb.10\", [c2, v_u]);\n      o += \">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n    o += \"</li>\";\n    }\n  }\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]]]")
+	templstackui.RegisterScript("f40c33cb", "[[(picked, o) => () => { picked.set(o); }, [\"s{Name:t,Email:t}\", \"{Name:t,Email:t}\"]], [(picked, me) => () => { picked.set(me.get()); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(n, users) => () => { n.set($.length(users)); }, [\"si\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(u$1, bonus) => { const score = (u) => { return $.len(u.Name); }; return $.add(score(u$1), bonus.get()); }, [\"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"si\"]], [(total) => (v) => { total.set(v); }, [\"si\"]], [(list, u) => () => { list.set($.append(list.get(), [u])); }, [\"s[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(picked, u) => () => { picked.set(u); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(picked, users) => () => { picked.set($.index(users, 0n)); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(picked, u) => () => { picked.set(u); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(where, r_Home) => () => { where.set(r_Home); }, [\"s{Street:t,City:t}\", \"{Street:t,City:t}\"]], [(picked, u) => () => { picked.set(u); }, [\"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\", \"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<li data-e=\\\"\";\n      o += b.esc(((u_Email) => u_Email)(v_u[\"Email\"]));\n      o += \"\\\" data-a=\\\"\";\n      o += b.esc(String(((u_Admin) => u_Admin)(v_u[\"Admin\"])));\n      o += \"\\\" data-t=\\\"\";\n      o += b.esc(((u_Team) => u_Team)(v_u[\"Team\"]));\n      o += \"\\\" data-p=\\\"\";\n      o += b.esc(((u_Phone) => u_Phone)(v_u[\"Phone\"]));\n      o += \"\\\" data-o=\\\"\";\n      o += b.esc(((u_Office) => u_Office)(v_u[\"Office\"]));\n      o += \"\\\" data-d=\\\"\";\n      o += b.esc(String(((u_Desk) => u_Desk)(v_u[\"Desk\"])));\n      o += \"\\\">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((cards) => cards)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_c = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<li>\";\n      o += b.esc(((c_Name) => c_Name)(v_c[\"Name\"]));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t}]\"]], [() => (b, v_u) => {\nlet o = \"\";\no += \"<li data-e=\\\"\";\no += b.esc(((u_Email) => u_Email)(v_u[\"Email\"]));\no += \"\\\" data-a=\\\"\";\no += b.esc(String(((u_Admin) => u_Admin)(v_u[\"Admin\"])));\no += \"\\\" data-t=\\\"\";\no += b.esc(((u_Team) => u_Team)(v_u[\"Team\"]));\no += \"\\\" data-p=\\\"\";\no += b.esc(((u_Phone) => u_Phone)(v_u[\"Phone\"]));\no += \"\\\" data-o=\\\"\";\no += b.esc(((u_Office) => u_Office)(v_u[\"Office\"]));\no += \"\\\" data-d=\\\"\";\no += b.esc(String(((u_Desk) => u_Desk)(v_u[\"Desk\"])));\no += \"\\\">\";\no += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\no += \"</li>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      b.row(o.length, String(i2));\n      o += b.component(\"f40c33cb.13\", ((u) => u)(v_u));\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_u = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li>\";\n    o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  const v_os = ((owners) => owners)(c1);\n  o += b.list();\n  {\n    const s2 = ((os) => os)(v_os);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_o = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<li>\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \" \";\n      o += b.esc(((o_Email) => o_Email)(v_o[\"Email\"]));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show, owners) => (show.get() && ($.length(owners) > 0n)))(c0, c1)) {\n  o += \"<p>\";\n  o += b.esc(((owners) => $.index(owners, 0n).Name)(c1));\n  o += \" \";\n  o += b.esc(((owners) => $.index(owners, 0n).Email)(c1));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((owners) => owners)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_o = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<li>\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \" \";\n      o += b.esc(((o_Email) => o_Email)(v_o[\"Email\"]));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((cards, q$1) => { const filterCards = (list, q) => { let out = []; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let c = range$[for$]; { if ((c.Name === q)) { out = $.append(out, [c]); } } } return out; }; return filterCards(cards, q$1.get()); })(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_c = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li>\";\n    o += b.esc(((c_Name) => c_Name)(v_c[\"Name\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"[{Name:t}]\", \"st\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((owners) => owners)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_o = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<li>\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \" \";\n      o += b.esc(((o$1) => { const contact = (o) => { return o.Email; }; return contact(o$1); })(v_o));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((owners) => owners)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_o = s2[i2];\n      b.row(o.length, ((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \"<li id=\\\"\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \"\\\">\";\n      o += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\n      o += \" <button\";\n      o += b.on(\"e\", \"click\", \"f40c33cb.0\", [c2, v_o]);\n      o += \">pick</button></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t}]\", \"s{Name:t,Email:t}\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      b.row(o.length, ((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"<li id=\\\"\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"\\\">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \" <button\";\n      o += b.on(\"e\", \"click\", \"f40c33cb.5\", [c2, v_u]);\n      o += \">add</button></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  const v_us = ((users) => users)(c1);\n  o += b.list();\n  {\n    const s2 = ((us) => us)(v_us);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      b.row(o.length, ((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"<li id=\\\"\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"\\\">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \" <button\";\n      o += b.on(\"e\", \"click\", \"f40c33cb.6\", [c2, v_u]);\n      o += \">pick</button></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show, users) => (show.get() && ($.length(users) > 0n)))(c0, c1)) {\n  o += \"<p>\";\n  o += b.esc(((users) => $.index(users, 0n).Name)(c1));\n  o += \"</p><button\";\n  o += b.on(\"e\", \"click\", \"f40c33cb.7\", [c2, c1]);\no += \">pick</button>\";\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      b.row(o.length, ((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"<li id=\\\"\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"\\\">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \" <button\";\n      o += b.on(\"e\", \"click\", \"f40c33cb.8\", [c2, v_u]);\n      o += \">pick</button></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((show) => show.get())(c0)) {\n  o += b.list();\n  {\n    const s2 = ((users) => users)(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_u = s2[i2];\n      b.row(o.length, ((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"<li id=\\\"\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"\\\"\";\n      o += b.on(\"w\", \"keydown\", \"f40c33cb.10\", [c2, v_u]);\n      o += \">\";\n      o += b.esc(((u_Name) => u_Name)(v_u[\"Name\"]));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n}\nreturn o;\n}, [\"sb\", \"[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]\", \"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}\"]]]")
 	templstackref.RegisterCaptures("f40c33cb", [][]string{{"s{Name:t,Email:t}", "{Name:t,Email:t}"}, {"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}", "s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}"}, {"si", "[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]"}, {"{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}", "si"}, {"si"}, {"s[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]", "{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}"}, {"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}", "{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}"}, {"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}", "[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]"}, {"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}", "{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}"}, {"s{Street:t,City:t}", "{Street:t,City:t}"}, {"s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}", "{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}"}, {"sb", "[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]"}, {"sb", "[{Name:t}]"}, {}, {"sb", "[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]"}, {"s[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]"}, {"sb", "[{Name:t,Email:t}]"}, {"sb", "[{Name:t,Email:t}]"}, {"sb", "[{Name:t,Email:t}]"}, {"[{Name:t}]", "st"}, {"sb", "[{Name:t,Email:t}]"}, {"sb", "[{Name:t,Email:t}]", "s{Name:t,Email:t}"}, {"sb", "[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]", "s[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]"}, {"sb", "[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]", "s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}"}, {"sb", "[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]", "s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}"}, {"sb", "[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]", "s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}"}, {"sb", "[{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}]", "s{Name:t,Email:t,Admin:b,Team:t,Phone:t,Office:t,Desk:i}"}})
 }

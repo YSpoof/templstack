@@ -66,10 +66,41 @@ var many = func() []word {
 	return list
 }()
 
-// first returns the first n words of list.
-func first(list []word, n int) []word {
+// hundred are the first 100 rows of /many.
+var hundred = many[:100]
+
+// The changes of /many, which the browser runs: each copies the list once,
+// except evens and backwards, which append row by row.
+
+// editMiddle returns list with the text of its middle row changed.
+func editMiddle(list []word) []word {
+	i := len(list) / 2
+	return rx.With(list, i, word{ID: list[i].ID, Text: list[i].Text + "!"})
+}
+
+// withExtra returns list with a row added at its end.
+func withExtra(list []word) []word {
+	return rx.Append(list, word{ID: "extra", Text: "extra row"})
+}
+
+// withoutLast returns list without its last row.
+func withoutLast(list []word) []word {
+	return rx.Without(list, len(list)-1)
+}
+
+// evens returns the rows of list at even positions.
+func evens(list []word) []word {
 	var out []word
-	for i := 0; i < n && i < len(list); i++ {
+	for i := 0; i < len(list); i += 2 {
+		out = rx.Append(out, list[i])
+	}
+	return out
+}
+
+// backwards returns list in the other order.
+func backwards(list []word) []word {
+	var out []word
+	for i := len(list) - 1; i >= 0; i-- {
 		out = rx.Append(out, list[i])
 	}
 	return out

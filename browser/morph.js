@@ -200,6 +200,12 @@ const syncAttributes = (el, next, token) => {
 };
 
 /**
+ * after returns the node after node among the old children: the next
+ * sibling, or past an opaque range (options.opaque(node), its last node).
+ */
+const after = (node, options) => options.opaque?.(node) ?? nextSibling(node);
+
+/**
  * update makes the kept node old equal to next. Text and comments are
  * character data, whose data no markup can shadow.
  */
@@ -220,12 +226,15 @@ const update = (old, next, options) => {
  * old or new children repeat a key: they match by position.
  * options.keepReport(message) is told what data-templstack-keep does that
  * the author may not expect (keep.js); options.token is the answer's token,
- * against which the answer's marks are verified.
+ * against which the answer's marks are verified. options.opaque(node), when
+ * given, returns the node that ends an opaque range that node starts, or
+ * undefined: the nodes between them are neither compared, removed nor
+ * moved (a block's rows, blockRows.js).
  */
 export const morph = (parent, start, end, nodes, options = {}) => {
   const first = () => (start === null ? firstChild(parent) : nextSibling(start));
   const olds = [];
-  for (let node = first(); node !== end; node = nextSibling(node)) olds.push(node);
+  for (let node = first(); node !== end; node = after(node, options)) olds.push(node);
   const keyed = uniqueKeys(olds) && uniqueKeys(nodes);
   if (!keyed) options.repeatedKey?.(parent);
   const kept = pair(olds, nodes, keyed);
@@ -239,7 +248,7 @@ export const morph = (parent, start, end, nodes, options = {}) => {
       insertBefore(parent, node, at);
       return;
     }
-    if (old === at) at = nextSibling(old);
+    if (old === at) at = after(old, options);
     else moveBefore(parent, old, at);
     if (!whole.has(i)) update(old, node, options);
   });

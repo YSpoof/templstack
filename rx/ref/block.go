@@ -39,3 +39,19 @@ func BlockClose(ctx context.Context, w io.Writer) error {
 	_, err := io.WriteString(w, end)
 	return err
 }
+
+// RowsOpen writes the comment before a block's list of rows, the rows of a
+// for loop the browser renders again one by one: <!--ts%r TOKEN -->.
+// Generated code calls it right before templ's code of the loop.
+func RowsOpen(ctx context.Context, w io.Writer) error {
+	_, err := io.WriteString(w, render.CommentStart(ctx, "ts%r", ""))
+	return err
+}
+
+// RowsClose writes the comment after a block's list of rows:
+// <!--/ts%r TOKEN-->. Generated code calls it right after templ's code of
+// the loop.
+func RowsClose(ctx context.Context, w io.Writer) error {
+	_, err := io.WriteString(w, render.CommentEnd(ctx, "ts%r"))
+	return err
+}

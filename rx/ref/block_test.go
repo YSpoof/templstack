@@ -51,6 +51,30 @@ func TestBlockCommentsWithoutTokens(t *testing.T) {
 	}
 }
 
+// The comments around a list of rows: 78 bytes with a token, none per row.
+func TestRowsComments(t *testing.T) {
+	rows := func(ctx context.Context) string {
+		var b strings.Builder
+		if err := ref.RowsOpen(ctx, &b); err != nil {
+			t.Fatal(err)
+		}
+		if err := ref.RowsClose(ctx, &b); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	ctx := ui.NewContext(context.Background())
+	token := render.From(ctx).Token()
+	if got, want := rows(ctx), "<!--ts%r "+token+" --><!--/ts%r "+token+"-->"; got != want || len(got) != 78 {
+		t.Errorf("got  %s (%d bytes)\nwant %s", got, len(got), want)
+	}
+	render.MarkerTokens = false
+	defer func() { render.MarkerTokens = true }()
+	if got, want := rows(ui.NewContext(context.Background())), "<!--ts%r --><!--/ts%r-->"; got != want {
+		t.Errorf("without tokens: got %s, want %s", got, want)
+	}
+}
+
 // State records into the innermost open block only, and outside any block
 // nowhere.
 func TestBlockStateRecords(t *testing.T) {

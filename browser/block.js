@@ -8,12 +8,13 @@
 // again, as a shard's answer is, with no request.
 
 import { attributeList, get, localName, nextSibling, nodeType, ownerDocument, parentNode } from "./dom.js";
-import { blockState, renderContext } from "./blockRender.js";
+import { blockState, renderContext, segment } from "./blockRender.js";
 import { createOwner, isNotYet, untracked } from "./reactive.js";
 import { parseRendered } from "./shardRequest.js";
 import { between, rerender } from "./rerender.js";
-import { bind, check, isIdentity, own, readsKept } from "./wire.js";
+import { bind, check, isIdentity, lookup, own, readsKept } from "./wire.js";
 import { reportSkipped } from "./signalTable.js";
+import { asRendered, attach, rowsInPlace, rowsRecord, updateRows } from "./blockRows.js";
 
 export const blockStart = "ts% ";
 const elementNode = 1;
@@ -72,16 +73,17 @@ const markup = (nodes) =>
 
 /**
  * difference reports, once per block, where the browser's markup for the
- * values the server rendered differs from the server's: a block the browser
- * renders differently would change on its first render again. parent is the
- * node the block's nodes stand in.
+ * values the server rendered, parsed as nodes, differs from the server's: a
+ * block the browser renders differently would change on its first render
+ * again. It returns whether they differ.
  */
-const difference = (server, html, doc, parent, label) => {
-  const browser = markup(parseRendered(html, doc, parent));
-  if (browser === server) return;
+const difference = (server, nodes, label) => {
+  const browser = markup(nodes);
+  if (browser === server) return false;
   let at = 0;
   while (server[at] === browser[at]) at++;
   console.error(`templstack: ${label}: the browser renders it differently from the server: ${JSON.stringify(server.slice(at, at + 80))} on the server, ${JSON.stringify(browser.slice(at, at + 80))} in the browser`);
+  return true;
 };
 
 /**
@@ -103,6 +105,7 @@ export const bindBlock = (start, spec, ctx, walk) => {
   bind(spec, ctx, (ref, fn, captures) => {
     bound = true;
     const label = `block ${ref}`;
+    const [, types] = lookup(ref, ctx.table);
     // The generator refuses a block in SVG or MathML markup, which a parse
     // as HTML would move out of its namespace; one a component brings there
     // is bound as the server wrote it.
@@ -117,8 +120,21 @@ export const bindBlock = (start, spec, ctx, walk) => {
     // In development the server's markup is kept, before any binding marks
     // it, for the check of the first run.
     const server = ctx.dev ? markup(between(start, end)) : null;
+    const parse = (html, parent = parentNode(start)) => parseRendered(html, ctx.document ?? ownerDocument(start), parent);
+    // The record of the rows the region shows (blockRows.js), or null when
+    // none does: the next render of the whole region makes one. Once the
+    // parser moved a list's rows, the block renders whole, its rows not
+    // split (flat), from then on.
+    let flat = false;
+    const moved = (found) => {
+      if (found && ctx.dev && !flat) console.error(`templstack: ${label}: a loop's rows are not where its markup puts them (a <tr> needs a <tbody>) or inside Keep; the block renders whole`);
+      flat ||= found;
+      return found;
+    };
     let content = createOwner(ctx.signals, ctx.owner);
-    walk(nextSibling(start), end, { ...ctx, owner: content });
+    let record = rowsRecord(null, content);
+    walk(nextSibling(start), end, { ...ctx, owner: record.outside, rows: record });
+    if (moved(record.misplaced)) record = null;
     const slots = blockState(ctx);
     let first = true;
     // A repeated key is reported once per render, in development, without
@@ -132,6 +148,7 @@ export const bindBlock = (start, spec, ctx, walk) => {
     const keepReport = (message) => {
       if (ctx.dev) console.error(`templstack: ${label}: ${message}`);
     };
+    const options = { repeatedKey, keepReport, token: ctx.token };
     /**
      * render runs the function with the identities of state to adopt, or
      * null; it returns the render context with the markup as b.html, or null
@@ -141,7 +158,7 @@ export const bindBlock = (start, spec, ctx, walk) => {
      */
     const render = (ids) => {
       slots.begin(ids);
-      const b = renderContext(ctx, slots);
+      const b = renderContext(ctx, slots, flat);
       try {
         b.html = fn(...captures)(b);
       } catch (error) {
@@ -149,8 +166,43 @@ export const bindBlock = (start, spec, ctx, walk) => {
         return null;
       }
       slots.end();
+      segment(b);
       return b;
     };
+    /**
+     * whole shows the render b in the whole region, as a shard's answer is
+     * shown (rerender.js), and records its rows. A render whose rows the
+     * parser moves is made again flat, before anything is bound: a row's
+     * markers name its own live list, which the region's walk cannot reach.
+     */
+    const whole = (b) => {
+      let nodes = parse(b.html);
+      if (!flat && moved(!rowsInPlace(nodes, b, ctx.token))) {
+        b = render(null);
+        if (b === null) return;
+        nodes = parse(b.html);
+      }
+      repeatedReported = false;
+      record = null;
+      rerender({
+        start,
+        end,
+        nodes,
+        fresh: () => parse(b.html),
+        content,
+        ctx,
+        adopt: (owner) => (content = owner),
+        label,
+        options,
+        bind: (owner) => {
+          const next = rowsRecord(b.lists, owner);
+          walk(nextSibling(start), end, { ...ctx, owner: next.outside, live: b.live, rows: flat ? undefined : next });
+          if (!flat && !moved(next.misplaced)) record = attach(next, b);
+        },
+      });
+    };
+    // What the rows rendered one by one need (blockRows.js updateRows).
+    const rows = { parse, walk, ctx, start, end, options };
     own(
       ctx,
       () => {
@@ -159,29 +211,34 @@ export const bindBlock = (start, spec, ctx, walk) => {
         // The first run adopts the server's state of the body, and changes
         // nothing: the server rendered these values. Unless it read a value
         // the server did not render (wire.js readsKept): then the server's
-        // rows were for other values, and their state is made anew.
+        // rows were for other values, and their state is made anew. Its rows
+        // complete the record of the server's markup only when they are
+        // what the server wrote: every signal it read, from its captures or
+        // its state, still holds the value its declaration gave (a binding
+        // before it may have set one), and the development check found no
+        // difference. Else the next render is the whole region's, also
+        // after a first run that waited for a resource or threw.
         let b = render(initial ? states : null);
+        if (b === null && initial) record = null;
         if (b !== null && initial && !readsKept(ctx)) {
-          if (server !== null) untracked(() => difference(server, b.html, ctx.document ?? ownerDocument(start), parentNode(start), label));
+          const differs = server !== null && untracked(() => difference(server, parse(b.html), label));
+          const read = [...captures.filter((_, i) => types[i].kind === "signal"), ...slots.signals()];
+          record = record === null || differs || !untracked(() => asRendered(read)) ? null : attach(record, b);
           return;
         }
-        if (b !== null && initial) b = render(null);
+        if (b !== null && initial) {
+          record = null;
+          b = render(null);
+        }
         if (b === null) return;
         untracked(() => {
-          const doc = ctx.document ?? ownerDocument(start);
           repeatedReported = false;
-          rerender({
-            start,
-            end,
-            nodes: parseRendered(b.html, doc, parentNode(start)),
-            fresh: () => parseRendered(b.html, doc, parentNode(start)),
-            content,
-            ctx,
-            adopt: (owner) => (content = owner),
-            label,
-            options: { repeatedKey, keepReport, token: ctx.token },
-            bind: (owner) => walk(nextSibling(start), end, { ...ctx, owner, live: b.live }),
-          });
+          try {
+            if (record !== null && updateRows(record, b, rows)) return;
+          } catch (error) {
+            console.error(`templstack: ${label} could not be updated in place; its content is replaced`, error);
+          }
+          whole(b);
         });
       },
       label,

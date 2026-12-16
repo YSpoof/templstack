@@ -229,11 +229,7 @@ func (bb *blockBuilder) rowKey(body []parser.Node) func() string {
 	if key := rowKeyAttr(rowElement(body)); key != nil {
 		return func() string { return bb.keyText(key) }
 	}
-	list := stripEnds(body)
-	if len(list) == 0 {
-		return nil
-	}
-	call, ok := list[0].(*parser.TemplElementExpression)
+	call, ok := rowNode(body).(*parser.TemplElementExpression)
 	if !ok || len(call.Children) > 0 {
 		return nil
 	}
@@ -325,13 +321,22 @@ func (r *rewriter) declaresState(nodes []parser.Node) bool {
 	})
 }
 
+// rowNode returns the node a row of a for loop starts with after its
+// declarations and Go comments, which write nothing, or nil.
+func rowNode(body []parser.Node) parser.Node {
+	for _, n := range stripEnds(body) {
+		switch n.(type) {
+		case *parser.GoCode, *parser.GoComment:
+			continue
+		}
+		return n
+	}
+	return nil
+}
+
 // rowElement returns the element a row of a for loop starts with, or nil.
 func rowElement(body []parser.Node) *parser.Element {
-	body = stripEnds(body)
-	if len(body) == 0 {
-		return nil
-	}
-	el, _ := body[0].(*parser.Element)
+	el, _ := rowNode(body).(*parser.Element)
 	return el
 }
 

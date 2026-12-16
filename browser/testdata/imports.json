@@ -35,7 +35,8 @@
       "shardRequest.js",
       "rerender.js",
       "wire.js",
-      "signalTable.js"
+      "signalTable.js",
+      "blockRows.js"
     ],
     "dynamic": []
   },
@@ -44,6 +45,17 @@
       "expr.js",
       "bind.js",
       "reactive.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
+  "blockRows.js": {
+    "static": [
+      "reactive.js",
+      "dom.js",
+      "morph.js",
+      "keep.js",
+      "shardRequest.js",
       "wire.js"
     ],
     "dynamic": []
@@ -488,6 +500,7 @@
       "block.js",
       "region.js",
       "resource.js",
+      "blockRows.js",
       "reactive.js",
       "bind.js"
     ],

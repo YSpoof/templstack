@@ -142,6 +142,9 @@ func Posts() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "554fd8d0.12", listPosts, query, page, shown, postDetail); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		for _, p := range listPosts.Get(templstackref.Consumed(ctx), query.Get(), page.Get()) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<li data-templstack-key=\"")
 			if templ_7745c5c3_Err != nil {
@@ -199,6 +202,9 @@ func Posts() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -436,6 +442,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("554fd8d0", "[[(page) => () => { page.set(1n); }, [\"si\"]], [(shown, postDetail, p_ID) => async (e$, run$) => { shown.set((await postDetail.fetch(run$, p_ID)).Body); }, [\"st\", \"q\", \"t\"]], [(page) => () => { if ((page.get() > 1n)) { page.set($.sub(page.get(), 1n)); } }, [\"si\"]], [(page) => page.get(), [\"si\"]], [(page) => () => { page.set($.add(page.get(), 1n)); }, [\"si\"]], [(listPosts) => (!listPosts.pending()), [\"q\"]], [(listPosts) => (listPosts.failed() === \"\"), [\"q\"]], [(listPosts) => listPosts.failed(), [\"q\"]], [(listPosts) => () => { listPosts.refresh(); }, [\"q\"]], [(shown) => shown.get(), [\"st\"]], [(added, addPost, title) => async () => { added.set((await addPost.call(title.get()))); title.set(\"\"); }, [\"st\", \"p\", \"st\"]], [(added) => added.get(), [\"st\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((listPosts, query, page) => listPosts.get(query.get(), page.get()))(c0, c1, c2);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((p_ID) => p_ID)(v_p[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((p_Title) => p_Title)(v_p[\"Title\"]));\n    o += \" <button type=\\\"button\\\" class=\\\"show\\\"\";\n    o += b.on(\"e\", \"click\", \"554fd8d0.1\", [c3, c4, v_p[\"ID\"]]);\n  o += \">show</button></li>\";\n  }\n}\nreturn o;\n}, [\"q\", \"st\", \"si\", \"st\", \"q\"]]]")
+	templstackui.RegisterScript("554fd8d0", "[[(page) => () => { page.set(1n); }, [\"si\"]], [(shown, postDetail, p_ID) => async (e$, run$) => { shown.set((await postDetail.fetch(run$, p_ID)).Body); }, [\"st\", \"q\", \"t\"]], [(page) => () => { if ((page.get() > 1n)) { page.set($.sub(page.get(), 1n)); } }, [\"si\"]], [(page) => page.get(), [\"si\"]], [(page) => () => { page.set($.add(page.get(), 1n)); }, [\"si\"]], [(listPosts) => (!listPosts.pending()), [\"q\"]], [(listPosts) => (listPosts.failed() === \"\"), [\"q\"]], [(listPosts) => listPosts.failed(), [\"q\"]], [(listPosts) => () => { listPosts.refresh(); }, [\"q\"]], [(shown) => shown.get(), [\"st\"]], [(added, addPost, title) => async () => { added.set((await addPost.call(title.get()))); title.set(\"\"); }, [\"st\", \"p\", \"st\"]], [(added) => added.get(), [\"st\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((listPosts, query, page) => listPosts.get(query.get(), page.get()))(c0, c1, c2);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    b.row(o.length, ((p_ID) => p_ID)(v_p[\"ID\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((p_ID) => p_ID)(v_p[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((p_Title) => p_Title)(v_p[\"Title\"]));\n    o += \" <button type=\\\"button\\\" class=\\\"show\\\"\";\n    o += b.on(\"e\", \"click\", \"554fd8d0.1\", [c3, c4, v_p[\"ID\"]]);\n    o += \">show</button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\", \"st\", \"si\", \"st\", \"q\"]]]")
 	templstackref.RegisterCaptures("554fd8d0", [][]string{{"si"}, {"st", "q", "t"}, {"si"}, {"si"}, {"si"}, {"q"}, {"q"}, {"q"}, {"q"}, {"st"}, {"st", "p", "st"}, {"st"}, {"q", "st", "si", "st", "q"}})
 }

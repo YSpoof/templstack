@@ -46,6 +46,8 @@ type blockBuilder struct {
 	// state tells that the block declares state: rows and branches name
 	// their slots (browser/blockRender.js blockState).
 	state bool
+	// loops counts the for loops around the node being written.
+	loops int
 	// component is the name of the component being built, "" for a block;
 	// calls are the components being built around it, for recursion, built
 	// the components this block builds, by name, and called every component
@@ -566,13 +568,22 @@ func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, nex
 	bb.allow("for")
 	list, _ := bb.js(r.X, true)
 	row := rowElement(n.Children)
+	before, rest := bb.rowParts(n.Children)
 	key := bb.rowKey(n.Children)
+	if key != nil && bb.keyReads(n.Children, rest) {
+		key = nil // the key needs a value the row's state is declared before
+	}
 	if key == nil && bb.r.declaresState(n.Children) {
 		bb.fail(n.Expression.Range.From, stopRowState)
 		return
 	}
 	if row != nil && key == nil && bb.r.focusable(row) {
 		bb.warns = append(bb.warns, Error{File: bb.r.f.templPath, Line: int(n.Expression.Range.From.Line) + 1, Column: int(n.Expression.Range.From.Col) + 1, Msg: rowsUnkeyed})
+	}
+	rows := bb.rowList(n, next)
+	if rows {
+		bb.write("b.list()")
+		bb.products = append(bb.products, bb.rowsEdits(stmt)...)
 	}
 	bb.line("{")
 	bb.depth++
@@ -593,21 +604,39 @@ func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, nex
 		}
 		bb.line("const " + bb.local(obj) + " = " + value + ";")
 	}
-	if bb.state {
-		k := "String(" + i + ")" // a loop with no state of its own: by index
-		if key != nil {
-			k = key()
-		}
+	bb.loops++
+	// The declarations before the row's first State write nothing and come
+	// first, so that its key may read them.
+	after := next
+	if len(rest) > 0 {
+		after = rest[0]
+	}
+	bb.nodes(before, after, false)
+	k := "String(" + i + ")" // a loop with no state of its own: by index
+	if key != nil && (rows || bb.state) {
+		k = key()
+	}
+	switch {
+	case rows:
+		bb.line("b.row(o.length, " + k + ");")
+	case bb.state:
 		bb.line("b.enter(\"r\" + " + k + ");")
 	}
-	bb.nodes(n.Children, next, false)
-	if bb.state {
+	bb.nodes(rest, next, false)
+	bb.loops--
+	switch {
+	case rows:
+		bb.line("b.rowEnd(o.length);")
+	case bb.state:
 		bb.line("b.leave();")
 	}
 	bb.depth--
 	bb.line("}")
 	bb.depth--
 	bb.line("}")
+	if rows {
+		bb.write("b.listEnd()")
+	}
 }
 
 func (bb *blockBuilder) switchStatement(n *parser.SwitchExpression, stmt ast.Stmt, next parser.Node) {

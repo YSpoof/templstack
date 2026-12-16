@@ -33,6 +33,7 @@ import { between, rerender } from "./rerender.js";
 import { bindBlock, blockStart } from "./block.js";
 import { bindRegion, keepShard, regionMarker, startRegion } from "./region.js";
 import { fillResources, resourceCache } from "./resource.js";
+import { bindRows } from "./blockRows.js";
 
 export { computed, effect, runLimit, signal } from "./reactive.js";
 export { safeUrl } from "./bind.js";
@@ -156,7 +157,7 @@ const walk = (first, stop, ctx, pass = {}) => {
     for (const [prefix, bindMarker] of commentKinds) {
       if (!node.data.startsWith(prefix)) continue;
       const spec = commentMarker(node, prefix, ctx);
-      if (spec !== null) node = bindMarker(node, spec, ctx) ?? node;
+      if (spec !== null) node = bindMarker(node, spec, ctx, pass) ?? node;
       break;
     }
   }
@@ -373,6 +374,7 @@ const commentKinds = [
   [shardStart, bindShard],
   [blockStart, (start, spec, ctx) => bindBlock(start, spec, ctx, walk)],
   [`${regionMarker} `, (start, spec, ctx) => bindRegion(start, ctx, walk)],
+  ["ts%r ", (anchor, spec, ctx, pass) => bindRows(anchor, ctx, walk, pass)],
 ];
 
 /**

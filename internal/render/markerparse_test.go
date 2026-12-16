@@ -240,6 +240,7 @@ func TestStripFramework(t *testing.T) {
 		"</head><body>" +
 		`<p class="count" data-ts-r1="` + Marker(ctx, "b r1 []") + `">` + textStart + "0" + CommentEnd(ctx, "ts$") + "</p>" +
 		effect + shardStart + "<li>a</li>" + shardEnd +
+		"<ul>" + CommentStart(ctx, "ts%r", "") + "<li>r</li>" + CommentEnd(ctx, "ts%r") + "</ul>" +
 		`<a href="/x"` + framework.String() + ` data-templstack-reload>x</a>` +
 		`<i data-ts-x="b a 1 []" data-ts-y='OTHER b a 1 []'></i>` +
 		"<!-- an application's comment --><!--ts$ OTHER r1 []-->" +
@@ -250,6 +251,7 @@ func TestStripFramework(t *testing.T) {
 		"</head><body>" +
 		`<p class="count">0</p>` +
 		"<li>a</li>" +
+		"<ul><li>r</li></ul>" +
 		`<a href="/x">x</a>` +
 		`<i data-ts-x="b a 1 []" data-ts-y='OTHER b a 1 []'></i>` +
 		"<!-- an application's comment --><!--ts$ OTHER r1 []-->" +
@@ -281,7 +283,7 @@ func TestStripFrameworkWithoutToken(t *testing.T) {
 	MarkerTokens = false
 	ctx := context.Background()
 	start, end := ShardComments(ctx, "x.list", "1", []string{"defer"}, "[]")
-	page := `<p data-ts-r1="b r1 []">` + CommentStart(ctx, "ts$", "r1 []") + "0" + CommentEnd(ctx, "ts$") + "</p>" + start + end + "<!-- kept -->"
+	page := `<p data-ts-r1="b r1 []">` + CommentStart(ctx, "ts$", "r1 []") + "0" + CommentEnd(ctx, "ts$") + "</p>" + start + end + CommentStart(ctx, "ts%r", "") + CommentEnd(ctx, "ts%r") + "<!-- kept -->"
 	if got := StripFramework(page, ""); got != "<p>0</p><!-- kept -->" {
 		t.Errorf("StripFramework = %s", got)
 	}

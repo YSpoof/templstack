@@ -87,6 +87,9 @@ func Published() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "c069d9fb.5", team); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		for _, m := range team.Get(templstackref.Consumed(ctx)).Members {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<li data-templstack-key=\"")
 			if templ_7745c5c3_Err != nil {
@@ -118,6 +121,9 @@ func Published() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -168,6 +174,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of published.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("c069d9fb", "[[(profile) => profile.get().Name, [\"q\"]], [(note, profile) => async (e$, run$) => { note.set((await profile.fetch(run$)).Bio); }, [\"st\", \"q\"]], [(team) => team.get().Name, [\"q\"]], [(card) => card.get().Title, [\"q\"]], [(note, keep, card) => async (e$, run$) => { note.set((await keep.call((await card.fetch(run$))))); }, [\"st\", \"p\", \"q\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((team) => team.get().Members)(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_m = s1[i1];\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((m_Name) => m_Name)(v_m[\"Name\"]));\n    o += \"\\\">\";\n    o += b.esc(((m_Name) => m_Name)(v_m[\"Name\"]));\n  o += \"</li>\";\n  }\n}\nreturn o;\n}, [\"q\"]]]")
+	templstackui.RegisterScript("c069d9fb", "[[(profile) => profile.get().Name, [\"q\"]], [(note, profile) => async (e$, run$) => { note.set((await profile.fetch(run$)).Bio); }, [\"st\", \"q\"]], [(team) => team.get().Name, [\"q\"]], [(card) => card.get().Title, [\"q\"]], [(note, keep, card) => async (e$, run$) => { note.set((await keep.call((await card.fetch(run$))))); }, [\"st\", \"p\", \"q\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((team) => team.get().Members)(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_m = s1[i1];\n    b.row(o.length, ((m_Name) => m_Name)(v_m[\"Name\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((m_Name) => m_Name)(v_m[\"Name\"]));\n    o += \"\\\">\";\n    o += b.esc(((m_Name) => m_Name)(v_m[\"Name\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]]]")
 	templstackref.RegisterCaptures("c069d9fb", [][]string{{"q"}, {"st", "q"}, {"q"}, {"q"}, {"st", "p", "q"}, {"q"}})
 }

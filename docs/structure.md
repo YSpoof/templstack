@@ -61,8 +61,9 @@ markup with the server's and reports a difference once:
 `templstack: block REF: the browser renders it differently from the server: ...`.
 
 Only the outermost structure that reads state is a block: an `if` that reads
-state inside a block's `for` is part of the outer function, and the whole
-block renders again. A function that panics (an index out of range) leaves
+state inside a block's `for` is part of the outer function. A change runs
+the whole function again, but the browser shows only what changed in the
+rows of a list (below, "Rows rendered one by one"). A function that panics (an index out of range) leaves
 the region as it is and reports `templstack: block REF not rendered again`.
 
 ## Opt-out
@@ -92,6 +93,76 @@ binding but no key:
 ```
 warning: this loop's rows have no data-templstack-key or id: when the list changes, rows are matched by position, so typed text and focus may move to another item
 ```
+
+## Rows rendered one by one
+
+The rows of a block's `for` are rendered again one by one when the loop is
+a **list of rows**: it stands in the block's own body (not in a component
+the block calls, nor inside another `for`), its row is one element, or one
+call of a component of the file whose body is one element, after `{{ }}`
+declarations, and templ writes no space after each row. Block rows (`<li>`,
+`<tr>`, `<div>`, `<option>`) always qualify. Inline rows (`<a>`, `<span>`,
+`<button>`) qualify only when nothing inline follows the loop in its parent:
+templ writes a space after each such row when text or an inline element
+comes after the loop, and those lists are rendered with the markup around
+them. The server writes one comment pair around each list,
+`<!--ts%r TOKEN -->` and `<!--/ts%r TOKEN-->`, nothing per row.
+
+On each change the browser compares every row with its previous render, by
+key. A row whose markup and captured values are the same keeps its element
+and its bindings, untouched; a changed row is morphed in place and bound
+anew; a new row is parsed, where its list stands (so rows in `<svg>` or
+`<math>` stay in their namespace), and bound; a removed row's bindings stop
+and its element goes; rows are moved into the new order. Captured values
+compare by value for data (strings, numbers, structs, slices) and by
+identity for anything else (a signal, a procedure, a shard, a form, a ref):
+a handler capturing a field that changed but is not shown is bound anew.
+
+Key the rows: rows without a key are compared by position, so removing the
+first renders every later row again in its place. A row with a `Bind`
+writes the typed value into its markup, so the row the visitor typed into
+counts as changed and is bound anew, that row alone.
+
+Behaviour: a row whose markup and captured values are unchanged keeps its
+bindings, so its `on.Visible` does not run again, its `on.Interval` keeps its
+period, its `on.SizeChange` does not report again and the `ui.After` timers
+of its effects keep running when another row changes; a row that changed is
+bound anew, as the whole region was before.
+
+The markup around the rows may change too: a count beside the list, a title,
+a branch that adds an element. It is morphed alone, the rows left out, and
+its own bindings are made anew, while the rows keep their fast path:
+
+```templ
+if len(items.Get()) >= 0 {
+	<p>{ len(items.Get()) } left</p>
+	<ul>
+		for _, it := range items.Get() {
+			<li data-templstack-key={ it.ID }>{ it.Text }</li>
+		}
+	</ul>
+}
+```
+
+Adding or removing an item parses the count and the new row, nothing else.
+A count written outside the block is cheaper still: it is a binding of its
+own, which the block's render does not touch.
+
+The whole region is rendered again, as before, when the number of lists
+changes, when a list's comments do not stay around its rows (the element
+holding a list becomes another, a `<ul>` an `<ol>`), when two lists change
+places (an `if` whose branches swap the elements that hold them), when a
+list's keys repeat, when a row other than a table's section (a `<tr>`, a
+`<col>`) goes directly into a `<table>` (the page's parser adds a `<tbody>`
+or a `<colgroup>`), when a morph fails, and from then on when the
+parser moved a list's rows or a list stands inside an element kept whole
+with `Keep`, reported once in development:
+`templstack: block REF: a loop's rows are not where its markup puts them (a <tr> needs a <tbody>) or inside Keep; the block renders whole`.
+The first change after the page loads is also whole when a value the block
+reads changed during the page's bind (a control that corrected its value),
+or when the block's first run waited for a resource, so that the server's
+rows are never taken for the browser's. Any other
+`for` is part of the markup around the rows.
 
 ## State in a body
 
@@ -213,21 +284,33 @@ block's body that the visitor must not see (`docs/security.md`).
 
 ## Cost
 
-Every change renders the whole block again, morphs it and binds every row's
-markers anew; per-row updates are not built. Measured on the test machine,
-shared with other jobs, a render again of the same rows with two handlers per
-row (`TestManyRowsCost` in `examples/structure`, median of 20):
+A change runs the block's function over every row, then parses, morphs and
+binds only the rows that changed or are new (section "Rows rendered one by
+one"). Measured on the test machine, shared with other jobs, `/many` with
+two handlers per row (`TestManyRowsCost` in `examples/structure`, median of
+20 clicks, from the click to the end of its task, the handler's own work
+included; before: every change rendered the whole region again):
 
-| Rows | CPU 1x | CPU 4x |
-| --- | --- | --- |
-| 100 | 3.5 ms | 15.3 ms |
-| 1000 | 43.5 ms | 165.6 ms |
+| Change, 1000 rows | CPU 1x before | CPU 1x | CPU 4x before | CPU 4x |
+| --- | --- | --- | --- | --- |
+| the same rows again | 62 ms | 4 ms | 247 ms | 13 ms |
+| one row edited | 68 ms | 6 ms | 298 ms | 26 ms |
+| a row added | 62 ms | 5 ms | 258 ms | 21 ms |
+| a row removed | 58 ms | 4 ms | 240 ms | 19 ms |
+| half the rows filtered out | 45 ms | 9 ms | 202 ms | 40 ms |
+| the order reversed | 90 ms | 13 ms | 440 ms | 51 ms |
+| a row added, a count beside the rows | 133 ms | 9 ms | 575 ms | 35 ms |
+| a row removed, a count beside the rows | 116 ms | 5 ms | 544 ms | 22 ms |
 
-Under heavier load the same runs took up to 64 ms and 263 ms for 1000 rows.
-
-Fine for tens to a few hundred rows; for longer lists, filter on the server
-with a shard, or opt out. Every block also adds its function to the file's
-table, about three times the size of its template text.
+For 100 rows every change takes 1 to 2 ms at full speed, 3 to 6 ms with the
+CPU four times slower (single runs on the loaded machine reach several
+times that). The rest of the time of a change is the function over every
+row, the order of the rows and what the handler itself computes. The rows
+with a count beside them were measured on a busier machine than the others:
+their "before" is the whole region rendered again for the count. Every
+block also adds
+its function to the file's table, about three times the size of its
+template text.
 
 ## With the rest
 
@@ -250,7 +333,7 @@ table, about three times the size of its template text.
   component brings there is bound as the server wrote it, not rendered again,
   and reported in the console.
 - **No JavaScript**: the server's first render, as always.
-- **Tests**: `uitest`'s `Clean()` strips the block comments; test a block's
+- **Tests**: `uitest`'s `Clean()` strips the block and row-list comments; test a block's
   view by rendering the component with the values that interest you: the
   browser writes the same markup for the same values.
 
@@ -259,6 +342,6 @@ table, about three times the size of its template text.
 | Left out | Instead |
 | --- | --- |
 | A nested structure as a block of its own (finer updates) | part of the outer block |
-| Per-row bindings (bind only the rows that changed) | the whole region is bound again |
+| Rows of several nodes, inline rows with spaces, loops in components, rows of shard answers rendered one by one | rendered with the markup around them |
 | The constructs that stop a block | rendered once, with the warning |
 | A test helper for renders in the browser | test the view with values in Go; a browser test |

@@ -17,9 +17,11 @@ import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
-// Many is the page for /many: rows with two handlers each, rendered again
-// whole when tick changes, to show what a render again of a long list
-// costs (docs/structure.md).
+// Many is the page for /many: rows with two handlers each, to show what a
+// render again of a long list costs (docs/structure.md): the same rows
+// again, one row edited, a row added or removed, half the rows filtered
+// out, the order reversed; with Count on, a count of the rows in the
+// block beside them.
 //
 //templstack:page
 func Many() templ.Component {
@@ -39,9 +41,10 @@ func Many() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		size := State(ctx, 1000)
+		rows := State(ctx, many)
 		tick := State(ctx, 0)
 		picked := State(ctx, "")
+		counted := State(ctx, false)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Rows</h1><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -80,7 +83,7 @@ func Many() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.1", func() { size.Set(100) }, size))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.1", func() { rows.Set(hundred) }, rows, hundred))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -106,7 +109,7 @@ func Many() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.2", func() { size.Set(1000) }, size))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.2", func() { rows.Set(many) }, rows, many))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -120,54 +123,227 @@ func Many() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, ">1000 rows</button> <span id=\"picked\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, ">1000 rows</button> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("b13e7fae.3", picked.Get(), picked).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</span></p>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "b13e7fae.6", tick, many, size, picked); templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		if tick.Get() >= 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<ul id=\"rows\">")
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button id=\"edit\" type=\"button\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			for _, w := range first(many, size.Get()) {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<li data-templstack-key=\"")
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.3", func() { rows.Set(editMiddle(rows.Get())) }, rows))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">Edit one</button> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<button id=\"add\" type=\"button\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.4", func() { rows.Set(withExtra(rows.Get())) }, rows))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, ">Add one</button> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<button id=\"remove\" type=\"button\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.5", func() { rows.Set(withoutLast(rows.Get())) }, rows))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, ">Remove the last</button> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<button id=\"half\" type=\"button\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.6", func() { rows.Set(evens(rows.Get())) }, rows))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, ">Keep half</button> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<button id=\"reverse\" type=\"button\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.7", func() { rows.Set(backwards(rows.Get())) }, rows))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, ">Reverse</button> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<button id=\"count\" type=\"button\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.8", func() { counted.Set(!counted.Get()) }, counted))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, ">Count</button> <span id=\"picked\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("b13e7fae.9", picked.Get(), picked).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</span></p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "b13e7fae.13", tick, counted, rows, picked); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if tick.Get() >= 0 {
+			if counted.Get() {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<p id=\"left\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templstackref.TextRef("b13e7fae.10", len(rows.Get()), rows).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, " rows</p>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, " <ul id=\"rows\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			for _, w := range rows.Get() {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<li data-templstack-key=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var2 string
 				templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(w.ID).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/many.templ`, Line: 29, Col: 34}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/many.templ`, Line: 41, Col: 34}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var3 string
 				templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(w.Text)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/many.templ`, Line: 30, Col: 13}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/many.templ`, Line: 42, Col: 13}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, " ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, " ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -175,15 +351,15 @@ func Many() templ.Component {
 					templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 					templ_7745c5c3_Buffer := templ.GetBuffer()
 					var templ_7745c5c3_ElementScripts []templ.ComponentScript
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<button type=\"button\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<button type=\"button\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.4", func() { picked.Set(w.ID) }, picked, w.ID))
+					templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "b13e7fae.11", func() { picked.Set(w.ID) }, picked, w.ID))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "mouseenter", "b13e7fae.5", func() { picked.Set("over " + w.ID) }, picked, w.ID))
+					templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "mouseenter", "b13e7fae.12", func() { picked.Set("over " + w.ID) }, picked, w.ID))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -197,12 +373,15 @@ func Many() templ.Component {
 					}
 					templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, ">pick</button></li>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, ">pick</button></li>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</ul>")
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</ul>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -218,6 +397,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of many.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("b13e7fae", "[[(tick) => () => { tick.set($.add(tick.get(), 1n)); }, [\"si\"]], [(size) => () => { size.set(100n); }, [\"si\"]], [(size) => () => { size.set(1000n); }, [\"si\"]], [(picked) => picked.get(), [\"st\"]], [(picked, w_ID) => () => { picked.set(w_ID); }, [\"st\", \"t\"]], [(picked, w_ID) => () => { picked.set((\"over \" + w_ID)); }, [\"st\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((tick) => (tick.get() >= 0n))(c0)) {\n  o += \"<ul id=\\\"rows\\\">\";\n  {\n    const s2 = ((many, size) => { const first = (list, n) => { let out = []; for (let i = 0n; ((i < n) && (i < $.length(list))); i = $.add(i, 1n)) { out = $.append(out, [$.index(list, i)]); } return out; }; return first(many, size.get()); })(c1, c2);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_w = s2[i2];\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((w_ID) => w_ID)(v_w[\"ID\"]));\n      o += \"\\\">\";\n      o += b.esc(((w_Text) => w_Text)(v_w[\"Text\"]));\n      o += \" <button type=\\\"button\\\"\";\n      o += b.on(\"e\", \"click\", \"b13e7fae.4\", [c3, v_w[\"ID\"]]);\n      o += b.on(\"e\", \"mouseenter\", \"b13e7fae.5\", [c3, v_w[\"ID\"]]);\n    o += \">pick</button></li>\";\n    }\n  }\no += \"</ul>\";\n}\nreturn o;\n}, [\"si\", \"[{ID:t,Text:t}]\", \"si\", \"st\"]]]")
-	templstackref.RegisterCaptures("b13e7fae", [][]string{{"si"}, {"si"}, {"si"}, {"st"}, {"st", "t"}, {"st", "t"}, {"si", "[{ID:t,Text:t}]", "si", "st"}})
+	templstackui.RegisterScript("b13e7fae", "[[(tick) => () => { tick.set($.add(tick.get(), 1n)); }, [\"si\"]], [(rows, hundred) => () => { rows.set(hundred); }, [\"s[{ID:t,Text:t}]\", \"[{ID:t,Text:t}]\"]], [(rows, many) => () => { rows.set(many); }, [\"s[{ID:t,Text:t}]\", \"[{ID:t,Text:t}]\"]], [(rows) => { const editMiddle = (list) => { let i = $.div($.length(list), 2n); return $.replace(list, i, ({ID: $.index(list, i).ID, Text: ($.index(list, i).Text + \"!\")})); }; return () => { rows.set(editMiddle(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(rows) => { const withExtra = (list) => { return $.append(list, [({ID: \"extra\", Text: \"extra row\"})]); }; return () => { rows.set(withExtra(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(rows) => { const withoutLast = (list) => { return $.remove(list, $.sub($.length(list), 1n)); }; return () => { rows.set(withoutLast(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(rows) => { const evens = (list) => { let out = []; for (let i = 0n; (i < $.length(list)); i = $.add(i, 2n)) { out = $.append(out, [$.index(list, i)]); } return out; }; return () => { rows.set(evens(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(rows) => { const backwards = (list) => { let out = []; for (let i = $.sub($.length(list), 1n); (i >= 0n); i = $.sub(i, 1n)) { out = $.append(out, [$.index(list, i)]); } return out; }; return () => { rows.set(backwards(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(counted) => () => { counted.set((!counted.get())); }, [\"sb\"]], [(picked) => picked.get(), [\"st\"]], [(rows) => $.length(rows.get()), [\"s[{ID:t,Text:t}]\"]], [(picked, w_ID) => () => { picked.set(w_ID); }, [\"st\", \"t\"]], [(picked, w_ID) => () => { picked.set((\"over \" + w_ID)); }, [\"st\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((tick) => (tick.get() >= 0n))(c0)) {\n  if (((counted) => counted.get())(c1)) {\n    o += \"<p id=\\\"left\\\">\";\n    o += b.text(\"b13e7fae.10\", [c2]);\n  o += \" rows</p>\";\n  }\n  o += \" <ul id=\\\"rows\\\">\";\n  o += b.list();\n  {\n    const s2 = ((rows) => rows.get())(c2);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_w = s2[i2];\n      b.row(o.length, ((w_ID) => w_ID)(v_w[\"ID\"]));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((w_ID) => w_ID)(v_w[\"ID\"]));\n      o += \"\\\">\";\n      o += b.esc(((w_Text) => w_Text)(v_w[\"Text\"]));\n      o += \" <button type=\\\"button\\\"\";\n      o += b.on(\"e\", \"click\", \"b13e7fae.11\", [c3, v_w[\"ID\"]]);\n      o += b.on(\"e\", \"mouseenter\", \"b13e7fae.12\", [c3, v_w[\"ID\"]]);\n      o += \">pick</button></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n}\nreturn o;\n}, [\"si\", \"sb\", \"s[{ID:t,Text:t}]\", \"st\"]]]")
+	templstackref.RegisterCaptures("b13e7fae", [][]string{{"si"}, {"s[{ID:t,Text:t}]", "[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]", "[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"sb"}, {"st"}, {"s[{ID:t,Text:t}]"}, {"st", "t"}, {"st", "t"}, {"si", "sb", "s[{ID:t,Text:t}]", "st"}})
 }

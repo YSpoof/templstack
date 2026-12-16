@@ -16,8 +16,9 @@ func TestStart(t *testing.T) {
 	if answer.Status != http.StatusOK {
 		t.Fatalf("GET /: status %d", answer.Status)
 	}
-	if n := strings.Count(answer.Body, "<!--ts% "); n != 6 {
-		t.Errorf("%d blocks, want 6", n)
+	// The page's nine and the layout's Trail.
+	if n := strings.Count(answer.Body, "<!--ts% "); n != 10 {
+		t.Errorf("%d blocks, want 10", n)
 	}
 	page := answer.Clean()
 	for _, want := range []string{

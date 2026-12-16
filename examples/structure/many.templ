@@ -5,27 +5,39 @@ import (
 	. "github.com/yspoof/templstack/rx"
 )
 
-// Many is the page for /many: rows with two handlers each, rendered again
-// whole when tick changes, to show what a render again of a long list
-// costs (docs/structure.md).
+// Many is the page for /many: rows with two handlers each, to show what a
+// render again of a long list costs (docs/structure.md): the same rows
+// again, one row edited, a row added or removed, half the rows filtered
+// out, the order reversed; with Count on, a count of the rows in the
+// block beside them.
 //
 //templstack:page
 templ Many() {
-	{{ size := State(ctx, 1000) }}
+	{{ rows := State(ctx, many) }}
 	{{ tick := State(ctx, 0) }}
 	{{ picked := State(ctx, "") }}
+	{{ counted := State(ctx, false) }}
 	<h1>Rows</h1>
 	<p>
 		<button id="tick" type="button" { on.Click(func() { tick.Set(tick.Get() + 1) })... }>Render again</button>
-		<button id="hundred" type="button" { on.Click(func() { size.Set(100) })... }>100 rows</button>
-		<button id="thousand" type="button" { on.Click(func() { size.Set(1000) })... }>1000 rows</button>
+		<button id="hundred" type="button" { on.Click(func() { rows.Set(hundred) })... }>100 rows</button>
+		<button id="thousand" type="button" { on.Click(func() { rows.Set(many) })... }>1000 rows</button>
+		<button id="edit" type="button" { on.Click(func() { rows.Set(editMiddle(rows.Get())) })... }>Edit one</button>
+		<button id="add" type="button" { on.Click(func() { rows.Set(withExtra(rows.Get())) })... }>Add one</button>
+		<button id="remove" type="button" { on.Click(func() { rows.Set(withoutLast(rows.Get())) })... }>Remove the last</button>
+		<button id="half" type="button" { on.Click(func() { rows.Set(evens(rows.Get())) })... }>Keep half</button>
+		<button id="reverse" type="button" { on.Click(func() { rows.Set(backwards(rows.Get())) })... }>Reverse</button>
+		<button id="count" type="button" { on.Click(func() { counted.Set(!counted.Get()) })... }>Count</button>
 		<span id="picked">{ picked.Get() }</span>
 	</p>
-	// The if reads tick, so the button renders the whole list again: the
-	// same rows, morphed and bound anew.
+	// The if reads tick, so the first button renders the list again with
+	// the same rows.
 	if tick.Get() >= 0 {
+		if counted.Get() {
+			<p id="left">{ len(rows.Get()) } rows</p>
+		}
 		<ul id="rows">
-			for _, w := range first(many, size.Get()) {
+			for _, w := range rows.Get() {
 				<li data-templstack-key={ w.ID }>
 					{ w.Text } <button type="button" { on.Click(func() { picked.Set(w.ID) })... } { on.MouseEnter(func() { picked.Set("over " + w.ID) })... }>pick</button>
 				</li>

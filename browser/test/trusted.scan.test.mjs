@@ -206,7 +206,12 @@ test("the block modules parse through parseRendered alone, and only they call it
     if (file !== "shardRequest.js") for (const line of callsOf(tokens, "renderedHtml")) problems.push(`${file}:${line}: renderedHtml outside parse`);
   }
   assert.deepEqual(problems, []);
-  assert.equal(callsOf(tokensOf["block.js"], "parseRendered").length, 3, "the development check and the two parses of a render again");
+  // One parse helper per block, for the development check, the render of
+  // the whole region and its fresh parse, and the rows rendered alone.
+  assert.deepEqual(
+    Object.fromEntries(blockModules.map((file) => [file, callsOf(tokensOf[file], "parseRendered").length])),
+    Object.fromEntries(blockModules.map((file) => [file, file === "block.js" ? 1 : 0])),
+  );
   const lines = read("shardRequest.js").split("\n");
   assert.deepEqual(
     callsOf(tokensOf["shardRequest.js"], "renderedHtml").map((line) => lines[line - 1].trim()),

@@ -55,8 +55,9 @@ const (
 )
 
 // markerKinds are the kinds of the marker comments: text, effect, shard,
-// the head region, the signal table, block and the page region.
-var markerKinds = []string{"ts$", "ts!", "ts#", "ts^", "ts=", "ts%", "ts&"}
+// the head region, the signal table, block, the page region and a block's
+// list of rows.
+var markerKinds = []string{"ts$", "ts!", "ts#", "ts^", "ts=", "ts%", "ts&", "ts%r"}
 
 // The option words of a shard's start comment, in the order they stand in,
 // with the range of their number (none for defer and lazy): the limits of

@@ -48,7 +48,7 @@ func Texts(s string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.34", shown, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.36", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -116,7 +116,7 @@ func Spaces(s string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.35", shown); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.37", shown); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -132,7 +132,7 @@ func Spaces(s string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.36", shown, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.38", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -153,7 +153,7 @@ func Spaces(s string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.37", shown); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.39", shown); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -169,7 +169,7 @@ func Spaces(s string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.38", shown, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.40", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -207,7 +207,7 @@ func Spaces(s string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.39", shown); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.41", shown); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -227,7 +227,7 @@ func Spaces(s string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.41", shown, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.43", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -256,7 +256,7 @@ func Spaces(s string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.42", shown); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.44", shown); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -303,7 +303,7 @@ func Elements() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.43", shown); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.45", shown); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -337,7 +337,7 @@ func ConstantAttributes() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.44", shown); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.46", shown); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -371,7 +371,7 @@ func Escaping(s string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.45", shown, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.47", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -470,7 +470,7 @@ func URLs(s string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.46", shown, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.48", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -608,7 +608,7 @@ func Numbers(i int, f float64, b bool) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.47", shown, i, f, b); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.49", shown, i, f, b); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -720,7 +720,7 @@ func BoolAttributes(b bool) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.48", shown, b); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.50", shown, b); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -785,7 +785,7 @@ func Branches(i int) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		n := State(ctx, i)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.49", n); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.51", n); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if n.Get() > 10 {
@@ -842,7 +842,7 @@ func Switch(i int) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		n := State(ctx, i)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.50", n); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.52", n); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		switch n.Get() {
@@ -903,7 +903,10 @@ func Rows(xs []string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.51", list); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.53", list); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for i, x := range list.Get() {
@@ -951,6 +954,9 @@ func Rows(xs []string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -958,7 +964,7 @@ func Rows(xs []string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.52", list); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.54", list); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(list.Get()) > 0 {
@@ -1026,7 +1032,7 @@ func Declarations(s string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.53", shown, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.55", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -1105,7 +1111,10 @@ func RowState(xs []string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.54", list); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.56", list); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, x := range list.Get() {
@@ -1169,10 +1178,440 @@ func RowState(xs []string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "</ul>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+// RowLists holds lists of rows the browser renders again one by one, and
+// loops that are not: a for that is the whole block, a for in an if with an
+// else, two lists in one block, rows that call a component, table rows in
+// a tbody, a list without keys, and rows of two nodes beside a list.
+func RowLists(xs []string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		list := State(ctx, xs)
+		open := State(ctx, len(xs)%2 == 0)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "<ul>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.57", list, xs); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, x := range list.Get() {
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "<li id=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var49 string
+				templ_7745c5c3_Var49, templ_7745c5c3_Err = templruntime.NewAttributeExpression(x).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 224, Col: 13}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var49)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "li", templstackref.OnRef(ctx, "click", "0c5202d6.3", func() { list.Set(xs) }, list, xs))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, ">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var50 string
+			templ_7745c5c3_Var50, templ_7745c5c3_Err = templ.JoinStringErrs(x)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 224, Col: 60}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var50))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "</li>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 90, "</ul>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.58", open, list); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if open.Get() {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 91, "<p>head</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			for _, x := range list.Get() {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "<li data-templstack-key=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var51 string
+				templ_7745c5c3_Var51, templ_7745c5c3_Err = templruntime.NewAttributeExpression(x).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 230, Col: 30}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var51)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 93, "\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var52 string
+				templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.JoinStringErrs(x)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 230, Col: 36}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var52))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 94, "</li>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, " <ol>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			for i, x := range list.Get() {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, "<li>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var53 string
+				templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.JoinStringErrs(i)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 234, Col: 11}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var53))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 97, " ")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var54 string
+				templ_7745c5c3_Var54, templ_7745c5c3_Err = templ.JoinStringErrs(x)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 234, Col: 17}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var54))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 98, "</li>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "</ol>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		} else {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 100, "<p>none</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 101, "<div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.61", list); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if len(list.Get()) >= 0 {
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			for _, x := range list.Get() {
+				templ_7745c5c3_Err = rowItem(x).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 102, " <table><tbody>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			for _, x := range list.Get() {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "<tr id=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var55 string
+				templ_7745c5c3_Var55, templ_7745c5c3_Err = templruntime.NewAttributeExpression(x).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 248, Col: 16}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var55)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "\"><td>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var56 string
+				templ_7745c5c3_Var56, templ_7745c5c3_Err = templ.JoinStringErrs(x)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 248, Col: 26}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var56))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "</td></tr>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "</tbody></table><menu>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			for _, x := range list.Get() {
+				k := "k" + x
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "<li data-templstack-key=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var57 string
+				templ_7745c5c3_Var57, templ_7745c5c3_Err = templruntime.NewAttributeExpression(k).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 255, Col: 32}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var57)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var58 string
+				templ_7745c5c3_Var58, templ_7745c5c3_Err = templ.JoinStringErrs(x)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 255, Col: 38}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var58))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "</li>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 110, "</menu> <span>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			for _, x := range list.Get() {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 111, "<b>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var59 string
+				templ_7745c5c3_Var59, templ_7745c5c3_Err = templ.JoinStringErrs(x)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 260, Col: 11}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var59))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 112, "</b> <i>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var60 string
+				templ_7745c5c3_Var60, templ_7745c5c3_Err = templ.JoinStringErrs(x)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 260, Col: 24}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var60))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "</i> ")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			for _, x := range list.Get() {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 114, "<em>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var61 string
+				templ_7745c5c3_Var61, templ_7745c5c3_Err = templ.JoinStringErrs(x)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 263, Col: 12}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var61))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "</em>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 116, "</span>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 117, "</div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func rowItem(x string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "<li id=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var63 string
+		templ_7745c5c3_Var63, templ_7745c5c3_Err = templruntime.NewAttributeExpression("item-" + x).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 271, Col: 21}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var63)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 119, "\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		n := State(ctx, len(x))
+		templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.4", n.Get(), n).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "</li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1197,33 +1636,33 @@ func label(s string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "<span title=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 121, "<span title=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var49 string
-		templ_7745c5c3_Var49, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).Resolve(ctx)
+		var templ_7745c5c3_Var65 string
+		templ_7745c5c3_Var65, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 216, Col: 16}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 278, Col: 16}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var49)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "\">")
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var65)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var50 string
-		templ_7745c5c3_Var50, templ_7745c5c3_Err = templ.JoinStringErrs(s)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 216, Col: 22}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var50))
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 122, "\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "</span>")
+		var templ_7745c5c3_Var66 string
+		templ_7745c5c3_Var66, templ_7745c5c3_Err = templ.JoinStringErrs(s)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 278, Col: 22}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var66))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 123, "</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1252,7 +1691,7 @@ func pair(a, b string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "<i>and</i>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 124, "<i>and</i>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1282,7 +1721,7 @@ func Components(s string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.56", shown, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.63", shown, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -1294,7 +1733,7 @@ func Components(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 125, "<p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1302,7 +1741,7 @@ func Components(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 90, " text</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 126, " text</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1334,7 +1773,7 @@ func Markers(s string) templ.Component {
 		shown := State(ctx, true)
 		count := State(ctx, 2)
 		name := State(ctx, s)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.57", shown, name, s, count); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.64", shown, name, s, count); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -1342,15 +1781,15 @@ func Markers(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 91, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.AttrRef(ctx, "title", "0c5202d6.3", name.Get(), name))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.AttrRef(ctx, "title", "0c5202d6.5", name.Get(), name))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.Group(templstackref.AttrRef(ctx, "data-a", "0c5202d6.4", name.Get(), name), templstackref.StaticAttr("data-b", s)))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.Group(templstackref.AttrRef(ctx, "data-a", "0c5202d6.6", name.Get(), name), templstackref.StaticAttr("data-b", s)))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1368,23 +1807,23 @@ func Markers(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 128, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.5", count.Get(), count).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.7", count.Get(), count).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 93, " ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.6", name.Get(), name).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.8", name.Get(), name).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 94, " ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 130, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1392,7 +1831,7 @@ func Markers(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 131, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1400,11 +1839,11 @@ func Markers(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, "<a")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "<a")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "a", templstackref.AttrRef(ctx, "href", "0c5202d6.7", name.Get(), name))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "a", templstackref.AttrRef(ctx, "href", "0c5202d6.9", name.Get(), name))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1418,7 +1857,7 @@ func Markers(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 97, ">link</a> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 133, ">link</a> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1426,15 +1865,15 @@ func Markers(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 98, "<button")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "<button")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0c5202d6.8", func() { count.Set(count.Get() + 1) }, count))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0c5202d6.10", func() { count.Set(count.Get() + 1) }, count))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.HandlerRef(ctx, "e", "keydown", "0c5202d6.9", templstackref.Options(on.Prevent, on.Keys("enter")), func(e Event) { name.Set(e.Key()) }, name))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.HandlerRef(ctx, "e", "keydown", "0c5202d6.11", templstackref.Options(on.Prevent, on.Keys("enter")), func(e Event) { name.Set(e.Key()) }, name))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1448,7 +1887,7 @@ func Markers(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, ">b</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 135, ">b</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1456,15 +1895,15 @@ func Markers(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 100, "<div")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 136, "<div")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.OnWindowRef(ctx, "resize", "0c5202d6.10", func() { count.Set(0) }, count))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.OnWindowRef(ctx, "resize", "0c5202d6.12", func() { count.Set(0) }, count))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.ActiveHandlerRef(ctx, "e", "submit", "0c5202d6.11", templstackref.Options(), func(e Event) { e.PreventDefault() }))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.ActiveHandlerRef(ctx, "e", "submit", "0c5202d6.13", templstackref.Options(), func(e Event) { e.PreventDefault() }))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1478,7 +1917,7 @@ func Markers(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 101, "></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1486,23 +1925,23 @@ func Markers(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 102, "<div")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 138, "<div")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.TriggerRef(ctx, "mount", "0c5202d6.12", 0, nil, func() { count.Set(1) }, count))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.TriggerRef(ctx, "mount", "0c5202d6.14", 0, nil, func() { count.Set(1) }, count))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.TriggerRef(ctx, "visible", "0c5202d6.13", 0, templstackref.Options(on.Once), func() {}))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.TriggerRef(ctx, "visible", "0c5202d6.15", 0, templstackref.Options(on.Once), func() {}))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.TriggerRef(ctx, "interval", "0c5202d6.14", time.Second, nil, func() {}))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.TriggerRef(ctx, "interval", "0c5202d6.16", time.Second, nil, func() {}))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.TriggerRef(ctx, "size", "0c5202d6.15", 0, templstackref.Options(on.Debounce(200*time.Millisecond)), func(width int, height int) { count.Set(width) }, count))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.TriggerRef(ctx, "size", "0c5202d6.17", 0, templstackref.Options(on.Debounce(200*time.Millisecond)), func(width int, height int) { count.Set(width) }, count))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1516,11 +1955,11 @@ func Markers(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 139, "></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.EffectRef("0c5202d6.16", "0c5202d6.17", func() any { return count.Get() }, func(v int) { name.Set(Format(v)) }, []any{count}, []any{name}).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.EffectRef("0c5202d6.18", "0c5202d6.19", func() any { return count.Get() }, func(v int) { name.Set(Format(v)) }, []any{count}, []any{name}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1528,7 +1967,7 @@ func Markers(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "<details")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 140, "<details")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1546,7 +1985,7 @@ func Markers(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "></details>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "></details>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1554,7 +1993,7 @@ func Markers(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1572,7 +2011,7 @@ func Markers(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "></p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 143, "></p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1603,7 +2042,7 @@ func Toggles(b bool, s string) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, b)
 		color := State(ctx, s)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.58", shown, b, color, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.65", shown, b, color, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() || !shown.Get() {
@@ -1611,11 +2050,11 @@ func Toggles(b bool, s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 144, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.ClassRef(ctx, "a b", templstackref.Toggle("on", "0c5202d6.18", shown.Get(), shown), templstackref.Toggle("static", "", b), templstackref.Toggle("[&>p]:mt-2", "", !b)))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.ClassRef(ctx, "a b", templstackref.Toggle("on", "0c5202d6.20", shown.Get(), shown), templstackref.Toggle("static", "", b), templstackref.Toggle("[&>p]:mt-2", "", !b)))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1629,7 +2068,7 @@ func Toggles(b bool, s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, ">c</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, ">c</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1637,11 +2076,11 @@ func Toggles(b bool, s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 110, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 146, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.ClassRef(ctx, "", templstackref.Toggle("on", "0c5202d6.19", shown.Get(), shown)))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.ClassRef(ctx, "", templstackref.Toggle("on", "0c5202d6.21", shown.Get(), shown)))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1655,7 +2094,7 @@ func Toggles(b bool, s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 111, ">c</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 147, ">c</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1663,11 +2102,11 @@ func Toggles(b bool, s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 112, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 148, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.StyleRef(ctx, "margin: 1px", templstackref.Prop("color", "0c5202d6.20", color.Get(), color), templstackref.Prop("width", "", s)))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.StyleRef(ctx, "margin: 1px", templstackref.Prop("color", "0c5202d6.22", color.Get(), color), templstackref.Prop("width", "", s)))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1681,7 +2120,7 @@ func Toggles(b bool, s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, ">s</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 149, ">s</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1689,11 +2128,11 @@ func Toggles(b bool, s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 114, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 150, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.StyleRef(ctx, "", templstackref.Prop("color", "0c5202d6.21", color.Get(), color)))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.StyleRef(ctx, "", templstackref.Prop("color", "0c5202d6.23", color.Get(), color)))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1707,7 +2146,7 @@ func Toggles(b bool, s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, ">s</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 151, ">s</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1741,7 +2180,7 @@ func Binds(s string, b bool) templ.Component {
 		flag := State(ctx, b)
 		pick := State(ctx, "a")
 		n := State(ctx, 3)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.59", shown, text, n, flag, pick, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.66", shown, text, n, flag, pick, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -1749,7 +2188,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 116, "<input")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 152, "<input")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1767,7 +2206,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 117, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 153, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1775,7 +2214,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "<input")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 154, "<input")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1793,7 +2232,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 119, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 155, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1801,7 +2240,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "<input type=\"number\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 156, "<input type=\"number\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1819,7 +2258,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 121, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 157, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1827,7 +2266,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 122, "<input type=\"checkbox\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 158, "<input type=\"checkbox\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1845,7 +2284,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 123, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 159, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1853,7 +2292,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 124, "<input type=\"radio\" name=\"r\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 160, "<input type=\"radio\" name=\"r\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1871,7 +2310,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 125, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 161, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1879,7 +2318,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 126, "<input type=\"radio\" name=\"r\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 162, "<input type=\"radio\" name=\"r\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1897,7 +2336,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 163, "> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1905,7 +2344,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 128, "<textarea")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 164, "<textarea")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1923,20 +2362,20 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 165, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var56 string
-			templ_7745c5c3_Var56, templ_7745c5c3_Err = templ.JoinStringErrs(text.Get())
+			var templ_7745c5c3_Var72 string
+			templ_7745c5c3_Var72, templ_7745c5c3_Err = templ.JoinStringErrs(text.Get())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 274, Col: 42}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 336, Col: 42}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var56))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var72))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 130, "</textarea> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 166, "</textarea> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1944,7 +2383,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 131, "<select")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 167, "<select")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1962,7 +2401,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "><option value=\"a\">a</option><option value=\"b\">b</option></select> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 168, "><option value=\"a\">a</option><option value=\"b\">b</option></select> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1970,7 +2409,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 133, "<details")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 169, "<details")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1988,7 +2427,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "><summary>s</summary></details>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 170, "><summary>s</summary></details>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1996,7 +2435,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 135, "<div contenteditable=\"true\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 171, "<div contenteditable=\"true\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2014,7 +2453,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 136, "></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 172, "></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2022,7 +2461,7 @@ func Binds(s string, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "<input type=\"radio\" name=\"h\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 173, "<input type=\"radio\" name=\"h\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2040,7 +2479,7 @@ func Binds(s string, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 138, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 174, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2070,78 +2509,78 @@ func CondAttrs(s string, b bool) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.60", shown, b, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.67", shown, b, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 139, "<a")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 175, "<a")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if b {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 140, " href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 176, " href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var58 string
-				templ_7745c5c3_Var58, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).ResolveURL(ctx)
+				var templ_7745c5c3_Var74 string
+				templ_7745c5c3_Var74, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 287, Col: 12}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 349, Col: 12}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var58)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "\" title=\"")
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var74)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var59 string
-				templ_7745c5c3_Var59, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).Resolve(ctx)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 288, Col: 13}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var59)
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 177, "\" title=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "\"")
+				var templ_7745c5c3_Var75 string
+				templ_7745c5c3_Var75, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 350, Col: 13}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var75)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 178, "\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 143, " data-x=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 179, " data-x=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var60 string
-				templ_7745c5c3_Var60, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).Resolve(ctx)
+				var templ_7745c5c3_Var76 string
+				templ_7745c5c3_Var76, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 290, Col: 14}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 352, Col: 14}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var60)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 144, "\" src=\"")
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var76)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var61 string
-				templ_7745c5c3_Var61, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).ResolveURL(ctx)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 291, Col: 11}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var61)
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 180, "\" src=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, "\"")
+				var templ_7745c5c3_Var77 string
+				templ_7745c5c3_Var77, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).ResolveURL(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 353, Col: 11}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var77)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 181, "\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 146, ">a</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 182, ">a</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2171,7 +2610,7 @@ func StaticAttrs(s string, i int, f float64, b bool) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.61", shown, s, i, f, b); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.68", shown, s, i, f, b); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -2179,7 +2618,7 @@ func StaticAttrs(s string, i int, f float64, b bool) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 147, "<a")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 183, "<a")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2213,7 +2652,7 @@ func StaticAttrs(s string, i int, f float64, b bool) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 148, ">a</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 184, ">a</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2243,43 +2682,43 @@ func BranchState(i int) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		n := State(ctx, i)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.62", n, i); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.69", n, i); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if n.Get() > 0 {
 			count := State(ctx, i*2)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 149, "<p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 185, "<p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.22", count.Get(), count).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.24", count.Get(), count).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 150, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 186, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
 			word := State(ctx, "none")
 			other := State(ctx, false)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 151, "<p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 187, "<p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.23", word.Get(), word).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.25", word.Get(), word).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 152, " ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 188, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.24", other.Get(), other).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.26", other.Get(), other).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 153, "</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 189, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2310,7 +2749,7 @@ func Events(s string) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
 		seen := State(ctx, s)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.63", shown, seen); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.70", shown, seen); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
@@ -2318,15 +2757,15 @@ func Events(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 154, "<div")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 190, "<div")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.OnDocumentRef(ctx, "keydown", "0c5202d6.25", func(e Event) { seen.Set(e.Key()) }, seen))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.OnDocumentRef(ctx, "keydown", "0c5202d6.27", func(e Event) { seen.Set(e.Key()) }, seen))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.OnRef(ctx, "my-event", "0c5202d6.26", func(e Event) { seen.Set(e.Detail()) }, seen))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", templstackref.OnRef(ctx, "my-event", "0c5202d6.28", func(e Event) { seen.Set(e.Detail()) }, seen))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2340,15 +2779,15 @@ func Events(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 155, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 191, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.27", seen.Get(), seen).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.TextRef("0c5202d6.29", seen.Get(), seen).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 156, "</div>  ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 192, "</div>  ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2356,11 +2795,11 @@ func Events(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 157, "<input")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 193, "<input")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.HandlerRef(ctx, "w", "keydown", "0c5202d6.28", templstackref.Options(on.Keys("space"), on.Prevent, on.NotEditable), func(e Event) {
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.HandlerRef(ctx, "w", "keydown", "0c5202d6.30", templstackref.Options(on.Keys("space"), on.Prevent, on.NotEditable), func(e Event) {
 					if e.TargetMatches("input") {
 						seen.Set(Format(e.ClientX()))
 					}
@@ -2378,7 +2817,7 @@ func Events(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 158, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 194, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2386,11 +2825,11 @@ func Events(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 159, "<p")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 195, "<p")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.HandlerRef(ctx, "e", "contextmenu", "0c5202d6.29", templstackref.Options(on.Prevent, on.Stop), func(e Event) { seen.Set(Format(e.PageY())) }, seen))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.HandlerRef(ctx, "e", "contextmenu", "0c5202d6.31", templstackref.Options(on.Prevent, on.Stop), func(e Event) { seen.Set(Format(e.PageY())) }, seen))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2404,7 +2843,7 @@ func Events(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 160, ">m</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 196, ">m</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2412,11 +2851,11 @@ func Events(s string) templ.Component {
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 161, "<button")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 197, "<button")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0c5202d6.30", func() {
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0c5202d6.32", func() {
 					if ui.CopyText(seen.Get()) {
 						seen.Set("copied")
 					}
@@ -2424,7 +2863,7 @@ func Events(s string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "dblclick", "0c5202d6.31", func() { ui.BackOr("/list") }))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "dblclick", "0c5202d6.33", func() { ui.BackOr("/list") }))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2438,11 +2877,11 @@ func Events(s string) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 162, ">c</button>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 198, ">c</button>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templstackref.EffectRef("0c5202d6.32", "0c5202d6.33", func() any { return seen.Get() }, func(v string) { Dispatch("app:seen", v) }, []any{seen}, []any{}).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = templstackref.EffectRef("0c5202d6.34", "0c5202d6.35", func() any { return seen.Get() }, func(v string) { Dispatch("app:seen", v) }, []any{seen}, []any{}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2472,128 +2911,128 @@ func Named(l Label, c Count, r Ratio, f Flag) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		shown := State(ctx, true)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.64", shown, l, c, r, f); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0c5202d6.71", shown, l, c, r, f); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if shown.Get() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 163, "<p title=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 199, "<p title=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var66 string
-			templ_7745c5c3_Var66, templ_7745c5c3_Err = templruntime.NewAttributeExpression(l).Resolve(ctx)
+			var templ_7745c5c3_Var82 string
+			templ_7745c5c3_Var82, templ_7745c5c3_Err = templruntime.NewAttributeExpression(l).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 333, Col: 14}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 395, Col: 14}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var66)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 164, "\" data-c=\"")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var82)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var67 string
-			templ_7745c5c3_Var67, templ_7745c5c3_Err = templruntime.NewAttributeExpression(c).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 333, Col: 27}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var67)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 200, "\" data-c=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 165, "\" data-r=\"")
+			var templ_7745c5c3_Var83 string
+			templ_7745c5c3_Var83, templ_7745c5c3_Err = templruntime.NewAttributeExpression(c).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 395, Col: 27}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var83)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var68 string
-			templ_7745c5c3_Var68, templ_7745c5c3_Err = templruntime.NewAttributeExpression(r).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 333, Col: 40}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var68)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 201, "\" data-r=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 166, "\" data-f=\"")
+			var templ_7745c5c3_Var84 string
+			templ_7745c5c3_Var84, templ_7745c5c3_Err = templruntime.NewAttributeExpression(r).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 395, Col: 40}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var84)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var69 string
-			templ_7745c5c3_Var69, templ_7745c5c3_Err = templruntime.NewAttributeExpression(f).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 333, Col: 53}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var69)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 202, "\" data-f=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 167, "\" href=\"")
+			var templ_7745c5c3_Var85 string
+			templ_7745c5c3_Var85, templ_7745c5c3_Err = templruntime.NewAttributeExpression(f).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 395, Col: 53}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var85)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var70 string
-			templ_7745c5c3_Var70, templ_7745c5c3_Err = templruntime.NewAttributeExpression(l).ResolveURL(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 333, Col: 64}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var70)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 203, "\" href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 168, "\">")
+			var templ_7745c5c3_Var86 string
+			templ_7745c5c3_Var86, templ_7745c5c3_Err = templruntime.NewAttributeExpression(l).ResolveURL(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 395, Col: 64}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var86)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var71 string
-			templ_7745c5c3_Var71, templ_7745c5c3_Err = templ.JoinStringErrs(l)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 333, Col: 70}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var71))
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 204, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 169, " ")
+			var templ_7745c5c3_Var87 string
+			templ_7745c5c3_Var87, templ_7745c5c3_Err = templ.JoinStringErrs(l)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 395, Col: 70}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var87))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var72 string
-			templ_7745c5c3_Var72, templ_7745c5c3_Err = templ.JoinStringErrs(c)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 333, Col: 76}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var72))
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 205, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 170, " ")
+			var templ_7745c5c3_Var88 string
+			templ_7745c5c3_Var88, templ_7745c5c3_Err = templ.JoinStringErrs(c)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 395, Col: 76}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var88))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var73 string
-			templ_7745c5c3_Var73, templ_7745c5c3_Err = templ.JoinStringErrs(r)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 333, Col: 82}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var73))
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 206, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 171, " ")
+			var templ_7745c5c3_Var89 string
+			templ_7745c5c3_Var89, templ_7745c5c3_Err = templ.JoinStringErrs(r)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 395, Col: 82}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var89))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var74 string
-			templ_7745c5c3_Var74, templ_7745c5c3_Err = templ.JoinStringErrs(f)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 333, Col: 88}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var74))
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 207, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 172, "</p>")
+			var templ_7745c5c3_Var90 string
+			templ_7745c5c3_Var90, templ_7745c5c3_Err = templ.JoinStringErrs(f)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/cases.templ`, Line: 395, Col: 88}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var90))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 208, "</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2609,6 +3048,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("0c5202d6", "[[(n) => $.add(n.get(), 1n), [\"si\"]], [(n) => n.get(), [\"si\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(name) => name.get(), [\"st\"]], [(name) => name.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(name) => name.get(), [\"st\"]], [(name) => name.get(), [\"st\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(name) => (e) => { name.set(e.key()); }, [\"st\"]], [(count) => () => { count.set(0n); }, [\"si\"]], [() => (e) => { e.preventDefault(); }, []], [(count) => () => { count.set(1n); }, [\"si\"]], [() => () => {}, []], [() => () => {}, []], [(count) => (width, height) => { count.set(width); }, [\"si\"]], [(count) => count.get(), [\"si\"]], [(name) => (v) => { name.set($.text(v)); }, [\"st\"]], [(shown) => shown.get(), [\"sb\"]], [(shown) => shown.get(), [\"sb\"]], [(color) => color.get(), [\"st\"]], [(color) => color.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(word) => word.get(), [\"st\"]], [(other) => other.get(), [\"sb\"]], [(seen) => (e) => { seen.set(e.key()); }, [\"st\"]], [(seen) => (e) => { seen.set(e.detail()); }, [\"st\"]], [(seen) => seen.get(), [\"st\"]], [(seen) => (e) => { if (e.targetMatches(\"input\")) { seen.set($.text(e.clientX())); } }, [\"st\"]], [(seen) => (e) => { seen.set($.text(e.pageY())); }, [\"st\"]], [(seen) => async (e$, run$) => { if ((await $.copyText(run$, seen.get()))) { seen.set(\"copied\"); } }, [\"st\"]], [() => () => { $.backOr(\"/list\"); }, []], [(seen) => seen.get(), [\"st\"]], [() => (v, run$) => { $.dispatch(run$, \"app:seen\", v); }, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"plain text <!-- a comment --> \";\n  o += b.esc(((s) => s)(c1));\n  o += \" <em>\";\n  o += b.esc(((s) => s)(c1));\no += \"</em>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<b>x</b> \";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.esc(((s) => s)(c1));\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<span>x</span> <i>y</i> text \";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.esc(((s) => s)(c1));\n  o += \" <i>\";\n  o += b.esc(((s) => s)(c1));\no += \"</i> \";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<i>x</i>\";\n}\nreturn o;\n}, [\"sb\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.40\", ((s) => s)(c1));\no += \" text\";\n} else {\n  o += \"text \";\n  o += b.component(\"0c5202d6.40\", ((s) => s)(c1));\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"a b \";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<section><br><img src=\\\"/a.png\\\" alt=\\\"\\\"><input type=\\\"text\\\"><hr></section><svg viewBox=\\\"0 0 10 10\\\"><path d=\\\"M0 0\\\"></path></svg><ul><li>a</li><li>b</li></ul><p></p>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<p class=\\\"a b c\\\" id=\\\"x\\\" data-v='single \\\"q\\\"' hidden></p><input type=\\\"checkbox\\\" checked disabled> <a href=\\\"/x?a=1&amp;b=2\\\" title=\\\"&lt;t&gt;\\\">a</a>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\" data-x=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\">\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</p><textarea>\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</textarea><title>\";\n  o += b.esc(((s) => s)(c1));\no += \"</title>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a href=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\" ping=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\" data-url=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\">a</a> <img src=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\"><form action=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\"><button formaction=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\">b</button></form><a href=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\">safe</a> <svg><a xlink:href=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\no += \"\\\"></a></svg>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p data-i=\\\"\";\n  o += b.esc(String(((i) => i)(c1)));\n  o += \"\\\" data-f=\\\"\";\n  o += b.esc(b.float(((f) => f)(c2)));\n  o += \"\\\" data-b=\\\"\";\n  o += b.esc(String(((b) => b)(c3)));\n  o += \"\\\">\";\n  o += b.esc(String(((i) => i)(c1)));\n  o += \" \";\n  o += b.esc(b.float(((f) => f)(c2)));\n  o += \" \";\n  o += b.esc(String(((b) => b)(c3)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"i\", \"f\", \"b\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<button\";\n  if (((b) => b)(c1)) o += \" disabled\";\n  if (((b) => (!b))(c1)) o += \" hidden\";\n  o += \">x</button><p\";\n  if (((b) => b)(c1)) {\n  o += \" class=\\\"yes\\\" data-b=\\\"1\\\"\";\n  } else {\n  o += \" title=\\\"no\\\"\";\n  }\no += \">p</p>\";\n}\nreturn o;\n}, [\"sb\", \"b\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 10n))(c0)) {\no += \"<b>big</b>\";\n} else if (((n) => (n.get() > 0n))(c0)) {\n  o += \"<i>\";\n  o += b.text(\"0c5202d6.0\", [c0]);\no += \"</i>\";\n} else if (((n) => (n.get() === 0n))(c0)) {\no += \"zero\";\n} else {\no += \"<u>negative</u>\";\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const t1 = ((n) => n.get())(c0);\n  if (t1 === (1n)) {\n  o += \"<b>one</b> \";\n  } else if (t1 === (2n) || t1 === (3n)) {\n  o += \"<u>few</u> \";\n  } else {\n  o += \"<i>other</i> \";\n  }\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_i = BigInt(i1);\n    const v_x = s1[i1];\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    o += b.esc(String(((i) => i)(v_i)));\n    o += \": \";\n    o += b.esc(((x) => x)(v_x));\n  o += \"</li>\";\n  }\n}\nreturn o;\n}, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((list) => ($.length(list.get()) > 0n))(c0)) {\n  o += \"<ol>\";\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      {\n        const s4 = ((list) => list.get())(c0);\n        for (let i4 = 0; i4 < s4.length; i4++) {\n          const v_y = s4[i4];\n          o += \"<li>\";\n          o += b.esc(((x) => x)(v_x));\n          o += b.esc(((y) => y)(v_y));\n        o += \"</li>\";\n        }\n      }\n    }\n  }\no += \"</ol>\";\n}\nreturn o;\n}, [\"s[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  const v_t = ((s) => (s + \"!\"))(c1);\n  const v_n = ((t) => $.len(t))(v_t);\n  o += \"<p title=\\\"\";\n  o += b.esc(((t) => t)(v_t));\n  o += \"\\\">\";\n  o += b.esc(((t) => t)(v_t));\n  o += \" \";\n  o += b.esc(String(((n) => n)(v_n)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.enter(\"r\" + ((x) => x)(v_x));\n    o += \"<li id=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    const v_n = b.state(\"i\", ((x) => $.len(x))(v_x));\n    const v_open = b.state(\"b\", (false));\n    o += b.text(\"0c5202d6.1\", [v_n]);\n    o += \" \";\n    if (((open) => open.get())(v_open)) {\n      b.enter(\"b0\");\n      o += \"open \";\n      b.leave();\n    }\n    o += \"<button\";\n    o += b.on(\"e\", \"click\", \"0c5202d6.2\", [v_n]);\n    o += \">+</button></li>\";\n    b.leave();\n  }\n}\nreturn o;\n}, [\"s[t]\"]], [() => (b, v_a, v_b) => {\nlet o = \"\";\no += b.component(\"0c5202d6.40\", ((a) => a)(v_a));\no += \"<i>and</i>\";\no += b.component(\"0c5202d6.40\", ((b) => b)(v_b));\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.40\", ((s) => s)(c1));\n  o += b.component(\"0c5202d6.55\", ((s) => s)(c1), (\"b\"));\n  o += \"<p>\";\n  o += b.component(\"0c5202d6.40\", (\"c\"));\no += \" text</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p\";\n  o += b.attr(\"title\", false, \"0c5202d6.3\", [c1]);\n  o += b.attr(\"data-a\", false, \"0c5202d6.4\", [c1]);\n  o += b.attrValue(\"data-b\", false, ((s) => s)(c2));\n  o += b.attrValue(\"data-c\", false, ((s) => s)(c2));\n  o += \">\";\n  o += b.text(\"0c5202d6.5\", [c3]);\n  o += \" \";\n  o += b.text(\"0c5202d6.6\", [c1]);\n  o += \" \";\n  o += b.plain(((s) => s)(c2));\n  o += \"</p><a\";\n  o += b.attr(\"href\", true, \"0c5202d6.7\", [c1]);\n  o += \">link</a> <button\";\n  o += b.on(\"e\", \"click\", \"0c5202d6.8\", [c3]);\n  o += b.on(\"e\", \"keydown/prevent,keys:enter\", \"0c5202d6.9\", [c1]);\n  o += \">b</button><div\";\n  o += b.on(\"w\", \"resize\", \"0c5202d6.10\", [c3]);\n  o += b.on(\"e\", \"submit/active\", \"0c5202d6.11\", []);\n  o += \"></div><div\";\n  o += b.on(\"t\", \"mount\", \"0c5202d6.12\", [c3]);\n  o += b.on(\"t\", \"visible/once\", \"0c5202d6.13\", []);\n  o += b.on(\"t\", \"interval/every:1000\", \"0c5202d6.14\", []);\n  o += b.on(\"t\", \"size/debounce:200\", \"0c5202d6.15\", [c3]);\n  o += \"></div>\";\n  o += b.effect(\"0c5202d6.16\", \"0c5202d6.17\", [c3], [c1]);\n  o += \"<details\";\n  o += b.keep(\"open\");\n  o += \"></details><p\";\n  o += b.keep(\"\");\no += \"></p>\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"t\", \"si\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => (shown.get() || (!shown.get())))(c0)) {\n  o += \"<p\";\n  o += b.classes(\"a b\", [[\"on\", \"0c5202d6.18\", [c0]], [\"static\", null, ((b) => b)(c1)], [\"[&>p]:mt-2\", null, ((b) => (!b))(c1)]]);\n  o += \">c</p><p\";\n  o += b.classes(\"\", [[\"on\", \"0c5202d6.19\", [c0]]]);\n  o += \">c</p><p\";\n  o += b.styles(\"margin:1px;\", [[\"color\", \"0c5202d6.20\", [c2]], [\"width\", null, ((s) => s)(c3)]]);\n  o += \">s</p><p\";\n  o += b.styles(\"\", [[\"color\", \"0c5202d6.21\", [c2]]]);\no += \">s</p>\";\n}\nreturn o;\n}, [\"sb\", \"b\", \"st\", \"t\"]], [(c0, c1, c2, c3, c4, c5) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<input\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"\");\n  o += \"> <input\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"lazy\");\n  o += \"> <input type=\\\"number\\\"\";\n  o += b.bind(\"value\", ((n) => n)(c2), null, \"debounce:300\");\n  o += \"> <input type=\\\"checkbox\\\"\";\n  o += b.bind(\"checked\", ((flag) => flag)(c3), null, \"\");\n  o += \"> <input type=\\\"radio\\\" name=\\\"r\\\"\";\n  o += b.bind(\"group\", ((pick) => pick)(c4), (\"a\"), \"\");\n  o += \"> <input type=\\\"radio\\\" name=\\\"r\\\"\";\n  o += b.bind(\"group\", ((pick) => pick)(c4), (\"b\"), \"\");\n  o += \"> <textarea\";\n  o += b.bind(\"content\", ((text) => text)(c1), null, \"\");\n  o += \">\";\n  o += b.esc(((text) => text.get())(c1));\n  o += \"</textarea> <select\";\n  o += b.bind(\"content\", ((pick) => pick)(c4), null, \"\");\n  o += \"><option value=\\\"a\\\">a</option><option value=\\\"b\\\">b</option></select> <details\";\n  o += b.bind(\"open\", ((flag) => flag)(c3), null, \"\");\n  o += \"><summary>s</summary></details><div contenteditable=\\\"true\\\"\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"\");\n  o += \"></div><input type=\\\"radio\\\" name=\\\"h\\\"\";\n  o += b.bind(\"group\", ((text) => text)(c1), ((s) => s)(c5), \"\");\no += \">\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"si\", \"sb\", \"st\", \"t\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a\";\n  if (((b) => b)(c1)) {\n    o += \" href=\\\"\";\n    o += b.esc(b.url(((s) => s)(c2)));\n    o += \"\\\" title=\\\"\";\n    o += b.esc(((s) => s)(c2));\n  o += \"\\\"\";\n  } else {\n    o += \" data-x=\\\"\";\n    o += b.esc(((s) => s)(c2));\n    o += \"\\\" src=\\\"\";\n    o += b.esc(b.url(((s) => s)(c2)));\n  o += \"\\\"\";\n  }\no += \">a</a>\";\n}\nreturn o;\n}, [\"sb\", \"b\", \"t\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a\";\n  o += b.attrValue(\"href\", true, ((s) => s)(c1));\n  o += b.attrValue(\"data-i\", false, ((i) => i)(c2));\n  o += b.attrValue(\"data-f\", false, ((f) => f)(c3));\n  o += b.attrValue(\"hidden\", false, ((b) => b)(c4));\n  o += b.attrValue(\"title\", false, ((s) => s)(c1));\n  o += b.attrValue(\"data-b\", false, ((b) => b)(c4));\no += \">a</a>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"i\", \"f\", \"b\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 0n))(c0)) {\n  b.enter(\"b0\");\n  const v_count = b.state(\"i\", ((i) => $.mul(i, 2n))(c1));\n  o += \"<p>\";\n  o += b.text(\"0c5202d6.22\", [v_count]);\n  o += \"</p>\";\n  b.leave();\n} else {\n  b.enter(\"b1\");\n  const v_word = b.state(\"t\", (\"none\"));\n  const v_other = b.state(\"b\", (false));\n  o += \"<p>\";\n  o += b.text(\"0c5202d6.23\", [v_word]);\n  o += \" \";\n  o += b.text(\"0c5202d6.24\", [v_other]);\n  o += \"</p>\";\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"i\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<div\";\n  o += b.on(\"d\", \"keydown\", \"0c5202d6.25\", [c1]);\n  o += b.on(\"e\", \"my-event\", \"0c5202d6.26\", [c1]);\n  o += \">\";\n  o += b.text(\"0c5202d6.27\", [c1]);\n  o += \"</div>  <input\";\n  o += b.on(\"w\", \"keydown/prevent,keys:space,notEditable\", \"0c5202d6.28\", [c1]);\n  o += \"><p\";\n  o += b.on(\"e\", \"contextmenu/prevent,stop\", \"0c5202d6.29\", [c1]);\n  o += \">m</p><button\";\n  o += b.on(\"e\", \"click\", \"0c5202d6.30\", [c1]);\n  o += b.on(\"e\", \"dblclick\", \"0c5202d6.31\", []);\n  o += \">c</button>\";\n  o += b.effect(\"0c5202d6.32\", \"0c5202d6.33\", [c1], []);\n}\nreturn o;\n}, [\"sb\", \"st\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((l) => l)(c1));\n  o += \"\\\" data-c=\\\"\";\n  o += b.esc(String(((c) => c)(c2)));\n  o += \"\\\" data-r=\\\"\";\n  o += b.esc(b.float(((r) => r)(c3)));\n  o += \"\\\" data-f=\\\"\";\n  o += b.esc(String(((f) => f)(c4)));\n  o += \"\\\" href=\\\"\";\n  o += b.esc(b.url(((l) => l)(c1)));\n  o += \"\\\">\";\n  o += b.esc(((l) => l)(c1));\n  o += \" \";\n  o += b.esc(String(((c) => c)(c2)));\n  o += \" \";\n  o += b.esc(b.float(((r) => r)(c3)));\n  o += \" \";\n  o += b.esc(String(((f) => f)(c4)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"i\", \"f\", \"b\"]]]")
-	templstackref.RegisterCaptures("0c5202d6", [][]string{{"si"}, {"si"}, {"si"}, {"st"}, {"st"}, {"si"}, {"st"}, {"st"}, {"si"}, {"st"}, {"si"}, {}, {"si"}, {}, {}, {"si"}, {"si"}, {"st"}, {"sb"}, {"sb"}, {"st"}, {"st"}, {"si"}, {"st"}, {"sb"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {}, {"st"}, {}, {"sb", "t"}, {"sb"}, {"sb", "t"}, {"sb"}, {"sb", "t"}, {"sb"}, {}, {"sb", "t"}, {"sb"}, {"sb"}, {"sb"}, {"sb", "t"}, {"sb", "t"}, {"sb", "i", "f", "b"}, {"sb", "b"}, {"si"}, {"si"}, {"s[t]"}, {"s[t]"}, {"sb", "t"}, {"s[t]"}, {}, {"sb", "t"}, {"sb", "st", "t", "si"}, {"sb", "b", "st", "t"}, {"sb", "st", "si", "sb", "st", "t"}, {"sb", "b", "t"}, {"sb", "t", "i", "f", "b"}, {"si", "i"}, {"sb", "st"}, {"sb", "t", "i", "f", "b"}})
+	templstackui.RegisterScript("0c5202d6", "[[(n) => $.add(n.get(), 1n), [\"si\"]], [(n) => n.get(), [\"si\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(list, xs) => () => { list.set(xs); }, [\"s[t]\", \"[t]\"]], [(n) => n.get(), [\"si\"]], [(name) => name.get(), [\"st\"]], [(name) => name.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(name) => name.get(), [\"st\"]], [(name) => name.get(), [\"st\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(name) => (e) => { name.set(e.key()); }, [\"st\"]], [(count) => () => { count.set(0n); }, [\"si\"]], [() => (e) => { e.preventDefault(); }, []], [(count) => () => { count.set(1n); }, [\"si\"]], [() => () => {}, []], [() => () => {}, []], [(count) => (width, height) => { count.set(width); }, [\"si\"]], [(count) => count.get(), [\"si\"]], [(name) => (v) => { name.set($.text(v)); }, [\"st\"]], [(shown) => shown.get(), [\"sb\"]], [(shown) => shown.get(), [\"sb\"]], [(color) => color.get(), [\"st\"]], [(color) => color.get(), [\"st\"]], [(count) => count.get(), [\"si\"]], [(word) => word.get(), [\"st\"]], [(other) => other.get(), [\"sb\"]], [(seen) => (e) => { seen.set(e.key()); }, [\"st\"]], [(seen) => (e) => { seen.set(e.detail()); }, [\"st\"]], [(seen) => seen.get(), [\"st\"]], [(seen) => (e) => { if (e.targetMatches(\"input\")) { seen.set($.text(e.clientX())); } }, [\"st\"]], [(seen) => (e) => { seen.set($.text(e.pageY())); }, [\"st\"]], [(seen) => async (e$, run$) => { if ((await $.copyText(run$, seen.get()))) { seen.set(\"copied\"); } }, [\"st\"]], [() => () => { $.backOr(\"/list\"); }, []], [(seen) => seen.get(), [\"st\"]], [() => (v, run$) => { $.dispatch(run$, \"app:seen\", v); }, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"plain text <!-- a comment --> \";\n  o += b.esc(((s) => s)(c1));\n  o += \" <em>\";\n  o += b.esc(((s) => s)(c1));\no += \"</em>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<b>x</b> \";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.esc(((s) => s)(c1));\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<span>x</span> <i>y</i> text \";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.esc(((s) => s)(c1));\n  o += \" <i>\";\n  o += b.esc(((s) => s)(c1));\no += \"</i> \";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<i>x</i>\";\n}\nreturn o;\n}, [\"sb\"]], [() => (b, v_s) => {\nlet o = \"\";\no += \"<span title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\no += b.esc(((s) => s)(v_s));\no += \"</span>\";\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.42\", ((s) => s)(c1));\no += \" text\";\n} else {\n  o += \"text \";\n  o += b.component(\"0c5202d6.42\", ((s) => s)(c1));\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"a b \";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<section><br><img src=\\\"/a.png\\\" alt=\\\"\\\"><input type=\\\"text\\\"><hr></section><svg viewBox=\\\"0 0 10 10\\\"><path d=\\\"M0 0\\\"></path></svg><ul><li>a</li><li>b</li></ul><p></p>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\no += \"<p class=\\\"a b c\\\" id=\\\"x\\\" data-v='single \\\"q\\\"' hidden></p><input type=\\\"checkbox\\\" checked disabled> <a href=\\\"/x?a=1&amp;b=2\\\" title=\\\"&lt;t&gt;\\\">a</a>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\" data-x=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\">\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</p><textarea>\";\n  o += b.esc(((s) => s)(c1));\n  o += \"</textarea><title>\";\n  o += b.esc(((s) => s)(c1));\no += \"</title>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a href=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\" ping=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\" data-url=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\">a</a> <img src=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\"><form action=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\"><button formaction=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\n  o += \"\\\">b</button></form><a href=\\\"\";\n  o += b.esc(((s) => s)(c1));\n  o += \"\\\">safe</a> <svg><a xlink:href=\\\"\";\n  o += b.esc(b.url(((s) => s)(c1)));\no += \"\\\"></a></svg>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p data-i=\\\"\";\n  o += b.esc(String(((i) => i)(c1)));\n  o += \"\\\" data-f=\\\"\";\n  o += b.esc(b.float(((f) => f)(c2)));\n  o += \"\\\" data-b=\\\"\";\n  o += b.esc(String(((b) => b)(c3)));\n  o += \"\\\">\";\n  o += b.esc(String(((i) => i)(c1)));\n  o += \" \";\n  o += b.esc(b.float(((f) => f)(c2)));\n  o += \" \";\n  o += b.esc(String(((b) => b)(c3)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"i\", \"f\", \"b\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<button\";\n  if (((b) => b)(c1)) o += \" disabled\";\n  if (((b) => (!b))(c1)) o += \" hidden\";\n  o += \">x</button><p\";\n  if (((b) => b)(c1)) {\n  o += \" class=\\\"yes\\\" data-b=\\\"1\\\"\";\n  } else {\n  o += \" title=\\\"no\\\"\";\n  }\no += \">p</p>\";\n}\nreturn o;\n}, [\"sb\", \"b\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 10n))(c0)) {\no += \"<b>big</b>\";\n} else if (((n) => (n.get() > 0n))(c0)) {\n  o += \"<i>\";\n  o += b.text(\"0c5202d6.0\", [c0]);\no += \"</i>\";\n} else if (((n) => (n.get() === 0n))(c0)) {\no += \"zero\";\n} else {\no += \"<u>negative</u>\";\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const t1 = ((n) => n.get())(c0);\n  if (t1 === (1n)) {\n  o += \"<b>one</b> \";\n  } else if (t1 === (2n) || t1 === (3n)) {\n  o += \"<u>few</u> \";\n  } else {\n  o += \"<i>other</i> \";\n  }\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_i = BigInt(i1);\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    o += b.esc(String(((i) => i)(v_i)));\n    o += \": \";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((list) => ($.length(list.get()) > 0n))(c0)) {\n  o += \"<ol>\";\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      {\n        const s4 = ((list) => list.get())(c0);\n        for (let i4 = 0; i4 < s4.length; i4++) {\n          const v_y = s4[i4];\n          o += \"<li>\";\n          o += b.esc(((x) => x)(v_x));\n          o += b.esc(((y) => y)(v_y));\n        o += \"</li>\";\n        }\n      }\n    }\n  }\no += \"</ol>\";\n}\nreturn o;\n}, [\"s[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  const v_t = ((s) => (s + \"!\"))(c1);\n  const v_n = ((t) => $.len(t))(v_t);\n  o += \"<p title=\\\"\";\n  o += b.esc(((t) => t)(v_t));\n  o += \"\\\">\";\n  o += b.esc(((t) => t)(v_t));\n  o += \" \";\n  o += b.esc(String(((n) => n)(v_n)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li id=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\">\";\n    const v_n = b.state(\"i\", ((x) => $.len(x))(v_x));\n    const v_open = b.state(\"b\", (false));\n    o += b.text(\"0c5202d6.1\", [v_n]);\n    o += \" \";\n    if (((open) => open.get())(v_open)) {\n      b.enter(\"b0\");\n      o += \"open \";\n      b.leave();\n    }\n    o += \"<button\";\n    o += b.on(\"e\", \"click\", \"0c5202d6.2\", [v_n]);\n    o += \">+</button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_x = s1[i1];\n    b.row(o.length, ((x) => x)(v_x));\n    o += \"<li id=\\\"\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"\\\"\";\n    o += b.on(\"e\", \"click\", \"0c5202d6.3\", [c0, c1]);\n    o += \">\";\n    o += b.esc(((x) => x)(v_x));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\", \"[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<p>head</p>\";\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, ((x) => x)(v_x));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \" <ol>\";\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_i = BigInt(i2);\n      const v_x_2 = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<li>\";\n      o += b.esc(String(((i) => i)(v_i)));\n      o += \" \";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ol>\";\n} else {\no += \"<p>none</p>\";\n}\nreturn o;\n}, [\"sb\", \"s[t]\"]], [() => (b, v_x) => (((x) => (\"item-\" + x))(v_x)), []], [() => (b, v_x) => {\nlet o = \"\";\no += \"<li id=\\\"\";\no += b.esc(((x) => (\"item-\" + x))(v_x));\no += \"\\\">\";\nconst v_n = b.state(\"i\", ((x) => $.len(x))(v_x));\no += b.text(\"0c5202d6.4\", [v_n]);\no += \"</li>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nif (((list) => ($.length(list.get()) >= 0n))(c0)) {\n  b.enter(\"b0\");\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, b.component(\"0c5202d6.59\", ((x) => x)(v_x)));\n      o += b.component(\"0c5202d6.60\", ((x) => x)(v_x));\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \" <table><tbody>\";\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_2 = s2[i2];\n      b.row(o.length, ((x) => x)(v_x_2));\n      o += \"<tr id=\\\"\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"\\\"><td>\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"</td></tr>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</tbody></table><menu>\";\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_3 = s2[i2];\n      const v_k = ((x) => (\"k\" + x))(v_x_3);\n      b.row(o.length, ((k) => k)(v_k));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((k) => k)(v_k));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x_3));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</menu> <span>\";\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_4 = s2[i2];\n      b.enter(\"r\" + String(i2));\n      o += \"<b>\";\n      o += b.esc(((x) => x)(v_x_4));\n      o += \"</b> <i>\";\n      o += b.esc(((x) => x)(v_x_4));\n      o += \"</i> \";\n      b.leave();\n    }\n  }\n  o += b.list();\n  {\n    const s2 = ((list) => list.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_5 = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<em>\";\n      o += b.esc(((x) => x)(v_x_5));\n      o += \"</em>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</span>\";\n  b.leave();\n}\nreturn o;\n}, [\"s[t]\"]], [() => (b, v_a, v_b) => {\nlet o = \"\";\no += b.component(\"0c5202d6.42\", ((a) => a)(v_a));\no += \"<i>and</i>\";\no += b.component(\"0c5202d6.42\", ((b) => b)(v_b));\nreturn o;\n}, []], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += b.component(\"0c5202d6.42\", ((s) => s)(c1));\n  o += b.component(\"0c5202d6.62\", ((s) => s)(c1), (\"b\"));\n  o += \"<p>\";\n  o += b.component(\"0c5202d6.42\", (\"c\"));\no += \" text</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p\";\n  o += b.attr(\"title\", false, \"0c5202d6.5\", [c1]);\n  o += b.attr(\"data-a\", false, \"0c5202d6.6\", [c1]);\n  o += b.attrValue(\"data-b\", false, ((s) => s)(c2));\n  o += b.attrValue(\"data-c\", false, ((s) => s)(c2));\n  o += \">\";\n  o += b.text(\"0c5202d6.7\", [c3]);\n  o += \" \";\n  o += b.text(\"0c5202d6.8\", [c1]);\n  o += \" \";\n  o += b.plain(((s) => s)(c2));\n  o += \"</p><a\";\n  o += b.attr(\"href\", true, \"0c5202d6.9\", [c1]);\n  o += \">link</a> <button\";\n  o += b.on(\"e\", \"click\", \"0c5202d6.10\", [c3]);\n  o += b.on(\"e\", \"keydown/prevent,keys:enter\", \"0c5202d6.11\", [c1]);\n  o += \">b</button><div\";\n  o += b.on(\"w\", \"resize\", \"0c5202d6.12\", [c3]);\n  o += b.on(\"e\", \"submit/active\", \"0c5202d6.13\", []);\n  o += \"></div><div\";\n  o += b.on(\"t\", \"mount\", \"0c5202d6.14\", [c3]);\n  o += b.on(\"t\", \"visible/once\", \"0c5202d6.15\", []);\n  o += b.on(\"t\", \"interval/every:1000\", \"0c5202d6.16\", []);\n  o += b.on(\"t\", \"size/debounce:200\", \"0c5202d6.17\", [c3]);\n  o += \"></div>\";\n  o += b.effect(\"0c5202d6.18\", \"0c5202d6.19\", [c3], [c1]);\n  o += \"<details\";\n  o += b.keep(\"open\");\n  o += \"></details><p\";\n  o += b.keep(\"\");\no += \"></p>\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"t\", \"si\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((shown) => (shown.get() || (!shown.get())))(c0)) {\n  o += \"<p\";\n  o += b.classes(\"a b\", [[\"on\", \"0c5202d6.20\", [c0]], [\"static\", null, ((b) => b)(c1)], [\"[&>p]:mt-2\", null, ((b) => (!b))(c1)]]);\n  o += \">c</p><p\";\n  o += b.classes(\"\", [[\"on\", \"0c5202d6.21\", [c0]]]);\n  o += \">c</p><p\";\n  o += b.styles(\"margin:1px;\", [[\"color\", \"0c5202d6.22\", [c2]], [\"width\", null, ((s) => s)(c3)]]);\n  o += \">s</p><p\";\n  o += b.styles(\"\", [[\"color\", \"0c5202d6.23\", [c2]]]);\no += \">s</p>\";\n}\nreturn o;\n}, [\"sb\", \"b\", \"st\", \"t\"]], [(c0, c1, c2, c3, c4, c5) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<input\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"\");\n  o += \"> <input\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"lazy\");\n  o += \"> <input type=\\\"number\\\"\";\n  o += b.bind(\"value\", ((n) => n)(c2), null, \"debounce:300\");\n  o += \"> <input type=\\\"checkbox\\\"\";\n  o += b.bind(\"checked\", ((flag) => flag)(c3), null, \"\");\n  o += \"> <input type=\\\"radio\\\" name=\\\"r\\\"\";\n  o += b.bind(\"group\", ((pick) => pick)(c4), (\"a\"), \"\");\n  o += \"> <input type=\\\"radio\\\" name=\\\"r\\\"\";\n  o += b.bind(\"group\", ((pick) => pick)(c4), (\"b\"), \"\");\n  o += \"> <textarea\";\n  o += b.bind(\"content\", ((text) => text)(c1), null, \"\");\n  o += \">\";\n  o += b.esc(((text) => text.get())(c1));\n  o += \"</textarea> <select\";\n  o += b.bind(\"content\", ((pick) => pick)(c4), null, \"\");\n  o += \"><option value=\\\"a\\\">a</option><option value=\\\"b\\\">b</option></select> <details\";\n  o += b.bind(\"open\", ((flag) => flag)(c3), null, \"\");\n  o += \"><summary>s</summary></details><div contenteditable=\\\"true\\\"\";\n  o += b.bind(\"value\", ((text) => text)(c1), null, \"\");\n  o += \"></div><input type=\\\"radio\\\" name=\\\"h\\\"\";\n  o += b.bind(\"group\", ((text) => text)(c1), ((s) => s)(c5), \"\");\no += \">\";\n}\nreturn o;\n}, [\"sb\", \"st\", \"si\", \"sb\", \"st\", \"t\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a\";\n  if (((b) => b)(c1)) {\n    o += \" href=\\\"\";\n    o += b.esc(b.url(((s) => s)(c2)));\n    o += \"\\\" title=\\\"\";\n    o += b.esc(((s) => s)(c2));\n  o += \"\\\"\";\n  } else {\n    o += \" data-x=\\\"\";\n    o += b.esc(((s) => s)(c2));\n    o += \"\\\" src=\\\"\";\n    o += b.esc(b.url(((s) => s)(c2)));\n  o += \"\\\"\";\n  }\no += \">a</a>\";\n}\nreturn o;\n}, [\"sb\", \"b\", \"t\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<a\";\n  o += b.attrValue(\"href\", true, ((s) => s)(c1));\n  o += b.attrValue(\"data-i\", false, ((i) => i)(c2));\n  o += b.attrValue(\"data-f\", false, ((f) => f)(c3));\n  o += b.attrValue(\"hidden\", false, ((b) => b)(c4));\n  o += b.attrValue(\"title\", false, ((s) => s)(c1));\n  o += b.attrValue(\"data-b\", false, ((b) => b)(c4));\no += \">a</a>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"i\", \"f\", \"b\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((n) => (n.get() > 0n))(c0)) {\n  b.enter(\"b0\");\n  const v_count = b.state(\"i\", ((i) => $.mul(i, 2n))(c1));\n  o += \"<p>\";\n  o += b.text(\"0c5202d6.24\", [v_count]);\n  o += \"</p>\";\n  b.leave();\n} else {\n  b.enter(\"b1\");\n  const v_word = b.state(\"t\", (\"none\"));\n  const v_other = b.state(\"b\", (false));\n  o += \"<p>\";\n  o += b.text(\"0c5202d6.25\", [v_word]);\n  o += \" \";\n  o += b.text(\"0c5202d6.26\", [v_other]);\n  o += \"</p>\";\n  b.leave();\n}\nreturn o;\n}, [\"si\", \"i\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<div\";\n  o += b.on(\"d\", \"keydown\", \"0c5202d6.27\", [c1]);\n  o += b.on(\"e\", \"my-event\", \"0c5202d6.28\", [c1]);\n  o += \">\";\n  o += b.text(\"0c5202d6.29\", [c1]);\n  o += \"</div>  <input\";\n  o += b.on(\"w\", \"keydown/prevent,keys:space,notEditable\", \"0c5202d6.30\", [c1]);\n  o += \"><p\";\n  o += b.on(\"e\", \"contextmenu/prevent,stop\", \"0c5202d6.31\", [c1]);\n  o += \">m</p><button\";\n  o += b.on(\"e\", \"click\", \"0c5202d6.32\", [c1]);\n  o += b.on(\"e\", \"dblclick\", \"0c5202d6.33\", []);\n  o += \">c</button>\";\n  o += b.effect(\"0c5202d6.34\", \"0c5202d6.35\", [c1], []);\n}\nreturn o;\n}, [\"sb\", \"st\"]], [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p title=\\\"\";\n  o += b.esc(((l) => l)(c1));\n  o += \"\\\" data-c=\\\"\";\n  o += b.esc(String(((c) => c)(c2)));\n  o += \"\\\" data-r=\\\"\";\n  o += b.esc(b.float(((r) => r)(c3)));\n  o += \"\\\" data-f=\\\"\";\n  o += b.esc(String(((f) => f)(c4)));\n  o += \"\\\" href=\\\"\";\n  o += b.esc(b.url(((l) => l)(c1)));\n  o += \"\\\">\";\n  o += b.esc(((l) => l)(c1));\n  o += \" \";\n  o += b.esc(String(((c) => c)(c2)));\n  o += \" \";\n  o += b.esc(b.float(((r) => r)(c3)));\n  o += \" \";\n  o += b.esc(String(((f) => f)(c4)));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"t\", \"i\", \"f\", \"b\"]]]")
+	templstackref.RegisterCaptures("0c5202d6", [][]string{{"si"}, {"si"}, {"si"}, {"s[t]", "[t]"}, {"si"}, {"st"}, {"st"}, {"si"}, {"st"}, {"st"}, {"si"}, {"st"}, {"si"}, {}, {"si"}, {}, {}, {"si"}, {"si"}, {"st"}, {"sb"}, {"sb"}, {"st"}, {"st"}, {"si"}, {"st"}, {"sb"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {}, {"st"}, {}, {"sb", "t"}, {"sb"}, {"sb", "t"}, {"sb"}, {"sb", "t"}, {"sb"}, {}, {"sb", "t"}, {"sb"}, {"sb"}, {"sb"}, {"sb", "t"}, {"sb", "t"}, {"sb", "i", "f", "b"}, {"sb", "b"}, {"si"}, {"si"}, {"s[t]"}, {"s[t]"}, {"sb", "t"}, {"s[t]"}, {"s[t]", "[t]"}, {"sb", "s[t]"}, {}, {}, {"s[t]"}, {}, {"sb", "t"}, {"sb", "st", "t", "si"}, {"sb", "b", "st", "t"}, {"sb", "st", "si", "sb", "st", "t"}, {"sb", "b", "t"}, {"sb", "t", "i", "f", "b"}, {"si", "i"}, {"sb", "st"}, {"sb", "t", "i", "f", "b"}})
 }

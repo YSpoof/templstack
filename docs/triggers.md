@@ -20,7 +20,10 @@ the page.
   With `on.Once` it runs the first time only. It runs a frame after the
   element appears; leaving the viewport has no form yet. A shard rendered
   again binds the elements its morph keeps anew, so a once-trigger on a kept
-  element runs again after it; for once per element, use `on.Mount`.
+  element runs again after it; for once per element, use `on.Mount`. A
+  block's row whose markup and captured values did not change keeps its
+  triggers running, untouched (`docs/structure.md`, "Rows rendered one by
+  one").
 - `on.SizeChange(func(w, h int) { ... })` runs with the element's border box
   in whole CSS pixels (`offsetWidth`, `offsetHeight`): once when the page
   binds it, since the server cannot know the size, and whenever the pair

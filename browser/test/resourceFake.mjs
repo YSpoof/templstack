@@ -8,6 +8,20 @@ import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { realEvents } from "./frameworkEventsFake.mjs";
 
+/**
+ * rowList writes a list of rows as the generator does (blockrows.go): the
+ * list's comments around one row per item, keyed by key(item).
+ */
+const rowList = (b, items, key, row) => {
+  let o = b.list();
+  for (const item of items) {
+    b.row(o.length, key(item));
+    o += row(item);
+    b.rowEnd(o.length);
+  }
+  return o + b.listEnd();
+};
+
 /** seen records what handlers read. */
 export const seen = [];
 
@@ -39,6 +53,11 @@ export const table = {
     // c.19: for _, id := range ids.Get() { <li data-templstack-key={ id }>{ price.Get(ctx, id) }</li> }
     [(ids, q) => (b) => ids.get().map((id) => `<li data-templstack-key="${b.esc(id)}">${b.text("c.20", [q, id])}</li>`).join(""), ["s[t]", "q"]],
     [(q, id) => q.get(id), ["q", "t"]], // c.20: { price.Get(ctx, id) }
+    // c.21: for _, p := range posts.Get(ctx, page.Get()) { <li data-templstack-key={ p.ID }>{ p.Title }<button on.Click(picked.Set(p.Title))></li> }, a list of rows
+    [(q, page, picked) => (b) => rowList(b, q.get(page.get()), (p) => p.ID, (p) => `<li data-templstack-key="${b.esc(p.ID)}">${b.esc(p.Title)}<button${b.on("e", "click", "c.22", [picked, p])}>p</button></li>`), ["q", "si", "st"]],
+    [(picked, p) => () => { picked.set(p.Title); }, ["st", "{ID:t,Title:t}"]], // c.22: the row's handler, capturing the row
+    // c.23: c.19 as a list of rows
+    [(ids, q) => (b) => rowList(b, ids.get(), (id) => id, (id) => `<li data-templstack-key="${b.esc(id)}">${b.text("c.20", [q, id])}</li>`), ["s[t]", "q"]],
   ],
 };
 

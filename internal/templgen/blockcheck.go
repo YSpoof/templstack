@@ -101,7 +101,7 @@ var blockConstructs = []blockConstruct{
 	{key: "textExpr", name: "{ expr } of a string, int, float64 or bool, or a type based on one", cases: []string{"Escaping", "Numbers", "Named"}},
 	{key: "if", name: "if, else if, else", cases: []string{"Branches"}},
 	{key: "switch", name: "switch, with default", cases: []string{"Switch"}},
-	{key: "for", name: "for over a slice", cases: []string{"Rows"}},
+	{key: "for", name: "for over a slice", cases: []string{"Rows", "RowLists"}},
 	{key: "declaration", name: "{{ x := expr }}", cases: []string{"Declarations"}},
 	{key: "state", name: "{{ x := State(ctx, v) }} in a keyed row or a branch", cases: []string{"RowState", "BranchState"}},
 	{key: "component", name: "a call of a component of the same file", cases: []string{"Components"}},
@@ -367,9 +367,11 @@ func (r *rewriter) block(n parser.Node, c *candidate, next parser.Node, foreign 
 	r.built = append(r.built, stmt)
 	r.warns = append(r.warns, bb.warns...)
 	r.reads = append(r.reads, r.blockReads(r.offset(stmt.Pos()), r.offset(stmt.End()))...)
-	edits := append(bb.products, edit{r.offset(stmt.Pos()), r.offset(stmt.Pos()),
+	// BlockOpen first: a list of rows that is the block's statement opens
+	// at the same offset.
+	edits := append([]edit{{r.offset(stmt.Pos()), r.offset(stmt.Pos()),
 		"if templ_7745c5c3_Err = " + r.form("BlockOpen", "", append([]string{"ctx", "templ_7745c5c3_Buffer", strconv.Quote(ref)}, args...)...) +
-			"; templ_7745c5c3_Err != nil {\nreturn templ_7745c5c3_Err\n}\n"})
+			"; templ_7745c5c3_Err != nil {\nreturn templ_7745c5c3_Err\n}\n"}}, bb.products...)
 	return append(edits, edit{r.offset(stmt.End()), r.offset(stmt.End()),
 		"\nif templ_7745c5c3_Err = " + r.form("BlockClose", "", "ctx", "templ_7745c5c3_Buffer") + "; templ_7745c5c3_Err != nil {\nreturn templ_7745c5c3_Err\n}"}), nil
 }

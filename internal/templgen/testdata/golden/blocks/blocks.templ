@@ -143,3 +143,15 @@ templ floatRow(v float64) {
 		{ n.Get() }
 	</li>
 }
+
+// DeclaredKey is a list of rows whose key is read from a declaration before
+// the row's element.
+templ DeclaredKey() {
+	{{ ids := State(ctx, []string{"a"}) }}
+	<ul>
+		for _, id := range ids.Get() {
+			{{ key := "k" + id }}
+			<li data-templstack-key={ key }>{ id }</li>
+		}
+	</ul>
+}

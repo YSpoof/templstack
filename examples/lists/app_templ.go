@@ -158,6 +158,9 @@ func Lists() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0f29cc30.7", todos); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		for _, t := range todos.Get() {
 			{
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
@@ -199,6 +202,9 @@ func Lists() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -214,6 +220,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("0f29cc30", "[[(todos) => $.length(todos.get()), [\"s[{Title:t,Done:b}]\"]], [(count) => count.get(), [\"si\"]], [(todos, count) => () => { todos.set($.append(todos.get(), [({Title: (\"item \" + $.text($.add(count.get(), 1n))), Done: false})])); }, [\"s[{Title:t,Done:b}]\", \"si\"]], [(todos) => () => { todos.set($.remove(todos.get(), 0n)); }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(todos) => () => { if (($.length(todos.get()) > 0n)) { let first = $.index(todos.get(), 0n); first = $.put((!first.Done), first, \"Done\"); todos.set($.replace(todos.get(), 0n, first)); } }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((todos) => todos.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_t = s1[i1];\n    o += \"<li\";\n    o += b.classes(\"\", [[\"done\", null, ((t_Done) => t_Done)(v_t[\"Done\"])]]);\n    o += \">\";\n    o += b.esc(((t_Title) => t_Title)(v_t[\"Title\"]));\n  o += \"</li>\";\n  }\n}\nreturn o;\n}, [\"s[{Title:t,Done:b}]\"]]]")
+	templstackui.RegisterScript("0f29cc30", "[[(todos) => $.length(todos.get()), [\"s[{Title:t,Done:b}]\"]], [(count) => count.get(), [\"si\"]], [(todos, count) => () => { todos.set($.append(todos.get(), [({Title: (\"item \" + $.text($.add(count.get(), 1n))), Done: false})])); }, [\"s[{Title:t,Done:b}]\", \"si\"]], [(todos) => () => { todos.set($.remove(todos.get(), 0n)); }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(todos) => () => { if (($.length(todos.get()) > 0n)) { let first = $.index(todos.get(), 0n); first = $.put((!first.Done), first, \"Done\"); todos.set($.replace(todos.get(), 0n, first)); } }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((todos) => todos.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_t = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li\";\n    o += b.classes(\"\", [[\"done\", null, ((t_Done) => t_Done)(v_t[\"Done\"])]]);\n    o += \">\";\n    o += b.esc(((t_Title) => t_Title)(v_t[\"Title\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[{Title:t,Done:b}]\"]]]")
 	templstackref.RegisterCaptures("0f29cc30", [][]string{{"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]", "si"}, {"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]"}})
 }

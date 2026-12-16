@@ -70,12 +70,14 @@ func TestBlockConstructsCovered(t *testing.T) {
 	}
 }
 
-// blockStatements matches the statements the rewrite writes around a block.
-var blockStatements = regexp.MustCompile(`(?m)^\s*if templ_7745c5c3_Err = templstackref\.Block(Open|Close)\(.*\n.*\n.*\}\n`)
+// blockStatements matches the statements the rewrite writes around a block
+// and around its lists of rows.
+var blockStatements = regexp.MustCompile(`(?m)^\s*if templ_7745c5c3_Err = templstackref\.(Block|Rows)(Open|Close)\(.*\n.*\n.*\}\n`)
 
 // A block changes nothing templ writes: the generated Go of a template with
 // blocks is the Go of the same template with every block opted out, plus
-// the statements of BlockOpen and BlockClose, and the table.
+// the statements of BlockOpen and BlockClose, RowsOpen and RowsClose, and
+// the table.
 func TestBlockEditsOnly(t *testing.T) {
 	src, err := os.ReadFile("testdata/golden/blocks/blocks.templ")
 	if err != nil {
@@ -134,7 +136,7 @@ func TestBlockComponentRowKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(files["blocks_templ.go"])
-	if !regexp.MustCompile(`b\.enter\(\\"r\\" \+ b\.component\(\\"[0-9a-f]+\.[0-9]+\\", \(\(id\) => id\)\(v_id\)\)\)`).MatchString(src) {
+	if !regexp.MustCompile(`b\.row\(o\.length, b\.component\(\\"[0-9a-f]+\.[0-9]+\\", \(\(id\) => id\)\(v_id\)\)\)`).MatchString(src) {
 		t.Errorf("no row slot keyed through counterRow's key:\n%s", src[strings.Index(src, "RegisterScript"):])
 	}
 }

@@ -5,10 +5,13 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -187,7 +190,8 @@ func TestBlockInShardInTheBrowser(t *testing.T) {
 // them replaces the page region alone. The rows the visitor changed on / do
 // not come back after /many and back: the page's blocks start again from the
 // server's state, they follow their state as before, and nothing is
-// reported.
+// reported. The layout's list of rows keeps its elements across the swaps,
+// and a row added after them is the only one made (rows rendered alone).
 func TestBlocksAcrossPageSwaps(t *testing.T) {
 	srv, _ := newServer(t)
 	c := openPage(t, srv.URL+"/")
@@ -199,6 +203,10 @@ func TestBlocksAcrossPageSwaps(t *testing.T) {
 	c.waitFor(counts + ` === "c=0,b=2,a=0"`)
 	c.typeInto(`#query`, "ap")
 	c.waitFor(`document.querySelectorAll("#words li").length === 3`)
+	trail := `[...document.querySelectorAll("#trail li")]`
+	c.click(`#mark`)
+	c.waitFor(trail + `.length === 2`)
+	c.evaluate(trail + `.forEach((li) => (li.e2eKept = li.textContent))`)
 	c.click(`nav a[href="/many"]`)
 	c.waitFor(`location.pathname === "/many" && document.querySelectorAll("#rows li").length === 1000 && document.querySelector("#counters") === null`)
 	c.click(`#hundred`)
@@ -214,34 +222,217 @@ func TestBlocksAcrossPageSwaps(t *testing.T) {
 	c.waitFor(counts + ` === "c=0,b=0,a=1"`)
 	c.typeInto(`#query`, "ap")
 	c.waitFor(`document.querySelectorAll("#words li").length === 3`)
+	c.click(`#mark`)
+	c.waitFor(trail + `.length === 3`)
+	if got := c.evaluate(trail + `.map((li) => li.textContent + "=" + (li.e2eKept ?? "new")).join(",")`); got != `"m0=m0,m1=m1,m2=new"` {
+		t.Errorf("the layout's rows after two page swaps and a row added: %s", got)
+	}
 	c.noErrors()
 }
 
-// TestManyRowsCost measures a render again of the whole list of /many, the
-// rows the same, with two handlers per row, for 100 and 1000 rows, at full
-// speed and with the CPU throttled four times: the median of 20 renders, from
-// the click to the end of the task, which holds the render, the morph and
-// the bindings. It runs only with STRUCTURE_COST=1.
+// Finding "rows parsed in the list's parent": circles added to or moved in
+// an svg list, in a block that stands in HTML, are SVG elements that draw.
+func TestShapesInTheBrowser(t *testing.T) {
+	srv, _ := newServer(t)
+	c := openPage(t, srv.URL+"/")
+	circles := `[...document.querySelectorAll("#shapes circle")]`
+	drawn := circles + `.every((el) => el.namespaceURI === "http://www.w3.org/2000/svg" && el.getBBox().width > 0)`
+	for _, step := range []struct{ button, cx string }{{"point", "10,30,50"}, {"nudge", "15,30,50"}, {"point", "15,30,50,70"}} {
+		c.click(`#` + step.button)
+		c.waitFor(circles + `.map((el) => el.getAttribute("cx")).join() === "` + step.cx + `"`)
+		if got := c.evaluate(drawn); got != "true" {
+			t.Errorf("after %s the circles are not all SVG elements that draw", step.button)
+		}
+	}
+	c.noErrors()
+}
+
+// Finding "rows of a table without its tbody": rows added to a <table>
+// written without a <tbody>, empty on the server, stand in one <tbody>.
+func TestGridInTheBrowser(t *testing.T) {
+	srv, _ := newServer(t)
+	c := openPage(t, srv.URL+"/")
+	for _, n := range []string{"1", "2", "3"} {
+		c.click(`#cell`)
+		c.waitFor(`document.querySelectorAll("#grid tr").length === ` + n)
+		if got := c.evaluate(`[document.querySelectorAll("#grid > tbody").length, [...document.querySelectorAll("#grid tr")].every((tr) => tr.parentElement.localName === "tbody")].join()`); got != `"1,true"` {
+			t.Errorf("after %s rows: tbody count, rows in it: %s", n, got)
+		}
+	}
+	c.noErrors()
+}
+
+// Requirement "Rows rendered again alone": after each change of /many, a
+// row's button picks its own row, and the rows show what the list holds.
+func TestManyRowsInTheBrowser(t *testing.T) {
+	srv, calls := newServer(t)
+	c := openPage(t, srv.URL+"/many")
+	c.click(`#hundred`)
+	c.waitFor(`document.querySelectorAll("#rows li").length === 100`)
+	rows := `[...document.querySelectorAll("#rows li")]`
+	for _, step := range []struct{ button, count, first, last string }{
+		{"tick", "100", "0", "99"},
+		{"edit", "100", "0", "99"},
+		{"add", "101", "0", "extra"},
+		{"remove", "100", "0", "99"},
+		{"half", "50", "0", "98"},
+		{"reverse", "50", "98", "0"},
+		{"count", "50", "98", "0"},
+		{"add", "51", "98", "extra"},
+		{"remove", "50", "98", "0"},
+		{"thousand", "1000", "0", "999"},
+	} {
+		c.click(`#` + step.button)
+		c.waitFor(rows + `.length === ` + step.count + ` && ` + rows + `[0].dataset.templstackKey === "` + step.first + `" && ` + rows + `.at(-1).dataset.templstackKey === "` + step.last + `"`)
+		for _, at := range []string{"0", "Math.floor(" + rows + ".length / 2)", rows + ".length - 1"} {
+			key := c.evaluate(rows + `[` + at + `].dataset.templstackKey`)
+			c.evaluate(rows + `[` + at + `].querySelector("button").click()`)
+			c.waitFor(`document.querySelector("#picked").textContent === ` + key)
+		}
+		if got := c.evaluate(`document.querySelector('#rows [data-templstack-key="50"]')?.firstChild.textContent.trim()`); step.button == "edit" && got != `"row 50!"` {
+			t.Errorf("the edited row shows %s", got)
+		}
+		if got := c.evaluate(`document.querySelector("#left")?.textContent ?? ""`); step.button != "thousand" && step.button != "tick" && got != `""` && got != `"`+step.count+` rows"` {
+			t.Errorf("after %s the count shows %s", step.button, got)
+		}
+	}
+	if calls.Load() != 0 {
+		t.Errorf("%d requests for the rows", calls.Load())
+	}
+	c.noErrors()
+}
+
+// costKinds are the changes TestManyRowsCost measures: the button clicked,
+// and the button that undoes it before the next one, or "". The kinds named
+// "counted" run with the count of the rows shown in the block.
+var costKinds = []struct{ name, button, before, after string }{
+	{"same", "tick", "", ""},
+	{"edit", "edit", "", ""},
+	{"add", "add", "", "remove"},
+	{"remove", "remove", "add", ""},
+	{"half", "half", "", "SIZE"},
+	{"reverse", "reverse", "", ""},
+	{"add,counted", "add", "", "remove"},
+	{"remove,counted", "remove", "add", ""},
+}
+
+// costSteps are the parts of a render the runtime may measure with
+// performance.measure; rest is the click's task without them.
+var costSteps = []string{"ts:fn", "ts:parse", "ts:dispose", "ts:morph", "ts:bind"}
+
+// TestManyRowsCost measures each change of /many (costKinds) for 100 and
+// 1000 rows, at full speed and with the CPU throttled four times: the median
+// of 20 clicks, from the click to the end of the task, which holds the
+// handler, the render, the morph and the bindings, with the minimum and the
+// maximum, and the median of each step the runtime measured. With
+// STRUCTURE_PROFILE=1 it logs the functions with the most self time over 20
+// renders of the same rows, 1000 rows at 4x. It runs only with
+// STRUCTURE_COST=1.
 func TestManyRowsCost(t *testing.T) {
 	if os.Getenv("STRUCTURE_COST") != "1" {
 		t.Skip("set STRUCTURE_COST=1 to measure")
 	}
 	srv, _ := newServer(t)
 	c := openPage(t, srv.URL+"/many")
+	t.Logf("COST page bytes=%s", c.evaluate(`document.documentElement.outerHTML.length`))
+	click := func(id string) string {
+		return c.evaluate(`new Promise((resolve) => { performance.clearMeasures(); const t0 = performance.now(); document.querySelector("#` + id + `").click(); setTimeout(() => resolve(JSON.stringify([performance.now() - t0, ...` + quote(strings.Join(costSteps, " ")) + `.split(" ").map((name) => performance.getEntriesByName(name).reduce((sum, e) => sum + e.duration, 0))]))); })`)
+	}
+	median := func(xs []float64) float64 {
+		slices.Sort(xs)
+		return (xs[len(xs)/2-1] + xs[len(xs)/2]) / 2
+	}
 	for _, rate := range []int{1, 4} {
 		c.call("Emulation.setCPUThrottlingRate", map[string]any{"rate": rate})
 		for _, size := range []string{"hundred", "thousand"} {
-			c.evaluate(`document.querySelector("#` + size + `").click()`)
-			c.sleep(500 * time.Millisecond)
-			var times []float64
-			for range 20 {
-				got := c.evaluate(`new Promise((resolve) => { const t0 = performance.now(); document.querySelector("#tick").click(); setTimeout(() => resolve(performance.now() - t0)); })`)
-				ms, _ := strconv.ParseFloat(got, 64)
-				times = append(times, ms)
+			for _, kind := range costKinds {
+				c.evaluate(`document.querySelector("#` + size + `").click()`)
+				counted := strings.HasSuffix(kind.name, "counted")
+				if counted {
+					click("count")
+				}
+				c.sleep(300 * time.Millisecond)
+				steps := make([][]float64, len(costSteps)+1)
+				for range 20 {
+					if kind.before != "" {
+						click(kind.before)
+					}
+					var got []float64
+					var text string
+					if err := json.Unmarshal([]byte(click(kind.button)), &text); err != nil {
+						t.Fatal(err)
+					}
+					if err := json.Unmarshal([]byte(text), &got); err != nil {
+						t.Fatal(err)
+					}
+					for i, ms := range got {
+						steps[i] = append(steps[i], ms)
+					}
+					switch kind.after {
+					case "":
+					case "SIZE":
+						click(size)
+					default:
+						click(kind.after)
+					}
+				}
+				if counted {
+					click("count")
+				}
+				total := slices.Clone(steps[0])
+				slices.Sort(total)
+				line := fmt.Sprintf("COST %s rows=%s cpu=%dx median=%.1fms min=%.1fms max=%.1fms", kind.name, map[string]string{"hundred": "100", "thousand": "1000"}[size], rate, median(slices.Clone(steps[0])), total[0], total[len(total)-1])
+				for i, name := range costSteps {
+					line += fmt.Sprintf(" %s=%.1f", strings.TrimPrefix(name, "ts:"), median(steps[i+1]))
+				}
+				t.Log(line)
 			}
-			slices.Sort(times)
-			rows := c.evaluate(`document.querySelectorAll("#rows li").length`)
-			t.Logf("COST rows=%s cpu=%dx median=%.1fms min=%.1fms max=%.1fms", rows, rate, (times[9]+times[10])/2, times[0], times[19])
+		}
+	}
+	if os.Getenv("STRUCTURE_PROFILE") == "1" {
+		c.call("Emulation.setCPUThrottlingRate", map[string]any{"rate": 4})
+		c.evaluate(`document.querySelector("#thousand").click()`)
+		c.sleep(300 * time.Millisecond)
+		c.call("Profiler.enable", map[string]any{})
+		c.call("Profiler.setSamplingInterval", map[string]any{"interval": 100})
+		c.call("Profiler.start", map[string]any{})
+		for range 20 {
+			click("tick")
+		}
+		var stopped struct {
+			Profile struct {
+				Nodes []struct {
+					ID        int `json:"id"`
+					CallFrame struct {
+						FunctionName string `json:"functionName"`
+						URL          string `json:"url"`
+						LineNumber   int    `json:"lineNumber"`
+					} `json:"callFrame"`
+				} `json:"nodes"`
+				Samples    []int `json:"samples"`
+				TimeDeltas []int `json:"timeDeltas"`
+			} `json:"profile"`
+		}
+		if err := json.Unmarshal(c.call("Profiler.stop", map[string]any{}), &stopped); err != nil {
+			t.Fatal(err)
+		}
+		c.call("Emulation.setCPUThrottlingRate", map[string]any{"rate": 1})
+		names := map[int]string{}
+		for _, n := range stopped.Profile.Nodes {
+			file := n.CallFrame.URL[strings.LastIndex(n.CallFrame.URL, "/")+1:]
+			names[n.ID] = fmt.Sprintf("%s %s:%d", n.CallFrame.FunctionName, file, n.CallFrame.LineNumber+1)
+		}
+		self := map[string]float64{}
+		all := 0.0
+		for i, id := range stopped.Profile.Samples {
+			ms := float64(stopped.Profile.TimeDeltas[i]) / 1000
+			self[names[id]] += ms
+			all += ms
+		}
+		keys := slices.Collect(maps.Keys(self))
+		slices.SortFunc(keys, func(a, b string) int { return cmp.Compare(self[b], self[a]) })
+		for _, k := range keys[:min(30, len(keys))] {
+			t.Logf("PROFILE %6.1fms %4.1f%% %s", self[k], 100*self[k]/all, k)
 		}
 	}
 	c.noErrors()
@@ -434,7 +625,7 @@ func openPageWith(t *testing.T, url, before string) *cdp {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Second)
 	t.Cleanup(cancel)
 	command := exec.CommandContext(ctx, browser,
 		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
@@ -486,3 +677,22 @@ func openPageWith(t *testing.T, url, before string) *cdp {
 
 // openPage is openPageWith with no script before the page.
 func openPage(t *testing.T, url string) *cdp { return openPageWith(t, url, "") }
+
+// Finding "lists whose parents change places": two lists of rows whose
+// elements the block swaps keep each its own rows, and follow their state.
+func TestPairInTheBrowser(t *testing.T) {
+	srv, _ := newServer(t)
+	c := openPage(t, srv.URL+"/")
+	lists := `[...document.querySelectorAll("#pair ul")].map((ul) => ul.id + ":" + [...ul.children].map((li) => li.textContent).join(",")).join("|")`
+	// The section is the page's last: in view, for click's coordinates.
+	c.evaluate(`(document.querySelector(".pair").scrollIntoView({ block: "center" }), 0)`)
+	for _, step := range []struct{ button, want string }{
+		{"swap", "ys:y1|xs:x1,x2"},
+		{"morex", "ys:y1|xs:x1,x2,x3"},
+		{"swap", "xs:x1,x2,x3|ys:y1"},
+	} {
+		c.click(`#` + step.button)
+		c.waitFor(lists + ` === "` + step.want + `"`)
+	}
+	c.noErrors()
+}

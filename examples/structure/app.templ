@@ -28,9 +28,24 @@ templ Layout() {
 		</head>
 		<body>
 			<nav><a href="/">Structure</a> · <a href="/many">1000 rows</a></nav>
+			@Trail()
 			{ children... }
 		</body>
 	</html>
+}
+
+// Trail is a list of rows in the layout: a page swap leaves it, its rows
+// and their bindings in place.
+templ Trail() {
+	{{ marks := State(ctx, []string{"m0"}) }}
+	<aside class="trail">
+		<button id="mark" type="button" { on.Click(func() { marks.Set(Append(marks.Get(), "m"+Format(len(marks.Get())))) })... }>Mark</button>
+		<ul id="trail">
+			for _, m := range marks.Get() {
+				<li data-templstack-key={ m }>{ m }</li>
+			}
+		</ul>
+	</aside>
 }
 
 // Structure is the page for /.
@@ -43,6 +58,9 @@ templ Structure() {
 	@Favourites()
 	@Counters()
 	@Shelves()
+	@Shapes()
+	@Grid()
+	@Pair()
 }
 
 // Filter is a for over the words that match what is typed: the list follows
@@ -167,4 +185,77 @@ templ Shelf(size Signal[int]) {
 			<p id="inside">Inside a shelf of { size.Get() }</p>
 		}
 	</div>
+}
+
+// Shapes is a list of rows inside SVG markup, in a block that stands in
+// HTML: each point is a circle, parsed as SVG when one is added or moved.
+templ Shapes() {
+	{{ points := State(ctx, []int{10, 30}) }}
+	<section class="shapes">
+		<h2>Rows in a drawing</h2>
+		<button id="point" type="button" { on.Click(func() { points.Set(Append(points.Get(), 20*len(points.Get())+10)) })... }>Add a point</button>
+		<button id="nudge" type="button" { on.Click(func() { points.Set(With(points.Get(), 0, points.Get()[0]+5)) })... }>Move the first</button>
+		if len(points.Get()) > 0 {
+			<svg id="shapes" width="300" height="40">
+				for _, x := range points.Get() {
+					<circle cx={ x } cy="20" r="5"></circle>
+				}
+			</svg>
+		}
+	</section>
+}
+
+// Grid is a list of table rows written without a <tbody>, empty on the
+// server: the rows the browser adds stand in the <tbody> the page's parser
+// gives them, every time.
+templ Grid() {
+	{{ cells := State(ctx, []string{}) }}
+	<section class="grid">
+		<h2>Table rows</h2>
+		<button id="cell" type="button" { on.Click(func() { cells.Set(Append(cells.Get(), "c"+Format(len(cells.Get())))) })... }>Add a row</button>
+		if len(cells.Get()) >= 0 {
+			<table id="grid">
+				for _, c := range cells.Get() {
+					<tr id={ c }><td>{ c }</td></tr>
+				}
+			</table>
+		}
+	</section>
+}
+
+// Pair is two lists of rows whose places swap: each keeps its own rows.
+templ Pair() {
+	{{ swapped := State(ctx, false) }}
+	{{ xs := State(ctx, []string{"x1", "x2"}) }}
+	{{ ys := State(ctx, []string{"y1"}) }}
+	<section class="pair">
+		<h2>Two lists that swap places</h2>
+		<button id="swap" type="button" { on.Click(func() { swapped.Set(!swapped.Get()) })... }>Swap</button>
+		<button id="morex" type="button" { on.Click(func() { xs.Set(Append(xs.Get(), "x"+Format(len(xs.Get())+1))) })... }>Add an x</button>
+		<div id="pair">
+			if swapped.Get() {
+				<ul id="ys">
+					for _, y := range ys.Get() {
+						<li data-templstack-key={ y }>{ y }</li>
+					}
+				</ul>
+				<ul id="xs">
+					for _, x := range xs.Get() {
+						<li data-templstack-key={ x }>{ x }</li>
+					}
+				</ul>
+			} else {
+				<ul id="xs">
+					for _, x := range xs.Get() {
+						<li data-templstack-key={ x }>{ x }</li>
+					}
+				</ul>
+				<ul id="ys">
+					for _, y := range ys.Get() {
+						<li data-templstack-key={ y }>{ y }</li>
+					}
+				</ul>
+			}
+		</div>
+	</section>
 }

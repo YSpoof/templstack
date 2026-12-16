@@ -212,6 +212,68 @@ templ RowState(xs []string) {
 	</ul>
 }
 
+// RowLists holds lists of rows the browser renders again one by one, and
+// loops that are not: a for that is the whole block, a for in an if with an
+// else, two lists in one block, rows that call a component, table rows in
+// a tbody, a list without keys, and rows of two nodes beside a list.
+templ RowLists(xs []string) {
+	{{ list := State(ctx, xs) }}
+	{{ open := State(ctx, len(xs)%2 == 0) }}
+	<ul>
+		for _, x := range list.Get() {
+			<li id={ x } { on.Click(func() { list.Set(xs) })... }>{ x }</li>
+		}
+	</ul>
+	if open.Get() {
+		<p>head</p>
+		for _, x := range list.Get() {
+			<li data-templstack-key={ x }>{ x }</li>
+		}
+		<ol>
+			for i, x := range list.Get() {
+				<li>{ i } { x }</li>
+			}
+		</ol>
+	} else {
+		<p>none</p>
+	}
+	<div>
+		if len(list.Get()) >= 0 {
+			for _, x := range list.Get() {
+				@rowItem(x)
+			}
+			<table>
+				<tbody>
+					for _, x := range list.Get() {
+						<tr id={ x }><td>{ x }</td></tr>
+					}
+				</tbody>
+			</table>
+			<menu>
+				for _, x := range list.Get() {
+					{{ k := "k" + x }}
+					<li data-templstack-key={ k }>{ x }</li>
+				}
+			</menu>
+			<span>
+				for _, x := range list.Get() {
+					<b>{ x }</b> <i>{ x }</i>
+				}
+				for _, x := range list.Get() {
+					<em>{ x }</em>
+				}
+			</span>
+		}
+	</div>
+}
+
+templ rowItem(x string) {
+	<li id={ "item-" + x }>
+		{{ n := State(ctx, len(x)) }}
+		{ n.Get() }
+	</li>
+}
+
 templ label(s string) {
 	<span title={ s }>{ s }</span>
 }

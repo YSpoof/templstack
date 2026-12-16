@@ -147,6 +147,9 @@ func Reads() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "9af1eaee.11", posts, page, price, picked); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		for _, r := range posts.Get(templstackref.Consumed(ctx), page.Get()) {
 			cost := price.Get(templstackref.Consumed(ctx), r.ID)
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<li data-templstack-key=\"")
@@ -219,6 +222,9 @@ func Reads() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -290,6 +296,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of reads.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("9af1eaee", "[[(stats) => stats.get(), [\"q\"]], [(stats) => stats.get(), [\"q\"]], [(posts, page) => $.length(posts.get(page.get())), [\"q\", \"si\"]], [(posts) => posts.pending(), [\"q\"]], [(posts) => posts.failed(), [\"q\"]], [(picked, posts, page) => async (e$, run$) => { picked.set($.index((await posts.fetch(run$, page.get())), 0n).ID); }, [\"st\", \"q\", \"si\"]], [(account) => account.get().Name, [\"q\"]], [(price, picked) => (price.get(picked.get()) * 2), [\"q\", \"st\"]], [(total) => total.get(), [\"sf\"]], [(stats) => stats.get(), [\"q\"]], [(picked) => (n) => { picked.set($.itoa(n)); }, [\"st\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((posts, page) => posts.get(page.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    const v_cost = ((price, r_ID) => price.get(r_ID))(c2, v_r[\"ID\"]);\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((r_Title) => r_Title)(v_r[\"Title\"]));\n    o += \" \";\n    o += b.esc(b.float(((cost) => cost)(v_cost)));\n    o += \" <button\";\n    o += b.on(\"e\", \"click\", \"9af1eaee.5\", [c3, c0, c1]);\n  o += \">pick</button></li>\";\n  }\n}\nreturn o;\n}, [\"q\", \"si\", \"q\", \"st\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((account) => (account.get().Name !== \"\"))(c0)) {\n  o += \"<p>\";\n  o += b.text(\"9af1eaee.6\", [c0]);\no += \"</p>\";\n}\nreturn o;\n}, [\"q\"]]]")
+	templstackui.RegisterScript("9af1eaee", "[[(stats) => stats.get(), [\"q\"]], [(stats) => stats.get(), [\"q\"]], [(posts, page) => $.length(posts.get(page.get())), [\"q\", \"si\"]], [(posts) => posts.pending(), [\"q\"]], [(posts) => posts.failed(), [\"q\"]], [(picked, posts, page) => async (e$, run$) => { picked.set($.index((await posts.fetch(run$, page.get())), 0n).ID); }, [\"st\", \"q\", \"si\"]], [(account) => account.get().Name, [\"q\"]], [(price, picked) => (price.get(picked.get()) * 2), [\"q\", \"st\"]], [(total) => total.get(), [\"sf\"]], [(stats) => stats.get(), [\"q\"]], [(picked) => (n) => { picked.set($.itoa(n)); }, [\"st\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((posts, page) => posts.get(page.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    const v_cost = ((price, r_ID) => price.get(r_ID))(c2, v_r[\"ID\"]);\n    b.row(o.length, ((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((r_Title) => r_Title)(v_r[\"Title\"]));\n    o += \" \";\n    o += b.esc(b.float(((cost) => cost)(v_cost)));\n    o += \" <button\";\n    o += b.on(\"e\", \"click\", \"9af1eaee.5\", [c3, c0, c1]);\n    o += \">pick</button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\", \"si\", \"q\", \"st\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((account) => (account.get().Name !== \"\"))(c0)) {\n  o += \"<p>\";\n  o += b.text(\"9af1eaee.6\", [c0]);\no += \"</p>\";\n}\nreturn o;\n}, [\"q\"]]]")
 	templstackref.RegisterCaptures("9af1eaee", [][]string{{"q"}, {"q"}, {"q", "si"}, {"q"}, {"q"}, {"st", "q", "si"}, {"q"}, {"q", "st"}, {"sf"}, {"q"}, {"st"}, {"q", "si", "q", "st"}, {"q"}})
 }
