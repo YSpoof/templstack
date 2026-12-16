@@ -91,14 +91,16 @@ func DecodeMultipartForm(form *multipart.Form, t reflect.Type, fields map[string
 	return out, nil
 }
 
-// WithoutFiles returns a copy of the input in, a struct of a form's input,
-// whose file fields, stored ones included, are cleared: nil or zero, and
-// empty slices. The files are removed once the submission is answered.
-func WithoutFiles(in reflect.Value, fields map[string]FormField) reflect.Value {
+// Shown returns a copy of the input in, a struct of a form's input, as a
+// page shows it again: its file fields, stored ones included, and its
+// sensitive fields cleared: nil or zero, and empty slices. The files are
+// removed once the submission is answered; a sensitive field is never
+// given back.
+func Shown(in reflect.Value, fields map[string]FormField) reflect.Value {
 	out := reflect.New(in.Type()).Elem()
 	out.Set(in)
 	for _, f := range fields {
-		if !f.isFile() && !f.stored {
+		if !f.isFile() && !f.stored && !f.sensitive {
 			continue
 		}
 		field := out.FieldByIndex(f.index)

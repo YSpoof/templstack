@@ -1,9 +1,12 @@
 # Forms
 
 A sign-up form that works without JavaScript and is submitted in place with
-it: typed input (a number, a checkbox, a nested field), errors next to the
-fields and one of the form's own, the typed values kept after a failure, and
-a welcome flash after the redirect. Below it, a shopping list whose dialog
+it: typed input (a number, a checkbox, a nested field, a password), errors
+next to the fields and one of the form's own, the typed values kept after a
+failure but for the password, which is never given back, and a welcome
+flash after the redirect. Most controls are written with `signUp.Field`,
+which also marks a field in error for screen readers; City shows the
+explicit style. Below it, a shopping list whose dialog
 stays open for the next entry: the list is rendered again, a flash shows in
 a toast, an error goes away as you type, and the dialog opens without the
 errors of its last use. At the bottom, a shelf whose rows each hold their own
@@ -17,7 +20,10 @@ scripts/capped.sh go run ./examples/forms
 ```
 
 Try: press `Sign up` with the fields empty: the errors show next to the
-fields and focus moves to the first one. Type `abc` as the age: `is not a
+fields and focus moves to the first one, which a screen reader announces
+with its error (`aria-invalid`, `aria-describedby`). Type a password that is
+too short: it is gone after the failure, while the other fields keep what
+you typed. Type `abc` as the age: `is not a
 whole number`. Sign up as `ada`: the name is taken. Sign up as anyone else:
 the page shows `Welcome, ...!` once; reload and it is gone. Press `Add
 items`, then `Add` with the field empty: the error goes away as you type.
@@ -31,7 +37,7 @@ comes back with status 422, the errors and what you typed. Post it by hand:
 
 ```sh
 curl -i -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
-  -d 'Name=linus&Age=42&Address.City=Lisbon&Terms=on' 'http://127.0.0.1:8080/?_form=forms.signUp'
+  -d 'Name=linus&Age=42&Address.City=Lisbon&Password=correct+horse&Terms=on' 'http://127.0.0.1:8080/?_form=forms.signUp'
 ```
 
 To run several instances behind a load balancer, give each the same secret,
@@ -39,15 +45,17 @@ so the flash of a redirect reaches the instance the destination lands on:
 `FORMS_SECRET=$(openssl rand -base64 32)`, exported once and shared;
 `main.go` passes it to `ui.Secret` (`docs/sessions.md`, "Several instances").
 
-- `signup.go`: the input type and the form, `ui.NewForm`; its function
-  returns `ui.Invalid` errors, joined, or sets a flash with `ui.Flash` and
-  redirects with `cx.Redirect`.
+- `signup.go`: the input type and the form, `ui.NewForm` with
+  `ui.Sensitive("Password")`; its function returns `ui.Invalid` errors,
+  joined, or sets a flash with `ui.Flash` and redirects with `cx.Redirect`.
 - `items.go`: the dialog's form, which stays with `cx.Stay()`, refreshes the
   list's shard with `cx.Refresh`, emits `app:added` and sets a flash.
 - `shelf.go`: the rows and `renameRow`, whose function reads the row's key
   with `cx.FormKey()` and checks it, since the visitor sends it.
-- `app.templ`: `{ signUp.Attrs()... }` on the `<form>`, `signUp.Error(...)`
-  next to each field, `signUp.Values(...)` for the values after a failure,
+- `app.templ`: `{ signUp.Attrs()... }` on the `<form>`, `{ signUp.Field(...)... }`
+  on most controls and `{ signUp.ErrorFor(...)... }` on their error
+  elements, `signUp.Error(...)` next to each field, `signUp.Values(...)` for
+  City's value after a failure,
   `signUp.Pending()` and `signUp.Failed()` for a submission in place,
   `ui.Flashed(ctx)` for the flash of a redirect, the toast, a signal that
   `on.Flash` fills with the flash of an answer in place (no script of the

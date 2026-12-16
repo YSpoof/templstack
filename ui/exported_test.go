@@ -96,6 +96,7 @@ var exported = []string{
 	"Rules",
 	"Scripts",
 	"Secret",
+	"Sensitive",
 	"ServiceWorker",
 	"Session",
 	"SetCookie",

@@ -110,6 +110,14 @@ for i, key := range keys.Get() {
 - The id defaults to the field's name. A page that renders one name twice,
   in two forms or a list, passes ids of its own: element ids, and with them
   the label's `for` and the `aria-describedby` link, must be unique.
+- `{ f.Field(name)... }` on the input and `{ f.ErrorFor(name)... }` on the
+  error element write the name, the value a failure gives back and the two
+  aria attributes, set only while there is an error, with an id unique to
+  the form, its instance and the field (`docs/formfields.md`). The input
+  then takes no `name`, `aria-invalid` or `aria-describedby` of its own,
+  and the error element no `id`. A component that takes the value as a
+  parameter, as an edit form's, keeps `value={ value }`, which `Field`
+  leaves alone.
 
 The other controls take the same shape; only the element and how the value
 comes back after a failure differ (`invalid` stands for

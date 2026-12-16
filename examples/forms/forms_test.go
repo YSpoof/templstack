@@ -12,7 +12,7 @@ import (
 )
 
 func values(name, age, city string, terms bool) url.Values {
-	v := url.Values{"Name": {name}, "Age": {age}, "Address.City": {city}}
+	v := url.Values{"Name": {name}, "Age": {age}, "Address.City": {city}, "Password": {"correct horse"}}
 	if terms {
 		v.Set("Terms", "on")
 	}
@@ -53,6 +53,33 @@ func TestWithoutJavaScript(t *testing.T) {
 	// A number that does not parse: the function does not run.
 	if answer := c.Submit("/", signUp, values("linus", "abc", "Lisbon", true)); answer.Status != 422 || !strings.Contains(answer.Body, "is not a whole number") {
 		t.Errorf("not a number: %d", answer.Status)
+	}
+}
+
+// TestFieldHelper: the page rendered again for a 422 marks the field in
+// error, whose aria-describedby names its error element; a field without an
+// error has neither; the explicit City keeps its value; the password, a
+// sensitive field, never comes back.
+func TestFieldHelper(t *testing.T) {
+	c := uitest.New(t, Handler())
+	sent := values("", "42", "Lisbon", true)
+	sent.Set("Password", "hunter2")
+	answer := c.Submit("/", signUp, sent)
+	body := answer.Clean()
+	for _, want := range []string{
+		`<input name="Name" aria-invalid="true" aria-describedby="ts:forms.signUp:Name" autocomplete="name">`,
+		`<span class="name-error" aria-live="polite" id="ts:forms.signUp:Name">is required, at most 40 characters</span>`,
+		`<input type="number" name="Age" value="42">`,
+		`<input name="Address.City" value="Lisbon">`,
+		`<input type="password" name="Password" aria-invalid="true" aria-describedby="ts:forms.signUp:Password" autocomplete="new-password">`,
+		`<input type="checkbox" name="Terms" checked>`,
+	} {
+		if answer.Status != 422 || !strings.Contains(body, want) {
+			t.Errorf("%d: no %s in\n%s", answer.Status, want, body)
+		}
+	}
+	if strings.Contains(answer.Body, "hunter2") {
+		t.Error("the password came back")
 	}
 }
 
@@ -195,5 +222,14 @@ func TestShelf(t *testing.T) {
 	}
 	if answer := c.Submit("/", renameRow.At("2"), url.Values{"Title": {"Rye"}}, uitest.InPlace()); answer.Status != http.StatusNoContent || shelved()[1].Title != "Rye" {
 		t.Errorf("rename: %d %v", answer.Status, shelved())
+	}
+}
+
+// TestFieldKeepsWhatWasTyped: Field writes back the text that was sent, a
+// number that does not parse included.
+func TestFieldKeepsWhatWasTyped(t *testing.T) {
+	answer := uitest.New(t, Handler()).Submit("/", signUp, values("linus", "abc", "Lisbon", true))
+	if want := `<input type="number" name="Age" value="abc" aria-invalid="true" aria-describedby="ts:forms.signUp:Age">`; answer.Status != 422 || !strings.Contains(answer.Clean(), want) {
+		t.Errorf("%d: no %s in\n%s", answer.Status, want, answer.Clean())
 	}
 }

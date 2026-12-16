@@ -9,7 +9,7 @@ import { bindModel, isHtml } from "./model.js";
 import { bindTrigger } from "./triggers.js";
 import { bindRef } from "./refs.js";
 import { markCurrent } from "./current.js";
-import { bindForm } from "./form.js";
+import { bindField, bindForm } from "./form.js";
 import { bindGuard } from "./guard.js";
 import { lastingOwner } from "./procedure.js";
 import { quietOwner } from "./appEvents.js";
@@ -201,8 +201,8 @@ const bindValue = (el, name, spec, ctx, apply) => {
  * (browser/testdata/markers.json). The HTML parser lowercases attribute names, which is harmless
  * here: a reference holds only lower-case hexadecimal digits, a dot and
  * decimal digits. NAME keeps its case (viewBox), because it travels in the
- * value. data-ts-model, data-ts-form (form.js) and data-ts-ref (add-refs) are
- * the markers without a reference.
+ * value. data-ts-model, data-ts-form and data-ts-field (form.js) and
+ * data-ts-ref (add-refs) are the markers without a reference.
  */
 const markerPrefix = "data-ts-";
 const markerValue = /^([a-z]) (\S+) ([^]*)$/;
@@ -439,6 +439,10 @@ export const bindElement = (el, ctx) => {
     }
     if (name === "data-ts-form") {
       bindForm(el, value, ctx);
+      continue;
+    }
+    if (name === "data-ts-field") {
+      bindField(el, value, ctx);
       continue;
     }
     if (name === "data-ts-debug") {

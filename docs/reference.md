@@ -259,11 +259,14 @@ digest.
   `context.Context` (`docs/sessions.md`); `SnapshotVisitor`, the visitor
   snapshots belong to under a session cookie of the application's own
   (`docs/security.md`).
-  Forms: `NewForm` with `FormOption` and its values `UploadLimit` and
+  Forms: `NewForm` with `FormOption` and its values `UploadLimit`,
+  `Sensitive` (fields never given back, `docs/forms.md`) and
   `Direct` (`DirectUpload` with `Begin`, `Sign`, `Complete`, `Abort`;
   `FileInfo`, `Parts`; a stored file field is a `StoredFile` or a slice of
   them: `docs/directuploads.md`), `Form`
-  (`Attrs`, `Error`, `Values`, `Name`, `Pending`, `Failed`, `Progress`,
+  (`Attrs`, `Error`, `Values`, `Field` and `ErrorFor` (a control's name,
+  kept value and aria attributes, and its error element's id:
+  `docs/formfields.md`), `Name`, `Pending`, `Failed`, `Progress`,
   `Sent`, `Total`, and `Reset` and `Cancel` in event handlers), `Invalid`,
   `Again`, `FormRows`, `Cx.Stay` with `StayOption` and its value `KeepValues`
   (`docs/forms.md`); a file field is a `*multipart.FileHeader` or a slice of
@@ -327,7 +330,8 @@ digest.
   signals in development mode (`docs/reactivity.md`).
 - `github.com/yspoof/templstack/rx/ref`: the forms only generated code uses; a Go helper imports it
   (`docs/templates.md`). `FormRef`, `FormError`, `FormValues` are what a
-  form's `Attrs`, `Error` and `Values` become in a template (`docs/forms.md`).
+  form's `Attrs`, `Error` and `Values` become in a template (`docs/forms.md`);
+  `FormField` is what `Field` becomes (`docs/formfields.md`).
 
 ## Test helpers
 
@@ -392,7 +396,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | a cookie's name, prefix included, and percent-encoded value together | 4000 bytes (`docs/sessions.md`) |
 | a cookie's `Max-Age` | 400 days (`docs/sessions.md`) |
 | a flash: kind, text, life of its cookie | 32 bytes of `a-z0-9-`, 1024 bytes of UTF-8, 60 s (`browser/testdata/flash.json`) |
-| form submission: body, fields, name | 1 MiB, 1000, 256 bytes (`docs/forms.md`) |
+| form submission: body, fields, name | 1 MiB, 1000, 256 bytes (`docs/formfields.md`) |
 | rows of a form: indexes | 0 to 999 (`ui.FormRows`, `browser/testdata/forms.json`), from 0 without a gap (`docs/forms.md`, "Rows") |
 | form with a file field: body, text values, parts | 8 MiB or `ui.UploadLimit`, 1 MiB, 1000 (`browser/testdata/forms.json`) |
 | file content kept in memory per submission, the rest in temporary files | 1 MiB (`docs/security.md`) |

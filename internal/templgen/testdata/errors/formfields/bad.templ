@@ -1,0 +1,25 @@
+package formfields
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Bad(kind string) {
+	<input { signup.Field("Emial")... }/>
+	<input { signup.Field("Address")... }/>
+	<input { signup.Field("Items.Qty")... }/>
+	<input { signup.Field("")... }/>
+	<input name="Name" { signup.Field("Name")... }/>
+	<input aria-describedby="hint" { signup.Field("Name")... }/>
+	<input { signup.Field("Name")... } { signup.Field("Name")... }/>
+	<div { signup.Field("Name")... }></div>
+	<input type={ kind } { signup.Field("Name")... }/>
+	<p { signup.ErrorFor("Nme")... }></p>
+	<p id="x" { signup.ErrorFor("Name")... }></p>
+	<input { signup.Field("Name")... }/>
+	<input if kind != "" { type="checkbox" } else { type="text" } { signup.Field("Name")... }/>
+	<input type="radio" if kind != "" { value="a" } { signup.Field("Name")... }/>
+	<input type="checkbox" value?={ kind != "" } { signup.Field("Name")... }/>
+	{{ show := State(ctx, false) }}
+	<input { signup.Field("Name")... } { Attr("type", If(show.Get(), "text", "password"))... }/>
+	<input type="radio" { signup.Field("Name")... } { Attrs("title", "x", "value", If(show.Get(), "a", "b"))... }/>
+	<input type="radio" value="a" { signup.Field("Name")... } { Attr("title", If(show.Get(), "a", "b"))... }/>
+}

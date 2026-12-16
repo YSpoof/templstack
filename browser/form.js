@@ -6,7 +6,10 @@
 // "[NAME, LIMIT]" for a multipart form (form-uploads), or
 // "[NAME, LIMIT, KEY]" for an instance with a key, or "[NAME, 0, KEY,
 // FIELDS]" for a form whose stored file fields upload straight to storage
-// (formDirect.js). The limits and the answers are the server's
+// (formDirect.js), or "[NAME, LIMIT, KEY, FIELDS, SENSITIVE]" for a form
+// with sensitive fields (ui.Sensitive); and the aria attributes of a
+// control written by f.Field, whose marker is data-ts-field="[CAPTURE,
+// PATH, ID]", CAPTURE a form capture (bindField). The limits and the answers are the server's
 // (browser/testdata/forms.json).
 
 import { follow, refreshPage } from "./expr.js";
@@ -15,8 +18,8 @@ import { announceFailure, announceFlash, emitOn, emittedEvents, flashOf } from "
 import { countRequest, handOver } from "./busy.js";
 import { refreshesPage, refreshNames, refreshShards } from "./shardRefresh.js";
 import { staleAnswer, staleText } from "./stale.js";
-import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
-import { call, get, getAttribute, has, hasAttribute, listen, unlisten } from "./dom.js";
+import { bookkeeping, computed, effect, runtimeState, signal, untracked } from "./reactive.js";
+import { call, get, getAttribute, has, hasAttribute, listen, removeAttribute, set, setAttribute, unlisten } from "./dom.js";
 import { formParts, instanceKey, isName, tableForm } from "./signalTable.js";
 import { directEntries, uploadDirect } from "./formDirect.js";
 
@@ -77,6 +80,14 @@ const formState = (name, key, errors, ctx) => {
   ctx.forms.set(id, state);
   return state;
 };
+
+/**
+ * renderedErrors returns the errors the signal table of ctx's render holds
+ * for the instance key of form name, {} without an entry: the state starts
+ * from them whatever binds first, the <form> marker, which the walk meets
+ * before every capture, included.
+ */
+const renderedErrors = (name, key, ctx) => (ctx.signalTable?.problem === null ? ctx.signalTable.forms.get(instanceKey(name, key)) : undefined) ?? {};
 
 /**
  * clearErrors clears the errors and failed() of a form, in one batch.
@@ -302,13 +313,22 @@ const withForm = (location, name, key) => {
 };
 
 /**
+ * isPaths reports whether list is an array of unique field paths, not
+ * empty.
+ */
+const isPaths = (list) =>
+  Array.isArray(list) && list.length > 0 && list.every((field) => field !== "" && isErrorKey(field)) && new Set(list).size === list.length;
+
+/**
  * isMarker reports whether parsed is a form marker: [NAME], [NAME, LIMIT]
- * with a limit above 0, [NAME, LIMIT, KEY] with a limit of 0 or more, or
- * [NAME, 0, KEY, FIELDS] with KEY "" or a key and FIELDS unique field paths.
+ * with a limit above 0, [NAME, LIMIT, KEY] with a limit of 0 or more,
+ * [NAME, 0, KEY, FIELDS] with KEY "" or a key and FIELDS unique field
+ * paths, or [NAME, LIMIT, KEY, FIELDS, SENSITIVE] with FIELDS [] or, for a
+ * limit of 0, such paths, and SENSITIVE unique field paths.
  */
 const isMarker = (parsed) => {
   if (!Array.isArray(parsed) || !isName(parsed[0])) return false;
-  const [, limit, key, fields] = parsed;
+  const [, limit, key, fields, sensitive] = parsed;
   switch (parsed.length) {
     case 1:
       return true;
@@ -317,23 +337,87 @@ const isMarker = (parsed) => {
     case 3:
       return Number.isSafeInteger(limit) && limit >= 0 && isName(key);
     case 4:
+      return limit === 0 && (key === "" || isName(key)) && isPaths(fields);
+    case 5:
       return (
-        limit === 0 &&
+        Number.isSafeInteger(limit) &&
+        limit >= 0 &&
         (key === "" || isName(key)) &&
         Array.isArray(fields) &&
-        fields.length > 0 &&
-        fields.every((field) => field !== "" && isErrorKey(field)) &&
-        new Set(fields).size === fields.length
+        (fields.length === 0 || (limit === 0 && isPaths(fields))) &&
+        isPaths(sensitive)
       );
   }
   return false;
 };
 
 /**
+ * emptySensitive empties the controls of the form el named by one of the
+ * sensitive fields names: what the visitor typed there is not kept after
+ * an answer that keeps the controls, as a page rendered again does not
+ * give it back. Each control emptied then gets input and change, as after
+ * an edit, so a signal bound to it (Bind, lazy or debounced too) follows;
+ * one empty already gets nothing.
+ */
+const emptySensitive = (el, names) => {
+  for (const control of get(el, "elements")) {
+    if (!names.includes(getAttribute(control, "name"))) continue;
+    const type = (getAttribute(control, "type") ?? "").toLowerCase();
+    const property = type === "checkbox" || type === "radio" ? "checked" : "value";
+    const empty = property === "checked" ? false : "";
+    // An empty control is left alone: no edit to announce.
+    if (get(control, property) === empty) continue;
+    set(control, property, empty);
+    for (const name of ["input", "change"]) call(control, "dispatchEvent", new Event(name, { bubbles: true }));
+  }
+};
+
+/**
+ * bindField makes the aria attributes of the control el, written by
+ * f.Field with the marker value [CAPTURE, PATH, ID], follow the errors of
+ * its form instance: while PATH has an error, aria-invalid="true" and
+ * aria-describedby="ID", else neither. The first run only subscribes: the
+ * server rendered them for the errors it shows, as for a reactive text.
+ */
+export const bindField = (el, value, ctx) => {
+  let state;
+  let path;
+  let id;
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed) || parsed.length !== 3) throw new Error("[CAPTURE, PATH, ID] expected");
+    const instance = captured(parsed[0], ctx);
+    [, path, id] = parsed;
+    if (instance === null || !isErrors(instance[2]) || path === "" || !isErrorKey(path) || typeof id !== "string" || id === "") throw new Error("[CAPTURE, PATH, ID] expected");
+    state = formState(...instance, ctx);
+  } catch (error) {
+    console.error("templstack: binding data-ts-field skipped", error);
+    return;
+  }
+  let first = true;
+  const stop = effect(() => {
+    const invalid = Object.hasOwn(state.shown.get(), path);
+    if (first) {
+      first = false;
+      return;
+    }
+    if (invalid) {
+      setAttribute(el, "aria-invalid", "true");
+      setAttribute(el, "aria-describedby", id);
+      return;
+    }
+    removeAttribute(el, "aria-invalid");
+    removeAttribute(el, "aria-describedby");
+  }, `field ${path}`);
+  ctx.owner.onDispose(stop);
+};
+
+/**
  * bindForm makes the <form> el, whose marker value is ["NAME"], or
  * ["NAME", LIMIT] for a multipart form, or ["NAME", LIMIT, "KEY"] for an
  * instance with a key (LIMIT 0 when not multipart), or ["NAME", 0, "KEY",
- * FIELDS] for a form with direct uploads, submit in place: the
+ * FIELDS] for a form with direct uploads, or ["NAME", LIMIT, "KEY", FIELDS,
+ * SENSITIVE] for a form with sensitive fields, submit in place: the
  * listener runs after the element's own submit handlers (the runtime binds
  * the marker last) and leaves alone what is the browser's.
  */
@@ -342,15 +426,17 @@ export const bindForm = (el, value, ctx) => {
   let limit = 0; // the upload limit of a multipart form
   let key = ""; // the instance's key, "" for the form itself
   let direct = null; // the stored file fields of a form with direct uploads
+  let sensitive = []; // the sensitive fields (ui.Sensitive)
   try {
     const parsed = JSON.parse(value);
-    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY] or [NAME, 0, KEY, FIELDS] expected");
-    [name, limit = 0, key = "", direct = null] = parsed;
+    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY], [NAME, 0, KEY, FIELDS] or [NAME, LIMIT, KEY, FIELDS, SENSITIVE] expected");
+    [name, limit = 0, key = "", direct = null, sensitive = []] = parsed;
+    if (direct?.length === 0) direct = null;
   } catch (error) {
     console.error("templstack: binding data-ts-form skipped", error);
     return;
   }
-  const state = formState(name, key, {}, ctx);
+  const state = formState(name, key, renderedErrors(name, key, ctx), ctx);
   /**
    * failed sets failed() to reason and tells the page (templstack:error);
    * status is the answer's, 0 when there was none. A page replaced in place
@@ -438,6 +524,7 @@ export const bindForm = (el, value, ctx) => {
     if (limit > 0) init.onProgress = progress;
     // showErrors shows the field errors of a failed submission and ends it.
     const showErrors = (errors) => {
+      emptySensitive(el, sensitive);
       bookkeeping(() => {
         state.shown.set(errors);
         state.failed.set("");
@@ -491,6 +578,7 @@ export const bindForm = (el, value, ctx) => {
         // The controls return to the values the page loaded with, unless
         // the function asked to keep them (cx.Stay(ui.KeepValues)).
         if (!answer.keep) call(el, "reset");
+        else emptySensitive(el, sensitive);
         // The shards' requests are queued: pending from here, their new
         // content arrives later. A refresh of the page renders them all.
         if (answer.refreshPage) refreshPage();

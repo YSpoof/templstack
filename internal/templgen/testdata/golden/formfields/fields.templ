@@ -1,0 +1,40 @@
+package formfields
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Fields writes each kind of control with Field, one in the explicit style,
+// and the error elements with ErrorFor.
+templ Fields(plans []string) {
+	{{ v := signup.Values(Signup{}) }}
+	<form { signup.Attrs()... }>
+		<input id="name" { signup.Field("Name")... } autocomplete="name" required/>
+		<span { signup.ErrorFor("Name")... } class="error">{ signup.Error("Name") }</span>
+		<input type="number" { signup.Field("Age")... }/>
+		<input type="checkbox" { signup.Field("Terms")... }/>
+		for _, p := range plans {
+			<input type="radio" value={ p } { signup.Field("Plan")... }/>
+		}
+		<input type="radio" value="free" { signup.Field("Plan")... }/>
+		<input type="password" { signup.Field("Password")... } { Class("input", "input-error", signup.Error("Password") != "")... }/>
+		<select { signup.Field("Address.City")... }><option selected?={ v.Address.City == "Lisbon" }>Lisbon</option></select>
+		<textarea { signup.Field("Plan")... }>{ v.Plan }</textarea>
+		for i := range 2 {
+			<input { signup.Field(signup.Name("Items", i, "Qty"))... }/>
+			<span { signup.ErrorFor("Items." + strconv.Itoa(i) + ".Qty")... }></span>
+		}
+		<input type="hidden" { signup.Field("Plan")... }/>
+		<p role="alert" { signup.ErrorFor("Plan")... }>{ signup.Error("Plan") }</p>
+		<input name="Address.City" value={ v.Address.City }/>
+	</form>
+}
+
+// Instance writes a field of an instance passed to a component.
+templ Instance(f ui.Form[Signup], name string) {
+	<input type="text" { f.At("7").Field(name)... }/>
+}

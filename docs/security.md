@@ -545,7 +545,8 @@ The rules: `docs/sessions.md`, "Security" [`ui/cookie.go`, `ui/session.go`].
   value in a hidden field, also kept in a cookie or the session, which the
   function compares before it does anything.
 - Input: the URL-encoded body, or `multipart/form-data` for a form with a
-  file field only (`docs/forms.md`), decoded strictly into the input type;
+  file field only (`docs/forms.md`), decoded strictly into the input type
+  (`docs/formfields.md`, "Names and types");
   every name must be a field, a single field given once, a bool one of three
   values, UTF-8 throughout; 1 MiB, 1000 fields, 256-byte names. A refusal is
   a plain 400 without the reason, which may hold what was sent.
@@ -561,7 +562,12 @@ The rules: `docs/sessions.md`, "Security" [`ui/cookie.go`, `ui/session.go`].
   its body is read, whatever page it was posted to.
 - Reflection: errors and values are written by templ's escaping on the
   server and as text in the browser; the JSON answer holds only the
-  messages, never submitted values. `f.Values` returns the password too:
+  messages, never submitted values. An `<input type="password">` never
+  gets a value from `f.Field`. Name a password with `ui.Sensitive` too:
+  `f.Values` gives it zeroed after a failure, and the runtime empties its
+  control, and a signal bound to it, after a 422 in place and after
+  `cx.Stay(ui.KeepValues)` (`docs/forms.md`). Without it, `f.Values` returns
+  the password too:
   never write it back into the page.
 - Double submit: the runtime ignores a submit while one of the form is under
   way. Without JavaScript two posts can arrive; a function that must not run

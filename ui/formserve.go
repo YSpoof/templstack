@@ -267,12 +267,17 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		return nil, true
 	}
 	// The files are gone when the page renders: f.Values gives none, of
-	// the decoded input or of the one an Again gave, stored ones included.
+	// the decoded input or of the one an Again gave, stored ones included;
+	// nor a sensitive field (Sensitive).
 	input := values.Input
 	if shown.IsValid() {
 		input = shown
 	}
-	outcome := &render.FormOutcome{Name: name, Key: r.URL.Query().Get(formKeyQuery), Input: render.WithoutFiles(input, f.fields), Errors: errs}
+	outcome := &render.FormOutcome{Name: name, Key: r.URL.Query().Get(formKeyQuery), Input: render.Shown(input, f.fields), Errors: errs}
+	// The controls show what was sent (Field), unless an Again replaced it.
+	if !shown.IsValid() {
+		outcome.Texts = values.Texts
+	}
 	return r.WithContext(render.WithFormOutcome(r.Context(), outcome)), false
 }
 

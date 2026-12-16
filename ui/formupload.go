@@ -11,24 +11,32 @@ import (
 // File uploads (form-uploads): a form whose input has a file field is a
 // multipart form, whose body is bounded by its upload limit.
 
-// FormOption changes a form created by NewForm: UploadLimit or Direct.
+// FormOption changes a form created by NewForm: UploadLimit, Direct or
+// Sensitive.
 type FormOption struct {
 	uploadLimit int64
 	direct      *DirectUpload
+	sensitive   []string // non-nil for Sensitive
 }
 
-// formOptions returns the upload limit of the form name with fields
+// formOptions marks the sensitive fields of the form name among fields
+// (Sensitive, panicking as it says), and returns its upload limit
 // (uploadLimit) and its direct upload hooks, nil without them
 // (directOption).
 func formOptions(name string, fields map[string]render.FormField, opts []FormOption) (limit int64, direct *DirectUpload) {
 	var limits []FormOption
 	var directs []*DirectUpload
 	for _, o := range opts {
-		if o.direct != nil {
+		switch {
+		case o.sensitive != nil:
+			if err := render.SetSensitive(fields, o.sensitive); err != nil {
+				panic(fmt.Sprintf("ui: form %q: %v", name, err))
+			}
+		case o.direct != nil:
 			directs = append(directs, o.direct)
-			continue
+		default:
+			limits = append(limits, o)
 		}
-		limits = append(limits, o)
 	}
 	return uploadLimit(name, fields, limits), directOption(name, fields, directs, len(limits) > 0)
 }

@@ -1,0 +1,16 @@
+bad.templ:6:24: Signup has no field "Emial": Field takes a field path such as "Email" or "Address.City"
+bad.templ:7:24: Signup has no field "Address": Field takes a field path such as "Email" or "Address.City"
+bad.templ:8:24: Signup has no field "Items.Qty": a row's field takes its index, as in "Items.0.Qty"
+bad.templ:9:24: Signup has no field "": Field takes a field path such as "Email" or "Address.City"
+bad.templ:10:23: an element with signup.Field() takes its name from it: remove the name attribute
+bad.templ:11:35: an element with signup.Field() takes its aria-describedby from it: remove the aria-describedby attribute
+bad.templ:12:39: an element takes the attributes of one field only
+bad.templ:13:9: signup.Field() can only be spread on an <input>, <select> or <textarea>: <input { signup.Field("Name")... }/>
+bad.templ:14:25: an <input> with signup.Field() needs its type written as a constant, such as type="email"
+bad.templ:15:23: Signup has no field "Nme": ErrorFor takes a field path such as "Email" or "Address.City"
+bad.templ:16:14: an element with signup.ErrorFor() takes its id from it: remove the id attribute
+bad.templ:18:66: an <input> with signup.Field() needs its type written once, as a constant: not inside a condition
+bad.templ:19:52: an <input type="radio"> with signup.Field() needs its value written once, outside a condition and not as a reactive attribute
+bad.templ:20:49: an <input type="checkbox"> with signup.Field() needs its value written once, outside a condition and not as a reactive attribute
+bad.templ:22:11: an <input> with signup.Field() needs its type written as a constant, such as type="email"
+bad.templ:23:24: an <input type="radio"> with signup.Field() needs its value written once, outside a condition and not as a reactive attribute

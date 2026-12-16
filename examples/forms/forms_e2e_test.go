@@ -30,7 +30,10 @@ var e2eDriver string
 // form stays open with its error cleared and its field reset, the list
 // shows the new item, templstack:flash comes before app:added; typing
 // clears an error; Reset clears it on reopening; the sign-up's flash shows
-// once after the redirect, in place and without the runtime; a hover
+// once after the redirect, in place and without the runtime; the
+// attributes of signUp.Field follow an error in place and the password is
+// emptied after it; on the page a failed document submission rendered,
+// typing clears the error and aria-invalid; a hover
 // prefetch while a flash waits gets 204 and leaves it to the click's page.
 func TestFormsInTheBrowser(t *testing.T) {
 	emptyList(t)
@@ -82,7 +85,15 @@ func TestFormsInTheBrowser(t *testing.T) {
 		"flashes": []any{map[string]any{
 			"kind": "success", "text": "Added Tea.", "bubbles": false, "cancelable": false, "toast": "Added Tea.", "toastHidden": false,
 		}},
-		"addedEvents":        []any{map[string]any{"detail": "Tea", "flashesBefore": 1.0, "field": "", "disabledAfter": false}},
+		"addedEvents": []any{map[string]any{"detail": "Tea", "flashesBefore": 1.0, "field": "", "disabledAfter": false}},
+		"fieldHelper": map[string]any{
+			"invalid": "true", "described": "is required, at most 40 characters", "password": "", "city": "Lisbon",
+			"afterEdit": []any{nil, nil}, "afterFix": map[string]any{"name": []any{nil, nil}, "age": "true"},
+		},
+		"documentEdit": map[string]any{
+			"before": map[string]any{"error": "is required, at most 40 characters", "invalid": "true"},
+			"after":  map[string]any{"error": "", "invalid": nil},
+		},
 		"inPlaceFlash":       "Welcome, linus!",
 		"inPlaceFlashAgain":  false,
 		"documentFlash":      "Welcome, grace!",

@@ -1,6 +1,7 @@
 // End-to-end driver of forms_e2e_test.go, whose server puts it in the
 // page's head: the dialog that stays, an error cleared on edit, Reset on
-// reopening, the flash event and the toast on.Flash fills,
+// reopening, the flash event and the toast on.Flash fills, the aria
+// attributes of signUp.Field in place and the sensitive password,
 // and the flash after a redirect with JavaScript (in place) and without it
 // (the browser posts the form itself). It posts what it saw to /e2e/result.
 
@@ -26,8 +27,39 @@ const fillSignUp = (name) => {
   form.elements.Name.value = name;
   form.elements.Age.value = "42";
   form.elements["Address.City"].value = "Lisbon";
+  form.elements.Password.value = "correct horse";
   form.elements.Terms.checked = true;
   return form;
+};
+
+// aria returns the aria attributes signUp.Field writes on control.
+const aria = (control) => [control.getAttribute("aria-invalid"), control.getAttribute("aria-describedby")];
+
+// fieldHelper submits the sign-up in place with an error on Name: Name is
+// marked invalid and described by its error element, the sensitive
+// password is emptied, the explicit City keeps what was typed. Typing in
+// Name clears the marks; with Name fixed and Age wrong, the next answer
+// marks Age and leaves Name alone.
+const fieldHelper = async () => {
+  const form = fillSignUp("");
+  const { Name: name, Age: age } = form.elements;
+  $(".submit").click();
+  await until(() => $(".name-error").textContent !== "" && !$(".submit").disabled);
+  const seen = {
+    invalid: name.getAttribute("aria-invalid"),
+    described: document.getElementById(name.getAttribute("aria-describedby"))?.textContent ?? null,
+    password: form.elements.Password.value,
+    city: form.elements["Address.City"].value,
+  };
+  name.value = "linus";
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  await until(() => aria(name)[0] === null);
+  seen.afterEdit = aria(name);
+  age.value = "5";
+  $(".submit").click();
+  await until(() => $(".age-error").textContent !== "" && !$(".submit").disabled);
+  seen.afterFix = { name: aria(name), age: age.getAttribute("aria-invalid") };
+  return seen;
 };
 
 // hoverWithFlash rests the pointer on a link with preload hover while a
@@ -61,7 +93,30 @@ const hoverWithFlash = async () => {
   return seen;
 };
 
-if (sessionStorage.getItem("e2eStep") === "document") {
+// documentEdit reads, on the page a failed document submission rendered
+// with the runtime running, the error of Name and its aria-invalid, then
+// types in Name: both clear as after a 422 in place.
+const documentEdit = async () => {
+  await until(() => document.documentElement.dataset.templstack === "ready");
+  const name = $('form input[name="Age"]').form.elements.Name;
+  const read = () => ({ error: $(".name-error").textContent, invalid: name.getAttribute("aria-invalid") });
+  const seen = { before: read() };
+  name.value = "linus";
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  await until(() => read().error === "");
+  seen.after = read();
+  return seen;
+};
+
+if (sessionStorage.getItem("e2eStep") === "document422") {
+  // The page a failed document submission rendered: then sign up as a
+  // document.
+  const result = JSON.parse(sessionStorage.getItem("e2eResult"));
+  result.documentEdit = await documentEdit();
+  sessionStorage.setItem("e2eResult", JSON.stringify(result));
+  sessionStorage.setItem("e2eStep", "document");
+  HTMLFormElement.prototype.submit.call(fillSignUp("grace"));
+} else if (sessionStorage.getItem("e2eStep") === "document") {
   // The page the browser loaded after posting the sign-up form itself.
   sessionStorage.removeItem("e2eStep");
   const result = JSON.parse(sessionStorage.getItem("e2eResult"));
@@ -118,6 +173,8 @@ if (sessionStorage.getItem("e2eStep") === "document") {
   result.afterReopen = { open: $("dialog.add").open, field: input().value, cleared };
   $(".close").click();
 
+  result.fieldHelper = await fieldHelper();
+
   // Sign up in place: the redirect's flash is rendered by the page, once.
   fillSignUp("linus");
   $(".submit").click();
@@ -126,9 +183,9 @@ if (sessionStorage.getItem("e2eStep") === "document") {
   result.flashes = flashes;
   result.addedEvents = added;
 
-  // Sign up without the runtime: the browser posts the form and follows
-  // the 303; this script runs again on the new page.
+  // Sign up without the runtime, failing first: the browser posts the form
+  // and gets the page with status 422; this script runs again there.
   sessionStorage.setItem("e2eResult", JSON.stringify(result));
-  sessionStorage.setItem("e2eStep", "document");
-  HTMLFormElement.prototype.submit.call(fillSignUp("grace"));
+  sessionStorage.setItem("e2eStep", "document422");
+  HTMLFormElement.prototype.submit.call(fillSignUp(""));
 }

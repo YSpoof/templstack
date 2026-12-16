@@ -111,6 +111,45 @@ type FormField struct {
 	// stored marks a stored file field: kind Struct for one StoredFile,
 	// Slice of Struct for several.
 	stored bool
+	// sensitive marks a field never given back (SetSensitive).
+	sensitive bool
+}
+
+// SetSensitive marks the fields paths of fields as sensitive (ui.Sensitive):
+// Shown zeroes them, and an outcome gives back nothing of them. It returns
+// an error for no path, a path that names no field (a row field and a row's
+// field included), a file field, or a path given twice.
+func SetSensitive(fields map[string]FormField, paths []string) error {
+	if len(paths) == 0 {
+		return errors.New("ui.Sensitive names no field")
+	}
+	for _, path := range paths {
+		f, ok := fields[path]
+		switch {
+		case !ok || f.leaves != nil:
+			return fmt.Errorf("ui.Sensitive: %q is no field of the input: name a field path such as \"Password\"; a row's field cannot be sensitive", path)
+		case f.isFile() || f.stored:
+			return fmt.Errorf("ui.Sensitive: %q is a file field, which is never given back", path)
+		case f.sensitive:
+			return fmt.Errorf("ui.Sensitive: %q is given twice", path)
+		}
+		f.sensitive = true
+		fields[path] = f
+	}
+	return nil
+}
+
+// SensitiveFields returns the paths of the sensitive fields among fields,
+// sorted, or nil.
+func SensitiveFields(fields map[string]FormField) []string {
+	var paths []string
+	for path, f := range fields {
+		if f.sensitive {
+			paths = append(paths, path)
+		}
+	}
+	slices.Sort(paths)
+	return paths
 }
 
 // fileType is the type of a file field, one file; a slice of it takes
@@ -318,6 +357,9 @@ type FormValues struct {
 	Input  reflect.Value
 	Errors map[string]string
 	Stored map[string][]string
+	// Texts are the values sent, by name, of the fields that are no files,
+	// as sent: what a control shows again (FormOutcome.FieldText).
+	Texts map[string][]string
 }
 
 // DecodeForm reads a URL-encoded body into a new value of t, whose leaf
@@ -352,7 +394,7 @@ func DecodeForm(body io.Reader, t reflect.Type, fields map[string]FormField) (Fo
 // are looked up first, then the row slices are made (rowCount), then the
 // values set.
 func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField) (FormValues, error) {
-	out := FormValues{Input: reflect.New(t).Elem(), Errors: map[string]string{}, Stored: map[string][]string{}}
+	out := FormValues{Input: reflect.New(t).Elem(), Errors: map[string]string{}, Stored: map[string][]string{}, Texts: map[string][]string{}}
 	type named struct {
 		name string
 		f    FormField
@@ -401,6 +443,7 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 			indexes[f.rows][row] = true
 		}
 		found = append(found, named{name, f, row, list})
+		out.Texts[name] = list
 	}
 	for path, seen := range indexes {
 		n, err := rowCount(seen)

@@ -3,6 +3,7 @@ package ref
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"net/url"
 	"slices"
 
@@ -11,10 +12,11 @@ import (
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// The generated forms of a form's Attrs, Error and Values (ui.Form):
-// templstack generate rewrites f.Attrs() to FormRef(ctx, f), f.Error(x) to
-// FormError(ctx, f, x) and f.Values(v) to FormValues(ctx, f, v), which need
-// the render's context. Go code outside a template calls them itself.
+// The generated forms of a form's Attrs, Error, Values and Field
+// (ui.Form): templstack generate rewrites f.Attrs() to FormRef(ctx, f),
+// f.Error(x) to FormError(ctx, f, x), f.Values(v) to FormValues(ctx, f, v)
+// and f.Field(x) to FormField(ctx, f, x, kind, own), which need the
+// render's context. Go code outside a template calls them itself.
 
 // FormRef returns the attributes of the <form> element of form, a
 // ui.Form: method="post", the action, which is the page's path and query
@@ -26,7 +28,9 @@ import (
 // marker [NAME, LIMIT, KEY], LIMIT 0 for a form without a file field. A
 // form whose stored file fields upload straight to storage (ui.Direct) has
 // the marker [NAME, 0, KEY, FIELDS], KEY "" for the form itself and FIELDS
-// the paths of those fields, sorted. In a
+// the paths of those fields, sorted. A form with sensitive fields
+// (ui.Sensitive) has the marker [NAME, LIMIT, KEY, FIELDS, SENSITIVE],
+// FIELDS [] without direct uploads and SENSITIVE their paths, sorted. In a
 // shard rendered again, or outside HTTP, the action is "?_form=NAME" (and
 // "&_key=KEY"): the runtime posts to the document's URL. It panics when
 // form is no form, and when the form's package is behind middleware that
@@ -43,17 +47,21 @@ func FormRef(ctx context.Context, form any) templ.Attributer {
 	entry := []any{name}
 	limit, multipart := render.FormUpload(name)
 	stored := render.FormDirect(name)
+	_, sensitive := render.FormSpec(name)
 	if multipart {
 		attrs = append(attrs, templ.KeyValue[string, any]{Key: "enctype", Value: "multipart/form-data"})
 	}
-	if multipart || key != "" || stored != nil {
+	if multipart || key != "" || stored != nil || sensitive != nil {
 		entry = append(entry, limit)
 	}
-	if key != "" || stored != nil {
+	if key != "" || stored != nil || sensitive != nil {
 		entry = append(entry, key)
 	}
-	if stored != nil {
-		entry = append(entry, stored)
+	if stored != nil || sensitive != nil {
+		entry = append(entry, append([]string{}, stored...))
+	}
+	if sensitive != nil {
+		entry = append(entry, sensitive)
 	}
 	marker, _ := json.Marshal(entry) // strings and a number: cannot fail
 	return append(attrs, templ.KeyValue[string, any]{Key: "data-ts-form", Value: render.Marker(ctx, string(marker))})
@@ -78,6 +86,59 @@ func FormError(ctx context.Context, form any, field string) string {
 		return o.Errors[field]
 	}
 	return ""
+}
+
+// FormField returns the attributes of the control of the field path of
+// form, an instance of a form (ui.Form.Field): name; after a failed
+// submission of the instance that the render of ctx shows, the value it
+// gives back by kind, value for a text-like input and checked for a
+// checkbox or radio whose own value own decodes to the field's, and, while
+// the field has an error, aria-invalid="true" and aria-describedby naming
+// its error element (ui.Form.ErrorFor); and the marker
+// data-ts-field="TOKEN [CAPTURE, PATH, ID]", CAPTURE the form as an
+// expression's payload captures it, by which the runtime makes the two
+// follow the errors in place. kind "" writes no value: a select, a
+// textarea, a file or password input, or an element with its own value or
+// checked. A hidden input gets neither aria attributes nor the marker: kind
+// "hidden" writes its value as "value" does, kind "name" (one with its own
+// value) the name alone. It panics, naming the form, for a path that is no
+// field of the input.
+func FormField(ctx context.Context, form any, path, kind string, own any) templ.Attributer {
+	name, key := formName(form, "ref.FormField")
+	if !render.KnownField(name, path) {
+		panic(fmt.Sprintf("ui: form %q: Field: %q is no field of the input", name, path))
+	}
+	id := render.FormErrorID(name, key, path)
+	attrs := templ.OrderedAttributes{{Key: "name", Value: path}}
+	if o := render.FormOutcomeOf(ctx, name, key); o != nil {
+		switch kind {
+		case "value", "hidden":
+			if text := o.FieldText(path); text != "" {
+				attrs = append(attrs, templ.KeyValue[string, any]{Key: "value", Value: text})
+			}
+		case "checked":
+			if o.FieldChecked(path, fmt.Sprint(own)) {
+				attrs = append(attrs, templ.KeyValue[string, any]{Key: "checked", Value: true})
+			}
+		}
+	}
+	if kind == "hidden" || kind == "name" {
+		return attrs
+	}
+	if o := render.FormOutcomeOf(ctx, name, key); o != nil {
+		if _, invalid := o.Errors[path]; invalid {
+			attrs = append(attrs, templ.KeyValue[string, any]{Key: "aria-invalid", Value: "true"}, templ.KeyValue[string, any]{Key: "aria-describedby", Value: id})
+		}
+	}
+	// [CAPTURE, PATH, ID]: the form captured as an expression captures it,
+	// so the page's table holds the errors its state starts from.
+	captured, err := encodePayload(ctx, "Field", []any{form})
+	if err != nil {
+		panic(err)
+	}
+	tail, _ := json.Marshal([]string{path, id}) // strings: cannot fail
+	marker := captured[:len(captured)-1] + "," + string(tail[1:])
+	return append(attrs, templ.KeyValue[string, any]{Key: "data-ts-field", Value: render.Marker(ctx, marker)})
 }
 
 // FormValues returns the input of the failed submission of form, an

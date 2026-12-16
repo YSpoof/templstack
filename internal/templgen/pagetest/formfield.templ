@@ -1,0 +1,13 @@
+package pagetest
+
+// SignInForm writes the controls of signIn with Field.
+templ SignInForm() {
+	<form { signIn.Attrs()... }>
+		<input type="email" { signIn.Field("Email")... }/>
+		<input type="password" { signIn.Field("Password")... }/>
+		<input type="hidden" { signIn.Field("Email")... }/>
+		<input type="hidden" value="kept" { signIn.Field("Email")... }/>
+		<span role="alert" { signIn.ErrorFor("Email")... }></span>
+		<span { signIn.ErrorFor("Password")... }></span>
+	</form>
+}

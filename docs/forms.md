@@ -62,37 +62,9 @@ var signUp = ui.NewForm("forms.signUp", func(cx *ui.Cx, in SignUp) error {
 
 ## Fields
 
-A field's name in the form is its Go field name; a field of a nested struct
-is `Outer.Inner` (`Address.City`). Field types: `string`, `int`, `float64`,
-`bool`, named types of these, slices of `string`, `int` or `float64` (every
-value of a repeated name, in order), the file fields of "File uploads", the
-stored files of `docs/directuploads.md`,
-slices of structs (the rows of "Rows", `Items.0.Description`), and structs of
-these, at most 8 levels.
-Fields are exported, named in ASCII and untagged; embedded fields, slices of
-bools and other types are refused at start, `int64` among them: an
-application whose ids are `int64` declares an `int` field and converts at the
-boundary (`int64(f.ID)`); `int` is 64 bits on the 64-bit platforms (amd64,
-arm64). Unsigned types, `uint64` among them, are refused too, and the start-up
-message names the conversion to write.
-
-Only the body gives values, never the query (the query belongs to the page).
-
-| Input | Result |
-| --- | --- |
-| absent | the zero value; an empty slice |
-| `string` | the text as sent |
-| `int` | empty is 0; spaces trimmed, `-?[0-9]+` within 64 bits, `042` allowed |
-| `float64` | empty is 0; spaces trimmed, an HTML valid floating-point number, finite |
-| `bool` | `on` or `true`: true; `false` or absent: false |
-
-A number that does not parse is a field error, `is not a whole number` or
-`is not a number`, and the function does not run. Anything only a crafted
-request makes is 400 before it runs: a name that is no field, a single field
-given twice, a bool value other than the three, invalid UTF-8, a malformed
-body. A body is at most 1 MiB and 1000 fields (413), a name at most 256 bytes
-(400). Only `application/x-www-form-urlencoded`, UTF-8; `multipart/form-data`
-is 415, unless the form has a file field ("File uploads").
+A field's name in the form is its Go field name, `Address.City` for a
+nested one. The field types, the decoding of values and what a submission
+may hold are in `docs/formfields.md`, "Names and types".
 
 ## The template
 
@@ -102,10 +74,11 @@ templ Page() {
 	{{ v := signUp.Values(SignUp{}) }}
 	<form { signUp.Attrs()... }>
 		<p role="alert">{ signUp.Error("") }</p>
-		<input name="Name" value={ v.Name }/>
-		<span>{ signUp.Error("Name") }</span>
+		<input { signUp.Field("Name")... }/>
+		<span { signUp.ErrorFor("Name")... }>{ signUp.Error("Name") }</span>
 		<input name="Address.City" value={ v.Address.City }/>
-		<input name="Terms" type="checkbox" checked?={ v.Terms }/>
+		<input type="password" { signUp.Field("Password")... }/>
+		<input type="checkbox" { signUp.Field("Terms")... }/>
 		<button disabled?={ signUp.Pending() }>Sign up</button>
 		<span>{ signUp.Failed() }</span>
 	</form>
@@ -116,6 +89,12 @@ templ Page() {
   `enctype="multipart/form-data"` for a form with a file field; it stands
   directly on a `<form>`, without `method`, `action` or `enctype` of its own,
   once per element. `templstack generate` refuses anything else.
+- `{ f.Field(path)... }` on an `<input>`, `<select>` or `<textarea>` writes
+  its `name`, the value a failed submission gives back, and, while the field
+  has an error, `aria-invalid="true"` and `aria-describedby` naming the
+  element of `{ f.ErrorFor(path)... }`, which follow the errors in place.
+  The explicit style, `name="Address.City" value={ v.Address.City }`, works
+  as well. See `docs/formfields.md`, "Writing a control".
 - `f.Error(field)` is the message of the field for the submission the page
   shows, `""` otherwise; in the browser it follows each submission in place.
   A constant field must be `""` or a field path of the input type: `Signup has
@@ -123,7 +102,17 @@ templ Page() {
   `Items.0.Price`, or with `f.Name` ("Rows").
 - `f.Values(initial)` is the input of a failed submission of `f` that the page
   shows, else `initial`: an edit form passes the stored record. It runs on
-  the server only. Never write a password back.
+  the server only.
+- `ui.Sensitive(paths...)`, an option of `ui.NewForm`, names fields never
+  given back, a password: `f.Values` gives them zeroed after a failure, an
+  `ui.Again` input's too, `Field` writes no value for them, and the runtime
+  empties their controls after a 422 in place and after
+  `cx.Stay(ui.KeepValues)`, then sends `input` and `change`, as an edit
+  would, so a signal bound to them (`Bind`, lazy or debounced) is emptied
+  too. An answer in place never carries values. A path
+  that is no field (a row's field included), a file field, a path given
+  twice, or none panics at start, naming the form. Name every password
+  there; a template that writes `value={ v.Password }` then writes `""`.
 - `f.Pending()` and `f.Failed()` work as for procedures: a submission in
   place under way; why the last one failed (`status 500`, `network`, `too
   large`, `malformed response`, `redirect refused`).
@@ -133,10 +122,11 @@ templ Page() {
   values of the controls stay, and a submission under way goes on: its
   answer sets the state as usual. Anywhere else `templstack generate` refuses
   it: `Reset belongs in a handler`. On the server it does nothing.
-- `templstack generate` rewrites `Attrs`, `Error` and `Values` in a template
-  to `ref.FormRef(ctx, f)`, `ref.FormError(ctx, f, field)` and
-  `ref.FormValues(ctx, f, initial)`, which need the render's context. Go code
-  outside a template calls those itself; the methods themselves panic.
+- `templstack generate` rewrites `Attrs`, `Error`, `Values` and `Field` in a
+  template to `ref.FormRef(ctx, f)`, `ref.FormError(ctx, f, field)`,
+  `ref.FormValues(ctx, f, initial)` and `ref.FormField(ctx, f, path, kind,
+  own)`, which need the render's context. Go code outside a template calls
+  those itself; the methods themselves panic.
 - One component can render every field: pass it the form, the field's name
   and the value or a signal, as parameters or in one options struct, and let
   it read `f.Error(name)`. See "Shared field components" in
@@ -329,9 +319,9 @@ var addItem = ui.NewForm("items.add", func(cx *ui.Cx, in Item) error {
   destination; without JavaScript it is the 303 to the page itself, as
   without `cx.Stay`, and the page renders afresh.
 - `cx.Stay(ui.KeepValues)` keeps what the visitor typed (`X-Templstack-Stay:
-  keep`): a dialog that stays open and shows what was just saved. Without
-  it the controls return to the values the page loaded with. A document
-  submission ignores the option.
+  keep`): a dialog that stays open and shows what was just saved; sensitive
+  fields are emptied. Without it the controls return to the values the page
+  loaded with. A document submission ignores the option.
 - The last of `cx.Stay` and `cx.Redirect` decides, a later `cx.Stay` an
   earlier one's option too: a function may set a default early and change
   it on a branch. An error returned is a failure as without `cx.Stay`.
@@ -596,7 +586,8 @@ says `too large`.
 - A leave guard (`docs/navigation.md`) never asks for a submission: the
   redirect of a success is a redirect, and a 422 leaves the page as it is.
 - 204 with `X-Templstack-Stay`: see "Staying on the page".
-- 422: the form's errors are replaced; the fields keep what was typed; focus
+- 422: the form's errors are replaced; the fields keep what was typed, but
+  for the sensitive ones (`ui.Sensitive`), which are emptied; focus
   moves to the first control of the form, in document order, whose name has
   an error, when focus was in the form or on nothing; then, when the
   function set a flash, `templstack:flash`.

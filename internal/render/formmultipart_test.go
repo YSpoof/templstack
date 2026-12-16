@@ -305,13 +305,13 @@ func TestMultipartTemporaryFiles(t *testing.T) {
 	}
 }
 
-func TestWithoutFiles(t *testing.T) {
+func TestShownWithoutFiles(t *testing.T) {
 	in, _, err := decodeUpload(t, text("Title", "Holiday"), file("Avatar", "a", 1), file("Photos", "b", 1), file("Album.Cover", "c", 1))
 	if err != nil {
 		t.Fatal(err)
 	}
 	fields, _ := FormFields(reflect.TypeFor[uploadInput]())
-	got := WithoutFiles(reflect.ValueOf(in), fields).Interface().(uploadInput)
+	got := Shown(reflect.ValueOf(in), fields).Interface().(uploadInput)
 	if got.Title != "Holiday" || got.Avatar != nil || got.Photos == nil || len(got.Photos) != 0 || got.Album.Cover != nil {
 		t.Errorf("%+v", got)
 	}

@@ -24,9 +24,11 @@ type Form[T any] struct{ name, key string }
 type form struct {
 	typ    reflect.Type
 	fields map[string]render.FormField
-	run    func(cx *Cx, in reflect.Value) error
-	limit  int64 // the upload limit of a multipart form, else 0
-	direct *DirectUpload
+	// sensitive are the paths of its sensitive fields, sorted (Sensitive).
+	sensitive []string
+	run       func(cx *Cx, in reflect.Value) error
+	limit     int64 // the upload limit of a multipart form, else 0
+	direct    *DirectUpload
 	// againWarned is set once the warning of an Again answered to the
 	// runtime was logged: once per form, since a visitor chooses the header
 	// that makes a submission the runtime's.
@@ -74,6 +76,9 @@ var forms struct {
 // uploaded file is readable through Open while fn runs and removed once
 // the submission is answered.
 //
+// The option Sensitive names fields that are never given back, such as a
+// password.
+//
 // A field of type StoredFile, or []StoredFile for an input with multiple,
 // is filled by uploads that go straight from the browser to storage: its
 // form needs the option Direct, and the page needs JavaScript to upload.
@@ -95,7 +100,7 @@ func NewForm[T any](name string, fn func(cx *Cx, in T) error, opts ...FormOption
 		panic(fmt.Sprintf("ui: form %q: %v", name, err))
 	}
 	limit, direct := formOptions(name, fields, opts)
-	f := &form{typ: typ, fields: fields, limit: limit, direct: direct, run: func(cx *Cx, in reflect.Value) error {
+	f := &form{typ: typ, fields: fields, sensitive: render.SensitiveFields(fields), limit: limit, direct: direct, run: func(cx *Cx, in reflect.Value) error {
 		return fn(cx, in.Interface().(T))
 	}}
 	registerForm(name, f)
@@ -145,7 +150,24 @@ func lookupForm(name string) *form {
 	return forms.byName[name]
 }
 
+// Sensitive names fields of the form's input that are never given back,
+// such as a password: after a failed submission Values gives them zeroed
+// (an Again's input too), Field writes no value for them, and the runtime
+// empties their controls after a 422 in place and after a stay that keeps
+// the values. A path that is no field of the input (a row's field
+// included), a file field, a path given twice, or no path panics at start,
+// naming the form.
+func Sensitive(paths ...string) FormOption {
+	return FormOption{sensitive: append([]string{}, paths...)}
+}
+
 func init() {
+	render.FormSpec = func(name string) (map[string]render.FormField, []string) {
+		if f := lookupForm(name); f != nil {
+			return f.fields, f.sensitive
+		}
+		return nil, nil
+	}
 	render.FormPlaced = formPlaced
 	render.FormOf = func(c any) (string, string, bool) {
 		f, ok := c.(formCapture)
@@ -220,12 +242,42 @@ func (f Form[T]) Error(field string) string {
 
 // Values returns the input of the failed submission of f that the page
 // shows, else initial: write a field's value from it, so the visitor's
-// input comes back after a failure. Never write a password back. It runs
+// input comes back after a failure. Its sensitive fields (Sensitive) are
+// zero after a failure: name a password there. It runs
 // on the server only. templstack generate rewrites it in a template to
 // ref.FormValues(ctx, f, initial), which Go code outside a template calls
 // itself. Not rewritten, it panics.
 func (f Form[T]) Values(initial T) T {
 	panic(unrewritten(f.name, "Values", "ref.FormValues(ctx, f, initial)"))
+}
+
+// Field returns the attributes of the <input>, <select> or <textarea> of
+// the field path, written { f.Field("Name")... } on the element: its name;
+// after a failed submission of f the value it gives back (value on a
+// text-like input, checked on a checkbox or radio whose own value matches,
+// none for a sensitive field, a select or a textarea, or when the element
+// has its own value or checked); and, while the field has an error,
+// aria-invalid="true" and aria-describedby naming the element of ErrorFor.
+// In the browser both follow the form's errors in place. templstack
+// generate rewrites it in a template to ref.FormField(ctx, f, path, kind,
+// own), with what the element tells. Not rewritten, it panics.
+func (f Form[T]) Field(path string) templ.Attributes {
+	panic(unrewritten(f.name, "Field", "ref.FormField(ctx, f, path, kind, own)"))
+}
+
+// ErrorFor returns the attributes of the element that shows the error of
+// the field path, written { f.ErrorFor("Name")... } on it: the id that
+// Field's aria-describedby names, the same in every render and unique to
+// the form, the instance and the path, and aria-live="polite", so that an
+// error shown in place is announced; templstack generate leaves the latter
+// out on an element with a role or aria-live of its own. It panics, naming
+// the form, for a path that is no field of the input; templstack generate
+// checks a constant one.
+func (f Form[T]) ErrorFor(path string) templ.Attributes {
+	if !render.KnownField(f.name, path) {
+		panic(fmt.Sprintf("ui: form %q: ErrorFor: %q is no field of the input", f.name, path))
+	}
+	return templ.Attributes{"id": render.FormErrorID(f.name, f.key, path), "aria-live": "polite"}
 }
 
 // Pending reports whether a submission in place is under way. The browser
@@ -340,11 +392,7 @@ func (f Form[T]) Name(rows string, i int, field string) string {
 		panic(fmt.Sprintf("ui: form %q: Name: row %d is outside 0 to %d", f.name, i, render.FormRows-1))
 	}
 	path := rows + "." + strconv.Itoa(i) + "." + field
-	var fields map[string]render.FormField
-	if reg := lookupForm(f.name); reg != nil {
-		fields = reg.fields
-	}
-	if _, _, ok := render.LookupField(fields, path); !ok {
+	if !render.KnownField(f.name, path) {
 		panic(fmt.Sprintf("ui: form %q: Name: %q is no row's field of the input", f.name, path))
 	}
 	return path

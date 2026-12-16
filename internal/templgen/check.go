@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ/parser/v2"
@@ -91,6 +92,10 @@ type element struct {
 	// fixed are those of attrs written whatever the data: not inside a
 	// conditional attribute, and not name?={ ... }.
 	fixed map[string]bool
+	// values are the values of the first of its fixed attributes of each
+	// name, as Go source: a quoted constant, `""` for one without a value,
+	// or the expression as written.
+	values map[string]string
 	// spreads are where the Go code of its spread attributes starts in the
 	// template.
 	spreads []position
@@ -101,7 +106,7 @@ type element struct {
 }
 
 func newElement(name string) *element {
-	return &element{name: strings.ToLower(name), attrs: map[string]bool{}, fixed: map[string]bool{}}
+	return &element{name: strings.ToLower(name), attrs: map[string]bool{}, fixed: map[string]bool{}, values: map[string]string{}}
 }
 
 // attributes checks the attributes written on el and records its spread
@@ -110,14 +115,15 @@ func newElement(name string) *element {
 func (f *file) attributes(el *element, attrs []parser.Attribute, conditional bool) {
 	for _, a := range attrs {
 		var key parser.AttributeKey
+		var value string
 		fixed := !conditional
 		switch a := a.(type) {
 		case *parser.ConstantAttribute:
-			key = a.Key
+			key, value = a.Key, strconv.Quote(a.Value)
 		case *parser.BoolConstantAttribute:
-			key = a.Key
+			key, value = a.Key, `""`
 		case *parser.ExpressionAttribute:
-			key = a.Key
+			key, value = a.Key, strings.TrimSpace(a.Expression.Value)
 		case *parser.BoolExpressionAttribute:
 			key, fixed = a.Key, false
 		case *parser.SpreadAttributes:
@@ -137,6 +143,9 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 		}
 		lower := strings.ToLower(k.Name)
 		el.attrs[lower] = true
+		if _, seen := el.values[lower]; fixed && !seen {
+			el.values[lower] = value
+		}
 		el.fixed[lower] = el.fixed[lower] || fixed
 		if strings.HasPrefix(lower, "data-ts-") {
 			f.errs = append(f.errs, Error{

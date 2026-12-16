@@ -193,7 +193,8 @@ examples, the browser pages and `internal/integration`, under its own cap.
 - `docs/files.md`, `docs/directuploads.md`: the application's own files;
   uploads straight to object storage.
 - `docs/testing.md`: tests with `ui/uitest`.
-- `docs/forms.md`, `docs/sessions.md`: POST forms; cookies and sessions.
+- `docs/forms.md`, `docs/formfields.md`, `docs/sessions.md`: POST forms,
+  their fields and controls; cookies and sessions.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP
   and host names.
 - `docs/streams.md`: streams that stay open and start again.

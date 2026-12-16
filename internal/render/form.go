@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -39,13 +40,112 @@ var FormDirect = func(name string) []string { return nil }
 // Package ui sets it.
 var FormPlaced = func(ctx context.Context, name string) error { return nil }
 
+// FormSpec returns the fields of the form name (FormFields) and the paths
+// of its sensitive fields (ui.Sensitive), sorted, nil for none; both nil
+// for no form. Package ui sets it.
+var FormSpec = func(name string) (fields map[string]FormField, sensitive []string) { return nil, nil }
+
+// KnownField reports whether path names a leaf field of the form name, a
+// row's field with its index included (LookupField): the check of
+// ui.Form.Field, ErrorFor and Name.
+func KnownField(name, path string) bool {
+	fields, _ := FormSpec(name)
+	_, _, ok := LookupField(fields, path)
+	return ok
+}
+
 // FormOutcome is a failed submission of the instance Key of the form Name
-// ("" for the form itself): its decoded input and its errors by field path,
-// "" for the form-level error.
+// ("" for the form itself): the input the page shows (Shown) and its
+// errors by field path, "" for the form-level error.
 type FormOutcome struct {
 	Name, Key string
 	Input     reflect.Value
 	Errors    map[string]string
+	// Texts are the values sent by name (FormValues.Texts), nil when
+	// ui.Again replaced the input.
+	Texts map[string][]string
+}
+
+// FormErrorID returns the id of the element that shows the error of the
+// field path of the instance key ("" for the form itself) of the form name
+// (ui.Form.ErrorFor): "ts:NAME:PATH", or "ts:NAME:KEY:PATH" with the key
+// query-escaped. Names and paths hold no colon, and the escaped key holds
+// neither a colon nor white space, so the id is valid and no other
+// instance or path has it.
+func FormErrorID(name, key, path string) string {
+	if key == "" {
+		return "ts:" + name + ":" + path
+	}
+	return "ts:" + name + ":" + url.QueryEscape(key) + ":" + path
+}
+
+// field returns the value of the field path in the input o shows, and its
+// field; ok is false for a path that names no leaf field, a row the input
+// does not hold, a file field or a sensitive field.
+func (o *FormOutcome) field(path string) (v reflect.Value, f FormField, ok bool) {
+	fields, _ := FormSpec(o.Name)
+	f, row, ok := LookupField(fields, path)
+	if !ok || f.isFile() || f.stored || f.sensitive {
+		return reflect.Value{}, FormField{}, false
+	}
+	if row >= 0 && row >= o.Input.FieldByIndex(fields[f.rows].index).Len() {
+		return reflect.Value{}, FormField{}, false
+	}
+	return fieldValue(o.Input, fields, f, row), f, true
+}
+
+// FieldText returns the value a text-like control of the field path shows:
+// the text sent for it, a number that did not parse included; after
+// ui.Again, the input's value, a string as it is and a number as Format
+// writes it, "" for the zero value. It is "" for a bool, a slice, and what
+// field refuses.
+func (o *FormOutcome) FieldText(path string) string {
+	v, f, ok := o.field(path)
+	switch {
+	case !ok || f.kind == reflect.Slice || f.kind == reflect.Bool:
+		return ""
+	case o.Texts != nil:
+		texts := o.Texts[path]
+		if len(texts) == 0 {
+			return ""
+		}
+		return texts[0]
+	case v.IsZero():
+		return ""
+	}
+	return FormatValue(v)
+}
+
+// FieldChecked reports whether a checkbox or radio of the field path whose
+// own value is own is checked: its name was sent with own; after ui.Again,
+// own decodes, by the field's rule, to the field's value other than the
+// zero value, or to one of a slice's values.
+func (o *FormOutcome) FieldChecked(path, own string) bool {
+	v, f, ok := o.field(path)
+	switch {
+	case !ok:
+		return false
+	case o.Texts != nil:
+		return slices.Contains(o.Texts[path], own)
+	case f.kind != reflect.Slice && v.IsZero():
+		return false
+	}
+	kind, values := f.kind, []reflect.Value{v}
+	if kind == reflect.Slice {
+		kind, values = f.elem, nil
+		for i := range v.Len() {
+			values = append(values, v.Index(i))
+		}
+	}
+	if len(values) == 0 {
+		return false
+	}
+	want := reflect.New(values[0].Type()).Elem()
+	errs := map[string]string{}
+	if setScalar(want, kind, own, path, errs) != nil || len(errs) > 0 {
+		return false
+	}
+	return slices.ContainsFunc(values, want.Equal)
 }
 
 type formOutcomeKey struct{}
