@@ -114,7 +114,7 @@ func (r *rewriter) translateHandler(handler ast.Expr) (transpile.JS, bool) {
 	if !ok {
 		return r.translate(handler)
 	}
-	js, err := transpile.Handler(r.pkg.Fset, r.pkg.Info, r.pkg.Files, id)
+	js, err := transpile.Handler(r.pkg.Fset, r.pkg.Info, r.pkg.Files, id, transpile.Sources(r.f.sources))
 	if err != nil {
 		translationErrors(err, id.Pos(), r.errorAt, r.where)
 		return transpile.JS{}, false

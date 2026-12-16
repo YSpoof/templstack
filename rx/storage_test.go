@@ -53,6 +53,12 @@ func TestStorageDeclarations(t *testing.T) {
 		{"too long", func(ctx context.Context) { rx.LocalStorage(ctx, "big", strings.Repeat("a", irender.StoredBytes)) }, `LocalStorage: key "big": its initial value is longer than 65536 bytes`},
 		{"key rule", func(ctx context.Context) { rx.SessionStorage(ctx, "templstack:x", 0) }, `SessionStorage: key "templstack:x" is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack`},
 		{"empty key", func(ctx context.Context) { rx.LocalStorage(ctx, "", 0) }, `LocalStorage: key "" is not`},
+		{"computed key, too long", func(ctx context.Context) { rx.LocalStorage(ctx, "lead:sent:"+strings.Repeat("7", 60), false) }, `LocalStorage: key "lead:sent:7777`},
+		{"computed key, another type", func(ctx context.Context) {
+			suffix := ""
+			rx.LocalStorage(ctx, "n", 0)
+			rx.LocalStorage(ctx, "n"+suffix, "")
+		}, `LocalStorage: key "n" declared in this render with another type or initial value`},
 		{"set on the server", func(ctx context.Context) { rx.SessionStorage(ctx, "n", 0).Set(1) }, `rx.Signal.Set: storage signal "n": the server cannot write the browser's storage`},
 		{"cannot travel, in a shard", func(ctx context.Context) {
 			rx.LocalStorage(irender.ShardScope(ctx, "1", "x.s"), "k", map[string]int{})
@@ -67,6 +73,17 @@ func TestStorageDeclarations(t *testing.T) {
 			c.f(pageAt("/"))
 		}()
 	}
+}
+
+// A key computed from a request can be of any length: the panic prints only
+// its start.
+func TestStorageLongKeyMessage(t *testing.T) {
+	defer func() {
+		if got, _ := recover().(string); !strings.HasPrefix(got, `LocalStorage: key "aaaa`) || len(got) >= 400 {
+			t.Errorf("panic of %d bytes: %.200s", len(got), got)
+		}
+	}()
+	rx.LocalStorage(pageAt("/"), strings.Repeat("a", 100_000), 0)
 }
 
 // Requirement "Storage signals as shard arguments": a storage signal of a

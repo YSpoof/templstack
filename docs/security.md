@@ -17,7 +17,9 @@ file, `/_templstack/exprs.js` of its handler (a program without route trees
 serves one for the whole program), which anyone can fetch, as that handler's
 `/_templstack/pages.js` too: it lists every page pattern of the tree, also of
 pages behind authentication, and `!` entries for endpoints a page pattern
-covers. [`internal/render/payload.go`, `table.go`, `ui/assets.go`]
+covers. The 308 of a page's other form is answered before middleware too
+(`docs/routing.md`, Trailing slash). [`internal/render/payload.go`,
+`table.go`, `ui/assets.go`]
 
 Your job: put nothing in page state that the visitor must not see; a signal that
 holds a secret is a leak, even when no template shows it. Keep a value only the
@@ -147,9 +149,12 @@ data, and both are public. Every string constant inside the event handlers
 and expressions of a guarded page (a message, an internal path, a flag name)
 is in `exprs.js` and reaches every visitor, signed in or not: nothing secret
 belongs in template code. That holds for a package function an expression
-calls (`docs/functions.md`, "Package functions"), though it stands in a
+calls, of the page's package or of another package of the module, and for
+every function it reaches, unexported ones and those of third packages
+included (`docs/functions.md`, "Package functions" and "Functions of other
+packages"), though it stands in a
 `.go` file: its whole body is translated into `exprs.js`, with every
-constant of the package it reads. A middleware that panics runs outside the page's recovery: `net/http`
+constant it reads, of any package. A middleware that panics runs outside the page's recovery: `net/http`
 aborts the connection, as for a wrapper around `Handler()`. Middleware compare
 as functions when two chains are matched: the generated handler passes the
 declared functions of the directive.

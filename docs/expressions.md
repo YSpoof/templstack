@@ -70,6 +70,7 @@ Calls:
 | `f.Cancel()` | a statement that stops the submission of a form under way; only in a handler, elsewhere `Cancel belongs in a handler` (`docs/forms.md`, File uploads) |
 | `f(args)` | call of a function value declared inside the expression |
 | `lineTotal(a, b)` | call of a function of the same package; see "Package functions" in `docs/functions.md` |
+| `masks.CPF(s)` | call of an exported function of another package of the same module, under the same rules; see "Functions of other packages" in `docs/functions.md` |
 | `strings.HasPrefix`, `HasSuffix`, `Contains`, `Index`, `ReplaceAll`, `Split`, `TrimSpace`, `Join`, `strconv.Itoa` | Go's result; see "Strings and parsing" in `docs/functions.md` |
 | `ParseInt(s)` | a `ParsedInt{Value int; OK bool}`; see "Strings and parsing" in `docs/functions.md` |
 | `ParseDecimal(s, places)` | a `ParsedInt`: the decimal text `s` times 10^`places`; see "Strings and parsing" in `docs/functions.md` |

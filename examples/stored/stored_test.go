@@ -11,13 +11,14 @@ import (
 )
 
 // TestPages checks what the server renders: the initial state of every
-// heart, whose entries carry the storage binding, and the favourites grid
+// heart, whose entries carry the storage binding, a seen mark under a key
+// computed per card, and the favourites grid
 // deferred, so the browser's request brings the stored ids.
 func TestPages(t *testing.T) {
 	c := uitest.New(t, Handler())
 	home := c.Get("/")
 	page := html.UnescapeString(home.Body)
-	for _, want := range []string{`["l","favorites"]`, `[0,"b",false,["t","stored:tipClosed"]]`, `aria-pressed="false"`} {
+	for _, want := range []string{`["l","favorites"]`, `[0,"b",false,["t","stored:tipClosed"]]`, `"b",false,["t","stored:seen:p6"]]`, `aria-pressed="false"`} {
 		if home.Status != http.StatusOK || !strings.Contains(page, want) {
 			t.Errorf("GET /: status %d, lacks %s:\n%s", home.Status, want, page)
 		}

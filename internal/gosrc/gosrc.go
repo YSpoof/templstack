@@ -59,6 +59,14 @@ type Loader struct {
 	scopes   map[string]string // the scope of each importing directory
 	resolves int               // directory lookups, for the test that pins the cost
 	include  func(path string) bool
+	sourced  map[string]sourced // Source's results, by directory
+}
+
+// sourced is a result of Source.
+type sourced struct {
+	info  *types.Info
+	files []*ast.File
+	err   error
 }
 
 // NewLoader returns a loader with an empty cache of imports. Imports are
@@ -69,13 +77,14 @@ func NewLoader() *Loader {
 	// build.Default too; files that import "C" are checked with FakeImportC
 	// instead of running the cgo tool.
 	return &Loader{fset: token.NewFileSet(), ctxt: build.Default, packages: map[string]*types.Package{},
-		deps: map[string][]string{}, provided: map[string]Overlay{}, resolved: map[string]string{}, scopes: map[string]string{}}
+		deps: map[string][]string{}, provided: map[string]Overlay{}, resolved: map[string]string{}, scopes: map[string]string{},
+		sourced: map[string]sourced{}}
 }
 
 // Provide makes every later import of the package in dir read it with
 // overlay, and drops the copies the loader imported before of it and of
-// every package that imports it, directly or not, so no later check sees
-// two versions of one package.
+// every package that imports it, directly or not, and what Source gave for
+// them, so no later check sees two versions of one package.
 func (l *Loader) Provide(dir string, overlay Overlay) error {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
@@ -96,6 +105,7 @@ func (l *Loader) Provide(dir string, overlay Overlay) error {
 	for d := range stale {
 		delete(l.packages, d)
 		delete(l.deps, d)
+		delete(l.sourced, d)
 	}
 	return nil
 }
@@ -129,6 +139,39 @@ func (l *Loader) Load(dir string, overlay Overlay) (*Package, error) {
 	if err != nil {
 		return nil, err
 	}
+	return l.check(dir, "", overlay)
+}
+
+// Source returns the full type information, function bodies included, and
+// the syntax of pkg, a package the loader imported and has not dropped, as
+// transpile.Sources takes them: its directory is parsed again, with the
+// files Provide gave, and checked with the loader's importer, so every type
+// it imports is the one the importing package sees. The result is kept
+// until Provide drops the package. Errors are reported as Load reports
+// them.
+func (l *Loader) Source(pkg *types.Package) (*types.Info, []*ast.File, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	dir := l.dirOf(pkg)
+	if dir == "" {
+		return nil, nil, fmt.Errorf("package %s is not imported", pkg.Path())
+	}
+	s, ok := l.sourced[dir]
+	if !ok {
+		p, err := l.check(dir, pkg.Path(), l.provided[dir])
+		s = sourced{err: err}
+		if err == nil {
+			s.info, s.files = p.Info, p.Files
+		}
+		l.sourced[dir] = s
+	}
+	return s.info, s.files, s.err
+}
+
+// check parses and type-checks the files of dir, changed by overlay, with
+// full type information, as the package path, or as the package's name
+// when path is "". It runs with the loader's lock held.
+func (l *Loader) check(dir, path string, overlay Overlay) (*Package, error) {
 	sources, err := l.sources(dir, overlay)
 	if err != nil {
 		return nil, err
@@ -161,7 +204,10 @@ func (l *Loader) Load(dir string, overlay Overlay) (*Package, error) {
 	}
 	// Check reports every error through config.Error, so its own result,
 	// which is only the first of them, is not needed.
-	pkg.Types, _ = config.Check(files[0].Name.Name, l.fset, files, pkg.Info)
+	if path == "" {
+		path = files[0].Name.Name
+	}
+	pkg.Types, _ = config.Check(path, l.fset, files, pkg.Info)
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
@@ -235,7 +281,7 @@ func isSource(name string) bool {
 }
 
 // importer imports packages from source for the loader's type checks. It
-// runs only inside Load, which holds the loader's lock.
+// runs only inside Load and Source, which hold the loader's lock.
 type importer Loader
 
 func (im *importer) Import(path string) (*types.Package, error) {
@@ -274,7 +320,7 @@ func (im *importer) ImportFrom(path, srcDir string, _ types.ImportMode) (*types.
 		return pkg, nil
 	}
 	l.packages[bp.Dir] = nil // marks the package as being imported
-	pkg, deps, err := im.check(bp, path)
+	pkg, deps, err := im.checkImport(bp, path)
 	if err != nil {
 		delete(l.packages, bp.Dir)
 		return nil, err
@@ -284,9 +330,10 @@ func (im *importer) ImportFrom(path, srcDir string, _ types.ImportMode) (*types.
 	return pkg, nil
 }
 
-// check parses and type-checks the package in bp.Dir, imported as path. It
-// returns the package and the directories of the packages it imports.
-func (im *importer) check(bp *build.Package, path string) (*types.Package, []string, error) {
+// checkImport parses and type-checks the package in bp.Dir, imported as
+// path. It returns the package and the directories of the packages it
+// imports.
+func (im *importer) checkImport(bp *build.Package, path string) (*types.Package, []string, error) {
 	l := (*Loader)(im)
 	sources, err := l.sources(bp.Dir, l.provided[bp.Dir])
 	if err != nil {
@@ -374,6 +421,14 @@ func (f importerFunc) Import(path string) (*types.Package, error) { return f(pat
 
 func (f importerFunc) ImportFrom(path, dir string, _ types.ImportMode) (*types.Package, error) {
 	return f(path, dir)
+}
+
+// Dir returns the directory of pkg, a package the loader imported and has
+// not dropped, or "".
+func (l *Loader) Dir(pkg *types.Package) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.dirOf(pkg)
 }
 
 // dirOf returns the directory of an imported package.

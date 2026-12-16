@@ -39,17 +39,20 @@ const sharesOnly = "; a handler shares only a function variable set once to a fu
 
 // Handler translates a handler given by name, as in on.Click(choose): the
 // shared function's literal, translated as if written in place of use. Any
-// other name is rejected at use.
-func Handler(fset *token.FileSet, info *types.Info, files []*ast.File, use *ast.Ident) (JS, error) {
+// other name is rejected at use. It takes the options of Expr.
+func Handler(fset *token.FileSet, info *types.Info, files []*ast.File, use *ast.Ident, options ...Option) (JS, error) {
 	if info == nil || use == nil {
 		return JS{}, errors.Join(&Error{Msg: "an expression without type information" + notSupported})
 	}
 	v, ok := info.Uses[use].(*types.Var)
 	if !ok {
 		// A package function, a constant: what Expr says of the name.
-		return Expr(fset, info, files, use)
+		return Expr(fset, info, files, use, options...)
 	}
 	t := newTranslator(fset, info, files, use)
+	for _, o := range options {
+		o(t)
+	}
 	if !isFunc(v.Type()) || v.IsField() {
 		t.reject(use.Pos(), "identifier "+use.Name)
 		return t.finish("")
@@ -84,7 +87,7 @@ func SharedLiteral(info *types.Info, files []*ast.File, use *ast.Ident) *ast.Fun
 func (t *translator) bodyName() string {
 	switch {
 	case len(t.chain) > 0:
-		return t.chain[len(t.chain)-1].Name()
+		return t.goName(t.chain[len(t.chain)-1])
 	case len(t.shared) > 0:
 		return t.shared[len(t.shared)-1].Name()
 	case t.byName != nil:

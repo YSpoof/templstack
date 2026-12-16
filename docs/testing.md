@@ -26,7 +26,9 @@ func TestHome(t *testing.T) {
   no scheme or host), the client's host in `r.Host`. Redirects are not
   followed: a 303 is an answer.
 - Every request returns an `*Answer`: `Status`, `Header` and `Body` as the
-  handler wrote them.
+  handler wrote them. `Clean()` returns `Body` without the framework's
+  markup, every `data-templstack-*` attribute included (below): assert on
+  those attributes in `Body`.
 - `Get(path)` loads a page as a document; `Navigate(path)` as the runtime's
   navigation in place, where a page that redirects answers 204 and
   `Redirect()` reads the destination. A typed link is passed as
@@ -82,6 +84,15 @@ has no prefix in either mode, and the session's may be read or planted. The
 client's requests are HTTPS, so a handler behind `ui.PlainHTTP` gives it the
 cookies of the secure form, as `ui.Hosts` does (`TestPlainHTTPHandler`); for
 the plain form, see "Plain HTTP" below.
+
+The flash's cookie is planted as the server writes a flash:
+`c.SetCookie("flash", "success:Saved")` seals `success:Saved` with the key
+of the current secret (`ui.Secret`, else the process's random one), and
+`c.Cookie("flash")` reads `""` for a value that does not open with it. A
+test of a flash sealed under another secret, or of a forged one, sends the
+raw header instead:
+`c.Header.Set("Cookie", "__Host-flash="+value)` (`flash=` in development
+mode and the plain form).
 
 A cookie the application names itself, such as a legacy `sid`, goes in the
 client's header: after `c.Header.Set("Cookie", "sid=legacy")` every request,

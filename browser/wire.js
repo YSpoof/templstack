@@ -370,13 +370,13 @@ export const decodeSignal = (entry, ctx, declared = null) => {
   return storedOf.get(s) ?? s;
 };
 
-const declareSignal = (entry, ctx, declared) => {
+const declareSignal = (entry, ctx, declared, stored = false) => {
   if (isReference(entry)) return declareSignal(tableEntry(ctx, entry[0]), ctx, declared);
   // The entries of URL state, snapshots and storage signals carry a fourth
   // member, the binding (urlState.js, storageState.js).
   if (Array.isArray(entry) && entry.length === 4) {
-    const bind = storageKinds.includes(entry[3]?.[0]) ? bindStorage : bindSignal;
-    return bind(declareSignal(entry.slice(0, 3), ctx, declared), entry[3], ctx);
+    const storage = storageKinds.includes(entry[3]?.[0]);
+    return (storage ? bindStorage : bindSignal)(declareSignal(entry.slice(0, 3), ctx, declared, storage), entry[3], ctx);
   }
   check(Array.isArray(entry) && entry.length === 3, `signal expected, got ${JSON.stringify(entry)}`);
   const [id, typeText, value] = entry;
@@ -388,9 +388,11 @@ const declareSignal = (entry, ctx, declared) => {
   // The first declaration of the identity in a rendered-again shard's scope.
   const anew = existing !== undefined && redeclares(ctx, id);
   // A new identity, or one of the scope that the server now declares with
-  // another type (or that was a derived value): a new signal, for the new
+  // another type (or that was a derived value), or that is or was a storage
+  // signal's declaration, whose own signal is never sent nor set, so it
+  // could only be kept and asked for again: a new signal, for the new
   // content. The old one stays with its old readers until they go.
-  if (existing === undefined || (anew && signalInfo.get(existing)?.typeText !== typeText)) {
+  if (existing === undefined || (anew && (signalInfo.get(existing)?.typeText !== typeText || stored || storedOf.has(existing)))) {
     const s = signal(decodeValue(type, value));
     signalInfo.set(s, { id, type, typeText, initial: value });
     ctx.signals.set(key, s);

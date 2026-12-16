@@ -1,0 +1,21 @@
+package profile
+
+import (
+	"github.com/yspoof/templstack/examples/sharedfuncs/internal/masks"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Index is the page for /profile: a CPF and a phone the server masks with
+// the functions of package masks when it renders, and the browser with the
+// same functions as they are edited.
+//
+//templstack:page
+templ Index() {
+	{{ cpf := State(ctx, masks.CPF("12345678909")) }}
+	{{ phone := State(ctx, masks.Phone("11987654321")) }}
+	<h1>Profile</h1>
+	<label>CPF <input type="text" class="cpf" inputmode="numeric" { Bind(cpf)... } { on.Input(func(e Event) { cpf.Set(masks.CPF(e.Value())) })... }/></label>
+	<label>Phone <input type="tel" class="phone" { Bind(phone)... } { on.Input(func(e Event) { phone.Set(masks.Phone(e.Value())) })... }/></label>
+	<p>Saved as <output class="saved">{ cpf.Get() }, { phone.Get() }</output></p>
+}

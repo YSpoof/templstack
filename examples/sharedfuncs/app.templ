@@ -1,0 +1,30 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page: the document and links to both pages.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="pt-BR">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Shared functions</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/signup">Sign up</a> · <a href="/profile">Profile</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /.
+//
+//templstack:page
+templ Home() {
+	<h1>Shared functions</h1>
+	<p>Both pages mask a CPF and a phone with the functions of <code>internal/masks</code>.</p>
+}

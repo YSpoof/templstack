@@ -1,0 +1,3 @@
+page.templ:16:7: in function masks.Table: using package variable table is not supported in a reactive expression (at internal/templgen/testdata/errors/crosspkg/masks/masks.go:8:42)
+page.templ:17:7: calling templ.EscapeString is not supported in a reactive expression
+page.templ:18:20: calling ui.LocalPath is not supported in a reactive expression

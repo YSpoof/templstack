@@ -1,0 +1,19 @@
+package crosspkg
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/errors/crosspkg/masks"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Page calls a function of another package of the module that reads a
+// package variable, one of another module and one of the framework.
+templ Page() {
+	{{ raw := State(ctx, "") }}
+	<p>{ masks.Table(raw.Get()) }</p>
+	<p>{ templ.EscapeString(raw.Get()) }</p>
+	<p title={ Format(ui.LocalPath(raw.Get())) }>local</p>
+}

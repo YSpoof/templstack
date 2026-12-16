@@ -126,6 +126,9 @@ type file struct {
 	// edits are the rewrite's changes to src, sorted, for moving positions
 	// of the rewritten Go back to src.
 	edits []edit
+	// sources gives its expressions the functions of other packages of the
+	// module (Generator.sources); nil gives none.
+	sources func(*types.Package) (*types.Info, []*ast.File, error)
 }
 
 // position is a 0-based line and byte column in a template.
@@ -182,12 +185,17 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	if err != nil {
 		return nil, nil, oldHandlers(remap(err, list))
 	}
+	root := moduleRoot(dir)
+	sources := g.sources(root)
+	for _, f := range list {
+		f.sources = sources
+	}
 
 	// Plain templ expressions that read state become markers; the files
 	// that changed are generated and checked again.
 	changed := false
 	shards := shardComponents(pkg)
-	where := places(pkg.Fset, list)
+	where := places(pkg.Fset, dir, root, list)
 	for _, f := range list {
 		fchanged, ferrs, fwarns := f.implicit(pkg, shards, where)
 		errs, warnings = append(errs, ferrs...), append(warnings, fwarns...)
@@ -217,7 +225,7 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	}
 	rewritten := gosrc.Overlay{Files: map[string][]byte{}, Skip: overlay.Skip}
 	maps.Copy(rewritten.Files, g.extra)
-	where = places(pkg.Fset, list)
+	where = places(pkg.Fset, dir, root, list)
 	for _, f := range list {
 		src, ferrs, fwarns := f.rewrite(pkg, scriptKey(importPath, filepath.Base(f.templPath)), where)
 		errs, warnings = append(errs, ferrs...), append(warnings, fwarns...)
@@ -255,12 +263,17 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 // Package then fails at the import path, so it is never written. Rel cannot
 // fail: both paths are absolute and root is above path.
 func templName(path string) string {
-	root := filepath.Dir(path)
-	for !IsModuleRoot(root) && filepath.Dir(root) != root {
-		root = filepath.Dir(root)
-	}
-	rel, _ := filepath.Rel(root, path)
+	rel, _ := filepath.Rel(moduleRoot(filepath.Dir(path)), path)
 	return filepath.ToSlash(rel)
+}
+
+// moduleRoot returns the nearest directory at or above dir that holds a
+// go.mod, or the file system's root; it is absolute when dir is.
+func moduleRoot(dir string) string {
+	for !IsModuleRoot(dir) && filepath.Dir(dir) != dir {
+		dir = filepath.Dir(dir)
+	}
+	return dir
 }
 
 // generate parses one template, named name in templ's run-time errors, and

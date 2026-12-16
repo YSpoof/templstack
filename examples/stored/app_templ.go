@@ -18,9 +18,9 @@ import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
-// Layout wraps every page of the tree. Its style hides the hearts and the
-// tip until the runtime has read storage, so none shows the server's state
-// first.
+// Layout wraps every page of the tree. Its style hides the hearts, the
+// seen marks and the tip until the runtime has read storage, so none shows
+// the server's state first.
 //
 //templstack:layout
 func Layout() templ.Component {
@@ -41,7 +41,7 @@ func Layout() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Stored state</title><link rel=\"icon\" href=\"data:,\"><style>\n\t\t\t\t@media (scripting: enabled) {\n\t\t\t\t\thtml:not([data-templstack-stored]) :is(.heart, .tip) { visibility: hidden; }\n\t\t\t\t}\n\t\t\t\t.heart { border: none; background: none; font-size: 1.5rem; color: #bbb; cursor: pointer; }\n\t\t\t\t.heart.on { color: #d22; }\n\t\t\t\t.cards { display: grid; grid-template-columns: repeat(3, 10rem); gap: 1rem; list-style: none; padding: 0; }\n\t\t\t</style>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Stored state</title><link rel=\"icon\" href=\"data:,\"><style>\n\t\t\t\t@media (scripting: enabled) {\n\t\t\t\t\thtml:not([data-templstack-stored]) :is(.heart, .tip, .seen) { visibility: hidden; }\n\t\t\t\t}\n\t\t\t\t.heart { border: none; background: none; font-size: 1.5rem; color: #bbb; cursor: pointer; }\n\t\t\t\t.heart.on { color: #d22; }\n\t\t\t\t.cards { display: grid; grid-template-columns: repeat(3, 10rem); gap: 1rem; list-style: none; padding: 0; }\n\t\t\t</style>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -283,6 +283,10 @@ func Products() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templ_7745c5c3_Err = Seen(p.ID).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -296,10 +300,81 @@ func Products() templ.Component {
 	})
 }
 
+// Seen marks one product seen for the tab: a SessionStorage flag per card,
+// under a key computed at render from the product's id.
+func Seen(id string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		seen := SessionStorage(ctx, "stored:seen:"+id, false)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<button type=\"button\" class=\"seen\" data-id=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/app.templ`, Line: 72, Col: 48}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "63f7bfba.5", func() { seen.Set(true) }, seen))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("63f7bfba.6", If(seen.Get(), "Seen", "Mark seen"), seen).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</button>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
 var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("63f7bfba", "[[(closed) => closed.get(), [\"sb\"]], [(closed) => () => { closed.set(true); }, [\"sb\"]], [(favs, id$1) => { const toggle = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let i = for$; let x = range$[for$]; { if ((x === id)) { return $.remove(ids, i); } } } return $.append(ids, [id]); }; return () => { favs.set(toggle(favs.get(), id$1)); }; }, [\"s[t]\", \"t\"]], [(favs, id$1) => { const has = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id)) { return true; } } } return false; }; return has(favs.get(), id$1); }, [\"s[t]\", \"t\"]], [(favs, id$2) => { const pressed = (ids, id) => { if (has(ids, id)) { return \"true\"; } return \"false\"; }; const has = (ids$1, id$1) => { for (let range$ = ids$1, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id$1)) { return true; } } } return false; }; return pressed(favs.get(), id$2); }, [\"s[t]\", \"t\"]]]")
-	templstackref.RegisterCaptures("63f7bfba", [][]string{{"sb"}, {"sb"}, {"s[t]", "t"}, {"s[t]", "t"}, {"s[t]", "t"}})
+	templstackui.RegisterScript("63f7bfba", "[[(closed) => closed.get(), [\"sb\"]], [(closed) => () => { closed.set(true); }, [\"sb\"]], [(favs, id$1) => { const toggle = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let i = for$; let x = range$[for$]; { if ((x === id)) { return $.remove(ids, i); } } } return $.append(ids, [id]); }; return () => { favs.set(toggle(favs.get(), id$1)); }; }, [\"s[t]\", \"t\"]], [(favs, id$1) => { const has = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id)) { return true; } } } return false; }; return has(favs.get(), id$1); }, [\"s[t]\", \"t\"]], [(favs, id$2) => { const pressed = (ids, id) => { if (has(ids, id)) { return \"true\"; } return \"false\"; }; const has = (ids$1, id$1) => { for (let range$ = ids$1, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id$1)) { return true; } } } return false; }; return pressed(favs.get(), id$2); }, [\"s[t]\", \"t\"]], [(seen) => () => { seen.set(true); }, [\"sb\"]], [(seen) => $.cond(seen.get(), \"Seen\", \"Mark seen\"), [\"sb\"]]]")
+	templstackref.RegisterCaptures("63f7bfba", [][]string{{"sb"}, {"sb"}, {"s[t]", "t"}, {"s[t]", "t"}, {"s[t]", "t"}, {"sb"}, {"sb"}})
 }

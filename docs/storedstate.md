@@ -31,6 +31,10 @@ What it is not for:
   receives it (a shard or procedure argument). The framework guarantees the
   type and the size limits only: check that ids exist, each once, no more than
   the application allows. Never take a price or a permission from it.
+- **Keys from the request.** A key built from a path or query parameter lets
+  a link choose which key of the visitor's storage the page reads and writes.
+  Build keys from data the server looked up (the id of a post it loaded), or
+  check the parameter first.
 - **The account's data.** Storage belongs to the browser profile, not to the
   person: the next person at a shared computer sees it. `SessionStorage` ends
   with the tab, which shortens that; scripts read it all the same. To clear a
@@ -62,8 +66,8 @@ takes the signal as an argument, placed with `Defer`, renders structure for
 the stored value; otherwise show and hide with attributes and class toggles.
 
 A navigation in place and `ui.RefreshPage` bind the new page in the same task
-as the swap, reading storage again: no flash there. A page shown again from the back-forward cache reads every key
-again.
+as the swap, reading storage again: no flash there. A page shown again from
+the back-forward cache reads every key again.
 
 ## One signal per key
 
@@ -72,13 +76,25 @@ Every declaration of one area and key in a page is one signal in the browser:
 and change one list. The declarations must agree on the type and the initial
 value: within one render a disagreement fails the render, naming the key; a
 shard answer that disagrees is reported once in the console and that copy
-works in memory from its initial value. Declare a key anywhere: a page, a
-layout, a component, a shard's content.
+works in memory from its initial value. A shard rendered again that declares
+its key with another initial (`LocalStorage(ctx, "draft:"+post.ID, post.Body)`
+after the body changed) is such an answer: the page's signal and storage keep
+their value, the shard asks once, and its copy shows the new initial. Its
+changes are not stored until the page is loaded again, and the first
+declaration's initial decides when the key is removed: keep `initial` the same
+across renders. Declare a key anywhere: a page, a layout, a component, a
+shard's content.
 
-The key is a constant string: an ASCII letter, then ASCII letters, digits,
-`.`, `_`, `-` and `:`, at most 64 bytes, not starting with `templstack` in any
-case (the runtime's own keys). It is used in storage exactly as written, so a
-key another script already uses (`te2:favorites`) reads that script's data.
+The key is an ASCII letter, then ASCII letters, digits, `.`, `_`, `-` and
+`:`, at most 64 bytes, not starting with `templstack` in any case (the
+runtime's own keys). It is used in storage exactly as written, so a key
+another script already uses (`te2:favorites`) reads that script's data. A
+constant key is checked at generation. A key may also be computed at render
+from what the server knows, such as an id of the page's own data: a marker
+per item, `SessionStorage(ctx, "lead:sent:"+post.ID, false)`; one that breaks
+the rule fails the render, naming the function and the key. Every
+declaration that computes the same key is the same signal. Never build it
+from a request parameter unchecked (What it is not for).
 
 ## Writing
 
@@ -120,10 +136,15 @@ and older data interoperate:
 - an `int` and a `float64` as strings: `"5"`, `"1.5"`, `"NaN"`, `"-0"`;
 - a struct as an object holding exactly its fields, under their Go names.
 
-Decoding is strict: text that is not JSON, not of the type, or of a struct
-with another set of fields reads as `initial`, and the key stays as it is
-until the next write. Adding a field to a stored struct therefore resets every
-stored value to `initial`.
+Reading also takes a bare JSON number that another script wrote, at any depth:
+for an `int` a safe integer (`1`, not `1.5` or `9007199254740993`), for a
+`float64` any finite number. Writing always uses the strings above: after the
+first write the other script reads `"2"`, not `2`.
+
+Decoding is otherwise strict: text that is not JSON, not of the type, or of a
+struct with another set of fields reads as `initial`, and the key stays as it
+is until a value other than `initial` is set. Adding a field to a stored
+struct therefore resets every stored value to `initial`.
 
 ## Limits
 

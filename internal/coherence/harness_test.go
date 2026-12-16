@@ -19,10 +19,25 @@ import (
 // translateFunc is the translator call. It gets the case key and form only
 // so tests can replace it with hand-written JavaScript and check the harness
 // without the translator.
-type translateFunc func(key, form string, fset *token.FileSet, info *types.Info, files []*ast.File, expr ast.Expr) (transpile.JS, error)
+type translateFunc func(key, form string, fset *token.FileSet, info *types.Info, files []*ast.File, expr ast.Expr, options ...transpile.Option) (transpile.JS, error)
 
-func translate(_, _ string, fset *token.FileSet, info *types.Info, files []*ast.File, expr ast.Expr) (transpile.JS, error) {
-	return transpile.Expr(fset, info, files, expr)
+func translate(_, _ string, fset *token.FileSet, info *types.Info, files []*ast.File, expr ast.Expr, options ...transpile.Option) (transpile.JS, error) {
+	return transpile.Expr(fset, info, files, expr, options...)
+}
+
+// casesPath is the import path of package cases. A case may call the
+// functions of its subpackages, as a page calls those of its module.
+const casesPath = "github.com/yspoof/templstack/internal/coherence/cases"
+
+// subpackages gives the translator the subpackages of cases, checked again
+// with their bodies by loader.
+func subpackages(loader *gosrc.Loader) transpile.Option {
+	return transpile.Sources(func(pkg *types.Package) (*types.Info, []*ast.File, error) {
+		if !strings.HasPrefix(pkg.Path(), casesPath+"/") {
+			return nil, nil, nil
+		}
+		return loader.Source(pkg)
+	})
 }
 
 // formNames describes the two translation forms in reports.
@@ -45,10 +60,12 @@ type job struct {
 // and translates the cases keep accepts; a nil translate skips translation.
 // Failures are per case; err means the harness cannot run at all.
 func loadJobs(translate translateFunc, keep func(key string) bool) (jobs []job, failures []string, err error) {
-	pkg, err := gosrc.Load("cases")
+	loader := gosrc.NewLoader()
+	pkg, err := loader.Load("cases", gosrc.Overlay{})
 	if err != nil {
 		return nil, nil, err
 	}
+	sources := subpackages(loader)
 	entries, err := discover(pkg.Fset, pkg.Files)
 	if err != nil {
 		return nil, nil, err
@@ -87,7 +104,7 @@ func loadJobs(translate translateFunc, keep func(key string) bool) (jobs []job, 
 			if translate == nil || exprs[name] == nil {
 				continue
 			}
-			form, err := translateForm(pkg, e, name, exprs[name], translate)
+			form, err := translateForm(pkg, e, name, exprs[name], translate, sources)
 			if err != nil {
 				failures = append(failures, fmt.Sprintf("%s %s: %v", e.Key, formNames[name], err))
 				continue
@@ -102,8 +119,8 @@ func loadJobs(translate translateFunc, keep func(key string) bool) (jobs []job, 
 // translateForm translates one expression and maps each capture to the
 // parameter it stands for. A capture is matched by object identity, which is
 // the parameter with the same name without being fooled by shadowing.
-func translateForm(pkg *gosrc.Package, e entry, name string, expr ast.Expr, translate translateFunc) (planForm, error) {
-	js, err := translate(e.Key, name, pkg.Fset, pkg.Info, pkg.Files, expr)
+func translateForm(pkg *gosrc.Package, e entry, name string, expr ast.Expr, translate translateFunc, sources transpile.Option) (planForm, error) {
+	js, err := translate(e.Key, name, pkg.Fset, pkg.Info, pkg.Files, expr, sources)
 	if err != nil {
 		return planForm{}, fmt.Errorf("translator rejected the case:\n%s", positioned(pkg.Fset, err, expr.Pos()))
 	}

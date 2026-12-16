@@ -1,0 +1,20 @@
+package crossshard
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/golden/crossshard/money"
+)
+
+// Cart reads only its signal argument: the shard renders again when it
+// changes, so the server renders the text.
+templ Cart(total Signal[int]) {
+	<b>{ money.Format(total.Get()) }</b>
+}
+
+// Page shows a text that reads no state, and places the shard.
+templ Page(lang string) {
+	{{ total := State(ctx, 0) }}
+	<p>{ money.Title(lang) }</p>
+	@cart.Component(total)
+}

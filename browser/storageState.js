@@ -3,11 +3,13 @@
 // text of the wire encoding under the key given. Every declaration of one
 // area and key in a page is one signal, read while the page is bound: the
 // declaration's own signal (decodeSignal's, in ctx.signals) keeps the
-// server's initial value, so a shard answer that declares it again sees no
-// change, and storedOf maps it to the page's storage signal, which every
-// expression uses. A value read from storage is untrusted input: it is
-// decoded as strictly as a server payload, and anything else reads as the
-// initial value.
+// server's initial value, and storedOf maps it to the page's storage
+// signal, which every expression uses. A shard answer that declares it
+// again gets a new own signal (wire.js), mapped again by area and key, so
+// nothing of it is kept or asked for again. A value read from storage is
+// untrusted input: it is decoded as strictly as a server payload, except
+// that a bare JSON number another script wrote reads for an int or a
+// float64, and anything else reads as the initial value.
 
 import { own, check, decodeValue, encodeValue, signalInfo } from "./wire.js";
 import { signal, storedState } from "./reactive.js";
@@ -114,6 +116,22 @@ const writeText = (view, area, key, text) => {
 const registries = new WeakMap();
 
 /**
+ * storedNumbers returns the parsed JSON v of type with every bare number
+ * another script may have stored turned into the wire's text: a safe
+ * integer where an int is declared, a finite number where a float64 is, at
+ * any depth of slices and structs. Anything else is left as it is, for
+ * decodeValue to accept or refuse; writes keep the wire's strings.
+ */
+const storedNumbers = (type, v) => {
+  if (type.kind === "i" && Number.isSafeInteger(v)) return String(v);
+  if (type.kind === "f" && Number.isFinite(v)) return encodeValue(type, v);
+  if (type.kind === "slice" && Array.isArray(v)) return v.map((element) => storedNumbers(type.element, element));
+  if (type.kind !== "struct" || typeof v !== "object" || v === null || Array.isArray(v)) return v;
+  const fields = new Map(type.fields);
+  return Object.fromEntries(Object.entries(v).map(([name, field]) => [name, fields.has(name) ? storedNumbers(fields.get(name), field) : field]));
+};
+
+/**
  * apply sets entry's signal from text read from storage (null: none): the
  * decoded value, or the initial value for text that is missing, too long,
  * not JSON or not of the type. Nothing is written back.
@@ -122,7 +140,7 @@ const apply = (entry, text) => {
   let value = entry.initial;
   if (text !== null && text.length <= storedBytes) {
     try {
-      value = decodeValue(entry.type, JSON.parse(text));
+      value = decodeValue(entry.type, storedNumbers(entry.type, JSON.parse(text)));
     } catch {
       // The initial value; the key stays as it is until the next write.
     }

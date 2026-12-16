@@ -106,7 +106,7 @@ func textValues(f *ast.File, info *types.Info) map[types.Object]bool {
 }
 
 func (r *rewriter) translate(expr ast.Expr, options ...transpile.Option) (transpile.JS, bool) {
-	js, err := transpile.Expr(r.pkg.Fset, r.pkg.Info, r.pkg.Files, expr, options...)
+	js, err := transpile.Expr(r.pkg.Fset, r.pkg.Info, r.pkg.Files, expr, append(options, transpile.Sources(r.f.sources))...)
 	if err != nil {
 		translationErrors(err, expr.Pos(), r.errorAt, r.where)
 		return transpile.JS{}, false

@@ -85,6 +85,7 @@ Reading order for a newcomer:
 | [shardoptions](shardoptions) | when a shard asks the server: `ui.Debounce`, `ui.Every`, `Lazy` | `docs/shardoptions.md` |
 | [shards](shards) | a shard with signal and plain arguments, two instances of it, `Pending` and `Failed` | `docs/shards.md` |
 | [shardstate](shardstate) | state declared inside a shard, kept across its renders | `docs/shards.md` |
+| [sharedfuncs](sharedfuncs) | input masks of one helper package of the module, `masks.CPF` and `masks.Phone`, called from the handlers of pages in two packages | `docs/functions.md` |
 | [singlepage](singlepage) | one page served with `ui.Page`, no route tree | `docs/templates.md` |
 | [slash](slash) | `//templstack:slash`: page addresses that end in `/`, the 308 of the other form followed in place, typed links and current marks, a file-like `robots.txt` and an endpoint that answers both forms | `docs/routing.md`, `docs/navigation.md` |
 | [snapshots](snapshots) | `Snapshot`: a draft kept with the history entry, back after a link or another site | `docs/reactivity.md`, `docs/navigation.md` |

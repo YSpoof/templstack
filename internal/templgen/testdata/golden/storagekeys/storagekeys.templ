@@ -1,0 +1,12 @@
+package storagekeys
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Lead keeps a marker per post under a key computed at render.
+templ Lead(id string) {
+	{{ sent := LocalStorage(ctx, "lead:sent:"+id, false) }}
+	<button { on.Click(func() { sent.Set(true) })... } { Attr("disabled", sent.Get())... }>Send</button>
+}

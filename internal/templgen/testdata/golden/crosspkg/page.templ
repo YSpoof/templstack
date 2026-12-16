@@ -1,0 +1,16 @@
+package crosspkg
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/golden/crosspkg/masks"
+)
+
+// Page shows what is typed through functions of another package of the
+// module.
+templ Page() {
+	{{ raw := State(ctx, "") }}
+	<input { Bind(raw)... }/>
+	<p>{ masks.Phone(raw.Get()) }</p>
+	<p title={ masks.Digits(raw.Get()) }>digits</p>
+}

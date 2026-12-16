@@ -631,6 +631,14 @@ route is looked up under the request's method first: a `POST` endpoint
 in a slash tree, `POST /posts/hook/`, without a redirect (`golden/postbeside`
 in a default tree: `POST /posts/hook/` is a 404).
 
+The redirect of a page's other form is answered before the directory's
+middleware runs (`internal/routes/emit.go`, `Handler`), so for a visitor the
+middleware refuses, a page's other form (308) and an unknown path (the error
+page) still differ. Page addresses under a guarded directory are not secret:
+the tree's `/_templstack/pages.js` lists every page pattern of it, guarded
+ones included (`docs/security.md`). What a page shows is what the middleware
+guards.
+
 The form is applied to the canonical spelling (Requests), so one redirect goes
 to the final address: `/%61bout` in a slash tree is one 307 to `/about/`; 308
 only when the form alone changed. The runtime's navigation in place gets the

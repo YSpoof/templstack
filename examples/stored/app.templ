@@ -6,9 +6,9 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
-// Layout wraps every page of the tree. Its style hides the hearts and the
-// tip until the runtime has read storage, so none shows the server's state
-// first.
+// Layout wraps every page of the tree. Its style hides the hearts, the
+// seen marks and the tip until the runtime has read storage, so none shows
+// the server's state first.
 //
 //templstack:layout
 templ Layout() {
@@ -20,7 +20,7 @@ templ Layout() {
 			<link rel="icon" href="data:,"/>
 			<style>
 				@media (scripting: enabled) {
-					html:not([data-templstack-stored]) :is(.heart, .tip) { visibility: hidden; }
+					html:not([data-templstack-stored]) :is(.heart, .tip, .seen) { visibility: hidden; }
 				}
 				.heart { border: none; background: none; font-size: 1.5rem; color: #bbb; cursor: pointer; }
 				.heart.on { color: #d22; }
@@ -60,7 +60,14 @@ templ Products() {
 	<p class="featured">Featured: { products[0].Name } @Heart(products[0].ID)</p>
 	<ul class="cards">
 		for _, p := range products {
-			<li class="card">{ p.Name } @Heart(p.ID)</li>
+			<li class="card">{ p.Name } @Heart(p.ID) @Seen(p.ID)</li>
 		}
 	</ul>
+}
+
+// Seen marks one product seen for the tab: a SessionStorage flag per card,
+// under a key computed at render from the product's id.
+templ Seen(id string) {
+	{{ seen := SessionStorage(ctx, "stored:seen:"+id, false) }}
+	<button type="button" class="seen" data-id={ id } { on.Click(func() { seen.Set(true) })... }>@Text(If(seen.Get(), "Seen", "Mark seen"))</button>
 }

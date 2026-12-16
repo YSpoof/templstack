@@ -90,6 +90,44 @@ test("text that does not decode or is too long reads as initial, untouched until
   }
 });
 
+// Requirement "Numbers written by other scripts" (refine-storage-signals).
+const declared = (id, type, initial, key = "n") => h("span", bound("title", "a.1", [[id, type, initial, ["l", key]]]));
+const readAs = (t, type, initial, text) => page(t, [declared(0, type, initial)], { local: fakeStorage({ n: text }) });
+
+// Scenario "Integer written by another script".
+test("a bare JSON number reads for an int, and setting initial then removes the key", async (t) => {
+  const s = readAs(t, "i", "0", "1");
+  assert.equal(s.stored(0).get(), 1n);
+  s.stored(0).set(0n);
+  await settle();
+  assert.deepEqual(s.local.log, [["remove", "n"]]);
+  assert.deepEqual(s.errors, []);
+});
+
+// Scenarios "Fraction for an int", "Nested numbers", "Number for a string".
+test("numbers read for int (safe integers) and float64 (finite) at any depth; everything else stays strict", (t) => {
+  for (const [type, initial, text, want] of [
+    ["i", "0", '"1"', 1n],
+    ["i", "0", "1.5", 0n],
+    ["i", "0", "9007199254740993", 0n],
+    ["i", "0", "-9007199254740991", -9007199254740991n],
+    ["i", "0", "1e3", 1000n],
+    ["f", "0", "1.5", 1.5],
+    ["f", "0", "-0", -0],
+    ["f", "0", "1e400", 0],
+    ["[i]", [], "[1,2]", [1n, 2n]],
+    ["[i]", [], "[1,2.5]", []],
+    ["{N:i,R:f}", { N: "0", R: "0" }, '{"N":2,"R":0.25}', { N: 2n, R: 0.25 }],
+    ["{N:i}", { N: "0" }, '{"N":2,"X":1}', { N: 0n }],
+    ["t", "", "1", ""],
+    ["b", false, "1", false],
+  ]) {
+    const s = readAs(t, type, initial, text);
+    assert.deepEqual(s.stored(0).get(), want, `${type} ${text}`);
+    s.owner.dispose();
+  }
+});
+
 // Requirement "Writes to storage", scenarios "Back to initial" and
 // "Optimistic value".
 test("a value equal to initial removes the key, an equal value writes nothing, a guess is never written", async (t) => {
@@ -141,6 +179,20 @@ test("100 declarations of one key share one signal and update together", async (
   // Another area is another signal.
   const other = page(t, [title(0, ["t", "favs"]), title(1, ["l", "favs"])]);
   assert.notEqual(other.stored(0), other.stored(1));
+});
+
+// Requirement "Keys computed at render", scenario "Marker per item": the
+// browser takes the key from the binding, however the server computed it.
+test("two entries of one computed key share one signal", async (t) => {
+  const s = page(t, [declared(0, "b", false, "lead:sent:42"), declared(1, "b", false, "lead:sent:42"), declared(2, "b", false, "lead:sent:43")], {
+    local: fakeStorage({ "lead:sent:42": "true" }),
+  });
+  assert.equal(s.stored(0), s.stored(1));
+  assert.notEqual(s.stored(0), s.stored(2));
+  assert.deepEqual([s.stored(1).get(), s.stored(2).get()], [true, false]);
+  s.stored(2).set(true);
+  await settle();
+  assert.deepEqual(s.local.log, [["set", "lead:sent:43", "true"]]);
 });
 
 // Scenario "Disagreeing declarations", across renders.
@@ -301,6 +353,89 @@ test("a shard's scope leaves out storage declarations, and its answer queues no 
   assert.equal(requests.length, 1);
   assert.deepEqual(Object.keys(requests[0].body.signals), ["1:1"]);
   assert.deepEqual(titles(s.doc), ["7"], "the answer's binding writes the stored value");
+  assert.deepEqual(s.errors, []);
+});
+
+// A shard rendered again may declare an identity of its scope as a plain
+// signal where it declared a storage signal: the answer's signal, not the
+// storage one.
+test("an identity a shard answer declares without the storage binding is a plain signal again", async (t) => {
+  const { fetch, requests } = fakeFetch(() => [200, "text/html", "<list>"]);
+  const shard = [comment(`ts# list 1 ${JSON.stringify([[0, "t", ""]])}`), title("1:0"), comment("/ts#")];
+  const s = page(t, shard, { local: fakeStorage({ favs: '["7"]' }), fetch });
+  s.doc.fragments.set("<list>", () => [title("1:0", null, ["server"])]);
+  s.owner.signals.get("0").set("go");
+  for (let i = 0; i < 8; i++) await settle();
+  assert.equal(requests.length, 1);
+  assert.deepEqual(titles(s.doc), ["server"]);
+  const own = s.owner.signals.get(JSON.stringify("1:0"));
+  assert.deepEqual(own.get(), ["server"]);
+  assert.equal(storedOf.has(own), false);
+  assert.deepEqual(s.errors, []);
+});
+
+/**
+ * answered binds a page holding the shard list (instance 1, argument 0)
+ * with nodes, then changes the argument so that the shard asks once and
+ * gets answer; it returns the page, its requests and the storage signal of
+ * 1:0 before the answer.
+ */
+const answered = async (t, nodes, answer, storage = {}, before = () => {}) => {
+  const { fetch, requests } = fakeFetch(() => [200, "text/html", "<list>"]);
+  const s = page(t, [comment(`ts# list 1 ${JSON.stringify([[0, "t", ""]])}`), ...nodes, comment("/ts#")], { local: fakeStorage(storage), fetch });
+  s.doc.fragments.set("<list>", () => answer);
+  const shared = s.stored("1:0");
+  before(s);
+  s.owner.signals.get("0").set("go");
+  for (let i = 0; i < 8; i++) await settle();
+  return { ...s, requests, shared };
+};
+
+// Requirement "One signal per key", scenario "Shard answer that re-declares
+// a key": the same key and initial stay attached to the page's signal.
+test("a shard answer that declares a storage signal again with the same key and initial reads the page's signal", async (t) => {
+  const s = await answered(t, [title("1:0")], [title("1:0")], { favs: '["7"]' });
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.stored("1:0"), s.shared);
+  s.shared.set(["7", "8"]);
+  await settle();
+  assert.deepEqual(titles(s.doc), ["7,8"]);
+  assert.deepEqual(s.local.log, [["set", "favs", '["7","8"]']]);
+  assert.deepEqual(s.errors, []);
+});
+
+// Scenario "Shard answer with another initial": reported once, that copy
+// in memory; the page's signal and storage keep their value, no loop.
+test("a shard answer that declares a storage signal again with another initial asks once and leaves the page's signal", async (t) => {
+  const s = await answered(t, [title("1:0")], [title("1:0", ["l", "favs"], ["new"])], { favs: '["7"]' });
+  assert.equal(s.requests.length, 1);
+  assert.deepEqual(s.shared.get(), ["7"]);
+  assert.deepEqual(titles(s.doc), ["new"]);
+  assert.deepEqual(s.local.log, []);
+  assert.equal(s.errors.length, 1);
+});
+
+// A plain State the visitor changed, declared again as a storage signal:
+// the storage declaration's initial, not the State's.
+test("an identity that becomes a storage signal takes the storage declaration's initial", async (t) => {
+  const plain = h("b", bound("title", "a.1", [["1:0", "t", "a"]]));
+  const stored = h("b", bound("title", "a.1", [["1:0", "t", "", ["l", "k"]]]));
+  const s = await answered(t, [plain], [stored], {}, (s) => s.owner.signals.get(JSON.stringify("1:0")).set(""));
+  assert.equal(s.requests.length, 1);
+  assert.equal(s.stored("1:0").get(), "");
+  s.stored("1:0").set("a");
+  await settle();
+  assert.deepEqual(s.local.log, [["set", "k", '"a"']]);
+});
+
+// Another key at the same identity: the other key's signal, and nothing of
+// the first key's value written under it.
+test("a shard answer that declares another key at the same identity reads that key", async (t) => {
+  const s = await answered(t, [title("1:0")], [title("1:0", ["l", "other"])], { favs: '["7"]', other: '["5"]' });
+  assert.equal(s.requests.length, 1);
+  assert.deepEqual(s.stored("1:0").get(), ["5"]);
+  assert.deepEqual(titles(s.doc), ["5"]);
+  assert.deepEqual(s.local.log, []);
   assert.deepEqual(s.errors, []);
 });
 

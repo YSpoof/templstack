@@ -44,7 +44,7 @@ type handSource struct {
 
 // fakeTranslate returns hand-written JavaScript by case key and form.
 func fakeTranslate(sources map[string]map[string]handSource) translateFunc {
-	return func(key, form string, _ *token.FileSet, info *types.Info, files []*ast.File, expr ast.Expr) (transpile.JS, error) {
+	return func(key, form string, _ *token.FileSet, info *types.Info, files []*ast.File, expr ast.Expr, _ ...transpile.Option) (transpile.JS, error) {
 		h, ok := sources[key][form]
 		if !ok {
 			return transpile.JS{}, &transpile.Error{Pos: expr.Pos(), Msg: "no hand-written source"}

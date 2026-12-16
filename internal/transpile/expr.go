@@ -58,6 +58,12 @@ func (t *translator) expr(e ast.Expr) string {
 			t.reject(e.Pos(), "using the form "+types.ExprString(e)+" except to read Error, Pending, Failed, Progress, Sent or Total or to call Reset or Cancel")
 			break
 		}
+		if fn, ok := t.info.Uses[e.Sel].(*types.Func); ok {
+			if _, ok := t.declOf(fn); ok {
+				t.reject(e.Pos(), "using function "+t.goName(fn)+" except to call it")
+				break
+			}
+		}
 		t.reject(e.Pos(), "selector "+types.ExprString(e))
 	default:
 		t.reject(e.Pos(), describe(e))
@@ -92,7 +98,7 @@ func (t *translator) ident(id *ast.Ident) string {
 		return ""
 	case *types.Func:
 		if _, ok := t.declOf(obj); ok {
-			t.reject(id.Pos(), "using function "+id.Name+" except to call it")
+			t.reject(id.Pos(), "using function "+t.goName(obj)+" except to call it")
 			return ""
 		}
 	}

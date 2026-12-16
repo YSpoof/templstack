@@ -383,15 +383,23 @@ func (p *implicitPass) wrap(e parser.Expression, prefix string, start, end int) 
 // e.Value it is: it translates, reads a signal and has a text form that
 // fmt prints too. An expression that reads a signal but does not translate
 // is reported, because its author meant it to update; any other expression
-// is left to templ.
+// is left to templ. Only an expression that reads state may call functions
+// of other packages: one that reads none, or only a shard's arguments, is
+// rendered by the server as before they could be called, and no package is
+// read again for it.
 func (p *implicitPass) reactive(e parser.Expression) (start, end int, ok bool) {
 	expr, start, end := p.goExpr(e)
 	if expr == nil {
 		return 0, 0, false
 	}
-	js, err := transpile.Expr(p.fset, p.info, p.files, expr)
+	var options []transpile.Option
+	reads := p.readsState(expr)
+	if reads {
+		options = append(options, transpile.Sources(p.f.sources))
+	}
+	js, err := transpile.Expr(p.fset, p.info, p.files, expr, options...)
 	if err != nil {
-		if p.readsState(expr) {
+		if reads {
 			translationErrors(err, expr.Pos(), p.errorAt, p.where)
 		} else if name := p.sharedReading(expr); name != "" {
 			p.warn(e, rendersOnce+"; it calls "+name+", a shared handler function, which a reactive text cannot call; call a package function with the values instead")
@@ -719,24 +727,30 @@ func translationErrors(err error, pos token.Pos, errorAt func(token.Pos, string)
 	}
 }
 
-// places returns where for translationErrors: the place of a position in
-// the package's files, as the template's base name, line and column for a
-// generated file, and as the file's base name, line and column for any
-// other. The source map of each template is the one it has now, which is
-// the one fset's positions were read from.
-func places(fset *token.FileSet, list []*file) func(token.Pos) string {
+// places returns where for translationErrors: the place of a position, as
+// the template's base name, line and column for a file generated for the
+// package in dir, as the file's base name, line and column for another file
+// of dir, and as the file's path relative to root, the module's root, for a
+// file of another package. The source map of each template is the one it has
+// now, which is the one fset's positions were read from.
+func places(fset *token.FileSet, dir, root string, list []*file) func(token.Pos) string {
 	now := map[string]file{}
 	for _, f := range list {
-		now[f.goName] = *f
+		now[filepath.Join(dir, f.goName)] = *f
 	}
 	return func(pos token.Pos) string {
 		p := fset.Position(pos)
-		if f, ok := now[filepath.Base(p.Filename)]; ok {
+		if f, ok := now[p.Filename]; ok {
 			if e := f.errorAt(p, ""); e.Line > 0 {
 				return fmt.Sprintf("%s:%d:%d", filepath.Base(f.templPath), e.Line, e.Column)
 			}
 		}
-		return fmt.Sprintf("%s:%d:%d", filepath.Base(p.Filename), p.Line, p.Column)
+		name := filepath.Base(p.Filename)
+		if filepath.Dir(p.Filename) != dir {
+			name, _ = filepath.Rel(root, p.Filename)
+			name = filepath.ToSlash(name)
+		}
+		return fmt.Sprintf("%s:%d:%d", name, p.Line, p.Column)
 	}
 }
 

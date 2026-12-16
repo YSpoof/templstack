@@ -304,7 +304,8 @@ digest.
   (`docs/reactivity.md`).
   A reactive expression may also call `strings.HasPrefix`, `HasSuffix`,
   `Contains`, `Index`, `ReplaceAll`, `Split`, `TrimSpace`, `Join`,
-  `strconv.Itoa` and the functions of its own package
+  `strconv.Itoa`, the functions of its own package and the exported
+  functions of the other packages of its module
   (`docs/expressions.md`).
 - `github.com/yspoof/templstack/on`, imported by name: `on.Click`, one function per standard event,
   named after it in Go's mixed caps (`DblClick`, `KeyDown`, `FocusIn`);

@@ -17,7 +17,9 @@ Try: tap a few hearts, reload: they stay. The featured product's two hearts
 change together, and so does a second tab. "Favourites" shows a grid of them:
 a deferred shard, whose request carries the stored ids. "Save to my account"
 sends them to a procedure and clears the key. Close the tip: it stays closed
-in this tab, also after a reload, and shows again in a new tab. In the
+in this tab, also after a reload, and shows again in a new tab. "Mark seen"
+on a card stays for the tab too: one key per product (`stored:seen:p1`),
+computed at render from its id. In the
 developer tools, Application, Local storage: the key `favorites` holds a
 plain JSON array of ids.
 

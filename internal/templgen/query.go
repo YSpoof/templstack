@@ -12,11 +12,12 @@ import (
 
 // queries checks every call of Query, QueryFlag, Snapshot, LocalStorage and
 // SessionStorage of package rx in the file: the key a constant string by
-// its rule (storage keys have their own), and for the first three no
-// declaration in a shard component, where the URL cannot be the source and
-// a key could meet a second signal (add-url-state, add-snapshots,
-// add-query-flag, add-storage-signals). The type of the initial value is the
-// type checker's: Query's constraint names the four allowed types.
+// its rule (storage keys have their own, and may be computed), and for the
+// first three no declaration in a shard component, where the URL cannot be
+// the source and a key could meet a second signal (add-url-state,
+// add-snapshots, add-query-flag, add-storage-signals). The type of the
+// initial value is the type checker's: Query's constraint names the four
+// allowed types.
 func (r *rewriter) queries() {
 	shards := shardComponents(r.pkg)
 	for _, d := range r.ast.Decls {
@@ -59,12 +60,14 @@ func (r *rewriter) queries() {
 }
 
 // storageKey checks the key of a call of name (LocalStorage,
-// SessionStorage): a constant string by the storage key rule.
+// SessionStorage) by the storage key rule when it is a constant; any other
+// key is checked at render (refine-storage-signals).
 func (r *rewriter) storageKey(key ast.Expr, name string) {
-	if !r.constantName(key, "key of "+name, "favorites") {
+	tv := r.pkg.Info.Types[key]
+	if tv.Value == nil || tv.Value.Kind() != constant.String {
 		return
 	}
-	if k := constant.StringVal(r.pkg.Info.Types[key].Value); !render.ValidStorageKey(k) {
+	if k := constant.StringVal(tv.Value); !render.ValidStorageKey(k) {
 		r.errorAt(key.Pos(), "the key "+strconv.Quote(k)+" of "+name+" is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack")
 	}
 }

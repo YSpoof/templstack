@@ -21,7 +21,9 @@ Experimental. What works, each with its guide and its example
   `docs/templates.md`, `docs/forms.md`; `fieldcomponent`.
 - Expressions translated to JavaScript, the same result on both sides:
   `docs/expressions.md`; `expressions`.
-- Calls of package functions in expressions: `docs/functions.md`; `money`.
+- Calls of package functions in expressions, of the page's package and of
+  the other packages of its module: `docs/functions.md`; `money`,
+  `sharedfuncs`.
 - Derived values, effects, class and style toggles, structs and slices in
   state: `docs/reactivity.md`; `counter`, `effects`, `toggles`, `lists`.
 - Handler options, window and document events: `docs/reactivity.md`;

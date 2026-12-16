@@ -1,0 +1,1 @@
+page.templ:12:7: calling inner.Shout is not supported in a reactive expression

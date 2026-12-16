@@ -546,7 +546,10 @@ struct").
 ## Structure inside a shard
 
 `if`, `for` and `switch` that read a signal argument are current after every
-render again, with no warning. Reading state made inside the shard, a derived
+render again, with no warning. So is a text that reads only signal arguments
+and calls a function of another package of the module: the server renders it,
+and it follows the argument by the shard's render (`docs/functions.md`,
+"Functions of other packages"). Reading state made inside the shard, a derived
 value, procedure state or another shard's state warns (test data `testdata/golden/shards`):
 
 ```

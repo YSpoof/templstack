@@ -178,10 +178,12 @@ type translator struct {
 	sites        map[*ast.CallExpr]int // the number of each call of ui.After (device.go)
 	fset         *token.FileSet
 	// Called functions (funcs.go).
-	decls   map[*types.Func]funcDecl // every function declaration of the package, built on first use
-	chain   []*types.Func            // the functions whose bodies are being translated, outermost first
-	callPos token.Pos                // the call in the root expression that leads to the body
-	defs    []string                 // a definition per function reached, in the order they are reached
+	decls   map[*types.Func]funcDecl                               // every function declaration of the package, built on first use
+	sources func(*types.Package) (*types.Info, []*ast.File, error) // Sources
+	foreign map[string]*foreignPackage                             // what sources gave, by package path (foreign.go)
+	chain   []*types.Func                                          // the functions whose bodies are being translated, outermost first
+	callPos token.Pos                                              // the call in the root expression that leads to the body
+	defs    []string                                               // a definition per function reached, in the order they are reached
 	defined map[*types.Func]bool
 	panics  map[*types.Func]bool     // whether each function can panic (order.go)
 	wrapped map[*ast.BinaryExpr]bool // float products that stand in a conversion

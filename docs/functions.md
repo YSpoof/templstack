@@ -1,8 +1,9 @@
 # Functions in expressions
 
 A reactive expression, a handler and a called function may call functions: the
-ones declared in the same package, the mapped calls of packages `strings` and
-`strconv`, and `ParseInt` and `ParseDecimal`. `docs/expressions.md` has the
+ones declared in the same package, the exported ones of the other packages of
+the same module, the mapped calls of packages `strings` and `strconv`, and
+`ParseInt` and `ParseDecimal`. `docs/expressions.md` has the
 rest of the vocabulary and the rules every expression follows.
 
 ## Package functions
@@ -52,8 +53,9 @@ A called function:
 
 Otherwise its body accepts what a function literal's body accepts
 (`docs/expressions.md`), `switch` included. A method (`order.Total()`,
-`Order.Total(order)`), a function of another package other than the mapped
-calls below, and a function used as a value (`f := lineTotal`) are rejected.
+`Order.Total(order)`), a function of another module or of the standard library
+other than the mapped calls below (see "Functions of other packages"), and a
+function used as a value (`f := lineTotal`) are rejected.
 
 A rejection inside a called function is reported at the call in the
 template. The message names the function and the construct, and ends with the
@@ -105,6 +107,101 @@ whole argument of a conversion, `float64(a*b)` or to a named float type, and
 func fused(a, b, c float64) float64 { return float64(a*b) + c } // accepted
 func raw(a, b, c float64) float64 { return a*b + c }            // rejected: write float64(a * b)
 ```
+
+## Functions of other packages
+
+A reactive expression, a handler and a called function may also call an
+exported function declared at package level in another package of the same
+module: the module whose `go.mod` holds the page's package. Helpers that many
+pages need, such as input masks, live in one package instead of a copy in
+each page package (`examples/sharedfuncs`):
+
+```go
+// internal/masks/masks.go
+package masks
+
+func CPF(s string) string { ... digits(s) ... }
+
+func digits(s string) string { ... }
+```
+
+```templ
+<input { Bind(cpf)... } { on.Input(func(e Event) { cpf.Set(masks.CPF(e.Value())) })... }/>
+```
+
+Such a function follows every rule of a function of the page's own package:
+its signature, a body that reads only its parameters, its locals and
+constants, no recursion, no build constraints. It may call any function of its
+own package, exported or not, and the exported functions of the other packages
+of the module. The generator reads its body from the package's source, checked
+again with its bodies, only for a package a translated call reaches.
+
+Only code that runs in the browser anyway may call them: a handler, an
+explicit reactive construct (`Derived`, `Effect`, a marker such as `Attr`),
+and a plain expression that reads state. A plain expression that reads no
+state is rendered by the server, as before, and its call is never translated.
+In a shard, so is an expression that reads only signal arguments: `<b>{
+money.Format(total.Get()) }</b>` in `templ Cart(total Signal[int])` stays
+server-rendered and follows `total` by the shard's render
+(`internal/templgen/testdata/golden/crossshard`).
+
+A package belongs to the module when its import path is under the module's
+path and the nearest `go.mod` above its directory is the page's: a nested
+module below the application, with its own `go.mod`, is another module, built
+at the version the application requires, and a vendored copy of another
+module is another module.
+
+Everything the call reaches is public. The body of the function, of every
+function it reaches, unexported ones and those of third packages of the
+module included, and every constant they read, of any package, become part
+of the page's JavaScript, which anyone can read. Never call from reactive code
+a function that holds a secret or a rule that must stay on the server; call a
+procedure (`docs/server.md`) instead.
+
+Testing: a Go test of the helper covers Go only. The framework checks its own
+translation rules on both sides (`internal/coherence`), not your helper's
+result in the browser: keep helpers to what the rules of this file cover, and
+test a page that uses them in a browser when the result matters, as
+`examples/sharedfuncs` does.
+
+The output names it after its package: `masks$CPF` (`$` cannot occur in a Go
+name). As for a function of the page's package, each expression defines every
+function it reaches once, and carries its own copy:
+
+```js
+(raw) => { const masks$CPF = (s) => { ... masks$digits(s) ... }; const masks$digits = (s$1) => { ... }; return masks$CPF(raw.get()); }
+```
+
+Messages name the function with its package's name, and a rejection in its
+body ends with the place of the construct relative to the module's root:
+
+```
+page.templ:12:8: in function masks.CPF: using package variable table is not supported in a reactive expression (at internal/masks/masks.go:7:30)
+calling generic function masks.Pick is not supported in a reactive expression
+using function masks.CPF except to call it is not supported in a reactive expression
+calling masks.CPF, whose package does not type-check: /app/internal/masks/masks.go:9:9: undefined: x
+```
+
+The last one gives the first error of the package's check, with the file's
+full path; `go build` gives the same error.
+
+A function declared in a template of another package is allowed too; its
+place then points into that package's generated Go file, such as
+`internal/masks/masks_templ.go:14:3`, since the generator reads the generated
+Go of other packages, not their templates.
+
+What stays out, with the message of a function no rule allows, `calling
+uuid.NewString is not supported in a reactive expression`:
+
+- a package of another module, also one of the same workspace: its source and
+  version are those its own module chose, not the application's, and may
+  change without the application's source changing;
+- the standard library beyond the mapped calls below: their Go source is the
+  toolchain's, and the mapped helpers give Go's result where JavaScript
+  differs;
+- the framework's own packages (`rx`, `ui`, `on` and the others of
+  `github.com/yspoof/templstack`) beyond their mapped calls: their functions
+  run on the server only, or have a browser form of their own.
 
 ## Strings and parsing
 

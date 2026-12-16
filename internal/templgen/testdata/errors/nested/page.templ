@@ -1,0 +1,13 @@
+package nested
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/errors/nested/inner"
+)
+
+// Page calls a function of a module nested below its own.
+templ Page() {
+	{{ raw := State(ctx, "") }}
+	<p>{ inner.Shout(raw.Get()) }</p>
+}

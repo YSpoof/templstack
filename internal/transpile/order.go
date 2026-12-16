@@ -249,9 +249,10 @@ func (t *translator) panickingFunc(c *ast.CallExpr) bool {
 		return false
 	}
 	d, ok := t.declOf(fn)
-	if !ok || d.decl.Body == nil {
+	if !ok || d.decl == nil || d.decl.Body == nil {
 		return false
 	}
+	fn = d.fn
 	if can, ok := t.panics[fn]; ok {
 		return can
 	}
@@ -261,6 +262,7 @@ func (t *translator) panickingFunc(c *ast.CallExpr) bool {
 	// In progress counts as "cannot panic", so a recursive pair, which is
 	// rejected anyway, ends here.
 	t.panics[fn] = false
+	defer t.enter(d)()
 	can := false
 	ast.Inspect(d.decl.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
