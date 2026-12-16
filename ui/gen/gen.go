@@ -108,6 +108,15 @@ func Chain(parent *Middleware, pkg string, middleware ...func(http.Handler) http
 	return link.Chain(parent, pkg, middleware...)
 }
 
+// PublicCodeChain is Chain for a directory marked //templstack:middleware
+// publiccode: its middleware runs where Chain's would, but does not guard
+// the browser code of the packages at or below the directory, which stays
+// in the public exprs.js unless a deeper directory's middleware guards it.
+// Below a directory whose middleware guards code, that guard keeps it.
+func PublicCodeChain(parent *Middleware, pkg string, middleware ...func(http.Handler) http.Handler) *Middleware {
+	return link.PublicCodeChain(parent, pkg, middleware...)
+}
+
 // Behind returns h behind the middleware of m, the outermost first; for a
 // nil m it returns h. The request carries the chain, so a shard placed in
 // the page renders only when its own chain ran. A redirect (3xx with

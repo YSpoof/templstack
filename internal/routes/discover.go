@@ -25,6 +25,13 @@ const (
 	middlewareKind
 )
 
+// publicCode is the word of //templstack:middleware publiccode: the
+// middleware runs as without it, but guards no browser code (code.go of
+// package ui), so the code of the packages at or below its directory stays
+// in the public exprs.js, down to a deeper directory whose middleware
+// guards code.
+const publicCode = "publiccode"
+
 var kinds = map[string]kind{"page": pageKind, "layout": layoutKind, "error": errorKind, "handler": handlerKind, "middleware": middlewareKind}
 
 func (k kind) String() string {
@@ -91,7 +98,7 @@ type fn struct {
 	// params are the path parameters; for an error page, none.
 	params []param
 	// word is root or bare on a page or a layout that leaves the layouts
-	// above it out, or "".
+	// above it out, publiccode on a middleware that guards no code, or "".
 	word string
 	// methods are the methods a handler answers, GET answering HEAD too;
 	// none means every method.
@@ -301,8 +308,11 @@ func (t *tree) readFile(d *dir, f File) {
 			case k == handlerKind && isOpen(dv.args) && len(dv.args) > 1 && safe(withoutOpen(dv.args)):
 				t.errorAt(c.Slash, "//templstack:handler "+strings.Join(dv.args, " ")+": open lets other sites send requests that change state, "+
 					"and GET, HEAD and OPTIONS reach the handler from any site anyway: leave open out")
-			case len(dv.args) > 0 && (k == errorKind || k == middlewareKind):
-				t.errorAt(c.Slash, "//templstack:"+dv.word+" takes no arguments")
+			case k == errorKind && len(dv.args) > 0:
+				t.errorAt(c.Slash, "//templstack:error takes no arguments")
+			case k == middlewareKind && (len(dv.args) > 1 || len(dv.args) == 1 && dv.args[0] != publicCode):
+				t.errorAt(c.Slash, "//templstack:middleware takes no word or the word publiccode: //templstack:middleware publiccode runs the middleware as without it, "+
+					"but leaves the browser code of the packages at or below its directory public, in exprs.js, for a middleware that guards nothing (a logger, one that resolves the visitor)")
 			case fd == nil:
 				t.errorAt(c.Slash, "//templstack:"+dv.word+" must be in the doc comment of a function declaration: directly above it, with no blank line between")
 			case fd.Recv != nil:

@@ -5,14 +5,14 @@
 // once a second, never for capped or shutdown.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cards, flush, livePage, opened, tick, withTimers } from "./liveFake.mjs";
+import { cards, flush, livePage, openFrame, opened, tick, withTimers } from "./liveFake.mjs";
 import { onServerAnswer, serverAnswered, staleFetch } from "../stale.js";
 
 /**
  * openAndCut opens the page's last connection with frame and cuts it, as a
  * lost network would.
  */
-const openAndCut = async (page, frame = ["open", ["tool.cards"]]) => {
+const openAndCut = async (page, frame = openFrame(["tool.cards"])) => {
   const request = page.live.at(-1);
   request.respond(200);
   request.send(`${JSON.stringify(frame)}\n`);
@@ -71,15 +71,15 @@ test("an open frame naming 5000 keeps every wait at or under 5 s", async (t) => 
   withTimers(t, 0.99);
   const page = livePage([cards()]);
   await flush();
-  const waits = await waitsAfterCuts(page, 6, ["open", ["tool.cards"], 5000]);
+  const waits = await waitsAfterCuts(page, 6, openFrame(["tool.cards"], 5000));
   assert.deepEqual(waits, [1100, 2200, 4400, 4600, 4600, 4600]);
 });
 
-test("the last open frame's bound counts: one without a bound brings back 30 s", async (t) => {
+test("the last open frame's bound counts: one of 30000 brings back 30 s", async (t) => {
   withTimers(t);
   const page = livePage([cards()]);
   await flush();
-  assert.deepEqual(await waitsAfterCuts(page, 5, ["open", ["tool.cards"], 2000]), [1000, 2000, 2000, 2000, 2000]);
+  assert.deepEqual(await waitsAfterCuts(page, 5, openFrame(["tool.cards"], 2000)), [1000, 2000, 2000, 2000, 2000]);
   assert.deepEqual(await waitsAfterCuts(page, 1), [30_000]);
 });
 
@@ -93,7 +93,7 @@ test("an open frame with a bound outside 1000 to 30000 or not a whole number end
     page.live.at(-1).send('["reconnect"]\n');
     await flush();
     page.live.at(-1).respond(200);
-    page.live.at(-1).send(`${JSON.stringify(["open", ["tool.cards"], bound])}\n`);
+    page.live.at(-1).send(`${JSON.stringify(openFrame(["tool.cards"], bound))}\n`);
     await flush();
     assert.equal(page.state(), "lost", JSON.stringify(bound));
   }

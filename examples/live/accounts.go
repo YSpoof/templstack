@@ -47,6 +47,12 @@ func messages(account string) int {
 // pages only, and a page of no one learns nothing.
 var inbox = ui.NewShard0("live.inbox", Messages, ui.Live(ui.Audience(accountOf)))
 
+// arrived tells the open pages of one account that a message arrived: a
+// server event with the inbox's audience (ui.NewEvent, ui.EmitFor), which
+// the inbox page shows as a toast. A page hidden or not connected then
+// misses it; its inbox shows the count all the same.
+var arrived = ui.NewEvent("live:arrived", ui.Audience(accountOf))
+
 // SignIn is what the sign-in form sends.
 type SignIn struct{ Account string }
 
@@ -82,7 +88,8 @@ var signOut = ui.NewProc0("live.signOut", func(cx *ui.Cx) string {
 })
 
 // send gives account one more message: a webhook or a job would do the
-// same. Only the pages of that account render the inbox again.
+// same. Only the pages of that account render the inbox again, and only
+// they show the toast.
 var send = ui.NewProc1("live.send", func(_ *ui.Cx, account string) string {
 	if !slices.Contains(accounts, account) {
 		return "No such account."
@@ -91,5 +98,6 @@ var send = ui.NewProc1("live.send", func(_ *ui.Cx, account string) string {
 	store.inboxes[account]++
 	store.Unlock()
 	ui.InvalidateFor(inbox, account)
+	ui.EmitFor(arrived, account, "A message for "+account+" arrived.")
 	return ""
 })

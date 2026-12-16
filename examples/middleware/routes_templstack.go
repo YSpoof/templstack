@@ -242,7 +242,7 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM = templstackui.Chain(nil, "main", LogRequests)
+var templstackM = templstackui.PublicCodeChain(nil, "main", LogRequests)
 var templstackM_admin = templstackui.Chain(templstackM, "github.com/yspoof/templstack/examples/middleware/admin", templstackr_admin.RequireUser)
 
 // templstackMissing serves a path that names no page, behind the middleware

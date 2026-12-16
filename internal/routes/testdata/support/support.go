@@ -238,6 +238,12 @@ func Chain(parent *Middleware, pkg string, middleware ...func(http.Handler) http
 	return &Middleware{parent: parent, pkg: pkg, own: middleware}
 }
 
+// PublicCodeChain is Chain for a directory whose middleware guards no
+// browser code: the stand-in serves no code, so it is Chain.
+func PublicCodeChain(parent *Middleware, pkg string, middleware ...func(http.Handler) http.Handler) *Middleware {
+	return Chain(parent, pkg, middleware...)
+}
+
 // Behind returns h behind m's middleware, outermost first; for nil m, h.
 func Behind(m *Middleware, h http.Handler) http.Handler {
 	for ; m != nil; m = m.parent {

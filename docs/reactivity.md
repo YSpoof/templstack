@@ -638,6 +638,12 @@ all react to it: five dialogs sharing `app:close` all close. Give each component
 its own name, or send a payload that the handler compares (`if e.Detail() ==
 "orders" { ... }`).
 
+`on.Event` also takes a server event declared with `ui.NewEvent`, which the
+server sends from any goroutine over the page's live connection
+(`docs/serverevents.md`). It arrives on the window only:
+`on.Window(on.Event(toast, func(e Event) { msg.Set(e.Detail()) }))`; the
+generator refuses it on an element or the document.
+
 `e.Detail()` is the event's detail when it is a text, and the empty string
 for an event without one and for any other detail: a custom event of another
 script may carry an object, which never reaches a handler. The text is data:

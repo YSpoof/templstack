@@ -39,10 +39,10 @@ func TestLiveReconnectOpenFrame(t *testing.T) {
 	withLiveTimes(t, time.Hour, time.Hour)
 	server := liveServer(t)
 	for body, want := range map[string]string{
-		liveBody("uiLiveTest.fast", "uiLiveTest.slow"):   `["open",["uiLiveTest.fast","uiLiveTest.slow"],5000]`,
-		liveBody("uiLiveTest.public", "uiLiveTest.slow"): `["open",["uiLiveTest.public","uiLiveTest.slow"],10000]`,
-		liveBody("uiLiveTest.public"):                    `["open",["uiLiveTest.public"]]`,
-		liveBody("uiLiveTest.fast", "x.unknown"):         `["open",["uiLiveTest.fast"],5000]`,
+		liveBody("uiLiveTest.fast", "uiLiveTest.slow"):   `["open",["uiLiveTest.fast","uiLiveTest.slow"],[],5000,"ID"]`,
+		liveBody("uiLiveTest.public", "uiLiveTest.slow"): `["open",["uiLiveTest.public","uiLiveTest.slow"],[],10000,"ID"]`,
+		liveBody("uiLiveTest.public"):                    `["open",["uiLiveTest.public"],[],30000,"ID"]`,
+		liveBody("uiLiveTest.fast", "x.unknown"):         `["open",["uiLiveTest.fast"],[],5000,"ID"]`,
 	} {
 		c := connect(t, server, body, nil)
 		if line := c.next(t, 5*time.Second); line != want {

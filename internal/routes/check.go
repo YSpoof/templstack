@@ -158,6 +158,7 @@ func pageCovers(routes []*route, segments []string) bool {
 func (t *tree) check() []*route {
 	for _, d := range t.dirs {
 		t.checkDir(d)
+		t.checkPublicCode(d)
 	}
 	var routes []*route
 	for _, page := range t.pages {
@@ -171,6 +172,22 @@ func (t *tree) check() []*route {
 	t.cycles(routes)
 	t.sharedURLs()
 	return routes
+}
+
+// checkPublicCode refuses a middleware marked publiccode below one that
+// guards code: the guard above keeps the code of the packages below it, so
+// the word would either mislead its author or weaken that guard.
+func (t *tree) checkPublicCode(d *dir) {
+	if d.middleware == nil || d.middleware.word != publicCode {
+		return
+	}
+	for up := d.parent; up != nil; up = up.parent {
+		if m := up.middleware; m != nil && m.word != publicCode {
+			t.errorAt(d.middleware.pos, d.middleware.describe()+" is marked publiccode below "+m.describe()+" at "+m.where+", which guards the code of every package below it: "+
+				"code a guard keeps cannot be made public below it; drop publiccode, or put the public code in a package outside the middleware of "+t.dirName(up))
+			return
+		}
+	}
 }
 
 // sharedURLs reports two directories that are not groups and have the same

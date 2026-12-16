@@ -61,9 +61,7 @@ var liveProtocols = []struct {
 // deadline, over HTTP/2 and HTTP/1.1.
 func TestLiveDeadlineBetweenFrames(t *testing.T) {
 	withLiveTimes(t, 500*time.Millisecond, time.Hour)
-	old := streamWriteTimeout
-	streamWriteTimeout = 200 * time.Millisecond
-	t.Cleanup(func() { streamWriteTimeout = old })
+	setWriteTimeout(t, 200*time.Millisecond)
 	for _, tc := range liveProtocols {
 		t.Run(tc.what, func(t *testing.T) {
 			c := connect(t, deadlineServer(t, tc.h2, 0), liveBody("uiLiveTest.public"), nil)

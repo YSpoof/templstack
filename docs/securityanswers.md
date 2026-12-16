@@ -1,7 +1,8 @@
 # Security: answers, addresses and events
 
 For an application author: what a redirect, a failure, a path rule, an error
-report, the address of the page and an emitted event can and cannot do. The rest of the security page
+report, the address of the page, an emitted event and a server event can and
+cannot do. The rest of the security page
 is `docs/security.md`.
 
 ## Events a procedure emits
@@ -28,6 +29,22 @@ can do with that is narrow [`ui/emit.go`, `browser/appEvents.js`]:
 
 The detail goes to every listener of the name on the page: put nothing in it
 that the visitor may not see, as for any result.
+
+## Server events and attached streams
+
+`docs/serverevents.md`, "Who hears"; attached streams: `docs/security.md`, "Streams". A page hears a server event only when
+its live connection kept the name: the event's route tree serves the
+handler, the chain of the package that declared it hands on a request for
+`/_templstack/event/NAME`, and, with `ui.Audience`, the page's audience is
+the one `ui.EmitFor` names, read by `fn` on the server, never sent by the
+browser. No endpoint takes an event from a page: a page cannot make the
+server tell another page anything. Unlike a refresh frame, a detail is
+content: keep it to what every listener of its audience may see. A sign-in
+or sign-out ends at once the other connections of this process that carried
+the old session; on other replicas, and for a change of role in the
+application's store, the connection's maximum age bounds it, 11 minutes.
+Details are text of at most 256 bytes, dispatched as a `CustomEvent`'s
+detail, never put in markup; 64 events wait per connection at most.
 
 ## URL state
 

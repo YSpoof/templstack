@@ -67,8 +67,8 @@ file: the packages outside the tree that register tables); never one of a
 package the root does not import, a third-party library or another module of
 the workspace included, and never one of another tree
 (`TestTablePackagesAcrossModules`, `TestExpressionCodeOfATree`). The tables of
-a package at or below a directory with middleware are not in it: each such
-directory's code is a module of the tree, `code-ID.js` in the runtime
+a package at or below a directory with middleware are not in it, unless the
+middleware is marked `publiccode`: each such directory's code is a module of the tree, `code-ID.js` in the runtime
 directory, served only behind that directory's middleware
 (`docs/middleware.md`, Code behind middleware); another tree's handler answers
 its name as an unknown file (`TestCodeModuleOfATree`).

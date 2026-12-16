@@ -116,6 +116,17 @@ func TestLiveAudienceInTheBrowser(t *testing.T) {
 		t.Errorf("shard requests after a message for ann: ann %d, bob %d, no one %d; want 1, 0, 0", a-ann, b-bob, n-nobody)
 	}
 
+	// The toast, a server event for ann's account (ui.EmitFor): bob's page
+	// sends, ann's page shows it, bob's and no one's do not.
+	pages["bob"].click(".send-ann")
+	pages["ann"].waitFor(`document.querySelector(".toast").textContent === "A message for ann arrived."`)
+	time.Sleep(300 * time.Millisecond)
+	for _, account := range []string{"bob", ""} {
+		if got := pages[account].evaluate(`document.querySelector(".toast").textContent`); got != `""` {
+			t.Errorf("the toast of %q's page: %s", account, got)
+		}
+	}
+
 	// Hidden during the message: ann's page renders it when shown; bob's,
 	// hidden and shown too, asks for nothing.
 	for _, account := range []string{"ann", "bob"} {

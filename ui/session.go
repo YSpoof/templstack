@@ -77,7 +77,13 @@ func currentSession(rec *render.Request) string {
 		}
 		return sessionID(rec.PlainCookies(), c.Value)
 	}
-	token, _ := rec.Incoming(wire)
+	return incomingSession(rec)
+}
+
+// incomingSession returns the id of the session the request's cookie
+// carried as it arrived, or "": never one that code of the request set.
+func incomingSession(rec *render.Request) string {
+	token, _ := rec.Incoming(wireName(rec.PlainCookies(), sessionCookie))
 	if b, err := tokenEncoding.DecodeString(token); err != nil || len(b) != tokenBytes {
 		return ""
 	}

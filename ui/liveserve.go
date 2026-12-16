@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -20,9 +21,11 @@ import (
 )
 
 // The live connection (design decisions 1, 3, 5, 8 and 10 of
-// add-live-shards): POST livePath with the names of the page's live shards
-// and the generation it saw of each; the answer is a line of JSON per frame
-// until the connection ends.
+// add-live-shards, and add-server-events): POST livePath with the names of
+// the page's live shards, with the generation it saw of each, and of the
+// server events it listens to; the answer is a line of JSON per frame until
+// the connection ends: refresh frames, server events and the frames of the
+// restarting streams attached to it (streamattach.go).
 
 // livePath is where live connections arrive.
 const livePath = AssetsPath + "live"
@@ -56,6 +59,7 @@ var liveEndpoint = endpoint{refused: "ui: live connection refused", key: "live"}
 const (
 	liveFrameOpen      = "open"
 	liveFrameRefresh   = "refresh"
+	liveFrameEvent     = "event"
 	liveFrameReconnect = "reconnect"
 )
 
@@ -91,7 +95,7 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	if srv, _ := r.Context().Value(http.ServerContextKey).(*http.Server); srv == nil || srv.ReadTimeout <= 0 || srv.ReadTimeout > liveBodyTimeout {
 		_ = rc.SetReadDeadline(time.Now().Add(liveBodyTimeout))
 	}
-	sent, err := readLiveBody(http.MaxBytesReader(rw, r.Body, liveMaxBody))
+	sent, listened, err := readLiveBody(http.MaxBytesReader(rw, r.Body, liveMaxBody))
 	if err != nil {
 		refuseBody(rw, err)
 		return
@@ -105,8 +109,15 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	w := &liveWriter{rw: rw, rc: rc}
 	_ = w.rc.SetWriteDeadline(time.Time{})
 	defer endDeadline(rc)
-	kept, audiences := keptNames(r, sent)
-	conn = hub.register(kept, audiences)
+	defer w.close() // before the handler returns: attached streams write no more
+	kept := keptNames(r, sent, listened)
+	kept.listed, kept.w = len(sent)+len(listened), w
+	// The session the cookie carried as the request arrived: never one a
+	// chain set during the checks.
+	if rec := render.RequestFrom(r.Context()); rec != nil {
+		kept.session = incomingSession(rec)
+	}
+	conn = hub.register(kept)
 	// Registered before the first write, so a shutdown that begins right
 	// after it still ends the connection.
 	shutdown := shutdownOf(r)
@@ -116,16 +127,17 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Accel-Buffering", "no") // nginx would deliver the frames at the end
 	cause := serveFrames(r.Context(), w, conn, shutdown)
-	slog.DebugContext(r.Context(), "ui: live connection ended", "cause", cause, "names", len(kept))
+	slog.DebugContext(r.Context(), "ui: live connection ended", "cause", cause, "names", len(conn.names), "events", len(conn.events))
 }
 
 // serveFrames writes the frames of the connection c and returns the cause
 // of its end.
 func serveFrames(ctx context.Context, w *liveWriter, c *liveConn, shutdown <-chan struct{}) string {
-	if !w.write(openFrame(c.names)) {
+	events := slices.Sorted(maps.Keys(c.events))
+	if !w.write(openFrame(c.names, events, c.id)) {
 		return "lost"
 	}
-	if len(c.names) == 0 {
+	if c.listed > 0 && len(c.names) == 0 && len(events) == 0 {
 		return "refused" // the page closes it; nothing would come
 	}
 	age := time.NewTimer(liveMaxAge + rand.N(liveMaxAge/10+1))
@@ -143,12 +155,32 @@ func serveFrames(ctx context.Context, w *liveWriter, c *liveConn, shutdown <-cha
 			w.write(liveFrame(liveFrameReconnect))
 			return "reconnect"
 		case <-ping.C:
+			// One that keeps no name and holds no attached stream gives its
+			// place in the count back; a page that still wants it connects
+			// again at once.
+			if len(c.names) == 0 && len(events) == 0 && !hub.holdsStreams(c) {
+				w.write(liveFrame(liveFrameReconnect))
+				return "reconnect"
+			}
 			if !w.write(liveFrame(framePing)) {
 				return "lost"
 			}
 		case <-c.wake:
-			for _, f := range hub.take(c) {
+			work := hub.take(c)
+			switch work.kick {
+			case liveFrameReconnect:
+				w.write(liveFrame(liveFrameReconnect))
+				return "reconnect"
+			case "lost": // its queue was full: the page connects again
+				return "lost"
+			}
+			for _, f := range work.refreshes {
 				if !w.write(liveFrame(liveFrameRefresh, f.name, f.gen)) {
+					return "lost"
+				}
+			}
+			for _, frame := range work.events {
+				if !w.write(frame) {
 					return "lost"
 				}
 			}
@@ -168,8 +200,17 @@ func liveFrame(fields ...any) []byte {
 // after the flush: on HTTP/2 a deadline left set resets the stream when it
 // passes, though no write is pending.
 type liveWriter struct {
-	rw http.ResponseWriter
-	rc *http.ResponseController
+	mu     sync.Mutex // one frame at a time: streams write from their goroutines
+	rw     http.ResponseWriter
+	rc     *http.ResponseController
+	closed bool // the handler returns: nothing writes any more
+}
+
+// close has every later write fail, before the handler returns.
+func (w *liveWriter) close() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.closed = true
 }
 
 // write writes and flushes frame and reports whether the client still
@@ -177,7 +218,12 @@ type liveWriter struct {
 // without Flush delivers the frames late, and the page's missing pings
 // make it connect again.
 func (w *liveWriter) write(frame []byte) bool {
-	_ = w.rc.SetWriteDeadline(time.Now().Add(streamWriteTimeout))
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closed {
+		return false
+	}
+	_ = w.rc.SetWriteDeadline(time.Now().Add(writeTimeout()))
 	if _, err := w.rw.Write(frame); err != nil {
 		return false
 	}
@@ -188,29 +234,68 @@ func (w *liveWriter) write(frame []byte) bool {
 	return true
 }
 
-// readLiveBody reads {"shards": {NAME: GEN, ...}} strictly, to its end, so
-// the server's background read runs without a read deadline afterwards:
-// at most liveMaxNames names, each once, GEN a whole number from 0 to
-// liveGenMax.
-func readLiveBody(body io.Reader) (map[string]uint64, error) {
+// liveBodyForm is the form of a connection's body, for messages.
+const liveBodyForm = `the body is {"shards": {NAME: GEN}, "events": [NAME]}, events optional`
+
+// readLiveBody reads {"shards": {NAME: GEN, ...}, "events": [NAME, ...]}
+// strictly, the events optional, the two keys in either order, to its end,
+// so the server's background read runs without a read deadline afterwards:
+// at most liveMaxNames names of both kinds together, each once, GEN a
+// whole number from 0 to liveGenMax.
+func readLiveBody(body io.Reader) (sent map[string]uint64, events []string, err error) {
 	dec := jsontext.NewDecoder(body) // refuses repeated names and invalid UTF-8
 	if err := expect(dec, '{', "an object"); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	tok, err := dec.ReadToken()
-	if err != nil {
-		return nil, err
+	names := 0
+	count := func() error {
+		if names++; names > liveMaxNames {
+			return fmt.Errorf("more than %d names", liveMaxNames)
+		}
+		return nil
 	}
-	if tok.Kind() != '"' || tok.String() != "shards" {
-		return nil, errors.New(`the body is {"shards": {NAME: GEN}}`)
+	for dec.PeekKind() != '}' {
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return nil, nil, err
+		}
+		switch tok.String() {
+		case "shards":
+			sent, err = readLiveShards(dec, count)
+		case "events":
+			events, err = readLiveEvents(dec, count)
+		default:
+			err = errors.New(liveBodyForm)
+		}
+		if err != nil {
+			return nil, nil, err
+		}
 	}
+	if sent == nil {
+		return nil, nil, errors.New(liveBodyForm)
+	}
+	if _, err := dec.ReadToken(); err != nil { // the closing brace
+		return nil, nil, err
+	}
+	if _, err := dec.ReadToken(); err != io.EOF {
+		if readError(err) != nil {
+			return nil, nil, err
+		}
+		return nil, nil, errors.New("data after the object")
+	}
+	return sent, events, nil
+}
+
+// readLiveShards reads the object of shards of a connection's body,
+// calling count for each name.
+func readLiveShards(dec *jsontext.Decoder, count func() error) (map[string]uint64, error) {
 	if err := expect(dec, '{', "an object of shards"); err != nil {
 		return nil, err
 	}
 	sent := map[string]uint64{}
 	for dec.PeekKind() != '}' {
-		if len(sent) == liveMaxNames {
-			return nil, fmt.Errorf("more than %d names", liveMaxNames)
+		if err := count(); err != nil {
+			return nil, err
 		}
 		tok, err := dec.ReadToken()
 		if err != nil {
@@ -226,61 +311,85 @@ func readLiveBody(body io.Reader) (map[string]uint64, error) {
 		}
 		sent[name], _ = strconv.ParseUint(string(raw), 10, 64)
 	}
-	for range 2 { // the closing braces
-		if _, err := dec.ReadToken(); err != nil {
-			return nil, err
-		}
-	}
-	if _, err := dec.ReadToken(); err != io.EOF {
-		if readError(err) != nil {
-			return nil, err
-		}
-		return nil, errors.New("data after the object")
-	}
-	return sent, nil
+	_, err := dec.ReadToken() // the closing brace
+	return sent, err
 }
 
-// keptNames returns the names of sent a connection of r keeps, with the
-// generation the page saw, and the audience of each that has one: those
-// of live shards that r's handler serves and whose own chain hands on a
-// request to the shard's endpoint path. Unknown, not live, other-tree and
-// refused names are left out alike. The cookies a chain sets are dropped
-// after each run, but for a deletion of the session cookie; a run's
-// failures are told before the first frame.
-func keptNames(r *http.Request, sent map[string]uint64) (kept map[string]uint64, audiences map[string]string) {
+// readLiveEvents reads the array of server events of a connection's body,
+// each a string once, calling count for each.
+func readLiveEvents(dec *jsontext.Decoder, count func() error) ([]string, error) {
+	if err := expect(dec, '[', "an array of events"); err != nil {
+		return nil, err
+	}
+	events := []string{}
+	for dec.PeekKind() != ']' {
+		if err := count(); err != nil {
+			return nil, err
+		}
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return nil, err
+		}
+		if tok.Kind() != '"' || slices.Contains(events, tok.String()) {
+			return nil, errors.New("the events are names, each once")
+		}
+		events = append(events, tok.String())
+	}
+	_, err := dec.ReadToken() // the closing bracket
+	return events, err
+}
+
+// keptNames returns what a connection of r keeps of sent, the live shards
+// with the generation the page saw of each, and of events, the server
+// events the page listens to, with the audience of each that has one:
+// those of live shards and declared events that r's handler serves and
+// whose own chain hands on a request to the item's path. Unknown, not
+// live, other-tree and refused names are left out alike. The cookies a
+// chain sets are dropped after each run, but for a deletion of the session
+// cookie; a run's failures are told before the first frame.
+func keptNames(r *http.Request, sent map[string]uint64, events []string) liveKept {
 	fs := &failures{}
 	defer fs.report()
 	ctx := context.WithValue(r.Context(), failuresKey{}, fs)
-	kept, audiences = map[string]uint64{}, map[string]string{}
+	kept := liveKept{shards: map[string]uint64{}, audiences: map[string]string{}, events: map[string]string{}}
 	for _, name := range slices.Sorted(maps.Keys(sent)) {
 		sh := lookupShard(name)
 		if sh == nil || !sh.live || !servedHere(ctx, shardEndpoint.key, name) {
 			continue
 		}
-		if audience, handed := handsOn(r.WithContext(ctx), sh, name); handed {
-			kept[name] = sent[name]
+		if audience, handed := handsOn(r.WithContext(ctx), shardEndpoint.key, name, shardPath+name, sh.audience); handed {
+			kept.shards[name] = sent[name]
 			if audience != "" {
-				audiences[name] = audience
+				kept.audiences[name] = audience
 			}
 		}
 	}
-	return kept, audiences
+	for _, name := range slices.Sorted(slices.Values(events)) {
+		ev := lookupEvent(name)
+		if ev == nil || !servedHere(ctx, eventKey, name) {
+			continue
+		}
+		if audience, handed := handsOn(r.WithContext(ctx), eventKey, name, eventPath+name, ev.audience); handed {
+			kept.events[name] = audience
+		}
+	}
+	return kept
 }
 
-// handsOn runs the chain of shard name, sh, once for a copy of r with the
-// shard's endpoint path and an empty body, discarding its answer, and
-// reports whether it handed the request on, and the audience of the page
-// (Audience) for the context it handed on. A panic of the chain, or a
-// failed audience, is logged and told, and refuses. The request record's
-// cookies are restored afterwards.
-func handsOn(r *http.Request, sh *shard, name string) (audience string, handed bool) {
+// handsOn runs the chain of name, a live shard or a server event as kind
+// says, once for a copy of r with path, the item's own, and an empty body,
+// discarding its answer, and reports whether it handed the request on, and
+// the audience of the page by audienceFn (nil for none) for the context it
+// handed on. A panic of the chain, or a failed audience, is logged and
+// told, and refuses. The request record's cookies are restored afterwards.
+func handsOn(r *http.Request, kind, name, path string, audienceFn func(ctx context.Context) string) (audience string, handed bool) {
 	var failed error
 	listen := func(_ http.ResponseWriter, r *http.Request) {
 		handed = true
 		defer recoverPanic(&failed) // a panic of the audience's function
-		audience, failed = sh.audienceOf(r.Context())
+		audience, failed = audienceOf(r.Context(), audienceFn)
 	}
-	if m := chainOf(shardEndpoint.key, name); m == nil {
+	if m := chainOf(kind, name); m == nil {
 		listen(nil, r)
 	} else {
 		if rec := render.RequestFrom(r.Context()); rec != nil {
@@ -288,7 +397,7 @@ func handsOn(r *http.Request, sh *shard, name string) (audience string, handed b
 			defer rec.Reset(saved) // keeps a deletion of the session cookie
 		}
 		check := r.Clone(r.Context())
-		check.URL.Path, check.URL.RawPath, check.RequestURI = shardPath+name, "", shardPath+name
+		check.URL.Path, check.URL.RawPath, check.RequestURI = path, "", path
 		check.Body, check.ContentLength, check.GetBody = http.NoBody, 0, nil
 		var err error
 		func() {
@@ -296,14 +405,14 @@ func handsOn(r *http.Request, sh *shard, name string) (audience string, handed b
 			serveChain(&discardWriter{header: http.Header{}}, check, m, listen)
 		}()
 		if err != nil {
-			logFailure(check, Failure{Kind: shardEndpoint.key, Name: name, Status: http.StatusInternalServerError, Err: err},
-				"ui: a shard's middleware panicked during a live connection's checks", "shard", name, "error", err)
+			logFailure(check, Failure{Kind: kind, Name: name, Status: http.StatusInternalServerError, Err: err},
+				"ui: a "+kind+"'s middleware panicked during a live connection's checks", kind, name, "error", err)
 			return "", false
 		}
 	}
 	if failed != nil {
-		logFailure(r, Failure{Kind: shardEndpoint.key, Name: name, Status: http.StatusInternalServerError, Err: failed},
-			"ui: a live shard's audience failed during a live connection's checks", "shard", name, "error", failed)
+		logFailure(r, Failure{Kind: kind, Name: name, Status: http.StatusInternalServerError, Err: failed},
+			"ui: the audience of a live "+kind+" failed during a live connection's checks", kind, name, "error", failed)
 		return "", false
 	}
 	return audience, handed

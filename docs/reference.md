@@ -18,7 +18,8 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Poll: MS` | response of a shard request, 200 or unchanged 204: the wait before the next poll that `ui.PollIn` asked for, 0 (stop) or 1000 to 86400000; `docs/shardoptions.md` |
 | `X-Templstack-Digest` | response of a successful shard request: the digest of its content, 22 characters of base64url. Request: the digest of the content the page shows, sent while the instance's values are those it was rendered for; the same digest is answered 204 without a body; `docs/shards.md` |
 | `X-Templstack-Redirect` | response, status 204: the destination of a redirect, for a page fetched with `X-Templstack-Navigate: 1`, a procedure call, a shard request or a form submission; `docs/server.md` |
-| `X-Templstack-Live: reconnect` | response, any status, whose request started a session (`ui.StartSession`) or ended one it carried (`ui.EndSession`): the page makes its live connection again, which keeps the audience it started with; not acted on for the live connection's own answer; `docs/liveshards.md`, "Audiences" |
+| `X-Templstack-Live: reconnect` | response, any status, whose request started a session (`ui.StartSession`) or ended one it carried (`ui.EndSession`): the page makes its live connection again, which keeps the audience it started with; not acted on for the live connection's own answer; the other live connections of the session the request carried, in this process, get `["reconnect"]`; `docs/liveshards.md`, "Audiences" |
+| `X-Templstack-Attach` | request of a stream declared with `ui.Restart`: `CONN.ID`, the page's live connection and the stream's id, from 1 to 2^31 - 1; its values then arrive on the connection. Response: `attached` (200, empty body), or with 409 `stale` (connection unknown, ended or of another session) or `full` (32 streams); `docs/streams.md`, `docs/liveshards.md` |
 | `X-Templstack-Stay` | response of a form submission of the runtime, status 204: `1` after `cx.Stay()`, `keep` after `cx.Stay(ui.KeepValues)`; the page stays; status 200 `application/json` `{"shards": [...]}` when it carries the render of shards (`ui.Refreshes`, `docs/singleflight.md`); `docs/forms.md` |
 | `X-Templstack-Flash` | response of a procedure call or a form submission of the runtime, status 2xx or 422, that does not redirect: the flash of `ui.Flash`: `kind:text` form-encoded as Go's `url.QueryEscape` writes it (a space as `+`, every byte but `A-Z a-z 0-9 - _ . ~` as `%XX`); the runtime decodes it and dispatches `templstack:flash` with `detail: { kind, text }`, which a page script reads instead of the header; `docs/sessions.md` |
 
@@ -92,13 +93,14 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | Path | Meaning |
 | --- | --- |
 | `runtime-HASH/NAME` | the runtime directory, which `@ui.Scripts()` loads: HASH names the runtime's modules (24 hexadecimal digits, the same in every mode and in every build of one framework version); its modules are cached for a year (`Cache-Control: public, max-age=31536000, immutable`); `exprs.js` and `pages.js` there are those of the plain paths, revalidated; another HASH, a deeper path or an unknown name answers 404 with `Cache-Control: no-store` |
-| `runtime-HASH/code-ID.js` | `GET`: the code of the packages behind a directory's middleware (ID: 24 hexadecimal digits of the SHA-256 of the directory's import path), only through that directory's whole chain; `Cache-Control: private, no-cache` (a `no-store` the middleware set stays); a name of no module of the handler's tree answers 404 with `no-store`; `docs/middleware.md`, Code behind middleware |
+| `runtime-HASH/code-ID.js` | `GET`: the code of the packages behind a directory's middleware, unless the middleware is marked `publiccode` (ID: 24 hexadecimal digits of the SHA-256 of the directory's import path), only through that directory's whole chain; `Cache-Control: private, no-cache` (a `no-store` the middleware set stays); `ui.CodeRequest(r)` tells such a request; a name of no module of the handler's tree answers 404 with `no-store`; `docs/middleware.md`, Code behind middleware |
 | `runtime.js` and the other modules | the browser runtime, from `browser/`, revalidated on every use |
-| `exprs.js` | the JavaScript of the reactive expressions the handler's route tree serves, but those behind middleware, which are in code modules (`docs/trees.md`, "What a handler serves"); in a program without trees every one; `docs/security.md` |
+| `exprs.js` | the JavaScript of the reactive expressions the handler's route tree serves, but those behind middleware not marked `publiccode`, which are in code modules (`docs/trees.md`, "What a handler serves"); in a program without trees every one; `docs/security.md` |
 | `pages.js` | the page list of the handler's route tree for navigation, with `!` entries for paths never a page; `docs/navigation.md` |
 | `call/NAME` | `POST`: procedure NAME; `docs/server.md` |
 | `shard/NAME` | `POST`: shard NAME renders again; `docs/shards.md` |
-| `live` | `POST`: the live connection of a visible page with live shards, answered by `application/x-ndjson` frames; `docs/liveshards.md` |
+| `live` | `POST`: the live connection of a visible page with live shards, server event handlers or restarting streams, answered by `application/x-ndjson` frames; `docs/liveshards.md` |
+| `live/detach` | `POST` `{"conn": CONN, "streams": [ID]}`: stops attached streams of that connection, 204; `docs/liveshards.md` |
 | `stream/NAME` | `POST`: stream NAME, answered by `application/x-ndjson` frames; `docs/server.md` |
 | `dev/events` | event stream, only with `TEMPLSTACK_DEV=1`; `docs/dev.md` |
 | `styles-HASH.css` | the built stylesheet, cached for a year; another `HASH` answers 404; `docs/styles.md` |
@@ -161,7 +163,7 @@ Each stands in the comment block above a declaration (`docs/routing.md`).
 | `//templstack:handler` | `METHODS [open]`: upper-case methods, `open` last: `POST open` |
 | `//templstack:links` | none; above the package clause of a package without pages, which gets `links_templstack.go` |
 | `//templstack:slash` | none; above the package clause of a file of the root package, once per tree: the tree's page addresses end in `/`, the other form answers 308 (`docs/routing.md`, Trailing slash) |
-| `//templstack:middleware` | none; above `func(next http.Handler) http.Handler`, one per directory: runs before what the directory and those below serve, the code module of their packages included |
+| `//templstack:middleware` | none, or `publiccode`; above `func(next http.Handler) http.Handler`, one per directory: runs before what the directory and those below serve, the code module of their packages included; `publiccode` leaves their code in the public `exprs.js` (no module) for a middleware that guards nothing, refused below a middleware that guards code (`docs/middleware.md`, Code behind middleware) |
 
 ## Files the tools write
 
@@ -245,6 +247,10 @@ digest.
   `TrustOrigin` and `AllowRedirect` return an error for a malformed origin,
   which then admits nothing: check it, as in
   `if err := ui.AllowRedirect(origin); err != nil { log.Fatal(err) }`.
+  `CodeRequest(r *http.Request) bool` reports a request for a code module
+  (`GET` or `HEAD` of its address), for a middleware to leave out side
+  effects, never to decide access (`docs/middleware.md`, "Code requests in a
+  middleware").
   `Secret(key []byte) error` sets the program's secret, at least 32 bytes,
   from which the keys of the flash cookie and of direct uploads' references
   are derived (`docs/directuploads.md`), so replicas that share it
@@ -259,7 +265,12 @@ digest.
   (a `RefreshOption`, also a `FormOption`), the shards whose render the
   answer may carry (`docs/singleflight.md`), and the call policy, `CallPolicy`
   with `Overlap` (default), `Drop`, `Latest`, `Queue` (`docs/server.md`).
-  Events: `Cx.Emit` (`docs/server.md`).
+  Events: `Cx.Emit` (`docs/server.md`). Server events: `Event` (a string
+  type), `NewEvent(name string, options ...LiveOption) Event`, with at most
+  one `Audience` and one `Reconnect`; `Emit(ev Event, detail string)` to
+  every page that listens, `EmitFor(ev Event, audience, detail string)` to
+  one audience's pages, from any goroutine, at most once, 256 bytes of text
+  (`docs/serverevents.md`).
   Streams: `NewStream0` to `NewStream3`, `Stream0` to `Stream3` (`Each`,
   `Pending`, `Failed`), `StreamOption`, `StreamLimits` (`docs/server.md`);
   `NoLimit` (a `StreamLimits` field's value) and `Restart` (an option), for
@@ -332,7 +343,8 @@ digest.
   (`docs/expressions.md`).
 - `github.com/yspoof/templstack/on`, imported by name: `on.Click`, one function per standard event,
   named after it in Go's mixed caps (`DblClick`, `KeyDown`, `FocusIn`);
-  `on.Event("my-event", h)` for a custom event; `on.Window(h)` and
+  `on.Event("my-event", h)` for a custom event, `on.Window(on.Event(ev, h))`
+  for a server event `ev` (`docs/serverevents.md`); `on.Window(h)` and
   `on.Document(h)` bind `h` to the window or the document, with the functions
   of their own events (`on.PopState`, `on.HashChange`, `on.Storage`,
   `on.Online`, `on.Offline`, `on.Message`, `on.PageShow`, `on.PageHide`,
@@ -424,7 +436,9 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | a shard's polling interval | 1 s to 24 h; after failures at most 8 times it |
 | a wait `ui.PollIn` asks for | 0, or 1 s to 24 h, clamped (`pollMinMs`, `pollMaxMs` of `browser/testdata/shards.json`) |
 | a live shard's generation in its marker, `live=GEN` | 0 to 2^53 - 1 (`liveGenMax`) |
-| live connections, names per connection, body | 1000, 64 (`liveNames`), 64 KiB (`docs/liveshards.md`) |
+| live connections, names per connection (shards and events), body | 1000, 64 (`liveNames`), 64 KiB (`docs/liveshards.md`) |
+| server events: a detail, frames queued per connection | 256 bytes, 64 (`liveQueued`; beyond, the connection ends as lost) (`docs/serverevents.md`) |
+| attached streams per connection, a detach, a value line | 32 (`liveStreams`), 32 ids and 1 KiB, the stream frame limit and 32 bytes (`docs/streams.md`) |
 | live frames: per shard, a line, ping, maximum age | one per 100 ms (`liveFrameMs`), the same per audience, 4 KiB (`liveLineBytes`), 15 s, 10 min plus up to a tenth |
 | a live shard's audience, generations of its audiences | 256 bytes, 100 000 per shard (`docs/liveshards.md`, "Audiences") |
 | frame-caused shard requests under way per page | 4 (`liveRequests`) |

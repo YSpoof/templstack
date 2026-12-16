@@ -42,6 +42,9 @@ var Clock = ui.NewShard0("web.clock", func() templ.Component { return templ.Raw(
 // Photos is a live shard of the root: the desktop page's photos.
 var Photos = ui.NewShard0("desk.photos", func() templ.Component { return templ.Raw("photos") }, ui.Live())
 
+// Uploaded is a server event of the tree web.
+var Uploaded = ui.NewEvent("desk:uploaded")
+
 // Via calls f, with code of web on the stack: f runs as web's caller and
 // web's code at once.
 //

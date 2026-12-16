@@ -71,7 +71,10 @@ const pause = (ms, doc, signal) => {
  * announced when its run was announced already; the function's own error
  * and a stop are thrown as they are. The end of the server (a ["shutdown"]
  * frame) is no failure: the stream starts again quietly, after a wait
- * spread over restartTiming.downMs.
+ * spread over restartTiming.downMs; nor is the planned end of the live
+ * connection an attached stream rode (its reconnect, the page hidden), after
+ * which it starts again once the page is shown: at once after an attempt
+ * that stayed open restartTiming.openMs, else after the growing wait.
  */
 export const restarting = async ({ attempt, halted, signal, doc, busy, failed, announce }) => {
   let n = 0;
@@ -79,6 +82,7 @@ export const restarting = async ({ attempt, halted, signal, doc, busy, failed, a
   for (;;) {
     let openedAt = null;
     let down = false; // the attempt ended with the server's end
+    let planned = false; // the attempt ended with its live connection's planned end
     try {
       const answer = await attempt(() => {
         openedAt = Date.now();
@@ -91,15 +95,22 @@ export const restarting = async ({ attempt, halted, signal, doc, busy, failed, a
       if (error?.short === undefined || halted()) throw error;
       if (refused(error.status)) throw Object.assign(error, { announced: quiet });
       down = error.serverEnded === true;
-      if (!down) {
+      planned = error.planned === true;
+      if (!down && !planned) {
         failed(error.short);
         if (!quiet) announce(error);
         quiet = true;
       }
     }
     busy.off();
-    if (down || (openedAt !== null && Date.now() - openedAt >= restartTiming.openMs)) n = 0;
-    const wait = down ? Math.floor(Math.random() * restartTiming.downMs) : waitAfter(n++);
+    const lasted = openedAt !== null && Date.now() - openedAt >= restartTiming.openMs;
+    if (down || lasted) n = 0;
+    // A planned end restarts at once only after an attempt that lasted:
+    // one whose own start ends its connection (a session started anew at
+    // each attach) would loop.
+    let wait = 0;
+    if (down) wait = Math.floor(Math.random() * restartTiming.downMs);
+    else if (!planned || !lasted) wait = waitAfter(n++);
     await pause(wait, doc, signal);
     const stop = halted();
     if (stop) throw stop;

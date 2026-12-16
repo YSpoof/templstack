@@ -22,11 +22,24 @@ a claim anyone can write: it stands for a sign-in so that the middleware has a
 visitor to look for. `examples/sessions` makes a real one.
 
 The page's code is guarded too. `LogRequests`, at the root, runs before every
-request of the tree, as a logger does: so every package is behind middleware,
-`/_templstack/exprs.js` holds none of the example's code, and each page loads
-its directory's code module, `/_templstack/runtime-HASH/code-ID.js`
-(`ID` names the directory). Without the cookie, the module of `/admin` answers
-`RequireUser`'s redirect, never the code of its buttons.
+request of the tree, as a logger does, and refuses no one, so it is marked
+`//templstack:middleware publiccode`: the root's code stays in the public
+`/_templstack/exprs.js`. `/admin`'s code is its own module,
+`/_templstack/runtime-HASH/code-ID.js` (`ID` names the directory), served
+behind `LogRequests` and `RequireUser`. Without the cookie, that module answers
+`RequireUser`'s redirect, never the code of its buttons. Code module requests,
+as `guarded_e2e_test.go` counts them:
+
+| Step | Module requests |
+| --- | --- |
+| first document load of `/` | 0 |
+| second document load of `/` | 0 |
+| navigation in place within the root's pages | 0 |
+| first entry into `/admin` (in place) | 1, the admin module, 200 |
+| back and forth in place again | 0 |
+
+Without `publiccode` each document load of `/` would also fetch, then
+revalidate, the root's module, running `LogRequests` once more per load.
 
 - `admin/middleware.go`: `RequireUser`, the middleware: it decides by the cookie,
   never by the path (a call's path is `/_templstack/call/NAME`), hands the
@@ -37,7 +50,8 @@ its directory's code module, `/_templstack/runtime-HASH/code-ID.js`
 - `app.templ`: the page `/`, outside the guard; `identify.go`: the public
   procedure that sets the cookie.
 - `log.go`: `LogRequests`, the root's middleware, which lets every request
-  through.
+  through, marked `publiccode`, and logs whether a request is for code
+  (`ui.CodeRequest`).
 - `middleware_test.go`: each kind of request without and with the cookie: the
   redirect in the form each needs (303 for a document, 204 with
   `X-Templstack-Redirect` for the runtime), the paths below `/admin`, the

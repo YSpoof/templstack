@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/yspoof/templstack/internal/render"
@@ -23,14 +24,22 @@ var streamEndpoint = endpoint{refused: "ui: stream request refused", key: "strea
 
 // streamWriteTimeout is the write deadline of each frame, set through
 // http.ResponseController around its write only, and of the answer's end
-// after the handler returns. A variable for tests.
-var streamWriteTimeout = 10 * time.Second
+// after the handler returns, in nanoseconds. Atomic for tests, which change
+// it while a handler of an earlier request may still be returning.
+var streamWriteTimeout = func() *atomic.Int64 {
+	d := new(atomic.Int64)
+	d.Store(int64(10 * time.Second))
+	return d
+}()
+
+// writeTimeout returns streamWriteTimeout.
+func writeTimeout() time.Duration { return time.Duration(streamWriteTimeout.Load()) }
 
 // endDeadline, deferred by the handler of a held answer, sets the write
 // deadline of what net/http writes after the handler returns (HTTP/1.1's
 // last chunk, HTTP/2's end of stream): each frame clears its own.
 func endDeadline(rc *http.ResponseController) {
-	_ = rc.SetWriteDeadline(time.Now().Add(streamWriteTimeout))
+	_ = rc.SetWriteDeadline(time.Now().Add(writeTimeout()))
 }
 
 // streamGrace is how long the handler waits for the function once the
@@ -77,7 +86,9 @@ func newStreamHandlerWith(protection *http.CrossOriginProtection) http.Handler {
 }
 
 // serveStream serves a stream request: the checks and the arguments of a
-// procedure call (serveChecked), then the frames.
+// procedure call (serveChecked), then the frames, in its own answer or, for
+// a request with X-Templstack-Attach, on the page's live connection
+// (streamattach.go).
 func serveStream(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection) {
 	rw.Header().Set("Cache-Control", "no-store")
 	name, _ := strings.CutPrefix(r.URL.Path, streamPath)
@@ -87,76 +98,120 @@ func serveStream(rw http.ResponseWriter, r *http.Request, protection *http.Cross
 		return
 	}
 	serveChecked(rw, r, protection, streamEndpoint, name, p.params, nil, func(rw http.ResponseWriter, r *http.Request, args []reflect.Value, _ []rider) {
+		if _, attach := r.Header[attachHeader]; attach {
+			serveAttached(rw, r, p, name, args)
+			return
+		}
 		runStream(rw, r, p, name, args)
 	})
+}
+
+// streamSink is where a stream's frames go: its own answer (directSink) or
+// the page's live connection (attachedSink, streamattach.go). The caller
+// holds the stream's lock.
+type streamSink interface {
+	// begin writes what precedes the first frame: the answer's header, or
+	// the attach frame, which also answers the held attach request. It
+	// reports whether the client still reads.
+	begin() bool
+	// frame returns the frame of kind: a value, typed its [TYPE, VALUE], a
+	// last frame (end, fail, shutdown) or a ping; nil for a frame the sink
+	// does not write.
+	frame(kind string, typed []any) ([]byte, error)
+	// write writes one frame, flushed under its own write deadline, and
+	// reports whether the client still reads.
+	write(frame []byte) bool
+	// gone answers the request of a stream whose client went away before
+	// its first frame, which no one may read.
+	gone()
 }
 
 // streamWriter writes the frames of one stream. Nothing is written before
 // the first frame, so until then the stream can still answer as a call.
 type streamWriter struct {
-	rw     http.ResponseWriter
-	rc     *http.ResponseController
+	rw     http.ResponseWriter // the stream request's: its answer as a call
 	r      *http.Request
 	name   string
-	client context.Context // the request's: done when the client went away
+	sink   streamSink
+	client context.Context // done when the client went away
 	ctx    context.Context // the function's: client's, with the duration
 	cancel context.CancelFunc
+	cx     *Cx
 	limits StreamLimits
-	idle   *time.Timer // sends ["ping"] after streamPing without a frame
+	idle   *time.Timer // pings after streamPing without a frame
 
 	mu      sync.Mutex
-	started bool   // the status and a frame were written
+	started bool   // the sink began
 	values  int    // value frames written
 	closed  bool   // the function returned: send fails
 	gone    bool   // a write failed: the client went away
 	closing bool   // the server shuts down: send fails
 	problem string // the first limit broken, for the log
-	// unsupported is set once a writer without Flush or a write deadline
-	// was logged: once per stream.
-	unsupported bool
+}
+
+// newStreamWriter returns the writer of the stream p, called name, for r,
+// whose frames go to sink: the function's context is client's with the
+// stream's duration, and the idle timer runs.
+func newStreamWriter(rw http.ResponseWriter, r *http.Request, p *proc, name string, client context.Context, sink streamSink) *streamWriter {
+	w := &streamWriter{rw: rw, r: r, name: name, sink: sink, client: client, limits: p.stream.limits}
+	if d := p.stream.limits.Duration; d == NoLimit {
+		w.ctx, w.cancel = context.WithCancel(client)
+	} else {
+		w.ctx, w.cancel = context.WithTimeout(client, d)
+	}
+	w.cx = &Cx{ctx: w.ctx, request: r}
+	// Under the lock, which ping takes: its write reads w.idle.
+	w.mu.Lock()
+	w.idle = time.AfterFunc(streamPing, w.ping)
+	w.mu.Unlock()
+	return w
+}
+
+// stop releases the function's context and the idle timer.
+func (w *streamWriter) stop() {
+	w.idle.Stop()
+	w.cancel()
 }
 
 // runStream runs the stream p, called name, with args and writes its
 // answer.
 func runStream(rw http.ResponseWriter, r *http.Request, p *proc, name string, args []reflect.Value) {
-	var ctx context.Context
-	var cancel context.CancelFunc
-	if d := p.stream.limits.Duration; d == NoLimit {
-		ctx, cancel = context.WithCancel(r.Context())
-	} else {
-		ctx, cancel = context.WithTimeout(r.Context(), d)
-	}
-	defer cancel()
-	w := &streamWriter{rw: rw, rc: http.NewResponseController(rw), r: r, name: name, client: r.Context(), ctx: ctx, cancel: cancel, limits: p.stream.limits}
-	// Under the lock, which ping takes: its write reads w.idle.
-	w.mu.Lock()
+	sink := &directSink{rw: rw, rc: http.NewResponseController(rw), r: r, name: name}
 	// The server's WriteTimeout would cut a stream that lasts longer: on
 	// HTTP/2 it is a timer armed when the stream opens. Each frame has a
 	// deadline of its own instead.
-	w.setDeadline(time.Time{})
-	w.idle = time.AfterFunc(streamPing, w.ping)
-	w.mu.Unlock()
-	defer w.idle.Stop()
-	defer endDeadline(w.rc) // nothing writes after it: the stream is closed then
+	sink.setDeadline(time.Time{})
+	w := newStreamWriter(rw, r, p, name, r.Context(), sink)
+	defer w.stop()
+	defer endDeadline(sink.rc) // nothing writes after it: the stream is closed then
 	// http.Server.Shutdown waits for open connections: a stream ends when
 	// shutdown starts, not when its duration does, if it has one.
-	if shutdown := shutdownOf(r); shutdown != nil {
+	if down := shutdownOf(r); down != nil {
 		go func() {
 			select {
-			case <-shutdown:
+			case <-down:
 				w.shutDown()
-			case <-ctx.Done():
+			case <-w.ctx.Done():
 			}
 		}()
 	}
 	refuseFlash(r, "a stream")
-	cx := &Cx{ctx: ctx, request: r}
+	if out, ok, _ := w.wait(w.run(p, args), nil); ok {
+		if abort := w.end(out); abort != nil {
+			panic(abort)
+		}
+	}
+}
+
+// run runs the stream's function with args in a goroutine and returns the
+// channel of its outcome. The function runs in a goroutine, so the handler
+// can end the answer when the function outlives its limit, ignoring its
+// context.
+func (w *streamWriter) run(p *proc, args []reflect.Value) <-chan streamOutcome {
 	send := reflect.MakeFunc(p.stream.send, func(in []reflect.Value) []reflect.Value {
 		err := w.send(in[0])
 		return []reflect.Value{reflect.ValueOf(&err).Elem()}
 	})
-	// The function runs in a goroutine, so the handler can end the answer
-	// when the function outlives its limit, ignoring its context.
 	done := make(chan streamOutcome, 1)
 	go func() {
 		var out streamOutcome
@@ -172,29 +227,49 @@ func runStream(rw http.ResponseWriter, r *http.Request, p *proc, name string, ar
 			w.mu.Unlock()
 			done <- out
 		}()
-		out.result, out.err = runProc(cx, p, append(args, send))
+		out.result, out.err = runProc(w.cx, p, append(args, send))
 	}()
-	var out streamOutcome
+	return done
+}
+
+// wait waits for the function's outcome from done, or for begun, closed
+// when an attached stream began (nil for none), and reports whether it has
+// the outcome or the stream began. A function that outlives its context's
+// end by streamGrace is ended by outlived, and wait reports neither.
+func (w *streamWriter) wait(done <-chan streamOutcome, begun <-chan struct{}) (out streamOutcome, ok, began bool) {
 	select {
 	case out = <-done:
-	case <-ctx.Done():
+		return out, true, false
+	case <-begun:
+		return out, false, true
+	case <-w.ctx.Done():
 		select {
 		case out = <-done:
+			return out, true, false
 		case <-time.After(streamGrace):
 			w.outlived()
-			return
+			return out, false, false
 		}
 	}
+}
+
+// end ends the stream by the function's outcome: its last frame, or,
+// before the first frame, its answer as a call. It returns the panic value
+// net/http uses on purpose (http.ErrAbortHandler) of a function that
+// raised it, for the handler to raise again, having written nothing.
+func (w *streamWriter) end(out streamOutcome) (abort any) {
 	if out.abort != nil {
-		panic(out.abort)
+		w.cancel()
+		return out.abort
 	}
 	result, err := out.result, out.err
+	cx, r, name := w.cx, w.r, w.name
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	switch {
-	case r.Context().Err() != nil:
+	case w.client.Err() != nil:
 		w.gone = true
-	case w.problem == "" && errors.Is(ctx.Err(), context.DeadlineExceeded):
+	case w.problem == "" && errors.Is(w.ctx.Err(), context.DeadlineExceeded):
 		// The function stopped at the deadline without sending again.
 		w.problem = w.timeOver()
 	}
@@ -206,6 +281,8 @@ func runStream(rw http.ResponseWriter, r *http.Request, p *proc, name string, ar
 		// The panic's message may hold server details: it stays in the log.
 		log(streamStatus(w.started), err, "ui: stream failed", "error", err)
 		w.finish(frameFail, true)
+	case w.gone && !w.started:
+		w.sink.gone()
 	case w.gone:
 		// Nobody reads the answer.
 	case w.closing:
@@ -214,7 +291,7 @@ func runStream(rw http.ResponseWriter, r *http.Request, p *proc, name string, ar
 		slog.DebugContext(r.Context(), "ui: stream ended by the server's shutdown", "stream", name)
 		w.finish(frameShutdown, false)
 	case cx.redirected && !w.started:
-		answerEndpointRedirect(rw, r, cx.redirect, streamEndpoint, name)
+		answerEndpointRedirect(w.rw, r, cx.redirect, streamEndpoint, name)
 	case cx.redirected:
 		log(http.StatusOK, fmt.Errorf("ui: stream redirect to %q refused after its first value", cx.redirect), "ui: stream redirect refused after its first value", "destination", cx.redirect)
 		w.finish(frameFail, false)
@@ -222,11 +299,11 @@ func runStream(rw http.ResponseWriter, r *http.Request, p *proc, name string, ar
 		// As a call: the status the application chose, or a 500 for a
 		// status cx.Fail does not take.
 		if status, ok := errors.AsType[failStatus](cx.failure); ok {
-			answerFailure(rw, int(status))
-			return
+			answerFailure(w.rw, int(status))
+			return nil
 		}
 		log(http.StatusInternalServerError, cx.failure, "ui: stream failed", "error", cx.failure)
-		http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+		http.Error(w.rw, "500 internal server error", http.StatusInternalServerError)
 	case cx.failure != nil:
 		log(http.StatusOK, cx.failure, "ui: stream failure status refused after its first value", "error", cx.failure)
 		w.finish(frameFail, false)
@@ -242,6 +319,7 @@ func runStream(rw http.ResponseWriter, r *http.Request, p *proc, name string, ar
 	default:
 		w.finish(frameEnd, false)
 	}
+	return nil
 }
 
 // outlived ends the answer of a function still running past its context's
@@ -258,6 +336,9 @@ func (w *streamWriter) outlived() {
 	switch {
 	case w.client.Err() != nil || w.gone:
 		slog.DebugContext(w.client, message, "stream", w.name)
+		if !w.started {
+			w.sink.gone()
+		}
 		return
 	case w.closing:
 		slog.DebugContext(w.client, message+" past the server's shutdown", "stream", w.name)
@@ -296,7 +377,7 @@ func (w *streamWriter) send(v reflect.Value) error {
 		w.breaks("a value cannot be encoded: " + err.Error())
 		return err
 	}
-	frame, err := json.Marshal([]any{frameValue, typed[0], typed[1]})
+	frame, err := w.sink.frame(frameValue, typed)
 	if err != nil {
 		w.breaks("a value cannot be encoded: " + err.Error())
 		return err
@@ -324,15 +405,17 @@ func (w *streamWriter) timeOver() string {
 }
 
 // ping writes ["ping"] on a stream that stayed streamPing without a frame,
-// while it is still served.
+// while it is still served. An attached stream writes none, as its
+// connection pings, but begins: its held request is answered.
 func (w *streamWriter) ping() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.closed || w.gone || w.closing || w.problem != "" || w.client.Err() != nil {
 		return
 	}
-	frame, _ := json.Marshal([]string{framePing})
-	w.write(frame)
+	if frame, _ := w.sink.frame(framePing, nil); frame != nil || !w.started {
+		w.write(frame)
+	}
 }
 
 // shutDown ends the stream because its server shuts down: send fails and
@@ -357,58 +440,24 @@ func (w *streamWriter) breaks(problem string) {
 	w.cancel()
 }
 
-// write writes one frame and flushes it, starting the answer with the
-// first one, and reports whether the client still reads. The caller holds
-// the lock.
+// write writes frame, nil for none, beginning the stream first, and
+// reports whether the client still reads. The caller holds the lock.
 func (w *streamWriter) write(frame []byte) bool {
 	if !w.started {
 		w.started = true
-		h := w.rw.Header()
-		h.Set("Content-Type", "application/x-ndjson")
-		h.Set("X-Content-Type-Options", "nosniff")
-		// nginx and other proxies would deliver the stream at its end.
-		h.Set("X-Accel-Buffering", "no")
-		w.rw.WriteHeader(http.StatusOK)
+		if !w.sink.begin() {
+			w.gone = true
+			w.cancel()
+			return false
+		}
 	}
-	// Cleared after the write: on HTTP/2 a deadline is a timer that resets
-	// the stream when it fires, a write under way or not, so a stream quiet
-	// for longer would be cut.
-	w.setDeadline(time.Now().Add(streamWriteTimeout))
-	defer w.setDeadline(time.Time{})
-	if _, err := w.rw.Write(append(frame, '\n')); err != nil {
-		w.gone = true
-		w.cancel()
-		return false
-	}
-	switch err := w.rc.Flush(); {
-	case errors.Is(err, http.ErrNotSupported):
-		w.notSupported("Flush; the frames arrive at the end")
-	case err != nil:
+	if frame != nil && !w.sink.write(frame) {
 		w.gone = true
 		w.cancel()
 		return false
 	}
 	w.idle.Reset(streamPing)
 	return true
-}
-
-// setDeadline sets the write deadline of the answer, or clears it for a
-// zero t. Not every writer supports a deadline: then the server's
-// WriteTimeout stays in force. The caller holds the lock.
-func (w *streamWriter) setDeadline(t time.Time) {
-	if err := w.rc.SetWriteDeadline(t); err != nil {
-		w.notSupported("a write deadline; the server's WriteTimeout stays in force")
-	}
-}
-
-// notSupported says once per stream, at debug level, what the response
-// writer lacks: a wrapper without Unwrap, or a server without deadlines.
-func (w *streamWriter) notSupported(what string) {
-	if w.unsupported {
-		return
-	}
-	w.unsupported = true
-	slog.DebugContext(w.r.Context(), "ui: the stream's response writer has no "+what, "stream", w.name)
 }
 
 // finish writes the last frame, kind end, fail or shutdown. A panic before
@@ -418,6 +467,75 @@ func (w *streamWriter) finish(kind string, panicked bool) {
 		http.Error(w.rw, "500 internal server error", http.StatusInternalServerError)
 		return
 	}
-	frame, _ := json.Marshal([]string{kind})
+	frame, _ := w.sink.frame(kind, nil)
 	w.write(frame)
+}
+
+// directSink writes a stream's frames in its own answer: the header with
+// the first frame, then a line per frame, ["value", TYPE, VALUE] for a
+// value.
+type directSink struct {
+	rw   http.ResponseWriter
+	rc   *http.ResponseController
+	r    *http.Request
+	name string
+	// unsupported is set once a writer without Flush or a write deadline
+	// was logged: once per stream.
+	unsupported bool
+}
+
+func (s *directSink) begin() bool {
+	h := s.rw.Header()
+	h.Set("Content-Type", "application/x-ndjson")
+	h.Set("X-Content-Type-Options", "nosniff")
+	// nginx and other proxies would deliver the stream at its end.
+	h.Set("X-Accel-Buffering", "no")
+	s.rw.WriteHeader(http.StatusOK)
+	return true
+}
+
+func (s *directSink) frame(kind string, typed []any) ([]byte, error) {
+	if kind == frameValue {
+		return json.Marshal([]any{frameValue, typed[0], typed[1]})
+	}
+	return json.Marshal([]string{kind})
+}
+
+func (s *directSink) write(frame []byte) bool {
+	// Cleared after the write: on HTTP/2 a deadline is a timer that resets
+	// the stream when it fires, a write under way or not, so a stream quiet
+	// for longer would be cut.
+	s.setDeadline(time.Now().Add(writeTimeout()))
+	defer s.setDeadline(time.Time{})
+	if _, err := s.rw.Write(append(frame, '\n')); err != nil {
+		return false
+	}
+	switch err := s.rc.Flush(); {
+	case errors.Is(err, http.ErrNotSupported):
+		s.notSupported("Flush; the frames arrive at the end")
+	case err != nil:
+		return false
+	}
+	return true
+}
+
+func (s *directSink) gone() {}
+
+// setDeadline sets the write deadline of the answer, or clears it for a
+// zero t. Not every writer supports a deadline: then the server's
+// WriteTimeout stays in force.
+func (s *directSink) setDeadline(t time.Time) {
+	if err := s.rc.SetWriteDeadline(t); err != nil {
+		s.notSupported("a write deadline; the server's WriteTimeout stays in force")
+	}
+}
+
+// notSupported says once per stream, at debug level, what the response
+// writer lacks: a wrapper without Unwrap, or a server without deadlines.
+func (s *directSink) notSupported(what string) {
+	if s.unsupported {
+		return
+	}
+	s.unsupported = true
+	slog.DebugContext(s.r.Context(), "ui: the stream's response writer has no "+what, "stream", s.name)
 }

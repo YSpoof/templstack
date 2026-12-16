@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { onServerAnswer, serverAnswered, staleFetch } from "../stale.js";
-import { cards, flush, livePage, opened, setVisibility, shard, tick, withTimers } from "./liveFake.mjs";
+import { cards, flush, livePage, openFrame, opened, setVisibility, shard, tick, withTimers } from "./liveFake.mjs";
 import { setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { swapPage } from "../navigatePage.js";
 import { h, makeDocument } from "./fakeDom.mjs";
@@ -105,7 +105,7 @@ test("the header on the live connection's own answer is not acted on", async (t)
   page = livePage([cards(7)], { wrap: (f) => (url, init) => staleFetch(f, "b1", page.view, async () => true)(url, init) });
   await flush();
   page.live[0].respond(200, "application/x-ndjson", { "X-Templstack-Live": "reconnect" });
-  page.live[0].send('["open",["tool.cards"]]\n');
+  page.live[0].send(`${JSON.stringify(openFrame(["tool.cards"]))}\n`);
   await flush();
   assert.equal(page.live.length, 1);
   assert.equal(page.live[0].aborted, false);

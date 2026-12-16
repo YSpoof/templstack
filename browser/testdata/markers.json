@@ -381,6 +381,42 @@
   {
    "value": "e once prevent",
    "valid": false
+  },
+  {
+   "value": "w server",
+   "valid": true
+  },
+  {
+   "value": "w once,server",
+   "valid": true
+  },
+  {
+   "value": "w capture,debounce:300,server",
+   "valid": true
+  },
+  {
+   "value": "e server",
+   "valid": false
+  },
+  {
+   "value": "d server",
+   "valid": false
+  },
+  {
+   "value": "w active,server",
+   "valid": false
+  },
+  {
+   "value": "w server,once",
+   "valid": false
+  },
+  {
+   "value": "w server:1",
+   "valid": false
+  },
+  {
+   "value": "w keys:enter,server",
+   "valid": false
   }
  ],
  "modelOptions": [

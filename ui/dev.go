@@ -105,7 +105,7 @@ func serveDevEvents(rw http.ResponseWriter, r *http.Request) {
 		// A deadline around each write only, which replaces the server's
 		// WriteTimeout: on HTTP/2 a deadline is a timer that resets the
 		// stream when it fires, a write under way or not.
-		_ = rc.SetWriteDeadline(time.Now().Add(streamWriteTimeout))
+		_ = rc.SetWriteDeadline(time.Now().Add(writeTimeout()))
 		fmt.Fprint(rw, text)
 		flusher.Flush()
 		_ = rc.SetWriteDeadline(time.Time{})

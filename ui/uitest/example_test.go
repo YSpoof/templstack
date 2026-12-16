@@ -17,6 +17,17 @@ import (
 )
 
 // The tests below are the snippets of docs/testing.md, which
+func TestListPushed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := uitest.New(t, Handler())
+		live := c.Live(c.Get("/"))
+		ui.Invalidate(list) // what the code under test does
+		if f := live.Next(); f.Kind != "refresh" || f.Name != "fixture.list" {
+			t.Errorf("frame %+v", f)
+		}
+	})
+}
+
 // TestDocsSnippets keeps equal. They read as an application's tests: the
 // handler and the declarations they use are those of the fixture.
 var (
@@ -29,6 +40,7 @@ var (
 	results = fixture.Results
 	signUp  = fixture.SignUp
 	dialog  = fixture.Dialog
+	save    = fixture.Save
 )
 
 func TestHome(t *testing.T) {
@@ -167,6 +179,15 @@ func TestAddInOneTrip(t *testing.T) {
 
 // TestDocsSnippets: every Go snippet of docs/testing.md is a test of this
 // file, so the guide's code runs.
+func TestSaveTellsPages(t *testing.T) {
+	c := uitest.New(t, Handler())
+	emits := uitest.RecordEmits(t)
+	uitest.Value[bool](c.Call(save, "draft"))
+	if got := emits.Taken(); len(got) != 1 || got[0].Name != "fixture:saved" || got[0].Detail != "draft" {
+		t.Errorf("emitted %+v", got)
+	}
+}
+
 func TestDocsSnippets(t *testing.T) {
 	guide, err := os.ReadFile("../../docs/testing.md")
 	if err != nil {

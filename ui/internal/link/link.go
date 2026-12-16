@@ -17,11 +17,14 @@ import (
 // Middleware is the middleware chain of a directory of a route tree: the
 // chain of the directory above it, Parent, then the directory's own
 // middleware, Own, outermost first. Package is the import path of the
-// directory's package, or main for a root package named main.
+// directory's package, or main for a root package named main. PublicCode
+// is set for a directory whose own middleware does not guard code: the
+// code of its packages is grouped as if it had none.
 type Middleware struct {
-	Parent  *Middleware
-	Package string
-	Own     []func(http.Handler) http.Handler
+	Parent     *Middleware
+	Package    string
+	Own        []func(http.Handler) http.Handler
+	PublicCode bool
 }
 
 // TreeSpec describes a route tree as its generated handler registers it:
@@ -59,6 +62,9 @@ var (
 	RouteRedirect func(w http.ResponseWriter, r *http.Request, to string, status int)
 	// Chain builds and registers the middleware chain of a directory.
 	Chain func(parent *Middleware, pkg string, own ...func(http.Handler) http.Handler) *Middleware
+	// PublicCodeChain is Chain for a directory whose middleware does not
+	// guard the code of its packages.
+	PublicCodeChain func(parent *Middleware, pkg string, own ...func(http.Handler) http.Handler) *Middleware
 	// RootPackage proves at start that attribution works, for the root
 	// package of a tree with middleware.
 	RootPackage func(name, path string)
@@ -113,6 +119,17 @@ type Inline struct {
 	Poll                          *int64
 }
 
+// LiveFrame is a line of a live connection: its kind, and what its kind
+// carries. Open fills Shards, Events and Conn, refresh Name, event Name and
+// Detail, attach Stream and Type, value Stream and Value, end and fail
+// Stream.
+type LiveFrame struct {
+	Kind, Name, Detail, Type, Conn string
+	Shards, Events                 []string
+	Stream                         int
+	Value                          []byte
+}
+
 // What ui/uitest calls: the encoders of requests (ui/testwire.go) and the
 // readers of answers (ui/testread.go).
 var (
@@ -131,6 +148,10 @@ var (
 	// name for its instance, from the placed arguments or args, with
 	// signals, the JSON object of the instance's scope ("" for none).
 	EncodeShard func(name, instance, placed, signals string, args []any) (path string, body []byte, err error)
+	// EncodeLive returns the path and the body of the live connection the
+	// page, an answer's body, holds while shown: its live shards, read from
+	// the markers of token, and the server events its handlers listen to.
+	EncodeLive func(page, token string) (path string, body []byte, err error)
 	// FormTarget returns the URL the declared form posts to from page, and
 	// the form's name.
 	FormTarget func(page string, form any) (target, name string, err error)
@@ -170,6 +191,17 @@ var (
 	// a value frame.
 	ReadFrames   func(status int, h http.Header, body []byte, t reflect.Type, cut bool) (values []reflect.Value, failed bool, err error)
 	IsValueFrame func(line []byte) bool
+	// WatchEmits has fn see each accepted ui.Emit and ui.EmitFor until
+	// stop is called.
+	WatchEmits func(fn func(name, audience, detail string)) (stop func())
+	// AttachHeader returns the header of a stream request that attaches the
+	// stream id to the live connection conn.
+	AttachHeader func(conn string, id int) http.Header
+	// ReadLiveValue returns the value of an attached stream's value frame,
+	// its type text typ from the attach frame, as a value of type t.
+	ReadLiveValue func(typ string, value []byte, t reflect.Type) (reflect.Value, error)
+	// ReadLiveFrame reads a line of a live connection.
+	ReadLiveFrame func(line []byte) (LiveFrame, error)
 	// CookieName returns a cookie's name in the browser in this mode.
 	// plain: the client is on a plain HTTP page (uitest.NewPlain).
 	CookieName func(name string, plain bool) (string, error)

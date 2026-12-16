@@ -5,10 +5,12 @@
 
 /**
  * active is written by the generator for a handler that calls
- * e.PreventDefault(): its listener is not passive. notEditable comes last,
- * after the options older markers carry.
+ * e.PreventDefault(): its listener is not passive. notEditable and server
+ * come last, after the options older markers carry; server is written for
+ * a window handler of a server event (ui.NewEvent), which the page lists on
+ * its live connection.
  */
-const handlerOptions = ["prevent", "stop", "once", "self", "capture", "passive", "active", "outside", "debounce", "throttle", "keys", "notEditable"];
+const handlerOptions = ["prevent", "stop", "once", "self", "capture", "passive", "active", "outside", "debounce", "throttle", "keys", "notEditable", "server"];
 const modifiers = ["ctrl", "alt", "shift", "meta"];
 const namedKeys = new Set([
   "enter", "escape", "tab", "space", "backspace", "delete", "insert", "home", "end", "pageup", "pagedown",
@@ -57,6 +59,7 @@ const combinationProblem = (kind, o) => {
   if (o.active && (o.prevent || o.passive || o.outside || o.debounce || o.throttle)) return "active with prevent, passive, outside, debounce or throttle";
   if (o.outside && (o.prevent || o.stop || o.self || o.capture)) return "outside with prevent, stop, self or capture";
   if (kind !== "e" && (o.self || o.outside)) return "self or outside off an element";
+  if (o.server && (kind !== "w" || o.active || o.keys)) return "server off the window, or with active or keys";
   return null;
 };
 

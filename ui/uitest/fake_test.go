@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -13,13 +14,21 @@ import (
 )
 
 // fakeT is a testing.TB whose Fatalf records the message and stops the
-// goroutine, as testing's does, so a test sees a helper fail. Any other
-// method of testing.TB panics: the helpers use Helper and Fatalf only.
+// goroutine, as testing's does, so a test sees a helper fail; its cleanups
+// run once the goroutine ended. Any other method of testing.TB panics: the
+// helpers use Helper, Fatalf and Cleanup only.
 type fakeT struct {
 	testing.TB
-	mu      sync.Mutex
-	helped  bool
-	failure string
+	mu       sync.Mutex
+	helped   bool
+	failure  string
+	cleanups []func()
+}
+
+func (f *fakeT) Cleanup(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.cleanups = append(f.cleanups, fn)
 }
 
 func (f *fakeT) Helper() {
@@ -47,6 +56,9 @@ func failing(t *testing.T, fn func(ft testing.TB)) string {
 		fn(f)
 	}()
 	<-done
+	for _, fn := range slices.Backward(f.cleanups) {
+		fn()
+	}
 	if f.failure != "" && !f.helped {
 		t.Errorf("the helper failed without t.Helper(): %s", f.failure)
 	}

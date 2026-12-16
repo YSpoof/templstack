@@ -29,7 +29,9 @@ framework turns the 3xx into the answer the runtime follows (a destination
 that is neither a local path nor an origin `ui.AllowRedirect` admitted is
 refused with a 500, logged), so nothing is written by hand.
 
-The directive takes no words and sits directly above the function. A
+The directive takes no word, or the word `publiccode` for a middleware that
+guards no browser code (Code behind middleware), and sits directly above the
+function. A
 directory holds at most one, exported below the root; compose two in Go,
 `return session(requireAdmin(next))`. The middleware of a request is that of
 the root down to the directory that serves it, outermost first: with
@@ -130,10 +132,13 @@ func templstackMissing(templstackR *http.Request) http.Handler {
 
 A tree without the directive generates the same file as before. Errors
 (`testdata/errors/middleware`): `middleware Endpoint must be func(next
-http.Handler) http.Handler`; `//templstack:middleware takes no arguments`; `a
-second middleware in this directory, which already has middleware
-RequireAdmin at admin/a.go:6: a directory holds at most one middleware;
-compose two in Go, as return First(Second(next))`; a method, type parameters,
+http.Handler) http.Handler`; `//templstack:middleware takes no word or the
+word publiccode: ...` for any other word; `a second middleware in this
+directory, which already has middleware RequireAdmin at admin/a.go:6: a
+directory holds at most one middleware; compose two in Go, as return
+First(Second(next))`; `middleware Unguard is marked publiccode below
+middleware logRequests at app.go:8, which guards the code of every package
+below it: ...` (`testdata/errors/publiccode` too); a method, type parameters,
 an unexported name below the root and a detached directive as for the other
 directives.
 
@@ -172,7 +177,8 @@ of the root package exercises its guards.
 The code a page runs in the browser (event handlers, reactive expressions and
 attributes, effects, derived values, the package functions they call and every
 constant they read) is served by middleware too. The code of the packages at or
-below a directory with middleware is not in the public `exprs.js`: the
+below a directory with middleware is not in the public `exprs.js`, unless
+that middleware is marked `publiccode` (below): the
 innermost such directory above a package (`admin` for `admin/users`) groups it,
 and each group's code is one module,
 `/_templstack/runtime-HASH/code-ID.js`, ID the first 24 hexadecimal digits of
@@ -193,15 +199,68 @@ out, so a later visitor of the same browser profile can read the code. A
 middleware that needs this closed sets `Cache-Control: no-store` on the answer
 before it calls `next` (`w.Header().Set("Cache-Control", "private,
 no-store")`): the framework keeps it, sends no ETag and answers every request
-with the whole module, at the cost of sending it on every document load.
+with the whole module, at the cost of sending it on every document load. Any
+`Cache-Control` the chain set that holds `no-store`, in any letter case, has
+this effect, also one meant for documents: an application that wraps its
+writer to force `no-store` for signed-in visitors loses the 304 of their code
+unless the wrapper skips code requests (`ui.CodeRequest`, below). The
+conditional request happens once per document load and module, never on a
+navigation in place to a page whose modules the document has loaded.
 
-What a middleware sees for a code request: `GET` (`HEAD` too) of
-`/_templstack/runtime-HASH/code-ID.js`, with `r.PathValue` empty, sent by the
-browser's module loader, not by the runtime: none of the runtime's headers
-(`X-Templstack-Request`, `X-Templstack-Navigate`), and `Sec-Fetch-Dest:
-script` where a page load has `document`. A redirect is not translated, as it
-is for a call: the import fails, and the runtime then loads a document, which
-meets the middleware again. A gate that lets the framework's requests through
+#### Code requests in a middleware
+
+What a middleware sees for a code request (`TestCodeRequestSeenByMiddleware`
+in `ui/internal/codetest` pins it):
+
+- `r.Method` `GET` (`HEAD` too); `r.URL.Path`
+  `/_templstack/runtime-HASH/code-ID.js`.
+- `r.Pattern`: the framework's files are served before the tree's mux, so it
+  is the pattern the request arrived with: `""` when `Handler()` is the
+  server's handler, the outer mux's pattern when one routes to it (`"/"` for
+  `mux.Handle("/", Handler())`); never a page's pattern, which a page request
+  has (`"GET /admin"`). `r.PathValue` is `""` for every name.
+- Headers: sent by the browser's module loader (the `modulepreload` link, the
+  runtime's `import()`), not by the runtime's `fetch`: none of the runtime's
+  headers (`X-Templstack-Request`, `X-Templstack-Navigate`), and
+  `Sec-Fetch-Dest: script` where a page load has `document`.
+
+`ui.CodeRequest(r)` reports whether r is a code request: true for `GET` and
+`HEAD` of a module's address, the router's own test (also a name no module
+has, which is answered 404 without running middleware); false for every other
+request, the framework's other files, calls, shards, streams and form posts
+included. It reads the method and the path alone, which anyone can send:
+use it to leave out side effects, never to decide access. A middleware
+decides who passes as for any other request:
+
+```go
+//templstack:middleware
+func RequireUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, ok := visitor(r) // the same decision for every request
+		if !ok {
+			if !ui.CodeRequest(r) {
+				w.Header().Set("Clear-Site-Data", `"cookies"`)
+			}
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if !ui.CodeRequest(r) {
+			refreshSession(w, r, user) // not for a script fetch
+			w.Header().Set("Cache-Control", "private, no-store")
+		}
+		next.ServeHTTP(w, r.WithContext(withUser(r.Context(), user)))
+	})
+}
+```
+
+A refusing guard answers a code request with anything but a success: every
+other answer fails the import, so a 401 or 404 without a body is enough. A
+page that cannot load a module it names reloads its document once (at
+start-up; a navigation in place loads its destination as a document), which
+sends the visitor through the page's own flow: the middleware's redirect to
+sign-in, its refusal page. A redirect is not translated, as it is for a
+call: the browser follows it for the module, and the page at its end fails
+as a module. A gate that lets the framework's requests through
 by `strings.HasPrefix(r.URL.Path, "/_templstack/")` passes code requests too,
 so the pages it lets through (a sign-in or first-run page) bind; but it also
 serves the root group's module to every anonymous visitor. Its name is no
@@ -244,13 +303,53 @@ load one request in parallel with `exprs.js`, a 200 the first time and a
 conditional request answered 304 afterwards, unless a middleware set
 `no-store` (then a full 200 on every document load); on a navigation in place, nothing
 for a module this document loaded already, else one request before the swap.
-With middleware at the root (a logger, a gate), every package is behind it:
-`exprs.js` holds none of the tree's code, and every document load of every page
-costs one conditional request more, for the root's module
-(`examples/middleware`, `guarded_e2e_test.go`, measures it). A module that fails
+With middleware at the root (a gate), every package is behind it: `exprs.js`
+holds none of the tree's code, and every document load of every page costs one
+conditional request more, for the root's module, which runs the root's
+middleware again. A module that fails
 to load (refused, network) reloads the page at start-up, loads the destination
 as a document in a navigation, and fails a shard's update (`Failed()` says
 `update failed`).
+
+#### Middleware that guards no code: publiccode
+
+A middleware that runs for every request but refuses no one, such as a logger,
+one that resolves the visitor for public pages too, or one that sets headers,
+is marked `publiccode`:
+
+```go
+// log.go, at the root
+//templstack:middleware publiccode
+func LogRequests(next http.Handler) http.Handler { ... }
+```
+
+It runs exactly where it would without the word: before every page, endpoint,
+unknown path, procedure call, shard request and form of its directory and
+those below, and before the code modules of guarded directories below it. Only
+the code changes: the packages at or below its directory, down to a deeper
+directory whose middleware guards code, are grouped as if it had no
+middleware. Their code is in the public `exprs.js`, they have no module, their
+pages name and preload none, so a document load of such a page makes no code
+request, and the render rule above does not apply to them. `examples/middleware`
+marks its root logger so (`guarded_e2e_test.go` counts: the first document load
+of `/` makes no module request, the first entry into `/admin` makes one).
+
+A directory with a guard below a `publiccode` one is its own group, as before:
+its module is served through the whole chain from the root, the `publiccode`
+middleware included, and its render rule needs that whole chain. The word is
+refused below a middleware that guards code (`middleware Unguard is marked
+publiccode below middleware RequireUser at guard/guard.go:6, which guards the
+code of every package below it: ...`): the guard above keeps that code, so the
+word would either deceive its author or weaken the guard. `publiccode` below
+`publiccode` is allowed. The generated handler registers such a directory's
+chain with `gen.PublicCodeChain` instead of `gen.Chain`, same arguments; a
+handler generated before the word existed calls only `gen.Chain` and serves as
+it did.
+
+Do not mark a gate (a sign-in check, a first-run redirect, a tenant check): the
+code is then the gate's to keep, and a page it lets through without signing in
+should use only code outside it (above, the remedies for a gate). The word
+names the code, not the pages: the middleware still decides every request.
 
 Still public, or outside the chain:
 

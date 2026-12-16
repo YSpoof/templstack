@@ -1,0 +1,115 @@
+package ui
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+// The streams of the bound tests (server-events-bounds).
+var (
+	// boundsRequestDone receives whether cx.Request().Context() of the
+	// request stream was done while it ran, then when it ended.
+	boundsRequestDone = make(chan [2]bool, 4)
+	_                 = NewStream0("uiBoundsTest.request", func(cx *Cx, send func(int) error) error {
+		if err := send(1); err != nil {
+			return err
+		}
+		time.Sleep(100 * time.Millisecond) // the attach answered: its handler returned
+		running := cx.Request().Context().Err() != nil
+		<-cx.Done()
+		boundsRequestDone <- [2]bool{running, cx.Request().Context().Err() != nil}
+		return nil
+	}, StreamLimits{Duration: NoLimit, Values: NoLimit}, Restart)
+	_ = NewStream0("uiBoundsTest.abort", func(cx *Cx, send func(int) error) error {
+		if err := send(1); err != nil {
+			return err
+		}
+		panic(http.ErrAbortHandler)
+	}, Restart)
+	_ = NewStream0("uiBoundsTest.silent", func(cx *Cx, send func(int) error) error {
+		time.Sleep(400 * time.Millisecond) // past the server's WriteTimeout
+		return send(1)
+	}, Restart)
+)
+
+// Point 1: a connection that keeps no name and holds no attached stream
+// ends with ["reconnect"] at the next ping tick, its slot freed; one with
+// an attached stream stays.
+func TestLiveIdleConnectionEnds(t *testing.T) {
+	withLiveTimes(t, 100*time.Millisecond, time.Hour)
+	server := liveServer(t)
+	before := countedConns()
+	idle, _ := openRaw(t, server, `{"shards":{}}`, nil)
+	if line := idle.next(t, 2*time.Second); line != `["reconnect"]` {
+		t.Errorf("idle: %s", line)
+	}
+	if line := idle.next(t, 2*time.Second); line != "" {
+		t.Errorf("after the reconnect frame: %s", line)
+	}
+	within := time.Now().Add(2 * time.Second)
+	for countedConns() != before && time.Now().Before(within) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := countedConns(); n != before {
+		t.Errorf("%d connections counted, want %d", n, before)
+	}
+	busy, id := openRaw(t, server, `{"shards":{}}`, nil)
+	wantAttach(t, "attach", attachTo(t, server, "uiAttachTest.hold", `["busy"]`, id+".1", nil), http.StatusOK, attachAttached)
+	for range 4 {
+		if line := busy.next(t, 2*time.Second); line == `["reconnect"]` || line == "" {
+			t.Fatalf("a connection with an attached stream ended: %q", line)
+		}
+	}
+	busy.cancel()
+	waitDone(t, "busy")
+}
+
+// Point 2: the held attach request clears the server's WriteTimeout, as a
+// direct stream does: a stream silent past it still answers 200 attached.
+func TestAttachOutlastsWriteTimeout(t *testing.T) {
+	server := httptest.NewUnstartedServer(Assets())
+	server.Config.WriteTimeout = 200 * time.Millisecond
+	server.Start()
+	t.Cleanup(server.Close)
+	c, id := openRaw(t, server, `{"shards":{}}`, nil)
+	wantAttach(t, "attach", attachTo(t, server, "uiBoundsTest.silent", `[]`, id+".1", nil), http.StatusOK, attachAttached)
+	for _, want := range []string{`["attach",1,"i"]`, `["value",1,"1"]`, `["end",1]`} {
+		if line := c.next(t, 5*time.Second); line != want {
+			t.Errorf("%s, want %s", line, want)
+		}
+	}
+}
+
+// Point 4: an attached stream's cx.Request() has the stream's context: not
+// done while it runs after the attach answered, done once detached.
+func TestAttachRequestContext(t *testing.T) {
+	server := liveServer(t)
+	c, id := openRaw(t, server, `{"shards":{}}`, nil)
+	wantAttach(t, "attach", attachTo(t, server, "uiBoundsTest.request", `[]`, id+".1", nil), http.StatusOK, attachAttached)
+	c.next(t, 5*time.Second)
+	time.Sleep(200 * time.Millisecond)
+	hub.detach(id, []uint32{1})
+	select {
+	case got := <-boundsRequestDone:
+		if got != [2]bool{false, true} {
+			t.Errorf("done while running %v, once detached %v", got[0], got[1])
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream did not end")
+	}
+}
+
+// Point 5: a function that panics with http.ErrAbortHandler after the start
+// ends its attached stream with ["fail", ID], not silently.
+func TestAttachAbortAfterStart(t *testing.T) {
+	server := liveServer(t)
+	c, id := openRaw(t, server, `{"shards":{}}`, nil)
+	wantAttach(t, "attach", attachTo(t, server, "uiBoundsTest.abort", `[]`, id+".2", nil), http.StatusOK, attachAttached)
+	for _, want := range []string{`["attach",2,"i"]`, `["value",2,"1"]`, `["fail",2]`} {
+		if line := c.next(t, 5*time.Second); line != want {
+			t.Errorf("%s, want %s", line, want)
+		}
+	}
+}

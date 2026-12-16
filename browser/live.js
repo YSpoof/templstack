@@ -2,16 +2,23 @@
 // shards holds one connection, POST /_templstack/live, listing their names
 // with the generation it saw of each. A frame names a shard whose content
 // moved; the page then renders each instance of it again with an ordinary
-// shard request, as a poll does. Only names and generations travel: nothing
-// in a frame is rendered or evaluated.
+// shard request, as a poll does. Server events (add-server-events) travel
+// on the same connection: the page lists the events its window handlers
+// listen to, and dispatches each event frame on its window as the events
+// of an answer are; restarting streams attach to it (liveStreams.js), and
+// their frames are routed by the stream's id. Nothing in a frame is
+// rendered or evaluated.
 //
-// The registry is per document: the instances of the page on screen join
-// it (bindShard), and leave with their owner, so a page reached by
-// navigation in place lists its own names.
+// The registry is per document: the instances of the page on screen and
+// the handlers of server events join it (bindShard, handlers.js), and leave
+// with their owner, so a page reached by navigation in place lists its own
+// names.
 
+import { detailFits, emitOn, isAppEvent } from "./appEvents.js";
 import { get, listen, ownerDocument, precedes, removeAttribute, setAttribute } from "./dom.js";
 import { post } from "./procedure.js";
 import { onServerAnswer } from "./stale.js";
+import { streamLimits } from "./stream.js";
 import { shardState } from "./wire.js";
 
 /**
@@ -26,7 +33,22 @@ const livePath = "/_templstack/live";
  * liveFrames are the kinds of the frames, as browser/testdata/shards.json
  * lists them; ping and shutdown are spelled as a stream's.
  */
-export const liveFrames = ["open", "refresh", "ping", "reconnect", "shutdown"];
+export const liveFrames = ["open", "refresh", "event", "attach", "value", "end", "fail", "ping", "reconnect", "shutdown"];
+/**
+ * streamKinds are the frames of an attached stream, routed by its id.
+ */
+const streamKinds = new Set(["attach", "value", "end", "fail"]);
+/**
+ * valueLineBytes is the longest line of an attached stream's value: the
+ * stream frame limit and the frame's envelope.
+ */
+const valueLineBytes = streamLimits.frameBytes + 32;
+const detachPath = "/_templstack/live/detach";
+/**
+ * streamLinger is how long the connection outlives the last attached
+ * stream that wanted it, so the stream's restart finds it open.
+ */
+const streamLinger = 5000;
 const stateAttribute = "data-templstack-live";
 /**
  * sessionHeader, "reconnect" on an answer whose request started or ended
@@ -63,6 +85,11 @@ const shutdownSpread = 5000;
  */
 const refusals = new Set([400, 403, 404, 405, 413, 415]);
 
+/**
+ * connIdForm is the form of a connection's id: 16 random bytes in base64url.
+ */
+const connIdForm = /^[A-Za-z0-9_-]{22}$/;
+
 const utf8 = new TextEncoder();
 const registries = new WeakMap(); // document -> registry
 
@@ -73,12 +100,42 @@ const registries = new WeakMap(); // document -> registry
  * the request it caused ended (at once when it sent none).
  */
 export const joinLive = (ctx, start, name, gen, pushed) => {
-  const doc = ownerDocument(start);
-  if (doc === null) return;
-  let registry = registries.get(doc);
-  if (registry === undefined) registries.set(doc, (registry = liveRegistry(doc)));
+  const registry = registryOf(start);
+  if (registry === null) return;
   const state = shardState(name, ctx); // what the shard's Failed() reads
   registry.join(ctx, { start, name, gen, pushed, failed: () => state.failed() !== "" });
+};
+
+/**
+ * joinLiveEvent lists the server event name on the live connection of
+ * el's document until ctx's owner is released: a window handler of it
+ * listens.
+ */
+export const joinLiveEvent = (ctx, el, name) => registryOf(el)?.listen(ctx, name);
+
+/**
+ * liveStreams returns the live connection of doc for the restarting
+ * streams of liveStreams.js, or null for a document without a window,
+ * whose streams are read directly.
+ */
+export const liveStreams = (doc) => (get(doc, "defaultView") === null ? null : registryIn(doc).streams);
+
+/**
+ * registryOf returns the registry of node's document, or null for a node
+ * without one.
+ */
+const registryOf = (node) => {
+  const doc = ownerDocument(node);
+  return doc === null ? null : registryIn(doc);
+};
+
+/**
+ * registryIn returns the registry of doc, made on first use.
+ */
+const registryIn = (doc) => {
+  let registry = registries.get(doc);
+  if (registry === undefined) registries.set(doc, (registry = liveRegistry(doc)));
+  return registry;
 };
 
 /**
@@ -106,9 +163,10 @@ const liveRegistry = (doc) => {
   const view = get(doc, "defaultView");
   const root = get(doc, "documentElement");
   const instances = new Set();
+  const events = new Map(); // server event -> count of its handlers
   let fetch = null;
   let dev = false;
-  let conn = null; // { controller, key, kept }
+  let conn = null; // { controller, key, listed, kept, events, id }
   let retry = null; // the timer of the next attempt
   let retryCause = null; // the cause of the end it follows
   let calm = null; // the timer of the second after an early attempt
@@ -121,6 +179,28 @@ const liveRegistry = (doc) => {
   let warned = false; // a warning was written since the last open
   const reportedDrops = new Set();
   let cutReported = false;
+  const routes = new Map(); // attached stream id -> its route (liveStreams.js)
+  let lastId = 0; // the last id given to an attached stream
+  let streamWants = 0; // attached streams that want a connection
+  let lingering = null; // the timer that keeps it after the last one
+  const waiters = new Set(); // streams waiting for an open connection
+  const detaching = new Map(); // connection id -> stream ids to detach
+
+  /**
+   * cut ends every attached stream of the connection with cause.
+   */
+  const cut = (cause) => {
+    const ended = [...routes.values()];
+    routes.clear();
+    for (const route of ended) route.ended(cause);
+  };
+  /**
+   * settle hands value, an open connection or null (stream directly), to
+   * the streams waiting for one.
+   */
+  const settle = (value) => {
+    for (const waiter of [...waiters]) waiter(value);
+  };
 
   const show = (state) => {
     if (root === null) return;
@@ -136,12 +216,15 @@ const liveRegistry = (doc) => {
    * audience are random: no order tells which of two is the newer.
    */
   const names = () => {
-    const all = [...new Set([...instances].map((i) => i.name))].sort();
-    if (all.length > liveLimits.liveNames && !cutReported) {
+    const shards = [...new Set([...instances].map((i) => i.name))].sort();
+    const heard = [...events.keys()].sort();
+    const all = shards.length + heard.length;
+    if (all > liveLimits.liveNames && !cutReported) {
       cutReported = true;
-      console.error(`templstack: the page shows ${all.length} live shards; the live connection lists the first ${liveLimits.liveNames}`);
+      console.error(`templstack: the page shows ${shards.length} live shards and listens to ${heard.length} server events; the live connection lists the first ${liveLimits.liveNames}`);
     }
-    return all.slice(0, liveLimits.liveNames);
+    const listed = shards.slice(0, liveLimits.liveNames);
+    return { shards: listed, events: heard.slice(0, liveLimits.liveNames - listed.length) };
   };
   const generation = (name) => {
     const gens = new Set([...instances].filter((i) => i.name === name).map((i) => i.gen));
@@ -184,6 +267,7 @@ const liveRegistry = (doc) => {
     conn = null;
     old?.controller.abort();
     if (had) show(cause);
+    cut(cause ?? "reconnect");
   };
 
   /**
@@ -238,7 +322,7 @@ const liveRegistry = (doc) => {
     queueMicrotask(() => {
       deciding = false;
       const listed = names();
-      if (listed.length === 0) {
+      if (listed.shards.length === 0 && listed.events.length === 0 && streamWants === 0 && lingering === null) {
         close(null);
         show(null);
         return;
@@ -250,7 +334,7 @@ const liveRegistry = (doc) => {
         close("hidden");
         return;
       }
-      const key = listed.join("\n");
+      const key = [...listed.shards, "", ...listed.events].join("\n");
       if (key === refusedKey) return;
       refusedKey = null;
       if (conn !== null ? conn.key === key : retry !== null) return;
@@ -260,11 +344,13 @@ const liveRegistry = (doc) => {
 
   const connect = async (listed, key) => {
     const old = conn;
-    const mine = { controller: new AbortController(), key, kept: new Set() };
+    const mine = { controller: new AbortController(), key, listed, kept: new Set(), events: new Set(), id: null };
     conn = mine;
     old?.controller.abort();
+    if (old !== null) cut("reconnect");
     show("connecting");
-    const body = JSON.stringify({ shards: Object.fromEntries(listed.map((name) => [name, generation(name)])) });
+    const shards = Object.fromEntries(listed.shards.map((name) => [name, generation(name)]));
+    const body = JSON.stringify(listed.events.length === 0 ? { shards } : { shards, events: listed.events });
     let response;
     reached = false;
     try {
@@ -288,6 +374,7 @@ const liveRegistry = (doc) => {
       conn = null;
       refusedKey = key;
       show("refused");
+      settle(null);
     } else ended(mine, "lost", true);
   };
 
@@ -315,7 +402,8 @@ const liveRegistry = (doc) => {
         for (let newline = buffered.indexOf("\n"); newline >= 0; newline = buffered.indexOf("\n")) {
           const line = buffered.slice(0, newline);
           buffered = buffered.slice(newline + 1);
-          if (utf8.encode(line).length > liveLimits.liveLineBytes) throw new Error("a line over the limit");
+          const limit = line.startsWith('["value",') ? valueLineBytes : liveLimits.liveLineBytes;
+          if (utf8.encode(line).length > limit) throw new Error("a line over the limit");
           const end = opened ? frame(mine, JSON.parse(line)) : open(mine, JSON.parse(line), listed);
           opened = true;
           if (end === "refused") return;
@@ -324,7 +412,7 @@ const liveRegistry = (doc) => {
             return;
           }
         }
-        if (buffered.length > liveLimits.liveLineBytes) throw new Error("a line over the limit");
+        if (buffered.length > (buffered.startsWith('["value",') ? valueLineBytes : liveLimits.liveLineBytes)) throw new Error("a line over the limit");
       }
       throw new Error("the connection ended without a frame that ends it");
     } catch {
@@ -336,25 +424,37 @@ const liveRegistry = (doc) => {
   };
 
   /**
-   * open reads the first frame, ["open", [KEPT...]] or ["open", [KEPT...],
-   * BOUND]: "refused" when it keeps nothing, else null. Every instance whose
+   * open reads the first frame, ["open", [KEPT...], [EVENTS...], BOUND,
+   * CONN]: "refused" when it keeps nothing, else null. Every instance whose
    * shard failed asks again: a server that kept running sends no frame for
    * what failed while the connection was lost.
    */
   const open = (mine, line, listed) => {
-    const [kind, kept, ...rest] = Array.isArray(line) ? line : [];
-    const [named = boundLimits.max] = rest;
-    const valid = kind === "open" && rest.length <= 1 && Array.isArray(kept) && kept.every((name) => listed.includes(name)) && Number.isSafeInteger(named) && named >= boundLimits.min && named <= boundLimits.max;
+    const [kind, kept, events, named, id, ...rest] = Array.isArray(line) ? line : [];
+    const valid =
+      kind === "open" &&
+      rest.length === 0 &&
+      Array.isArray(kept) &&
+      kept.every((name) => listed.shards.includes(name)) &&
+      Array.isArray(events) &&
+      events.every((name) => listed.events.includes(name)) &&
+      Number.isSafeInteger(named) &&
+      named >= boundLimits.min &&
+      named <= boundLimits.max &&
+      typeof id === "string" &&
+      connIdForm.test(id);
     if (!valid) throw new Error("no open frame");
     mine.kept = new Set(kept);
+    mine.events = new Set(events);
+    mine.id = id;
     if (dev) {
-      for (const name of listed) {
-        if (mine.kept.has(name) || reportedDrops.has(name)) continue;
+      for (const name of [...listed.shards, ...listed.events]) {
+        if (mine.kept.has(name) || mine.events.has(name) || reportedDrops.has(name)) continue;
         reportedDrops.add(name);
-        console.error(`templstack: live shard ${name} is left out of the live connection: unknown, not live, of another route tree, or refused by its middleware`);
+        console.error(`templstack: ${listed.shards.includes(name) ? "live shard" : "server event"} ${name} is left out of the live connection: unknown, not live, of another route tree, or refused by its middleware`);
       }
     }
-    if (mine.kept.size === 0) {
+    if (listed.shards.length + listed.events.length > 0 && mine.kept.size === 0 && mine.events.size === 0) {
       refuse(mine, "no name kept");
       return "refused";
     }
@@ -370,20 +470,31 @@ const liveRegistry = (doc) => {
     afterLoss = false;
     if (warned) console.info("templstack: the live connection is open again");
     warned = false;
+    settle(attachable(mine));
     return null;
   };
 
   /**
-   * frame acts on a frame after the first: the cause of an end, or null.
+   * frame acts on a frame after the first: the cause of an end, or null. A
+   * refresh frame's field is a generation, an event frame's its detail.
    */
   const frame = (mine, line) => {
-    const [kind, name, gen, ...rest] = Array.isArray(line) ? line : [];
-    if (kind === "refresh" && rest.length === 0 && mine.kept.has(name) && Number.isSafeInteger(gen) && gen >= 0) {
+    const [kind, name, field, ...rest] = Array.isArray(line) ? line : [];
+    if (kind === "refresh" && rest.length === 0 && mine.kept.has(name) && Number.isSafeInteger(field) && field >= 0) {
       for (const instance of instances) {
         if (instance.name !== name) continue;
-        instance.gen = gen;
+        instance.gen = field;
         push(instance);
       }
+      return null;
+    }
+    if (kind === "event" && rest.length === 0 && mine.events.has(name) && isAppEvent(name) && detailFits(field)) {
+      emitOn(view, [{ name, detail: field }]);
+      return null;
+    }
+    if (streamKinds.has(kind) && Number.isSafeInteger(name) && name >= 1 && name <= lastId) {
+      // The frames of a stream detached or ended meanwhile are dropped.
+      routes.get(name)?.frame(kind, line.slice(2));
       return null;
     }
     if (line.length === 1 && kind === "ping") return null;
@@ -400,6 +511,8 @@ const liveRegistry = (doc) => {
     mine.controller.abort();
     refusedKey = mine.key;
     show("refused");
+    cut("refused");
+    settle(null);
     console.error(`templstack: the live connection was refused (${reason}); the page's live shards are not refreshed by the server`);
   };
 
@@ -411,6 +524,9 @@ const liveRegistry = (doc) => {
     if (conn === mine) conn = null;
     mine.controller.abort();
     show(cause);
+    cut(cause);
+    // A stream waiting reads directly while the connection cannot open.
+    if (cause === "lost" || cause === "capped") settle(null);
     let wait = 0;
     switch (cause) {
       case "reconnect":
@@ -463,7 +579,87 @@ const liveRegistry = (doc) => {
   }
   listen(doc, "visibilitychange", visibilityChanged);
 
+  /**
+   * flushDetaches sends the detaches of a task, one request per
+   * connection, with keepalive: the page may be leaving.
+   */
+  const flushDetaches = () => {
+    for (const [id, streams] of detaching) {
+      post(fetch, detachPath, JSON.stringify({ conn: id, streams: [...streams] }), undefined, true).catch(() => {});
+    }
+    detaching.clear();
+  };
+
+  /**
+   * attachable returns what an attached stream uses of the open connection
+   * mine: its id, attach(route), which routes the frames of a new stream id
+   * to route and returns the id, forget(id), and detach(id), which stops
+   * the stream on the server, batched per task.
+   */
+  const attachable = (mine) => ({
+    id: mine.id,
+    attach: (route) => {
+      const id = ++lastId;
+      if (conn === mine) routes.set(id, route);
+      else route.ended("reconnect");
+      return id;
+    },
+    forget: (id) => routes.delete(id),
+    detach: (id) => {
+      routes.delete(id);
+      if (detaching.size === 0) queueMicrotask(flushDetaches);
+      if (!detaching.has(mine.id)) detaching.set(mine.id, new Set());
+      detaching.get(mine.id).add(id);
+    },
+  });
+
+  const streams = {
+    /**
+     * want counts a stream that wants the connection until the function it
+     * returns is called; fetch sends the connection's requests.
+     */
+    want: (send) => {
+      fetch ??= send;
+      streamWants++;
+      clearTimeout(lingering);
+      lingering = null;
+      decide();
+      let wanted = true;
+      return () => {
+        if (!wanted) return;
+        wanted = false;
+        if (--streamWants > 0) return;
+        lingering = setTimeout(() => {
+          lingering = null;
+          decide();
+        }, streamLinger);
+      };
+    },
+    /**
+     * opened resolves to the open connection (attachable), at once or once
+     * it opens, or to null when it cannot open now: a loss or a full server
+     * it waits after, a refusal, or signal aborted.
+     */
+    opened: (signal) => {
+      if (conn !== null && conn.id !== null) return Promise.resolve(attachable(conn));
+      if (retry !== null || refusedKey !== null || signal.aborted) return Promise.resolve(null);
+      const { promise, resolve } = Promise.withResolvers();
+      const waiter = (value) => {
+        waiters.delete(waiter);
+        signal.removeEventListener("abort", aborted);
+        resolve(value);
+      };
+      const aborted = () => waiter(null);
+      waiters.add(waiter);
+      signal.addEventListener("abort", aborted);
+      decide();
+      return promise;
+    },
+    remake,
+  };
+
   return {
+    streams,
     join: (ctx, instance) => {
       fetch = ctx.loadFetch;
       dev = ctx.dev;
@@ -472,6 +668,18 @@ const liveRegistry = (doc) => {
         instances.delete(instance);
         const at = waiting.indexOf(instance);
         if (at >= 0) waiting.splice(at, 1);
+        decide();
+      });
+      decide();
+    },
+    listen: (ctx, name) => {
+      fetch = ctx.loadFetch;
+      dev = ctx.dev;
+      events.set(name, (events.get(name) ?? 0) + 1);
+      ctx.owner.onDispose(() => {
+        const left = events.get(name) - 1;
+        if (left === 0) events.delete(name);
+        else events.set(name, left);
         decide();
       });
       decide();

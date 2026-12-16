@@ -93,7 +93,7 @@ func placedWords(ctx context.Context, name string) ([]string, error) {
 	case sh == nil:
 		return nil, nil
 	case sh.live:
-		audience, err := sh.audienceOf(ctx)
+		audience, err := audienceOf(ctx, sh.audience)
 		if err != nil {
 			return nil, err
 		}

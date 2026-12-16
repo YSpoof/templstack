@@ -172,8 +172,8 @@ needs no script per answer: a procedure's result carries it in
 document, `detail: { kind, text }`, before the procedure's own events. With
 `cx.Redirect` it travels in a cookie to the destination's render instead.
 
-In a handler, `Dispatch("todo:saved", t.Title)` (package `rx`) dispatches a
-bubbling event from the handler's element: see `docs/reactivity.md`.
+`Dispatch` (package `rx`) sends one from a handler (`docs/reactivity.md`);
+`ui.Emit`, from any goroutine without a call (`docs/serverevents.md`).
 
 ## Streams
 
@@ -253,9 +253,9 @@ things the application may have to set:
 - A proxy that buffers responses delivers the stream at its end. The answer
   carries `X-Accel-Buffering: no`, which nginx honours; configure others.
 
-Each running stream holds one of the browser's connections to the origin
-(six over HTTP/1.1). Streams are not server push: nothing arrives without a
-call from the page, and no connection outlives the page part that made it.
+A stream starts with a call from the page and ends with the page part that
+made it; one with `ui.Restart` rides the page's live connection
+(`docs/streams.md`). Server events and live shards push (`docs/serverevents.md`).
 
 ### Streams that stay open
 

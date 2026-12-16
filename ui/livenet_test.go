@@ -57,7 +57,7 @@ func TestLiveNetIdle(t *testing.T) {
 			collecting = false
 		}
 	}
-	if want := []string{`["open",["uiLiveTest.public"]]`, `["ping"]`, `["ping"]`}; strings.Join(lines, " ") != strings.Join(want, " ") {
+	if want := []string{`["open",["uiLiveTest.public"],[],30000,"ID"]`, `["ping"]`, `["ping"]`}; strings.Join(lines, " ") != strings.Join(want, " ") {
 		t.Errorf("lines %q, want %q", lines, want)
 	}
 }
@@ -87,7 +87,7 @@ func TestLiveNetFramesForWhatMoved(t *testing.T) {
 	c.nothingWithin(t, 200*time.Millisecond)
 
 	c = connect(t, server, liveBody("uiLiveTest.public", "uiLiveTest.guarded"), nil)
-	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded","uiLiveTest.public"]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded","uiLiveTest.public"],[],30000,"ID"]` {
 		t.Errorf("open %s", line)
 	}
 	c.nothingWithin(t, 200*time.Millisecond)
@@ -201,9 +201,7 @@ func TestLiveShutdown(t *testing.T) {
 // plus the write deadline.
 func TestLiveNetClientVanished(t *testing.T) {
 	withLiveTimes(t, 20*time.Millisecond, 300*time.Millisecond)
-	oldDeadline := streamWriteTimeout
-	streamWriteTimeout = 200 * time.Millisecond
-	t.Cleanup(func() { streamWriteTimeout = oldDeadline })
+	setWriteTimeout(t, 200*time.Millisecond)
 	server := liveServer(t)
 	before := countedConns()
 	conn := stopReading(t, server, liveBody("uiLiveTest.public"))
@@ -211,7 +209,7 @@ func TestLiveNetClientVanished(t *testing.T) {
 	waitFor(t, 5*time.Second, "counted", func() bool { return countedConns() == before+1 })
 	start := time.Now()
 	waitFor(t, 5*time.Second, "ended", func() bool { return countedConns() == before })
-	if elapsed := time.Since(start); elapsed > 330*time.Millisecond+streamWriteTimeout+200*time.Millisecond {
+	if elapsed := time.Since(start); elapsed > 330*time.Millisecond+writeTimeout()+200*time.Millisecond {
 		t.Errorf("ended after %v", elapsed)
 	}
 }
@@ -269,7 +267,7 @@ func TestLiveNetSessionEnded(t *testing.T) {
 	server := liveServer(t)
 	signedIn := func(r *http.Request) { r.Header.Set("X-User", "ann") }
 	c := connect(t, server, liveBody("uiLiveTest.guarded"), signedIn)
-	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded"]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded"],[],30000,"ID"]` {
 		t.Fatalf("open %s", line)
 	}
 	if line := c.next(t, 5*time.Second); line != `["reconnect"]` {
@@ -277,7 +275,7 @@ func TestLiveNetSessionEnded(t *testing.T) {
 	}
 	// The session ended: the page's next connection carries no user.
 	c = connect(t, server, liveBody("uiLiveTest.guarded"), nil)
-	if line := c.next(t, 5*time.Second); line != `["open",[]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",[],[],30000,"ID"]` {
 		t.Errorf("open after the session ended: %s", line)
 	}
 	Invalidate(liveGuarded)

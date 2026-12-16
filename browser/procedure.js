@@ -7,6 +7,7 @@ import { announceFailure, announceFlash, documentOf, emitOn, emittedEvents, flas
 import { countRequest, handOver } from "./busy.js";
 import { callGate, procedureEntry } from "./policy.js";
 import { streamRequest } from "./stream.js";
+import { attachedRequest } from "./liveStreams.js";
 import { restarting } from "./streamRestart.js";
 import { bookkeeping, computed, runtimeState, signal } from "./reactive.js";
 import { callBody, envelopeShards, refreshesPage, refreshNames, releaseRides, rideShards, settleRides } from "./shardRefresh.js";
@@ -29,12 +30,13 @@ export const serverUrl = (path) => new URL(path, import.meta.url).href;
  * of being sent. An HTTP redirect is an error: the endpoints never answer
  * with one, and following one would send the body somewhere else. Their
  * own redirect is the 204 answer that redirectOf reads.
- * keepalive asks the request to outlive the document (a lasting call).
+ * keepalive asks the request to outlive the document (a lasting call);
+ * headers are more headers (an attached stream's).
  */
-export const post = (fetch, path, text, signal, keepalive = false) =>
+export const post = (fetch, path, text, signal, keepalive = false, headers = {}) =>
   fetch(serverUrl(path), {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Templstack-Request": "1" },
+    headers: { "Content-Type": "application/json", "X-Templstack-Request": "1", ...headers },
     mode: "same-origin",
     credentials: "same-origin",
     redirect: "error",
@@ -261,12 +263,14 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
       return shared.run("procedure", args, owner, (body, signal) => request(ctx.fetch, name, body, signal, lasting.has(owner), ride), life);
     },
     /**
-     * each reads the stream name (stream.js), calling fn with each value.
+     * each reads the stream name (stream.js), calling fn with each value; a
+     * restarting one over the page's live connection (liveStreams.js).
      * Unlike a call's, a stream's request ends with the handler's part of
      * the page (own): a stream names no stale shards, and nobody reads it.
      */
     each(args, fn, owner) {
-      return shared.run("stream", args, owner, (body, signal, halted, own, opened) => streamRequest(ctx.fetch, name, body, AbortSignal.any([signal, own]), fn, halted, opened));
+      const read = restart ? attachedRequest : streamRequest;
+      return shared.run("stream", args, owner, (body, signal, halted, own, opened) => read(ctx.fetch, name, body, AbortSignal.any([signal, own]), fn, halted, opened, documentOf(ctx.root)));
     },
     /**
      * run sends one call or stream read, kind "procedure" or "stream":

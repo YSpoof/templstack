@@ -179,6 +179,7 @@
     "static": [
       "dom.js",
       "wire.js",
+      "live.js",
       "options.js",
       "optimistic.js",
       "device.js"
@@ -214,9 +215,21 @@
   },
   "live.js": {
     "static": [
+      "appEvents.js",
       "dom.js",
       "procedure.js",
       "stale.js",
+      "stream.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
+  "liveStreams.js": {
+    "static": [
+      "live.js",
+      "procedure.js",
+      "stale.js",
+      "stream.js",
       "wire.js"
     ],
     "dynamic": []
@@ -355,6 +368,7 @@
       "busy.js",
       "policy.js",
       "stream.js",
+      "liveStreams.js",
       "streamRestart.js",
       "reactive.js",
       "shardRefresh.js",

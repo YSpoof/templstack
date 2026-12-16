@@ -165,10 +165,14 @@ func (e *emitter) middleware() {
 				args[0] = v
 			}
 		}
+		chain := "Chain"
 		if d.middleware != nil {
 			args = append(args, e.ref(d.middleware))
+			if d.middleware.word == publicCode {
+				chain = "PublicCodeChain" // its middleware guards no code
+			}
 		}
-		fmt.Fprintf(b, "var %s = %s.Chain(%s)\n", e.chains[d], e.support, strings.Join(args, ", "))
+		fmt.Fprintf(b, "var %s = %s.%s(%s)\n", e.chains[d], e.support, chain, strings.Join(args, ", "))
 	}
 	b.WriteString("\n")
 	if e.notFound() != "templstackMissing(r)" {

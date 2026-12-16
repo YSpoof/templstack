@@ -52,10 +52,13 @@ type Handler interface {
 	func() | func(rx.Event)
 }
 
-// Event binds a handler to the custom event name, which holds an
-// upper-case letter or - : or . (my-event, app:refresh, myEvent); `templstack
-// generate` refuses a standard event name, which has its own function.
-func Event[H Handler](name string, handler H, options ...Option) templ.Attributer {
+// Event binds a handler to the custom event name: a constant, which holds
+// an upper-case letter or - : or . (my-event, app:refresh, myEvent), or a
+// server event declared with ui.NewEvent, which arrives on the window:
+// { on.Window(on.Event(jobs.Done, func(e rx.Event) { ... }))... }. `templstack
+// generate` refuses a standard event name, which has its own function, and
+// a server event bound to an element or the document.
+func Event[H Handler, N ~string](name N, handler H, options ...Option) templ.Attributer {
 	return unrewritten("on.Event")
 }
 

@@ -138,6 +138,19 @@ func ActiveHandlerRef[H on.Handler](ctx context.Context, kind, event, ref string
 	return optionsMarker(ctx, "ActiveHandlerRef", kind, event, ref, options, []string{"active"}, captures)
 }
 
+// ServerEventRef is the generated form of on.Window(on.Event(ev, ...)) for
+// a server event declared with ui.NewEvent: HandlerRef's marker of kind w
+// with the option server as well, which has the page list event on its
+// live connection. options may be empty. It panics, failing the render, for
+// an event not declared with ui.NewEvent or not served by the render's
+// route tree, and on options that a marker may not carry.
+func ServerEventRef[H on.Handler](ctx context.Context, event, ref string, options []on.Option, handler H, captures ...any) templ.Attributer {
+	if err := render.EventServed(ctx, event); err != nil {
+		panic(err)
+	}
+	return optionsMarker(ctx, "ServerEventRef", "w", event, ref, options, []string{"server"}, captures)
+}
+
 // optionsMarker is the marker of the form name for a handler with options
 // and the internal options more. It panics on options that a marker may not
 // carry.

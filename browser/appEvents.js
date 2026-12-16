@@ -29,7 +29,7 @@ export const isAppEvent = (name) =>
   !name.toLowerCase().startsWith("templstack:");
 
 const utf8 = new TextEncoder();
-const detailFits = (detail) => typeof detail === "string" && utf8.encode(detail).length <= appEventLimits.detailBytes;
+export const detailFits = (detail) => typeof detail === "string" && utf8.encode(detail).length <= appEventLimits.detailBytes;
 
 const fail = (message) => {
   throw new Error(message);

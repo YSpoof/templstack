@@ -212,7 +212,8 @@ X-Templstack-Navigate`, and a cache must not hand the short form to a document
 load. A cache or CDN that ignores `Vary` on this header and does: the document
 still works, its modules only load later, without preloading.
 
-A destination whose code is behind middleware names its code modules in its
+A destination whose code is in modules (behind middleware not marked
+`publiccode`) names them in its
 signal table (`docs/middleware.md`, Code behind middleware): the runtime loads
 those this document has not loaded yet after the page arrived and before the
 swap, so the swap and the binding still run in one task; a page taken from the

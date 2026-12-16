@@ -78,12 +78,15 @@ var wordForm = regexp.MustCompile(`^([a-z]+)(?:=(0|[1-9][0-9]{0,15}))?$`)
 // ShardStart is the start comment of a placed shard: the shard's name, the
 // instance and the payload, the JSON array of its arguments as written.
 // Signals is what a browser sends for the instance's scope, from the signal
-// table: a JSON object of [TYPE, value] by identity, "" for none.
+// table: a JSON object of [TYPE, value] by identity, "" for none. Live is
+// the generation of a live shard's word live=GEN, "" for a shard that is
+// not live.
 type ShardStart struct {
 	Name     string
 	Instance string
 	Payload  string
 	Signals  string
+	Live     string
 }
 
 // PageToken returns the token the runtime's script element of html (in the
@@ -163,6 +166,9 @@ func readShardStart(spec string) (ShardStart, bool) {
 		}
 		last = rank
 		words = append(words, field)
+		if gen, live := strings.CutPrefix(field, "live="); live {
+			s.Live = gen
+		}
 		at += len(field) + 1
 	}
 	if at > len(spec) {
@@ -196,6 +202,33 @@ func wordRank(field string, earlier []string) (int, bool) {
 		return w.rank, !repeated
 	}
 	return 0, false
+}
+
+// ServerEvents returns the server events the window handlers of html that
+// carry token listen to, the handlers whose marker carries the option
+// server, sorted, each once.
+func ServerEvents(html, token string) []string {
+	var events []string
+	for seg := range segments(html) {
+		if seg.kind != tagSegment {
+			continue
+		}
+		for _, a := range attributes(seg.text) {
+			if !strings.HasPrefix(strings.ToLower(a.name), markerPrefix) {
+				continue
+			}
+			fields := strings.Split(strings.Trim(a.value, `"'`), " ")
+			if len(fields) < 4 || fields[0] != token || fields[1] != "w" {
+				continue
+			}
+			name, options, _ := strings.Cut(fields[2], "/")
+			if slices.Contains(strings.Split(options, ","), "server") && !slices.Contains(events, name) {
+				events = append(events, name)
+			}
+		}
+	}
+	slices.Sort(events)
+	return events
 }
 
 // StripFramework returns html without what the framework owns: the marker

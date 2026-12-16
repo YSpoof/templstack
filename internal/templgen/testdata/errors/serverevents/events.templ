@@ -1,0 +1,16 @@
+package serverevents
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Events() {
+	{{ n := State(ctx, 1) }}
+	<button { on.Event(toast, func() { n.Set(1) })... }></button>
+	<p { on.Document(on.Event(toast, func() { n.Set(2) }))... }></p>
+	<div { on.Window(on.Event(toast, func(e Event) { e.PreventDefault() }))... }></div>
+	<div { on.Window(on.Event(toast, func() { n.Set(3) }, on.Keys("enter")))... }></div>
+	@Text(n.Get())
+}

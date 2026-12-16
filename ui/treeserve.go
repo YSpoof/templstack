@@ -121,8 +121,9 @@ func remoteHost(r *http.Request) string {
 }
 
 // servedHere reports whether the handler serving the request of ctx serves
-// the procedure, stream, shard or form name of kind: the one of the tree
-// it belongs to; without a tree, only in a program without trees.
+// the procedure, stream, shard, form or server event name of kind: the one
+// of the tree it belongs to; without a tree, only in a program without
+// trees.
 func servedHere(ctx context.Context, kind, name string) bool {
 	return trees.served(treeOf(ctx), item{kind, name})
 }

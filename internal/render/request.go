@@ -87,6 +87,9 @@ func (rec *Request) Incoming(name string) (string, bool) {
 	return c.Value, true
 }
 
+// Path returns the path of the request as it arrived.
+func (rec *Request) Path() string { return rec.request.URL.Path }
+
 // Set records c, replacing a cookie of its name set before. It reports
 // false when the answer's header is already written.
 func (rec *Request) Set(c *http.Cookie) bool {

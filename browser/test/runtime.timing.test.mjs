@@ -48,7 +48,7 @@ const page = (nodes, answer = () => [200, "text/html", "<p>new</p>"], options = 
 };
 
 test("the limits of the option words are the shared table's", () => {
-  const { pollMinMs, pollMaxMs, liveFrameMs, liveNames, liveLineBytes, liveRequests, ...options } = shards.limits;
+  const { pollMinMs, pollMaxMs, liveFrameMs, liveNames, liveLineBytes, liveRequests, liveQueued, liveStreams, ...options } = shards.limits;
   assert.deepEqual(optionLimits, options);
   assert.deepEqual(pollLimits, { pollMinMs, pollMaxMs });
 });

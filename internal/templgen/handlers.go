@@ -23,6 +23,9 @@ func (r *rewriter) handler(spread, call *ast.CallExpr, typeArgs string, m marker
 	}
 	args := call.Args
 	event, handler, options, name := strconv.Quote(m.event), args[0], args[1:], m.event
+	if m.event == "" && isUIEvent(r.pkg.Info.TypeOf(args[0])) {
+		return r.serverEvent(call, typeArgs, t)
+	}
 	if m.event == "" { // on.Event(name, handler, options...)
 		if !r.constantName(args[0], "event name", "my-event") {
 			return "", false
@@ -66,6 +69,44 @@ func (r *rewriter) handler(spread, call *ast.CallExpr, typeArgs string, m marker
 		return r.form("HandlerRef", typeArgs, append([]string{"ctx", strconv.Quote(handlerKind(t)), event, ref, opts, expr}, js.CaptureExprs...)...), true
 	}
 	return r.form(handlerForm(t), typeArgs, append([]string{"ctx", event, ref, expr}, js.CaptureExprs...)...), true
+}
+
+// serverEvent returns the generated form of on.Event(ev, handler,
+// options...) for ev of type ui.Event, a server event (ui.NewEvent): a
+// window handler written as ServerEventRef, whose marker carries the option
+// server. The name is the value's, checked by the render; a server event
+// arrives on the window and has no default action.
+func (r *rewriter) serverEvent(call *ast.CallExpr, typeArgs string, t target) (string, bool) {
+	ev, handler, options := call.Args[0], call.Args[1], call.Args[2:]
+	if t != onWindow {
+		r.errorAt(ev.Pos(), "a server event arrives on the window: write { on.Window(on.Event("+r.text(ev)+", func(e Event) { ... }))... }")
+		return "", false
+	}
+	if prevents := r.preventsDefault(r.handlerBody(handler)); prevents != nil {
+		r.errorAt(prevents.Pos(), "a server event has no default action to prevent: remove "+r.text(prevents))
+		return "", false
+	}
+	opts, ok := r.handlerOptions(call, options, r.text(ev), true, t, nil)
+	if !ok || !r.readsNoElement(handler, t) {
+		return "", false
+	}
+	js, ok := r.translateHandler(handler)
+	if !ok {
+		return "", false
+	}
+	expr, ok := r.wrapped(handler, js)
+	if !ok || !r.ctx(call) {
+		return "", false
+	}
+	opts = cmp.Or(opts, r.form("Options", ""))
+	ref := strconv.Quote(r.add(js))
+	return r.form("ServerEventRef", typeArgs, append([]string{"ctx", "string(" + r.text(ev) + ")", ref, opts, expr}, js.CaptureExprs...)...), true
+}
+
+// isUIEvent reports whether t is ui.Event, a server event's type.
+func isUIEvent(t types.Type) bool {
+	named, ok := types.Unalias(t).(*types.Named)
+	return ok && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == uiPath && named.Obj().Name() == "Event"
 }
 
 // handlerForm returns the generated form of a handler bound to t.

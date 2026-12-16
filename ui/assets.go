@@ -167,10 +167,11 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 // named by their content, cached for a year; exprs.js and pages.js there,
 // and every file at its plain path, are revalidated on every use, so a new
 // build is picked up at once, and an unchanged file costs a 304. The code
-// of the packages behind a directory's middleware is not in exprs.js: it is
-// that directory's module, code-ID.js in the runtime directory, served only
-// through the directory's whole middleware chain, private and revalidated
-// on every use. Another
+// of the packages behind a directory's middleware is not in exprs.js,
+// unless that middleware is marked publiccode: it is that directory's
+// module, code-ID.js in the runtime directory, served only through the
+// directory's whole middleware chain, private and revalidated on every use
+// (CodeRequest tells such a request). Another
 // HASH, an unknown name, or a name spelled with a percent-escape answers
 // 404 with Cache-Control: no-store. Files
 // go gzip-compressed to a browser that accepts it. In development mode it
@@ -215,8 +216,17 @@ func Assets() http.Handler {
 			serveLive(rw, r, crossOrigin)
 			return
 		}
+		if r.URL.Path == detachPath {
+			serveDetach(rw, r, crossOrigin)
+			return
+		}
 		if render.Dev && r.URL.Path == devEventsPath {
 			serveDevEvents(rw, r)
+			return
+		}
+		// A section's code, behind its middleware (code.go).
+		if name, ok := codeAddress(r.URL); ok {
+			serveCode(rw, r, name)
 			return
 		}
 		name, mounted := strings.CutPrefix(r.URL.Path, AssetsPath)
@@ -232,11 +242,6 @@ func Assets() http.Handler {
 		inner, inDir := strings.CutPrefix(name, runtimeDir()+"/")
 		if inDir {
 			name = inner
-		}
-		// A section's code, behind its middleware (code.go).
-		if inDir && codeFile.MatchString(name) {
-			serveCode(rw, r, name)
-			return
 		}
 		var file *asset
 		cache := "no-cache"

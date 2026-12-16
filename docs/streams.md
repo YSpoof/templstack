@@ -52,6 +52,42 @@ var clock = ui.NewStream0("app.clock", clockFn, ui.StreamLimits{Duration: ui.NoL
   `templstack:error` and with `Failed()` as it was, after a wait spread over
   0 to 5 seconds, so the pages of a restarted server do not all come back
   in the same second.
+- A restarting stream rides the page's live connection
+  (`docs/liveshards.md`), beside its live shards and server events: its
+  request carries `X-Templstack-Attach`, passes every check of a stream
+  request, and answers 200 with an empty body once the function sent its
+  first value (or 15 seconds passed); the values then arrive on the
+  connection, `["attach", ID, TYPE]` once and `["value", ID, VALUE]` without
+  the type, then `["end", ID]` or `["fail", ID]`. Until then the request is
+  held and answers a redirect, `cx.Fail` or a panic as a call does. The
+  function's context keeps the request's values and ends with the
+  connection, a release of the handler (a detach) or its duration; a cookie
+  or session call after the start panics. So a page holds one lasting
+  request whatever it shows. A stream without `ui.Restart` keeps its own
+  request and answer.
+- An attached stream follows its connection: it stops while the page is
+  hidden and starts again when it is shown, and starts again quietly (no
+  `Failed()`, no `templstack:error`) at the connection's planned
+  reconnect, about every 10 minutes, after a sign-in or sign-out of its
+  session, and whenever the page's live names change (a live shard or a
+  server event's handler appears or leaves, as a navigation in place
+  does), which makes the connection anew. It starts again at once after an
+  attempt that stayed open 30 seconds, else after the growing wait, so a
+  stream whose start ends its own connection does not loop.
+- The attach request answers at the first frame, so the stream's
+  middleware returns while its function runs on: what a middleware defers
+  (a transaction's rollback, a span's end, a limiter's release) happens
+  then, a limit of running streams kept by a middleware no longer counts
+  it, and the request's deadline does not bound it. Bound it with its own
+  `StreamLimits` (`Duration`, `Values`), and count running streams in its
+  function (`examples/live/progress.go`), not in middleware. A lost connection fails it as a stream cut off.
+  Its function's context therefore ends while the page is hidden: what it
+  sends first when it starts again is still the function's choice.
+- When the live connection cannot open (a full server, a refusal, a wait
+  after a loss) or refuses the attach (32 streams, or a connection gone
+  twice), the attempt reads the stream directly, as before. A page that
+  only reads a restarting stream sends two requests at start: its
+  connection, then the attach.
 - A stream without a frame for 15 seconds is sent `["ping"]`, which the
   runtime and `uitest.Frames` skip: proxies keep the connection, and a
   client that stopped reading is dropped by the write deadline. A ping
@@ -77,14 +113,16 @@ What the operator has to know:
   by default). One that ends connections after a total time ends the
   stream; `ui.Restart` starts it again.
 - Over HTTP/1.1 a browser opens six connections per host, for all tabs of
-  the site together, and each open stream holds one: serve over HTTP/2, or
-  keep to one lasting stream per page.
+  the site together. A visible page holds one for its live connection,
+  whatever rides it, a hidden page none; each stream without `ui.Restart`
+  holds one more while it runs: serve over HTTP/2, or keep those short.
 
 A stream belongs to the route tree of its package, as a procedure does: a
 tree's `Handler()` serves only its own (`docs/trees.md`). Each page reads
 its own stream; nothing reaches the other tabs. A page that must follow
 changes on the server re-renders a shard; a stream carries values to a
-handler.
+handler; a server event (`docs/serverevents.md`) tells of a happening.
 
 In a test, `c.StreamFirst(n, clock)` reads the first `n` values and then
-cancels the stream, as a page that goes away does (`docs/testing.md`).
+cancels the stream, as a page that goes away does, and `Live.Attach` reads
+it on a page's live connection (`docs/testing.md`).

@@ -3,6 +3,7 @@
 
 import { call, get, has, listen as addListener, localName, ownerDocument } from "./dom.js";
 import { check } from "./wire.js";
+import { joinLiveEvent } from "./live.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
 import { withRun } from "./optimistic.js";
 import { timersOf } from "./device.js";
@@ -287,15 +288,17 @@ const listenerOptions = (options) => {
  * write of a bound field of el first (pendingWrites). An outside handler
  * listens on the document in the capture phase. timers holds the ui.After
  * timers of its runs (device.js): bind.js gives the page's, which a render
- * of el's part does not cancel.
+ * of el's part does not cancel. A handler of a server event (the option
+ * server) lists it on the page's live connection (ctx's).
  */
-export const listen = (el, kind, field, ref, handler, owner, timers = timersOf(owner)) => {
+export const listen = (el, kind, field, ref, handler, owner, timers = timersOf(owner), ctx = null) => {
   check(typeof handler === "function", "handler expression did not give a function");
   const slash = field.indexOf("/");
   const type = slash < 0 ? field : field.slice(0, slash);
   const options = slash < 0 ? {} : parseHandlerOptions(kind, field.slice(slash + 1));
   const target = options.outside ? ownerDocument(el) : handlerTargets[kind](el);
   check(target !== null, "the element has no window");
+  if (options.server) joinLiveEvent(ctx, el, type);
   const source = kind === "e" ? el : null;
   const run = delayed(options, owner, (view) => {
     // The waiting writes of el and of the focused field: a shortcut on

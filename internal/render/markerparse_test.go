@@ -54,7 +54,13 @@ func TestShardStartsSharedTable(t *testing.T) {
 	for _, row := range table.Starts {
 		start, _ := ShardComments(ctx, row.Name, row.Instance, row.Words, row.Payload)
 		page.WriteString("<div>" + start + "<p>content</p>")
-		want = append(want, ShardStart{Name: row.Name, Instance: row.Instance, Payload: CommentEscaper.Replace(row.Payload)})
+		live := ""
+		for _, w := range row.Words {
+			if gen, ok := strings.CutPrefix(w, "live="); ok {
+				live = gen
+			}
+		}
+		want = append(want, ShardStart{Name: row.Name, Instance: row.Instance, Payload: CommentEscaper.Replace(row.Payload), Live: live})
 	}
 	for range table.Starts {
 		page.WriteString(CommentEnd(ctx, "ts#") + "</div>")
@@ -367,5 +373,17 @@ func TestStripFrameworkTable(t *testing.T) {
 	short := `<p><!--></p><!---><!-- a --!><b>x</b><!--ts= TOKEN {}-->`
 	if got, want := StripFramework(short, "TOKEN"), `<p><!--></p><!---><!-- a --!><b>x</b>`; got != want {
 		t.Errorf("short comments: got %s, want %s", got, want)
+	}
+}
+
+// ServerEvents lists the events of the window handlers with the option
+// server that carry the token, each once, sorted; others are skipped.
+func TestServerEvents(t *testing.T) {
+	page := `<div data-ts-a.0="TOK w room:join/server []"></div>` +
+		`<i data-ts-a.1='TOK w player:toast/once,server ["5"]'></i>` +
+		`<i data-ts-a.2="TOK w player:toast/server []"></i>` +
+		`<b data-ts-a.3="TOK e x:elem/server []" data-ts-a.4="OTHER w x:other/server []" data-ts-a.5="TOK w app:saved/once []"></b>`
+	if got := ServerEvents(page, "TOK"); !reflect.DeepEqual(got, []string{"player:toast", "room:join"}) {
+		t.Errorf("got %q", got)
 	}
 }

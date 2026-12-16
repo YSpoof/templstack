@@ -16,10 +16,12 @@ import (
 // (browser/options.js); browser/testdata/markers.json pins both.
 
 // handlerOptions are the handler options in the order a marker writes them.
-// active has no option of package on: the generator writes it for a handler
-// that calls e.PreventDefault(), whose listener must not be passive.
-// notEditable comes last, after the options older markers carry.
-var handlerOptions = []string{"prevent", "stop", "once", "self", "capture", "passive", "active", "outside", "debounce", "throttle", "keys", "notEditable"}
+// active and server have no option of package on: the generator writes
+// active for a handler that calls e.PreventDefault(), whose listener must
+// not be passive, and server for a window handler of a server event
+// (ui.NewEvent), which the page lists on its live connection. notEditable
+// and server come last, after the options older markers carry.
+var handlerOptions = []string{"prevent", "stop", "once", "self", "capture", "passive", "active", "outside", "debounce", "throttle", "keys", "notEditable", "server"}
 
 // MaxDelay is the longest delay of Debounce and Throttle.
 const MaxDelay = time.Hour
@@ -155,6 +157,8 @@ func combinationProblem(kind string, has map[string]bool) error {
 		return errors.New("outside with self or capture: outside listens on the document in the capture phase")
 	case kind != "e" && (has["self"] || has["outside"]):
 		return errors.New("self and outside compare with the element, which a window or document handler does not listen on")
+	case has["server"] && (kind != "w" || has["active"] || has["keys"]):
+		return errors.New("server is an option of a window handler only, without active or keys: a server event arrives on the window and has no default action")
 	}
 	return nil
 }

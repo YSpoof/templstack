@@ -1,14 +1,16 @@
 package fixture
 
 import (
+	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
 
 	. "github.com/yspoof/templstack/rx"
 )
 
-// Home is the page for /: a text signal, visitor data that holds a forged
-// marker attribute, a link with a framework attribute an author writes, and
-// the shards: results twice, outer with inner, card and list.
+// Home is the page for /: a text signal, which the server event Saved
+// sets, visitor data that holds a forged marker attribute, a link with a
+// framework attribute an author writes, and the shards: results twice,
+// outer with inner, card and list.
 //
 //templstack:page
 templ Home() {
@@ -23,6 +25,7 @@ templ Home() {
 		</head>
 		<body>
 			<p class="name">{ name.Get() }</p>
+			<i class="saved" { on.Window(on.Event(Saved, func(e Event) { name.Set(e.Detail()) }))... }></i>
 			<i class="visitor" { visitorData()... }></i>
 			<a href="/theme" data-templstack-reload>Theme</a>
 			@Results.Component(query, 10)

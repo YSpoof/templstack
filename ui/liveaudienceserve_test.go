@@ -74,7 +74,7 @@ func TestLiveAudienceServe(t *testing.T) {
 	conns := map[string]*liveConnection{}
 	for _, account := range []string{"s1", "s2", ""} {
 		c := connect(t, server, accountBody(account), as(account))
-		if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.account"]]` {
+		if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.account"],[],30000,"ID"]` {
 			t.Fatalf("%q: open %s", account, line)
 		}
 		conns[account] = c
@@ -122,7 +122,7 @@ func TestLiveAudienceServeFailures(t *testing.T) {
 		told := recordFailures(t)
 		body := fmt.Sprintf(`{"shards":{"uiLiveTest.account":0,"uiLiveTest.public":%d}}`, hub.generation("uiLiveTest.public"))
 		c := connect(t, server, body, as(tc.account))
-		if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.public"]]` {
+		if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.public"],[],30000,"ID"]` {
 			t.Errorf("%s: open %s", tc.account, line)
 		}
 		wantFailures(t, tc.account, told(), Failure{Kind: "shard", Name: "uiLiveTest.account", Status: http.StatusInternalServerError})

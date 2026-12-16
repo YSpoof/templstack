@@ -18,6 +18,13 @@ var quietCancelled sync.Map
 // TestStreamQuietOverHTTP2.
 const quietGap = 400 * time.Millisecond
 
+// setWriteTimeout gives streamWriteTimeout the value d until the test ends.
+func setWriteTimeout(t *testing.T, d time.Duration) {
+	t.Helper()
+	old := streamWriteTimeout.Swap(int64(d))
+	t.Cleanup(func() { streamWriteTimeout.Store(old) })
+}
+
 // quiet waits quietGap, sends 1, waits again and sends 2. Its argument is
 // the key under which a cancelled context is recorded.
 var _ = NewStream1("uiStreamH2.quiet", func(cx *Cx, key string, send func(int) error) error {
@@ -41,9 +48,7 @@ var _ = NewStream1("uiStreamH2.quiet", func(cx *Cx, key string, send func(int) e
 // fires, a write under way or not, and the server's WriteTimeout arms one
 // when the stream opens.
 func TestStreamQuietOverHTTP2(t *testing.T) {
-	old := streamWriteTimeout
-	streamWriteTimeout = 150 * time.Millisecond
-	t.Cleanup(func() { streamWriteTimeout = old })
+	setWriteTimeout(t, 150*time.Millisecond)
 	cases := []struct {
 		name         string
 		proto        int
@@ -76,9 +81,7 @@ func TestStreamQuietOverHTTP2(t *testing.T) {
 // control window; the write deadline of the frame resets the stream, and
 // send reports it.
 func TestStreamClientNeverReadsOverHTTP2(t *testing.T) {
-	old := streamWriteTimeout
-	streamWriteTimeout = 200 * time.Millisecond
-	t.Cleanup(func() { streamWriteTimeout = old })
+	setWriteTimeout(t, 200*time.Millisecond)
 	server := httptest.NewUnstartedServer(newStreamHandler())
 	server.EnableHTTP2 = true
 	server.StartTLS()

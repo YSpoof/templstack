@@ -38,13 +38,13 @@ var start = ui.NewProc0("live.start", func(*ui.Cx) string {
 	}
 	job.running, job.progress, job.abort = true, 0, make(chan struct{})
 	go run(job.abort, step)
-	ui.Invalidate(cards)
+	moved()
 	return ""
 })
 
 // run advances the job, a step at a time, until it is done or aborted.
 func run(abort chan struct{}, step time.Duration) {
-	defer ui.Invalidate(cards)
+	defer moved()
 	for {
 		select {
 		case <-abort:
@@ -59,7 +59,7 @@ func run(abort chan struct{}, step time.Duration) {
 		if done {
 			return
 		}
-		ui.Invalidate(cards)
+		moved()
 	}
 }
 

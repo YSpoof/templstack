@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path"
 	"regexp"
 	"runtime"
@@ -20,13 +21,40 @@ import (
 
 // The code of a route tree by middleware group (guard-translated-code). The
 // group of an expression table is the innermost directory with middleware
-// at or above its package (groupOf of its chain). The tables of no group
+// that guards code at or above its package (codeGroupOf of its chain): a
+// directory marked //templstack:middleware publiccode groups nothing. The
+// tables of no group
 // are exprs.js, public; those of each group are one code module,
 // runtime-HASH/code-ID.js, served only behind the group's whole chain, so a
 // visitor its middleware refuses never receives that code.
 
 // codeFile matches the name of a code module in the runtime directory.
 var codeFile = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
+
+// codeAddress returns the name of the code module that the path of u
+// addresses, and whether it addresses one: the one form Assets serves a
+// module at, AssetsPath, the runtime directory, code-ID.js, spelled
+// without escapes. Assets and CodeRequest share it.
+func codeAddress(u *url.URL) (string, bool) {
+	name, ok := strings.CutPrefix(u.Path, AssetsPath+runtimeDir()+"/")
+	return name, ok && codeFile.MatchString(name) && u.EscapedPath() == u.Path
+}
+
+// CodeRequest reports whether r asks for a code module of a route tree:
+// a GET or HEAD of the address at which the handler serves the code of a
+// directory behind middleware (docs/middleware.md, Code behind
+// middleware), also for a name that no module has, which the handler
+// answers with 404 without running middleware. It is false for every other
+// request, the framework's other files, procedure calls, shard requests,
+// streams and form submissions included. A middleware asks it to leave out
+// side effects that belong to documents and calls (a Clear-Site-Data
+// header, a token refresh, Cache-Control: no-store), never to decide
+// access: the answer reads the method and the path alone, which any client
+// can send.
+func CodeRequest(r *http.Request) bool {
+	_, ok := codeAddress(r.URL)
+	return ok && (r.Method == http.MethodGet || r.Method == http.MethodHead)
+}
 
 // chainsVersion changes whenever a chain is registered (addChain): the
 // tables' groups may have changed, so what codeOf built is built again. An
@@ -68,7 +96,7 @@ func buildCode(keys []string) treeCode {
 	var public []string
 	groups := map[*link.Middleware][]string{}
 	for _, key := range keys {
-		if g := groupOf(chainOf(scriptKind, key)); g != nil {
+		if g := codeGroupOf(chainOf(scriptKind, key)); g != nil {
 			groups[g] = append(groups[g], key)
 		} else {
 			public = append(public, key)
@@ -132,7 +160,7 @@ func serveCode(rw http.ResponseWriter, r *http.Request, name string) {
 // for every visitor: the render fails, the same for each. A render outside
 // a tree's handler names no module.
 func useCode(ctx context.Context, key string) error {
-	group := groupOf(chainOf(scriptKind, key))
+	group := codeGroupOf(chainOf(scriptKind, key))
 	// Without a tree (a chain registered by hand) exprs.js holds every
 	// table and no module is served.
 	if group == nil || treeOf(ctx) == nil {

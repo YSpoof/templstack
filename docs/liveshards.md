@@ -5,7 +5,10 @@ with no request at hand: a job's progress shown in every open window, a
 photo a phone uploaded shown on the desktop page, a payment's state shown
 to the one account it belongs to. `docs/shards.md` covers shards in
 general; `examples/live` is a whole tool built this way, with an inbox per
-account on its `/inbox` page.
+account on its `/inbox` page. The page's live connection also carries the
+server events its handlers listen to (`docs/serverevents.md`) and the
+values of its restarting streams (`docs/streams.md`), so a visible page
+holds one lasting request whatever it shows.
 
 ```go
 var cards = ui.NewShard0("tool.cards", Cards, ui.Live())
@@ -57,7 +60,8 @@ func run(job *Job) {
 
 ## Visible pages only
 
-A page holds its connection only while it is visible. It closes it when
+A page holds its connection only while it is visible, also when only its
+restarting streams ride it: they stop while it is hidden. It closes it when
 `document.visibilityState` turns `hidden` and on `pagehide`, and connects
 again when it is shown (or on `pageshow` while visible). A page opened in a
 background tab connects when first shown; its live shards stay as rendered
@@ -92,12 +96,14 @@ replayed.
 
 `POST /_templstack/live`, with `X-Templstack-Request: 1`, the page's build
 in `X-Templstack-Page`, `Content-Type: application/json` and the body
-`{"shards": {"tool.cards": 4294967300}}`. The checks are those of a shard
+`{"shards": {"tool.cards": 4294967300}, "events": ["player:toast"]}`, the
+events only when the page listens to one. The checks are those of a shard
 request: 405, 403 (header, cross-site, origin), 412 for a page of another
 build, 415. Then at most 1000 connections in the program (503,
 `Retry-After: 60`, one warning a minute), counted before the body is read
 and before any middleware runs; then the body, read within 10 s: at most 64
-names, each with a generation from 0 to 2^53 - 1, at most 64 KiB; another
+names, shards and events together, each shard with a generation from 0 to
+2^53 - 1, at most 64 KiB; another
 body, or one late, gets 400, a larger one 413.
 
 The answer is 200 `application/x-ndjson`, `Cache-Control: no-cache,
@@ -106,18 +112,34 @@ one JSON array per line:
 
 | Frame | When |
 | --- | --- |
-| `["open", ["tool.cards"]]` | first: the names kept; `["open", ["tool.cards"], 5000]` when a kept shard has `ui.Reconnect`, the smallest bound in milliseconds |
+| `["open", ["tool.cards"], [], 30000, "k3J9…"]` | first: the shards kept, the server events kept, the bound of the wait after a loss in milliseconds (the smallest `ui.Reconnect` among them, else 30000) and the connection's id, 22 characters of base64url (16 random bytes) |
 | `["refresh", "tool.cards", 4294967301]` | a name and its new generation |
+| `["event", "player:toast", "Saved"]` | a server event the connection kept, and its detail (`docs/serverevents.md`) |
+| `["attach", 3, "{Pos:i}"]`, `["value", 3, {"Pos":"1"}]`, `["end", 3]`, `["fail", 3]` | the frames of a restarting stream the page attached as id 3: its type once, then each value without it, then its end (`docs/streams.md`) |
 | `["ping"]` | every 15 s, whatever other frames were written |
-| `["reconnect"]` | at the maximum age, 10 min plus up to a tenth; the server closes |
+| `["reconnect"]` | at the maximum age, 10 min plus up to a tenth, or when the session the connection's request carried was ended or started anew; the server closes |
 | `["shutdown"]` | when `http.Server.Shutdown` starts; the server closes |
 
-Only names and generations travel. The browser renders nothing from a frame:
-an unknown frame, a malformed line, a line over 4 KiB or 45 s without a line
-ends the connection as lost, and so does an open frame's bound outside 1000
-to 30000. In development mode the browser reports once
-each listed name that the open frame leaves out; an open frame that keeps no
-name ends the connection as refused.
+Every frame is an array whose first element is its kind. A shard's frames
+carry only its name and a generation; an event's detail is text, which the
+page dispatches on its window. The browser renders nothing from a frame:
+an unknown frame, a frame of a stream id it never gave, a malformed line, a
+line over 4 KiB (a stream's value line: its frame limit, 1 MiB, and 32
+bytes) or 45 s without a line ends the connection as lost, and so does an
+open frame's bound outside 1000 to 30000. In development mode the browser
+reports once
+each listed name that the open frame leaves out; an open frame that keeps
+none of the names listed ends the connection as refused. A connection that
+lists none, for restarting streams only, stays open.
+
+A restarting stream attaches to the connection with its ordinary stream
+request and `X-Templstack-Attach: CONN.ID`, ID a number the page chose
+(`docs/streams.md`); the server answers 409 `X-Templstack-Attach: stale`
+for a connection unknown, ended or of another session, `full` beyond 32
+streams. `POST /_templstack/live/detach`, `{"conn": CONN, "streams": [ID]}`,
+with the request checks of the connection and no chain, stops streams of
+that connection (204, whatever it found); the page sends it with
+`keepalive` when it releases a stream's handler.
 
 ## Causes and retries
 
@@ -133,7 +155,7 @@ is no event for it.
 | `shutdown` | `["shutdown"]` | after a uniform 0 to 5 s, never shortened, then as `lost` |
 | `lost` | network error, end without one of the two frames above, a bad line, 45 s of silence, another status | 1 s doubling to the bound (30 s, or `ui.Reconnect`'s), plus up to a tenth, never past the bound; back to 1 s only after a connection stayed open 30 s; at once on a hint (below) |
 | `capped` | 429 or 503 | `Retry-After` (1 s to 10 min), else 60 s doubling to 10 min; never shortened |
-| `refused` | 400, 403, 404, 405, 413, 415, an open frame that keeps nothing; a 412 of a page the visitor kept at a leave guard's question (a reload goes otherwise) | never again from that page, also when shown again, until its live names change |
+| `refused` | 400, 403, 404, 405, 413, 415, an open frame that keeps none of the names listed (its restarting streams then read directly); a 412 of a page the visitor kept at a leave guard's question (a reload goes otherwise) | never again from that page, also when shown again, until its live names change |
 
 While a page waits after a `lost` end, it tries at once on a hint that
 the server answers again: the window's `online` event, the page shown
@@ -261,10 +283,15 @@ ui.InvalidateFor(payment, event.AccountID)
   and is not acted on, or the page would connect in a loop.
   After a sign-out, frames of the old audience may arrive until the page
   connects again; they only cause renders, which see the signed-out
-  session. Gaps that stay, each closed by the connection's maximum age, 11
-  minutes at most:
-  - other tabs of the browser keep their connection until their own next
-    answer;
+  session. The connection records the session its request's cookie carried
+  as it arrived; such an answer, unless it is a connection's own, also ends
+  every other connection of this process that carried the old session with
+  `["reconnect"]`, so the other tabs of the browser connect again at once.
+  Gaps that stay, each closed by the connection's maximum age, 11 minutes
+  at most:
+  - other tabs connected to another replica keep their connection until
+    their own next answer, and so do tabs of a visitor who had no session
+    cookie before signing in (they hold the audience of no one);
   - an application that starts a session on every request remakes the
     connection after every answer: each start makes a new token, so the
     framework cannot tell it from a sign-in;
@@ -303,8 +330,11 @@ across a restart.
 
 | Limit | Value |
 | --- | --- |
-| live connections in a program | 1000; one more gets 503 with `Retry-After: 60` |
-| names per connection | 64 (400 beyond; the browser lists the first 64 in sorted order and reports it once) |
+| live connections in a program | 1000, a page with only restarting streams included; one more gets 503 with `Retry-After: 60`, and the page's restarting streams read directly |
+| names per connection | 64, shards and events together (400 beyond; the browser lists the first 64 in sorted order, shards first, and reports it once) |
+| events queued per connection | 64; one more ends the connection as lost |
+| attached streams per connection | 32; one more is answered 409 `X-Templstack-Attach: full`, and the page reads it directly |
+| a detach | 32 ids, 1 KiB of body |
 | connection body | 64 KiB (413), read within 10 s (400) |
 | a line, as the browser reads it | 4 KiB |
 | maximum age | 10 min plus up to a tenth |
@@ -421,5 +451,4 @@ middleware of its directory (`docs/security.md`, Procedures).
 
 Not in this version, each possible without changing the API or the wire: a
 connection shared by the tabs of a browser, configurable limits, an idle
-pause, sharing the connection with the development event stream, other
-tabs told of a changed session at once.
+pause, sharing the connection with the development event stream.

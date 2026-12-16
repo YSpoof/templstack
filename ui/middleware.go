@@ -75,6 +75,7 @@ const uiPkg = "github.com/yspoof/templstack/ui"
 
 func init() {
 	link.Chain = registerChain
+	link.PublicCodeChain = registerPublicCodeChain
 	link.Behind = behind
 	link.RootPackage = rootPackage
 }
@@ -82,14 +83,29 @@ func init() {
 // registerChain returns the chain of a directory, parent's middleware then
 // own, and registers it for the directory's package pkg: procedures and
 // shards created by code of pkg are served behind it. A package registered
-// again with other middleware panics.
+// again with other middleware, or with its code grouped otherwise, panics.
 func registerChain(parent *link.Middleware, pkg string, own ...func(http.Handler) http.Handler) *link.Middleware {
-	m := &link.Middleware{Parent: parent, Package: pkg, Own: slices.Clone(own)}
+	return register(&link.Middleware{Parent: parent, Package: pkg, Own: slices.Clone(own)})
+}
+
+// registerPublicCodeChain is registerChain for a directory whose own
+// middleware does not guard the code of its packages (codeGroupOf).
+func registerPublicCodeChain(parent *link.Middleware, pkg string, own ...func(http.Handler) http.Handler) *link.Middleware {
+	return register(&link.Middleware{Parent: parent, Package: pkg, Own: slices.Clone(own), PublicCode: true})
+}
+
+// register registers m for its package, or returns the chain registered
+// for it before when that is the same.
+func register(m *link.Middleware) *link.Middleware {
+	pkg := m.Package
 	guards.Lock()
 	defer guards.Unlock()
 	if old := guards.byPkg[pkg]; old != nil {
 		if !sameChain(old, m) {
 			panic(fmt.Sprintf("ui: package %s is registered twice with other middleware: two route trees cannot share a package", pkg))
+		}
+		if !sameGroup(codeGroupOf(old), codeGroupOf(m)) {
+			panic(fmt.Sprintf("ui: package %s is registered twice with the same middleware, once marked publiccode and once not: two route trees cannot share a package", pkg))
 		}
 		return old
 	}
@@ -147,9 +163,10 @@ func rootPackage(name, path string) {
 }
 
 // attribute records the packages of the code that is creating the
-// procedure or shard it, and finds its chain and its route tree (tree.go).
-// Called from registerProc and registerShard. An item refused for two
-// chains gets no tree either: no handler serves it.
+// procedure, stream, shard, form or server event it, and finds its chain
+// and its route tree (tree.go). Called from registerProc, registerShard
+// and NewEvent, among others. An item refused for two chains gets no tree
+// either: no handler serves it.
 func attribute(kind, name string) {
 	pkgs, inits, _ := callerOrigin()
 	guardItem(item{kind, name}, pkgs)
@@ -176,9 +193,10 @@ func guardItem(it item, pkgs []string) {
 }
 
 // resolve sets the chain of o: the one chain of its packages, by chainFor,
-// or none. Two different chains refuse the item and return the message to
-// panic with, naming the item and both packages; otherwise it returns "".
-// The caller holds guards.
+// or none. Two different chains, or equal chains that group code
+// otherwise, refuse the item and return the message to panic with, naming
+// the item and both packages; otherwise it returns "". The caller holds
+// guards.
 func resolve(it item, o *origin) string {
 	var found *link.Middleware
 	for _, p := range o.pkgs {
@@ -187,9 +205,9 @@ func resolve(it item, o *origin) string {
 		case m == nil:
 		case found == nil:
 			found = m
-		case !sameChain(found, m):
+		case !sameChain(found, m) || !sameGroup(codeGroupOf(found), codeGroupOf(m)):
 			o.chain = conflicted
-			return fmt.Sprintf("ui: %s %q is created by code of package %s and of package %s, which are behind other middleware, "+
+			return fmt.Sprintf("ui: %s %q is created by code of package %s and of package %s, which are behind other middleware or group their code otherwise, "+
 				"so it is not served: create it at package level in the package whose middleware should guard it", it.kind, it.name, found.Package, m.Package)
 		}
 	}
@@ -221,8 +239,8 @@ func within(pkg, dir string) bool {
 	return ok && (rest == "" || rest[0] == '/')
 }
 
-// chainOf returns the chain the procedure or shard is served behind, or
-// nil.
+// chainOf returns the chain the item name of kind (a procedure, stream,
+// shard, form or server event) is served behind, or nil.
 func chainOf(kind, name string) *link.Middleware {
 	guards.RLock()
 	defer guards.RUnlock()
@@ -263,24 +281,34 @@ func startsWith(ran, need []func(http.Handler) http.Handler) bool {
 }
 
 // guardOf names the package whose middleware is the innermost of m, for
-// messages.
+// messages; "" when m holds no middleware.
 func guardOf(m *link.Middleware) string {
-	if g := groupOf(m); g != nil {
-		return g.Package
+	for ; m != nil; m = m.Parent {
+		if len(m.Own) > 0 {
+			return m.Package
+		}
 	}
 	return ""
 }
 
-// groupOf returns the link of m whose middleware is the innermost of m: the
-// directory with middleware that code behind m is grouped by (code.go); nil
-// when m holds no middleware.
-func groupOf(m *link.Middleware) *link.Middleware {
+// codeGroupOf returns the link of m that groups the code behind m
+// (code.go): the innermost whose own middleware guards code, which a
+// PublicCode link's does not; nil for none. A PublicCode link below a
+// guarding one leaves the code to that guard: what a guard keeps is never
+// made public from below it.
+func codeGroupOf(m *link.Middleware) *link.Middleware {
 	for ; m != nil; m = m.Parent {
-		if len(m.Own) > 0 {
+		if len(m.Own) > 0 && !m.PublicCode {
 			return m
 		}
 	}
 	return nil
+}
+
+// sameGroup reports whether a and b, code groups or nil, group code
+// alike.
+func sameGroup(a, b *link.Middleware) bool {
+	return a == nil && b == nil || a != nil && b != nil && sameChain(a, b)
 }
 
 // checkPlacement refuses to place the shard name in a render whose request

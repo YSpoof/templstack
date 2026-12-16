@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -74,7 +75,7 @@ func connect(t *testing.T, server *httptest.Server, body string, edit func(r *ht
 		defer close(c.lines)
 		scanner := bufio.NewScanner(res.Body)
 		for scanner.Scan() {
-			c.lines <- scanner.Text()
+			c.lines <- withoutConnID(scanner.Text())
 		}
 	}()
 	t.Cleanup(func() {
@@ -108,6 +109,13 @@ func (c *liveConnection) nothingWithin(t *testing.T, wait time.Duration) {
 	case <-time.After(wait):
 	}
 }
+
+// openIDForm is the random id that ends an open frame.
+var openIDForm = regexp.MustCompile(`(?m)^(\["open",.*),"[A-Za-z0-9_-]{22}"\]$`)
+
+// withoutConnID returns text with the id of each open frame in it replaced
+// by ID.
+func withoutConnID(text string) string { return openIDForm.ReplaceAllString(text, `$1,"ID"]`) }
 
 // liveBody lists names with the current generation of each.
 func liveBody(names ...string) string {
@@ -185,6 +193,13 @@ func TestLiveServeBody(t *testing.T) {
 		}
 		return `{"shards":{` + strings.Join(parts, ",") + `}}`
 	}
+	events := func(n int) string {
+		var parts []string
+		for i := range n {
+			parts = append(parts, fmt.Sprintf(`"x:e%d"`, i))
+		}
+		return `"events":[` + strings.Join(parts, ",") + `]`
+	}
 	for _, tc := range []struct {
 		body   string
 		status int
@@ -205,6 +220,17 @@ func TestLiveServeBody(t *testing.T) {
 		{`{"shards":{}} {}`, http.StatusBadRequest},
 		{`{"shards":{}`, http.StatusBadRequest},
 		{`{"shards":{"` + strings.Repeat("x", 70<<10) + `":0}}`, http.StatusRequestEntityTooLarge},
+		// Server events (add-server-events): optional, after or before the
+		// shards, names each once, counted with the shards.
+		{`{"shards":{},"events":[]}`, http.StatusOK},
+		{`{"events":["x:a"],"shards":{"x.a":0}}`, http.StatusOK},
+		{`{"events":[]}`, http.StatusBadRequest},
+		{`{"shards":{},"events":["x:a","x:a"]}`, http.StatusBadRequest},
+		{`{"shards":{},"events":[1]}`, http.StatusBadRequest},
+		{`{"shards":{},"events":{}}`, http.StatusBadRequest},
+		{`{"shards":{},"events":[],"events":[]}`, http.StatusBadRequest},
+		{strings.Replace(names(40), "}}", "},"+events(24)+"}", 1), http.StatusOK},
+		{strings.Replace(names(40), "}}", "},"+events(25)+"}", 1), http.StatusBadRequest},
 	} {
 		res, err := server.Client().Do(liveRequest(context.Background(), server.URL, tc.body, nil))
 		if err != nil {
@@ -227,7 +253,7 @@ func TestLiveServeAnswer(t *testing.T) {
 		h.Get("X-Accel-Buffering") != "no" || h.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("%d %v", c.res.StatusCode, h)
 	}
-	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.public"]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.public"],[],30000,"ID"]` {
 		t.Errorf("first frame %s", line)
 	}
 }
@@ -243,7 +269,7 @@ func TestLiveServeWhoMayListen(t *testing.T) {
 	time.Sleep(2 * liveFrameEvery) // a trailing frame of an earlier test fires first
 	server := liveServer(t)
 	c := connect(t, server, liveBody("uiLiveTest.public", "uiLiveTest.guarded", "uiShardTest.none", "x.unknown"), nil)
-	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.public"]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.public"],[],30000,"ID"]` {
 		t.Errorf("open frame %s", line)
 	}
 	mu.Lock()
@@ -269,7 +295,7 @@ func TestLiveServeWhoMayListen(t *testing.T) {
 		defer res.Body.Close()
 		body, _ := io.ReadAll(res.Body)
 		res.Header.Del("Date")
-		return fmt.Sprintf("%d %v %s", res.StatusCode, res.Header, body)
+		return fmt.Sprintf("%d %v %s", res.StatusCode, res.Header, withoutConnID(string(body)))
 	}
 	unknown := answer("x.unknown")
 	for _, name := range []string{"uiLiveTest.guarded", "uiShardTest.none", "x.other"} {
@@ -277,12 +303,12 @@ func TestLiveServeWhoMayListen(t *testing.T) {
 			t.Errorf("%s: %s\nwant the answer of an unknown name:\n%s", name, got, unknown)
 		}
 	}
-	if !strings.Contains(unknown, `["open",[]]`) {
+	if !strings.Contains(unknown, `["open",[],[],30000,"ID"]`) {
 		t.Errorf("unknown: %s", unknown)
 	}
 	// Signed in, the chain hands on and the name is kept.
 	c = connect(t, server, liveBody("uiLiveTest.guarded"), func(r *http.Request) { r.Header.Set("X-User", "ann") })
-	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded"]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded"],[],30000,"ID"]` {
 		t.Errorf("signed in: %s", line)
 	}
 }
@@ -296,7 +322,7 @@ func TestLiveServeMiddlewarePanics(t *testing.T) {
 	})
 	server := liveServer(t)
 	c := connect(t, server, liveBody("uiLiveTest.panics", "uiLiveTest.public"), nil)
-	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.public"]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.public"],[],30000,"ID"]` {
 		t.Errorf("open frame %s", line)
 	}
 	wantFailures(t, "panic", told(), Failure{Kind: "shard", Name: "uiLiveTest.panics", Status: http.StatusInternalServerError})

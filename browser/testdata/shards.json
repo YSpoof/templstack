@@ -47,7 +47,9 @@
   "liveFrameMs": 100,
   "liveNames": 64,
   "liveLineBytes": 4096,
-  "liveRequests": 4
+  "liveRequests": 4,
+  "liveQueued": 64,
+  "liveStreams": 32
  },
  "end": "/ts# TOKEN",
  "malformed": [
@@ -83,7 +85,7 @@
   "ts# TOKEN tool.cards 1 live=1 every=1000 []",
   "ts# TOKEN tool.cards 1 every=1000000000 []"
  ],
- "liveFrames": ["open", "refresh", "ping", "reconnect", "shutdown"],
+ "liveFrames": ["open", "refresh", "event", "attach", "value", "end", "fail", "ping", "reconnect", "shutdown"],
  "digests": [
   {"html": "<p>a</p>", "token": "", "nonce": "", "digest": "313ddeHg4_7i60xNehYPJg"},
   {"html": "<ul data-ts-x=\"ABCDEFGHIJKLMNOPQRSTUVWXYZ list\"><li>a</li></ul><!--/ts# ABCDEFGHIJKLMNOPQRSTUVWXYZ-->", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "nonce": "", "digest": "h5SHNergNnElc2_7nSUPMQ"},

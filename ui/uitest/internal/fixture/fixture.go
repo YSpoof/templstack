@@ -36,7 +36,7 @@ var (
 	Outer   = ui.NewShard0("fixture.outer", outer)
 	Inner   = ui.NewShard0("fixture.inner", inner)
 	Card    = ui.NewShard0("fixture.card", card)
-	List    = ui.NewShard0("fixture.list", list)
+	List    = ui.NewShard0("fixture.list", list, ui.Live())
 )
 
 // The shards of the steps page.
@@ -44,6 +44,30 @@ var (
 	Stepper = ui.NewShard0("fixture.stepper", stepper)
 	Pair    = ui.NewShard0("fixture.pair", pair)
 )
+
+// Clock is a restarting stream that counts the seconds, from 1, until its
+// reader goes away: a stream that rides the live connection.
+var Clock = ui.NewStream0("fixture.clock", func(cx *ui.Cx, send func(int) error) error {
+	for i := 1; ; i++ {
+		if err := send(i); err != nil {
+			return nil
+		}
+		select {
+		case <-cx.Done():
+			return nil
+		case <-time.After(time.Second):
+		}
+	}
+}, ui.StreamLimits{Duration: ui.NoLimit, Values: ui.NoLimit}, ui.Restart)
+
+// Saved is the server event the home page listens to; Save emits it.
+var Saved = ui.NewEvent("fixture:saved")
+
+// Save emits Saved with text to every page that listens.
+var Save = ui.NewProc1("fixture.save", func(cx *ui.Cx, text string) bool {
+	ui.Emit(Saved, text)
+	return true
+})
 
 // Secret is the shard of the members' page: it fails with 401 for a
 // visitor who is not signed in.

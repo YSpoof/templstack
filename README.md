@@ -60,7 +60,7 @@ Experimental. What works, each with its guide and its example
   `statuses`, `error_hook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
   typed links, a trailing slash by choice: `docs/routing.md`; path rules:
-  `docs/rules.md`; middleware, which also guards its directory's code:
+  `docs/rules.md`; middleware, which also guards its directory's code unless marked `publiccode`:
   `docs/middleware.md`; `routing`, `layouts`,
   `params`, `endpoints`, `middleware`, `links`, `rules`, `slash`.
 - Route tree isolation: each `Handler()` serves only its own tree, packages
@@ -96,6 +96,9 @@ Experimental. What works, each with its guide and its example
 - Live shards, rendered again when the server says so, for every page or one
   audience (`ui.Live`, `ui.Invalidate`, `ui.Audience`, `ui.InvalidateFor`):
   `docs/liveshards.md`; `live`.
+- Server events, a toast or a dialog the server starts from any goroutine
+  for every page or one audience (`ui.NewEvent`, `ui.Emit`, `ui.EmitFor`,
+  `on.Window(on.Event(ev, ...))`): `docs/serverevents.md`; `live`.
 - Keep through a shard's update (`Keep()`): `docs/shards.md`; `keep`.
 - View transitions for shards and navigations: `docs/shards.md`, `docs/navigation.md`; `transitions`.
 - The stale-page check after a deploy: `docs/server.md` (Deploying); no
@@ -193,12 +196,14 @@ examples, the browser pages and `internal/integration`, under its own cap.
   each handler serves; links followed in place; `templstack generate` and
   `templstack dev`.
 - `docs/middleware.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
-  a directory, and its code served behind it; redirects and headers by path; when a shard asks (debounce,
+  a directory, and its code served behind it unless marked `publiccode`; redirects and headers by path; when a shard asks (debounce,
   polling, lazy loading).
 - `docs/singleflight.md`: shards rendered inside a procedure's or a form's
   answer, one round trip (`ui.Refreshes`).
 - `docs/liveshards.md`, `docs/refresh.md`: shards the server renders again
   from any goroutine; refreshing the page in place.
+- `docs/serverevents.md`: events the server sends to the open pages, over
+  their live connection.
 - `docs/functions.md`, `docs/refs.md`, `docs/triggers.md`: functions in
   expressions; element references; handlers for what is not an event.
 - `docs/urlstate.md`, `docs/storedstate.md`: state in the address; state in
@@ -210,7 +215,8 @@ examples, the browser pages and `internal/integration`, under its own cap.
   their fields and controls; cookies and sessions.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP
   and host names.
-- `docs/streams.md`: streams that stay open and start again.
+- `docs/streams.md`: streams that stay open and start again, on the page's
+  live connection.
 - `docs/browsercalls.md`: the clipboard, timers, vibration, messages to
   the service worker and leaving fullscreen from a handler.
 - `docs/handleroptions.md`, `docs/redirects.md`: the options of handlers and

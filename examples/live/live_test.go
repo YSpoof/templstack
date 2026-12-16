@@ -33,6 +33,9 @@ func known(t *testing.T) {
 	})
 }
 
+// openID is the random id that ends an open frame.
+var openID = regexp.MustCompile(`^(\["open",.*),"[A-Za-z0-9_-]{22}"\]$`)
+
 var generationForm = regexp.MustCompile(` live\.cards 1 live=([0-9]+) `)
 
 // connect opens a live connection to url listing the cards with the
@@ -59,10 +62,10 @@ func connect(t *testing.T, url string, c *uitest.Client) <-chan string {
 		defer res.Body.Close()
 		scanner := bufio.NewScanner(res.Body)
 		for scanner.Scan() {
-			lines <- scanner.Text()
+			lines <- openID.ReplaceAllString(scanner.Text(), `$1,"ID"]`)
 		}
 	}()
-	if line := next(t, lines); line != `["open",["live.cards"],2000]` {
+	if line := next(t, lines); line != `["open",["live.cards"],[],2000,"ID"]` {
 		t.Fatalf("open frame %s", line)
 	}
 	return lines

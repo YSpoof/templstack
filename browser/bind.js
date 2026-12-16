@@ -520,7 +520,7 @@ export const bindElement = (el, ctx) => {
     else if (Object.hasOwn(handlerTargets, kind)) {
       // An event handler's run belongs to the page, as a mount's.
       const run = { ...ctx, life: ctx.page };
-      bind(spec, run, (ref, fn, captures) => listen(el, kind, target, ref, fn(...captures), ctx.owner, pageTimers(el, ref, ctx.page)));
+      bind(spec, run, (ref, fn, captures) => listen(el, kind, target, ref, fn(...captures), ctx.owner, pageTimers(el, ref, ctx.page), ctx));
     }
     else bindValue(el, target, spec, ctx, appliers[kind]);
   }

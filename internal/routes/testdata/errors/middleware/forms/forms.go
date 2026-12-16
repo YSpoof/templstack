@@ -5,7 +5,7 @@ import "net/http"
 //templstack:middleware
 func Endpoint(w http.ResponseWriter, r *http.Request) {}
 
-//templstack:middleware admin
+//templstack:middleware public
 func Arguments(next http.Handler) http.Handler { return next }
 
 type T struct{}

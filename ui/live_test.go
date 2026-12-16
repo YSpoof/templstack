@@ -116,7 +116,7 @@ func TestLiveSignOut(t *testing.T) {
 	server := liveServer(t)
 	signedIn := func(r *http.Request) { r.Header.Set("X-User", "ann") }
 	c := connect(t, server, liveBody("uiLiveTest.guarded"), signedIn)
-	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded"]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded"],[],30000,"ID"]` {
 		t.Fatalf("open %s", line)
 	}
 	// The session ends; the connection lives until its maximum age.

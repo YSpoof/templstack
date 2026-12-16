@@ -1,5 +1,6 @@
 {
  "headers": [
+  "X-Templstack-Attach",
   "X-Templstack-Digest",
   "X-Templstack-Emit",
   "X-Templstack-Flash",

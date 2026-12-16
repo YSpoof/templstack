@@ -58,20 +58,23 @@ func codeModule(t *testing.T, c *uitest.Client, pkg string) string {
 	return dir + moduleName(pkg)
 }
 
-// The code of every page is behind middleware: the root's (LogRequests,
-// which lets anyone through) holds the home page's, and that of /admin
-// (RequireUser) the admin page's, which a visitor without the cookie never
-// receives: its address gets the middleware's redirect, and exprs.js holds
-// none of the example's code.
+// The root's middleware, LogRequests, lets anyone through and is marked
+// publiccode: the home page's code is in the public exprs.js, and the root
+// has no module. That of /admin (RequireUser) is the admin page's module,
+// which a visitor without the cookie never receives: its address gets the
+// middleware's redirect.
 func TestGuardedCode(t *testing.T) {
 	const homeCode, adminCode = "identify.call", "purge.pending"
 	out := uitest.New(t, Handler())
 	root, admin := codeModule(t, out, "main"), codeModule(t, out, "github.com/yspoof/templstack/examples/middleware/admin")
-	if body := out.Get("/_templstack/exprs.js").Body; strings.Contains(body, homeCode) || strings.Contains(body, adminCode) {
+	if body := out.Get("/_templstack/exprs.js").Body; !strings.Contains(body, homeCode) || strings.Contains(body, adminCode) {
 		t.Errorf("exprs.js: %s", body)
 	}
-	if answer := out.Get(root); answer.Status != http.StatusOK || !strings.Contains(answer.Body, homeCode) || strings.Contains(answer.Body, adminCode) {
-		t.Errorf("root's code: %d %s", answer.Status, answer.Body)
+	if answer := out.Get(root); answer.Status != http.StatusNotFound || strings.Contains(answer.Body, homeCode) {
+		t.Errorf("root's module: %d %s", answer.Status, answer.Body)
+	}
+	if body := out.Get("/").Body; strings.Contains(body, "code-") {
+		t.Errorf("the home page names a code module: %s", body)
 	}
 	if answer := out.Get(admin); answer.Status != http.StatusSeeOther || answer.Redirect() != "/" || strings.Contains(answer.Body, adminCode) {
 		t.Errorf("admin's code, signed out: %d %v %s", answer.Status, answer.Header, answer.Body)

@@ -12,6 +12,7 @@ import { swapPage } from "../navigatePage.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on, withWindow } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
+import { openFrame } from "./liveFake.mjs";
 import { EmptyFormData, SubmitEvent } from "./formFake.mjs";
 
 // withTimers fakes setTimeout, and a random source of 0: a poll comes
@@ -422,7 +423,7 @@ test("a live connection and a request a frame causes do not count", async (t) =>
   await flush();
   assert.equal(live.requests.length, 1);
   live.requests[0].respond(200);
-  live.requests[0].send('["open",["tool.cards"]]\n');
+  live.requests[0].send(`${JSON.stringify(openFrame(["tool.cards"]))}\n`);
   await tick(busyDelay);
   assert.equal(p.marked(), false, "the connection is not counted");
   live.requests[0].send('["refresh","tool.cards",8]\n');

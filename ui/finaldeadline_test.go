@@ -46,8 +46,8 @@ func (d *deadlineRecorder) wantFinalDeadline(t *testing.T, what string, returned
 	if d.deadline.IsZero() {
 		t.Fatalf("%s: the write deadline is cleared after the handler returned", what)
 	}
-	if left := d.deadline.Sub(returned); left <= 0 || left > streamWriteTimeout {
-		t.Errorf("%s: deadline %v after the return, want within %v", what, left, streamWriteTimeout)
+	if left := d.deadline.Sub(returned); left <= 0 || left > writeTimeout() {
+		t.Errorf("%s: deadline %v after the return, want within %v", what, left, writeTimeout())
 	}
 }
 

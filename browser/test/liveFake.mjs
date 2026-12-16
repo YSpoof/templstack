@@ -71,11 +71,22 @@ export const livePage = (nodes, { dev = false, visible = true, wrap = (f) => f, 
 };
 
 /**
+ * connId is the id the fake server gives every connection.
+ */
+export const connId = "k3J9aZ_-0123456789abcd";
+
+/**
+ * openFrame returns the open frame that keeps the shards kept and the
+ * events, with bound.
+ */
+export const openFrame = (kept, bound = 30_000, events = [], id = connId) => ["open", kept, events, bound, id];
+
+/**
  * opened answers the live request with 200 and the open frame of kept.
  */
-export const opened = async (request, kept) => {
+export const opened = async (request, kept, events = []) => {
   request.respond(200);
-  request.send(`${JSON.stringify(["open", kept])}\n`);
+  request.send(`${JSON.stringify(openFrame(kept, 30_000, events))}\n`);
   await flush();
 };
 

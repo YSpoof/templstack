@@ -43,12 +43,12 @@ func (w *statusWriter) WriteHeader(status int) {
 }
 
 // TestGuardedCodeInTheBrowser counts, in headless Chrome, the code module
-// requests of a signed-in visitor of a program with middleware at its root
-// and on /admin: the first document load of / fetches the root's module,
-// preloaded, once; a second document load revalidates it, a 304; a
-// navigation in place within the root's pages asks for nothing; one into
-// /admin fetches the admin's module before the swap, and the page binds;
-// going back and forth in place again asks for nothing.
+// requests of a signed-in visitor of a program with middleware at its root,
+// marked publiccode, and on /admin: the root's code is in exprs.js, so the
+// first and the second document load of / ask for no module, nor does a
+// navigation in place within the root's pages; one into /admin fetches the
+// admin's module before the swap, and the page binds; going back and forth
+// in place again asks for nothing.
 func TestGuardedCodeInTheBrowser(t *testing.T) {
 	var mu sync.Mutex
 	var requests []moduleRequest
@@ -108,11 +108,11 @@ func TestGuardedCodeInTheBrowser(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	root, admin := moduleName("main"), moduleName("github.com/yspoof/templstack/examples/middleware/admin")
+	admin := moduleName("github.com/yspoof/templstack/examples/middleware/admin")
 	byName := func(a, b moduleRequest) int { return strings.Compare(a.name, b.name) }
 	for step, want := range map[string][]moduleRequest{
-		"first":   {{root, false, 200}},
-		"second":  {{root, true, 304}},
+		"first":   nil,
+		"second":  nil,
 		"inside":  nil,
 		"entered": {{admin, false, 200}},
 		"again":   nil,

@@ -65,6 +65,101 @@ func TestCodeName(t *testing.T) {
 	}
 }
 
+// codeTestResolve is a middleware that guards no code.
+func codeTestResolve(next http.Handler) http.Handler { return next }
+
+// A public-code link groups no code: below it, a guard groups its own;
+// above it, the guard keeps the code of the packages below, as if the
+// link were not marked; and a package registered again with its code
+// grouped otherwise panics.
+func TestCodeGroupOfPublicCode(t *testing.T) {
+	root := &link.Middleware{Package: "r", Own: []func(http.Handler) http.Handler{codeTestResolve}, PublicCode: true}
+	kit := &link.Middleware{Parent: root, Package: "r/kit"}
+	section := &link.Middleware{Parent: root, Package: "r/s", Own: []func(http.Handler) http.Handler{codeTestGuard}}
+	inner := &link.Middleware{Parent: section, Package: "r/s/p", Own: []func(http.Handler) http.Handler{codeTestResolve}, PublicCode: true}
+	below := &link.Middleware{Parent: inner, Package: "r/s/p/x"}
+	for _, c := range []struct {
+		m, want *link.Middleware
+	}{
+		{root, nil}, {kit, nil}, {section, section}, {inner, section}, {below, section},
+	} {
+		if got := codeGroupOf(c.m); got != c.want {
+			t.Errorf("code group of %s: %v, want %v", c.m.Package, got, c.want)
+		}
+	}
+	if got := flatten(codeGroupOf(section)); !startsWith(got, []func(http.Handler) http.Handler{codeTestResolve, codeTestGuard}) || len(got) != 2 {
+		t.Errorf("a section's module is served behind %d middleware, want the root's and its own", len(got))
+	}
+	registerPublicCodeChain(nil, "example.com/publictwice", codeTestResolve)
+	defer func() {
+		if recover() == nil {
+			t.Error("a package registered again with its code guarded: no panic")
+		}
+	}()
+	registerChain(nil, "example.com/publictwice", codeTestResolve)
+}
+
+// Code of two packages behind the same middleware, one marked public-code
+// and one not, is refused in either order, as register refuses a package
+// registered again with its code grouped otherwise: the first package
+// found never decides the group.
+func TestResolveCodeGroups(t *testing.T) {
+	const public, guarded = "example.com/resolvegroups/public", "example.com/resolvegroups/guarded"
+	registerPublicCodeChain(nil, public, codeTestResolve)
+	registerChain(nil, guarded, codeTestResolve)
+	guards.Lock()
+	defer guards.Unlock()
+	for _, pkgs := range [][]string{{public, guarded}, {guarded, public}} {
+		o := &origin{pkgs: pkgs}
+		if msg := resolve(item{scriptKind, "resolveGroups"}, o); msg == "" || o.chain != conflicted {
+			t.Errorf("code of %v: chain %v, message %q, want refused", pkgs, o.chain, msg)
+		}
+	}
+}
+
+// CodeRequest is true for a GET or HEAD of a code module's address, the
+// form Assets serves, a name of no module included, and false for every
+// other request: the framework's other paths and files, other methods, and
+// the module's name in any form Assets does not serve as a module.
+func TestCodeRequest(t *testing.T) {
+	dir := AssetsPath + runtimeDir() + "/"
+	module := dir + codeName("example.com/app/admin")
+	for _, c := range []struct{ method, target string }{
+		{"GET", module}, {"HEAD", module}, {"GET", module + "?v=1"},
+		{"GET", dir + "code-000000000000000000000000.js"},
+	} {
+		if !CodeRequest(httptest.NewRequest(c.method, c.target, nil)) {
+			t.Errorf("%s %s: not a code request", c.method, c.target)
+		}
+	}
+	others := []struct{ method, target string }{
+		{"POST", module}, {"PUT", module}, {"OPTIONS", module},
+		{"GET", AssetsPath + codeName("example.com/app/admin")},
+		{"GET", "/" + codeName("example.com/app/admin")},
+		{"GET", AssetsPath + "runtime-000000000000000000000000/" + codeName("example.com/app/admin")},
+		{"GET", dir + "code-%30123456789abcdef01234567.js"},
+		{"GET", dir + "code-0123456789ABCDEF01234567.js"},
+		{"GET", dir + "sub/" + codeName("example.com/app/admin")},
+		{"GET", callPath + "admin.purge"}, {"POST", callPath + "admin.purge"},
+		{"GET", shardPath + "admin.stats"}, {"POST", shardPath + "admin.stats"},
+		{"GET", streamPath + "admin.feed"}, {"GET", livePath}, {"GET", devEventsPath},
+		{"GET", AssetsPath + workerFile}, {"GET", AssetsPath + workerBuildFile},
+		{"GET", AssetsPath + stylesFile}, {"GET", AssetsPath + stylesPrefix + "0123456789abcdef01234567" + stylesSuffix},
+		{"GET", "/admin"}, {"POST", "/admin?_form=save"}, {"GET", "/"},
+	}
+	for name := range staticAssets() {
+		others = append(others, struct{ method, target string }{"GET", AssetsPath + name}, struct{ method, target string }{"GET", dir + name})
+	}
+	for _, name := range []string{"exprs.js", "pages.js"} {
+		others = append(others, struct{ method, target string }{"GET", AssetsPath + name}, struct{ method, target string }{"GET", dir + name})
+	}
+	for _, c := range others {
+		if CodeRequest(httptest.NewRequest(c.method, c.target, nil)) {
+			t.Errorf("%s %s: taken for a code request", c.method, c.target)
+		}
+	}
+}
+
 // The build value covers each tree's code modules, and is the value it was
 // before code modules existed for a tree without one.
 func TestBuildIdentityCode(t *testing.T) {

@@ -68,7 +68,7 @@ func TestLiveChecksSeenByAChain(t *testing.T) {
 	withChain(t, "uiLiveTest.panics", chain)
 	server := liveServer(t)
 	c := connect(t, server, liveBody("uiLiveTest.guarded", "uiLiveTest.panics"), nil)
-	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded","uiLiveTest.panics"]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.guarded","uiLiveTest.panics"],[],30000,"ID"]` {
 		t.Fatalf("open frame %s", line)
 	}
 	mu.Lock()

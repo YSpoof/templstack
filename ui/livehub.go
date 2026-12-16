@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/binary"
+	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -22,6 +25,9 @@ const (
 	liveFrameEvery = 100 * time.Millisecond
 	// liveMaxConns is how many live connections a program holds at most.
 	liveMaxConns = 1000
+	// liveMaxQueued is how many frames of server events wait for a
+	// connection's goroutine at most; one more ends the connection as lost.
+	liveMaxQueued = 64
 )
 
 // liveMaxAudiences is how many generations of its audiences a live shard
@@ -33,7 +39,10 @@ var liveMaxAudiences = 100_000
 type liveHub struct {
 	mu        sync.Mutex
 	names     map[string]*liveName
-	conns     int // open connections, counted before their checks
+	conns     int                               // open connections, counted before their checks
+	byID      map[string]*liveConn              // registered connections by id
+	bySession map[string]map[*liveConn]struct{} // registered connections by the session they carried, none for ""
+	events    map[string]*liveListeners         // the listeners of each server event that has any
 	now       func() time.Time
 	afterFunc func(d time.Duration, f func())
 }
@@ -60,12 +69,29 @@ type liveName struct {
 	owned     int
 }
 
-// liveConn is a connection's side of the registry: the names marked since
-// it last wrote, and a one-slot channel that wakes its goroutine.
+// liveListeners are the connections that kept a server event: those
+// without an audience, and those of each audience.
+type liveListeners struct {
+	all       map[*liveConn]struct{}
+	audiences map[string]map[*liveConn]struct{}
+}
+
+// liveConn is a connection's side of the registry: its id, the session
+// its request carried, its writer and attached streams, the names marked
+// since it last wrote, the frames of server events queued, the cause it is
+// to end with, and a one-slot channel that wakes its goroutine.
 type liveConn struct {
-	names     []string          // the names it kept
-	audiences map[string]string // the audience of each kept name, "" for none
+	id        string                        // 22 characters of base64url, 16 random bytes
+	session   string                        // the id of the session its request carried, "" for none
+	listed    int                           // the names its request listed, kept or not
+	w         *liveWriter                   // where its frames go, attached streams' too
+	streams   map[uint32]context.CancelFunc // the attached streams, each with what stops it
+	names     []string                      // the names it kept
+	audiences map[string]string             // the audience of each kept name, "" for none
+	events    map[string]string             // the server events it kept, with the audience of each, "" for none
 	pending   map[string]bool
+	queue     [][]byte // event frames, at most liveMaxQueued
+	kick      string   // the cause it ends with when it wakes: reconnect or lost, or "" to run on
 	wake      chan struct{}
 }
 
@@ -73,7 +99,8 @@ type liveConn struct {
 var hub = newLiveHub(time.Now, func(d time.Duration, f func()) { time.AfterFunc(d, f) })
 
 func newLiveHub(now func() time.Time, afterFunc func(time.Duration, func())) *liveHub {
-	return &liveHub{names: map[string]*liveName{}, now: now, afterFunc: afterFunc}
+	return &liveHub{names: map[string]*liveName{}, byID: map[string]*liveConn{}, bySession: map[string]map[*liveConn]struct{}{},
+		events: map[string]*liveListeners{}, now: now, afterFunc: afterFunc}
 }
 
 // newGeneration returns a random generation from 1 to 2^53 - 1, which JSON
@@ -235,9 +262,88 @@ func (n *liveName) drop() {
 // waiting. The caller holds the hub's mu.
 func (c *liveConn) mark(name string) {
 	c.pending[name] = true
+	c.wakeUp()
+}
+
+// wakeUp wakes the connection's goroutine, never waiting. The caller holds
+// the hub's mu.
+func (c *liveConn) wakeUp() {
 	select {
 	case c.wake <- struct{}{}:
-	default: // awake already: it takes every pending name
+	default: // awake already: it takes everything pending
+	}
+}
+
+// end has the connection end with cause when its goroutine wakes, unless a
+// cause was set before. The caller holds the hub's mu.
+func (c *liveConn) end(cause string) {
+	if c.kick == "" {
+		c.kick = cause
+	}
+	c.wakeUp()
+}
+
+// emit queues the frame of the server event name with detail for its
+// listeners: of audience, or every one for "". The frame is encoded once;
+// nothing waits for a connection. A connection whose queue is full ends as
+// lost: its page connects again, and the events meanwhile are lost, as for
+// any page that was not connected.
+func (h *liveHub) emit(name, audience, detail string) {
+	if full := h.queue(name, audience, liveFrame(liveFrameEvent, name, detail)); full > 0 {
+		slog.Debug("ui: live connections ended: their queue of events was full", "connections", full, "limit", liveMaxQueued)
+	}
+}
+
+// queue queues frame, the event name's, for its listeners of audience, or
+// every one for "", and returns how many connections it ended as lost.
+func (h *liveHub) queue(name, audience string, frame []byte) (full int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	l := h.events[name]
+	if l == nil {
+		return 0
+	}
+	sets := []map[*liveConn]struct{}{l.audiences[audience]}
+	if audience == "" {
+		sets = append(slices.Collect(maps.Values(l.audiences)), l.all)
+	}
+	for _, set := range sets {
+		for c := range set {
+			if !c.send(frame) {
+				full++
+			}
+		}
+	}
+	return full
+}
+
+// send queues frame for the connection's goroutine and wakes it, or ends
+// the connection as lost when its queue is full, and reports false then. A
+// connection that is to end takes no more. The caller holds the hub's mu.
+func (c *liveConn) send(frame []byte) bool {
+	switch {
+	case c.kick != "":
+	case len(c.queue) == liveMaxQueued:
+		c.end("lost")
+		return false
+	default:
+		c.queue = append(c.queue, frame)
+		c.wakeUp()
+	}
+	return true
+}
+
+// sessionEnded ends with ["reconnect"] every connection whose request
+// carried the session id, which an answer just started anew or ended: the
+// audience and the access each kept were the old session's. "" ends none.
+func (h *liveHub) sessionEnded(id string) {
+	if id == "" {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.bySession[id] {
+		c.end(liveFrameReconnect)
 	}
 }
 
@@ -262,6 +368,30 @@ func (h *liveHub) release(c *liveConn) {
 	if c == nil {
 		return
 	}
+	delete(h.byID, c.id)
+	for _, stop := range c.streams { // each frees its id when it ends
+		stop()
+	}
+	for name, audience := range c.events {
+		l := h.events[name]
+		if audience == "" {
+			delete(l.all, c)
+		} else if set := l.audiences[audience]; set != nil {
+			delete(set, c)
+			if len(set) == 0 {
+				delete(l.audiences, audience)
+			}
+		}
+		if len(l.all) == 0 && len(l.audiences) == 0 {
+			delete(h.events, name)
+		}
+	}
+	if set := h.bySession[c.session]; set != nil {
+		delete(set, c)
+		if len(set) == 0 {
+			delete(h.bySession, c.session)
+		}
+	}
 	for _, name := range c.names {
 		n := h.names[name]
 		audience := c.audiences[name]
@@ -277,14 +407,54 @@ func (h *liveHub) release(c *liveConn) {
 	}
 }
 
-// register makes a connection that kept names, sent with the generation
-// the page saw of each, for the audience of each in audiences (none when
-// absent); the names whose generation for that audience moved since are
-// marked at once, so they follow the open frame.
-func (h *liveHub) register(kept map[string]uint64, audiences map[string]string) *liveConn {
-	c := &liveConn{names: slices.Sorted(maps.Keys(kept)), audiences: audiences, pending: map[string]bool{}, wake: make(chan struct{}, 1)}
+// liveKept is what a connection kept at its checks: the live shards, with
+// the generation the page saw of each, the audience of each that has one,
+// the server events with the audience of each ("" for none), how many
+// names it listed, the id of the session its request carried, "" for none,
+// and its writer.
+type liveKept struct {
+	shards    map[string]uint64
+	audiences map[string]string
+	events    map[string]string
+	listed    int
+	session   string
+	w         *liveWriter
+}
+
+// register makes a connection that kept k, under a new random id; the
+// shards whose generation for their audience moved since the page saw it
+// are marked at once, so they follow the open frame.
+func (h *liveHub) register(k liveKept) *liveConn {
+	kept, audiences := k.shards, k.audiences
+	c := &liveConn{session: k.session, listed: k.listed, w: k.w, names: slices.Sorted(maps.Keys(kept)), audiences: audiences, events: k.events,
+		streams: map[uint32]context.CancelFunc{}, pending: map[string]bool{}, wake: make(chan struct{}, 1)}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	for c.id == "" || h.byID[c.id] != nil {
+		c.id = newConnID()
+	}
+	h.byID[c.id] = c
+	if c.session != "" {
+		if h.bySession[c.session] == nil {
+			h.bySession[c.session] = map[*liveConn]struct{}{}
+		}
+		h.bySession[c.session][c] = struct{}{}
+	}
+	for name, audience := range c.events {
+		l := h.events[name]
+		if l == nil {
+			l = &liveListeners{all: map[*liveConn]struct{}{}, audiences: map[string]map[*liveConn]struct{}{}}
+			h.events[name] = l
+		}
+		if audience == "" {
+			l.all[c] = struct{}{}
+			continue
+		}
+		if l.audiences[audience] == nil {
+			l.audiences[audience] = map[*liveConn]struct{}{}
+		}
+		l.audiences[audience][c] = struct{}{}
+	}
 	for name, seen := range kept {
 		n := h.name(name)
 		audience := audiences[name]
@@ -300,21 +470,96 @@ func (h *liveHub) register(kept map[string]uint64, audiences map[string]string) 
 	return c
 }
 
+// attach takes the id of a stream, which stop stops, on the connection
+// connID for a request of the session id session, and returns the
+// connection; or the refusal, attachStale for a connection unknown, ended
+// or of another session, attachFull for one that holds liveMaxStreams
+// streams or the id.
+func (h *liveHub) attach(connID, session string, id uint32, stop context.CancelFunc) (*liveConn, string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	c := h.byID[connID]
+	switch {
+	case c == nil || c.session != session || c.kick != "" || c.w == nil:
+		return nil, attachStale
+	case len(c.streams) >= liveMaxStreams || c.streams[id] != nil:
+		return nil, attachFull
+	}
+	c.streams[id] = stop
+	return c, ""
+}
+
+// holdsStreams reports whether c holds an attached stream.
+func (h *liveHub) holdsStreams(c *liveConn) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(c.streams) > 0
+}
+
+// endStream frees the id of an attached stream of c that ended, and stops
+// it.
+func (h *liveHub) endStream(c *liveConn, id uint32) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if stop := c.streams[id]; stop != nil {
+		stop()
+		delete(c.streams, id)
+	}
+}
+
+// detach stops the attached streams ids of the connection connID, those it
+// holds; each frees its id when it ends.
+func (h *liveHub) detach(connID string, ids []uint32) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if c := h.byID[connID]; c != nil {
+		for _, id := range ids {
+			if stop := c.streams[id]; stop != nil {
+				stop()
+			}
+		}
+	}
+}
+
+// newConnID returns a connection's id: 16 random bytes in base64url.
+func newConnID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:]) // never fails
+	return base64.RawURLEncoding.EncodeToString(b[:])
+}
+
 // liveRefresh is one refresh frame: a name and its generation.
 type liveRefresh struct {
 	name string
 	gen  uint64
 }
 
-// take returns the names marked for c, in order, with their generations
-// for c's audiences now, and clears them.
-func (h *liveHub) take(c *liveConn) []liveRefresh {
+// liveWork is what a connection's goroutine writes when it wakes: the
+// refresh frames, then the frames of server events, or the cause to end
+// with, which drops them.
+type liveWork struct {
+	refreshes []liveRefresh
+	events    [][]byte
+	kick      string
+}
+
+// take returns the work pending for c and clears it: the names marked for
+// c, in order, with their generations for c's audiences now, and the
+// frames of server events queued, in order; or only the cause c is to end
+// with.
+func (h *liveHub) take(c *liveConn) liveWork {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if c.kick != "" {
+		c.queue = nil
+		return liveWork{kick: c.kick}
+	}
+	events := c.queue
+	c.queue = nil
 	out := make([]liveRefresh, 0, len(c.pending))
 	for _, name := range slices.Sorted(maps.Keys(c.pending)) {
 		out = append(out, liveRefresh{name, h.name(name).generationFor(c.audiences[name])})
 		delete(c.pending, name)
 	}
-	return out
+	return liveWork{refreshes: out, events: events}
 }

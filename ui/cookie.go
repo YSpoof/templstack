@@ -108,13 +108,21 @@ func (w *cookieWriter) send(status int) {
 	}
 	if sessionChanged(w.rec, cookies) {
 		w.Header().Set(liveSessionHeader, "reconnect")
+		// The other connections of the session the request carried; a
+		// connection's own checks end none (design decision 3 of
+		// add-server-events).
+		if w.rec.Path() != livePath {
+			hub.sessionEnded(incomingSession(w.rec))
+		}
 	}
 	sendFlash(w.Header(), status, flash, w.rec.PlainCookies())
 }
 
 // liveSessionHeader, "reconnect" on an answer that started a session or
 // ended one, tells the page to make its live connection again: the server
-// keeps the audience (Audience) a connection started with.
+// keeps the audience (Audience) a connection started with. The other
+// connections of the session the request carried, in this process, are
+// told ["reconnect"].
 const liveSessionHeader = "X-Templstack-Live"
 
 // sessionChanged reports whether cookies, those sent with an answer of

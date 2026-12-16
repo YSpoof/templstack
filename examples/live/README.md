@@ -17,7 +17,10 @@ The `/inbox` page shows a live shard per account: `inbox` is registered with
 the send buttons call `ui.InvalidateFor(inbox, account)`, so only that
 account's open pages render it again (`accounts.go`). The sign-in form
 starts a session; its answer makes the page's live connection again, for
-the new account.
+the new account. Each send also emits the server event `arrived` for that
+account (`ui.NewEvent` with `ui.Audience`, `ui.EmitFor`), which the page
+shows as a toast: only the account's visible pages show it
+(`docs/serverevents.md`).
 
 The `/plans` page shows a team's plan, saves and members in a live shard,
 `board`, which each change renders again in every window, often before the

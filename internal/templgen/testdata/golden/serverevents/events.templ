@@ -1,0 +1,16 @@
+package serverevents
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Toasts listens to a server event on the window, with and without
+// options, and to an event of a constant name, which stays as before.
+templ Toasts() {
+	{{ msg := State(ctx, "") }}
+	<div { on.Window(on.Event(toast, func(e Event) { msg.Set(e.Detail()) }))... }>{ msg.Get() }</div>
+	<div { on.Window(on.Event(toast, func() { msg.Set("") }, on.Once))... }></div>
+	<p { on.Window(on.Event("app:saved", func() { msg.Set("saved") }))... }></p>
+}

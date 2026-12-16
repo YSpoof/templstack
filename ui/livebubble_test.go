@@ -26,7 +26,8 @@ var (
 type bubbleConn struct {
 	mu     sync.Mutex
 	header http.Header
-	frames []string
+	frames []string // the open frame's id replaced by ID
+	id     string   // the id its open frame named
 	cancel context.CancelFunc
 	done   chan struct{}
 }
@@ -37,7 +38,11 @@ func (c *bubbleConn) WriteHeader(int)     {}
 func (c *bubbleConn) Write(b []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.frames = append(c.frames, strings.TrimSuffix(string(b), "\n"))
+	line := strings.TrimSuffix(string(b), "\n")
+	if m := openIDForm.FindStringSubmatch(line); m != nil && c.id == "" {
+		c.id = line[len(m[1])+2 : len(line)-2]
+	}
+	c.frames = append(c.frames, withoutConnID(line))
 	return len(b), nil
 }
 
@@ -68,7 +73,7 @@ func (c *bubbleConn) wantFrames(t *testing.T, when, name string, refreshes int) 
 	synctest.Wait()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	ok := len(c.frames) == refreshes+1 && c.frames[0] == `["open",["`+name+`"]]`
+	ok := len(c.frames) == refreshes+1 && c.frames[0] == `["open",["`+name+`"],[],30000,"ID"]`
 	for i := 1; ok && i < len(c.frames); i++ {
 		ok = strings.HasPrefix(c.frames[i], `["refresh","`+name+`",`)
 	}
@@ -106,7 +111,7 @@ func TestLiveBubbleBefore(t *testing.T) {
 		Invalidate(liveBubbleBefore)
 	})
 	c := connect(t, liveServer(t), liveBody("uiLiveTest.bubbleBefore"), nil)
-	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.bubbleBefore"]]` {
+	if line := c.next(t, 5*time.Second); line != `["open",["uiLiveTest.bubbleBefore"],[],30000,"ID"]` {
 		t.Fatalf("open %s", line)
 	}
 	Invalidate(liveBubbleBefore)

@@ -58,13 +58,18 @@ func as(user string) func(r *http.Request) {
 // fetch serves method target to the program; each edit changes the
 // request first.
 func fetch(method, target string, edits ...func(r *http.Request)) *httptest.ResponseRecorder {
+	return serve(handler, method, target, edits...)
+}
+
+// serve serves method target to h; each edit changes the request first.
+func serve(h http.Handler, method, target string, edits ...func(r *http.Request)) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, target, nil)
 	r.Header.Set("Sec-Fetch-Site", "same-origin")
 	for _, edit := range edits {
 		edit(r)
 	}
 	rw := httptest.NewRecorder()
-	handler.ServeHTTP(rw, r)
+	h.ServeHTTP(rw, r)
 	return rw
 }
 

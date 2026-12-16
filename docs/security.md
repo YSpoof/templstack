@@ -182,8 +182,9 @@ package functions they call, of any package, with every constant they read,
 unexported functions and those of third packages included: `docs/functions.md`,
 "Package functions" and "Functions of other packages") is served per
 middleware: the code of packages with no middleware above them is in
-`exprs.js`, public; the code of the packages behind a directory's middleware is
-one module served behind that middleware's whole chain, so a visitor it refuses
+`exprs.js`, public; the code of the packages behind a directory's middleware,
+unless the middleware is marked `publiccode` (below), is one module served
+behind that middleware's whole chain, so a visitor it refuses
 never receives it (`docs/middleware.md`, Code behind middleware). A page may
 use a guarded package's interactive components only behind that package's
 middleware; elsewhere the render fails (500, logged); its static components
@@ -196,7 +197,12 @@ package's function that a public handler calls, whose body is copied into
 `exprs.js` (code follows the file that uses it); and the modules an
 application's own service worker stores when it caches `/_templstack/`. A gate
 that lets `/_templstack/` through by path serves the root's module to every
-anonymous visitor: decide by the visitor. The browser's HTTP cache keeps a
+anonymous visitor: decide by the visitor. `//templstack:middleware publiccode`
+marks a middleware that guards no code (a logger, one that resolves the
+visitor): the code below it stays in `exprs.js`, public; the generator refuses
+the word below a middleware that guards code. `ui.CodeRequest` tells a code
+request by method and path alone, for skipping side effects, never for access.
+The browser's HTTP cache keeps a
 module (`private, no-cache`), so a later visitor of the same browser profile
 can read it; a middleware that sets `Cache-Control: no-store` closes that, at
 the cost of sending the module on every document load. Rate limits, loggers
@@ -260,6 +266,21 @@ first two, never the frame's), and the browser refuses a longer frame before
 buffering it (`streamLimits` in `browser/testdata/procedures.json`). A
 failure says `["fail"]` and nothing more. `send` fails once the client goes
 away or stops reading, so a function that checks it stops working for nobody.
+A stream declared with `ui.Restart` attaches to the page's live connection
+(`X-Templstack-Attach`) only after every check above, its chain and its
+arguments; then the connection's id, a 128-bit secret only that
+connection's own answer carried, and the session its request's cookie
+carried must match, or it is answered 409: a visitor cannot attach to,
+detach from or read another visitor's connection, and an id leaked without
+the session cookie is useless. Detach needs the id only, and stops only
+that connection's streams. At most 32 streams per connection. The attach
+request answers at the stream's first frame, so the stream's middleware
+returns while its function runs on: what a middleware defers (a
+transaction's rollback, a span's end, a limiter's release) happens at the
+first frame, a per-visitor limit kept by a middleware no longer counts the
+running stream, and the request's deadline does not bound it. Bound an
+attached stream with its own limits (`ui.StreamLimits` `Duration`,
+`Values`) and count running streams in its function, not in middleware.
 Each stream holds a connection and a goroutine while open: keep `Duration` as
 short as the use allows, `NoLimit` for what must stay. The bound is per stream: the
 framework does not limit how many streams one visitor opens at once, and
@@ -269,7 +290,7 @@ directory, and cap connections per client at the server or the proxy.
 
 ## Events a procedure emits
 
-`docs/securityanswers.md`, "Events a procedure emits".
+`docs/securityanswers.md`: "Events a procedure emits", "Server events and attached streams".
 
 ## Endpoints
 
@@ -513,7 +534,7 @@ generated one is the application's to check. Never set
   accounts, and no rate limiting: a procedure, or a sign-in, can be called as
   fast as the visitor likes.
 - No security headers: the framework sets only `X-Templstack-Page`,
-  `-Token`, `-Redirect`, `-Stay`, `-Flash`, `-Refresh`, `-Refresh-Page`, `-Emit`, `-Poll`, `-Digest` and `-Live` (same prefix),
+  `-Token`, `-Redirect`, `-Stay`, `-Flash`, `-Refresh`, `-Refresh-Page`, `-Emit`, `-Poll`, `-Digest`, `-Live` and `-Attach` (same prefix),
   and `Vary` (page answers, redirects), `Retry-After` (the 503 of a server full of live connections),
   `Cache-Control`, `ETag`, `Content-Type`, `Accept-Ranges`, `Content-Encoding: gzip`, `Vary: Accept-Encoding` (serving the browser
   files), `Service-Worker-Allowed: /` (the service worker), `Location` (the clean-path redirect and redirects), `Allow`
@@ -758,7 +779,9 @@ may listen". `ui.Every` is at least 1 s; a poll or live refresh carries the
 session cookie and passes the shard's middleware, so a store that extends a
 session on each use keeps it alive; option words carry the page's token, so
 data cannot add a poll. A live connection keeps a name only past its tree
-check and middleware; frames carry names, never content, to every listener.
+check and middleware; a live shard's frames carry names, never content, to
+every listener (server events and attached streams carry content: "Server
+events", "Streams").
 A live shard whose content belongs to one visitor takes `ui.Audience`, and
 `ui.InvalidateFor` frames only that audience's connections: other visitors
 learn nothing, not even the timing, except at the bound: a shard keeps at

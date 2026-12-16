@@ -74,9 +74,7 @@ var (
 // connection's buffers are full, a write waits for its deadline, fails, and
 // send reports it.
 func TestStreamClientNeverReads(t *testing.T) {
-	old := streamWriteTimeout
-	streamWriteTimeout = 200 * time.Millisecond
-	t.Cleanup(func() { streamWriteTimeout = old })
+	setWriteTimeout(t, 200*time.Millisecond)
 	server := httptest.NewServer(newStreamHandler())
 	defer server.Close()
 	conn, err := net.Dial("tcp", server.Listener.Addr().String())

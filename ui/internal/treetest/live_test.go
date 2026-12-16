@@ -2,9 +2,11 @@ package treetest_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -24,11 +26,16 @@ func live(h http.Handler, names ...string) *httptest.ResponseRecorder {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	return send(h, http.MethodPost, "/_templstack/live", "application/json", `{"shards":{`+strings.Join(parts, ",")+`}}`, func(r *http.Request) {
+	rec := send(h, http.MethodPost, "/_templstack/live", "application/json", `{"shards":{`+strings.Join(parts, ",")+`}}`, func(r *http.Request) {
 		runtimeRequest(r)
 		*r = *r.WithContext(ctx)
 	})
+	rec.Body = bytes.NewBufferString(openID.ReplaceAllString(rec.Body.String(), `$1,"ID"]`))
+	return rec
 }
+
+// openID is the random id that ends an open frame.
+var openID = regexp.MustCompile(`(?m)^(\["open",.*),"[A-Za-z0-9_-]{22}"\]$`)
 
 // Scenarios "Name of another tree" and "Shard that is not live": the LAN
 // handler leaves out the desktop tree's live shard and its own shard that
@@ -36,7 +43,7 @@ func live(h http.Handler, names ...string) *httptest.ResponseRecorder {
 // keeps its own live shard.
 func TestLiveListsOnlyTheTreesShards(t *testing.T) {
 	unknown := live(lanH, "desk.unknown")
-	if unknown.Code != http.StatusOK || unknown.Body.String() != "[\"open\",[]]\n" {
+	if unknown.Code != http.StatusOK || unknown.Body.String() != "[\"open\",[],[],30000,\"ID\"]\n" {
 		t.Fatalf("unknown: %d %q", unknown.Code, unknown.Body)
 	}
 	sameAnswer(t, "other tree", live(lanH, "desk.photos"), unknown)
@@ -71,7 +78,7 @@ func TestLiveInvalidationReachesEveryTree(t *testing.T) {
 	go func() {
 		scanner := bufio.NewScanner(res.Body)
 		for scanner.Scan() {
-			lines <- scanner.Text()
+			lines <- openID.ReplaceAllString(scanner.Text(), `$1,"ID"]`)
 		}
 	}()
 	next := func() string {
@@ -83,7 +90,7 @@ func TestLiveInvalidationReachesEveryTree(t *testing.T) {
 			return ""
 		}
 	}
-	if line := next(); line != `["open",["desk.photos"]]` {
+	if line := next(); line != `["open",["desk.photos"],[],30000,"ID"]` {
 		t.Fatalf("open %s", line)
 	}
 	// The refresh of generation 0, unless it is the current one, and the
@@ -101,5 +108,27 @@ func TestLiveInvalidationReachesEveryTree(t *testing.T) {
 	}
 	if line := next(); !strings.HasPrefix(line, `["refresh","desk.photos",`) {
 		t.Errorf("frame %s", line)
+	}
+}
+
+// A server event is kept by a connection of its own tree's handler only;
+// another tree's leaves it out as an unknown name. The kept connection
+// lasts until its request's context ends.
+func TestLiveListsOnlyTheTreesEvents(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	events := func(h http.Handler) string {
+		rec := send(h, http.MethodPost, "/_templstack/live", "application/json", `{"shards":{"lan.unknown":0},"events":["desk:uploaded"]}`, func(r *http.Request) {
+			runtimeRequest(r)
+			*r = *r.WithContext(ctx)
+		})
+		first, _, _ := strings.Cut(rec.Body.String(), "\n")
+		return openID.ReplaceAllString(first, `$1,"ID"]`)
+	}
+	if got := events(lanH); got != `["open",[],[],30000,"ID"]` {
+		t.Errorf("lan: %s", got)
+	}
+	if got := events(webH); got != `["open",[],["desk:uploaded"],30000,"ID"]` {
+		t.Errorf("web: %s", got)
 	}
 }

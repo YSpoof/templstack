@@ -27,6 +27,12 @@ var constants = map[string][]string{
 // other group.
 func holds(t *testing.T, what, body string, want ...string) {
 	t.Helper()
+	holdsOf(t, constants, what, body, want...)
+}
+
+// holdsOf is holds for the constants of another tree, by group.
+func holdsOf(t *testing.T, constants map[string][]string, what, body string, want ...string) {
+	t.Helper()
 	for group, all := range constants {
 		for _, constant := range all {
 			if strings.Contains(body, constant) != slices.Contains(want, group) {

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -55,5 +56,59 @@ func TestInbox(t *testing.T) {
 	}
 	if answer := ann.Submit("/inbox", signIn, url.Values{"Account": {"eve"}}); answer.Status != http.StatusUnprocessableEntity {
 		t.Errorf("an unknown account: %d", answer.Status)
+	}
+}
+
+// TestInboxToast: the inbox page listens to the server event arrived; a
+// message for ann reaches ann's live connection only, as a toast's text.
+func TestInboxToast(t *testing.T) {
+	known(t)
+	ann, bob := uitest.New(t, Handler()), uitest.New(t, Handler())
+	for account, c := range map[string]*uitest.Client{"ann": ann, "bob": bob} {
+		c.Submit("/inbox", signIn, url.Values{"Account": {account}}, uitest.InPlace())
+	}
+	annLive, bobLive := ann.Live(ann.Get("/inbox")), bob.Live(bob.Get("/inbox"))
+	if !slices.Equal(annLive.Events(), []string{"live:arrived"}) || !slices.Equal(annLive.Shards(), []string{"live.inbox"}) {
+		t.Fatalf("kept %q and %q", annLive.Shards(), annLive.Events())
+	}
+	emits := uitest.RecordEmits(t)
+	uitest.Value[string](bob.Call(send, "ann"))
+	if got := emits.Taken(); len(got) != 1 || got[0] != (uitest.ServerEvent{Name: "live:arrived", Audience: "ann", Detail: "A message for ann arrived."}) {
+		t.Errorf("emitted %+v", got)
+	}
+	// Two sources, in either order: the rate rule may hold the refresh.
+	frames := []uitest.LiveFrame{annLive.Next(), annLive.Next()}
+	slices.SortFunc(frames, func(a, b uitest.LiveFrame) int { return strings.Compare(a.Kind, b.Kind) })
+	want := []uitest.LiveFrame{{Kind: "event", Name: "live:arrived", Detail: "A message for ann arrived."}, {Kind: "refresh", Name: "live.inbox"}}
+	if !slices.Equal(frames, want) {
+		t.Errorf("ann's frames %+v", frames)
+	}
+	bobLive.Close()
+}
+
+// TestProgressStream: the inbox's restarting stream rides the page's live
+// connection: the job's progress at once, then at each move.
+func TestProgressStream(t *testing.T) {
+	known(t)
+	c := uitest.New(t, Handler())
+	live := c.Live(c.Get("/inbox"))
+	if a, id := live.Attach(progress); a.Status != http.StatusOK || id != 1 {
+		t.Fatalf("attach: %d %d", a.Status, id)
+	}
+	if f := live.Next(); f.Kind != "attach" {
+		t.Fatalf("frame %+v", f)
+	}
+	_, now := snapshot()
+	if f := live.Next(); uitest.LiveValue[int](live, f) != now {
+		t.Errorf("first value %+v, want %d", f, now)
+	}
+	job.Lock()
+	job.progress = 35
+	job.Unlock()
+	moved()
+	for f := live.Next(); f.Kind != "value" || uitest.LiveValue[int](live, f) != 35; f = live.Next() {
+		if f.Kind != "refresh" && f.Kind != "value" {
+			t.Fatalf("frame %+v", f)
+		}
 	}
 }

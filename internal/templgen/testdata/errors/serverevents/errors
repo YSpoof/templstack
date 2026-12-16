@@ -1,0 +1,4 @@
+events.templ:11:21: a server event arrives on the window: write { on.Window(on.Event(toast, func(e Event) { ... }))... }
+events.templ:12:28: a server event arrives on the window: write { on.Window(on.Event(toast, func(e Event) { ... }))... }
+events.templ:13:51: a server event has no default action to prevent: remove e.PreventDefault()
+events.templ:14:56: on.Keys filters keyboard events (keydown, keyup, keypress), not toast

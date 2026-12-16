@@ -8,7 +8,7 @@ import { start } from "./testStart.mjs";
 import { liveFrames, liveLimits } from "../live.js";
 import { staleFetch } from "../stale.js";
 import { h } from "./fakeDom.mjs";
-import { cards, consoleOf, flush, livePage, nextWait, opened, setVisibility, shard, tick, withTimers } from "./liveFake.mjs";
+import { cards, consoleOf, flush, livePage, nextWait, openFrame, opened, setVisibility, shard, tick, withTimers } from "./liveFake.mjs";
 
 const shards = JSON.parse(readFileSync(new URL("../testdata/shards.json", import.meta.url), "utf8"));
 
@@ -93,7 +93,7 @@ test("a line over 4 KiB without its end, a bad first frame or 45 s of silence en
     await flush();
     const [request] = page.live;
     request.respond(200);
-    if (feed.length === 0) request.send('["open",["tool.cards"]]\n');
+    if (feed.length === 0) request.send(`${JSON.stringify(openFrame(["tool.cards"]))}\n`);
     await flush();
     await feed(request);
     await flush();
@@ -363,6 +363,27 @@ test("an open frame naming a name not listed ends the connection as lost", async
   await flush();
   await opened(page.live[0], ["tool.cards", "admin.stats"]);
   assert.equal(page.state(), "lost");
+});
+
+// The open frame's shape (add-server-events): ["open", SHARDS, EVENTS,
+// BOUND, CONN], CONN 22 characters of base64url; the former shape, a
+// missing bound or a bad id is no open frame.
+test("an open frame of another shape ends the connection as lost", async (t) => {
+  for (const frame of [["open", ["tool.cards"]], ["open", ["tool.cards"], 5000], ["open", ["tool.cards"], [], 30_000], openFrame(["tool.cards"], 30_000, [], "short"), openFrame(["tool.cards"], 30_000, [], "k3J9aZ_-0123456789abc+"), openFrame(["tool.cards"], 30_000, ["x:y"]), [...openFrame(["tool.cards"]), 1]]) {
+    withTimers(t);
+    const page = livePage([cards()]);
+    await flush();
+    page.live[0].respond(200);
+    page.live[0].send(`${JSON.stringify(frame)}\n`);
+    await flush();
+    assert.equal(page.state(), "lost", JSON.stringify(frame));
+    mock.timers.reset();
+  }
+  withTimers(t);
+  const page = livePage([cards()]);
+  await flush();
+  await opened(page.live[0], ["tool.cards"]);
+  assert.equal(page.state(), "open");
 });
 
 // A page of another build that the visitor keeps (its reload declined at a

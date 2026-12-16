@@ -280,8 +280,48 @@ in a bubble must end before the test function returns: cancel its request's
 context and wait for the handler, or the bubble reports it blocked. While it
 is open, nothing outside the bubble may call `ui.Invalidate` for its shards
 (a parallel test, a goroutine started earlier): Go stops the test binary with
-`send on synctest channel from outside bubble`. `uitest` has no helper that
-reads live frames yet.
+`send on synctest channel from outside bubble`.
+
+`c.Live(page)` opens the live connection a page answered to the client holds
+while shown, with its cookies: `Shards()` lists the live shards it kept for
+this visitor, `Next()` returns its next frame but a ping, waiting for it, and
+`Close()` ends it (the test's end does too); `Events()` lists the server
+events it kept (`ui.NewEvent`, `docs/serverevents.md`), whose frames `Next()`
+returns with their detail. `live.Attach(stream, args...)` reads a stream
+declared with `ui.Restart` on the connection, as the page does, and returns
+the attach request's answer and the stream's id: its frames come from
+`Next()` (`attach`, `value`, `end`, `fail`, with `Stream`), and
+`uitest.LiveValue[V](live, f)` reads a value frame. It serves the
+connection in a goroutine of its own, in the bubble when there is one:
+
+```go
+func TestListPushed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := uitest.New(t, Handler())
+		live := c.Live(c.Get("/"))
+		ui.Invalidate(list) // what the code under test does
+		if f := live.Next(); f.Kind != "refresh" || f.Name != "fixture.list" {
+			t.Errorf("frame %+v", f)
+		}
+	})
+}
+```
+
+`uitest.RecordEmits(t)` records each server event that `ui.Emit` and
+`ui.EmitFor` accept until the test ends, with no connection: `Taken()`
+returns them in order, as `uitest.ServerEvent{Name, Audience, Detail}`. The
+record is the program's: a parallel test that emits shows in it too.
+
+```go
+func TestSaveTellsPages(t *testing.T) {
+	c := uitest.New(t, Handler())
+	emits := uitest.RecordEmits(t)
+	uitest.Value[bool](c.Call(save, "draft"))
+	if got := emits.Taken(); len(got) != 1 || got[0].Name != "fixture:saved" || got[0].Detail != "draft" {
+		t.Errorf("emitted %+v", got)
+	}
+}
+```
 
 ## Shards
 

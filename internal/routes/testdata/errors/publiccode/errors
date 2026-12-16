@@ -1,0 +1,1 @@
+guard/inner/inner.go:6:6: middleware Unguard is marked publiccode below middleware RequireUser at guard/guard.go:6, which guards the code of every package below it: code a guard keeps cannot be made public below it; drop publiccode, or put the public code in a package outside the middleware of guard

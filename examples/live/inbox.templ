@@ -5,14 +5,19 @@ import (
 
 	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
 )
 
 // Inbox is the page for /inbox: a sign-in form, the inbox of who signed in,
-// a live shard per account, and a button per account that sends it a
-// message. Open it in two browsers, signed in as ann and bob.
+// a live shard per account, a toast of the server event arrived, the job's
+// progress read by a restarting stream, and a button per account that
+// sends it a message. Open it in two browsers, signed in as ann and bob.
 //
 //templstack:page
 templ Inbox() {
+	{{ toast := State(ctx, "") }}
+	{{ percent := State(ctx, 0) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -37,6 +42,8 @@ templ Inbox() {
 			<div class="inbox">
 				@inbox.Component()
 			</div>
+			<p class="toast" role="status" { on.Window(on.Event(arrived, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+			<p class="progress" { on.Mount(func() { progress.Each(func(p int) { percent.Set(p) }) })... }>Job: { strconv.Itoa(percent.Get()) }%</p>
 		</body>
 	</html>
 }
