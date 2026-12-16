@@ -99,6 +99,8 @@ func TestFrameDigestLeavesLiveShardsOut(t *testing.T) {
 		"inside a shard of no live": func() templ.Component { return frameOuter.Component() },
 		"inside a block":            func() templ.Component { return block(frameLive.Component("arg")) },
 		"before more layout":        func() templ.Component { return templ.Join(frameLive.Component("arg"), text("<p>after</p>")) },
+		// Two instances: each start comment names its own instance.
+		"placed twice": func() templ.Component { return templ.Join(frameLive.Component("arg"), frameLive.Component("arg")) },
 	} {
 		before, after := framesAfter(t, part, regionPage(0, "<p>page</p>"), changeAll)
 		words := [2][]string{liveWordPattern.FindStringSubmatch(before), liveWordPattern.FindStringSubmatch(after)}
@@ -173,11 +175,8 @@ func TestFrameDigestKeepsLiveShardArguments(t *testing.T) {
 // stand-in and fails on one that crosses its bounds.
 func TestCutSpans(t *testing.T) {
 	doc := []byte("0123456789")
-	at := func(start, end int, with string) render.Cut {
-		return func([]byte) (render.Span, bool) { return render.Span{Start: start, End: end, With: with}, true }
-	}
-	none := func([]byte) (render.Span, bool) { return render.Span{}, false }
-	spans, ok := cutSpans(doc, []render.Cut{at(6, 8, "b"), none, at(1, 5, "a"), at(2, 3, "x")})
+	at := func(start, end int, with string) render.Span { return render.Span{Start: start, End: end, With: with} }
+	spans, ok := cutSpans([]render.Span{at(6, 8, "b"), at(1, 5, "a"), at(2, 3, "x")})
 	if !ok || len(spans) != 2 || spans[0].With != "a" || spans[1].With != "b" {
 		t.Fatalf("spans %+v %v", spans, ok)
 	}
@@ -195,7 +194,7 @@ func TestCutSpans(t *testing.T) {
 	if pieces, ok := cutSection(doc, 8, 10, spans); !ok || len(pieces) != 1 || string(pieces[0]) != "89" {
 		t.Errorf("a section without spans: %q %v", pieces, ok)
 	}
-	if _, ok := cutSpans(doc, []render.Cut{at(1, 5, "a"), at(4, 7, "b")}); ok {
+	if _, ok := cutSpans([]render.Span{at(1, 5, "a"), at(4, 7, "b")}); ok {
 		t.Error("overlapping spans")
 	}
 }

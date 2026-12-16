@@ -43,10 +43,11 @@ const navigated = (action) => {
 // driver. While the position advances, a navigation to the other page of
 // the root layout replaces the page alone: the stream keeps its run, the
 // position never goes back to a render's, the slider is the same element,
-// the page's scroll container goes to the top, and comes back on back. A
-// skip invalidates the live shard: the next navigation keeps its newest
-// content and its node, with no request. Under the layout that declares the
-// position with State, every navigation replaces the body.
+// and so is the full player's copy of it, the page's scroll container goes
+// to the top, and comes back on back. A skip invalidates the live shard:
+// the next navigation keeps its newest content and its node, with no
+// request. Under the layout that declares the position with State, every
+// navigation replaces the body.
 func TestLiveLayoutInTheBrowser(t *testing.T) {
 	for _, driver := range []string{"api", "history"} {
 		t.Run(driver, func(t *testing.T) {
@@ -74,14 +75,14 @@ return await until(() => pos() >= first + 0.5);`)
 				t.Fatalf("the position does not advance: %s", got)
 			}
 			starts := player.Starts.Load()
-			got = step(`globalThis.e2e = { main: $("main.page"), seek: $(".seek") };
+			got = step(`globalThis.e2e = { main: $("main.page"), seek: $(".seek"), full: $(".full .seek") };
 e2e.main.scrollTop = 400;
 const at = pos();
 const swap = await navigated(() => $('nav a[href="/queue"]').click());
-const seen = [swap, location.pathname, pos() >= at, $("main.page") === e2e.main, e2e.main.scrollTop, $(".seek") === e2e.seek, Number(e2e.seek.value) >= at];
+const seen = [swap, location.pathname, pos() >= at, $("main.page") === e2e.main, e2e.main.scrollTop, $(".seek") === e2e.seek, Number(e2e.seek.value) >= at, $(".full .seek") === e2e.full];
 await pause(500);
 return [...seen, pos() >= at + 0.3].join(",");`)
-			if want := `"page,/queue,true,true,0,true,true,true"`; got != want {
+			if want := `"page,/queue,true,true,0,true,true,true,true"`; got != want {
 				t.Errorf("forward: got %s, want %s", got, want)
 			}
 			if now := player.Starts.Load(); now != starts {

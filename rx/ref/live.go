@@ -47,19 +47,20 @@ func liveAttrs(ctx context.Context, attrs templ.OrderedAttributes, at int, with 
 }
 
 // cutAttr notes the attribute at of attrs as liveAttrs does, for a value
-// rendered from live state.
+// rendered from live state: once, as either checked or open for a checked
+// attribute, so that each element bound counts one note.
 func cutAttr(ctx context.Context, attrs templ.OrderedAttributes, at int, with templ.OrderedAttributes) {
-	rc := render.From(ctx)
-	note := func(attrs templ.OrderedAttributes) {
+	cut := func(attrs templ.OrderedAttributes) render.Cut {
 		part := attributes(ctx, attrs[at:at+1])
-		rc.NoteCut(render.ExactSpan(part+attributes(ctx, attrs[at+1:]), part, attributes(ctx, with)))
+		return render.ExactSpan(part+attributes(ctx, attrs[at+1:]), part, attributes(ctx, with))
 	}
-	note(attrs)
+	c := cut(attrs)
 	if attrs[at].Key == "checked" {
 		open := append(templ.OrderedAttributes{}, attrs...)
 		open[at].Key = "open"
-		note(open)
+		c = c.Or(cut(open))
 	}
+	render.From(ctx).NoteCut(c)
 }
 
 // attributes returns attrs as templ writes them in an element.

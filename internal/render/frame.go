@@ -20,52 +20,150 @@ type Span struct {
 	With       string
 }
 
-// A Cut finds its span in doc, the whole page render; ok is false when it
-// does not find it exactly, and the digest then covers the bytes as they
-// are.
-type Cut func(doc []byte) (span Span, ok bool)
+// A Cut is a span the render noted (NoteCut) by mark, the text it wrote
+// where the span starts, which holds the render's token: the render cannot
+// know where its bytes land, so Spans finds them. The zero Cut cuts
+// nothing.
+type Cut struct {
+	mark string
+	// part is the length of an ExactSpan, with its stand-in; alt and
+	// altPart are the mark and length of the one the page may hold in its
+	// place (Or). A MarkedSpan ends at the close that matches it, open and
+	// close each a level.
+	part, altPart          int
+	with, open, close, alt string
+}
 
-// MarkedSpan returns the cut of the span that starts with mark, which the
-// render wrote once (it carries the render's token), and ends after the
-// close that matches it, each open between counting as one more level to
-// close; the digest takes keep and close in place of it. A shard is
-// MarkedSpan(start, start without its live word, "<!--ts# TOKEN ",
+// Or returns c, an ExactSpan, as the cut of either c or alt, another
+// ExactSpan of the same stand-in, wherever the page holds one of them: a
+// bool binding notes checked, which OpenRef renames open on a details
+// element after the note.
+func (c Cut) Or(alt Cut) Cut {
+	c.alt, c.altPart = alt.mark, alt.part
+	return c
+}
+
+// MarkedSpan returns the cut of the span that starts with mark and ends
+// after the close that matches it, each open between counting as one more
+// level to close; the digest takes keep and close in place of it. A shard
+// is MarkedSpan(start, start without its live word, "<!--ts# TOKEN ",
 // "<!--/ts# TOKEN-->"); a text marker is MarkedSpan(start, start, start,
 // "<!--/ts$ TOKEN-->"). A close that does not end the comment (-->) ends
 // at the comment's end, whose rest the digest leaves out: a block's end
 // comment, "<!--/ts% TOKEN", is followed by the identities of its state.
 func MarkedSpan(mark, keep, open, close string) Cut {
-	return func(doc []byte) (Span, bool) {
-		at := bytes.Index(doc, []byte(mark))
-		if at < 0 || bytes.Count(doc, []byte(mark)) != 1 {
+	if close == "" {
+		return Cut{}
+	}
+	return Cut{mark: mark, with: keep, open: open, close: close}
+}
+
+// span returns the span of c whose mark is at at in doc; ok is false for
+// a MarkedSpan that is never closed.
+func (c Cut) span(doc []byte, at int) (Span, bool) {
+	if c.close == "" {
+		return Span{Start: at, End: at + c.part, With: c.with}, true
+	}
+	depth := 0
+	for i := at + len(c.mark); i < len(doc); {
+		o, cl := bytes.Index(doc[i:], []byte(c.open)), bytes.Index(doc[i:], []byte(c.close))
+		switch {
+		case cl < 0:
 			return Span{}, false
-		}
-		depth := 0
-		for i := at + len(mark); i < len(doc); {
-			o, c := bytes.Index(doc[i:], []byte(open)), bytes.Index(doc[i:], []byte(close))
-			switch {
-			case c < 0:
-				return Span{}, false
-			case o >= 0 && o < c:
-				depth++
-				i += o + len(open)
-			case depth == 0:
-				end := i + c + len(close)
-				if !strings.HasSuffix(close, "-->") {
-					rest := bytes.Index(doc[end:], []byte("-->"))
-					if rest < 0 {
-						return Span{}, false
-					}
-					end += rest + len("-->")
+		case o >= 0 && o < cl:
+			depth++
+			i += o + len(c.open)
+		case depth == 0:
+			end := i + cl + len(c.close)
+			if !strings.HasSuffix(c.close, "-->") {
+				rest := bytes.Index(doc[end:], []byte("-->"))
+				if rest < 0 {
+					return Span{}, false
 				}
-				return Span{Start: at, End: end, With: keep + close}, true
-			default:
-				depth--
-				i += c + len(close)
+				end += rest + len("-->")
+			}
+			return Span{Start: at, End: end, With: c.with + c.close}, true
+		default:
+			depth--
+			i += cl + len(c.close)
+		}
+	}
+	return Span{}, false
+}
+
+// Spans returns the spans of cuts in doc, a page render whose region is
+// doc[from:to], which counts for nothing: the render cannot tell which
+// occurrence of a mark it wrote, so it counts them. A mark noted n times,
+// each by the same cut, that doc holds exactly n times outside the region
+// (one component placed twice over one live state) gives the span at each;
+// any other count, two cuts of one mark that differ in what they keep, or
+// a mark that is another cut's alternative (Or), gives none, and those
+// bytes count as they are: a copy that no note stands for is never cut.
+// The occurrences of a mark and its alternative count together. Each mark
+// costs one scan of doc.
+func Spans(doc []byte, cuts []Cut, from, to int) (spans []Span) {
+	type tally struct {
+		cut       Cut
+		notes     int
+		ambiguous bool
+	}
+	var marks []*tally
+	byMark, alts := map[string]*tally{}, map[string]bool{}
+	for _, c := range cuts {
+		t := byMark[c.mark]
+		switch {
+		case c.mark == "":
+		case t == nil:
+			byMark[c.mark] = &tally{cut: c, notes: 1}
+			marks = append(marks, byMark[c.mark])
+		case t.cut != c:
+			t.ambiguous = true
+		default:
+			t.notes++
+		}
+		if c.alt != "" {
+			alts[c.alt] = true
+		}
+	}
+	for _, t := range marks {
+		if t.ambiguous || alts[t.cut.mark] || byMark[t.cut.alt] != nil {
+			continue
+		}
+		at := occurrences(doc, t.cut.mark, from, to, t.notes)
+		in := occurrences(doc, t.cut.alt, from, to, t.notes-len(at))
+		if len(at)+len(in) != t.notes {
+			continue
+		}
+		for _, p := range at {
+			if span, ok := t.cut.span(doc, p); ok {
+				spans = append(spans, span)
 			}
 		}
-		return Span{}, false
+		for _, p := range in {
+			spans = append(spans, Span{Start: p, End: p + t.cut.altPart, With: t.cut.with})
+		}
 	}
+	return spans
+}
+
+// occurrences returns where mark starts in doc outside doc[from:to], none
+// overlapping another; it stops once it found more than limit. An empty
+// mark has none.
+func occurrences(doc []byte, mark string, from, to, limit int) (at []int) {
+	if mark == "" {
+		return nil
+	}
+	for _, side := range [2][2]int{{0, from}, {to, len(doc)}} {
+		for i := side[0]; len(at) <= limit; {
+			j := bytes.Index(doc[i:side[1]], []byte(mark))
+			if j < 0 {
+				break
+			}
+			at = append(at, i+j)
+			i += j + len(mark)
+		}
+	}
+	return at
 }
 
 // InFrame reports whether what rc writes and captures now is part of the

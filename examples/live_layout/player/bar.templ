@@ -5,14 +5,24 @@ import . "github.com/yspoof/templstack/rx"
 
 // Bar is the player bar of a layout around pos, where playback is: as text
 // and as a slider that follows it, kept current by the position stream it
-// starts once on screen, and what is playing, with a button to skip.
+// starts once on screen, and what is playing, with a button to skip. The
+// full player, a dialog, places the same slider again over the same
+// position: the frame leaves out the value of both.
 templ Bar(pos Signal[float64]) {
 	<div class="bar" { on.Mount(func() { position.Each(func(at float64) { pos.Set(at) }) })... }>
 		<span class="pos">{ pos.Get() }</span> s
-		<input class="seek" type="range" min="0" max="36000" step="0.1" { Bind(pos)... }/>
+		@seek(pos)
 		@nowPlaying.Component()
 		<button class="next" { on.Click(func() { next.Call() })... }>Next</button>
 	</div>
+	<dialog class="full">
+		@seek(pos)
+	</dialog>
+}
+
+// seek is a slider bound to pos, disabled at the end of playback.
+templ seek(pos Signal[float64]) {
+	<input class="seek" type="range" min="0" max="36000" step="0.1" { Bind(pos)... } disabled?={ pos.Get() >= 36000 }/>
 }
 
 // Playing is the content of the live shard nowPlaying.

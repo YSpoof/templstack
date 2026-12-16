@@ -1,7 +1,6 @@
 package render
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"strings"
@@ -131,19 +130,13 @@ func (m *liveMarks) noteForm(key string, entry any) {
 	}
 }
 
-// ExactSpan returns the cut of part, the start of full, where full occurs
-// once in the page: full holds a marker with the render's token right
+// ExactSpan returns the cut of part, the start of full, where the page
+// holds full (Spans): full holds a marker with the render's token right
 // after part, so part is what the render wrote there. The digest takes
 // with in place of part. A part that is empty cuts nothing.
 func ExactSpan(full, part, with string) Cut {
-	return func(doc []byte) (Span, bool) {
-		if part == "" || !strings.HasPrefix(full, part) {
-			return Span{}, false
-		}
-		at := bytes.Index(doc, []byte(full))
-		if at < 0 || bytes.Count(doc, []byte(full)) != 1 {
-			return Span{}, false
-		}
-		return Span{Start: at, End: at + len(part), With: with}, true
+	if part == "" || !strings.HasPrefix(full, part) {
+		return Cut{}
 	}
+	return Cut{mark: full, part: len(part), with: with}
 }

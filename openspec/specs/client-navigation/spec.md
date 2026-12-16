@@ -2386,6 +2386,14 @@ renders from it SHALL count by its marker alone.
 - **WHEN** the live value is rendered as plain text, a shard's argument or a derived value not rewritten
 - **THEN** the frame digests differ
 
+#### Scenario: Placed twice
+- **WHEN** a layout places one component twice over the same live state, so each marker is written twice, and two renders differ only in its value
+- **THEN** their frame digests are equal
+
+#### Scenario: Counts differ
+- **WHEN** the frame holds a marker over live state more times than places rendered it, such as one attribute value spread on two elements
+- **THEN** no copy is left out and the frame digests differ
+
 #### Scenario: Kept value
 - **WHEN** a page swap keeps a layout whose live state the destination starts from another value
 - **THEN** the signal keeps the browser's value and its bindings do not run

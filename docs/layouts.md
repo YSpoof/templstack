@@ -210,8 +210,11 @@ page that names its visitor (The rule):
   block's body (an `if`, `for` or `switch` over it, with the state its
   body declares) and a `Derived` the generator rewrote. The expression, its
   marker and every other value it captures count: a block over live state
-  and a role flag is rendered again when the role differs. In a page, and
-  inside any shard (a layout's too, whose content is the server's),
+  and a role flag is rendered again when the role differs. A component
+  placed twice over the same live state (a seek slider in the bar and in a
+  full player) writes the same markers twice: each is left out wherever the
+  frame holds exactly as many copies as places that rendered it. In a page,
+  and inside any shard (a layout's too, whose content is the server's),
   `LiveState` is `State`.
 
 What still makes the frame differ, so the body is replaced:
@@ -230,6 +233,10 @@ What still makes the frame differ, so the body is replaced:
   signal into a component of the same file it is passed to, one level: a
   component of another file or package that takes it (`@player.Bar(pos)`)
   is not checked.
+- A copy of such a marker that no place rendered: one attribute value made
+  once and spread on two elements, or a reactive text written beside a
+  block over the same live state and again in its body. The frame then
+  holds more copies than places, and counts them all.
 - `State` and anything else the server renders differently: declare with
   `LiveState` only what the page keeps current. Live state that nothing
   sets shows the first render's value for as long as the layout stays.
@@ -297,6 +304,12 @@ layout's shards, above). Its content changes for the visitor only through
 an invalidation: one that reads the page's path or query, or data changed
 without one, is wrong in a layout (The rule, above).
 
+A handler whose procedure call is answered with a redirect stops at the call
+(`docs/server.md`): in a layout that stays, a dialog whose confirm button
+makes that call stays open over the destination. Close it before the call,
+or on `templstack:navigate` (`on.Document(on.Event("templstack:navigate",
+...))`).
+
 A stream in a layout whose argument is the page's path (or anything else
 per page) writes that argument into the layout's markup: the frame differs
 on every navigation, and the body is replaced. Such a stream belongs in the
@@ -324,5 +337,5 @@ shard invalidated with and without its connection
 (`browser/e2e/regionlive_e2e_test.go`), another visitor's layout live shard
 (`browser/e2e/regionvisitor_e2e_test.go`), the page's scroll container in a
 layout under both drivers (`TestRegionScroller`), a page's blocks after a
-page swap and back (`examples/structure`) and a player bar fed by a stream
-under both drivers (`examples/live_layout`).
+page swap and back (`examples/structure`) and a player bar fed by a stream,
+its slider placed twice, under both drivers (`examples/live_layout`).

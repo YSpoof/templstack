@@ -24,7 +24,8 @@ navigation replaces the body and the stream starts again.
   starts from where playback is when it renders, so the first paint is
   right; the stream keeps it current, so its value does not decide whether
   the layout stays.
-- `player/`: the bar (`bar.templ`), the position stream, declared with
+- `player/`: the bar (`bar.templ`), whose slider the full player (a
+  dialog) places again over the same position, the position stream, declared with
   `ui.Restart` and no limits, the live shard `liveLayout.now` and the
   procedure `liveLayout.next`, which invalidates it.
 - `visitor.go`: the middleware that names one visitor for everyone, as an

@@ -56,3 +56,21 @@ func BenchmarkLiveBlockRows(b *testing.B) {
 		liveStatePage(b, "v1", liveRows(200, &cuts), regionPage(0, ""))
 	}
 }
+
+// BenchmarkLiveTextRows renders a page whose layout holds 200 reactive
+// texts over live state outside any block: 200 cuts, each of its own
+// marker text, which the frame digest looks for in the page.
+func BenchmarkLiveTextRows(b *testing.B) {
+	rows := part(func(ctx context.Context, w io.Writer) error {
+		pos := rx.LiveState(ctx, "3")
+		for i := range 200 {
+			if err := ref.TextRef("0000000a.5", pos.Get()+strconv.Itoa(i), pos, i).Render(ctx, w); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	for b.Loop() {
+		liveStatePage(b, "v1", rows, regionPage(0, ""))
+	}
+}

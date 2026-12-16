@@ -61,10 +61,13 @@ func TestFrameKeepsTheBar(t *testing.T) {
 }
 
 // TestBarParts: the bar starts the position stream once on screen, binds
-// the slider, places the live shard, and the page's scroll container
-// holds the page region.
+// the slider, which the full player places again, places the live shard,
+// and the page's scroll container holds the page region.
 func TestBarParts(t *testing.T) {
 	page, _, _ := render(t, "/", 3)
+	if n := strings.Count(page, `<input class="seek"`); n != 2 {
+		t.Errorf("%d sliders, want 2", n)
+	}
 	for _, want := range []string{`t mount [`, `data-ts-model=`, `liveLayout.now 1 live=`, `<main class="page"><!--ts&`, `data-templstack-visitor="`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("no %q in\n%s", want, page)

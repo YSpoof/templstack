@@ -69,7 +69,8 @@ func PageRegion(page templ.Component) templ.Component {
 // what the layouts' markers start from. The head has a digest of its own
 // (headDigest); the region's content, size and identities count for
 // nothing. The span of each of cuts (render.Context.Cuts: a layout's live
-// shard) counts as its stand-in; a span that crosses a part's bounds
+// shard), where render.Spans finds it, counts as its stand-in; a span that
+// crosses a part's bounds
 // leaves the page without a digest. Every occurrence of each of removed
 // (the render's token, its nonce) is left out: they differ per render.
 // Each of the four parts is hashed after its length, so no content can
@@ -109,7 +110,7 @@ func frameSections(doc []byte, hs *headState, cuts []render.Cut) (sections [3][]
 	if open < headEnd || close < open {
 		return sections, false
 	}
-	spans, ok := cutSpans(doc, cuts)
+	spans, ok := cutSpans(render.Spans(doc, cuts, open, close+len(end)))
 	if !ok {
 		return sections, false
 	}
@@ -121,15 +122,9 @@ func frameSections(doc []byte, hs *headState, cuts []render.Cut) (sections [3][]
 	return sections, true
 }
 
-// cutSpans returns the spans cuts find in doc, in order; a cut that finds
-// none is left out, and so is a span inside another. ok is false when two
-// spans overlap otherwise.
-func cutSpans(doc []byte, cuts []render.Cut) (spans []render.Span, ok bool) {
-	for _, cut := range cuts {
-		if span, found := cut(doc); found {
-			spans = append(spans, span)
-		}
-	}
+// cutSpans returns spans (render.Spans) in order, without a span inside
+// another. ok is false when two spans overlap otherwise.
+func cutSpans(spans []render.Span) (_ []render.Span, ok bool) {
 	slices.SortFunc(spans, func(a, b render.Span) int { return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(b.End, a.End)) })
 	kept := spans[:0]
 	for _, span := range spans {

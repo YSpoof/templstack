@@ -250,6 +250,17 @@ A navigation in place to a page of the same layouts replaces the page region
 alone; the layouts stay with their state: `docs/layouts.md` (the rule, what
 stays, a layout's shards, leave work and guards, what an application sees).
 
+Focus: after a swap of the page region alone, an element of the layouts
+that had the focus keeps it (the clicked link of a kept nav); under the
+Navigation API the browser's focus reset moves it first and the runtime
+focuses it again, with its text selection, which fires a blur and a focus
+event (`browser/navigateSwap.js` `refocusKept`). Focus on the body or inside
+the replaced region is not given back. A body swap drops the focus as before:
+under the Navigation API the browser's reset moves it to the page's
+`autofocus` element or the body, under the History driver it falls to the
+body. The runtime announces nothing, so a screen reader stays on the kept
+link and does not read the new page by itself.
+
 ## Replacing entries and keeping the scroll position
 
 `data-templstack-replace` on a link, a GET form or an ancestor, with any value:
