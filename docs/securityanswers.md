@@ -146,7 +146,7 @@ control. For access control use middleware, as `examples/middleware` does.
 
 ## Path rules
 
-`ui.Rules` (`docs/routing.md`) builds redirects from path wildcards. A
+`ui.Rules` (`docs/rules.md`) builds redirects from path wildcards. A
 hand-written wrapper is the easy open redirect: `r.PathValue` is decoded, so
 `"/" + rest` for `GET /old/%2Fevil.example` is `//evil.example`, another host,
 and `"/new/" + rest` turns `%3F` into a query. The rules escape each segment of

@@ -17,7 +17,7 @@ if [ -n "$unformatted" ]; then
 	exit 1
 fi
 
-for file in browser/*.js browser/e2e/*.js browser/test/*.mjs; do
+for file in browser/*.js browser/e2e/*.js browser/e2e/*/*.js browser/test/*.mjs; do
 	scripts/capped.sh node --check "$file"
 done
 # Browser unit tests, when there are any. They need no browser.

@@ -28,5 +28,5 @@ curl -si 'http://127.0.0.1:8080/blog/1/x?page=2'   # 308, Location: /posts/1/x?p
 - `rules_test.go`: each rule on the wire, for a document load and for the
   runtime's fetch (the 204 it follows), and a rule that panics at start-up.
 
-Read `docs/routing.md` (Redirects and headers by path). After editing,
+Read `docs/rules.md`. After editing,
 regenerate: `go run ./cmd/templstack generate examples/rules`.

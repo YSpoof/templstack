@@ -1,0 +1,42 @@
+//templstack:slash
+package main
+
+import (
+	"github.com/yspoof/templstack/examples/slash/links"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page of the tree: the document and a navigation of
+// typed links, which end in a slash. The link to the posts marks every
+// page below it as current.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Slash</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+			<style>nav a[aria-current="page"] { font-weight: bold; }</style>
+		</head>
+		<body>
+			<nav>
+				<a href={ links.Home() }>Home</a> ·
+				<a href={ links.About() }>About</a> ·
+				<a href={ links.PostsIndex() } data-templstack-current="prefix">Posts</a> ·
+				<a href={ links.Robots() }>robots.txt</a>
+			</nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /, which keeps its one form.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+	<p>Every page address of this tree ends in a slash. Follow <a class="plain" href="/about">/about</a>, written without one: the server redirects it to <code>/about/</code>, and the browser follows the redirect in place.</p>
+}

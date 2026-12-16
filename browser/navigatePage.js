@@ -68,12 +68,12 @@ export const pendingDelay = 200; // ms
 /**
  * copiesAttribute reports whether a navigation copies the html element's
  * attribute name from the new page. data-templstack,
- * data-templstack-pending and data-templstack-busy are the runtime's own
- * marks and stay. Bindings on the html element are not supported: the element stays
+ * data-templstack-pending, data-templstack-busy and data-templstack-live
+ * are the runtime's own marks and stay. Bindings on the html element are not supported: the element stays
  * across navigations, so its markers (data-ts-...) are neither copied nor
  * removed.
  */
-export const copiesAttribute = (name) => name !== "data-templstack" && name !== pendingAttribute && name !== busyAttribute && !name.startsWith("data-ts-");
+export const copiesAttribute = (name) => name !== "data-templstack" && name !== pendingAttribute && name !== busyAttribute && name !== "data-templstack-live" && !name.startsWith("data-ts-");
 
 /**
  * headMarker is the kind of the comments around the head region the server
@@ -305,7 +305,7 @@ export const createPages = (document, startPage, driver, patterns) => {
     const final = new URL(response.url || url);
     const page = response.headers.get("X-Templstack-Page");
     const redirect = response.headers.get(redirectHeader);
-    if (build !== null && page === build) serverAnswered(window);
+    if (build !== null && page === build) serverAnswered(window, response);
     if (priority !== null && response.status === 204 && redirect === null) {
       throw Object.assign(new Error(`${url.href} is not fetched ahead`), { declined: true });
     }

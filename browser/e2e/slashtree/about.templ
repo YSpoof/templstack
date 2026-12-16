@@ -1,0 +1,15 @@
+package slashtree
+
+import "strconv"
+
+// About is the page for /about/: a form that counts its submissions.
+//
+//templstack:page
+templ About() {
+	<h1>About</h1>
+	<p id="sent">{ strconv.FormatInt(sent.Load(), 10) }</p>
+	<form id="note" { note.Attrs()... }>
+		<input name="Text" value="x"/>
+		<button>Send</button>
+	</form>
+}

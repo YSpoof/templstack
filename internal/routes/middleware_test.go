@@ -21,12 +21,12 @@ func TestMiddlewareScenarios(t *testing.T) {
 		"directory without its own":   `templstackM_admin__users = templstackui.Chain(templstackM_admin, ` + pkg + `/admin/users")`,
 		"package without a function":  `templstackM_admin__jobs = templstackui.Chain(templstackM_admin, ` + pkg + `/admin/jobs")`,
 		"imported for its procedures": "\t_ " + pkg + `/admin/jobs"`,
-		"page behind its chain":       `templstackPage(templstackMux, "GET /admin", templstackui.Behind(templstackM_admin, templstackui.Route(`,
-		"bare page keeps middleware":  `templstackPage(templstackMux, "GET /admin/print", templstackui.Behind(templstackM_admin, templstackui.Route(`,
+		"page behind its chain":       `templstackPage(templstackMux, "GET /admin", true, templstackui.Behind(templstackM_admin, templstackui.Route(`,
+		"bare page keeps middleware":  `templstackPage(templstackMux, "GET /admin/print", true, templstackui.Behind(templstackM_admin, templstackui.Route(`,
 		"endpoint inside protection":  `templstackMux.Handle("POST /admin/export", templstackui.RouteProtect(templstackui.Behind(templstackM_admin, http.HandlerFunc(`,
 		"safe endpoint behind chain":  `templstackMux.Handle("GET /admin/feed", templstackui.Behind(templstackM_admin, http.HandlerFunc(`,
-		"group guarding pages":        `templstackPage(templstackMux, "GET /dashboard", templstackui.Behind(templstackM_staff, templstackui.Route(`,
-		"value converted in chain":    "templstackPage(templstackMux, \"GET /{team}\", templstackui.Behind(templstackM_team, templstackui.Route(func(templstackR *http.Request) templstackc.Component {\n\t\ttemplstackP1, templstackOK := templstackString(",
+		"group guarding pages":        `templstackPage(templstackMux, "GET /dashboard", true, templstackui.Behind(templstackM_staff, templstackui.Route(`,
+		"value converted in chain":    "templstackPage(templstackMux, \"GET /{team}\", true, templstackui.Behind(templstackM_team, templstackui.Route(func(templstackR *http.Request) templstackc.Component {\n\t\ttemplstackP1, templstackOK := templstackString(",
 		"unknown path below admin":    "case len(templstackS) >= 1 && templstackS[0] == \"admin\":\n\t\treturn templstackui.Behind(templstackM_admin, templstackH)",
 		"literal before parameter":    "case len(templstackS) >= 1 && templstackS[0] == \"about\":\n\t\treturn templstackui.Behind(templstackM_about, templstackH)",
 		"root chain last":             "\treturn templstackui.Behind(templstackM, templstackH)\n}",
@@ -101,7 +101,7 @@ func TestMiddlewareInGroupOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`templstackPage(templstackMux, "GET /dashboard", templstackui.Behind(templstackM_staff, templstackui.Route(`,
+		`templstackPage(templstackMux, "GET /dashboard", true, templstackui.Behind(templstackM_staff, templstackui.Route(`,
 		`templstackui.RouteNotFound(templstackNotFound).ServeHTTP(w, r)`,
 	} {
 		if !strings.Contains(string(src), want) {

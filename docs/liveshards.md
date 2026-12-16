@@ -2,8 +2,10 @@
 
 A live shard is rendered again when the server says so, from any goroutine,
 with no request at hand: a job's progress shown in every open window, a
-photo a phone uploaded shown on the desktop page. `docs/shards.md` covers
-shards in general; `examples/live` is a whole tool built this way.
+photo a phone uploaded shown on the desktop page, a payment's state shown
+to the one account it belongs to. `docs/shards.md` covers shards in
+general; `examples/live` is a whole tool built this way, with an inbox per
+account on its `/inbox` page.
 
 ```go
 var cards = ui.NewShard0("tool.cards", Cards, ui.Live())
@@ -22,8 +24,11 @@ func run(job *Job) {
 - `ui.Live()` is a shard option, beside `ui.Debounce` and `ui.Every`; given
   twice it panics when the program starts. It takes `...ui.LiveOption`:
   `ui.Reconnect(d)` bounds the wait after a lost connection ("Causes and
-  retries").
-- `ui.Invalidate(s)` tells every open page that shows `s` that it is stale.
+  retries"); `ui.Audience(fn)` scopes its frames to one visitor or account
+  ("Audiences").
+- `ui.Invalidate(s)` tells every open page that shows `s` that it is stale,
+  whatever its audience; `ui.InvalidateFor(s, audience)` tells only the
+  pages of that audience.
   It is safe from any goroutine, inside a request or not, and never waits for
   a connection: a client that stopped reading holds neither the call nor the
   other pages. A procedure of one route tree may invalidate a shard of
@@ -37,13 +42,16 @@ func run(job *Job) {
 - `ui.Invalidate` of a shard registered without `ui.Live` (or never created)
   is a mistake: it panics in development mode and in a test binary, naming
   the shard and `ui.Live`; otherwise it does nothing, logs one error per
-  shard and tells the error hook once, with kind `live`, the shard's name,
+  mistake and tells the error hook once, with kind `live`, the shard's name,
   status 0 and a nil request (`docs/server.md`, `ui.OnError`).
-- At most one frame per shard every 100 ms: the first invalidation after a
-  quiet interval goes out at once, later ones in the interval make one more
-  frame at its end, so the last call is always followed by a frame. The
-  interval runs on the caller's clock: fake time in a `testing/synctest`
-  bubble (`docs/testing.md`).
+  `ui.InvalidateFor` fails the same way for those, and for a shard without
+  `ui.Audience`, an empty audience or one over 256 bytes.
+- At most one frame per shard every 100 ms, and one per audience of a shard
+  with `ui.InvalidateFor`: the first invalidation after a quiet interval
+  goes out at once, later ones in the interval make one more frame at its
+  end, so the last call is always followed by a frame. A busy audience
+  delays no other; a frame for everyone starts each audience's interval. The interval runs on the caller's clock: fake time in a
+  `testing/synctest` bubble (`docs/testing.md`).
 - A live shard can also be polled (`ui.Every`): a request a frame causes
   restarts the poll timer.
 
@@ -62,18 +70,23 @@ page).
 
 ## Generations
 
-Each live shard has a generation, a whole number below 2^53: a random epoch
-per process times 2^32 plus a counter of the frames written for it, which
-starts at a random value per process, so a page of an earlier process holds
-the new generation by chance with a probability of about 2^-53. The shard's start
-comment carries it, `live=GEN`, written before the content renders, so a
-page never holds a generation newer than its content. The page lists each
-live name with the lowest generation of its instances, raised by every frame
-it receives; on connect the server sends a refresh frame for each name whose
-generation moved, and only those. So a page shown again, a reconnection
+Each live shard has a generation, a random whole number from 1 to
+2^53 - 1, drawn anew for every frame written for it; an audience
+invalidated since the shard's last frame for everyone has one of its own,
+drawn the same way. Generations have no order: neither a gap nor a step
+between two tells how many frames were written, for that page's audience
+or any other. The shard's start comment carries the generation for the
+page's audience, `live=GEN`, written before the content renders, so a page
+never holds a generation newer than its content. The page lists each live
+name with the generation its instances share, set by every frame it
+receives, or 0 when they differ, which never matches; on connect the server
+sends a refresh frame for each name whose generation for the connection's
+audience differs, and only those. So a page shown again, a reconnection
 after a loss and a planned reconnection all render exactly what changed
-meanwhile, once. A restart changes every epoch: every page renders every
-live shard once (spread as below). Missed frames are not replayed.
+meanwhile, once. A restart draws every generation anew and forgets the
+audiences: every page renders every live shard once (spread as below),
+unless a draw matches, with a chance of about 2^-53. Missed frames are not
+replayed.
 
 ## The connection on the wire
 
@@ -202,16 +215,89 @@ request. A chain cannot skip the checks by path, which is the shard's: it
 tells one by its empty body (`r.ContentLength == 0`). One that replaces the
 session's token on each request must skip them: the new cookie is dropped.
 
-## Frames are global per name
+## Audiences
 
-A frame names a shard, not a visitor or an argument: every page that kept
-the name learns when it is invalidated, and each frame costs a render in
-every connected page that shows the shard. A live shard whose content
-depends on the visitor (it reads the session) turns one visitor's change
-into a render for every visitor, and tells each the timing of the others'
-changes. In development mode the first render of a live shard that reads
-the session logs a warning naming it. Use live shards for shared content;
-per-visitor live shards need an audience key, a later step.
+A live shard without an audience is for content every visitor shares: a
+frame reaches every page that kept the name, and each costs a render in
+every connected page that shows the shard. One whose content belongs to a
+visitor or an account takes `ui.Audience`, and the code that changes it
+calls `ui.InvalidateFor`:
+
+```go
+var payment = ui.NewShard1("pay.status", PaymentStatus,
+	ui.Live(ui.Audience(func(ctx context.Context) string { return accountOf(ctx) })))
+
+// in the webhook's handler, after the signature is checked and the payment stored:
+ui.InvalidateFor(payment, event.AccountID)
+```
+
+- `fn` names whom a page belongs to, an account's id: it runs with the
+  request's context after the shard's middleware once per name at each
+  connect, and with the render's context each time the shard is placed.
+  Read `ui.Session` and the application's store there, and keep it cheap.
+  `""` means no audience: only `ui.Invalidate` reaches that page. The
+  audience never comes from the browser, and the wire is the same: a frame
+  names the shard and a generation, and each render is an ordinary shard
+  request through the middleware.
+- `ui.InvalidateFor(s, audience)` frames only the connections that kept `s`
+  for `audience`; other pages learn nothing, not even the timing, except at
+  the bound below.
+  `ui.Invalidate(s)` still reaches every page and clears the audiences'
+  generations. A page of the audience hidden at the call (the visitor is in
+  another tab) renders the shard when it is shown, through its generation.
+- An audience over 256 bytes, or a panic of `fn`, refuses that name at
+  connect, logged and told to the error hook (kind `shard`) as a panicking
+  middleware is; at placement it fails the render as an error of the
+  shard's content does. `ui.Audience` given twice, or with a nil function,
+  panics when the program starts, as `ui.Reconnect` does.
+- Sign-in and sign-out: a connection keeps the audience it was made with.
+  An answer whose request started a session (`ui.StartSession`), or ended
+  one the request carried (`ui.EndSession`), carries `X-Templstack-Live:
+  reconnect`, whatever its status. On an answer to a request of the runtime
+  (a procedure, a form submitted in place, a shard) or on a page fetched by
+  navigation in place, the page makes its connection again, retrying names
+  refused before; a document load connects anew anyway. The live
+  connection's own answer carries it when its checks ended the session,
+  and is not acted on, or the page would connect in a loop.
+  After a sign-out, frames of the old audience may arrive until the page
+  connects again; they only cause renders, which see the signed-out
+  session. Gaps that stay, each closed by the connection's maximum age, 11
+  minutes at most:
+  - other tabs of the browser keep their connection until their own next
+    answer;
+  - an application that starts a session on every request remakes the
+    connection after every answer: each start makes a new token, so the
+    framework cannot tell it from a sign-in;
+  - when the checks of one shard end the session at connect, the shards
+    checked before it keep the old audience;
+  - a cookie written by middleware with `http.SetCookie` is not seen by the
+    framework, and no other change of audience (a role, an account switched
+    in the store) is either.
+- A shard keeps at most 100 000 generations of its audiences. When one more
+  would be added, the shard drops them all and draws a new generation of
+  its own, without a frame to the others: every page of that shard renders
+  once at its next connect, an extra render, never a missed change. The
+  audience being invalidated still gets its frame. Other pages of that
+  shard can tell that the bound was reached: at most one signal per 100 000
+  fresh audiences of the same shard. Call `ui.InvalidateFor` only for
+  audiences that exist, never for a string a visitor chose.
+- In development mode the first render of a live shard without
+  `ui.Audience` that reads the session logs a warning naming it.
+
+Several replicas share nothing: each keeps its own generations. The
+application's bus carries the invalidation to every replica, where one
+goroutine listens and calls `ui.InvalidateFor`:
+
+```go
+go func() {
+	for event := range bus.Subscribe(ctx, "payments") {
+		ui.InvalidateFor(payment, event.AccountID)
+	}
+}()
+```
+
+A page that reconnects to another replica renders its live shards once, as
+across a restart.
 
 ## Limits
 
@@ -223,7 +309,9 @@ per-visitor live shards need an audience key, a later step.
 | a line, as the browser reads it | 4 KiB |
 | maximum age | 10 min plus up to a tenth |
 | ping | every 15 s; the browser gives up after 45 s without a line |
-| frames per shard | one per 100 ms, with a trailing frame |
+| frames per shard | one per 100 ms, with a trailing frame; the same per audience |
+| an audience | 256 bytes |
+| generations of audiences per shard | 100 000; beyond, the shard drops them and renders once in every page at its next connect |
 | frame-caused shard requests per page | 4 under way |
 | wait after a loss | 1 s doubling to 30 s, or to `ui.Reconnect`'s bound (1 s to 30 s); never past it |
 | early attempts after a loss | one per second at most |
@@ -332,6 +420,6 @@ middleware of its directory (`docs/security.md`, Procedures).
 ## Later
 
 Not in this version, each possible without changing the API or the wire: a
-connection shared by the tabs of a browser, an audience key for per-visitor
-live shards, configurable limits, an idle pause, sharing the connection with
-the development event stream.
+connection shared by the tabs of a browser, configurable limits, an idle
+pause, sharing the connection with the development event stream, other
+tabs told of a changed session at once.

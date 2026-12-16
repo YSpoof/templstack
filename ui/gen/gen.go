@@ -81,6 +81,16 @@ func NoPage() templ.Component { return link.NoPage }
 // an unsafe method behind it, unless the endpoint is marked open.
 func RouteProtect(h http.Handler) http.Handler { return link.Protect(h) }
 
+// RouteRedirect answers the redirect of the route handler's path step to
+// to, a path with its query, with status (307 for another spelling of the
+// path, 308 for the other form of a page's address): a GET or HEAD of the
+// runtime's navigation in place gets the framework's redirect answer, which
+// it follows in place; any other request gets status with Location, so a
+// submission arrives with its method and body.
+func RouteRedirect(w http.ResponseWriter, r *http.Request, to string, status int) {
+	link.RouteRedirect(w, r, to, status)
+}
+
 // Middleware is the middleware chain of a directory of a route tree, which
 // Chain builds.
 type Middleware = link.Middleware

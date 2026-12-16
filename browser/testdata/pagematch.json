@@ -57,7 +57,7 @@
    "/a b"
   ],
   "path": "/about/",
-  "page": false
+  "page": true
  },
  {
   "patterns": [
@@ -96,7 +96,7 @@
    "/a b"
   ],
   "path": "/posts/",
-  "page": false
+  "page": true
  },
  {
   "patterns": [
@@ -135,7 +135,7 @@
    "/a b"
   ],
   "path": "/posts/7/",
-  "page": false
+  "page": true
  },
  {
   "patterns": [
@@ -351,7 +351,7 @@
    "/files/{...}"
   ],
   "path": "/files/",
-  "page": false,
+  "page": true,
   "rest": true
  },
  {
@@ -359,7 +359,7 @@
    "/files/{...}"
   ],
   "path": "/files/a/",
-  "page": false,
+  "page": true,
   "rest": true
  },
  {
@@ -466,7 +466,7 @@
    "/{...}"
   ],
   "path": "/a/",
-  "page": false,
+  "page": true,
   "rest": true
  },
  {
@@ -824,5 +824,86 @@
   ],
   "path": "/posts/%7b%7d",
   "page": false
+ },
+ {
+  "patterns": [
+   "/about.v2"
+  ],
+  "path": "/about.v2/",
+  "page": true
+ },
+ {
+  "patterns": [
+   "/files/{...}"
+  ],
+  "path": "/files/a/b/",
+  "page": true,
+  "rest": true
+ },
+ {
+  "patterns": [
+   "/files/{...}",
+   "/files/new"
+  ],
+  "path": "/files/new/",
+  "page": true,
+  "rest": true
+ },
+ {
+  "patterns": [
+   "/posts/{}",
+   "!/posts/feed"
+  ],
+  "path": "/posts/feed/",
+  "page": false,
+  "never": true
+ },
+ {
+  "patterns": [
+   "/{...}",
+   "!/api/{}",
+   "/api/docs"
+  ],
+  "path": "/api/x/",
+  "page": false,
+  "rest": true,
+  "never": true
+ },
+ {
+  "patterns": [
+   "/{...}",
+   "!/api/{}",
+   "/api/docs"
+  ],
+  "path": "/api/docs/",
+  "page": true,
+  "rest": true,
+  "never": true
+ },
+ {
+  "patterns": [
+   "/",
+   "/about",
+   "/posts",
+   "/posts/{}",
+   "/posts/{}/comments/{}",
+   "/café",
+   "/a b"
+  ],
+  "path": "/about//",
+  "page": false
+ },
+ {
+  "patterns": [
+   "/",
+   "/about",
+   "/posts",
+   "/posts/{}",
+   "/posts/{}/comments/{}",
+   "/café",
+   "/a b"
+  ],
+  "path": "/caf%C3%A9/",
+  "page": true
  }
 ]

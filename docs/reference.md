@@ -18,6 +18,7 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Poll: MS` | response of a shard request, 200 or unchanged 204: the wait before the next poll that `ui.PollIn` asked for, 0 (stop) or 1000 to 86400000; `docs/shardoptions.md` |
 | `X-Templstack-Digest` | response of a successful shard request: the digest of its content, 22 characters of base64url. Request: the digest of the content the page shows, sent while the instance's values are those it was rendered for; the same digest is answered 204 without a body; `docs/shards.md` |
 | `X-Templstack-Redirect` | response, status 204: the destination of a redirect, for a page fetched with `X-Templstack-Navigate: 1`, a procedure call, a shard request or a form submission; `docs/server.md` |
+| `X-Templstack-Live: reconnect` | response, any status, whose request started a session (`ui.StartSession`) or ended one it carried (`ui.EndSession`): the page makes its live connection again, which keeps the audience it started with; not acted on for the live connection's own answer; `docs/liveshards.md`, "Audiences" |
 | `X-Templstack-Stay` | response of a form submission of the runtime, status 204: `1` after `cx.Stay()`, `keep` after `cx.Stay(ui.KeepValues)`; the page stays; `docs/forms.md` |
 | `X-Templstack-Flash` | response of a procedure call or a form submission of the runtime, status 2xx or 422, that does not redirect: the flash of `ui.Flash`: `kind:text` form-encoded as Go's `url.QueryEscape` writes it (a space as `+`, every byte but `A-Z a-z 0-9 - _ . ~` as `%XX`); the runtime decodes it and dispatches `templstack:flash` with `detail: { kind, text }`, which a page script reads instead of the header; `docs/sessions.md` |
 
@@ -99,6 +100,12 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | `serviceWorker.js` | the service worker, scope `/` (`Service-Worker-Allowed: /`): under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) the built-in one or `Worker.Source` after a line naming the build; without it a worker that deletes the site's caches and unregisters; `docs/serviceworker.md` |
 | `serviceWorkerBuild.js` | under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) only: `version`, `buildFiles`, `publicFiles`, `runtimeFiles` (the tree's own `exprs.js` and `pages.js`), `integrity`; `docs/serviceworker.md` |
 
+An application's own files are not below `/_templstack/`: a `ui.Files` set
+mounted at its own path PATH (ending in `/`) answers `PATH + HASH/NAME`
+(HASH: 24 hexadecimal digits over the whole set's content; `Cache-Control:
+public, max-age=31536000, immutable`; another HASH answers 404 with
+`no-store`) and `PATH + NAME` (revalidated); `docs/files.md`.
+
 The modules, `exprs.js`, `pages.js` and the stylesheet are sent gzip-compressed,
 with `Content-Encoding: gzip` and `Vary: Accept-Encoding`, to a browser whose
 `Accept-Encoding` accepts gzip, unless compressing would make the file longer;
@@ -138,6 +145,7 @@ Each stands in the comment block above a declaration (`docs/routing.md`).
 | `//templstack:group` | none; above the package clause |
 | `//templstack:handler` | `METHODS [open]`: upper-case methods, `open` last: `POST open` |
 | `//templstack:links` | none; above the package clause of a package without pages, which gets `links_templstack.go` |
+| `//templstack:slash` | none; above the package clause of a file of the root package, once per tree: the tree's page addresses end in `/`, the other form answers 308 (`docs/routing.md`, Trailing slash) |
 | `//templstack:middleware` | none; above `func(next http.Handler) http.Handler`, one per directory: runs before what the directory and those below serve |
 
 ## Files the tools write
@@ -202,7 +210,12 @@ digest.
   to 30 s, bounds the wait of a page after a lost live connection (default
   30 s).
   `Invalidate(s Shard)` renders a live shard again on every visible page
-  that shows it, from any goroutine (`docs/liveshards.md`). `PollIn(d)` in a
+  that shows it, from any goroutine, whatever the page's audience
+  (`docs/liveshards.md`). `Audience(fn func(ctx context.Context) string)
+  LiveOption` scopes a live shard's frames: `fn` names whom a page belongs to
+  (an account's id), `""` for no one; `InvalidateFor(s Shard, audience
+  string)` renders it again only on the pages of that audience
+  (`docs/liveshards.md`, "Audiences"). `PollIn(d)` in a
   polled shard's render sets the wait before its next poll (`docs/shardoptions.md`).
   `TrustOrigin(origin string) error` covers procedures, shards and protected
   endpoints: it admits a request whose `Origin` differs from its `Host`. For
@@ -213,6 +226,10 @@ digest.
   `TrustOrigin` and `AllowRedirect` return an error for a malformed origin,
   which then admits nothing: check it, as in
   `if err := ui.AllowRedirect(origin); err != nil { log.Fatal(err) }`.
+  `Secret(key []byte) error` sets the program's secret, at least 32 bytes,
+  from which the flash cookie's key is derived, so replicas that share it
+  open each other's flashes; a shorter key is an error (`docs/sessions.md`,
+  "Several instances").
   Browser navigation: `Go`, `Replace`, `Back`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
   `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
   Call policies, the last argument of `NewProc0` to `NewProc3`: `CallPolicy`
@@ -240,7 +257,7 @@ digest.
   once per row, its state its own, and `Cx.FormKey` the key a submission
   carries ("One form, many instances").
   Flash messages: `Flash`, `Flashed` (`docs/sessions.md`).
-  Redirects and headers by path: `Rules`, `Rule` (`docs/routing.md`,
+  Redirects and headers by path: `Rules`, `Rule` (`docs/rules.md`,
   `docs/securityanswers.md`).
   Failures: `OnError(func(r *http.Request, f Failure))`, the one error hook,
   and `Failure` (`Kind`, `Name`, `Status`, `Err`, `Panic`, `Stack`;
@@ -365,7 +382,8 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | a wait `ui.PollIn` asks for | 0, or 1 s to 24 h, clamped (`pollMinMs`, `pollMaxMs` of `browser/testdata/shards.json`) |
 | a live shard's generation in its marker, `live=GEN` | 0 to 2^53 - 1 (`liveGenMax`) |
 | live connections, names per connection, body | 1000, 64 (`liveNames`), 64 KiB (`docs/liveshards.md`) |
-| live frames: per shard, a line, ping, maximum age | one per 100 ms (`liveFrameMs`), 4 KiB (`liveLineBytes`), 15 s, 10 min plus up to a tenth |
+| live frames: per shard, a line, ping, maximum age | one per 100 ms (`liveFrameMs`), the same per audience, 4 KiB (`liveLineBytes`), 15 s, 10 min plus up to a tenth |
+| a live shard's audience, generations of its audiences | 256 bytes, 100 000 per shard (`docs/liveshards.md`, "Audiences") |
 | frame-caused shard requests under way per page | 4 (`liveRequests`) |
 | wait after a lost live connection | 1 s doubling to 30 s or `Reconnect`'s bound (1 s to 30 s); early attempts one per second |
 | a lazy shard's distance from the viewport when it loads | 200 px |

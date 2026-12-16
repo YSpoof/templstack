@@ -114,14 +114,18 @@ const moreSpecific = (length) => (a, b) => {
  * patterns. Among the entries that cover it, page patterns and "!" entries
  * (paths that are never pages: an endpoint beside a page pattern, say
  * /posts/feed beside /posts/{}), the most specific decides, as the server's
- * mux serves the most specific pattern. A path in another spelling than its
- * canonical one, which the server redirects, and one with a segment that is
- * an escaped slash alone, which names nothing there (the mux would take it
- * for the end of the path), are no page: they load as documents.
+ * mux serves the most specific pattern. One final slash, not the root's, is
+ * left out: the patterns have none, and the server answers a page's address
+ * in the form its tree chose, redirecting the other, so /posts/ and /posts
+ * are both the page /posts. A path in another spelling than its canonical
+ * one, which the server redirects, and one with a segment that is an
+ * escaped slash alone, which names nothing there (the mux would take it for
+ * the end of the path), are no page: they load as documents.
  */
 export const matchesPage = (pathname, patterns) => {
   if (canonicalPath(pathname) !== pathname || segments(pathname).includes("%2F")) return false;
-  const path = segments(pathname).map(decoded);
+  const formless = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  const path = segments(formless).map(decoded);
   const covering = patterns.filter((p) => covers(path, p.replace(/^!/, "")));
   if (covering.length === 0) return false;
   const [decides] = covering.sort(moreSpecific(path.length));

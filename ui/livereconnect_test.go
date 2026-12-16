@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"strconv"
 	"testing"
 	"time"
@@ -49,7 +50,7 @@ func TestLiveReconnectOpenFrame(t *testing.T) {
 		}
 		c.cancel()
 	}
-	if words := placedWords(liveFast.name); len(words) != 1 || words[0] != liveWord+"="+strconv.FormatUint(hub.generation(liveFast.name), 10) {
+	if words, _ := placedWords(context.Background(), liveFast.name); len(words) != 1 || words[0] != liveWord+"="+strconv.FormatUint(hub.generation(liveFast.name), 10) {
 		t.Errorf("start comment words %v", words)
 	}
 }

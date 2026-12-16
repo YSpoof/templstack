@@ -101,7 +101,28 @@ func (w *cookieWriter) send(status int) {
 	for _, c := range cookies {
 		w.Header().Add("Set-Cookie", c.String())
 	}
+	if sessionChanged(w.rec, cookies) {
+		w.Header().Set(liveSessionHeader, "reconnect")
+	}
 	sendFlash(w.Header(), status, flash, w.rec.PlainCookies())
+}
+
+// liveSessionHeader, "reconnect" on an answer that started a session or
+// ended one, tells the page to make its live connection again: the server
+// keeps the audience (Audience) a connection started with.
+const liveSessionHeader = "X-Templstack-Live"
+
+// sessionChanged reports whether cookies, those sent with an answer of
+// rec, start a session or end one the request carried.
+func sessionChanged(rec *render.Request, cookies []*http.Cookie) bool {
+	wire := wireName(rec.PlainCookies(), sessionCookie)
+	for _, c := range cookies {
+		if c.Name == wire {
+			_, carried := rec.Incoming(wire)
+			return c.MaxAge >= 0 || carried
+		}
+	}
+	return false
 }
 
 func (w *cookieWriter) WriteHeader(status int) {

@@ -13,12 +13,22 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"os"
 	"time"
+
+	"github.com/yspoof/templstack/ui"
 )
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "address to listen on")
 	flag.Parse()
+	// Several instances behind a load balancer share one secret, so the
+	// flash a redirect sets in one is shown by the one the destination hits.
+	if secret := os.Getenv("FORMS_SECRET"); secret != "" {
+		if err := ui.Secret([]byte(secret)); err != nil {
+			log.Fatal(err)
+		}
+	}
 	log.Printf("listening on http://%s", *addr)
 	server := &http.Server{Addr: *addr, Handler: Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	log.Fatal(server.ListenAndServe())

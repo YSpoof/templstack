@@ -256,9 +256,14 @@ func (e *linkEmitter) typeRef(p param) string {
 // link writes the function of l.
 func (e *linkEmitter) link(b *bytes.Buffer, l *link) {
 	r := l.route
+	slashed := e.t.slashed(r)
 	var forms []string
 	for _, withTail := range r.variants() {
-		forms = append(forms, "/"+strings.Join(r.path(withTail), "/"))
+		form := "/" + strings.Join(r.path(withTail), "/")
+		if slashed && form != "/" {
+			form += "/"
+		}
+		forms = append(forms, form)
 	}
 	what := r.page.describe()
 	if r.page.kind == handlerKind {
@@ -323,6 +328,15 @@ func (e *linkEmitter) link(b *bytes.Buffer, l *link) {
 	if first := firstParam(r); first != "" {
 		e.use("templstackAssets")
 		expr = "templstackAssets(" + strconv.Quote(l.name) + ", " + strconv.Quote(first) + ", " + expr + ")"
+	}
+	// The final slash of a slash tree's address comes last, after the
+	// checks, which read the path by segments.
+	if slashed {
+		if s, err := strconv.Unquote(expr); err == nil {
+			expr = strconv.Quote(s + "/")
+		} else {
+			expr += ` + "/"`
+		}
 	}
 	tp := ""
 	if len(typeParams) > 0 {

@@ -31,8 +31,12 @@ import (
 // distinct pattern list of the file it generates a route tree with exactly
 // those pages, builds a program with the handlers, serves it, and sends each
 // case's path as a raw request line (so //about and %2F reach the handler as
-// a browser would send them). Two trees are built per list, one with string
-// parameters and one with int parameters.
+// a browser would send them). Three trees are built per list: one with string
+// parameters and one with int parameters, whose page addresses end without
+// a slash, and one with string parameters whose addresses end in one
+// (//templstack:slash). The browser's matcher leaves one final slash out,
+// so it agrees with both: the server redirects the other form of a page's
+// address with 308 to the tree's form, which ask follows.
 
 // pageMatchFile is the browser's table. TEMPLSTACK_PAGEMATCH names another copy,
 // such as a newer one from another checkout, to check against this router.
@@ -126,6 +130,14 @@ var intDisagreements = []string{
 	"/api/x in /{...},!/api/{},/api/docs", // the endpoint's int parameter: a plain 404
 }
 
+// slashDisagreements pins the cases where the tree with //templstack:slash
+// answers otherwise than the browser says: a file-like page keeps its
+// address without a slash there, and the slash form is not found; the
+// browser fetches it in place and shows the not-found page.
+var slashDisagreements = map[string]string{
+	"/about.v2/ in /about.v2": answerNotFound,
+}
+
 func caseKey(c matchCase) string { return c.Path + " in " + strings.Join(c.Patterns, ",") }
 
 func listKey(patterns []string) string { return strings.Join(patterns, "\n") }
@@ -201,7 +213,7 @@ func TestPageMatchAgreesWithTheHandler(t *testing.T) {
 	})
 	// The generator refuses every pinned list.
 	for key := range unexpressible {
-		_, err := writeTree(t, filepath.Join(scratch, "refused"), "refused", strings.Split(key, ","), "string")
+		_, err := writeTree(t, filepath.Join(scratch, "refused"), "refused", strings.Split(key, ","), "string", false)
 		if err == nil || !strings.Contains(err.Error(), "a page and a handler cannot share a URL") {
 			t.Errorf("patterns %s: generation gives %v, want the refusal of a page and a handler on one URL", key, err)
 		}
@@ -211,9 +223,12 @@ func TestPageMatchAgreesWithTheHandler(t *testing.T) {
 	}
 	var servedHosts []string
 	for i, patterns := range lists {
-		for _, kind := range []struct{ suffix, typ string }{{"s", "string"}, {"i", "int"}} {
+		for _, kind := range []struct {
+			suffix, typ string
+			slash       bool
+		}{{"s", "string", false}, {"i", "int", false}, {"z", "string", true}} {
 			host := "l" + strconv.Itoa(i) + kind.suffix
-			generateTree(t, filepath.Join(scratch, host), host, patterns, kind.typ)
+			generateTree(t, filepath.Join(scratch, host), host, patterns, kind.typ, kind.slash)
 			servedHosts = append(servedHosts, host)
 		}
 	}
@@ -234,6 +249,7 @@ func TestPageMatchAgreesWithTheHandler(t *testing.T) {
 		key := caseKey(c)
 		strict := ask(t, addr, host+"s", c.Path)
 		withInt := ask(t, addr, host+"i", c.Path)
+		slashed := ask(t, addr, host+"z", c.Path)
 
 		// The handler's answer is compared with the table directly: a page
 		// where the browser takes the path for a page, anything else where it
@@ -245,6 +261,17 @@ func TestPageMatchAgreesWithTheHandler(t *testing.T) {
 			t.Errorf("%s: the handler answers %s to %q, want a redirect to %q", key, strict.answer, strict.location, target)
 		}
 		pinned := cmp.Or(notExpressible[key], refusedValues[key])
+		// The tree with //templstack:slash agrees too; its redirect of
+		// another spelling goes to the address in its form.
+		if target := redirected[c.Path]; target != "" && (slashed.answer != answerRedirect || slashed.location != target && slashed.location != target+"/") {
+			t.Errorf("%s: the slash tree answers %s to %q, want a redirect to %q or %q", key, slashed.answer, slashed.location, target, target+"/")
+		}
+		switch want := cmp.Or(slashDisagreements[key], pinned); {
+		case want != "" && slashed.answer != want:
+			t.Errorf("%s: the slash tree answers %s, pinned %s", key, slashed.answer, want)
+		case want == "" && (slashed.answer == answerPage) != c.Page:
+			t.Errorf("%s: the slash tree answers %s, the browser says page: %v", key, slashed.answer, c.Page)
+		}
 		special := pinned != ""
 		switch isPage := strict.answer == answerPage; {
 		case special && strict.answer != pinned:
@@ -334,9 +361,9 @@ func expressible(pattern string) bool {
 // the parameter p<position>, except the last, which is the parameter "last"
 // of a page in zlast.go. A rest pattern, {...}, is the parameter "rest" of
 // the page whose URL its other segments give.
-func generateTree(t *testing.T, root, pkg string, patterns []string, typ string) {
+func generateTree(t *testing.T, root, pkg string, patterns []string, typ string, slash bool) {
 	t.Helper()
-	src, err := writeTree(t, root, pkg, patterns, typ)
+	src, err := writeTree(t, root, pkg, patterns, typ, slash)
 	if err != nil {
 		t.Fatalf("patterns %q (%s): %v", patterns, typ, err)
 	}
@@ -355,8 +382,9 @@ func generateTree(t *testing.T, root, pkg string, patterns []string, typ string)
 }
 
 // writeTree writes the tree of generateTree and its handler, and returns
-// the handler's source or the generator's error.
-func writeTree(t *testing.T, root, pkg string, patterns []string, typ string) ([]byte, error) {
+// the handler's source or the generator's error. slash puts
+// //templstack:slash above the root's package clause.
+func writeTree(t *testing.T, root, pkg string, patterns []string, typ string, slash bool) ([]byte, error) {
 	t.Helper()
 	write := func(rel, src string) {
 		t.Helper()
@@ -438,6 +466,9 @@ func writeTree(t *testing.T, root, pkg string, patterns []string, typ string) ([
 			continue
 		}
 		write(joinPath(dir, file), "package "+pkgName+"\n\n"+imports+decl(params, pattern))
+	}
+	if slash {
+		root1 = "//templstack:slash\n" + root1
 	}
 	write("app.go", root1)
 
@@ -566,8 +597,25 @@ type reply struct {
 }
 
 // ask sends GET path to the handler of host as a raw request line, and
-// classifies the answer.
+// classifies the answer. A 308 to the other form of the path's address,
+// with or without its final slash, is followed once: the answer is the one
+// of the address in the tree's form.
 func ask(t *testing.T, addr, host, target string) reply {
+	t.Helper()
+	r := askOnce(t, addr, host, target)
+	if r.status != http.StatusPermanentRedirect {
+		return r
+	}
+	if r.location == target || strings.TrimSuffix(r.location, "/") != strings.TrimSuffix(target, "/") {
+		r.answer = fmt.Sprintf("308 to %q", r.location)
+		return r
+	}
+	return askOnce(t, addr, host, r.location)
+}
+
+// askOnce sends GET path to the handler of host as a raw request line, and
+// classifies the answer.
+func askOnce(t *testing.T, addr, host, target string) reply {
 	t.Helper()
 	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
 	if err != nil {

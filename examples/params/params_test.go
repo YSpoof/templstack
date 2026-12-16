@@ -31,7 +31,6 @@ func TestParameters(t *testing.T) {
 		{"/files", 200, `<ol class="segments"></ol><p class="count">0 segments</p>`},
 		{"/files/guides/routing", 200, `<li>guides</li><li>routing</li></ol><p class="count">2 segments</p>`},
 		{"/files/a/b%20c/d", 200, `<li>a</li><li>b c</li><li>d</li>`},
-		{"/files/", 404, `<h1 class="missing">`},
 		{"/files/a%2Fb", 404, `<h1 class="missing">`},
 		// optional: nil without the value, one value at most.
 		{"/docs", 200, `<h1 class="docs">Hello</h1><p>Language: <code>en</code></p>`},
@@ -49,5 +48,10 @@ func TestParameters(t *testing.T) {
 		if answer.Status != c.status || !strings.Contains(answer.Body, c.want) || !strings.Contains(answer.Body, "<nav>") {
 			t.Errorf("GET %s: status %d, want %d with %s and the layout:\n%s", c.path, answer.Status, c.status, c.want, answer.Body)
 		}
+	}
+	// /files/ is the other form of the page /files (docs/routing.md,
+	// Trailing slash).
+	if answer := client.Get("/files/"); answer.Status != 308 || answer.Redirect() != "/files" {
+		t.Errorf("GET /files/: status %d to %q, want 308 to /files", answer.Status, answer.Redirect())
 	}
 }

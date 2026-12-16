@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
@@ -47,16 +46,10 @@ const (
 	flashTagSep = "|"
 )
 
-// flashSecret is the key of the flash cookie's tag: random, made once per
-// process. Read it through flashKey.
-var flashSecret = func() []byte {
-	key := make([]byte, 32)
-	rand.Read(key)
-	return key
-}()
-
-// flashKey returns the key of the flash cookie's tag.
-func flashKey() []byte { return flashSecret }
+// flashKey returns the key of the flash cookie's tag, derived from the
+// program's secret: the one Secret set, else the random one of the
+// process.
+func flashKey() []byte { return secretKeys.Load().flash }
 
 // Flash sets the flash of the request ctx belongs to: kind, such as
 // "success" or "error", and text, shown to the visitor with whatever answer
@@ -114,11 +107,12 @@ func Flash(ctx context.Context, kind, text string) {
 // unless it is a redirect, which carries it on, or a 5xx, or the page's
 // render failed. A page whose render got a flash is answered
 // Cache-Control: private, no-store. The cookie is sealed with a key of the
-// process (sealFlash) and holds its expiry: one whose tag is missing or
-// wrong, whose 60 seconds have passed, that does not decode, or whose kind
-// or text breaks the rules of Flash, reads as none and is deleted. A page is not fetched ahead while the cookie waits: the
-// runtime's prefetch of it gets 204 No Content, and the click's fetch
-// renders it. ctx is as for Cookie.
+// process, or of the secret Secret set (sealFlash), and holds its expiry:
+// one whose tag is missing or wrong, whose 60 seconds have passed, that
+// does not decode, or whose kind or text breaks the rules of Flash, reads
+// as none and is deleted. A page is not fetched ahead while the cookie
+// waits: the runtime's prefetch of it gets 204 No Content, and the click's
+// fetch renders it. ctx is as for Cookie.
 func Flashed(ctx context.Context) (kind, text string) {
 	rec := record(ctx, "ui.Flashed")
 	wire := wireName(rec.PlainCookies(), flashCookie)

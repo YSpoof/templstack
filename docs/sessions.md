@@ -148,6 +148,10 @@ network is no session of a TLS listener (`TestPlainHTTPSessionID`).
   one signed in.
 - `EndSession(ctx)` deletes the cookie; `Session` is `""` afterwards in the
   request.
+- An answer whose request started a session, or ended one it carried, also
+  carries `X-Templstack-Live: reconnect`: the page makes its live connection
+  again, so live shards with `ui.Audience` follow the new account
+  (`docs/liveshards.md`, "Audiences").
 
 Procedures and shard requests carry the page's cookies, so they see the same
 id; a shard rendered again reads its own request's cookie.
@@ -355,12 +359,16 @@ document.addEventListener("templstack:flash", (e) => {
   a 5xx, or the page's render failed: then the next render shows it.
 - The cookie holds the encoded flash, its expiry (the unix second its 60
   seconds end) and a tag, HMAC-SHA256 of the cookie's name and the rest
-  under a random key the process makes at start, each after `|`, as in
+  under the flash's key, each after `|`, as in
   `success%3ASaved|1797347825|` and 43 characters of base64url. A cookie
   whose tag is missing or wrong (another program on the same host name
   planted it: cookies ignore the port), whose expiry has passed, that does
   not decode, or whose kind or text breaks the rules above, reads as none
   and is deleted.
+- The flash's key is a random one the process makes at start, unless the
+  program called `ui.Secret`: then it is HMAC-SHA256 under the secret of
+  `templstack flash cookie`, the same in every process with the same
+  secret, and never the secret itself.
 - While a flash waits in its cookie, no page is fetched ahead: a prefetch
   (`docs/navigation.md`) whose cookie holds a flash gets `204 No Content`
   with `Cache-Control: no-store`, the page not rendered and the cookie left
@@ -394,16 +402,48 @@ Where a flash does not reach:
 - A flash cookie that no render reads within 60 seconds is gone: one set
   before a redirect whose destination does not call `Flashed` does not
   appear minutes later.
-- The key is the process's: a flash cookie written by one process is not
-  shown by another. Several instances behind a load balancer lose a flash
-  across a redirect that lands on another instance, unless the balancer
-  keeps a visitor on one; a restart within the 60 seconds loses it too. The
-  trees of one program share the key, and the header of an answer in place
-  needs none.
+- Without `ui.Secret` the key is the process's: a flash cookie written by
+  one process is not shown by another. Several instances behind a load
+  balancer lose a flash across a redirect that lands on another instance,
+  unless the balancer keeps a visitor on one, and a restart within the 60
+  seconds loses it too. Instances with different secrets lose it the same
+  way. The trees of one program share the key, and the header of an answer
+  in place needs none.
+- With `ui.Secret` a flash reaches further: give each program and each
+  environment its own secret: a flash sealed by one opens in every program
+  that has it.
 - Two tabs share the cookie: a page loaded in the other tab within 60 seconds
   can show it.
 - The back button may show an earlier page, flash included, from the
   browser's back-forward cache.
+
+### Several instances
+
+A program that runs as several replicas sets one secret, the same in every
+replica, before it serves:
+
+```go
+key, err := base64.StdEncoding.DecodeString(os.Getenv("APP_SECRET"))
+if err != nil {
+	log.Fatal(err)
+}
+if err := ui.Secret(key); err != nil { // at least 32 bytes
+	log.Fatal(err)
+}
+```
+
+Make it with `openssl rand -base64 32` and decode it as above, or take 32
+random bytes from a secret store. Length is all Secret checks: a passphrase
+can be guessed from one flash cookie, so use random bytes. Keep it out of
+the repository and out of logs. The framework reads no environment
+variable or file for it. A flash sealed by one replica then opens in any
+other, and after a restart. Give each program and each environment its own
+secret: a flash sealed by one opens in every program that has it.
+Replacing the secret loses the flashes sealed in the last 60 seconds;
+there is no rotation with several keys. Whoever learns the secret can
+forge a flash cookie's text, which templ escapes where the page shows it,
+and only for a visitor whose cookies they can already set. Nothing else is
+sealed with it today.
 
 ## Security
 
@@ -416,10 +456,11 @@ The security rules for cookies and sessions; all other rules are in
   of one form is never read as the other. `SameSite=Lax` keeps cookies off
   cross-site posts; the request checks of `docs/security.md` refuse those
   anyway.
-- The flash's cookie is sealed with a key of the process ("Flash
-  messages"), so another service on the same host name cannot forge a
-  message: a value the program did not write is not shown. A value the
-  program wrote is accepted for the flash's life of 60 seconds only; within
+- The flash's cookie is sealed with a key of the process, or one derived
+  from `ui.Secret` ("Flash messages"), so another service on the same host
+  name cannot forge a message: a value the program did not write is not
+  shown. A value the program wrote is accepted for the flash's life of 60
+  seconds only; within
   that minute a neighbouring service that obtains a fresh flash from the
   application (any message it made the application show, also one with text
   it chose) can still plant it in another visitor's browser. Give each listener its own

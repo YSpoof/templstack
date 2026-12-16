@@ -164,6 +164,20 @@ func FormPost(h http.Handler) http.Handler {
 	})
 }
 
+// RouteRedirect answers a redirect of the generated handler's path step,
+// as the real one does: for a GET or HEAD of the runtime's navigation in
+// place, 204 with the destination in X-Templstack-Redirect; for any other
+// request, status with Location.
+func RouteRedirect(w http.ResponseWriter, r *http.Request, to string, status int) {
+	w.Header().Add("Vary", "X-Templstack-Navigate")
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.Header.Get("X-Templstack-Navigate") == "1" {
+		w.Header().Set("X-Templstack-Redirect", to)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	http.Redirect(w, r, to, status)
+}
+
 // RefuseDevHost refuses nothing: the stand-in has no development mode.
 func RefuseDevHost(w http.ResponseWriter, r *http.Request) bool { return false }
 

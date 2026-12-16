@@ -48,6 +48,7 @@ type Config struct {
 	//	func RouteNotFound(errorPages func(*http.Request, int) []func() C) http.Handler
 	//	func NoPage() C
 	//	func RouteProtect(h http.Handler) http.Handler
+	//	func RouteRedirect(w http.ResponseWriter, r *http.Request, to string, status int)
 	//	func Wrap(outer, inner C) C
 	//
 	// and, with T and Worker types of its own:

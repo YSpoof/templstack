@@ -298,11 +298,13 @@ any route tree, makes every visible page that shows it ask for it again
 with an ordinary shard request. A visible page holds one connection,
 `/_templstack/live`, closed while hidden; only names and generations travel
 on it, and the page renders what moved while it was hidden or disconnected
-once it connects again. `docs/liveshards.md` covers the browser's side
-(visibility, the back-forward cache, generations, causes and
-`data-templstack-live`, retries, the bound of 4 requests), who may listen,
-why frames are global per name and live shards are for shared content, the
-limits, and the server's side.
+once it connects again. A shard of one visitor or account takes
+`ui.Live(ui.Audience(fn))`, `fn` naming whom a page belongs to, and
+`ui.InvalidateFor(s, account)` renders it in that account's pages only.
+`docs/liveshards.md` covers the browser's side (visibility, the
+back-forward cache, generations, causes and `data-templstack-live`,
+retries, the bound of 4 requests), who may listen, audiences, the limits,
+and the server's side.
 
 ## View transitions
 

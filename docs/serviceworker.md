@@ -42,7 +42,18 @@ loaded, for the whole site (scope `/`). The worker:
 `PublicFiles` are your own static files, served by your endpoints or a mux
 around the handler: icons, the web manifest, fonts. Each is a clean
 absolute path, such as `/icon` or `/fonts/inter.woff2`, below no
-`/_templstack/`; anything else panics when `ServiceWorker` is called. The
+`/_templstack/`; anything else panics when `ServiceWorker` is called. Files
+of a `ui.Files` set (`docs/files.md`) are listed by the address the page
+loads them from, which names their content:
+
+```go
+ServiceWorker(Handler(), ui.Worker{PublicFiles: []string{
+	assets.Static.URL("icon.svg"), assets.Static.URL("app.webmanifest"),
+}})
+```
+
+Such an address is accepted when the file's name holds only ASCII letters,
+digits and `-._~!$&'()*+,;=:@`. The
 worker fetches them without cookies, so a listed file must be the same for
 every visitor and must not depend on who is signed in: a per-visitor answer
 would stay in that browser after sign-out until the next deploy. It refuses
@@ -64,7 +75,11 @@ The manifest is one line in the head of the layout, beside `@ui.Scripts()`:
 ```
 
 Serve the file with an endpoint (`Content-Type: application/manifest+json`)
-and list it in `PublicFiles`. There is no helper: the head is yours.
+and list it in `PublicFiles`, or keep it in a `ui.Files` set beside its
+icons (`app.webmanifest` is sent with that type), write
+`href={ assets.Static.URL("app.webmanifest") }` and list that address: the
+icons the manifest names by relative paths resolve in the set's hashed
+directory. The head is yours.
 
 ## Updates and deploys
 

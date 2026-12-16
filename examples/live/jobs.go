@@ -103,6 +103,7 @@ var stop = ui.NewProc0("live.stop", func(cx *ui.Cx) string {
 	}
 	abortAll()
 	ui.Invalidate(cards) // each live shard of the tool's pages
+	ui.Invalidate(inbox) // every page of it, whatever its account
 	go quit(stopped)
 	return ""
 })

@@ -1,0 +1,11 @@
+package posts
+
+import "strconv"
+
+// Post is the page for /posts/{id}/: the final slash is the form of the
+// address, not part of the value.
+//
+//templstack:page
+templ Post(id int) {
+	<h1>Post { strconv.Itoa(id) }</h1>
+}

@@ -293,7 +293,7 @@ func TestTails(t *testing.T) {
 		{"GET", "/files/a/b%3Fc/d%20e", 200, "app.Layout{app.Files 3 [a|b?c|d e]}"},
 		{"GET", "/files/new", 200, "app.Layout{files.New}"}, // more specific
 		{"GET", "/files/new/x", 200, "app.Layout{app.Files 2 [new|x]}"},
-		{"GET", "/files/", 404, missing}, // an empty segment names no page
+		{"GET", "/files/", 308, "<a href=\"/files\">Permanent Redirect</a>.\n\n"}, // the other form of the page /files
 		{"GET", "/docs", 200, "app.Layout{app.Docs nil}"},
 		{"GET", "/docs/en", 200, "app.Layout{app.Docs en}"},
 		{"GET", "/docs/intro", 200, "app.Layout{docs.Intro}"},

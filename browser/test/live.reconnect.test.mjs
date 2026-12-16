@@ -256,7 +256,7 @@ test("a hint while connected or hidden starts nothing", async (t) => {
 test("staleFetch tells the window's listener of a 2xx answer only", async () => {
   const view = {};
   let told = 0;
-  onServerAnswer(view, () => told++);
+  onServerAnswer(view, (_, ok) => ok && told++);
   const runtime = { headers: { "X-Templstack-Request": "1" } };
   const answer = (status) => async () => ({ status, ok: status >= 200 && status < 300, headers: new Headers() });
   await staleFetch(answer(200), "b1", view, async () => true)("/x", runtime);

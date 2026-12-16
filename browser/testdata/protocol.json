@@ -3,6 +3,7 @@
   "X-Templstack-Digest",
   "X-Templstack-Emit",
   "X-Templstack-Flash",
+  "X-Templstack-Live",
   "X-Templstack-Navigate",
   "X-Templstack-Page",
   "X-Templstack-Poll",

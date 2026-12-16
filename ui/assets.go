@@ -38,7 +38,22 @@ func newAsset(body []byte) *asset {
 // etagOf returns the strong ETag of body: its quoted hexadecimal SHA-256.
 func etagOf(body []byte) string {
 	sum := sha256.Sum256(body)
-	return `"` + hex.EncodeToString(sum[:]) + `"`
+	return quoteSum(sum[:])
+}
+
+// quoteSum returns the ETag of content whose SHA-256 is sum.
+func quoteSum(sum []byte) string {
+	return `"` + hex.EncodeToString(sum) + `"`
+}
+
+// contentHash names a set of files by their content: the first 12 bytes
+// in hex of a SHA-256 over the name and ETag of each, in name order.
+func contentHash[F any](files map[string]F, etag func(F) string) string {
+	h := sha256.New()
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		fmt.Fprintf(h, "%s\x00%s\x00", name, etag(files[name]))
+	}
+	return hex.EncodeToString(h.Sum(nil)[:12])
 }
 
 // registry holds the expression tables of the generated files.
@@ -235,12 +250,7 @@ func Assets() http.Handler {
 // ETag of every embedded module. It changes only with the runtime, so a
 // deploy that keeps the framework keeps the browser's cached modules.
 var runtimeDir = sync.OnceValue(func() string {
-	modules := staticAssets()
-	h := sha256.New()
-	for _, name := range slices.Sorted(maps.Keys(modules)) {
-		fmt.Fprintf(h, "%s\x00%s\x00", name, modules[name].etag)
-	}
-	return "runtime-" + hex.EncodeToString(h.Sum(nil)[:12])
+	return "runtime-" + contentHash(staticAssets(), func(a *asset) string { return a.etag })
 })
 
 // notFound answers 404 with Cache-Control: no-store, so no cache keeps the

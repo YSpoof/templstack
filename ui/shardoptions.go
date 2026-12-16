@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strconv"
@@ -23,6 +24,8 @@ const (
 type ShardOption struct {
 	word string // the marker word's name
 	ms   int64  // its number, in milliseconds; Live's Reconnect bound, 0 for none
+	// audience is Live's Audience function, nil for none.
+	audience func(ctx context.Context) string
 }
 
 // Debounce makes a change of a signal argument wait d without a further
@@ -53,10 +56,11 @@ func Every(d time.Duration) ShardOption {
 }
 
 // optionWords returns the marker words of the options of shard name, in the
-// order debounce, every, and whether it is live, whose word placedWords
-// adds. It records a live shard's Reconnect bound, and panics on a kind
-// given twice or an option not made by Debounce, Every or Live.
-func optionWords(name string, options []ShardOption) (words []string, live bool) {
+// order debounce, every, whether it is live, whose word placedWords adds,
+// and its Audience function. It records a live shard's Reconnect bound, and
+// panics on a kind given twice or an option not made by Debounce, Every or
+// Live.
+func optionWords(name string, options []ShardOption) (words []string, live bool, audience func(context.Context) string) {
 	byWord := map[string]ShardOption{}
 	for _, o := range options {
 		if o.word == "" {
@@ -76,21 +80,26 @@ func optionWords(name string, options []ShardOption) (words []string, live bool)
 	if o.ms > 0 {
 		reconnectBounds.Store(name, o.ms) // Reconnect's bound, written in the open frame
 	}
-	return words, live
+	return words, live, o.audience
 }
 
 // placedWords returns the option words of shard name, none for a shard that
 // was never created; a live shard's last word is live=GEN, its generation
-// now, read before its content renders.
-func placedWords(name string) []string {
+// now for the audience of the render of ctx, read before its content
+// renders.
+func placedWords(ctx context.Context, name string) ([]string, error) {
 	sh := lookupShard(name)
 	switch {
 	case sh == nil:
-		return nil
+		return nil, nil
 	case sh.live:
-		return append(slices.Clip(sh.words), liveWord+"="+strconv.FormatUint(hub.generation(name), 10))
+		audience, err := sh.audienceOf(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return append(slices.Clip(sh.words), liveWord+"="+strconv.FormatUint(hub.generationFor(name, audience), 10)), nil
 	default:
-		return sh.words
+		return sh.words, nil
 	}
 }
 

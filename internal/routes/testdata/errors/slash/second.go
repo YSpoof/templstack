@@ -1,0 +1,2 @@
+//templstack:slash
+package slash

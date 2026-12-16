@@ -721,6 +721,9 @@ the browser's files and of the executable, so:
   binaries built separately from the same source differ (paths without
   `-trimpath`, VCS stamps, another Go version): pages of one server would be
   refused by the other. Build once, copy the binary.
+- Give every server the same `ui.Secret`, or a flash set before a redirect
+  is lost when the destination lands on another server (`docs/sessions.md`,
+  "Several instances"), and no other program the same secret.
 - During a rollout, use session affinity, or cut over at once. With servers of
   two builds taking turns, a page meets the other build on its next request;
   a tab reloads at most twice within a minute, then its requests fail as

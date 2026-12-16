@@ -56,6 +56,7 @@ func (t *tree) emit(routes []*route) *Output {
 	b := &e.b
 	b.WriteString(Header)
 	fmt.Fprintf(b, "\npackage %s\n\nimport (\n", t.dirs[0].Package)
+	b.WriteString("\ttemplstackctx \"context\"\n")
 	if len(e.textTypes) > 0 {
 		b.WriteString("\t\"encoding\"\n")
 	}
@@ -93,6 +94,11 @@ func (t *tree) emit(routes []*route) *Output {
 	// goes to the mux, which answers it with 400, as it does without this
 	// handler.
 	//
+	// The form step (emit_form.go) runs on the canonical path, so one
+	// redirect goes to the final address: 307 when the spelling changed,
+	// 308 when only the form did. RouteRedirect answers the runtime's
+	// navigation in place with the framework's redirect answer.
+	//
 	// The browser files are served before the mux: their pattern would have
 	// no method, and beside a page pattern that starts with a parameter,
 	// such as GET /{name}/posts, neither would be more specific, so the mux
@@ -113,12 +119,14 @@ func (t *tree) emit(routes []*route) *Output {
 // Handler serves every page of the route tree inside its layouts, its
 // endpoints, and the framework's browser files. A page's URL answers GET and
 // HEAD, POST for a form submission (its query's _form names a form), and 405
-// to other methods; every other path gets the error page with
-// status 404, and a page that fails gets it with status 500. An endpoint
-// that answers a method other than GET, HEAD or OPTIONS is behind the
-// cross-origin protection of procedure calls: a browser's request from
-// another site gets 403 (ui.TrustOrigin admits an origin); one marked
-// open, as //templstack:handler POST open, is not, for other sites to call.
+// to other methods; the other form of a page's address, with or without a
+// final slash, is redirected to the tree's form with 308; every other path
+// gets the error page with status 404, and a page that fails gets it with
+// status 500. An endpoint that answers a method other than GET, HEAD or
+// OPTIONS is behind the cross-origin protection of procedure calls: a
+// browser's request from another site gets 403 (ui.TrustOrigin admits an
+// origin); one marked open, as //templstack:handler POST open, is not, for
+// other sites to call.
 func Handler() http.Handler {
 	templstackMux := templstackRoutes()
 	templstackAssets := %[1]s.Assets()
@@ -138,18 +146,33 @@ func Handler() http.Handler {
 			return
 		}
 		escaped := r.URL.EscapedPath()
-		if canonical := templstackCanonical(escaped); canonical != escaped {
-			unescaped, _ := url.PathUnescape(canonical) // valid: the escaped path was
-			http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: canonical, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
+		canonical := templstackCanonical(escaped)
+		form, served, route := templstackForm(templstackMux, r.Method, canonical)
+		if form != escaped {
+			status := http.StatusPermanentRedirect
+			if canonical != escaped {
+				status = http.StatusTemporaryRedirect
+			}
+			unescaped, _ := url.PathUnescape(form) // valid: the escaped path was
+			%[1]s.RouteRedirect(w, r, (&url.URL{Path: unescaped, RawPath: form, RawQuery: r.URL.RawQuery}).String(), status)
 			return
 		}
 		if templstackAsset(escaped) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
-		if !templstackFound(templstackMux, r.URL) {
+		if route == nil {
 			%[2]s.ServeHTTP(w, r)
 			return
+		}
+		if served != escaped {
+			// The slash form of a route that answers both: served without
+			// the slash, the address as sent kept for templstackForms.
+			u := *r.URL
+			u.Path, _ = url.PathUnescape(served) // valid: the escaped path was
+			u.RawPath = served
+			r = r.WithContext(templstackctx.WithValue(r.Context(), templstackSent{}, r.URL))
+			r.URL = &u
 		}
 		templstackMux.ServeHTTP(w, r)
 	})
@@ -160,14 +183,15 @@ func Handler() http.Handler {
 // false where Handler would answer with its not-found page. It runs no
 // middleware and has no effect: an application with a router of its own asks
 // it before handing a request to Handler (docs/routing.md). A path that
-// Handler redirects to its canonical spelling is answered for that spelling.
+// Handler redirects to its canonical spelling is answered for that spelling,
+// and the other form of a page's address is answered, by its redirect.
 func Serves(r *http.Request) bool {
 	if r.RequestURI == "*" { // OPTIONS *: the mux answers it
 		return true
 	}
 	canonical := templstackCanonical(r.URL.EscapedPath())
-	unescaped, _ := url.PathUnescape(canonical) // valid: the escaped path was
-	return templstackAsset(canonical) || templstackFound(templstackRoutes(), &url.URL{Path: unescaped, RawPath: canonical})
+	form, _, route := templstackForm(templstackRoutes(), r.Method, canonical)
+	return templstackAsset(canonical) || form != canonical || route != nil
 }
 
 // templstackAsset reports whether p, a canonical escaped path, is the
@@ -195,30 +219,41 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 
 `)
 	// No pattern names a host (route.patterns), so the path alone decides.
-	fmt.Fprintf(b, `// templstackFound reports whether a pattern of mux matches the path of u, a
-// canonical one, under a method the tree serves. The mux takes a segment
-// that decodes to a slash alone for the end of the path (/%%2F for /), so
-// such a path names nothing.
-func templstackFound(mux *http.ServeMux, u *url.URL) bool {
-	if strings.Contains(u.EscapedPath()+"/", "/%%2F/") {
-		return false
+	fmt.Fprintf(b, `// templstackMatch returns the handler of the pattern of mux that matches
+// p, a canonical escaped path, under method or else under a method the tree
+// serves, or nil. The mux takes a segment that decodes to a slash alone for
+// the end of the path (/%%2F for /), so such a path names nothing.
+func templstackMatch(mux *http.ServeMux, method, p string) http.Handler {
+	if strings.Contains(p+"/", "/%%2F/") {
+		return nil
 	}
-	for _, method := range []string{%s} {
-		if _, pattern := mux.Handler(&http.Request{Method: method, URL: u}); pattern != "" {
-			return true
+	unescaped, _ := url.PathUnescape(p) // valid: a canonical path is
+	u := &url.URL{Path: unescaped, RawPath: p}
+	for _, m := range []string{method, %s} {
+		if h, pattern := mux.Handler(&http.Request{Method: m, URL: u}); pattern != "" {
+			return h
 		}
 	}
-	return false
+	return nil
 }
 
-`, e.lookupMethods(routes))
+// templstackSlash reports whether the tree's page addresses end in a slash
+// (//templstack:slash).
+const templstackSlash = %t
+
+%s`, e.lookupMethods(routes), e.t.slashMode(), formStep)
 	if slices.ContainsFunc(routes, func(r *route) bool { return r.page.kind != handlerKind }) {
 		fmt.Fprintf(b, `// templstackPage registers a page's handler for its GET pattern, which
 // covers HEAD, and for POST on the same path, which serves the submissions of
-// forms behind their checks.
-func templstackPage(mux *http.ServeMux, pattern string, h http.Handler) {
+// forms behind their checks. marked marks both for the form step
+// (templstackForms), outside the checks.
+func templstackPage(mux *http.ServeMux, pattern string, marked bool, h http.Handler) {
+	post := %s.FormPost(h)
+	if marked {
+		h, post = templstackForms{h, true}, templstackForms{post, true}
+	}
 	mux.Handle(pattern, h)
-	mux.Handle("POST "+strings.TrimPrefix(pattern, "GET "), %s.FormPost(h))
+	mux.Handle("POST "+strings.TrimPrefix(pattern, "GET "), post)
 }
 
 `, e.support)
@@ -290,7 +325,7 @@ func pageList(routes []*route) string {
 // or without, for GET and for the POST of its forms (templstackPage).
 func (e *emitter) page(r *route, withTail bool) {
 	behind, end := e.behind(r.page.dir)
-	fmt.Fprintf(&e.b, "\ttemplstackPage(templstackMux, %q, %s%s.Route(func(%s *http.Request) %s {\n", r.patterns(withTail)[0], behind, e.support, reqName, e.comp)
+	fmt.Fprintf(&e.b, "\ttemplstackPage(templstackMux, %q, %t, %s%s.Route(func(%s *http.Request) %s {\n", r.patterns(withTail)[0], e.marked(r), behind, e.support, reqName, e.comp)
 	e.fail = "return " + e.support + ".NoPage()"
 	vars, code := e.convert(r, withTail)
 	e.b.WriteString(code)
@@ -310,12 +345,16 @@ func (e *emitter) wrap(layouts []*fn, vars map[string]string, view string) strin
 func (e *emitter) readers(routes []*route, ints bool) {
 	b := &e.b
 	if slices.ContainsFunc(routes, func(r *route) bool { return r.tail != nil && r.tail.rest }) {
-		b.WriteString(`
+		path, final := "r.URL.EscapedPath()", ""
+		if e.t.slashMode() {
+			path, final = `strings.TrimSuffix(r.URL.EscapedPath(), "/")`, " The final slash of\n// the path is its form, not a segment."
+		}
+		fmt.Fprintf(b, `
 // templstackRest returns the segments of r's path after the first n, each
 // percent-decoded on its own. It reports false when one of them is empty,
-// . or .., malformed, or holds a slash, a backslash or a NUL byte.
+// . or .., malformed, or holds a slash, a backslash or a NUL byte.%s
 func templstackRest(r *http.Request, n int) ([]string, bool) {
-	s := strings.Split(r.URL.EscapedPath(), "/")[1+n:]
+	s := strings.Split(%s, "/")[1+n:]
 	for i, segment := range s {
 		v, err := url.PathUnescape(segment)
 		if err != nil || v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") {
@@ -325,7 +364,7 @@ func templstackRest(r *http.Request, n int) ([]string, bool) {
 	}
 	return s, true
 }
-`)
+`, final, path)
 	}
 	if len(e.textTypes) > 0 {
 		b.WriteString(`
@@ -573,13 +612,17 @@ func (e *emitter) handler(r *route, withTail bool) {
 	body := fmt.Sprintf("func(templstackW http.ResponseWriter, %s *http.Request) {\n%s\t\t%s\n\t}", reqName, code, e.call(r.page, vars, "templstackW", reqName))
 	protected := !r.page.open && !safe(r.page.methods)
 	behind, end := e.behind(r.page.dir)
-	if len(patterns) == 1 && !protected && behind == "" {
+	marked := e.marked(r)
+	if len(patterns) == 1 && !protected && behind == "" && !marked {
 		fmt.Fprintf(b, "\ttemplstackMux.HandleFunc(%q, %s)\n", patterns[0], body)
 		return
 	}
 	body = behind + "http.HandlerFunc(" + body + ")" + end
 	if protected {
 		body = e.support + ".RouteProtect(" + body + ")"
+	}
+	if marked {
+		body = "templstackForms{Handler: " + body + "}"
 	}
 	if len(patterns) == 1 {
 		fmt.Fprintf(b, "\ttemplstackMux.Handle(%q, %s)\n", patterns[0], body)

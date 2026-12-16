@@ -114,6 +114,10 @@ type tree struct {
 	// attaches are the packages that //templstack:attach attaches, in
 	// discovery order.
 	attaches []attachment
+	// slash is the position of //templstack:slash, which ends the tree's
+	// page addresses in a slash, and slashWhere its file and line.
+	slash      token.Pos
+	slashWhere string
 }
 
 func newTree(config Config, dirs []Dir) (*tree, error) {
@@ -280,7 +284,7 @@ func (t *tree) readFile(d *dir, f File) {
 			switch {
 			case dv.word == "param":
 				t.dirParam(d, f, dv)
-			case dv.word == "group" || dv.word == "links":
+			case dv.word == "group" || dv.word == "links" || dv.word == "slash":
 				t.packageDirective(d, f, dv)
 			case dv.word == "attach":
 				t.attachDirective(d, f, dv)
@@ -351,12 +355,12 @@ func methods(args []string) []string {
 	return args
 }
 
-// packageDirective records //templstack:group or //templstack:links, which
-// belong above the package clause. Any comment there counts, not only the
-// doc comment: templ writes each line of the comment above a template's
-// package clause as a comment of its own, separated by blank lines, so in
-// the Go of a template the directive is never part of the package's doc
-// comment.
+// packageDirective records //templstack:group, //templstack:links or
+// //templstack:slash, which belong above the package clause. Any comment
+// there counts, not only the doc comment: templ writes each line of the
+// comment above a template's package clause as a comment of its own,
+// separated by blank lines, so in the Go of a template the directive is
+// never part of the package's doc comment.
 func (t *tree) packageDirective(d *dir, f File, dv directive) {
 	switch {
 	case dv.pos > f.Syntax.Package:
@@ -365,6 +369,13 @@ func (t *tree) packageDirective(d *dir, f File, dv directive) {
 		t.errorAt(dv.pos, "//templstack:"+dv.word+" takes no arguments")
 	case d.Rel == "" && dv.word == "group":
 		t.errorAt(dv.pos, "the root directory cannot be a group: its URL is /")
+	case dv.word == "slash" && d.Rel != "":
+		t.errorAt(dv.pos, "//templstack:slash sets the address form of the whole route tree, so it belongs in the root package: "+
+			"put it above the package clause of a file in the root directory")
+	case dv.word == "slash" && t.slash != token.NoPos:
+		t.errorAt(dv.pos, "a second //templstack:slash in this route tree, which already has one at "+t.slashWhere+": give it once")
+	case dv.word == "slash":
+		t.slash, t.slashWhere = dv.pos, t.where(d, f.Name, dv.pos)
 	case d.Rel == "":
 		t.errorAt(dv.pos, "the root package cannot hold the typed links, since every page package imports them and the root imports every page package: "+
 			"put //templstack:links in a package of its own, such as links/links.go")

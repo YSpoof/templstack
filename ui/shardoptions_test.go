@@ -121,12 +121,12 @@ func setGeneration(t *testing.T, name string, gen uint64) {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 	n := hub.name(name)
-	epoch, counter := n.epoch, n.counter
-	n.epoch, n.counter = gen>>32, uint32(gen)
+	old := n.gen
+	n.gen = gen
 	t.Cleanup(func() {
 		hub.mu.Lock()
 		defer hub.mu.Unlock()
-		n.epoch, n.counter = epoch, counter
+		n.gen = old
 	})
 }
 

@@ -71,7 +71,7 @@ func TestServes(t *testing.T) {
 			{"POST", "/nowhere", false, false},
 			{"GET", "/posts/7/more", false, false},
 			{"GET", "/api/stats", false, false}, // a path of the endpoints tree
-			{"GET", "/about/", false, false},
+			{"GET", "/about/", true, false},     // the other form, redirected
 			{"GET", "/_templstack/pages.js", true, false},
 			{"GET", "/_templstack/nothing.js", true, false}, // the stand-in browser files answer every name
 			{"GET", "/_templstack", true, false},

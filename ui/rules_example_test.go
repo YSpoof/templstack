@@ -8,7 +8,7 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
-// The rules of docs/routing.md, around a stand-in for the generated
+// The rules of docs/rules.md, around a stand-in for the generated
 // Handler().
 func ExampleRules() {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

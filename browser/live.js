@@ -29,6 +29,11 @@ const livePath = "/_templstack/live";
 export const liveFrames = ["open", "refresh", "ping", "reconnect", "shutdown"];
 const stateAttribute = "data-templstack-live";
 /**
+ * sessionHeader, "reconnect" on an answer whose request started or ended
+ * the session, makes the connection again (remake).
+ */
+const sessionHeader = "X-Templstack-Live";
+/**
  * silence is how long a connection may go without a line: the server pings
  * every 15 s.
  */
@@ -126,7 +131,9 @@ const liveRegistry = (doc) => {
 
   /**
    * names returns the names to list, sorted, at most liveNames;
-   * generation the one listed for name: the lowest of its instances'.
+   * generation the one listed for name: the one its instances share, else
+   * 0, which the server answers with a refresh frame. Generations of an
+   * audience are random: no order tells which of two is the newer.
    */
   const names = () => {
     const all = [...new Set([...instances].map((i) => i.name))].sort();
@@ -136,7 +143,10 @@ const liveRegistry = (doc) => {
     }
     return all.slice(0, liveLimits.liveNames);
   };
-  const generation = (name) => Math.min(...[...instances].filter((i) => i.name === name).map((i) => i.gen));
+  const generation = (name) => {
+    const gens = new Set([...instances].filter((i) => i.name === name).map((i) => i.gen));
+    return gens.size === 1 ? [...gens][0] : 0;
+  };
 
   // Requests caused by frames: at most liveRequests under way, the others
   // waiting in document order.
@@ -195,10 +205,28 @@ const liveRegistry = (doc) => {
    * answered hurries on a successful answer of the server to another
    * request only when the last attempt got no HTTP answer at all: after one,
    * the server is known to be reachable and only the live request fails
-   * (a proxy's error or cut), so the backoff stands.
+   * (a proxy's error or cut), so the backoff stands. Any answer that says
+   * the session changed makes the connection again.
    */
-  const answered = () => {
-    if (!reached) hurry();
+  const answered = (response, ok) => {
+    // On the connection's own answer the header tells of its checks:
+    // acting on it would loop.
+    if (response?.headers.get(sessionHeader) === "reconnect" && !response.url?.endsWith(livePath)) remake();
+    if (ok && !reached) hurry();
+  };
+
+  /**
+   * remake makes the connection again for an answer that started or ended
+   * the session: the server keeps the audience a connection started with.
+   * Names refused before are tried again. A hidden page, or one waiting
+   * after a loss, connects with the new session anyway when it does.
+   */
+  const remake = () => {
+    const refused = refusedKey !== null;
+    refusedKey = null;
+    if (conn === null && !refused) return;
+    close("reconnect");
+    decide();
   };
 
   // decide connects when the page should hold a connection and holds none

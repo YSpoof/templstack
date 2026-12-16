@@ -105,8 +105,8 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	w := &liveWriter{rw: rw, rc: rc}
 	_ = w.rc.SetWriteDeadline(time.Time{})
 	defer endDeadline(rc)
-	kept := keptNames(r, sent)
-	conn = hub.register(kept)
+	kept, audiences := keptNames(r, sent)
+	conn = hub.register(kept, audiences)
 	// Registered before the first write, so a shutdown that begins right
 	// after it still ends the connection.
 	shutdown := shutdownOf(r)
@@ -241,55 +241,72 @@ func readLiveBody(body io.Reader) (map[string]uint64, error) {
 }
 
 // keptNames returns the names of sent a connection of r keeps, with the
-// generation the page saw: those of live shards that r's handler serves
-// and whose own chain hands on a request to the shard's endpoint path.
-// Unknown, not live, other-tree and refused names are left out alike. The
-// cookies a chain sets are dropped after each run, but for a deletion of
-// the session cookie; a run's failures are told before the first frame.
-func keptNames(r *http.Request, sent map[string]uint64) map[string]uint64 {
+// generation the page saw, and the audience of each that has one: those
+// of live shards that r's handler serves and whose own chain hands on a
+// request to the shard's endpoint path. Unknown, not live, other-tree and
+// refused names are left out alike. The cookies a chain sets are dropped
+// after each run, but for a deletion of the session cookie; a run's
+// failures are told before the first frame.
+func keptNames(r *http.Request, sent map[string]uint64) (kept map[string]uint64, audiences map[string]string) {
 	fs := &failures{}
 	defer fs.report()
 	ctx := context.WithValue(r.Context(), failuresKey{}, fs)
-	kept := map[string]uint64{}
+	kept, audiences = map[string]uint64{}, map[string]string{}
 	for _, name := range slices.Sorted(maps.Keys(sent)) {
 		sh := lookupShard(name)
 		if sh == nil || !sh.live || !servedHere(ctx, shardEndpoint.key, name) {
 			continue
 		}
-		if handsOn(r.WithContext(ctx), name) {
+		if audience, handed := handsOn(r.WithContext(ctx), sh, name); handed {
 			kept[name] = sent[name]
+			if audience != "" {
+				audiences[name] = audience
+			}
 		}
 	}
-	return kept
+	return kept, audiences
 }
 
-// handsOn runs the chain of shard name once for a copy of r with the
+// handsOn runs the chain of shard name, sh, once for a copy of r with the
 // shard's endpoint path and an empty body, discarding its answer, and
-// reports whether it handed the request on. A panic is logged and told,
-// and refuses. The request record's cookies are restored afterwards.
-func handsOn(r *http.Request, name string) (handed bool) {
-	m := chainOf(shardEndpoint.key, name)
-	if m == nil {
-		return true
+// reports whether it handed the request on, and the audience of the page
+// (Audience) for the context it handed on. A panic of the chain, or a
+// failed audience, is logged and told, and refuses. The request record's
+// cookies are restored afterwards.
+func handsOn(r *http.Request, sh *shard, name string) (audience string, handed bool) {
+	var failed error
+	listen := func(_ http.ResponseWriter, r *http.Request) {
+		handed = true
+		defer recoverPanic(&failed) // a panic of the audience's function
+		audience, failed = sh.audienceOf(r.Context())
 	}
-	if rec := render.RequestFrom(r.Context()); rec != nil {
-		saved := rec.Cookies()
-		defer rec.Reset(saved) // keeps a deletion of the session cookie
+	if m := chainOf(shardEndpoint.key, name); m == nil {
+		listen(nil, r)
+	} else {
+		if rec := render.RequestFrom(r.Context()); rec != nil {
+			saved := rec.Cookies()
+			defer rec.Reset(saved) // keeps a deletion of the session cookie
+		}
+		check := r.Clone(r.Context())
+		check.URL.Path, check.URL.RawPath, check.RequestURI = shardPath+name, "", shardPath+name
+		check.Body, check.ContentLength, check.GetBody = http.NoBody, 0, nil
+		var err error
+		func() {
+			defer recoverPanic(&err)
+			serveChain(&discardWriter{header: http.Header{}}, check, m, listen)
+		}()
+		if err != nil {
+			logFailure(check, Failure{Kind: shardEndpoint.key, Name: name, Status: http.StatusInternalServerError, Err: err},
+				"ui: a shard's middleware panicked during a live connection's checks", "shard", name, "error", err)
+			return "", false
+		}
 	}
-	check := r.Clone(r.Context())
-	check.URL.Path, check.URL.RawPath, check.RequestURI = shardPath+name, "", shardPath+name
-	check.Body, check.ContentLength, check.GetBody = http.NoBody, 0, nil
-	var err error
-	func() {
-		defer recoverPanic(&err)
-		serveChain(&discardWriter{header: http.Header{}}, check, m, func(http.ResponseWriter, *http.Request) { handed = true })
-	}()
-	if err != nil {
-		logFailure(check, Failure{Kind: shardEndpoint.key, Name: name, Status: http.StatusInternalServerError, Err: err},
-			"ui: a shard's middleware panicked during a live connection's checks", "shard", name, "error", err)
-		return false
+	if failed != nil {
+		logFailure(r, Failure{Kind: shardEndpoint.key, Name: name, Status: http.StatusInternalServerError, Err: failed},
+			"ui: a live shard's audience failed during a live connection's checks", "shard", name, "error", failed)
+		return "", false
 	}
-	return handed
+	return audience, handed
 }
 
 // discardWriter is the writer of a chain's run during the checks: its

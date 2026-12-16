@@ -1,0 +1,14 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 2rem;
+}
+
+img {
+  image-rendering: pixelated;
+}
+
+/* Relative to this file's address: the image in the same hashed directory. */
+.badge {
+  background: url(logo.png) no-repeat left center / 1em;
+  padding-left: 1.5em;
+}

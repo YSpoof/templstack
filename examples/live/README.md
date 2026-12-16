@@ -12,6 +12,16 @@ then renders `ui.Redirect("/stopped")`, so every visible window follows),
 sends its own page to `/stopped`, and shuts the server down after a grace
 period of two seconds.
 
+The `/inbox` page shows a live shard per account: `inbox` is registered with
+`ui.Live(ui.Audience(accountOf))`, the account of the page's session, and
+the send buttons call `ui.InvalidateFor(inbox, account)`, so only that
+account's open pages render it again (`accounts.go`). The sign-in form
+starts a session; its answer makes the page's live connection again, for
+the new account.
+
     go run ./examples/live
 
 Open http://127.0.0.1:8080 in two windows, start a job, then stop the tool.
+For the inboxes, open http://127.0.0.1:8080/inbox in two browsers (or a
+private window), sign in as ann in one and bob in the other, and send to
+each.

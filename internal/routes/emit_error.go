@@ -68,7 +68,7 @@ func templstackErrors(templstackS []string, templstackStatus int, templstackPage
 	return out
 }
 `, e.comp)
-	b.WriteString(segmentsFunc)
+	b.WriteString(e.segmentsFunc())
 
 	for _, d := range e.t.dirs {
 		if d.errorPage != nil {
@@ -77,11 +77,17 @@ func templstackErrors(templstackS []string, templstackStatus int, templstackPage
 	}
 }
 
-// segmentsFunc is the source of templstackSegments.
-const segmentsFunc = `
-// templstackSegments returns the segments of r's path, each percent-decoded.
+// segmentsFunc returns the source of templstackSegments. In slash mode the
+// final slash of a path is its form, not an empty last segment.
+func (e *emitter) segmentsFunc() string {
+	trim, doc := "TrimPrefix", ""
+	if e.t.slashMode() {
+		trim, doc = "Trim", ", the final\n// slash left out: it is the form of the address"
+	}
+	return fmt.Sprintf(`
+// templstackSegments returns the segments of r's path, each percent-decoded%s.
 func templstackSegments(r *http.Request) []string {
-	p := strings.TrimPrefix(r.URL.EscapedPath(), "/")
+	p := strings.%s(r.URL.EscapedPath(), "/")
 	if p == "" {
 		return nil
 	}
@@ -93,7 +99,8 @@ func templstackSegments(r *http.Request) []string {
 	}
 	return s
 }
-`
+`, doc, trim)
+}
 
 // notFoundCase is a directory the path of an unknown page may fall in.
 type notFoundCase struct {

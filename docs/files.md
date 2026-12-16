@@ -1,0 +1,148 @@
+# Files: the application's scripts, stylesheets and media
+
+`ui.Files` serves an application's own public files (modules, CSS, images,
+fonts, audio) under a path of its choice, with one content hash in their
+addresses: cached for a year, new addresses after a deploy (`examples/files`).
+
+## Setup
+
+Keep the files in a package of their own: route packages cannot import the
+root package (`docs/routing.md`), and every page needs the set.
+
+```go
+//go:embed static
+var embedded embed.FS
+
+var Static = ui.Files("/static/", must(fs.Sub(embedded, "static")))
+```
+
+Mount the set at its own path on an outer mux, beside the generated handler,
+not through `http.StripPrefix`: the set reads the whole path. `ui.Hosts` and
+`ui.Rules` go around the mux, so they cover the set (`docs/routing.md`).
+
+```go
+mux := http.NewServeMux()
+mux.Handle("/static/", assets.Static)
+mux.Handle("/", Handler())
+```
+
+Write the addresses with `URL`, a slash-separated name inside the set:
+
+```templ
+<link rel="stylesheet" href={ assets.Static.URL("app.css") }/>
+<script type="module" src={ assets.Static.URL("app.js") }></script>
+```
+
+templ writes such a `string` as it is (an address starting with `/` passes
+its URL check). The path is `/x/` or `/x/y/`, canonical, without
+percent-escapes, outside `/_templstack/`, or `ui.Files` panics. `fsys` is
+any `fs.FS` whose files seek: `embed.FS` and `os.DirFS` files do.
+`os.DirFS` follows symbolic links; `os.OpenRoot(dir)` then `.FS()` refuses
+links that leave the directory.
+
+## Addresses and answers
+
+`URL("app.js")` is `/static/HASH/app.js`: HASH is 24 hexadecimal digits named
+by the content of the whole set (a SHA-256 over every file's name and
+content). One hash per set, as a directory, so `import "./util.js"` in a
+module and `url(logo.png)` in a stylesheet resolve to files of the same
+version without rewriting any file. The plain address is served too.
+
+Each address has one spelling, the one browsers give a relative reference:
+ASCII letters, digits and `-._~!$&'()*+,;=:@[]` as they are, every other
+byte percent-escaped in upper case. `image (1).png` is `image%20(1).png`,
+`x[1].js` is `x[1].js`, `é.css` is `%C3%A9.css`, so `URL`, an import and
+`url("image (1).png")` reach one address. A name holding `%`, `\`, `^`,
+`` ` ``, `{`, `|`, `}` or a control character, whose spelling browsers do
+not agree on, is never served, and `URL` panics on it.
+
+| Request | Answer |
+| --- | --- |
+| `/static/HASH/name`, the current HASH | 200, `Cache-Control: public, max-age=31536000, immutable` |
+| `/static/name` | 200, `Cache-Control: no-cache`; 304 when unchanged |
+| `/static/H/name`, H another 24 hex digits | 404, `Cache-Control: no-store` |
+| a missing file, a directory, another letter case, a segment starting with `.` | 404, `no-store` |
+| another spelling (`%2F`, `%28`, `%61`, lowercase escapes, raw bytes, `//`) | 404, `no-store` |
+| a path outside the set's path | 404, `no-store` |
+| a method other than GET and HEAD | 405, `Allow: GET, HEAD` |
+| any request to a set whose hash pass failed | 500, `no-store` |
+
+Every answer carries `X-Content-Type-Options: nosniff`; a 200 an `ETag` and
+no `Last-Modified`. `Content-Type` comes from a fixed table of extensions
+(js, mjs, css, json, map, webmanifest, svg, txt, xml, wasm, png, jpg, jpeg,
+gif, webp, avif, ico, woff, woff2, ttf, otf, mp3, ogg, wav, mp4, webm, pdf),
+the same on every host; any other is `application/octet-stream`. `.html`
+and `.htm` go as `text/plain`. An `.svg` or `.xml` file opened as a
+document can run script on the site: a set is for files the application
+ships, never for uploads.
+
+Text types (scripts, stylesheets, JSON, SVG, text, XML, WebAssembly) up to
+4 MiB are kept in memory and go gzip-compressed when accepted (`Vary:
+Accept-Encoding`, the ETag of the bytes sent). Larger text files and all
+other files are streamed from `fsys` on every request, with ranges, never
+compressed: megabytes of audio are never held in memory.
+
+`URL` of a name that is no file of the set panics with the set's path and
+the name: in a page's render the page fails with 500 and the error page,
+the panic in the log, and no broken address is written. The files are read
+once, at the first `URL` or request, each hashed in one streamed pass. When
+that fails (a file it cannot read or that does not seek, a first-level
+entry named by 24 lowercase hexadecimal digits, which would read as a
+hash), `URL` panics with the error and every request answers 500, the error
+logged once: call `URL` once at start, or the first request finds a broken
+set. Outside development mode `fsys` must not change while the program
+runs: the hash and the ETags would describe other bytes.
+
+## One hash per set, and deploys
+
+An edit of any file changes every address of the set: after a deploy that
+changed one script, browsers download every image of the set again. Keep
+files that change at other paces in a set of their own (`/media/`).
+
+After a deploy the old HASH answers 404: a page of the old version that
+loads a file late (a module imported on demand) gets 404, and so does one
+that asks the other version during a rolling update: route a client to one
+version for the update (sticky sessions), or let old pages reload.
+
+Script sources and stylesheet links in the head count toward the head digest
+(`docs/navigation.md`): put the set's scripts and stylesheets there, and
+after a deploy that changed the set the next navigation in place from an old
+page is a document load, which runs the new scripts. A link to a file of the
+set (`<a href={ ...URL("guide.pdf") }>`) loads as a document: the runtime
+follows in place only paths its page list covers. Under a catch-all page
+`/{...}` it fetches the file first (also ahead, under
+`data-templstack-preload`), sees no page, and loads it as a document, so the
+file is requested twice: put `data-templstack-reload` on such a link.
+
+## Development mode
+
+Under `templstack dev` (`TEMPLSTACK_DEV=1`), `URL` returns the plain address
+`/static/app.js` after checking that the file exists; every answer is
+`no-cache`, each request reads the file, found as production finds it (the
+exact names of its directory's listing, not below a link to a directory); a
+hashed address answers 404; a host that is not local gets 403. The first
+request that reaches the set outside its path logs one line.
+
+The loop rebuilds on changed `.go`, `.templ`, `.css`, `.js` and `.mjs` files
+and `go.mod` below the directory it runs in: a set over `embed.FS` shows an
+edited image, font or JSON file after the next rebuild; one over `os.DirFS`
+of the source directory shows every edit at once.
+
+## Service worker and Content Security Policy
+
+List a set's addresses in `PublicFiles` (`docs/serviceworker.md`):
+`ui.Worker{PublicFiles: []string{assets.Static.URL("icon.svg")}}`, for names
+of ASCII letters, digits and `-._~!$&'()*+,;=:@`.
+
+Under `script-src 'self'; style-src 'self'` scripts and stylesheets need
+nothing more; with `default-src 'none'` add `img-src 'self'`, `font-src
+'self'`, `media-src 'self'` for what the set holds (`docs/security.md`).
+Under nonces with `'strict-dynamic'`, which ignores `'self'`, a module's
+`script` element carries the render's nonce (`templ.GetNonce(ctx)`).
+
+## What it is not
+
+- No bundling, no minifying, no rewriting of imports: modules load as written.
+- No private files: an endpoint (`//templstack:handler`) serves those.
+- No files at fixed names at the site's root: `/robots.txt` is an endpoint
+  (`robots.txt.go`), an icon a link, `href={ assets.Static.URL("icon.svg") }`.

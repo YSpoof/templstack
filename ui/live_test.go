@@ -42,7 +42,7 @@ func TestLiveMisuseProduction(t *testing.T) {
 		defer mu.Unlock()
 		requests, told = append(requests, r), append(told, f)
 	})
-	misused.Delete("uiShardTest.plain")
+	misused.Clear()
 	done := make(chan struct{})
 	go func() { // a job's goroutine, without a request
 		defer close(done)
@@ -67,7 +67,7 @@ func TestLiveMisuseHookPanics(t *testing.T) {
 	asProduction(t)
 	logged := captureCallLog(t)
 	hookTo(t, func(r *http.Request, f Failure) { _ = r.URL })
-	misused.Delete("uiShardTest.struct")
+	misused.Clear()
 	Invalidate(shardStruct)
 	if !strings.Contains(logged.String(), "error hook panicked") {
 		t.Errorf("log: %s", logged)

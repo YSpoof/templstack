@@ -48,8 +48,9 @@ Experimental. What works, each with its guide and its example
 - Redirects, chosen statuses, the error hook: `docs/server.md`; `redirects`,
   `statuses`, `errorhook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
-  typed links, path rules: `docs/routing.md`; middleware: `docs/middleware.md`;
-  `routing`, `layouts`, `params`, `endpoints`, `middleware`, `links`, `rules`.
+  typed links, a trailing slash by choice: `docs/routing.md`; path rules:
+  `docs/rules.md`; middleware: `docs/middleware.md`; `routing`, `layouts`,
+  `params`, `endpoints`, `middleware`, `links`, `rules`, `slash`.
 - Route tree isolation: each `Handler()` serves only its own tree, packages
   attached with `//templstack:attach`, two trees on two listeners behind
   `ui.Hosts` or `ui.PlainHTTP`: `docs/trees.md`, `docs/listeners.md`, `docs/security.md`; `listeners`.
@@ -79,6 +80,8 @@ Experimental. What works, each with its guide and its example
 - A content security policy with a nonce: `docs/security.md`; `csp`.
 - Styles with Tailwind CSS and daisyUI, without Node: `docs/styles.md`;
   `styles`, `daisyui`.
+- The application's own scripts, stylesheets and media, served with one
+  content hash and cached for a year (`ui.Files`): `docs/files.md`; `files`.
 - The service worker, built in or the application's own:
   `docs/serviceworker.md`; `serviceworker`, `ownworker`.
 - Tests of an application through its handler, without a browser:
@@ -165,8 +168,9 @@ examples, the browser pages and `internal/integration`, under its own cap.
   toggles; re-rendering parts of a page; procedures; URLs; route trees, what
   each handler serves; links followed in place; `templstack generate` and
   `templstack dev`.
-- `docs/middleware.md`, `docs/shardoptions.md`: middleware of a directory; when
-  a shard asks (debounce, polling, lazy loading).
+- `docs/middleware.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
+  a directory; redirects and headers by path; when a shard asks (debounce,
+  polling, lazy loading).
 - `docs/testing.md`: tests with `ui/uitest`.
 - `docs/forms.md`, `docs/sessions.md`: POST forms; cookies and sessions.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP

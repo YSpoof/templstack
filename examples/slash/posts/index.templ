@@ -1,0 +1,18 @@
+package posts
+
+import (
+	"github.com/yspoof/templstack/examples/slash/links"
+	"strconv"
+)
+
+// Index is the page for /posts/.
+//
+//templstack:page
+templ Index() {
+	<h1>Posts</h1>
+	<ul>
+		for id := 1; id <= 3; id++ {
+			<li><a href={ links.PostsPost(id) }>Post { strconv.Itoa(id) }</a></li>
+		}
+	</ul>
+}

@@ -58,7 +58,7 @@ type Rule struct {
 // path of the site in its canonical spelling only), a
 // wildcard Path does not have, and a header the framework or the handler
 // sets (Cache-Control, Content-Type, Location, Set-Cookie, an X-Templstack-
-// name and others; docs/routing.md).
+// name and others; docs/rules.md).
 func Rules(h http.Handler, rules ...Rule) http.Handler {
 	pr := &pathRules{next: h, redirects: http.NewServeMux()}
 	for i, rule := range rules {

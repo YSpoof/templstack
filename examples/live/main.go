@@ -1,7 +1,8 @@
 // Command live is a local tool that runs a job and shows its progress in
 // every open window through a live shard (ui.Live, ui.Invalidate). Its
 // stop button follows the quit recipe of docs/liveshards.md: every window goes
-// to /stopped, then the server shuts down. Regenerate its Go with
+// to /stopped, then the server shuts down. Its /inbox page shows an
+// inbox per account (ui.Audience, ui.InvalidateFor). Regenerate its Go with
 //
 //	go run ./cmd/templstack generate examples/live
 package main

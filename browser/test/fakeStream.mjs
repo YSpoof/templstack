@@ -56,6 +56,7 @@ export const streamFetch = () => {
     request.respond = (status, type = "application/x-ndjson", headers = {}) => {
       const found = (name) => Object.keys(headers).find((key) => key.toLowerCase() === name.toLowerCase());
       answer.resolve({
+        url: request.url,
         status,
         ok: status >= 200 && status < 300,
         headers: { get: (name) => (name.toLowerCase() === "content-type" ? type : (headers[found(name)] ?? null)) },

@@ -1,0 +1,38 @@
+//templstack:slash
+package slashtree
+
+import (
+	"github.com/yspoof/templstack/browser/e2e/slashtree/links"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page: a navigation with a typed link, which ends in a
+// slash, and a link to the same page written by hand without it.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Slash</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav>
+				<a id="home" href={ links.Home() }>Home</a>
+				<a id="about" href={ links.About() }>About</a>
+				<a id="aboutPlain" href="/about">About, written by hand</a>
+			</nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the page for /.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+}

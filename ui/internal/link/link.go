@@ -55,6 +55,8 @@ var (
 	NoPage templ.Component
 	// Protect puts a handler behind the cross-origin protection.
 	Protect func(h http.Handler) http.Handler
+	// RouteRedirect answers a redirect of a route handler's path step.
+	RouteRedirect func(w http.ResponseWriter, r *http.Request, to string, status int)
 	// Chain builds and registers the middleware chain of a directory.
 	Chain func(parent *Middleware, pkg string, own ...func(http.Handler) http.Handler) *Middleware
 	// RootPackage proves at start that attribution works, for the root

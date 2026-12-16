@@ -31,7 +31,8 @@ or `_` is an error, since the Go tool ignores the file generated from it:
 `.json.templ:1:1: a template whose name starts with . or _ is ignored by the Go
 tool, and so is the Go generated from it: rename it` (`cmd/templstack/route_names_test.go`). In `examples/routing`, `app.templ` is
 `/`, `books/index.templ` is `/books` and `books/book.templ` is
-`/books/{id}`.
+`/books/{id}`. These addresses end without a slash; a tree may choose to end
+them in one (Trailing slash).
 
 ## Pages
 
@@ -114,7 +115,8 @@ a value receiver, so the value it reads is lost: declare it on the pointer, func
 
 **Rest parameter.** `golden/tails/files.go`: a last parameter of type `[]string`
 takes the rest of the path: `func Files(path []string) templ.Component`. It serves `/files` (empty), `/files/a` and `/files/a/b/d%20e` (three
-segments: `a`, `b`, `d e`), not `/files/`; each segment is decoded on its own. A more specific page wins:
+segments: `a`, `b`, `d e`); `/files/` is the other form of `/files`
+(Trailing slash); each segment is decoded on its own. A more specific page wins:
 `files/new.go` owns `/files/new`; `/files/new/x` is the rest page. On an index
 page (`wiki/index.go`) it takes the directory's URL and everything below.
 
@@ -394,6 +396,11 @@ in upper case:
 | `Files(path []string)` | `Files(path ...string)`: none gives `/files` |
 | endpoint `Ping`, `//templstack:handler GET`, in `api/` | `ApiPing()` |
 
+In a tree with `//templstack:slash` (Trailing slash) every link ends in `/`,
+added after the checks below, but the root's, `/`, and those of file-like
+routes: `PostsPost(7)` is `/posts/7/`, `Docs(nil)` `/docs/`, `Files("a")`
+`/files/a/`, a `robots.txt.go` endpoint's `/robots.txt`.
+
 Parameters come in URL order, with the page's types; a directory parameter
 that the page does not take is a parameter of its link all the same, since
 the URL holds it. Every value is escaped (`UsersUserLikes("a b?#%é")` is
@@ -471,7 +478,9 @@ browser files and the error pages: no `ui.Page`, no mounting of `ui.Assets()`.
 
 `Handler()` serves paths from the root, `/_templstack/` included, so mount it
 at `/` of an outer `http.ServeMux` to serve other routes beside it; the more
-specific pattern wins:
+specific pattern wins. The application's own scripts, stylesheets and media
+go there as a `ui.Files` set, `mux.Handle("/static/", assets.Static)`, with
+content-hashed addresses (`docs/files.md`):
 
 ```go
 mux := http.NewServeMux()
@@ -480,8 +489,8 @@ mux.Handle("/", Handler())
 server := &http.Server{Addr: *addr, Handler: ui.Hosts(mux, *addr), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 ```
 
-`ui.Rules` (Redirects and headers by path) around such a mux redirects a path
-that is not in its canonical spelling before any rule or handler sees it. A
+`ui.Rules` (`docs/rules.md`) around such a mux redirects a path that is not
+in its canonical spelling before any rule or handler sees it. A
 handler of the application mounted beside the tree without `ui.Rules` sees
 paths as sent (`GET /%68ealthz` reaches `/healthz`): compare the canonical
 form, or route by `Serves`.
@@ -502,8 +511,12 @@ if Serves(r) {
 ```
 
 The method does not decide: a path the tree has under another method is the
-tree's, which answers 405. An unclean path is answered as its clean form, to
-which `Handler()` redirects. A path whose value does not convert, as
+tree's, which answers 405; except the slash form of a path whose route under
+the request's method has no slash form, where `Serves` is false, as
+`Handler()` answers 404. An unclean path is answered as its clean form, to
+which `Handler()` redirects, and so is the other form of a page's address
+(Trailing slash); `/robots.txt/` of a slash tree is not the tree's. A path
+whose value does not convert, as
 `/books/two` for an int, matches the page, so it is the tree's, and the tree
 answers its 404. `Serves` runs no middleware, looks at neither the host nor
 development mode, reads no body and has no effect: any goroutine may call it
@@ -551,8 +564,8 @@ the root package, which imports every route package (`testdata/errors/cycle`).
 The handler answers `GET` and `HEAD` on a page's URL, and `POST` for a form
 submission (`?_form=NAME`, `docs/forms.md`); `templstackPage` registers both.
 Any other method there gets 405, and so does a `POST` without `_form`, also
-with a wrong parameter type (`POST /posts/abc`). Any other path
-gets the error page.
+with a wrong parameter type (`POST /posts/abc`). The other form of a page's
+address is redirected (Trailing slash). Any other path gets the error page.
 
 Each path has one canonical spelling, the normal form of RFC 3986 (section
 6.2.2) for every segment between slashes: escapes in upper case, an escape of
@@ -580,105 +593,76 @@ mounted on a mux of the application's own get no redirect: `ui.Assets` serves
 its names under their plain spelling only, and a page behind `ui.Page` sees
 whatever spelling that mux let through.
 
+## Trailing slash
+
+A tree's page addresses end without a slash. `//templstack:slash` above the
+package clause of a file of the root package (in `app.templ`, the comment
+above `package main`) makes them end in one (`examples/slash`). The other form
+of a page's address answers 308 to the tree's form, for every method, query
+kept, so even a form posted by hand to it arrives:
+
+| Request | Default | `//templstack:slash` |
+| --- | --- | --- |
+| page, the tree's form | `/about`: 200 | `/about/`: 200 |
+| page, the other form | `/about/`: 308 to `/about` | `/about`: 308 to `/about/` |
+| endpoint | as declared only | `/api/x` and `/api/x/`, no redirect |
+| file-like route | page `/feed.xml/`: 308 to `/feed.xml`; endpoint as declared | `/robots.txt` only; `/robots.txt/` is a 404 |
+| rest page `/files/{p...}` | `/files/a/`: 308 to `/files/a` | `/files/a/b`: 308 to `/files/a/b/`, value `[a b]` |
+| `/`, an unknown path | unchanged; the error page, no redirect | the same |
+
+A route is file-like when the last segment of its address is a name holding a
+dot (`robots.txt.go`, `feed.xml.templ`); one with a rest or optional
+parameter is not. The final slash is the form, never part of a value:
+`/files/` is `Files` with no segment. Middleware, pages, endpoints and a
+form's action see the address as sent (`r.URL.Path` is `/about/`), with the
+path values, so a form posts to the slash address and returns there;
+`r.Pattern` shows the pattern without the slash (`GET /about`). Typed links
+follow the form (Typed links); `Serves` is true for both forms of a page; the
+page list, and so the browser, is the same in both (`docs/navigation.md`). The
+directive outside the root package, with words or twice in a tree is an error
+(`testdata/errors/slash`). Each tree has its own form: two trees of one
+program may differ (`golden/slash`, `handlertest/slash_test.go`).
+
+An endpoint of a slash tree has two addresses: authorize by directory
+middleware or `r.Pattern`, never by comparing `r.URL.Path` exactly, and give
+a header rule for an endpoint both paths (`/api/x` and `/api/x/{$}`). The
+route is looked up under the request's method first: a `POST` endpoint
+`/posts/hook` beside the page `/posts/{id}` answers `POST /posts/hook` and,
+in a slash tree, `POST /posts/hook/`, without a redirect (`golden/postbeside`
+in a default tree: `POST /posts/hook/` is a 404).
+
+The form is applied to the canonical spelling (Requests), so one redirect goes
+to the final address: `/%61bout` in a slash tree is one 307 to `/about/`; 308
+only when the form alone changed. The runtime's navigation in place gets the
+framework's redirect answer instead, 204 with `X-Templstack-Redirect`, and
+follows it in place. A path holding an encoded slash or dot is never
+redirected for its form. A value that does not convert is found inside the
+page, after the redirect: `/posts/abc` of a slash tree goes to `/posts/abc/`,
+the 404.
+
+A tree without the directive changed with it in exactly these points: a
+page's slash form (`/about/`, `/files/`) answers 308 for every method where
+it was the error page with 404, and the directory's middleware does not run
+for it; `Serves` is true for it; and the 307 to the canonical spelling answers
+a navigation in place with 204 and `X-Templstack-Redirect`, and every redirect
+of the handler carries `Vary: X-Templstack-Navigate`. The runtime itself never
+fetches another spelling in place (`docs/navigation.md`): it loads it as a
+document, whose 307 the browser follows to the canonical address.
+
+A 308 stays in browsers for good: changing the form of a deployed site leaves
+its visitors with the old redirect, which loops with the new one until their
+cache forgets it. Choose once. `ui.Page` mounted on a mux of the application's
+own gets no form handling. `ui.Rules` does not know the form: a rule matches
+the path as sent and runs before the handler, so write rule paths and
+destinations in the tree's form; under `ui.Rules`, a path in another spelling
+and the other form gets two redirects, the rules' 307 and then the handler's
+308. A redirect rule from a page's address to its other form loops with the
+handler's 308.
+
 ## Redirects and headers by path
 
-Old paths and headers for parts of the site are a list of rules around the
-handler, in `main.go`:
-
-```go
-h := ui.Rules(Handler(),
-	ui.Rule{Path: "/blog/{rest...}", Redirect: "/posts/{rest...}", Status: http.StatusPermanentRedirect},
-	ui.Rule{Path: "/docs/", Header: http.Header{"X-Robots-Tag": {"noindex"}}},
-)
-server := &http.Server{Addr: *addr, Handler: ui.Hosts(h, *addr), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
-```
-
-A rule has `Path` and either `Redirect` with `Status` (301, 302, 303, 307 or
-308, required: a permanent redirect stays in browsers for good, so it is
-written down) or `Header`. `Path` is a pattern of `http.ServeMux` without method
-or host: literal segments, `{name}`, a last `{name...}`, a trailing `/` for a
-subtree, `{$}` for the exact path. `/docs/` does not match `/docs`: the mux's
-own redirect to the slash is no rule, and the only redirect you did not write
-is the one to a path's canonical spelling.
-
-For each request, in order [`ui/rules.go`]:
-
-1. A path not in its canonical spelling (Requests), unclean ones included, is
-   redirected with 307 to it, query kept, as `Handler()` does, before any rule
-   or handler sees it.
-2. The request target `*`, a request without a path (`CONNECT host:port`) and
-   the prefix `/_templstack/` (with or without its slash) go to the handler
-   untouched: its 400 comes first, and the browser
-   files, calls and shards never see a rule.
-3. A path holding `%2F`, `%5C` or `%00`, or a segment that decodes to `.` or
-   `..`, gets the header rules, matched on its segments (`/docs/a%2Fb` is
-   below `/docs/`), and no redirect rule. A rule for one path also applies
-   to that path followed by an escaped-slash segment (`/docs/%2F` for
-   `/docs/{$}`), which Go's mux reads as the end of the path.
-4. Every matching header rule sets its headers, in the order given; a later
-   rule's value for a name replaces an earlier one's.
-5. The most specific matching redirect rule (the mux's precedence) answers.
-6. Otherwise the handler serves the request.
-
-Rules win over pages: a redirect rule for `/about` serves the redirect even
-when `/about` is a page, without a warning, since the handler is opaque. They
-also run before the request record and every directory's middleware: a
-redirect rule answers a guarded path without its guard running, a header
-rule's header lands on the guard's own answer too, and a rule's answer never
-carries the cookies of a session (`internal/routes/handlertest/rules_test.go`).
-
-A destination is a path, or an absolute URL of an origin `ui.AllowRedirect`
-admitted before `ui.Rules` is called. In its path, `{name}` becomes the
-wildcard's value escaped as one segment, and `{name...}`, at the end only,
-its value's segments, each escaped: `GET /blog/a%20b/c%3Fd` goes to
-`/posts/a%20b/c%3Fd`. The request's query is kept when the destination has
-none (`/old?page=2` to `/new?page=2`); a destination with its own query keeps
-only its own; a fragment of the destination stays after the query. A
-destination that the request's path or query makes longer than 4096 bytes, the
-limit of every destination, gets `414 URI Too Long`, not logged: the visitor's
-doing, not a bug. A destination path of the site must be in its canonical
-spelling (Requests): `ui.Rules` panics at `Redirect: "/%61"` or `"/a//"`,
-naming the spelling to write, since a request would be redirected back to the
-canonical one and around again.
-
-A redirect rule answers as a page that renders `@ui.Redirect` does
-(`docs/navigation.md`): a document load gets the status and `Location`; the
-runtime's navigation in place gets 204 with `X-Templstack-Redirect`, and
-follows it in place; another method, a form post included, gets the status and
-`Location`. The runtime fetches a link in place only when a page pattern covers
-its path: a rule over a page (`/posts/latest` beside `/posts/{id}`) is followed
-in place, while a link to `/blog/1`, which no page covers, loads as a document
-and the browser follows the 308. `ui.Rules` adds nothing to the page list;
-link to the new paths from your own pages.
-
-A header rule's headers are set before the handler runs, on every answer of its
-paths, a redirect rule's included (`Strict-Transport-Security` on a redirect);
-the handler may replace them. A rule's `Content-Security-Policy` and
-`X-Frame-Options` count in the page's head digest, so a link from a page under
-another policy loads as a document. A rule may not set `Cache-Control`, the
-cache fields CDNs obey in its place (any name ending in `-Cache-Control`, such
-as `CDN-Cache-Control`, `Surrogate-Control`, `Edge-Control`), `Content-Type`,
-`Content-Length`, `Content-Encoding`, `Content-Range`, `Content-Location`,
-`Location`, `Vary`, `ETag`, `Last-Modified`, `Accept-Ranges`, `Allow`,
-`Set-Cookie`, any `X-Templstack-` header or a hop-by-hop one
-(`docs/securityanswers.md`). `Content-Language` and `Content-Disposition` pass.
-
-Every mistake panics when `ui.Rules` is called, naming the rule: `ui.Rules: rule
-1 (Path "/old"): Status 0: a redirect rule needs 301, 302, 303, 307 or 308`.
-Also a method or host in `Path`, a path under `/_templstack/`, two redirect
-patterns the mux finds conflicting, a wildcard `Path` does not have, one outside
-the destination's path, a destination the redirect rule refuses and a header
-above. A loop among the redirect rules panics too, naming its rules, found by
-following each rule's destination through the rules: `ui.Rules: redirect loop:
-rule 1 (Path "/a") -> rule 2 (Path "/b") -> rule 1`, and so do `/old` to
-`/old?x=1` and `/{rest...}` to `/new/{rest...}`. A loop through the handler
-(a destination the handler redirects back) is not seen.
-
-Middleware or a rule: middleware is code for a directory of the tree, its
-pages, endpoints, procedures and shards; rules are data for paths, pages or
-not, across the site. Headers for one directory's pages fit either; old paths
-with no directory, and site-wide headers, fit rules. Not there: rewrites, and
-conditions on host, method, cookie or header.
+Old paths, and headers for parts of the site, are a list of rules around
+the handler: `ui.Rules`, in `docs/rules.md`.
 
 ## Coming from SvelteKit
 
@@ -693,6 +677,7 @@ conditions on host, method, cookie or header.
 | `[...rest]` | a last parameter `rest []string` |
 | `[id=matcher]` | a named type with `UnmarshalText` |
 | `(group)` | `//templstack:group` above the package clause |
+| `trailingSlash: 'always'` | `//templstack:slash` above the root's package clause |
 | `+page@.svelte` | `//templstack:page root` (`bare`: no layout); `//templstack:layout root` |
 | `load` | nothing: the page is a Go function that fetches what it needs |
 

@@ -16,7 +16,12 @@ as on the server: per segment a literal before `{}` before `{...}`, then a
 pattern without `{...}` before one with it, then the `!` entry. A path in
 another spelling than the one the server answers (`/%61bout`, lower-case
 escapes: docs/routing.md, "Requests") or with a segment that is `%2F` alone is
-no page: it loads as a document and meets the server's redirect or 404. Until the list
+no page: it loads as a document and meets the server's redirect or 404. One
+final slash, not the root's, is left out before matching: `/posts/` and
+`/posts` are the page `/posts` in either form of tree (docs/routing.md,
+"Trailing slash"), the server redirects the other form, and the runtime
+follows that redirect in place, so the address bar ends at the tree's form.
+The browser need not know the form. Until the list
 has loaded, links load as documents. Before the page is ready
 (`data-templstack="ready"`, set once `navigate.js` is installed or failed to
 load), links and GET forms load as documents, and a redirect answer or
@@ -173,7 +178,10 @@ in the body, only the title is copied (`browser/test/navigate.head.test.mjs`).
 Whether a page is shown in place or loaded as a document is decided by a digest of
 its head. The server writes it on the framework's script element
 (`data-templstack-head`, `ui/head.go`); two pages swap in place when their digests
-are equal; the runtime does not inspect the head. In the digest: script sources,
+are equal; the runtime does not inspect the head (so a deploy that changes the
+hash of a `ui.Files` set whose scripts or stylesheets the head loads makes the
+next navigation from an old page a document load: `docs/files.md`). In the
+digest: script sources,
 `base`, inline `style` and `script`, stylesheet links, some `meta` elements, and
 the values of the response headers `Content-Security-Policy` (without `'nonce-…'`
 sources) and `X-Frame-Options`. Left out: `title`, comments, white space between
@@ -569,7 +577,8 @@ A link is current when it is an `a` or `area` with `href` of the page's origin
 and scheme `http` or `https`, with no `#` in its URL, and its path, compared
 segment by segment with each segment percent-decoded (`/café` is
 `/caf%C3%A9`), is the path on screen. The query is ignored (`/posts` is current
-on `/posts?page=2`); `/posts/` and `/posts` are different paths.
+on `/posts?page=2`), and so is one final slash: `/posts/` and `/posts` mark
+each other, and in prefix mode `/posts/` covers `/posts/1/`.
 `data-templstack-current` on the link or an ancestor chooses how: `exact` (the
 default), `prefix` for a section link that is current on the path and every
 path below it by whole segments (`/posts` covers `/posts/7`, not `/postsx`;
@@ -605,7 +614,9 @@ A page that redirects (`ui.Redirect`, `ui.Moved`, `docs/server.md`) is followed
 in place. The runtime fetches a page with `X-Templstack-Navigate: 1`; the
 server answers such a fetch with 204 and the destination in
 `X-Templstack-Redirect`, beside `X-Templstack-Page`, instead of a 303 or 308
-that `fetch` would follow blindly or hide. The runtime follows that answer only
+that `fetch` would follow blindly or hide; the route handler's own redirects of
+another spelling or the other form of a page's address answer the same way
+(docs/routing.md, "Trailing slash"). The runtime follows that answer only
 when `X-Templstack-Page` equals its own build, as for any page; without it, or
 with another build, the link loads as a document. An HTTP redirect (3xx) of
 another handler is still never followed: that link loads as a document, which

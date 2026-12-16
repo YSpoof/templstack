@@ -452,7 +452,9 @@ generated one is the application's to check. Never set
   and `Vary` (redirects), `Retry-After` (the 503 of a server full of live connections),
   `Cache-Control`, `ETag`, `Content-Type`, `Accept-Ranges`, `Content-Encoding: gzip`, `Vary: Accept-Encoding` (serving the browser
   files), `Service-Worker-Allowed: /` (the service worker), `Location` (the clean-path redirect and redirects), `Allow`
-  (405), `X-Accel-Buffering: no` and `X-Content-Type-Options: nosniff` (streams, live connections; the latter on error answers too)
+  (405), `X-Accel-Buffering: no` and `X-Content-Type-Options: nosniff` (streams, live connections; the latter on error answers too,
+  and on every file a `ui.Files` set serves, with `Cache-Control`, `ETag`, `Content-Type` from a fixed table, never sniffed,
+  `.html` as `text/plain`: `docs/files.md`; not for user-supplied files)
   [`ui/`]; no Content-Security-Policy or frame options. No policy helper. When
   the render has a nonce (`templ.WithNonce`), `@ui.Scripts()` writes it on the
   framework's script element and on each of its `modulepreload` links (no `Link` header preload: it would carry
@@ -640,6 +642,16 @@ session cookie and passes the shard's middleware, so a store that extends a
 session on each use keeps it alive; option words carry the page's token, so
 data cannot add a poll. A live connection keeps a name only past its tree
 check and middleware; frames carry names, never content, to every listener.
+A live shard whose content belongs to one visitor takes `ui.Audience`, and
+`ui.InvalidateFor` frames only that audience's connections: other visitors
+learn nothing, not even the timing, except at the bound: a shard keeps at
+most 100 000 generations of its audiences, and its other pages can tell
+when that bound was reached, once per 100 000 fresh audiences. Call
+`ui.InvalidateFor` only for audiences that exist, never for a string a
+visitor chose. The audience comes from `fn` on the server, never from the
+browser, and every generation is random, so the gaps between them count no
+one's invalidations. Without `ui.Audience`, every listener learns when the
+shard changed (`docs/liveshards.md`, "Audiences").
 
 ## Redirects, failures, paths and error reports
 

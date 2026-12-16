@@ -60,27 +60,29 @@ export const forgetMark = (el, name) => {
 
 /**
  * segmentsOf returns the percent-decoded segments of a path, as matchesPage
- * decodes them: a malformed escape stays as written.
+ * decodes them: a malformed escape stays as written. The empty segment after
+ * a final slash, not the root's, is left out, as matchesPage leaves the
+ * slash out: /posts/ and /posts are one page, in the form its tree chose.
  */
-const segmentsOf = (pathname) =>
-  pathname
-    .slice(1)
-    .split("/")
-    .map((segment) => {
-      try {
-        return decodeURIComponent(segment);
-      } catch {
-        return segment;
-      }
-    });
+const segmentsOf = (pathname) => {
+  const parts = pathname.slice(1).split("/");
+  if (parts.length > 1 && parts.at(-1) === "") parts.pop();
+  return parts.map((segment) => {
+    try {
+      return decodeURIComponent(segment);
+    } catch {
+      return segment;
+    }
+  });
+};
 
 /**
  * isCurrent reports whether a link to href (as written, resolved against
  * location) points at the page at location, the rule the table
  * testdata/current.json pins: an http(s) URL of location's origin without
  * "#", whose path is location's path ("exact") or a prefix of it by whole
- * segments ("prefix"; "/" covers every path). The query is ignored; any
- * other mode is "off".
+ * segments ("prefix"; "/" covers every path), a final slash left out of
+ * both. The query is ignored; any other mode is "off".
  */
 export const isCurrent = (href, location, mode) => {
   if (mode !== "exact" && mode !== "prefix") return false;

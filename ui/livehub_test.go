@@ -81,8 +81,13 @@ func drain(h *liveHub, c *liveConn) []liveRefresh {
 // after the last call; each frame is a generation the connection sees.
 func TestLiveHubBurst(t *testing.T) {
 	h, clock := fakeHub()
-	c := h.register(map[string]uint64{"tool.cards": h.generation("tool.cards")})
-	start := h.generation("tool.cards")
+	c := h.register(map[string]uint64{"tool.cards": h.generation("tool.cards")}, nil)
+	written := func() uint64 {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.names["tool.cards"].frames
+	}
+	start := written()
 	var frames []liveRefresh
 	var lastCall time.Time
 	for range 10000 {
@@ -93,9 +98,8 @@ func TestLiveHubBurst(t *testing.T) {
 	}
 	clock.advance(time.Second)
 	frames = append(frames, drain(h, c)...)
-	written := h.generation("tool.cards") - start
-	if written > 11 || written < 10 {
-		t.Errorf("%d frames in one second", written)
+	if n := written() - start; n > 11 || n < 10 {
+		t.Errorf("%d frames in one second", n)
 	}
 	if h.mu.Lock(); h.names["tool.cards"].last.Before(lastCall) {
 		t.Error("no frame after the last call")
@@ -182,31 +186,13 @@ func TestLiveHubGeneration(t *testing.T) {
 	}
 }
 
-// Scenario "Restart": two processes start in two epochs; and a counter
-// that wraps takes another epoch, so the generation never repeats.
+// Scenario "Restart": two processes start with other generations, random
+// like every generation, never 0.
 func TestLiveHubRestart(t *testing.T) {
 	one, _ := fakeHub()
 	two, _ := fakeHub()
-	if one.generation("tool.cards") == two.generation("tool.cards") {
-		t.Error("two processes give one generation")
-	}
-	// Two processes whose random epochs collide still start in two
-	// places: the frame counter starts at a random value too.
-	three, _ := fakeHub()
-	three.epoch = one.epoch
-	if one.generation("tool.cards") == three.generation("tool.cards") {
-		t.Error("two processes with one epoch give one generation")
-	}
-	h, _ := fakeHub()
-	h.mu.Lock()
-	n := h.name("x.wrap")
-	n.counter = 1<<32 - 1
-	epoch := n.epoch
-	h.mu.Unlock()
-	before := h.generation("x.wrap")
-	h.invalidate("x.wrap")
-	if g := h.generation("x.wrap"); g == before || g>>32 == epoch || g > liveGenMax {
-		t.Errorf("after the wrap: %d (epoch %d), before %d", g, g>>32, before)
+	if g := one.generation("tool.cards"); g == two.generation("tool.cards") || g == 0 || g > liveGenMax {
+		t.Errorf("two processes give %d and %d", g, two.generation("tool.cards"))
 	}
 }
 
@@ -214,8 +200,8 @@ func TestLiveHubRestart(t *testing.T) {
 // not hold Invalidate or the other connections.
 func TestLiveHubSlowClient(t *testing.T) {
 	h, clock := fakeHub()
-	slow := h.register(map[string]uint64{"x.a": 0})
-	fast := h.register(map[string]uint64{"x.a": 0})
+	slow := h.register(map[string]uint64{"x.a": 0}, nil)
+	fast := h.register(map[string]uint64{"x.a": 0}, nil)
 	drain(h, slow)
 	drain(h, fast)
 	got := 0
@@ -249,7 +235,7 @@ func TestLiveHubRegister(t *testing.T) {
 	h, _ := fakeHub()
 	seen := h.generation("x.a")
 	h.invalidate("x.a")
-	c := h.register(map[string]uint64{"x.a": seen, "x.b": h.generation("x.b")})
+	c := h.register(map[string]uint64{"x.a": seen, "x.b": h.generation("x.b")}, nil)
 	frames := drain(h, c)
 	if len(frames) != 1 || frames[0].name != "x.a" || frames[0].gen != h.generation("x.a") {
 		t.Errorf("frames at registration: %v", frames)
@@ -295,7 +281,7 @@ func TestLiveHubConcurrent(t *testing.T) {
 		wg.Go(func() {
 			for range 50 {
 				if h.acquire() {
-					c := h.register(map[string]uint64{"x.a": 0, "x.b": 0})
+					c := h.register(map[string]uint64{"x.a": 0, "x.b": 0}, nil)
 					drain(h, c)
 					h.release(c)
 				}

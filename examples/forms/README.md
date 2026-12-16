@@ -34,6 +34,11 @@ curl -i -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
   -d 'Name=linus&Age=42&Address.City=Lisbon&Terms=on' 'http://127.0.0.1:8080/?_form=forms.signUp'
 ```
 
+To run several instances behind a load balancer, give each the same secret,
+so the flash of a redirect reaches the instance the destination lands on:
+`FORMS_SECRET=$(openssl rand -base64 32)`, exported once and shared;
+`main.go` passes it to `ui.Secret` (`docs/sessions.md`, "Several instances").
+
 - `signup.go`: the input type and the form, `ui.NewForm`; its function
   returns `ui.Invalid` errors, joined, or sets a flash with `ui.Flash` and
   redirects with `cx.Redirect`.

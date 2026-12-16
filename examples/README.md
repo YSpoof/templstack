@@ -44,6 +44,7 @@ Reading order for a newcomer:
 | [expressions](expressions) | 64-bit integers, the text form of floats, division, text length in bytes | `docs/expressions.md` |
 | [fieldcomponent](fieldcomponent) | shared field components for a text input, a textarea, a select and a checkbox, options as parameters or in one struct: error text, error class and `aria-invalid` following each submission, values kept without JavaScript | `docs/templates.md`, `docs/forms.md` |
 | [fields](fields) | `Bind` on each kind of field, `BindGroup`, `BindField` on two fields of a struct signal | `docs/templates.md` |
+| [files](files) | the application's own public files: `ui.Files` at `/static/` beside the generated handler, `URL` with one content hash for the set, a module's relative import and a stylesheet's image | `docs/files.md` |
 | [formrows](formrows) | a form with rows: a service order whose items are `Items.0.Description`, `Form.Name`, `ui.Again` for "Add a row" and "Remove" without JavaScript, a shard over the rows' keys with it, totals that follow typing from the shard's state with no request, the field components in the row loop | `docs/forms.md` |
 | [forms](forms) | a form that works without JavaScript and in place: `ui.NewForm`, `ui.Invalid`, `Error`, `Values`, `Pending`, `Failed`; a dialog that stays (`cx.Stay`, `Reset`), flash messages (`ui.Flash`, `ui.Flashed`, a toast filled by `on.Flash`); one form per row with `Form.At`, busy and failing per row | `docs/forms.md`, `docs/sessions.md` |
 | [getforms](getforms) | a GET form followed in place, `data-templstack-replace` tabs, a `data-templstack-noscroll` pager | `docs/navigation.md` |
@@ -56,7 +57,7 @@ Reading order for a newcomer:
 | [leaveguard](leaveguard) | `ConfirmLeave`: asking before unsaved input is lost, and where it cannot ask | `docs/navigation.md` |
 | [links](links) | typed links from `//templstack:links`: one function for each page | `docs/routing.md` |
 | [listeners](listeners) | two route trees on two listeners: each `Handler()` serves only its own tree, `//templstack:attach`, `ui.Hosts` and `ui.PlainHTTP` on plain HTTP | `docs/trees.md`, `docs/listeners.md`, `docs/security.md` |
-| [live](live) | a local tool: a job's progress in every open window through a live shard (`ui.Live`, `ui.Invalidate` from the job's goroutine), and a stop button that sends every window to `/stopped` and shuts the server down | `docs/liveshards.md` |
+| [live](live) | a local tool: a job's progress in every open window through a live shard (`ui.Live`, `ui.Invalidate` from the job's goroutine), and a stop button that sends every window to `/stopped` and shuts the server down; an inbox per account on `/inbox` (`ui.Audience`, `ui.InvalidateFor`) | `docs/liveshards.md` |
 | [lists](lists) | structs and slices in state: `Append`, `With`, `Without` | `docs/reactivity.md` |
 | [marks](marks) | the pending mark of a slow navigation and the current-page mark, shown by CSS | `docs/navigation.md` |
 | [middleware](middleware) | a `middleware.go` guarding a directory's pages, a procedure and a shard below it | `docs/server.md`, `docs/middleware.md` |
@@ -74,7 +75,7 @@ Reading order for a newcomer:
 | [refresh](refresh) | `cx.Refresh` from a procedure, `x.Refresh()` in a handler | `docs/shards.md` |
 | [refs](refs) | element references: `Ref`, `Attr`, `Focus`, `Select`, `ShowModal`, `Close`, a dialog; `ElementByID` gives the focus back to a button of another shard | `docs/refs.md` |
 | [routing](routing) | pages from files, a path parameter, a layout, the error page | `docs/routing.md` |
-| [rules](rules) | `ui.Rules`: a redirect with a wildcard, one over a page followed in place, a header | `docs/routing.md` |
+| [rules](rules) | `ui.Rules`: a redirect with a wildcard, one over a page followed in place, a header | `docs/rules.md` |
 | [runtimeevents](runtimeevents) | a page's own script on `templstack:shard` (set up inside the shard's elements after a render) and `templstack:error` (one message for any failed request); a bar on `data-templstack-busy` | `docs/shards.md`, `docs/server.md`, `docs/reference.md` |
 | [serviceworker](serviceworker) | the built-in service worker: the tree's generated `ServiceWorker`, files listed in `PublicFiles`, a web manifest | `docs/serviceworker.md` |
 | [sessions](sessions) | sign-in and sign-out: `ui.StartSession`, `ui.Session`, `ui.EndSession`, a store in memory | `docs/sessions.md` |
@@ -82,6 +83,7 @@ Reading order for a newcomer:
 | [shards](shards) | a shard with signal and plain arguments, two instances of it, `Pending` and `Failed` | `docs/shards.md` |
 | [shardstate](shardstate) | state declared inside a shard, kept across its renders | `docs/shards.md` |
 | [singlepage](singlepage) | one page served with `ui.Page`, no route tree | `docs/templates.md` |
+| [slash](slash) | `//templstack:slash`: page addresses that end in `/`, the 308 of the other form followed in place, typed links and current marks, a file-like `robots.txt` and an endpoint that answers both forms | `docs/routing.md`, `docs/navigation.md` |
 | [snapshots](snapshots) | `Snapshot`: a draft kept with the history entry, back after a link or another site | `docs/reactivity.md`, `docs/navigation.md` |
 | [statuses](statuses) | `ui.Fail` in a page and a layout, `cx.Fail` in a procedure, an error page that shows the status, `ui.NotFound` | `docs/server.md`, `docs/routing.md` |
 | [streams](streams) | `ui.NewStream1` and `Each`: values arriving one by one, `Pending`, `Failed`; a clock that stays open (`ui.NoLimit`, `ui.Restart`) | `docs/server.md` |

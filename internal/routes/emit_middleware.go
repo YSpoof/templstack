@@ -190,7 +190,7 @@ func templstackMissing(%s *http.Request) http.Handler {
 	start, end := e.behind(e.t.dirs[0])
 	fmt.Fprintf(b, "\treturn %stemplstackH%s\n}\n", start, end)
 	if len(e.errFuncs) == 0 && len(e.missingCases()) > 0 {
-		b.WriteString(segmentsFunc)
+		b.WriteString(e.segmentsFunc())
 	}
 	b.WriteString("\n")
 }

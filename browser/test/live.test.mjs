@@ -26,7 +26,7 @@ test("a page without live shards opens no connection", async () => {
 });
 
 // The connection request, and the state of html while it opens.
-test("a page with live shards connects listing each name with its lowest generation", async (t) => {
+test("a page with live shards connects listing each name with its generation, 0 for instances that differ", async (t) => {
   withTimers(t);
   const page = livePage([cards(9), cards(7, "2"), shard("tool.log", "3", ["live=4"], [])]);
   await flush();
@@ -35,7 +35,7 @@ test("a page with live shards connects listing each name with its lowest generat
   assert.ok(request.url.endsWith("/_templstack/live"), request.url);
   assert.equal(request.init.method, "POST");
   assert.equal(request.init.headers["X-Templstack-Request"], "1");
-  assert.deepEqual(request.body, { shards: { "tool.cards": 7, "tool.log": 4 } });
+  assert.deepEqual(request.body, { shards: { "tool.cards": 0, "tool.log": 4 } });
   assert.equal(page.state(), "connecting");
   await opened(request, ["tool.cards", "tool.log"]);
   assert.equal(page.state(), "open");

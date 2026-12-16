@@ -1,0 +1,4 @@
+below.go:3:1: //templstack:slash must be above the package clause: put it in the comment above package slash
+posts/index.go:1:1: //templstack:slash sets the address form of the whole route tree, so it belongs in the root package: put it above the package clause of a file in the root directory
+second.go:1:1: a second //templstack:slash in this route tree, which already has one at app.go:4: give it once
+words.go:1:1: //templstack:slash takes no arguments

@@ -106,6 +106,8 @@ type shard struct {
 	words []string
 	// live marks a shard made with Live; polled one made with Every.
 	live, polled bool
+	// audience is the Audience function of a live shard, nil for none.
+	audience func(ctx context.Context) string
 }
 
 // shardParam describes one argument of a shard's function.
@@ -127,7 +129,7 @@ var shards struct {
 // marker words of its options.
 func registerShard(name string, fn any, options []ShardOption) {
 	v := namedFunc("shard", name, fn)
-	words, live := optionWords(name, options)
+	words, live, audience := optionWords(name, options)
 	params := make([]shardParam, v.Type().NumIn())
 	for i := range params {
 		params[i] = shardParamOf(name, i+1, v.Type().In(i))
@@ -143,7 +145,7 @@ func registerShard(name string, fn any, options []ShardOption) {
 		shards.byName = map[string]*shard{}
 	}
 	polled := slices.ContainsFunc(options, func(o ShardOption) bool { return o.word == "every" })
-	shards.byName[name] = &shard{fn: v, params: params, words: words, live: live, polled: polled}
+	shards.byName[name] = &shard{fn: v, params: params, words: words, live: live, polled: polled, audience: audience}
 	attribute(shardEndpoint.key, name)
 }
 
@@ -207,7 +209,10 @@ func placeShardAs(name string, args []any, content func() templ.Component, later
 		if err != nil {
 			return fmt.Errorf("ui: shard %q: %w", name, err)
 		}
-		words := placedWords(name)
+		words, err := placedWords(ctx, name)
+		if err != nil {
+			return fmt.Errorf("ui: shard %q: %w", name, err)
+		}
 		if later != nil && !render.From(ctx).ShardRender {
 			return later.place(ctx, w, name, instance, words, payload)
 		}

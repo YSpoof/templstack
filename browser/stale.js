@@ -192,22 +192,23 @@ export const reloadForGone = (document, reload) => {
 };
 
 /**
- * answerListeners holds, per window, the listener a successful answer of the
- * server tells: live.js may connect again at once after a loss.
+ * answerListeners holds, per window, the listener an answer of the server
+ * tells: live.js may connect again at once after a successful one, and
+ * makes its connection again when one says the session changed.
  */
 const answerListeners = new WeakMap(); // window -> fn
 
 /**
- * onServerAnswer sets the listener called on each successful (2xx) answer of
- * the server to a request of the runtime in view, or a page of its build
- * fetched in place.
+ * onServerAnswer sets the listener called as fn(response, ok) on each answer
+ * to a request of the runtime in view, ok for a 2xx one, and on each page of
+ * its build fetched in place, ok whatever its status.
  */
 export const onServerAnswer = (view, fn) => answerListeners.set(view, fn);
 
 /**
- * serverAnswered tells view's listener that the server answered.
+ * serverAnswered tells view's listener of response, a success when ok.
  */
-export const serverAnswered = (view) => answerListeners.get(view)?.();
+export const serverAnswered = (view, response = null, ok = true) => answerListeners.get(view)?.(response, ok);
 
 /**
  * staleFetch wraps fetch for the runtime's requests of a page of build
@@ -217,12 +218,12 @@ export const serverAnswered = (view) => answerListeners.get(view)?.();
  * question; the request then never settles, so the code waiting on it does
  * not go on and no failure shows before the page goes. A kept stale page is
  * asked once: its requests then fail, as staleText. view is the page's
- * window; a successful answer tells its listener (onServerAnswer).
+ * window; each answer tells its listener (onServerAnswer).
  */
 export const staleFetch = (fetch, build, view, reload) => async (url, init = {}) => {
   if (build === null || view === null || init.headers?.["X-Templstack-Request"] !== "1") return fetch(url, init);
   const response = await fetch(url, { ...init, headers: { ...init.headers, [pageHeader]: build } });
-  if (response.ok) serverAnswered(view);
+  serverAnswered(view, response, response.ok);
   if (!staleAnswer(response)) return response;
   const current = response.headers.get(pageHeader);
   if (current === build) return response;
