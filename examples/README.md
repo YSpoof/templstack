@@ -21,7 +21,7 @@ Reading order for a newcomer:
 2. The server: [procedures](procedures), [forms](forms), [shards](shards),
    [sessions](sessions).
 3. Navigation: [routing](routing), [layouts](layouts),
-   [navigation](navigation), [links](links).
+   [live_layout](live_layout), [navigation](navigation), [links](links).
 4. The rest, by need: the index below; [styles](styles) for a styled page.
 
 ## Index
@@ -62,6 +62,7 @@ Reading order for a newcomer:
 | [listeners](listeners) | two route trees on two listeners: each `Handler()` serves only its own tree, `//templstack:attach`, `ui.Hosts` and `ui.PlainHTTP` on plain HTTP | `docs/trees.md`, `docs/listeners.md`, `docs/security.md` |
 | [lists](lists) | structs and slices in state: `Append`, `With`, `Without`, shown by a `for` loop the browser renders again | `docs/reactivity.md`, `docs/structure.md` |
 | [live](live) | a local tool: a job's progress in every open window through a live shard (`ui.Live`, `ui.Invalidate` from the job's goroutine), and a stop button that sends every window to `/stopped` and shuts the server down; an inbox per account on `/inbox` (`ui.Audience`, `ui.InvalidateFor`), a toast per account from a server event (`ui.NewEvent`, `ui.EmitFor`), and the job's progress from a restarting stream on the page's one live connection; a team's board on `/plans` whose handlers run to their end while the board renders again mid-call | `docs/liveshards.md`, `docs/serverevents.md`, `docs/streams.md`, `docs/shards.md` |
+| [live_layout](live_layout) | a layout fed by live data: a player bar whose position a restarting stream keeps current (`LiveState`), a live shard "now playing" a button invalidates, the page's scroll container in the layout; navigations between its pages keep the bar playing; the same bar under `State`, whose every navigation replaces the body | `docs/layouts.md`, `docs/streams.md`, `docs/liveshards.md` |
 | [marks](marks) | the pending mark of a slow navigation and the current-page mark, shown by CSS | `docs/navigation.md` |
 | [middleware](middleware) | a `middleware.go` guarding a directory's pages, a procedure, a shard and the code below it, and a logger at the root marked `publiccode`, whose code stays public | `docs/server.md`, `docs/middleware.md` |
 | [money](money) | package functions in reactive expressions: `1.234,56` read into cents with `strings.Split`, `strings.ReplaceAll` and `ParseInt`, a line total rounded half up, `R$ 1.851,84`, the same Go on the server and in the browser | `docs/functions.md`, `docs/expressions.md` |

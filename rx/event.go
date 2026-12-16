@@ -24,8 +24,10 @@ func (e Event) Checked() bool { return e.checked }
 func (e Event) Key() string { return e.key }
 
 // Open reports, in an on.Toggle handler, whether the element is open now:
-// a popover shown, a <details> opened, a <dialog> shown. It reads the
-// event's new state, or the element's open property in a browser whose
+// a popover shown, a <details> opened, a <dialog> shown; in an
+// on.BeforeToggle handler, whether it is going to be, which a handler can
+// act on in time, as toggle arrives later (docs/refs.md, "A popover beside
+// its opener"). It reads the event's new state, or the element's open property in a browser whose
 // toggle event has none, read when the handler first asks: a handler that
 // waits reads it first. It is false for other events. A handler of
 // on.Window or on.Document has no element: the generator refuses it there.

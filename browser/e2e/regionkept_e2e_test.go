@@ -267,3 +267,129 @@ func TestRegionKeptContrast(t *testing.T) {
   return [swap, location.pathname, dialog.isConnected, $("dialog") !== dialog, String($("dialog").e2eMark), $("dialog").open, $("clip") !== clip, String($("clip").e2eMark), $("clip").paused, globalThis.e2eErrors.join(" ")].join(" | ");`,
 		"body | /out | false | true | undefined | false | true | undefined | true | ")
 }
+
+// regionScrollerTokens are the tokens of the pages of a layout whose main
+// element scrolls the page region.
+var regionScrollerTokens = map[string]string{
+	"s1": "REGIONSCROLLERTOKENSONEONE",
+	"s2": "REGIONSCROLLERTOKENSTWOTWO",
+}
+
+// regionScrollerPage writes page name: a layout whose <main>, 200px high
+// with overflow-y: auto, wraps the page region, the page's own scroll
+// container. The region links to the other page plainly, with
+// data-templstack-noscroll, and to a fragment far down it. With hide the
+// runtime takes the History driver.
+func regionScrollerPage(name string, hide bool) string {
+	token, next := regionScrollerTokens[name], map[string]string{"s1": "s2", "s2": "s1"}[name]
+	before := ""
+	if hide {
+		before = hideNavigationAPI
+	}
+	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,">` +
+		`<script>` + before + recorder + `</script>` +
+		`<script type="module" src="` + ui.AssetsPath + `runtime.js" data-templstack-token="` + token + `" data-templstack-build="rk1" data-templstack-head="rkhead" data-templstack-frame="rkscroller"></script>` +
+		`<!--ts^ ` + token + `--><title>` + name + `</title><!--/ts^ ` + token + `--></head>` +
+		`<body style="margin:0"><main id="main" style="height:200px;overflow-y:auto">` +
+		`<!--ts& ` + token + ` page--><h1>` + name + `</h1>` +
+		`<a id="next" href="/` + next + `">next</a> <a id="keep" href="/` + next + `" data-templstack-noscroll>keep</a> <a id="frag" href="/` + next + `#deep">deep</a>` +
+		`<div style="height:2000px"></div><p id="deep">deep</p><div style="height:2000px"></div>` +
+		`<!--/ts& ` + token + `--></main></body></html>`
+}
+
+// regionScrollerOpen serves the two pages and opens /s1 in headless Chrome.
+func regionScrollerOpen(t *testing.T, hide bool) (*cdp, string) {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/s1","/s2"];`))
+	mux.Handle(ui.AssetsPath, ui.Assets())
+	mux.HandleFunc("/{page}", func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := regionScrollerTokens[r.PathValue("page")]; !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("X-Templstack-Page", "rk1")
+		w.Write([]byte(regionScrollerPage(r.PathValue("page"), hide)))
+	})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	t.Cleanup(server.CloseClientConnections)
+	c, stop := openPageFor(t, server.URL+"/s1", time.Minute)
+	t.Cleanup(stop)
+	perfOpen(t, c, server.URL+"/s1")
+	return c, server.URL
+}
+
+// regionScrollerReady waits until the runtime is ready on path again, after
+// a document load.
+func regionScrollerReady(t *testing.T, c *cdp, path string) {
+	t.Helper()
+	time.Sleep(50 * time.Millisecond) // the old page may still say ready
+	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready" && location.pathname === `+strconv.Quote(path)) != "true"; {
+		if time.Since(start) > 20*time.Second {
+			t.Fatalf("%s: the runtime was not ready after 20 seconds", path)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}
+
+// TestRegionScroller: the layout's main element around the page region
+// scrolls as the window does, under both drivers: a region swap forward
+// puts it at the top, back and forward bring it back to where each entry
+// left it, a link with data-templstack-noscroll keeps it, a fragment link
+// scrolls its target into view. After a document load the positions kept
+// in memory are gone: back shows the entry with main at the top (Chrome
+// restores no element's scroll position there).
+func TestRegionScroller(t *testing.T) {
+	for _, driver := range []string{"api", "history"} {
+		t.Run(driver, func(t *testing.T) {
+			c, _ := regionScrollerOpen(t, driver == "history")
+			regionKeptRun(t, c, `
+  const main = $("main");
+  const travel = (step) => {
+    const { promise, resolve } = Promise.withResolvers();
+    document.addEventListener("templstack:navigate", (event) => resolve(event.detail.swap), { once: true });
+    step();
+    return promise;
+  };
+  main.scrollTop = 300;
+  await until(() => main.scrollTop === 300);
+  const forward = [await go("#next"), location.pathname, main.scrollTop];
+  main.scrollTop = 120;
+  await until(() => main.scrollTop === 120);
+  const back = [await travel(() => history.back()), location.pathname];
+  await new Promise((r) => setTimeout(r, 200));
+  back.push(main.scrollTop);
+  const again = [await travel(() => history.forward()), location.pathname];
+  await new Promise((r) => setTimeout(r, 200));
+  again.push(main.scrollTop);
+  main.scrollTop = 80;
+  await until(() => main.scrollTop === 80);
+  const keep = [await go("#keep"), location.pathname, main.scrollTop];
+  const frag = [await go("#frag"), location.pathname + location.hash];
+  await new Promise((r) => setTimeout(r, 200));
+  const deep = $("deep").getBoundingClientRect(), box = main.getBoundingClientRect();
+  frag.push(main.scrollTop > 1000, deep.top >= box.top - 1 && deep.bottom <= box.bottom + 1, $("main") === main);
+  return [forward.join(","), back.join(","), again.join(","), keep.join(","), frag.join(","), globalThis.e2eErrors.join(" ")].join(" | ");`,
+				"page,/s2,0 | page,/s1,300 | page,/s2,120 | page,/s1,80 | page,/s2#deep,true,true,true | ")
+			// A document load forgets the positions: back to /s1, scrolled
+			// to 300 when it was left, shows main at the top.
+			regionKeptRun(t, c, `
+  $("main").scrollTop = 0;
+  await go("#next");
+  $("main").scrollTop = 300;
+  await until(() => $("main").scrollTop === 300);
+  await go("#next");
+  return location.pathname;`, "/s2")
+			c.evaluate(`location.reload()`)
+			regionScrollerReady(t, c, "/s2")
+			c.evaluate(`history.back()`)
+			regionScrollerReady(t, c, "/s1")
+			time.Sleep(300 * time.Millisecond)
+			if got := c.evaluate(`String(document.getElementById("main").scrollTop)`); got != `"0"` {
+				t.Errorf("after a reload, back shows main at %s, want the top", got)
+			}
+		})
+	}
+}

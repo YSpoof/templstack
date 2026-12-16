@@ -6,10 +6,20 @@ package render
 // signals it creates when it renders the body itself the identities the
 // server's markers declared.
 
+// openBlock is the record of one open block: the identities of its State
+// calls, and whether the frame digest leaves its body out (live.go).
+type openBlock struct {
+	ids []any
+	cut bool
+}
+
 // OpenBlock starts the record of a block's State identities; blocks nest,
-// and each identity goes to the innermost open one.
-func (rc *Context) OpenBlock() {
-	rc.blocks = append(rc.blocks, []any{})
+// and each identity goes to the innermost open one. cut says that the
+// frame digest leaves the block's body out, a body rendered from live
+// state: the state declared in it, in nested blocks too, does not count in
+// the frame either.
+func (rc *Context) OpenBlock(cut bool) {
+	rc.blocks = append(rc.blocks, openBlock{ids: []any{}, cut: cut})
 }
 
 // CloseBlock ends the innermost block's record and returns its identities,
@@ -19,15 +29,31 @@ func (rc *Context) CloseBlock() []any {
 		return nil
 	}
 	last := len(rc.blocks) - 1
-	ids := rc.blocks[last]
+	ids := rc.blocks[last].ids
 	rc.blocks = rc.blocks[:last]
 	return ids
+}
+
+// inCutBlock reports whether an open block's body is left out of the frame
+// digest: what is written inside it counts not at all.
+func (rc *Context) inCutBlock() bool {
+	for _, b := range rc.blocks {
+		if b.cut {
+			return true
+		}
+	}
+	return false
 }
 
 // RecordState records id, the identity of a State call, in the innermost
 // open block, if any.
 func (rc *Context) RecordState(id ID) {
-	if last := len(rc.blocks) - 1; last >= 0 {
-		rc.blocks[last] = append(rc.blocks[last], id.Wire())
+	last := len(rc.blocks) - 1
+	if last < 0 {
+		return
+	}
+	rc.blocks[last].ids = append(rc.blocks[last].ids, id.Wire())
+	if rc.table != nil && rc.inCutBlock() {
+		mark(&rc.table.marks.cutStates, id.Text())
 	}
 }

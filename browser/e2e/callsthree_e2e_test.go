@@ -30,7 +30,10 @@ const callsThreeExpressions = `[` +
 	`[(panel) => () => { panel.scrollToChild(2n, "center", "smooth"); }, ["r"]],` + // 6: ScrollToChild(2, AlignCenter, Smooth)
 	`[(s) => s.get(), ["st"]],` + // 7: a string, for a second style toggle
 	`[(s) => () => { s.set("120px"); }, ["st"]],` + // 8: moves the dot
-	`[(s) => () => { s.set(""); }, ["st"]]` + // 9: empties a value
+	`[(s) => () => { s.set(""); }, ["st"]],` + // 9: empties a value
+	`[(menu, opener) => () => { menu.showPopoverAt(opener); menu.focusFirst("li, button"); }, ["r", "r"]],` + // 10: ShowPopoverAt, FocusFirst("li, button")
+	`[(s) => (e) => { s.set(String(e.open())); }, ["st"]],` + // 11: e.Open() on beforetoggle
+	`[(s) => () => { s.set("50px"); }, ["st"]]` + // 12: sets a value that was empty at render
 	`]`
 
 // callsThreeText writes a reactive text of the table that shows text at
@@ -62,6 +65,11 @@ var callsThreePage = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"
 	`<div><p id="bar" style="width:10px;">bar</p></div>` +
 	`<div><p id="styledBar" style="width:10px;"` + optionsMarkerOf(callsThreeKey, "0", "y", "width", `[[8,"t","10px"]]`) + `>bar</p></div>` +
 	`<p id="firstNew" style="color: rgb(255, 0, 0)">new</p><div id="freshShard"></div>` +
+	`<button id="openFocus"` + optionsMarkerOf(callsThreeKey, "10", "e", "click", `[7,2]`) + `>menu with focus</button>` +
+	`<menu id="focusMenu" popover` + refMarker("7") + optionsMarkerOf(callsThreeKey, "11", "e", "beforetoggle", `[[11,"t",""]]`) + `><li id="plain">plain</li><button id="item1" hidden>one</button><button id="item2">two</button><button id="item3">three</button></menu>` +
+	`<span id="beforeState">` + callsThreeText("0", `[[11,"t",""]]`, "") + `</span>` +
+	`<div id="lazy"` + optionsMarkerOf(callsThreeKey, "0", "y", "width", `[[12,"t",""]]`) + `>lazy</div>` +
+	`<button id="fill"` + optionsMarkerOf(callsThreeKey, "12", "e", "click", `[[12,"t",""]]`) + `>fill</button>` +
 	`<div id="tall"></div>` +
 	`<script type="module" src="/e2e/callsthree.js"></script></body></html>`
 
@@ -120,7 +128,10 @@ func callsThreeServer() *http.ServeMux {
 // inside it came from, "" for a row without one; the pointer facts of a
 // pen's press and of a key, which has none; ShowPopoverAt opens a menu
 // whose CSS places it below its anchor, and opens it unanchored for a ref
-// whose element is not in the page (ref 4 names none); ScrollToChild with
+// whose element is not in the page (ref 4 names none); FocusFirst after
+// opening a menu whose first item is hidden focuses the second; e.Open() in an
+// on.BeforeToggle handler reads the state the popover goes to, and
+// beforetoggle fires before showPopover returns where toggle fires after; ScrollToChild with
 // AlignCenter centres a line in its panel and leaves the page's scroll as it
 // was. Smooth scrolls smoothly, still short of the line right after the
 // click, and at once where Chrome's flag --force-prefers-reduced-motion
@@ -139,7 +150,9 @@ func callsThreeServer() *http.ServeMux {
 // document, a shard answer the runtime parses in a template (its violation
 // reported from the runtime's module), a page navigation parses with
 // DOMParser and adopts. Violations are told apart by their source: the
-// page's six style attributes report theirs from the document at parse.
+// page's six style attributes report theirs from the document at parse. A
+// seventh element, whose Style value is empty at render, has no style
+// attribute and reports none, nor does the write of its value by a handler.
 func TestCallsThreeInTheBrowser(t *testing.T) {
 	gen.RegisterScript(callsThreeKey, callsThreeExpressions)
 	for _, reduced := range []bool{false, true} {
@@ -153,6 +166,8 @@ func TestCallsThreeInTheBrowser(t *testing.T) {
 			"pointer":           []any{"pen 0 1", " 0 0"},
 			"anchored":          map[string]any{"open": true, "below": true},
 			"unanchored":        map[string]any{"open": true, "below": false},
+			"focusFirst":        map[string]any{"open": true, "active": "item2"},
+			"beforeToggle":      map[string]any{"states": []any{"true", "false"}, "order": []any{"before open", "returned", "toggle open"}},
 			"centred":           map[string]any{"panelScrolled": true, "centred": true, "pageScrollKept": true},
 			"smooth":            map[string]any{"reduced": reduced, "atOnce": reduced, "arrived": true},
 			"undefinedBehavior": []any{true, true},
@@ -160,6 +175,7 @@ func TestCallsThreeInTheBrowser(t *testing.T) {
 				"bound":     []any{"fixed", "40px", "8px"},
 				"moved":     "120px",
 				"plainKept": true, "morphed": "20px", "stored": []any{"grid", "30px"}, "margins": []any{"8px 4px", "4px 4px"},
+				"lazy":      map[string]any{"attribute": false, "width": "50px"},
 				"fromParse": 6.0, "fromRuntime": 2.0, "runtimeDirective": "style-src-attr",
 			},
 			"fresh": map[string]any{"red": []any{false, false, false}, "shardViolations": []any{"style-src-attr true"}},

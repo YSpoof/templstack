@@ -370,6 +370,9 @@ var Refs = []any{
 	func() { box.ScrollToChild(1, centre) },                             // want "the options of ScrollToChild are written in the call: one of AlignNearest, AlignCenter, AlignStart and AlignEnd, and Smooth, as r.ScrollToChild(i, AlignCenter, Smooth)"
 	func() { box.ScrollToChild(1, rx.AlignEnd, rx.AlignCenter) },        // want "ScrollToChild takes one alignment, not AlignEnd and AlignCenter"
 	func() { box.ScrollToChild(1, scrollOptions...) },                   // want "the options of ScrollToChild are written in the call"
+	func() { box.FocusFirst(s) },                                        // want "the selector of FocusFirst is a constant string that is not empty, as r.FocusFirst(\"[role=menuitem]\")"
+	func() { box.FocusLast("") },                                        // want "the selector of FocusLast is a constant string that is not empty, as r.FocusLast(\"[role=menuitem]\")"
+	func() { rx.ElementByID("menu").FocusFirst(s) },                     // want "the selector of FocusFirst is a constant string that is not empty"
 }
 
 // centre and scrollOptions hold options of ScrollIntoView, which are

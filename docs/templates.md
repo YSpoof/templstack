@@ -49,8 +49,14 @@ share one, and one made elsewhere (a package variable, a cached component) is
 refused when a binding uses it. `State` panics when `ctx` carries no render
 context: render through `ui.Page`, or use `ui.NewContext(ctx)` in a test.
 `Get()` reads and `Set(v)` writes; copies of a `Signal[T]` share one value.
+`LiveState(ctx, initial)` is `State` for a value something on the page keeps
+current (a restarting stream, a server event, a timer): in a layout that
+stays on screen the browser's value is newer than a new render's, so the
+value does not decide whether the layout stays (`docs/layouts.md`, Layouts
+fed by live data). In a page, and inside any shard (a layout's too), it is
+`State`.
 `ui.Request(ctx)` is the `*http.Request` being rendered, or nil outside HTTP.
-The dot import brings these names: `State`, `Signal`, `Derived`, `Computed`,
+The dot import brings these names: `State`, `LiveState`, `Signal`, `Derived`, `Computed`,
 `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Effect`, `If`, `Format`, `Text`, `Attr`,
 `Attrs`, `Join`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `BindOption`,
 `Lazy`, `Debounce`, `Class`, `Style`, `Append`, `With`, `Without`, `Event`,

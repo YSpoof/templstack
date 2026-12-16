@@ -156,7 +156,7 @@ export const pageRegion = (doc, token) => {
  * next, which its markers resolve their references in (signalTable.js),
  * with the region's resource stamp (navigatePage.js regionSwap).
  */
-export const swapRegion = (document, next, { live, coming, stamp }, shownToken, nextToken, report, pairs) => {
+export const swapRegion = (document, next, { live, coming, stamp, visitor }, shownToken, nextToken, report, pairs) => {
   swapHead(document, next, shownToken, nextToken);
   copyHtml(document, next);
   const nodes = [coming.start];
@@ -173,7 +173,7 @@ export const swapRegion = (document, next, { live, coming, stamp }, shownToken, 
     }
     removeChild(parent, live.end);
   }
-  return { start: coming.start, end: coming.end, next, signalTable: pageTable(get(next, "body"), nextToken), stamp };
+  return { start: coming.start, end: coming.end, next, signalTable: pageTable(get(next, "body"), nextToken), stamp, visitor };
 };
 
 /**

@@ -18,8 +18,9 @@ func BlockOpen(ctx context.Context, w io.Writer, ref string, captures ...any) er
 	if err != nil {
 		return err
 	}
-	render.Must(ctx, "rx").OpenBlock()
-	_, err = io.WriteString(w, render.CommentStart(ctx, "ts%", ref+" "+render.CommentEscaper.Replace(payload)))
+	start := render.CommentStart(ctx, "ts%", ref+" "+render.CommentEscaper.Replace(payload))
+	render.Must(ctx, "rx").OpenBlock(liveBlock(ctx, start, captures))
+	_, err = io.WriteString(w, start)
 	return err
 }
 

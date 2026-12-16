@@ -1,0 +1,49 @@
+package main
+
+import "strconv"
+import "github.com/yspoof/templstack/examples/live_layout/player"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Layout is the root layout: the player bar above the page's own scroll
+// container. The position starts from where playback is when the layout
+// renders, and the stream keeps it current: declared with LiveState, its
+// value does not decide whether the layout stays, so a navigation to the
+// other page replaces the page alone and the bar keeps playing.
+//
+//templstack:layout
+templ Layout() {
+	{{ pos := LiveState(ctx, player.At()) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Live layout</title>
+			<link rel="icon" href="data:,"/>
+			<style>main.page { overflow-y: auto; height: 60vh; }</style>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Home</a> · <a href="/queue">Queue</a> · <a href="/plain">Without LiveState</a></nav>
+			@player.Bar(pos)
+			<main class="page">
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+	@lines("Home")
+}
+
+// lines is a page's long content, which its scroll container scrolls.
+templ lines(page string) {
+	for i := range 80 {
+		<p>{ page }, line { strconv.Itoa(i + 1) }</p>
+	}
+}

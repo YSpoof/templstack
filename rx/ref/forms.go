@@ -48,7 +48,9 @@ func TextRef[T render.Scalar](ref string, v T, captures ...any) templ.Component 
 		if err != nil {
 			return err
 		}
-		_, err = io.WriteString(w, render.CommentStart(ctx, "ts$", ref+" "+render.CommentEscaper.Replace(payload))+text+render.CommentEnd(ctx, "ts$"))
+		start, end := render.CommentStart(ctx, "ts$", ref+" "+render.CommentEscaper.Replace(payload)), render.CommentEnd(ctx, "ts$")
+		liveText(ctx, start, end, captures)
+		_, err = io.WriteString(w, start+text+end)
 		return err
 	})
 }
@@ -95,7 +97,9 @@ func StaticText[T render.Scalar](v T) templ.Component {
 // signals and token. It panics on a name Attr refuses or a capture that
 // cannot be encoded, because an Attributer cannot return an error.
 func AttrRef[T render.Scalar](ctx context.Context, name, ref string, v T, captures ...any) templ.Attributer {
-	return append(attr(name, v), marker(ctx, "b", name, ref, captures))
+	attrs := append(attr(name, v), marker(ctx, "b", name, ref, captures))
+	liveAttrs(ctx, attrs, 0, nil, captures)
+	return attrs
 }
 
 // StaticAttr is the generated form of Attr for an expression that reads no

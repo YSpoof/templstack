@@ -8,7 +8,7 @@
 
 import { createOwner } from "./reactive.js";
 import { call, get, nextSibling, nodeType, ownerDocument, parentNode } from "./dom.js";
-import { holdScoped, inScope } from "./wire.js";
+import { holdScoped, inScope, redeclaration } from "./wire.js";
 import { releaseTable } from "./signalTable.js";
 import { readShardMarker } from "./shardMarker.js";
 
@@ -122,19 +122,21 @@ export const bindRegion = (start, ctx, walk) => {
  * signalTable, in place of the region of document, which it releases first,
  * with the registry's identities of the region's scope: the new content
  * declares them anew. walk is bindRegion's. Then the layouts' shards whose
- * content changed since their frame was rendered catch up with next
- * (refreshKept). It returns the new region's owner.
+ * content changed since their frame was rendered catch up with next, whose
+ * visitor tag is visitor (refreshKept). It returns the new region's owner.
  */
-export const startRegion = (document, { start, end, next, signalTable }, token, walk) => {
+export const startRegion = (document, { start, end, next, signalTable, visitor }, token, walk) => {
   const old = regionOf(document);
   old.owner.dispose();
   dropScope(old.parent.signals, regionScope);
-  const inner = regionContext(old.parent, { token, signalTable });
+  // The region's bindings over a layout's signal whose browser value moved
+  // since the destination was rendered write on their first run.
+  const inner = regionContext(old.parent, { token, signalTable, redeclaration: redeclaration(regionScope, {}, true) });
   regions.set(document, { start, end, owner: inner.owner, parent: old.parent, top: old.top, count: 1 });
   walk(nextSibling(start), end, inner);
   // The region's shard state no marker referred to is held, and sent back.
   holdScoped(inner, regionScope);
-  refreshKept(document, next, token, signalTable);
+  refreshKept(document, next, token, signalTable, visitor);
   releaseTable(signalTable);
   return inner.owner;
 };
@@ -145,10 +147,13 @@ export const startRegion = (document, { start, end, next, signalTable }, token, 
 /**
  * keptShards holds, per document, the shard instances of the layouts (not
  * of the page region): { name, instance, start, live, busy, apply, renew,
- * stale }, busy() true while a request is under way.
+ * stale }, busy() true while a request is under way, live the live
+ * instance (live.js joinLive: { gen, failed }) or null.
  * The frame digest covers what the server rendered; an instance whose
  * content was replaced since (a load, a refresh, a poll, a live update, a
- * ride) shows something else, which a page swap must not keep blindly.
+ * ride) shows something else, which a page swap must not keep blindly. On
+ * a page that names its visitor, a live instance's generation and content
+ * are not in it (ui/shard.go writeShard): its generation tells.
  */
 const keptShards = new WeakMap();
 
@@ -175,28 +180,47 @@ export const keepShard = (ctx, shard) => {
  * shown by a page swap: when next holds the same instance with its content
  * rendered, that content is put in place as the instance's own answer
  * would be (the answer's token and signal table), without a request, a
- * request under way cancelled; otherwise (a deferred or lazy placeholder, or a live instance, whose
- * content is the server's latest only by its own request) the instance asks
- * again at once, which aborts a request under way, and keeps what it shows
- * until the answer lands; if that request fails or is refused, the
- * destination's own content of the instance (its placeholder) is shown, as
- * a body swap would have. An instance whose request is under way counts as
- * replaced: its older answer would land after the swap.
+ * request under way cancelled; otherwise (a deferred or lazy placeholder)
+ * the instance asks again at once, which aborts a request under way, and
+ * keeps what it shows until the answer lands; if that request fails or is
+ * refused, the destination's own content of the instance (its placeholder)
+ * is shown, as a body swap would have. An instance whose request is under
+ * way counts as replaced: its older answer would land after the swap. A
+ * live instance, whose content is the server's latest only by its own
+ * request, never takes the destination's content: it asks again only when
+ * next names another generation than the one it holds (a frame the
+ * connection missed), or its last request failed, and then holds next's;
+ * generations are random, so only a difference tells. Otherwise its
+ * content is the latest, or a frame's request under way brings one at
+ * least as new. On a page that names no visitor (visitor, next's tag,
+ * absent or "?"), the frame counts a live instance's content as rendered
+ * and the same tag stands for every visitor: one whose content was
+ * replaced since (a refresh after a sign-in), and a deferred or lazy one,
+ * asks again as any replaced or deferred one does.
  */
-const refreshKept = (document, next, token, signalTable) => {
+const refreshKept = (document, next, token, signalTable, visitor) => {
   const set = keptShards.get(document);
   if (set === undefined) return;
+  const named = typeof visitor === "string" && visitor !== "" && visitor !== "?";
   for (const record of [...set]) {
-    // Untouched since the frame, and no request under way, whose older
-    // answer would land after the swap; or released by a content shown
-    // above.
-    if (!(record.stale || record.busy()) || !set.has(record)) continue;
-    record.stale = false;
+    if (!set.has(record)) continue; // released by a content shown above
+    // Not live, untouched since the frame, and no request under way,
+    // whose older answer would land after the swap.
+    const replaced = record.stale || record.busy();
+    if (record.live === null && !replaced) continue;
     const found = shardIn(next, token, record);
-    if (found !== null && found.rendered && !record.live) {
-      record.apply(found.nodes, signalTable, token);
-      record.stale = false;
-    } else record.renew(found === null ? null : { nodes: found.nodes, signalTable: keptTable(signalTable), token });
+    const fallback = found === null ? null : { nodes: found.nodes, signalTable: keptTable(signalTable), token };
+    // By generation: a live instance on a page that names its visitor, or
+    // one whose content is still the one the frame counted, else as any
+    // shard (a deferred one's placeholder, a replaced content).
+    if (record.live !== null && (named || (!replaced && found?.rendered !== false))) {
+      if (found !== null && found.gen === record.live.gen && !record.live.failed()) continue;
+      if (found !== null) record.live.gen = found.gen;
+      record.renew(fallback);
+    } else if (!replaced) continue;
+    else if (found !== null && found.rendered && record.live === null) record.apply(found.nodes, signalTable, token);
+    else record.renew(fallback);
+    record.stale = false;
   }
 };
 
@@ -209,9 +233,10 @@ const keptTable = (state) => ({ ...state, signals: state.signals && new Map(stat
 
 /**
  * shardIn returns the instance of shard in the body of next, with the
- * marks of token: { nodes, rendered }, its content nodes and whether they
- * are its content (not the placeholder of a deferred or lazy instance); or
- * null when next has none.
+ * marks of token: { nodes, rendered, gen }, its content nodes, whether
+ * they are its content (not the placeholder of a deferred or lazy
+ * instance) and its live generation (undefined when not live); or null
+ * when next has none.
  */
 const shardIn = (next, token, { name, instance }) => {
   const prefix = `ts# ${token} ${name} ${instance} `;
@@ -219,10 +244,10 @@ const shardIn = (next, token, { name, instance }) => {
   let start = null;
   for (let node = walker.lastChild(); node !== null; node = walker.previousSibling()) if (node.data.startsWith(prefix)) start = node;
   if (start === null) return null;
-  let rendered;
+  const spec = start.data.slice(`ts# ${token} `.length);
+  let words;
   try {
-    const { words } = readShardMarker(start.data.slice(`ts# ${token} `.length));
-    rendered = !words.has("defer") && !words.has("lazy");
+    ({ words } = readShardMarker(spec));
   } catch {
     return null;
   }
@@ -230,7 +255,9 @@ const shardIn = (next, token, { name, instance }) => {
   let depth = 0;
   for (let node = nextSibling(start); node !== null; node = nextSibling(node)) {
     if (nodeType(node) === commentNode && node.data.startsWith(`ts# ${token} `)) depth++;
-    else if (nodeType(node) === commentNode && node.data === `/ts# ${token}` && depth-- === 0) return { nodes, rendered };
+    else if (nodeType(node) === commentNode && node.data === `/ts# ${token}` && depth-- === 0) {
+      return { nodes, rendered: !words.has("defer") && !words.has("lazy"), gen: words.get("live") };
+    }
     nodes.push(node);
   }
   return null;

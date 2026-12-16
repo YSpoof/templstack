@@ -45,6 +45,29 @@ try {
   one("#lost").click();
   seen.unanchored = placed();
 
+  // FocusFirst("li, button") after ShowPopoverAt: the first match is a plain
+  // <li>, which ignores focus(), and the next button is hidden, so the focus
+  // goes to the second button.
+  one("#openFocus").click();
+  seen.focusFirst = { open: one("#focusMenu").matches(":popover-open"), active: document.activeElement.id };
+  // e.Open() in a beforetoggle handler: the state the popover goes to, shown
+  // by the reactive text after each change.
+  const menu = one("#focusMenu");
+  await wait(50);
+  const opened = one("#beforeState").textContent;
+  menu.hidePopover();
+  await wait(50);
+  const closed = one("#beforeState").textContent;
+  // beforetoggle fires inside the call, toggle after it returned.
+  const order = [];
+  menu.addEventListener("beforetoggle", (e) => order.push(`before ${e.newState}`));
+  menu.addEventListener("toggle", (e) => order.push(`toggle ${e.newState}`));
+  menu.showPopover();
+  order.push("returned");
+  await wait(50);
+  seen.beforeToggle = { states: [opened, closed], order: [...order] };
+  menu.hidePopover();
+
   // ScrollToChild(6, AlignCenter): the panel scrolls, the page does not.
   window.scrollTo(0, 60);
   await wait(50);
@@ -78,6 +101,11 @@ try {
   const dot = getComputedStyle(one("#dot"));
   const bound = [dot.position, dot.left, dot.top];
   one("#move").click();
+  await wait(50);
+  // A Style whose value was empty at render wrote no style attribute; the
+  // handler's value reaches the style object.
+  const lazyAttribute = one("#lazy").hasAttribute("style");
+  one("#fill").click();
   await wait(50);
   const runtime = one("script[data-templstack-token]").src;
   const { morph } = await import(new URL("./morph.js", runtime));
@@ -119,6 +147,7 @@ try {
   seen.violations = violations;
   seen.style = {
     bound,
+    lazy: { attribute: lazyAttribute, width: getComputedStyle(one("#lazy")).width },
     moved: getComputedStyle(one("#dot")).left,
     margins: [marginsBound, marginsEmptied],
     stored: [getComputedStyle(one("#stored")).display, getComputedStyle(one("#stored")).width],

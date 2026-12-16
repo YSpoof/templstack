@@ -21,17 +21,12 @@ type deferral struct {
 // the shard: a signal it creates is never sent as state of the shard. words
 // are the shard's option words, written after the deferral's.
 func (d *deferral) place(ctx context.Context, w io.Writer, name, instance string, words []string, payload string) error {
-	start, end := render.ShardComments(ctx, name, instance, append([]string{d.word}, words...), payload)
-	if _, err := io.WriteString(w, start); err != nil {
-		return err
-	}
-	if d.fallback != nil {
-		if err := d.fallback.Render(ctx, w); err != nil {
-			return err
+	return writeShard(ctx, w, name, instance, append([]string{d.word}, words...), payload, func() error {
+		if d.fallback == nil {
+			return nil
 		}
-	}
-	_, err := io.WriteString(w, end)
-	return err
+		return d.fallback.Render(ctx, w)
+	})
 }
 
 // skip renders the fallback into nothing, in a render again where the shard

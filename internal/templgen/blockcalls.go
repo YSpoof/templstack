@@ -33,7 +33,7 @@ func (bb *blockBuilder) declaration(n *parser.GoCode) {
 		bb.allow("declaration")
 		value, _ := bb.js(a.Rhs[0], true)
 		bb.line("const " + bb.local(obj) + " = " + value + ";")
-	case "State":
+	case "State", "LiveState":
 		if bb.c.shard {
 			bb.fail(n.Expression.Range.From, stopShardState)
 			return
@@ -317,7 +317,7 @@ func (r *rewriter) declaresState(nodes []parser.Node) bool {
 			return false
 		}
 		a, ok := r.goStatement(gc).(*ast.AssignStmt)
-		return ok && len(a.Rhs) == 1 && rxCall(r.pkg.Info, a.Rhs[0]) == "State"
+		return ok && len(a.Rhs) == 1 && isStateCall(rxCall(r.pkg.Info, a.Rhs[0]))
 	})
 }
 

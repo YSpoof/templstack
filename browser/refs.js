@@ -117,11 +117,41 @@ const showPopoverAt = (el, anchor) => {
 };
 
 /**
+ * focusable reports whether node may take the focus now: rendered (no
+ * hidden attribute, display: none or content-visibility: hidden on it or an
+ * ancestor, so not in a closed <details>), visibility not hidden, not
+ * disabled (a control, or one inside a disabled fieldset) and not inside an
+ * inert element. Whether it is focusable at all is the browser's answer to
+ * focus(): see focusMatch.
+ */
+const focusable = (node) =>
+  call(node, "checkVisibility", { visibilityProperty: true }) === true && !call(node, "matches", ":disabled") && call(node, "closest", "[inert]") === null;
+
+/**
+ * focusMatch focuses the first element below el, in document order, that
+ * matches selector and takes the focus when it runs, the last with last:
+ * each match that passes focusable gets focus(), and the walk stops at the
+ * first one that became its document's active element (a plain <li> without
+ * tabindex ignores focus(), so the next match is tried). None does nothing.
+ * A selector the browser cannot parse throws.
+ */
+const focusMatch = (el, selector, last) => {
+  const found = Array.from(call(el, "querySelectorAll", selector));
+  for (const node of last ? found.reverse() : found) {
+    if (!focusable(node)) continue;
+    call(node, "focus");
+    if (get(ownerDocument(node), "activeElement") === node) return;
+  }
+};
+
+/**
  * methods are the methods a ref offers: a DOM method with its constant
  * arguments, or a function of the element and the method's arguments.
  */
 const methods = {
   focus: [],
+  focusFirst: (el, selector) => focusMatch(el, selector, false),
+  focusLast: (el, selector) => focusMatch(el, selector, true),
   blur: [],
   select: [],
   scrollIntoView,

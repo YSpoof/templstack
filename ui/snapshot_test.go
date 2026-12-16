@@ -182,3 +182,45 @@ func TestSnapshotVisitorWarning(t *testing.T) {
 		}
 	}
 }
+
+// Finding G2 of the live-frames audit: SnapshotVisitor's name replaces the
+// framework's session as the visitor: in development mode a render with
+// both is reported once, so a constant name copied into an application
+// with accounts does not keep one visitor's layout across sign-ins.
+func TestSnapshotVisitorOverSession(t *testing.T) {
+	logged := captureCallLog(t)
+	const said = "replaces the visitor of the framework's session"
+	for _, test := range []struct {
+		name         string
+		dev, session bool
+		named        bool
+		want         bool
+	}{
+		{"a name and a session", true, true, true, true},
+		{"a session alone", true, true, false, false},
+		{"a name alone", true, false, true, false},
+		{"not in development", false, true, true, false},
+	} {
+		setDev(t, test.dev)
+		warnedNamedSession = new(sync.Once)
+		logged.Reset()
+		page := Page(func(*http.Request) templ.Component {
+			return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+				if test.named {
+					SnapshotVisitor(ctx, "everyone")
+				}
+				return Scripts().Render(ctx, w)
+			})
+		})
+		for range 2 {
+			r := httptest.NewRequest("GET", "http://localhost/", nil) // a host development mode serves
+			if test.session {
+				r.AddCookie(&http.Cookie{Name: "session", Value: plantedToken})
+			}
+			page.ServeHTTP(httptest.NewRecorder(), r)
+		}
+		if got := strings.Count(logged.String(), said); got != map[bool]int{true: 1}[test.want] {
+			t.Errorf("%s: reported %d times:\n%s", test.name, got, logged.String())
+		}
+	}
+}

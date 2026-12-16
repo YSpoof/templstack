@@ -25,10 +25,14 @@ import (
 // calls BindContentRef itself. options are Bind's, written after the payload:
 // data-ts-model="TOKEN [SIGNAL] OPTIONS".
 func BindRef[T ~string | ~bool | ~int | ~float64](ctx context.Context, s rx.Signal[T], options ...rx.BindOption) templ.Attributer {
+	var attrs templ.OrderedAttributes
 	if v := reflect.ValueOf(s.Get()); checkbox("rx.Bind", v, options) {
-		return templ.OrderedAttributes{{Key: "checked", Value: v.Bool()}, model(ctx, "rx.Bind", nil, s)}
+		attrs = templ.OrderedAttributes{{Key: "checked", Value: v.Bool()}, model(ctx, "rx.Bind", nil, s)}
+	} else {
+		attrs = templ.OrderedAttributes{{Key: "value", Value: render.Format(s.Get())}, model(ctx, "rx.Bind", options, s)}
 	}
-	return templ.OrderedAttributes{{Key: "value", Value: render.Format(s.Get())}, model(ctx, "rx.Bind", options, s)}
+	liveAttrs(ctx, attrs, 0, nil, []any{s})
+	return attrs
 }
 
 // checkbox reports whether v, a bound value, is a bool, which a checkbox
@@ -73,11 +77,13 @@ func OpenRef(a templ.Attributer) templ.Attributer {
 // data-ts-model="TOKEN [SIGNAL, VALUE]", checked as BindRef checks. Go code
 // outside a template calls it where a template writes BindGroup.
 func BindGroupRef(ctx context.Context, s rx.Signal[string], value string) templ.Attributer {
-	return templ.OrderedAttributes{
+	attrs := templ.OrderedAttributes{
 		{Key: "value", Value: value},
 		{Key: "checked", Value: s.Get() == value},
 		model(ctx, "rx.Bind", nil, s, value),
 	}
+	liveAttrs(ctx, attrs, 1, nil, []any{s})
+	return attrs
 }
 
 // model is the attribute data-ts-model of a binding, whose first capture is

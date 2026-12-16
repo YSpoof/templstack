@@ -76,8 +76,9 @@ Experimental. What works, each with its guide and its example
 - Navigation in place, prefetch triggers, pending and current marks:
   `docs/navigation.md`; `navigation`, `prefetch`, `marks`.
 - Layouts that stay on screen with their state while only the page is
-  replaced, their shards, leave work and guards: `docs/layouts.md`;
-  `layouts`.
+  replaced, their shards, leave work and guards, and layouts fed by live
+  data (`LiveState`, live shards): `docs/layouts.md`; `layouts`,
+  `live_layout`.
 - The leave guard and GET forms: `docs/navigation.md`; `leave_guard`,
   `get_forms`.
 - The leave event, `on.Leave`: `docs/navigation.md`, `docs/triggers.md`;

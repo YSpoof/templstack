@@ -230,16 +230,36 @@ func placeShardAs(name string, args []any, content func() templ.Component, later
 		if c == nil {
 			return fmt.Errorf("ui: shard %q: the function returned no component", name)
 		}
-		start, end := render.ShardComments(ctx, name, instance, words, payload)
-		if _, err := io.WriteString(w, start); err != nil {
-			return err
-		}
-		if err := c.Render(inner, w); err != nil {
-			return err
-		}
-		_, err = io.WriteString(w, end)
-		return err
+		return writeShard(ctx, w, name, instance, words, payload, func() error { return c.Render(inner, w) })
 	})
+}
+
+// writeShard writes the comments of a shard placed in the render of ctx
+// around what body writes. A live shard of the layouts (outside the page
+// region) of a page that names its visitor (render.Context.Cutting) is
+// opaque to the frame digest (render.Context.Opaque): its start comment
+// counts without its live=GEN word, the last of words (placedWords), and
+// its end comment; what body writes and captures does not count. Its content
+// is by contract what its own request renders, which the live connection,
+// and the generation a page swap compares (browser/region.js), keep
+// current.
+func writeShard(ctx context.Context, w io.Writer, name, instance string, words []string, payload string, body func() error) error {
+	start, end := render.ShardComments(ctx, name, instance, words, payload)
+	rc := render.From(ctx)
+	if sh := lookupShard(name); sh != nil && sh.live && rc.Cutting() {
+		keep, _ := render.ShardComments(ctx, name, instance, words[:len(words)-1], payload) // placedWords: the live word last
+		rc.NoteCut(render.MarkedSpan(start, keep, "<!--ts# "+render.Marker(ctx, ""), end))
+		inner := body
+		body = func() error { return rc.Opaque(inner) }
+	}
+	if _, err := io.WriteString(w, start); err != nil {
+		return err
+	}
+	if err := body(); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, end)
+	return err
 }
 
 // shardPayload writes the arguments of a shard placed in the render of ctx:
@@ -253,6 +273,7 @@ func shardPayload(ctx context.Context, args []any) (string, error) {
 			return "", fmt.Errorf("argument %d is a signal created by another render; create it in the template", i+1)
 		}
 	}
+	rc.PinLive(args) // the server renders the content from their values
 	return rc.Payload(args)
 }
 

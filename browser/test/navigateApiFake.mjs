@@ -383,14 +383,16 @@ export const back = (window) => {
  * patterns is the page list, by default every path of up to two segments;
  * waits until it has loaded.
  * build is what the page's framework script announces, null for nothing.
- * start(body, token, refresh), when given, binds each page shown in place,
- * as the runtime's boot does.
+ * start(body, token, refresh, region), when given, binds each page shown in
+ * place, as the runtime's boot does.
  * ignoreAbort leaves an aborted request pending (fakeFetch): the test fails
  * it when it chooses.
+ * pageOf builds the document of a path in place of page; boot(doc), when
+ * given, binds the first page before the driver is installed.
  */
-export const setup = async (t, { path = "/a", precommit = true, sourceElement = true, answer, site, patterns = ["/", "/{}", "/{}/{}"], build = testBuild, start, ignoreAbort = false } = {}) => {
+export const setup = async (t, { path = "/a", precommit = true, sourceElement = true, answer, site, patterns = ["/", "/{}", "/{}/{}"], build = testBuild, start, ignoreAbort = false, pageOf = page, boot } = {}) => {
   const window = fakeApiWindow(path, { precommit, sourceElement, site });
-  const doc = page(path);
+  const doc = pageOf(path);
   if (build === null) doc.querySelector("script").removeAttribute("data-templstack-build");
   doc.defaultView = window;
   window.document = doc;
@@ -399,7 +401,7 @@ export const setup = async (t, { path = "/a", precommit = true, sourceElement = 
   globalThis.fetch = fetch;
   globalThis.DOMParser = class {
     parseFromString(text) {
-      return page(text.replace(/<noscript>$/, ""));
+      return pageOf(text.replace(/<noscript>$/, ""));
     }
   };
   const warnings = [];
@@ -413,12 +415,13 @@ export const setup = async (t, { path = "/a", precommit = true, sourceElement = 
   const startTokens = [];
   const announced = [];
   doc.addEventListener("templstack:navigate", (event) => announced.push(event.detail));
+  boot?.(doc);
   const driver = install(
     doc,
-    (body, token, refresh) => {
+    (body, token, refresh, region = null) => {
       started.push(body);
       startTokens.push(token);
-      start?.(body, token, refresh);
+      return start?.(body, token, refresh, region);
     },
     Promise.resolve(patterns),
   );

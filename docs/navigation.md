@@ -69,7 +69,10 @@ for a page whose response needs its own headers (a security policy, a download),
 for a path a page pattern matches but another handler serves.
 
 Back and forward show the earlier page in place, at its earlier scroll position;
-a new navigation scrolls to the top or to its fragment. The runtime leaves a
+a new navigation scrolls to the top or to its fragment. When the layouts stay,
+the elements around the page region that scroll it (computed `overflow` of
+`auto`, `scroll` or `overlay`, up to the `body`) follow the same rules, their
+earlier positions kept in memory per entry (`docs/layouts.md`). The runtime leaves a
 click to the browser when a modifier key is held, for a non-primary button, a
 `download` link, a `target` other than `_self`, `rel="external"`, another
 origin, or a URL that differs only in its fragment.

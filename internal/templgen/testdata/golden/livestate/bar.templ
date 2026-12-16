@@ -1,0 +1,40 @@
+package livestate
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+type track struct {
+	ID    string
+	Title string
+}
+
+// Bar is a layout's player bar whose position something keeps current in
+// the browser: each form the frame digest leaves the value out of.
+//
+//templstack:layout
+templ Bar(at float64, queue []track) {
+	{{ pos := LiveState(ctx, at) }}
+	{{ playing := LiveState(ctx, true) }}
+	{{ role := State(ctx, "guest") }}
+	{{ left := Derived(ctx, 300 - pos.Get()) }}
+	<div { Class("bar", "late", pos.Get() > 200)... } { Style("display:flex", "--at", Format(pos.Get()))... }>
+		<span>{ pos.Get() }</span>
+		<span>{ left.Get() }</span>
+		<span>{ role.Get() + " at " + Format(pos.Get()) }</span>
+		<input type="range" max="300" { Bind(pos)... }/>
+		<input type="checkbox" { Bind(playing)... }/>
+		<meter value={ pos.Get() } max="300"></meter>
+		<button { on.Click(func() { playing.Set(!playing.Get()) })... }>play</button>
+		if pos.Get() > 100 {
+			<ol>
+				for _, t := range queue {
+					{{ seen := LiveState(ctx, false) }}
+					<li data-templstack-key={ t.ID }>{ t.Title } { seen.Get() } { role.Get() }</li>
+				}
+			</ol>
+		}
+		{ children... }
+	</div>
+}

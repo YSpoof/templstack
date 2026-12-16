@@ -13,7 +13,7 @@ import (
 // effect function calls, with the name of the decoded ref's function in the
 // browser (browser/refs.js).
 var refMethods = map[string]string{
-	"Focus": "focus", "Blur": "blur", "Select": "select", "ScrollIntoView": "scrollIntoView", "Click": "click",
+	"Focus": "focus", "FocusFirst": "focusFirst", "FocusLast": "focusLast", "Blur": "blur", "Select": "select", "ScrollIntoView": "scrollIntoView", "Click": "click",
 	"ShowModal": "showModal", "Show": "show", "Close": "close", "ShowPopover": "showPopover", "ShowPopoverAt": "showPopoverAt", "HidePopover": "hidePopover",
 	"Reset": "reset", "RequestSubmit": "requestSubmit", "ScrollToChild": "scrollToChild", "RequestFullscreen": "requestFullscreen",
 }
@@ -72,8 +72,9 @@ func (t *translator) refCall(c *ast.CallExpr, sel *ast.SelectorExpr) (string, bo
 
 // refArgs translates the arguments of a ref's method: the options of
 // ScrollIntoView by scrollArgs, the index of ScrollToChild as any argument
-// and its options by scrollArgs, the anchor of ShowPopoverAt by refValue,
-// any other as any argument.
+// and its options by scrollArgs, the anchor of ShowPopoverAt by refValue, the
+// selector of FocusFirst and FocusLast as a constant, any other as any
+// argument.
 func (t *translator) refArgs(c *ast.CallExpr, method string) string {
 	switch method {
 	case "ScrollIntoView":
@@ -86,6 +87,10 @@ func (t *translator) refArgs(c *ast.CallExpr, method string) string {
 		return js
 	case "ShowPopoverAt":
 		return t.refValue(c.Args[0])
+	case "FocusFirst", "FocusLast":
+		if !t.constSelector(c.Args[0], method, "r."+method+`("[role=menuitem]")`) {
+			return ""
+		}
 	}
 	return t.args(c.Args)
 }

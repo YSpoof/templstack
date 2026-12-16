@@ -35,6 +35,7 @@ method:
 | Method | DOM |
 | --- | --- |
 | `Focus`, `Blur`, `Select`, `Click` | `focus()`, `blur()`, `select()`, `click()` |
+| `FocusFirst(selector)`, `FocusLast(selector)` | `focus()` on the first, or the last, element inside the ref's element that matches `selector` and can take the focus now; see "A menu that takes the focus" |
 | `ScrollIntoView(options...)` | `scrollIntoView({ block: "nearest", inline: "nearest" })`: as little scrolling as needed; options below |
 | `ShowModal`, `Show`, `Close` | the `<dialog>` methods |
 | `ShowPopover`, `HidePopover` | the popover methods |
@@ -117,6 +118,85 @@ of the window. Chrome 137, Firefox 144 and Safari 26 take the source
 browser ignores it and the popover opens unanchored; so does every browser
 when the anchor names no element in the page, and the runtime gives the
 plain call when the browser refuses the source with a `TypeError`.
+
+A handler that needs to know whether a popover is open, such as the opener's
+click right after a click outside light-dismissed it, reads a signal the
+popover keeps. Track the state from `on.BeforeToggle`, not `on.Toggle`:
+`beforetoggle` fires inside the `showPopover()` call or the dismissal, before
+the state changes, while `toggle` is queued as a task after it and can arrive
+late (measured over 100 ms in headless Chrome; the guarantee is only that it is queued after the state changed), so a handler that reads a signal set on
+`toggle` sees the old state. `e.Open()` in an `on.BeforeToggle` handler is the
+state the popover goes to:
+
+```templ
+{{ opener := Ref(ctx) }}
+{{ menu := Ref(ctx) }}
+{{ shown := State(ctx, false) }}
+<menu popover { menu.Attr()... } { on.BeforeToggle(func(e Event) { shown.Set(e.Open()) })... }>...</menu>
+<button { opener.Attr()... } { on.Click(func() {
+	if shown.Get() {
+		menu.HidePopover()
+	} else {
+		menu.ShowPopoverAt(opener)
+	}
+})... }>⋮</button>
+```
+
+A ref has no synchronous read: its methods return nothing and a handler
+cannot ask the element anything, so the signal is the way to know the state.
+
+## A menu that takes the focus
+
+A ref names one fixed element, and which item of a menu comes first can
+depend on a reactive `hidden`. `FocusFirst(selector)` looks when it runs: it
+focuses the first element inside the ref's element, in document order, that
+matches `selector` and can take the focus now: not `hidden` (the attribute,
+`display: none` or `visibility: hidden` on it or around it, a closed
+`<details>`), not `disabled`, not inside an `inert` element, and one the
+browser really gives the focus to: a match that ignores `focus()`, an `<li>`
+without `tabindex`, is skipped for the next one. When none does,
+nothing happens; a match outside the ref's element is never focused.
+`FocusLast(selector)` is the same for the last one. The selector is a
+constant, not empty string, as for `e.TargetMatches` (`docs/expressions.md`):
+a selector held in a variable is refused at generation, and one the browser
+cannot parse fails the call (development mode logs it once). Like `Focus`, it
+passes no options, so the browser scrolls the element into view.
+
+It needs `checkVisibility` (Chrome 105, Firefox 106, Safari 17.4); without it the
+call does nothing, and development mode logs it once. Its `visibilityProperty`
+option needs Chrome 121, Firefox 122 and Safari 17.4: older browsers count a
+match with `visibility: hidden` as visible.
+
+```templ
+{{ opener := Ref(ctx) }}
+{{ menu := Ref(ctx) }}
+<button { opener.Attr()... } { on.Click(func() { menu.ShowPopoverAt(opener); menu.FocusFirst("[role=menuitem]") })... }>⋮</button>
+<menu popover role="menu" class="beside" { menu.Attr()... } { on.KeyDown(func(e Event) {
+	switch e.Key() {
+	case "Home":
+		e.PreventDefault()
+		menu.FocusFirst("[role=menuitem]")
+	case "End":
+		e.PreventDefault()
+		menu.FocusLast("[role=menuitem]")
+	}
+})... }>
+	<button role="menuitem" hidden?={ !canEdit.Get() }>Edit</button>
+	<button role="menuitem">Delete</button>
+</menu>
+```
+
+`ShowPopoverAt` shows the popover before the next call runs, so the items are
+rendered when `FocusFirst` looks. Escape and a click outside close a popover,
+and the browser gives the focus back to what had it. Home and End are the
+`switch` above. What `FocusFirst` and `FocusLast` do not give is a
+move from the focused item to the next one: a handler cannot read which
+element has the focus, and there is no `FocusNext`. ArrowDown and ArrowUp
+need a ref per item, each item's handler focusing its neighbour
+(`on.KeyDown(func() { next.Focus() }, on.Keys("arrowdown"), on.Prevent)`), which
+skips nothing: a menu whose items come and go while it is open, or
+that wraps from the last item to the first past hidden ones, still needs
+a few lines of the application's own script.
 
 ## Scrolling an element into view
 

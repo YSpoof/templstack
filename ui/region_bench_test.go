@@ -21,7 +21,7 @@ func BenchmarkFrameDigest(b *testing.B) {
 	b.SetBytes(int64(len(doc)))
 	b.ReportAllocs()
 	for b.Loop() {
-		if frameDigest(doc, hs, `[0,"i","1"]`+"\n", token, "NONCE") == "" {
+		if frameDigest(doc, hs, `[0,"i","1"]`+"\n", nil, token, "NONCE") == "" {
 			b.Fatal("no digest")
 		}
 	}

@@ -273,6 +273,9 @@ export const installHistory = (document, startPage, patterns) => {
         // Snapshots: the entry named, its values back on a traversal, inside
         // the transition's update so the new state is captured with them.
         pages.snapshots.shown(key.startsWith("app ") ? null : key, address, traversal);
+        // The region's scrollers as the window: kept when position is the
+        // current one (data-templstack-noscroll).
+        if (traversal || !position) pages.scrollRegion(swap, key, traversal);
         if (position) window.scrollTo(...position);
         else if (!pages.scrollToFragment(address)) window.scrollTo(0, 0);
       });

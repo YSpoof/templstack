@@ -38,10 +38,14 @@ func BindAtContentRef[R any, K ~int | ~string](ctx context.Context, rows rx.Sign
 // value v: its state, value with v's text form or checked for a bool, then
 // the marker over captures. call names the binding in the panics.
 func fieldAttrs(ctx context.Context, call string, v reflect.Value, options []rx.BindOption, captures ...any) templ.Attributer {
+	var attrs templ.OrderedAttributes
 	if checkbox(call, v, options) {
-		return templ.OrderedAttributes{{Key: "checked", Value: v.Bool()}, model(ctx, call, nil, captures...)}
+		attrs = templ.OrderedAttributes{{Key: "checked", Value: v.Bool()}, model(ctx, call, nil, captures...)}
+	} else {
+		attrs = templ.OrderedAttributes{{Key: "value", Value: render.FormatValue(v)}, model(ctx, call, options, captures...)}
 	}
-	return templ.OrderedAttributes{{Key: "value", Value: render.FormatValue(v)}, model(ctx, call, options, captures...)}
+	liveAttrs(ctx, attrs, 0, nil, captures)
+	return attrs
 }
 
 // fieldContent returns the marker alone, as fieldAttrs writes it.

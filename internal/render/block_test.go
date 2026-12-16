@@ -21,9 +21,9 @@ func TestStripBlockComments(t *testing.T) {
 func TestBlockRecord(t *testing.T) {
 	rc := &Context{}
 	rc.RecordState(ID{N: 1}) // no block open: nowhere
-	rc.OpenBlock()
+	rc.OpenBlock(false)
 	rc.RecordState(ID{N: 2})
-	rc.OpenBlock()
+	rc.OpenBlock(false)
 	rc.RecordState(ID{Instance: "1", N: 3})
 	if got := rc.CloseBlock(); len(got) != 1 || got[0] != "1:3" {
 		t.Errorf("inner: %v", got)

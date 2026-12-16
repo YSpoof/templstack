@@ -42,6 +42,8 @@ func ClassRef(ctx context.Context, static string, toggles ...ClassToggle) templ.
 	given := len(names) // names[:given] are the static ones
 	// The class attribute at 0 when a name is on, then the markers.
 	attrs := make(templ.OrderedAttributes, 1, 1+len(toggles))
+	var live []string // the names on from live state
+	rc := render.From(ctx)
 	for i, t := range toggles {
 		switch {
 		case !render.ValidClassName(t.name):
@@ -54,6 +56,9 @@ func ClassRef(ctx context.Context, static string, toggles ...ClassToggle) templ.
 		}
 		if t.ref != "" {
 			attrs = append(attrs, marker(ctx, "c", t.name, t.ref, t.captures))
+			if t.on && rc.Live(t.captures) {
+				live = append(live, t.name)
+			}
 		}
 	}
 	switch {
@@ -64,7 +69,20 @@ func ClassRef(ctx context.Context, static string, toggles ...ClassToggle) templ.
 	default:
 		attrs[0] = templ.KeyValue[string, any]{Key: "class", Value: strings.Join(names, " ")}
 	}
+	if len(live) > 0 {
+		// The frame counts the class without the names live state turned on.
+		shown := slices.DeleteFunc(names, func(name string) bool { return slices.Contains(live, name) })
+		cutAttr(ctx, attrs, 0, attrsIf(len(shown) > 0, "class", strings.Join(shown, " ")))
+	}
 	return attrs
+}
+
+// attrsIf returns the attribute name with value when ok, else none.
+func attrsIf(ok bool, name, value string) templ.OrderedAttributes {
+	if !ok {
+		return nil
+	}
+	return templ.OrderedAttributes{{Key: name, Value: value}}
 }
 
 // StyleProp is one property of StyleRef. Generated code makes it with Prop.
@@ -95,6 +113,8 @@ func StyleRef(ctx context.Context, static string, props ...StyleProp) templ.Attr
 		panic(fmt.Sprintf("rx.Style: static declaration %q is not name: value with a lower-case property name and a value of letters, digits, space and . %% # + _ - ( ) , with balanced parentheses, without url(", bad))
 	}
 	var markers templ.OrderedAttributes
+	shown, live := css, false // shown: css without the values of live state
+	rc := render.From(ctx)
 	for _, p := range props {
 		if !render.ValidProperty(p.name) {
 			panic(fmt.Sprintf("rx.Style: %q is not a CSS property name; use lower-case letters, digits and hyphens, optionally after --", p.name))
@@ -103,6 +123,11 @@ func StyleRef(ctx context.Context, static string, props ...StyleProp) templ.Attr
 		case p.value == "":
 		case render.ValidStyleValue(p.value):
 			css += p.name + ":" + p.value + ";"
+			if p.ref != "" && rc.Live(p.captures) {
+				live = true
+			} else {
+				shown += p.name + ":" + p.value + ";"
+			}
 		default:
 			refusedStyle(p.name, p.ref)
 		}
@@ -110,13 +135,13 @@ func StyleRef(ctx context.Context, static string, props ...StyleProp) templ.Attr
 			markers = append(markers, marker(ctx, "y", p.name, p.ref, p.captures))
 		}
 	}
-	var items templ.OrderedAttributes
-	if css != "" {
-		// Only characters templ's style sanitizing leaves alone remain, so
-		// templ writes the text as it is.
-		items = append(items, templ.KeyValue[string, any]{Key: "style", Value: css})
+	// Only characters templ's style sanitizing leaves alone remain, so
+	// templ writes the text as it is.
+	items := append(attrsIf(css != "", "style", css), markers...)
+	if live {
+		cutAttr(ctx, items, 0, attrsIf(shown != "", "style", shown))
 	}
-	return append(items, markers...)
+	return items
 }
 
 // refusedStyles are the properties, with their references, whose value

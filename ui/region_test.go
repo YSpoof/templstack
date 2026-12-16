@@ -283,11 +283,11 @@ func TestFrameDigestSections(t *testing.T) {
 		{"ab", "c", "a", "bc"},
 		{"", "x", "x", ""},
 	} {
-		if frameDigest(doc(c[0], c[1]), hs, "") == frameDigest(doc(c[2], c[3]), hs, "") {
+		if frameDigest(doc(c[0], c[1]), hs, "", nil) == frameDigest(doc(c[2], c[3]), hs, "", nil) {
 			t.Errorf("%q|%q and %q|%q share a digest", c[0], c[1], c[2], c[3])
 		}
 	}
-	if frameDigest(doc("a", "b"), hs, "x\n") == frameDigest(doc("a", "bx\n"), hs, "") {
+	if frameDigest(doc("a", "b"), hs, "x\n", nil) == frameDigest(doc("a", "bx\n"), hs, "", nil) {
 		t.Error("the table and the bytes after the region share a boundary")
 	}
 }

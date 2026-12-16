@@ -407,6 +407,9 @@ export const installApi = (document, startPage, patterns) => {
           appEntries.delete(entry);
           remember(ownEntries, entry, shownPage());
           pages.snapshots.shown(entry, prepared.address, event.navigationType === "traverse");
+          // The region's scrollers first, as the window: a fragment's
+          // target is then scrolled into view inside them.
+          if (!taken.noscroll) pages.scrollRegion(swap, entry, event.navigationType === "traverse");
           try {
             if (!taken.noscroll) event.scroll();
           } catch {

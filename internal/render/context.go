@@ -43,6 +43,15 @@ type Context struct {
 	// regionDepth counts the renders of the page region under way
 	// (InRegion).
 	regionDepth int
+	// opaque counts the opaque spans under way (Opaque); cuts are the
+	// spans the frame digest leaves out (frame.go).
+	opaque int
+	cuts   []Cut
+	// NamedVisitor is set by a page render (package ui) that names its
+	// visitor, by the framework's session or ui.SnapshotVisitor: only then
+	// does the frame digest leave out what the browser keeps current
+	// (Cutting), since only then does a change of visitor replace the body.
+	NamedVisitor bool
 	// sent holds the values a shard request sent for the signals of its
 	// scope, by identity text (see Restore).
 	sent map[string]Sent
@@ -60,7 +69,7 @@ type Context struct {
 	table *table
 	// blocks are the State identities of each open block, innermost last
 	// (block.go).
-	blocks [][]any
+	blocks []openBlock
 	// resources holds the resources the render read (resourceresult.go).
 	resources resourceMemo
 	// Poll is the wait before the next poll that the instance a shard

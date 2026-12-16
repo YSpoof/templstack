@@ -140,6 +140,10 @@ answer's headers.
 - **WHEN** the application's middleware calls `ui.SnapshotVisitor(ctx, id)` with its session's id
 - **THEN** the page's tag is the digest of that id
 
+#### Scenario: A name beside the framework's session
+- **WHEN** in development mode a render has both a name `ui.SnapshotVisitor` gave and the framework's session
+- **THEN** the log reports once that the name replaces the session's visitor
+
 ### Requirement: Snapshots belong to one visitor
 Each record SHALL carry the tag of the page that stored it and SHALL be
 restored only into a page of the same tag; a page of another tag, shown in

@@ -175,6 +175,12 @@
     "static": [],
     "dynamic": []
   },
+  "frameParts.js": {
+    "static": [
+      "bind.js"
+    ],
+    "dynamic": []
+  },
   "getForm.js": {
     "static": [
       "dom.js",
@@ -333,6 +339,7 @@
       "navigateSwap.js",
       "navigateRefresh.js",
       "region.js",
+      "regionScroll.js",
       "resource.js",
       "transition.js",
       "busy.js",
@@ -343,7 +350,9 @@
       "navigateRules.js",
       "navigateSwap.js"
     ],
-    "dynamic": []
+    "dynamic": [
+      "frameParts.js"
+    ]
   },
   "navigateRefresh.js": {
     "static": [
@@ -451,6 +460,13 @@
       "wire.js",
       "signalTable.js",
       "shardMarker.js"
+    ],
+    "dynamic": []
+  },
+  "regionScroll.js": {
+    "static": [
+      "dom.js",
+      "region.js"
     ],
     "dynamic": []
   },

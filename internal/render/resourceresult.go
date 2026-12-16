@@ -39,8 +39,8 @@ type ResourceRead struct {
 	Value any
 	Stop  any
 	// consumed marks a read a consumer made while the table recorded
-	// (ConsumeResource); outside, one made outside the page region at
-	// least once: a layout's, part of the frame (FrameTable).
+	// (ConsumeResource); outside, one made in the frame (InFrame) at least
+	// once: a layout's, outside its live shards (FrameTable).
 	consumed, outside bool
 }
 
@@ -157,7 +157,7 @@ func (rc *Context) ConsumeResource(name string, args jsontext.Value) {
 	if i, ok := rc.resources.at[resourceKey(name, args)]; ok && rc.recording() != nil {
 		read := &rc.resources.reads[i]
 		read.consumed = true
-		read.outside = read.outside || rc.regionDepth == 0
+		read.outside = read.outside || rc.InFrame()
 	}
 }
 
@@ -175,8 +175,8 @@ func resourceWire(name string, words []string) any {
 }
 
 // resourceEntries returns the table entries of the consumer reads, in
-// order, each written once; with layouts, only those made outside the page
-// region (FrameTable).
+// order, each written once; with layouts, only those made in the frame
+// (FrameTable).
 func (rc *Context) resourceEntries(layouts bool) []jsontext.Value {
 	m := &rc.resources
 	var out []jsontext.Value

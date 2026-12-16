@@ -342,7 +342,12 @@ The browser reports one violation per `style` attribute it ignores while it
 parses the page (`style-src-attr`, from the document) or the markup of a
 block, `Style` elements' included, and one for each attribute the runtime
 writes on an element without a marker; a `Style` element's writes report
-none. The policy itself is tested in Chrome only
+none. The server writes no `style` attribute for a `Style` without static
+declarations whose values are all empty, so such an element reports nothing at
+parse, and neither does the value a handler or an `Effect` sets later. For a
+page under a strict policy that counts violations, write the form "empty at
+render, set by a handler or an `Effect`": a value already at render costs one
+violation per element, as every `style` attribute does. The policy itself is tested in Chrome only
 (`browser/e2e/callsthree_e2e_test.go`, `blockpolicy_e2e_test.go`); the Node
 tests use a fake that empties the style object
 (`runtime.blockstyle.test.mjs`, `navigate.regionStyle.test.mjs`).

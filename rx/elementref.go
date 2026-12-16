@@ -81,6 +81,25 @@ func (r ElementRef) owner() *render.Context {
 // Focus moves the keyboard focus to the element.
 func (r ElementRef) Focus() {}
 
+// FocusFirst moves the keyboard focus to the first element inside the
+// element, in document order, that matches selector and can take the focus
+// now: not hidden (the hidden attribute, display: none or visibility: hidden
+// on it or around it, a closed <details>), not disabled, not inert. Nothing
+// happens when none does. It finds what a reactive hidden shows when the
+// call runs, which one fixed ref cannot name:
+//
+//	<menu popover { menu.Attr()... }>...</menu>
+//	<button { on.Click(func() { menu.ShowPopover(); menu.FocusFirst("[role=menuitem]") })... }>Open</button>
+//
+// selector is a constant string that is not empty, the form
+// e.TargetMatches takes: `templstack generate` refuses any other. A selector
+// the browser cannot parse fails the call (development mode logs it once).
+func (r ElementRef) FocusFirst(selector string) {}
+
+// FocusLast is FocusFirst for the last element that matches and can take the
+// focus, for the End key and the wrap of ArrowUp.
+func (r ElementRef) FocusLast(selector string) {}
+
 // Blur takes the focus away from the element.
 func (r ElementRef) Blur() {}
 

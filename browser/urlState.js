@@ -220,6 +220,12 @@ const registryOf = (document) => {
 const scalarTypes = ["t", "i", "f", "b"];
 
 /**
+ * followsAddress reports whether s is bound to URL state in the document of
+ * ctx's page: a navigation sets it from the new address.
+ */
+export const followsAddress = (s, ctx) => registryOf(documentOf(ctx.root)).bound.get(s)?.startsWith("q ") === true;
+
+/**
  * reportOnce reports what (a refused binding, write or storage) once per
  * set reported: a page's, a window's, the module's.
  */

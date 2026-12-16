@@ -338,9 +338,10 @@ digest.
   `BindOption`, `Class`, `Computed`, `Debounce`, `Derived`, `Dispatch`,
   `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `Open`, `ScrollLeft`, `ScrollTop`, `ScrollWidth`, `ScrollHeight`, `ClientWidth`, `ClientHeight`, `ClientX`, `ClientY`, `PageX`, `PageY`, `PointerType`, `Button`, `Buttons`, `TargetMatches`, `TargetData`, `PreventDefault`), `Format`,
   `If`, `Join` (attributes passed to a component, `docs/templates.md`), `Lazy`,
+  `LiveState` (`State` that something on the page keeps current, `docs/layouts.md`),
   `Ref`, `Signal`, `State`, `Style`, `Text`, `With`, `Without`;
   `ScrollOption` with `AlignNearest`, `AlignCenter`, `AlignStart`, `AlignEnd`
-  and `Smooth`, the options of `ElementRef.ScrollIntoView` and `ElementRef.ScrollToChild`, `Smooth` instant for a visitor who prefers reduced motion; `ElementRef.ShowPopoverAt(anchor)`, a popover anchored to another ref's element (`docs/refs.md`);
+  and `Smooth`, the options of `ElementRef.ScrollIntoView` and `ElementRef.ScrollToChild`, `Smooth` instant for a visitor who prefers reduced motion; `ElementRef.ShowPopoverAt(anchor)`, a popover anchored to another ref's element (`docs/refs.md`); `ElementRef.FocusFirst(selector)` and `ElementRef.FocusLast(selector)`, which focus the first or last focusable match of a constant selector inside the ref's element (`docs/refs.md`, "A menu that takes the focus");
   `ConfirmLeave`, the leave guard (`docs/navigation.md`); `Query` and
   `QueryFlag`, URL state (`docs/urlstate.md`); `Snapshot`, state kept with the history entry
   (`docs/reactivity.md`); `LocalStorage` and `SessionStorage`, state kept in the

@@ -8,7 +8,7 @@ import { resource } from "./resource.js";
 import { bookkeeping, computed, effect, readsAny, readsRuntimeState, readsUnrendered, runtimeState, signal, untracked } from "./reactive.js";
 import { decodeRef } from "./refs.js";
 import { refreshShards } from "./shardRefresh.js";
-import { bindSignal } from "./urlState.js";
+import { bindSignal, followsAddress } from "./urlState.js";
 import { bindStorage, storageKinds, storedOf } from "./storageState.js";
 import { isIdentity, isReference, reportSkipped, tableEntry } from "./signalTable.js";
 
@@ -334,15 +334,19 @@ export const inScope = (id, instance) =>
  * request carried, identity text -> [TYPE, value].
  * kept lists the signals whose browser value won over a different value the
  * server rendered, so the new content can be brought to the browser's value.
+ * region marks the page region's new content (region.js startRegion): its
+ * scope is declared anew whole, and a signal of the layouts it captures
+ * whose browser value differs from the one its entry declares is kept too.
  */
-export const redeclaration = (instance, sent) => ({ instance, sent, done: new Set(), kept: new Set() });
+export const redeclaration = (instance, sent, region = false) => ({ instance, sent, region, done: new Set(), kept: new Set() });
 
 /**
  * readsKept reports whether the binding running now read, directly or
  * through computeds, a signal that shows an optimistic layer
  * (add-optimistic) or a storage signal (add-storage-signals), whose value
  * the server never knows, or, in a shard's new content, a signal whose browser
- * value was kept over a different value the server rendered there, or the
+ * value was kept over a different value the server rendered there (in a
+ * new page region, a layout's signal whose browser value moved), or the
  * runtime's own state of the page (runtimeState: a form's, a procedure's, a
  * shard's), which the server rendered at rest. Such a binding writes on its
  * first run when what the server rendered differs.
@@ -350,7 +354,7 @@ export const redeclaration = (instance, sent) => ({ instance, sent, done: new Se
 export const readsKept = (ctx) => {
   if (readsUnrendered()) return true;
   const r = ctx.redeclaration;
-  return r !== undefined && (readsRuntimeState() || (r.kept.size > 0 && readsAny(r.kept)));
+  return r !== undefined && ((!r.region && readsRuntimeState()) || (r.kept.size > 0 && readsAny(r.kept)));
 };
 
 /**
@@ -432,6 +436,12 @@ const declareSignal = (entry, ctx, declared, stored = false) => {
     // The server's value, unless it echoes what the request sent: a value
     // the visitor typed stays the visitor's (add-refresh-page).
     if (!echo) signalInfo.get(existing).initial = value;
+  } else if (ctx.redeclaration?.region && !inScope(id, ctx.redeclaration.instance) && !sameEncoded(untracked(() => encodeValue(type, existing.value())), value) && !followsAddress(existing, ctx)) {
+    // A new page region's marker over a layout's signal whose browser value
+    // moved since the layout was rendered: its binding writes on its first
+    // run (readsKept). Not URL state, which the swap sets from the address
+    // the server rendered the region for.
+    ctx.redeclaration.kept.add(existing);
   }
   return existing;
 };

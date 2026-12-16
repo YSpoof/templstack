@@ -2158,8 +2158,8 @@ SHALL be swapped as before. Anything else SHALL swap the body as before.
 ### Requirement: What a region swap keeps
 On a region swap the layouts' nodes, owners, signals, handlers, refs,
 timers, intervals, streams, live shards, open dialogs and popovers, media,
-scroll positions and focus SHALL stay, and `on.Mount` of their elements
-SHALL NOT run again.
+scroll positions beside the region and focus SHALL stay, and `on.Mount` of
+their elements SHALL NOT run again.
 
 #### Scenario: Layout mount
 - **WHEN** a layout element has `on.Mount` and the visitor navigates within the frame
@@ -2243,10 +2243,11 @@ swaps and end when the layout is replaced.
 ### Requirement: A layout's shards catch up
 On a region swap, a layout's shard instance whose content was replaced
 since its frame was rendered, or whose request is under way, SHALL take the
-destination's rendered content of that instance without a request, the
-request under way cancelled, or, when the destination holds its placeholder
-or the shard is live, ask again at once. An instance not replaced since
-SHALL be left alone.
+destination's rendered content without a request, the request under way
+cancelled, or ask again at once for its placeholder. A live instance SHALL
+ask again only for another generation or a failed last request, unless on a
+page that names no visitor its content was replaced since: then it SHALL
+ask again. An untouched instance SHALL be left alone.
 
 #### Scenario: Deferred menu after a sign-out
 - **WHEN** a layout's deferred menu loaded signed in and a form in the page signs out and redirects within the frame
@@ -2267,6 +2268,26 @@ SHALL be left alone.
 #### Scenario: Request fails after a page swap
 - **WHEN** the request a layout shard sends after a page swap fails
 - **THEN** the destination's placeholder replaces the old content
+
+#### Scenario: Live shard refreshed by a frame
+- **WHEN** a layout live shard took a refresh frame's generation and content, and the destination names that generation
+- **THEN** nothing is requested
+
+#### Scenario: Live shard that missed a frame
+- **WHEN** the destination names another generation than the one a layout live shard holds
+- **THEN** it asks once, in place, and holds the destination's generation
+
+#### Scenario: Live shard with other arguments
+- **WHEN** the destination holds a layout live shard's instance with other arguments
+- **THEN** the body is replaced
+
+#### Scenario: Live shard refreshed on a page that names no visitor
+- **WHEN** on a page that names no visitor a layout live shard was refreshed after a sign-in, and a sign-out redirects in place to a page of the frame on screen
+- **THEN** it asks again and shows the signed-out content
+
+#### Scenario: Live names and a kept live shard
+- **WHEN** a region swap changes the live connection's names and a kept layout live shard's destination names another generation
+- **THEN** one names update lists the destination's generation and the shard asks once
 
 ### Requirement: No page swap for another visitor
 A destination rendered for another visitor tag than the page on screen
@@ -2302,3 +2323,106 @@ style object, its marker being of that page's token.
 #### Scenario: Strict policy, layout and region
 - **WHEN** under `style-src 'self'` a page swap keeps a layout paragraph with a `Style` binding and shows a region paragraph with one
 - **THEN** both are shown with their declarations and each follows its own signal
+
+### Requirement: A layout's live shards stay out of the frame
+For a page that names its visitor, the frame digest SHALL take a live shard
+outside the page region by its start comment without its `live=GEN` word
+and its end comment; its content and the state only its content captures
+SHALL NOT count.
+
+#### Scenario: Invalidated between two renders
+- **WHEN** two renders of a page differ only in a layout live shard's generation, content and inner state
+- **THEN** their frame digests are equal
+
+#### Scenario: Other arguments
+- **WHEN** a layout live shard's arguments differ, or a layout state passed to it starts from another value
+- **THEN** the frame digests differ
+
+#### Scenario: A shard of no live
+- **WHEN** a layout shard that is not live renders other content
+- **THEN** the frame digests differ
+
+### Requirement: The region's scroll containers
+The elements around the page region, up to the `body`, whose computed
+`overflow-y` or `overflow-x` is `auto`, `scroll` or `overlay` SHALL scroll
+on a region swap as the window does: to the top forward, back to their
+position on back and forward, kept with `data-templstack-noscroll` and on a
+refresh.
+
+#### Scenario: Forward
+- **WHEN** the layout's `<main>` with `overflow-y: auto` around the region is scrolled to 300 and a link swaps the region
+- **THEN** it is at 0, and a list beside the region keeps its position
+
+#### Scenario: Back
+- **WHEN** the visitor goes back to the entry left with `<main>` at 300
+- **THEN** it is at 300
+
+#### Scenario: Kept position
+- **WHEN** the link carries `data-templstack-noscroll`
+- **THEN** `<main>` stays where it was
+
+#### Scenario: Fragment
+- **WHEN** the link names a fragment in the destination
+- **THEN** its target is scrolled into view inside `<main>`
+
+#### Scenario: URL state alone
+- **WHEN** a link or a traversal changes only URL state, under either driver
+- **THEN** no scroll container moves
+
+### Requirement: Live state stays out of the frame
+In the frame of a page that names its visitor, a signal made with
+`LiveState` SHALL count by identity and type, and each span the browser
+renders from it SHALL count by its marker alone.
+
+#### Scenario: Only the live value differs
+- **WHEN** two renders differ only in a layout live state's value, shown as text, attribute, class toggle, style value, binding, block body or rewritten derived value
+- **THEN** their frame digests are equal
+
+#### Scenario: Another capture differs
+- **WHEN** another value the same expression or block captures differs
+- **THEN** the frame digests differ
+
+#### Scenario: Read where the browser does not follow it
+- **WHEN** the live value is rendered as plain text, a shard's argument or a derived value not rewritten
+- **THEN** the frame digests differ
+
+#### Scenario: Kept value
+- **WHEN** a page swap keeps a layout whose live state the destination starts from another value
+- **THEN** the signal keeps the browser's value and its bindings do not run
+
+#### Scenario: The new region reads a kept layout signal
+- **WHEN** a marker of the new page region (text, attribute, block) captures a layout signal, not URL state, whose browser value differs from the one the destination declares
+- **THEN** it shows the browser's value at once
+
+#### Scenario: Live state inside a shard
+- **WHEN** a layout's shard that is not live declares live state, and two renders differ only in its value
+- **THEN** their frame digests differ
+
+#### Scenario: A block's rows
+- **WHEN** a layout's block over live state renders rows with markers over it
+- **THEN** the render notes one cut, whatever the number of rows
+
+### Requirement: Values leave the frame for a named visitor
+The frame digest SHALL leave out live shards' content and live state's
+values only for a page that names its visitor.
+
+#### Scenario: No visitor named
+- **WHEN** two pages that name no visitor differ in a layout live shard's content or live state's value
+- **THEN** their frame digests differ
+
+#### Scenario: Deferred live shard of no named visitor
+- **WHEN** a page swap to a page of no named visitor keeps a loaded deferred live shard
+- **THEN** it asks again
+
+### Requirement: Development names the differing part
+In development mode the page SHALL announce its frame's parts, and a body
+swap for another frame of the same visitor SHALL name the first part that
+differs on the console.
+
+#### Scenario: Differing frame
+- **WHEN** a navigation in development mode replaces the body for a frame that differs at a text marker
+- **THEN** the console names that marker
+
+#### Scenario: Production
+- **WHEN** a page renders in production
+- **THEN** it announces no frame parts

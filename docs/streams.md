@@ -11,6 +11,10 @@ var clock = ui.NewStream0("app.clock", clockFn, ui.StreamLimits{Duration: ui.NoL
 <p { on.Visible(func() { clock.Each(func(t string) { now.Set(t) }) }, on.Once)... }>{ now.Get() }</p>
 ```
 
+State a stream keeps current in a layout is declared with `LiveState`, so
+its value does not make the layout be rendered again on every navigation
+(`docs/layouts.md`, Layouts fed by live data; `examples/live_layout`).
+
 - `ui.NoLimit` as `Duration` lifts the time limit; as `Values`, the limit on
   values, which a value a second reaches in under three hours. `ValueBytes`
   takes no `NoLimit`; zero keeps the default. Such a stream still ends when

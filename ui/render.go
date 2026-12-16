@@ -183,6 +183,7 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	// The request that page and ui.Request see carries the render context.
 	rc.Request = r.WithContext(ctx)
 	var buf bytes.Buffer
+	tag := ""
 	// A resource read in the page function or the render may stop it, with
 	// an outcome to answer (stoppable).
 	err = stoppable(func() error {
@@ -194,6 +195,11 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 		case skipped:
 			return errSkipped
 		default:
+			// The visitor the page names (by the middleware or the page
+			// function) decides what its frame digest leaves out; the
+			// script element must name the same one.
+			tag = visitorTag(ctx)
+			rc.NamedVisitor = namesVisitor(tag)
 			return component.Render(ctx, &buf)
 		}
 	})
@@ -209,7 +215,14 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	}
 	// The frame before the table: the layouts' entries count on their own
 	// (render.FrameTable), the region's not at all.
-	hs.frame = frameDigest(buf.Bytes(), hs, rc.FrameTable(), rc.Token(), templ.GetNonce(ctx))
+	table := rc.FrameTable()
+	hs.frame = frameDigest(buf.Bytes(), hs, table, rc.Cuts(), rc.Token(), templ.GetNonce(ctx))
+	if rc.NamedVisitor && hs.visitor != ` data-templstack-visitor="`+tag+`"` {
+		hs.frame = "" // the visitor changed before the script element named it
+	}
+	if render.Dev && hs.frame != "" {
+		hs.parts = frameParts(buf.Bytes(), hs, table, rc.Cuts(), rc.Token(), templ.GetNonce(ctx))
+	}
 	html, err := finishHead(render.PlaceTable(buf.Bytes(), rc.SignalTable()), hs, rc, policy)
 	if err != nil {
 		return rendered{}, err

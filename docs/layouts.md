@@ -20,7 +20,14 @@ outside the head and the region (the doctype and `html` tag, the layouts'
 markup, texts, attributes and markers, the `body` tag), of the values the
 layouts' signals start from and of the results of the layouts' followed resource
 reads (`docs/resources.md`), each part hashed after its length, without the
-render's token and nonce.
+render's token and nonce. On a page that names its visitor (below), a
+layout's live shard (`ui.Live`) counts by its start comment without its
+`live=GEN` word (name, instance, other words, arguments) and its end
+comment: its generation, its content and what only its content declares,
+captures or reads (state, forms, resource results, nested shards) do not
+count (`ui/shard.go` `writeShard`, `internal/render/frame.go`); nor do the
+values of live state where the browser follows them (Layouts fed by live
+data, below). A page that names no visitor counts every byte of its frame.
 
 A layout must place `{ children... }` where any content is valid: not
 directly in a `table`, `thead`, `tbody`, `tfoot`, `tr`, `colgroup` or
@@ -65,10 +72,42 @@ signals clears it at sign-out, or the sign-out leaves the frame by a document
 load: a redirect to a path another handler serves (an HTTP 3xx of another
 handler loads as a document, `docs/redirects.md`).
 
+A page names its visitor when it carries a tag of the framework's session
+or of `ui.SnapshotVisitor`, and is not one a shared cache may keep (its tag
+is then `?`, every visitor's). Only such a page's frame leaves out what the
+browser keeps current: its layouts' live shards and live state. A page that
+names no visitor counts them as rendered, as two such pages count as one
+visitor's: a layout's live shard that shows "signed in as A" makes the frame
+differ for B, and the body is replaced.
+
+The name must differ for every visitor and change at every sign-in and
+sign-out: `ui.SnapshotVisitor`'s name replaces the framework's session as
+the visitor, so with one name for two visitors a layout's live shards,
+live state and signals stay on screen across a sign-in or a sign-out on a
+shared browser. With the framework's sessions (`ui.StartSession`) call
+nothing: the session names the visitor. An application that keeps
+sessions by a cookie of its own passes its session's id, random and new at
+each sign-in. A constant, `ui.SnapshotVisitor(r.Context(), "everyone")` in
+the middleware, is right only for an application with no accounts at all:
+it has no visitor data to keep apart, and its snapshots are kept per tab
+as before. In development mode a render with both a name and the
+framework's session is reported once.
+
 A layout that renders differently in any way (another nav item, a text read
 from the session, an `aria-current` it computed from the path, a signal's
 initial value) gives another digest, and the body is replaced with the
-server's new layout: correct by construction, no directive. Let the runtime
+server's new layout: correct by construction, no directive. Two exceptions,
+on a page that names its visitor, are your declaration that the browser
+keeps something current: a layout's live shard, whose content does not
+count, and live state (`LiveState`), whose value does not count where the
+browser follows it. A live shard in a layout must depend only on its
+arguments, the visitor and data whose change invalidates it: content that
+reads the page's path or query, a role changed in the store, or data a
+mutation changed without `ui.Invalidate`, `ui.InvalidateFor` or
+`cx.Refresh` stays on screen as it was until the next invalidation; a
+mutation of what it shows invalidates it. Live state that nothing keeps
+current (no stream, server event or timer sets it) shows the value of the
+first render of the layout for as long as the layout stays. Let the runtime
 mark the current link (`docs/navigation.md`, Loading and current-page marks):
 it marks the kept layouts' links after each region swap. A layout that
 renders the page's path into itself (a stream's argument holding the path, a
@@ -116,24 +155,110 @@ rendered (a deferred or lazy load that landed, a refresh, a poll, a live
 update, a mutation's rider), or whose request is under way at the swap,
 catches up on a region swap:
 
-- When the destination holds the same instance rendered, its content is put
-  in place as the instance's own answer would be, without a request, and
+- When the destination holds the same instance rendered (not a live one),
+  its content is put in place as the instance's own answer would be,
+  without a request, and
   scripts hear `templstack:shard` as for an answer. A request under way is
   cancelled: its older answer never lands over it. The values the visitor
   gave the shard's signals (a search box in the menu) stay; where they
   differ from the server's, one request follows.
-- When the destination holds its placeholder (a deferred or lazy shard), or
-  the shard is live, the instance asks again at once, which aborts a
-  request under way. While it loads the visitor sees the old content; if
-  the request fails or is refused, the destination's placeholder replaces it,
-  as a body swap would have shown. The placeholder is not shown first: that
-  would flicker on every navigation.
+- When the destination holds its placeholder (a deferred or lazy shard; a
+  live one only on a page that names no visitor), the instance asks again
+  at once, which aborts a request under way. While
+  it loads the visitor sees the old content; if the request fails or is
+  refused, the destination's placeholder replaces it, as a body swap would
+  have shown. The placeholder is not shown first: that would flicker on
+  every navigation.
+- A live shard, deferred or not, on a page that names its visitor, and one
+  placed with `Component` whose content was not replaced since its frame
+  was rendered on a page that names no visitor, asks again, the same way,
+  only when the destination names another generation than the one the
+  instance holds (an invalidation its live connection missed: hidden,
+  reconnecting, refused) or its last request failed; it then holds the
+  destination's generation. Otherwise its content is the latest, or a
+  refresh frame's request under way brings newer content: nothing is
+  asked. On a page that names no visitor, a live shard whose content was
+  replaced since (a procedure's `cx.Refresh` after a sign-in) asks again
+  as any replaced shard does: that frame counted its content as rendered,
+  and the same tag stands for every visitor. A destination that holds the
+  instance with other arguments, or not at all, has another frame and
+  replaces the body.
 
 A shard not replaced since and without a request under way is left alone.
 The cost: a deferred shard in a layout is requested again on each navigation
 in place, as it was when every navigation replaced the body. So a deferred
 account menu in the layout shows the signed-out menu after a sign-out form
 in the page redirects.
+
+## Layouts fed by live data
+
+A player bar, a notification count, a presence list: a layout whose values
+something on the page keeps current (a restarting stream, a server event, a
+timer) renders them differently on every request, yet the browser's are
+newer than any new render's. Two things leave them out of the frame, on a
+page that names its visitor (The rule):
+
+- A layout's live shard (`ui.Live`): its content and generation (A layout's
+  shards, above).
+- Live state, `{{ pos := LiveState(ctx, liveAt(ctx)) }}`: `State` whose
+  value something keeps current. It starts from the server's value, so the
+  first paint is right; in the frame its table entry counts by identity and
+  type, and every place the browser follows it counts without the value it
+  renders: a reactive text, an attribute's value (`Attr`, `{ x.Get() }` in
+  an attribute), a `Class` toggle and a `Style` property (the static
+  classes and declarations count), a `Bind`'s value, checked or open, a
+  block's body (an `if`, `for` or `switch` over it, with the state its
+  body declares) and a `Derived` the generator rewrote. The expression, its
+  marker and every other value it captures count: a block over live state
+  and a role flag is rendered again when the role differs. In a page, and
+  inside any shard (a layout's too, whose content is the server's),
+  `LiveState` is `State`.
+
+What still makes the frame differ, so the body is replaced:
+
+- Live state read where the browser does not follow it: in Go
+  (`{{ x := pos.Get() }}`), as a component's argument (`@Bar(pos.Get())`;
+  pass `pos` itself), in an attribute that is not reactive, as a bound
+  textarea's text, in an `if`, `for` or `switch` that is no block (one that
+  stopped, or `//templstack:static`), as a shard's argument (its content is
+  the server's), or through a `Derived` the generator did not rewrite.
+  `templstack generate` warns at each such read in a component that is not
+  a page, an error page or a shard: "LiveState pos is rendered here where
+  the browser does not follow it: in a layout, this value makes the layout
+  be rendered again on every navigation; read it in a reactive text or
+  attribute, or pass the signal instead of its value". It follows the
+  signal into a component of the same file it is passed to, one level: a
+  component of another file or package that takes it (`@player.Bar(pos)`)
+  is not checked.
+- `State` and anything else the server renders differently: declare with
+  `LiveState` only what the page keeps current. Live state that nothing
+  sets shows the first render's value for as long as the layout stays.
+- A block over live state whose body declares state moves the identities
+  of the state the layout declares after it: declare that state first.
+- A stream whose argument is per page (What an application sees, below).
+
+In development mode the framework's script element also announces the
+frame's parts (`data-templstack-frameparts`, `ui/frameparts.go`; never in
+production): when a navigation between two pages of one visitor replaces
+the body because their frames differ, the console names the first part
+that differs, as "templstack: the layouts were replaced: their frame
+differs first at ts$ 51004be0.1; ...": the marker's kind and the
+reference of its expression, which the generated `_templ.go` holds beside
+the template's code (or `table 3`, the entry of state 3). No table maps a
+reference to its template line.
+
+The browser keeps a kept layout's live state with its own value: the
+destination's table never declares it again, and its bindings do not run
+with the server's value (`browser/test/navigate.regionLiveState.test.mjs`).
+A page reaches a layout's signal through the context the layout sets
+before `{ children... }` (`{{ ctx = context.WithValue(ctx, key, pos) }}`):
+a reactive text, attribute or block of the new page region over a layout's
+signal, live or plain `State`, whose browser value differs from the one
+the destination declares runs on its first bind and shows the browser's
+value at once (`browser/region.js` `startRegion`, `wire.js` `readsKept`).
+`examples/live_layout` is a player bar whose position a restarting stream
+keeps current, with a live shard and the page's scroll container in the
+layout, and the same bar under `State` for contrast.
 
 ## Leave work and guards
 
@@ -164,9 +289,29 @@ package of its own provides `PageRegion` (`docs/routing.md`).
 A layout whose bytes differ per render is rendered again on every
 navigation: one that writes the time or a random id; one that holds a form
 with direct uploads showing a stored file, whose sealed token carries its
-expiry (`ui/formdirect.go`); and, after each `ui.Invalidate` of a live shard
-it holds, its next navigation (the shard's `live=GEN` word). Render such
-values in the page.
+expiry (`ui/formdirect.go`). Render such values in the page. On a page
+that names its visitor, a layout's live shards never make the frame
+differ: after a `ui.Invalidate` the layouts stay, and the swap asks a kept
+live shard again only when the destination names another generation (A
+layout's shards, above). Its content changes for the visitor only through
+an invalidation: one that reads the page's path or query, or data changed
+without one, is wrong in a layout (The rule, above).
+
+A stream in a layout whose argument is the page's path (or anything else
+per page) writes that argument into the layout's markup: the frame differs
+on every navigation, and the body is replaced. Such a stream belongs in the
+page: the region starts it with the page and stops it at the swap.
+
+The page's own scroll container in a layout, `<main class="overflow-y-auto">{
+children... }</main>`, scrolls as the window does: every element around the
+region (up to the `body`) whose computed `overflow-y` or `overflow-x` is
+`auto`, `scroll` or `overlay` goes to the top on a navigation forward, keeps
+its position with `data-templstack-noscroll` and on a refresh of the page,
+and comes back on back and forward to where it was when the entry was left
+(kept in memory: after a document load it is at the top; the browser
+restores no element's position by itself); a fragment link scrolls its
+target into view (`browser/regionScroll.js`). A layout's scrollers beside
+the region (a sidebar's list) keep their position.
 
 Tested in Chrome: count, open `<details>`, typed text, focus, interval,
 current marks, under both drivers (`examples/layouts/layouts_e2e_test.go`); an
@@ -174,5 +319,10 @@ open modal dialog, a shown popover, a playing muted clip, a list's scroll and
 a view transition around a region swap, with the contrast of a body swap
 (`browser/e2e/regionkept_e2e_test.go`), the deferred menu
 after a sign-out (`browser/e2e/regionshard_e2e_test.go`), a layout's
-restarting stream (`browser/e2e/regionstream_e2e_test.go`) and a page's
-blocks after a page swap and back (`examples/structure`).
+restarting stream (`browser/e2e/regionstream_e2e_test.go`), a layout's live
+shard invalidated with and without its connection
+(`browser/e2e/regionlive_e2e_test.go`), another visitor's layout live shard
+(`browser/e2e/regionvisitor_e2e_test.go`), the page's scroll container in a
+layout under both drivers (`TestRegionScroller`), a page's blocks after a
+page swap and back (`examples/structure`) and a player bar fed by a stream
+under both drivers (`examples/live_layout`).

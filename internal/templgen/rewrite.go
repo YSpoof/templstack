@@ -192,6 +192,7 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 		r.publishedFields()
 	}
 	r.rowWarnings()
+	r.liveReads()
 	// The wrappers go first: an insertion applies before an edit at its
 	// offset.
 	edits = append(r.foreignSpreads(), edits...)

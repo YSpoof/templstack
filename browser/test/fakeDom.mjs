@@ -3,6 +3,7 @@
 // HTML parser on purpose.
 
 import { append, withToken } from "./fakeBuild.mjs";
+import { focusable } from "./fakeFocus.mjs";
 import { TreeWalker } from "./fakeTreeWalker.mjs";
 import { StyleDeclaration, parseStyle } from "./fakeStyle.mjs";
 
@@ -465,10 +466,12 @@ export class Element extends Node {
   }
 
   /**
-   * focus makes this element the document's active element.
+   * focus makes this element the document's active element, when it can
+   * take the focus (fakeFocus.mjs).
    */
   focus(options) {
     this.focusOptions.push(options);
+    if (!focusable(this)) return;
     const doc = Object.getOwnPropertyDescriptor(Node.prototype, "ownerDocument").get.call(this);
     if (doc !== null) doc.activeElement = this;
   }

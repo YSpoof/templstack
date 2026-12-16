@@ -90,12 +90,11 @@ func (t *translator) eventParam() string {
 // selector is a constant string that is not empty; the name a constant of
 // lower-case letters, digits and hyphens, so only a data-* attribute is read.
 func (t *translator) targetRead(c *ast.CallExpr, sel *ast.SelectorExpr, method string) string {
-	if v := t.info.Types[c.Args[0]].Value; v == nil || v.Kind() != constant.String || constant.StringVal(v) == "" {
-		example := `e.TargetMatches("button, a")`
-		if method == "TargetData" {
-			example = `e.TargetData("li", "key")`
-		}
-		t.fail(c.Args[0].Pos(), "the selector of "+method+" is a constant string that is not empty, as "+example)
+	example := `e.TargetMatches("button, a")`
+	if method == "TargetData" {
+		example = `e.TargetData("li", "key")`
+	}
+	if !t.constSelector(c.Args[0], method, example) {
 		return ""
 	}
 	if method == "TargetData" {
@@ -111,6 +110,16 @@ func (t *translator) targetRead(c *ast.CallExpr, sel *ast.SelectorExpr, method s
 		}
 	}
 	return t.eventReceiver(sel.X) + "." + strings.ToLower(method[:1]) + method[1:] + "(" + t.args(c.Args) + ")"
+}
+
+// constSelector reports whether arg, the selector of method, is a constant
+// string that is not empty; otherwise it reports the error, with example.
+func (t *translator) constSelector(arg ast.Expr, method, example string) bool {
+	if v := t.info.Types[arg].Value; v == nil || v.Kind() != constant.String || constant.StringVal(v) == "" {
+		t.fail(arg.Pos(), "the selector of "+method+" is a constant string that is not empty, as "+example)
+		return false
+	}
+	return true
 }
 
 // dataName is the name of a data-* attribute after data-, as TargetData

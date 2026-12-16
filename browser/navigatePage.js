@@ -16,6 +16,7 @@ import { keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, pendingAttribute, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
 import { regionOf } from "./region.js";
+import { createRegionScroll } from "./regionScroll.js";
 import { resourceStamp } from "./resource.js";
 import { aroundSwap } from "./transition.js";
 import { navigationMarked } from "./busy.js";
@@ -121,6 +122,14 @@ export const createPages = (document, startPage, driver, patterns) => {
    * region alone (regionSwap).
    */
   let shownFrame = readFrame(document);
+  // Development mode: where the frame of a body swap differs, by a module
+  // loaded only then (frameParts.js).
+  const frameParts = dev
+    ? import("./frameParts.js").then(
+        (parts) => parts.createFrameParts(document),
+        (error) => (console.error("templstack: frame parts skipped", error), null),
+      )
+    : null;
   /**
    * shownToken is the token of the page on screen, for its head region: read
    * on the first navigation in place, then the one each page announced.
@@ -352,18 +361,20 @@ export const createPages = (document, startPage, driver, patterns) => {
 
   /**
    * regionSwap returns the page regions of the page on screen and of next,
-   * { live, coming }, when next is shown by replacing the region alone: it
-   * announces the frame digest of the layouts on screen, it was rendered for
-   * the visitor the page on screen was (the layouts' state, handlers and
-   * connections are that visitor's), and both pages have one well-formed
-   * region. Otherwise null: the body is swapped. stamp is the resource
-   * stamp of the page's fetch, which the region's results fill with.
+   * { live, coming, stamp, visitor }, when next is shown by replacing the
+   * region alone: it announces the frame digest of the layouts on screen,
+   * it was rendered for the visitor the page on screen was (the layouts'
+   * state, handlers and connections are that visitor's; visitor is its
+   * tag), and both pages have one well-formed region. Otherwise null: the
+   * body is swapped. stamp is the resource stamp of the page's fetch, which
+   * the region's results fill with.
    */
   const regionSwap = ({ next, token, frame, visitor = null }, stamp) => {
     const region = regionOf(document);
+    if (dev && region !== null && frame !== null && frame !== shownFrame && visitor === shownVisitor) frameParts.then((parts) => parts?.explain(next));
     if (region === null || frame === null || frame !== shownFrame || visitor !== shownVisitor) return null;
     const coming = pageRegion(next, token);
-    return coming === null ? null : { live: { start: region.start, end: region.end }, coming, stamp };
+    return coming === null ? null : { live: { start: region.start, end: region.end }, coming, stamp, visitor };
   };
 
   /**
@@ -491,6 +502,7 @@ export const createPages = (document, startPage, driver, patterns) => {
    */
   const show = ({ next, head, token, address, visitor = null, frame = null, region = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
     storeShown(); // the page left keeps its snapshot values (add-snapshots), before anything is captured
+    regionScroll.leave(shownEntry?.key ?? null, shownFrame, region !== null); // also by a body swap: a later traversal into it may be a page swap
     const report = keepReport(dev);
     const pairs = keptAcross(document, next, token, report, region);
     const swap = () => {
@@ -524,6 +536,7 @@ export const createPages = (document, startPage, driver, patterns) => {
         }
         shownToken = token;
         shownFrame = frame;
+        frameParts?.then((parts) => parts?.shown(next));
         after(region === null ? "body" : "page");
       } finally {
         end();
@@ -562,6 +575,18 @@ export const createPages = (document, startPage, driver, patterns) => {
   };
 
   const isActive = () => Array.isArray(list);
+
+  /**
+   * scrollRegion scrolls the elements around the page region that scroll
+   * it (regionScroll.js) after a swap of the page region alone (swap, the
+   * value show's after got, is "page"), as the driver scrolls the window,
+   * for the entry key now shown: back where they were when it was left
+   * (restore, by back or forward), else to the top. A driver calls it where
+   * it scrolls the window, not when the position is kept nor for a change
+   * of URL state alone (no swap).
+   */
+  const regionScroll = createRegionScroll(document);
+  const scrollRegion = (swap, key, restore) => swap === "page" && regionScroll.show(key ?? null, shownFrame, restore);
 
   /**
    * loadDocument loads url as a document, adding a history entry or replacing the
@@ -710,5 +735,5 @@ export const createPages = (document, startPage, driver, patterns) => {
       }),
   };
 
-  return { active: activated.promise, isActive, linkOf, follows, handles, traverses, route, loadDocument, reload, refresh: refreshing.refresh, mayGo, prepare, show, announce, refocus, scrollToFragment, cancelHover, begin, end, urlState, snapshots };
+  return { active: activated.promise, isActive, linkOf, follows, handles, traverses, route, loadDocument, reload, refresh: refreshing.refresh, mayGo, prepare, show, announce, refocus, scrollToFragment, scrollRegion, cancelHover, begin, end, urlState, snapshots };
 };

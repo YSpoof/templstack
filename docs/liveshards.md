@@ -80,8 +80,12 @@ invalidated since the shard's last frame for everyone has one of its own,
 drawn the same way. Generations have no order: neither a gap nor a step
 between two tells how many frames were written, for that page's audience
 or any other. The shard's start comment carries the generation for the
-page's audience, `live=GEN`, written before the content renders, so a page
-never holds a generation newer than its content. The page lists each live
+page's audience, `live=GEN`, written before the content renders, so a
+rendered page never holds a generation newer than its content. A kept
+layout's instance takes the generation of each page a navigation in place
+shows (`docs/layouts.md`, A layout's shards); a destination fetched ahead
+may carry an older one than the instance holds: it then asks once more,
+needlessly, and never shows older content. The page lists each live
 name with the generation its instances share, set by every frame it
 receives, or 0 when they differ, which never matches; on connect the server
 sends a refresh frame for each name whose generation for the connection's
@@ -90,7 +94,11 @@ after a loss and a planned reconnection all render exactly what changed
 meanwhile, once. A restart draws every generation anew and forgets the
 audiences: every page renders every live shard once (spread as below),
 unless a draw matches, with a chance of about 2^-53. Missed frames are not
-replayed.
+replayed. A navigation that keeps the layouts (`docs/layouts.md`) compares
+too: a layout's live shard asks again only when the destination's start
+comment names another generation than the one it holds, or its last request
+failed, and then holds that one; the generation and the content are not
+part of the frame digest.
 
 ## The connection on the wire
 

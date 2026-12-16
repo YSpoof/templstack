@@ -1,0 +1,21 @@
+package player
+
+import "github.com/yspoof/templstack/on"
+import . "github.com/yspoof/templstack/rx"
+
+// Bar is the player bar of a layout around pos, where playback is: as text
+// and as a slider that follows it, kept current by the position stream it
+// starts once on screen, and what is playing, with a button to skip.
+templ Bar(pos Signal[float64]) {
+	<div class="bar" { on.Mount(func() { position.Each(func(at float64) { pos.Set(at) }) })... }>
+		<span class="pos">{ pos.Get() }</span> s
+		<input class="seek" type="range" min="0" max="36000" step="0.1" { Bind(pos)... }/>
+		@nowPlaying.Component()
+		<button class="next" { on.Click(func() { next.Call() })... }>Next</button>
+	</div>
+}
+
+// Playing is the content of the live shard nowPlaying.
+templ Playing() {
+	<span class="playing">{ Title() }</span>
+}

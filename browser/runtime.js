@@ -310,19 +310,20 @@ const bindShard = (start, spec, ctx) => {
   // x.refresh() and a procedure's answer reach the instance by its name;
   // a frame of the live connection reaches a live one (live.js).
   joinShard(ctx, name, timing.now, ride);
-  if (words.has("live")) joinLive(ctx, start, name, words.get("live"), timing.pushed);
+  const live = words.has("live") ? joinLive(ctx, start, name, words.get("live"), timing.pushed) : null;
   // An instance of the layouts, which a navigation that replaces the page
   // region alone keeps: it gets the answer's content, or asks again, when
   // its own is no longer the one the frame was rendered with (region.js).
   // The answer's content is shown as an answer of its own would be, with
   // nothing sent: the values the visitor gave the instance's signals stay,
   // and where they differ from the server's one request follows. A request
-  // under way would land an older render over it: it is cancelled.
+  // under way would land an older render over it: it is cancelled. A live
+  // instance asks again when the destination names another generation.
   const kept = keepShard(ctx, {
     name,
     instance,
     start,
-    live: words.has("live"),
+    live,
     busy: underWay,
     apply: (nodes, signalTable, token) => {
       cancel();

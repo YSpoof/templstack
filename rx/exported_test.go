@@ -43,6 +43,7 @@ var exported = []string{
 	"Join",
 	"Keep",
 	"Lazy",
+	"LiveState",
 	"LocalStorage",
 	"ParseDecimal",
 	"ParseInt",

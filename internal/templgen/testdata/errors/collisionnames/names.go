@@ -30,6 +30,7 @@ func Event()        {}
 func Format()       {}
 func If()           {}
 func Join()         {}
+func LiveState()    {}
 func LocalStorage() {}
 func ScrollOption() {}
 

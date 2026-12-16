@@ -44,7 +44,7 @@ func TestRefOnTwoElements(t *testing.T) {
 // The methods do nothing on the server.
 func TestRefMethodsOnTheServer(t *testing.T) {
 	r := Ref(ui.NewContext(context.Background()))
-	for _, m := range []func(){r.Focus, r.Blur, r.Select, func() { r.ScrollIntoView(AlignCenter, Smooth) }, r.Click, r.ShowModal, r.Show, r.Close, r.ShowPopover, func() { r.ShowPopoverAt(r) }, r.HidePopover, r.Reset, r.RequestSubmit, r.RequestFullscreen} {
+	for _, m := range []func(){r.Focus, func() { r.FocusFirst("li") }, func() { r.FocusLast("li") }, r.Blur, r.Select, func() { r.ScrollIntoView(AlignCenter, Smooth) }, r.Click, r.ShowModal, r.Show, r.Close, r.ShowPopover, func() { r.ShowPopoverAt(r) }, r.HidePopover, r.Reset, r.RequestSubmit, r.RequestFullscreen} {
 		m()
 	}
 }
@@ -74,7 +74,7 @@ func TestRefInAShard(t *testing.T) {
 // capture, and Attr panics, saying to write the id on the element.
 func TestElementByID(t *testing.T) {
 	r := ElementByID("loadButton")
-	for _, m := range []func(){r.Focus, r.Blur, r.Select, func() { r.ScrollIntoView(AlignCenter, Smooth) }, r.Click, r.ShowModal, r.Show, r.Close, r.ShowPopover, func() { r.ShowPopoverAt(r) }, r.HidePopover, r.Reset, r.RequestSubmit, r.RequestFullscreen} {
+	for _, m := range []func(){r.Focus, func() { r.FocusFirst("li") }, func() { r.FocusLast("li") }, r.Blur, r.Select, func() { r.ScrollIntoView(AlignCenter, Smooth) }, r.Click, r.ShowModal, r.Show, r.Close, r.ShowPopover, func() { r.ShowPopoverAt(r) }, r.HidePopover, r.Reset, r.RequestSubmit, r.RequestFullscreen} {
 		m()
 	}
 	if _, ok := irender.RefOf(r); ok {

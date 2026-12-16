@@ -34,6 +34,14 @@ const visitorDomain = "templstack snapshot\x00"
 //	id := sessionIDFromMyCookie(r) // random, changes at each sign-in
 //	ui.SnapshotVisitor(r.Context(), id)
 //
+// The name also decides what a layout kept on screen may keep
+// (docs/layouts.md): it must differ for every visitor and change at every
+// sign-in and sign-out, or one visitor's layout live shards, live state
+// and signals stay on screen for the next on a shared browser. With the
+// framework's sessions call nothing: the name replaces the session's
+// visitor, which development mode reports. A constant name is right only
+// for an application with no accounts at all.
+//
 // ctx is as for Cookie. It panics in a resource's function, which only
 // reads.
 func SnapshotVisitor(ctx context.Context, id string) {
@@ -81,21 +89,9 @@ func shareable(ctx context.Context) bool {
 // session read: the answer's headers stay as they were. The head digest
 // leaves the attribute out.
 func visitorAttribute(ctx context.Context) string {
-	rec := render.RequestFrom(ctx)
-	if rec == nil || render.From(ctx) == nil {
+	tag := visitorTag(ctx)
+	if tag == "" {
 		return ""
-	}
-	tag := unknownVisitor
-	if !shareable(ctx) {
-		id, named := rec.Visitor()
-		if !named {
-			id = currentSession(rec)
-		}
-		if id == "" {
-			return ""
-		}
-		sum := sha256.Sum256([]byte(visitorDomain + id))
-		tag = hex.EncodeToString(sum[:8])
 	}
 	attr := ` data-templstack-visitor="` + tag + `"`
 	if hs, ok := ctx.Value(headKey{}).(*headState); ok {
@@ -104,19 +100,65 @@ func visitorAttribute(ctx context.Context) string {
 	return attr
 }
 
+// visitorTag returns the tag visitorAttribute writes, "" for none.
+func visitorTag(ctx context.Context) string {
+	rec := render.RequestFrom(ctx)
+	if rec == nil || render.From(ctx) == nil {
+		return ""
+	}
+	if shareable(ctx) {
+		return unknownVisitor
+	}
+	id, named := rec.Visitor()
+	if !named {
+		id = currentSession(rec)
+	}
+	if id == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(visitorDomain + id))
+	return hex.EncodeToString(sum[:8])
+}
+
+// namesVisitor reports whether a page of visitor tag tag names its
+// visitor: neither none nor unknownVisitor, which every visitor of a
+// shared copy shares. Only such a page's frame digest leaves out what the
+// browser keeps current (render.Context.Cutting): the runtime replaces the
+// body for another visitor's page, and two pages that name no one count as
+// one visitor's.
+func namesVisitor(tag string) bool {
+	return tag != "" && tag != unknownVisitor
+}
+
 // warnedVisitor makes warnVisitor report once per process.
 var warnedVisitor = new(sync.Once)
+
+// warnedNamedSession makes warnVisitor report a SnapshotVisitor name over
+// the framework's session once per process.
+var warnedNamedSession = new(sync.Once)
 
 // warnVisitor reports once, in development mode, a page that declares a
 // snapshot for a request with cookies but neither the framework's session
 // nor a name SnapshotVisitor gave: with a session cookie of the
-// application's own, every visitor of a tab shares one tag.
+// application's own, every visitor of a tab shares one tag. It reports
+// once too a render with both a SnapshotVisitor name and the framework's
+// session: the name replaces the session's visitor, so a constant one
+// keeps a layout's live content and state across sign-ins.
 func warnVisitor(rc *render.Context, r *http.Request) {
 	rec := render.RequestFrom(r.Context())
-	if !render.Dev || rec == nil || !rc.DeclaresState("s") || len(r.Cookies()) == 0 || currentSession(rec) != "" {
+	if !render.Dev || rec == nil {
 		return
 	}
-	if _, named := rec.Visitor(); !named {
+	_, named := rec.Visitor()
+	session := currentSession(rec) != ""
+	switch {
+	case named && session:
+		warnedNamedSession.Do(func() {
+			slog.Warn("ui: the name ui.SnapshotVisitor gave replaces the visitor of the framework's session: "+
+				"snapshots, layout live shards and live state are kept per that name; with ui.StartSession call nothing, "+
+				"or give a name that differs for every visitor and changes at every sign-in and sign-out", "path", r.URL.Path)
+		})
+	case !named && !session && rc.DeclaresState("s") && len(r.Cookies()) > 0:
 		warnedVisitor.Do(func() {
 			slog.Warn("ui: a page declares a Snapshot for a request with cookies but no session of ui.StartSession: "+
 				"if the application keeps sessions by a cookie of its own, call ui.SnapshotVisitor in its middleware, or the visitors of a tab share the snapshots", "path", r.URL.Path)

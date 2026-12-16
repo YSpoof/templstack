@@ -42,6 +42,9 @@ const element = (values) =>
 test("the event view reads whether a toggled element is open", () => {
   assert.equal(eventView(element({}), { newState: "open" }).open(), true);
   assert.equal(eventView(element({ open: true }), { newState: "closed" }).open(), false);
+  // A beforetoggle event, fired before the state changes, has the state it goes to.
+  assert.equal(eventView(element({ open: false }), { type: "beforetoggle", newState: "open" }).open(), true);
+  assert.equal(eventView(element({ open: true }), { type: "beforetoggle", newState: "closed" }).open(), false);
   assert.equal(eventView(element({ open: true }), {}).open(), true);
   assert.equal(eventView(element({ open: false }), {}).open(), false);
   assert.equal(eventView(element({}), {}).open(), false);

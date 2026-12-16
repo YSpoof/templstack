@@ -74,7 +74,12 @@ The runtime follows a link in place only when the fetched response carries
 such as an uploaded file that copies a page's head, must never be bound as a
 page of the application. Your job: never set `X-Templstack-Page` on a response of
 your own. [`ui/build.go`, `ui/render.go`, `browser/navigatePage.js`,
-`browser/bind.js`]
+`browser/bind.js`] A page keeps its layouts across a navigation without
+comparing what their live shards and live state show only when it names
+its visitor (the framework's session or `ui.SnapshotVisitor`), so another
+visitor's page replaces the body: a page that names none compares every
+byte (`docs/layouts.md`, The rule). [`ui/snapshot.go` `namesVisitor`,
+`browser/region.js` `refreshKept`]
 
 ## Messages and storage events
 

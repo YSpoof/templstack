@@ -5,8 +5,16 @@
 // width of its element with a Style binding, menuStyle), the visitor, the
 // head digest, nodes of the test's own in the layout and the
 // region (extra), calls held for the test to answer (holdCalls), and
-// answers of the test's own by path. The live connection and the updates
-// of its names go to streamed fakes (live, names).
+// answers of the test's own by path. With liveMenu the menu is live, of
+// generation liveGen, with the arguments menuArgs. The live connection and
+// the updates of its names go to streamed fakes (live, names). With
+// scroller, the region stands in a main element of that style (its
+// overflow, fakeOverflow.mjs). With nestedLive, the menu's shard answers
+// (not the pages) hold a live shard app.inner.
+// count is the value the layout's counter (signal 0) starts from.
+// With parts, a function of the path, the pages are of development mode
+// and announce the frame's parts it gives, and the frame digest of their
+// JSON.
 import { setImmediate } from "node:timers/promises";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../bind.js";
@@ -15,6 +23,7 @@ import { asPage, comment, fakeFetch, h, makeDocument, on, testBuild, withToken }
 import { blocked } from "./fakeStyle.mjs";
 import { fakeWindow } from "./navigateHistoryFake.mjs";
 import { streamFetch } from "./fakeStream.mjs";
+import { withOverflow } from "./fakeOverflow.mjs";
 import { reactive } from "./testStart.mjs";
 import "./fakeDomExtra.mjs";
 
@@ -51,7 +60,7 @@ const tokenOf = () => `TESTTOKENTESTTOKENTESTTO${String.fromCharCode(65 + (rende
  * frames gives each path its layout: /c/... another one, with another
  * frame digest. guard: the layout's guard is true.
  */
-export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: false, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false };
+export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null };
 
 /**
  * region returns the page region of path. With layout.tableRegion the
@@ -66,6 +75,7 @@ const region = (path) => {
     ...(layout.extra?.(path).region ?? []),
   ];
   if (layout.tableRegion) return [...content, h("table", {}, comment("ts& page"), comment("/ts&"))];
+  if (layout.scroller !== null) return [h("main", { id: "main", style: layout.scroller }, comment("ts& page"), ...content, comment("/ts&"))];
   return [comment("ts& page"), ...content, comment("/ts&")];
 };
 
@@ -80,9 +90,9 @@ const tab = [2, "t", "", ["q", "tab", ""]];
  * placeholder when deferred, else the visitor's menu.
  */
 const menu = () => {
-  const words = [layout.deferMenu ? "defer" : "", layout.liveMenu ? "live=0" : ""].filter(Boolean).join(" ");
+  const words = [layout.deferMenu ? "defer" : "", layout.liveMenu ? `live=${layout.liveGen}` : ""].filter(Boolean).join(" ");
   const content = layout.deferMenu ? [h("span", { id: "menu" }, "loading")] : menuContent(layout.menu);
-  return [comment(`ts# app.menu 1 ${words ? `${words} ` : ""}[]`), ...content, comment("/ts#")];
+  return [comment(`ts# app.menu 1 ${words ? `${words} ` : ""}${JSON.stringify(layout.menuArgs)}`), ...content, comment("/ts#")];
 };
 
 /**
@@ -92,8 +102,9 @@ const menu = () => {
  * layout.menuStyle, an element whose width is the signal "1:1", rendered
  * as width, the same way.
  */
-const menuContent = (who, q = "", width = layout.menuStyle) => [
+const menuContent = (who, q = "", width = layout.menuStyle, nested = false) => [
   h("span", { id: "menu" }, `signed ${who}`),
+  ...(nested ? [comment("ts# app.inner 1.1 live=3 []"), h("i", { id: "inner" }, "inner"), comment("/ts#")] : []),
   ...(layout.menuInput ? [h("input", { id: "q", "data-ts-model": JSON.stringify([["1:0", "t", q]]) })] : []),
   ...(width === null ? [] : [menuStyled(width)]),
 ];
@@ -114,20 +125,22 @@ const menuStyled = (width) => blocked(h("b", { id: "menuStyled", style: `display
 export const page = (path) => {
   const token = tokenOf();
   const other = path.startsWith("/c");
-  const frame = other ? "frame2" : "frame1";
+  const parts = layout.parts?.(path) ?? null;
+  const frame = parts !== null ? JSON.stringify(parts) : other ? "frame2" : "frame1";
+  const dev = parts === null ? {} : { "data-templstack-dev": "test", "data-templstack-frameparts": JSON.stringify(parts) };
   const doc = makeDocument(
     h(
       "html",
       {},
-      h("head", {}, h("script", { src: runtimeUrl, "data-templstack-build": testBuild, "data-templstack-head": layout.head, "data-templstack-token": token, "data-templstack-frame": frame, ...(layout.visitor === null ? {} : { "data-templstack-visitor": layout.visitor }) })),
+      h("head", {}, h("script", { src: runtimeUrl, "data-templstack-build": testBuild, "data-templstack-head": layout.head, "data-templstack-token": token, "data-templstack-frame": frame, ...dev, ...(layout.visitor === null ? {} : { "data-templstack-visitor": layout.visitor }) })),
       h(
         "body",
         { class: other ? "other" : "app" },
         h("nav", {}, h("a", { href: "/a", id: "to/a" }), h("a", { href: "/b", id: "to/b" }), h("a", { href: "/c", id: "to/c" }), h("a", { href: "/b?tab=z", id: "to/bz" })),
         h("p", { id: "tab" }, ...reactive("e2.0", [tab], "")),
         h("button", { id: "setTab", ...on("click", "e2.7", [tab]) }),
-        h("p", { id: "count" }, ...reactive("e2.0", [[0, "i", "0"]], "0")),
-        h("button", { id: "inc", ...on("click", "e2.1", [[0, "i", "0"]]) }),
+        h("p", { id: "count" }, ...reactive("e2.0", [[0, "i", layout.count]], layout.count)),
+        h("button", { id: "inc", ...on("click", "e2.1", [[0, "i", layout.count]]) }),
         h("button", { id: "save", ...on("click", "e2.5", ["app.save"]) }),
         h("form", { id: "layout", "data-ts-e2.2": `t leave ${JSON.stringify(["layout"])}`, "data-ts-e2.3": `t mount ${JSON.stringify(["layout"])}` }),
         h("form", { id: "guard", "data-ts-e2.4": `g leave ${JSON.stringify([[1, "b", layout.guard], "Leave the layout?"])}` }),
@@ -155,9 +168,9 @@ export const page = (path) => {
  */
 export const setup = async (t, options = {}) => {
   log.length = 0;
-  Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false }, options);
+  Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null }, options);
   const own = options.answer ?? (() => undefined);
-  const window = fakeWindow("/a");
+  const window = withOverflow(fakeWindow("/a"));
   // The runtime finds a window's members on its prototype, as in browsers:
   // the live connection and window handlers listen there.
   Object.setPrototypeOf(window, { addEventListener: window.addEventListener, removeEventListener: window.removeEventListener, dispatchEvent: (event) => window.fire(event.type, event) });
@@ -181,7 +194,7 @@ export const setup = async (t, options = {}) => {
       const q = r.body?.signals?.["1:0"]?.[1] ?? "";
       const width = r.body?.signals?.["1:1"]?.[1] ?? layout.menuStyle;
       const html = `menu ${layout.menu} q=${q} width=${width}`;
-      doc.fragments.set(html, () => menuContent(layout.menu, q, width).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
+      doc.fragments.set(html, () => menuContent(layout.menu, q, width, layout.nestedLive).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
       return [200, "text/html", html, "", { "X-Templstack-Token": "SHARDTOKENSHARDTOKENSHARD2" }];
     }
     return own(path, r) ?? [200, "text/html", path];
@@ -205,6 +218,7 @@ export const setup = async (t, options = {}) => {
   t.after(() => Object.assign(globalThis, originals));
   const token = doc.querySelector("script").getAttribute("data-templstack-token");
   const current = { owner: startRuntime(doc, table, { token, fetch }) };
+  t.after(() => current.owner.dispose()); // a live connection's timers end with it
   const swaps = [];
   doc.addEventListener("templstack:navigate", (event) => swaps.push([new URL(event.detail.url).pathname, event.detail.swap]));
   install(

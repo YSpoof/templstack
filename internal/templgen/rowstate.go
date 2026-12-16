@@ -42,7 +42,7 @@ func (r *rewriter) rowState(v *types.Var) bool {
 			loops = append(loops, n)
 		case *ast.AssignStmt:
 			for i, lhs := range n.Lhs {
-				if id, ok := lhs.(*ast.Ident); ok && r.pkg.Info.Defs[id] == v && i < len(n.Rhs) && rxCall(r.pkg.Info, n.Rhs[i]) == "State" {
+				if id, ok := lhs.(*ast.Ident); ok && r.pkg.Info.Defs[id] == v && i < len(n.Rhs) && isStateCall(rxCall(r.pkg.Info, n.Rhs[i])) {
 					decl = n
 				}
 			}

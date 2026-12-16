@@ -41,15 +41,21 @@ type table struct {
 	// table that declared an identity twice would be refused whole.
 	seen  map[string]bool
 	forms map[[2]string]int // the index of the instance's entry
-	// formsOutside marks the form entries captured at least once outside
-	// the page region (InRegion): the layouts' forms, which FrameTable
-	// holds.
+	// formsOutside marks the form entries captured at least once in the
+	// frame (InFrame): the layouts' forms, which FrameTable holds.
 	formsOutside []bool
 	// signals and formEntries are the entries, encoded, in order of first
 	// capture; a derived value's slot is reserved before its payload is
 	// written, so it precedes what it captures.
 	signals     []jsontext.Value
 	formEntries []jsontext.Value
+	// keys are the identities (ID.Text) of signals, entry by entry;
+	// framed holds those captured at least once outside every opaque span
+	// (Context.Opaque), which FrameTable may hold.
+	keys   []string
+	framed map[string]bool
+	// marks are the marks of live state (live.go).
+	marks liveMarks
 	// held are the signals of shard scopes HoldState noted, written at the
 	// table's end unless a marker captured them; heldOnly counts the
 	// entries written so, the last of signals.
@@ -87,7 +93,7 @@ func (rc *Context) Code() []string {
 // its signal table, which SignalTable returns. Only the page render and a
 // shard's render again call it: they own the end of their output.
 func (rc *Context) KeepTable() {
-	rc.table = &table{seen: map[string]bool{}, forms: map[[2]string]int{}}
+	rc.table = &table{seen: map[string]bool{}, forms: map[[2]string]int{}, framed: map[string]bool{}}
 }
 
 // PauseTable makes the captures of rc written until resume is called inline
@@ -118,7 +124,7 @@ func (t *table) writeHeld() {
 	before := len(t.signals)
 	for _, c := range t.held {
 		if id, value, ok := SignalOf(c); ok {
-			_, _ = t.recordSignal(id, func() (any, error) { return writer{}.signal("signal", id, value) })
+			_, _ = t.recordSignal(id, func() (any, error) { return writer{}.signal("signal", id, value) }, false)
 		}
 	}
 	t.heldOnly += len(t.signals) - before
@@ -158,21 +164,27 @@ func (rc *Context) ShownTable() string {
 // FrameTable returns the entries of the render's table that belong to the
 // layouts around the page region, one per line: the signals and derived
 // values whose identity lies outside the region's scope (RegionInstance)
-// that a marker captured, and the forms captured outside the region
-// (InRegion), and the results of the consumer reads of resources made
-// outside the region. It is part of the frame digest (ui.PageRegion): what
-// the layouts' markers start from. The shard state no marker captured is left
-// out, as ShownTable leaves it out.
+// that a marker outside every opaque span (Opaque) captured, the forms
+// captured in the frame (InFrame), and the results of the consumer reads
+// of resources made in the frame. It is part of the frame digest
+// (ui.PageRegion): what the layouts' markers start from. The shard state no
+// marker captured is left out, as ShownTable leaves it out; so is the state
+// only a layout's live shard's content captures, which it declares or got
+// as an argument, whose capture in the shard's start comment counts. Live
+// state counts without its value, and the state declared in a block body
+// rendered from it not at all (live.go).
 func (rc *Context) FrameTable() string {
 	if rc == nil || rc.table == nil {
 		return ""
 	}
 	t := rc.table
 	var b strings.Builder
-	for _, e := range t.signals[:len(t.signals)-t.heldOnly] {
-		if !bytes.HasPrefix(e, []byte(`["0:`)) && !bytes.HasPrefix(e, []byte(`["0.`)) {
-			b.Write(e)
-			b.WriteByte('\n')
+	for i, e := range t.signals[:len(t.signals)-t.heldOnly] {
+		if t.framed[t.keys[i]] && !bytes.HasPrefix(e, []byte(`["0:`)) && !bytes.HasPrefix(e, []byte(`["0.`)) {
+			if e = t.marks.frameEntry(t.keys[i], e); e != nil {
+				b.Write(e)
+				b.WriteByte('\n')
+			}
 		}
 	}
 	for i, e := range t.formEntries {
@@ -238,8 +250,10 @@ func reference(id ID) []any { return []any{id.Wire()} }
 
 // recordSignal records the entry of a signal at its first capture, encoded
 // then, and returns the reference. entry is called only for the first.
-func (t *table) recordSignal(id ID, entry func() (any, error)) (any, error) {
+// framed says that the capture is outside every opaque span.
+func (t *table) recordSignal(id ID, entry func() (any, error), framed bool) (any, error) {
 	key := id.Text()
+	t.framed[key] = t.framed[key] || framed
 	if t.seen[key] {
 		return reference(id), nil
 	}
@@ -253,20 +267,24 @@ func (t *table) recordSignal(id ID, entry func() (any, error)) (any, error) {
 	}
 	t.seen[key] = true
 	t.signals = append(t.signals, raw)
+	t.keys = append(t.keys, key)
+	t.marks.noteForm(key, value)
 	return reference(id), nil
 }
 
 // recordDerived records the entry of a derived value with a reference at
 // its first capture: its slot is taken first, then its payload is written,
-// which records what it captures after it.
-func (t *table) recordDerived(id ID, payload func() (any, error)) (any, error) {
+// which records what it captures after it. framed is recordSignal's.
+func (t *table) recordDerived(id ID, payload func() (any, error), framed bool) (any, error) {
 	key := id.Text()
+	t.framed[key] = t.framed[key] || framed
 	if t.seen[key] {
 		return reference(id), nil
 	}
 	t.seen[key] = true
 	slot := len(t.signals)
 	t.signals = append(t.signals, nil)
+	t.keys = append(t.keys, key)
 	value, err := payload()
 	var raw []byte
 	if err == nil {
@@ -277,6 +295,7 @@ func (t *table) recordDerived(id ID, payload func() (any, error)) (any, error) {
 		// no empty slot, and a later capture tries again.
 		delete(t.seen, key)
 		t.signals = append(t.signals[:slot], t.signals[slot+1:]...)
+		t.keys = append(t.keys[:slot], t.keys[slot+1:]...)
 		return nil, err
 	}
 	t.signals[slot] = raw

@@ -1,0 +1,33 @@
+// Package plain is the directory /plain: the same player bar under a
+// layout that declares the position with State. Its value differs on every
+// render, so every navigation between its pages replaces the body, and the
+// bar starts again.
+package plain
+
+import "github.com/yspoof/templstack/examples/live_layout/player"
+import "github.com/yspoof/templstack/ui"
+import . "github.com/yspoof/templstack/rx"
+
+// Layout is the root layout's twin with State: a chain of its own.
+//
+//templstack:layout bare
+templ Layout() {
+	{{ pos := State(ctx, player.At()) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Without LiveState</title>
+			<link rel="icon" href="data:,"/>
+			<style>main.page { overflow-y: auto; height: 60vh; }</style>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Home</a> · <a href="/plain">Plain</a> · <a href="/plain/more">More</a></nav>
+			@player.Bar(pos)
+			<main class="page">
+				{ children... }
+			</main>
+		</body>
+	</html>
+}

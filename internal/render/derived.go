@@ -30,10 +30,10 @@ func (w writer) derived(c any) (entry any, ok bool, err error) {
 	}
 	if t := w.rc.recording(); t != nil {
 		if ref == "" {
-			entry, err := t.recordSignal(id, func() (any, error) { return w.signal("derived value", id, value) })
+			entry, err := t.recordSignal(id, func() (any, error) { return w.signal("derived value", id, value) }, w.rc.opaque == 0)
 			return entry, true, err
 		}
-		entry, err := t.recordDerived(id, func() (any, error) { return w.full(id, ref, captures) })
+		entry, err := t.recordDerived(id, func() (any, error) { return w.full(id, ref, captures) }, w.rc.opaque == 0)
 		return entry, true, err
 	}
 	switch {

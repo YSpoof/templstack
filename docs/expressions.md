@@ -373,7 +373,7 @@ parameter of type `Event`:
 | `e.Checked()` | `bool`, the checked state of that element |
 | `e.Key()` | `string`, the key of a keyboard event |
 | `e.Detail()` | `string`, the detail of an event of the application (`docs/reactivity.md`) |
-| `e.Open()` | `bool`, in an `on.Toggle` handler: whether the element is open now |
+| `e.Open()` | `bool`, in an `on.Toggle` handler: whether the element is open now; in an `on.BeforeToggle` handler: whether it is going to be |
 | `e.ScrollLeft()`, `e.ScrollTop()` | `int`, how far that element is scrolled |
 | `e.ScrollWidth()`, `e.ScrollHeight()` | `int`, the size of its content |
 | `e.ClientWidth()`, `e.ClientHeight()` | `int`, the size of its visible area |
@@ -405,6 +405,10 @@ waits reads it first. A popover that saves a draft when it closes:
 <div popover { on.Toggle(func(e Event) { if !e.Open() { saved.Set(true) } })... }>
 ```
 
+In an `on.BeforeToggle` handler, which fires before the state changes, `e.Open()`
+is the state it goes to. Prefer it to `on.Toggle` to keep a signal that a click
+reads: `toggle` arrives later (`docs/refs.md`, "A popover beside its opener").
+
 The scroll and size methods return the element's property of the same name,
 rounded to an `int`. Reading them may force the browser to lay the page out,
 so they are read once, all six, the first time the handler calls one of
@@ -426,6 +430,8 @@ the pointer (`examples/carousel`):
 <div { on.ContextMenu(func(e Event) { x.Set(e.ClientX()); y.Set(e.ClientY()); menu.Set(true) }, on.Prevent)... }>
 <menu hidden?={ !menu.Get() } { Style("position: fixed", "left", Format(x.Get())+"px", "top", Format(y.Get())+"px")... }>
 ```
+
+In Chrome the keyboard's context menu (Shift+F10, the menu key) is also a `contextmenu` event, with pointer type `mouse`, at the centre of the focused element, so one handler covers mouse and keyboard; its `e.Button()` is -1, where a right click has 2 (`browser/e2e/contextmenukey_e2e_test.go`).
 
 `e.PointerType()` reads the event's `pointerType`, "" for an event that is
 not a pointer event; `e.Button()` and `e.Buttons()` read `button` (0 the

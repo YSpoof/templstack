@@ -40,6 +40,30 @@ func TestStyleRefLogsRefusedValueOnce(t *testing.T) {
 	}
 }
 
+// A Style without static declarations whose values are all empty writes no
+// style attribute, which a strict style policy then has nothing to report
+// (docs/reactivity.md, "Style under a strict policy"); a value, or a static
+// declaration, writes one.
+func TestStyleRefWritesNoAttributeWhenEmpty(t *testing.T) {
+	styleOf := func(static string, props ...StyleProp) (string, bool) {
+		for _, item := range StyleRef(context.Background(), static, props...).(templ.OrderedAttributes) {
+			if item.Key == "style" {
+				return item.Value.(string), true
+			}
+		}
+		return "", false
+	}
+	if text, ok := styleOf("", Prop("width", "", ""), Prop("left", "", "")); ok {
+		t.Errorf("empty values wrote style=%q", text)
+	}
+	if text, _ := styleOf("", Prop("width", "", ""), Prop("left", "", "4px")); text != "left:4px;" {
+		t.Errorf("a value wrote style=%q", text)
+	}
+	if text, _ := styleOf("color: red", Prop("width", "", "")); text != "color:red;" {
+		t.Errorf("a static declaration wrote style=%q", text)
+	}
+}
+
 // classRefBefore is ClassRef as it was before it kept the names in one
 // list and the attributes in one slice: a map of the names given, and the
 // class attribute and the markers in slices of their own.

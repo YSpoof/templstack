@@ -14,6 +14,9 @@ const limit = 10
 
 const home = "/home"
 
+// menuItem is a constant selector.
+const menuItem = "[role=menuitem]"
+
 // oddID is an id with characters a string literal escapes.
 const oddID = "a\"b</script>\u2028"
 
@@ -185,6 +188,9 @@ var Cases = map[string]any{
 	"byIDScrollSmooth":  func() { rx.ElementByID("list").ScrollIntoView(rx.Smooth) },
 	"refFullscreen":     func() { field.RequestFullscreen(); count.Set(1) },
 	"refPopoverAt":      func() { field.ShowPopoverAt(opener) },
+	"refFocusFirst":     func() { field.FocusFirst("[role=menuitem]:not([hidden])") },
+	"refFocusLast":      func() { field.FocusLast(menuItem) },
+	"byIDFocusFirst":    func() { rx.ElementByID("menu").FocusFirst("a, button") },
 	"refChildCenter":    func() { field.ScrollToChild(count.Get(), rx.AlignCenter, rx.Smooth) },
 	"byIDChildSmooth":   func() { rx.ElementByID("track").ScrollToChild(2, rx.Smooth) },
 	"refChildNearest":   func() { field.ScrollToChild(1, rx.AlignNearest) },

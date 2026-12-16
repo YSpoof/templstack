@@ -433,6 +433,19 @@ export const readFrame = (doc, options) => {
 export const readDev = (doc, options) => soleAnnouncement(doc, options, "data-templstack-dev");
 
 /**
+ * readFrameParts returns the parts of the frame doc's own script element
+ * announces in development mode (ui/frameparts.go), [[LABEL, DIGEST], ...],
+ * or null.
+ */
+export const readFrameParts = (doc, options) => {
+  try {
+    return JSON.parse(soleAnnouncement(doc, options, "data-templstack-frameparts"));
+  } catch {
+    return null;
+  }
+};
+
+/**
  * readWorker returns "" when doc's own script elements announce the service
  * worker (data-templstack-worker, ui.ServiceWorker), else null.
  */

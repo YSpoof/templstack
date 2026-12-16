@@ -2,12 +2,14 @@ package ui
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"hash"
 	"io"
+	"slices"
 
 	"github.com/a-h/templ"
 
@@ -66,42 +68,111 @@ func PageRegion(page templ.Component) templ.Component {
 // layouts' texts, attributes and markers, then table (render.FrameTable),
 // what the layouts' markers start from. The head has a digest of its own
 // (headDigest); the region's content, size and identities count for
-// nothing. Every occurrence of each of removed (the render's token, its
-// nonce) is left out: they differ per render. Each of the four parts is
-// hashed after its length, so no content can stand for a boundary. The
-// bytes are hashed where they are, without a copy of the page; 128 bits of
-// SHA-256.
-func frameDigest(doc []byte, hs *headState, table string, removed ...string) string {
-	if hs.regions != 1 {
-		return ""
-	}
-	headStart, headEnd, ok := headBounds(doc)
+// nothing. The span of each of cuts (render.Context.Cuts: a layout's live
+// shard) counts as its stand-in; a span that crosses a part's bounds
+// leaves the page without a digest. Every occurrence of each of removed
+// (the render's token, its nonce) is left out: they differ per render.
+// Each of the four parts is hashed after its length, so no content can
+// stand for a boundary. The bytes are hashed where they are, without a copy
+// of the page; 128 bits of SHA-256.
+func frameDigest(doc []byte, hs *headState, table string, cuts []render.Cut, removed ...string) string {
+	sections, ok := frameSections(doc, hs, cuts)
 	if !ok {
 		return ""
 	}
-	start, end := []byte(hs.regionStart), []byte(hs.regionEnd)
-	if bytes.Count(doc, start) != 1 || bytes.Count(doc, end) != 1 {
-		return ""
-	}
-	open, close := bytes.Index(doc, start), bytes.Index(doc, end)
-	if open < headEnd || close < open {
-		return ""
-	}
 	h := sha256.New()
-	for _, section := range [][]byte{doc[:headStart], doc[headEnd:open], doc[close+len(end):], []byte(table)} {
-		writeSection(h, section, removed)
+	for _, pieces := range sections {
+		writeSection(h, pieces, removed)
 	}
+	writeSection(h, [][]byte{[]byte(table)}, removed)
 	return hex.EncodeToString(h.Sum(nil)[:16])
 }
 
-// writeSection writes section to h as writeWithout does, after its length
-// once removed is taken out, so no content can stand for the boundary
-// between two sections.
-func writeSection(h hash.Hash, section []byte, removed []string) {
+// frameSections returns the sections of doc's frame: before the head,
+// between the head and the region, after the region, each in pieces with
+// the spans of cuts as their stand-ins (cutSection). ok is false for a
+// page without a frame digest: not one region, no head, or cuts that
+// overlap or cross a section's bounds.
+func frameSections(doc []byte, hs *headState, cuts []render.Cut) (sections [3][][]byte, ok bool) {
+	if hs.regions != 1 {
+		return sections, false
+	}
+	headStart, headEnd, ok := headBounds(doc)
+	if !ok {
+		return sections, false
+	}
+	start, end := []byte(hs.regionStart), []byte(hs.regionEnd)
+	if bytes.Count(doc, start) != 1 || bytes.Count(doc, end) != 1 {
+		return sections, false
+	}
+	open, close := bytes.Index(doc, start), bytes.Index(doc, end)
+	if open < headEnd || close < open {
+		return sections, false
+	}
+	spans, ok := cutSpans(doc, cuts)
+	if !ok {
+		return sections, false
+	}
+	for i, bounds := range [3][2]int{{0, headStart}, {headEnd, open}, {close + len(end), len(doc)}} {
+		if sections[i], ok = cutSection(doc, bounds[0], bounds[1], spans); !ok {
+			return sections, false
+		}
+	}
+	return sections, true
+}
+
+// cutSpans returns the spans cuts find in doc, in order; a cut that finds
+// none is left out, and so is a span inside another. ok is false when two
+// spans overlap otherwise.
+func cutSpans(doc []byte, cuts []render.Cut) (spans []render.Span, ok bool) {
+	for _, cut := range cuts {
+		if span, found := cut(doc); found {
+			spans = append(spans, span)
+		}
+	}
+	slices.SortFunc(spans, func(a, b render.Span) int { return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(b.End, a.End)) })
+	kept := spans[:0]
+	for _, span := range spans {
+		switch {
+		case len(kept) == 0 || span.Start >= kept[len(kept)-1].End:
+			kept = append(kept, span)
+		case span.End > kept[len(kept)-1].End:
+			return nil, false
+		}
+	}
+	return kept, true
+}
+
+// cutSection returns the section doc[from:to] in pieces, each span of
+// spans (cutSpans) inside it as its stand-in; ok is false when a span
+// crosses its bounds.
+func cutSection(doc []byte, from, to int, spans []render.Span) (pieces [][]byte, ok bool) {
+	at := from
+	for _, span := range spans {
+		if span.End <= from || span.Start >= to {
+			continue
+		}
+		if span.Start < from || span.End > to {
+			return nil, false
+		}
+		pieces = append(pieces, doc[at:span.Start], []byte(span.With))
+		at = span.End
+	}
+	return append(pieces, doc[at:to]), true
+}
+
+// writeSection writes the pieces of a section to h, each as writeWithout
+// does, after the section's length once removed is taken out, so no
+// content can stand for the boundary between two sections.
+func writeSection(h hash.Hash, pieces [][]byte, removed []string) {
 	var n counter
-	writeWithout(&n, section, removed)
+	for _, piece := range pieces {
+		writeWithout(&n, piece, removed)
+	}
 	h.Write(binary.BigEndian.AppendUint64(nil, uint64(n)))
-	writeWithout(h, section, removed)
+	for _, piece := range pieces {
+		writeWithout(h, piece, removed)
+	}
 }
 
 // counter is a writer that counts the bytes written to it.

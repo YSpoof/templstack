@@ -35,6 +35,9 @@ type headState struct {
 	regionStart, regionEnd string
 	regions                int
 	frame                  string
+	// parts are the frame's parts in development mode (frameParts), "" in
+	// production.
+	parts string
 }
 
 // withHead returns ctx for a page render that fills in the head digest.
@@ -84,6 +87,9 @@ func finishHead(html []byte, hs *headState, rc *render.Context, policy string) (
 		attr = ` data-templstack-head="` + withPolicy(digest, policy) + `"`
 		if hs.frame != "" {
 			attr += ` data-templstack-frame="` + hs.frame + `"`
+		}
+		if hs.parts != "" {
+			attr += ` data-templstack-frameparts="` + strings.ReplaceAll(hs.parts, `"`, "&#34;") + `"`
 		}
 	}
 	return bytes.ReplaceAll(html, []byte(hs.attr), []byte(attr)), nil

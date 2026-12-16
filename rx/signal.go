@@ -95,6 +95,22 @@ func State[T any](ctx context.Context, initial T) Signal[T] {
 	return s
 }
 
+// LiveState is State for state that something on the page keeps current
+// in the browser: a restarting stream, a server event, a timer. In a
+// layout that stays on screen the browser's value is newer than a new
+// render's, so the value does not decide whether the layout stays: the
+// frame digest (docs/layouts.md) leaves it out where the browser follows
+// it, in a reactive text, attribute, Class, Style, Bind or block. Where it
+// is rendered otherwise (a component's argument, plain Go, a shard's
+// argument) it counts, and `templstack generate` warns. In a page, and
+// inside any shard (a layout's too, whose content is the server's), it is
+// State.
+func LiveState[T any](ctx context.Context, initial T) Signal[T] {
+	s := State(ctx, initial)
+	s.state.rc.MarkLive(s.state.id)
+	return s
+}
+
 // Get returns the current value.
 func (s Signal[T]) Get() T {
 	return s.state.value
