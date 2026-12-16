@@ -41,6 +41,7 @@ type sharedNames struct {
 	FloatTexts       []sharedCase `json:"floatTexts"`
 	StateKeys        []sharedCase `json:"stateKeys"`
 	KeepNames        []sharedCase `json:"keepNames"`
+	StoredKeys       []sharedCase `json:"storedKeys"`
 }
 
 type sharedLimits struct {
@@ -51,6 +52,7 @@ type sharedLimits struct {
 	FieldsPerStruct  int `json:"fieldsPerStruct"`
 	DescriptorBytes  int `json:"descriptorBytes"`
 	QueryValueBytes  int `json:"queryValueBytes"`
+	StoredBytes      int `json:"storedBytes"`
 	// The browser's alone (browser/snapshot.js): read by its test.
 	SnapshotBytes   int `json:"snapshotBytes"`
 	SnapshotEntries int `json:"snapshotEntries"`
@@ -91,6 +93,7 @@ func TestSharedNames(t *testing.T) {
 		{"intTexts", names.IntTexts, func(s string) bool { _, err := parseInt(s, 64); return err == nil }},
 		{"floatTexts", names.FloatTexts, func(s string) bool { _, err := parseFloat(s); return err == nil }},
 		{"stateKeys", names.StateKeys, ValidStateKey},
+		{"storedKeys", names.StoredKeys, ValidStorageKey},
 	} {
 		if len(rule.cases) < 10 {
 			t.Errorf("%s: %d cases", rule.name, len(rule.cases))
@@ -116,6 +119,7 @@ func TestSharedLimits(t *testing.T) {
 		{"fieldsPerStruct", maxStructFields, limits.FieldsPerStruct},
 		{"descriptorBytes", maxDescriptorLength, limits.DescriptorBytes},
 		{"queryValueBytes", QueryValueBytes, limits.QueryValueBytes},
+		{"storedBytes", StoredBytes, limits.StoredBytes},
 	} {
 		if c.got != c.wanted {
 			t.Errorf("%s: the server has %d, the table %d", c.name, c.got, c.wanted)

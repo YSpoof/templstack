@@ -22,6 +22,7 @@ package rx
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 
 	"github.com/yspoof/templstack/internal/render"
@@ -69,7 +70,8 @@ type signalState[T any] struct {
 	rc    *render.Context
 	value T
 	// binding is the binding member of the signal's entries, nil but for
-	// URL state (query.go).
+	// URL state (query.go), snapshots (snapshot.go) and storage signals
+	// (storage.go).
 	binding []any
 }
 
@@ -97,8 +99,13 @@ func (s Signal[T]) Get() T {
 	return s.state.value
 }
 
-// Set replaces the current value.
+// Set replaces the current value. A storage signal (LocalStorage,
+// SessionStorage) refuses it on the server, which cannot write the
+// browser's storage: set it in an event handler or an Effect.
 func (s Signal[T]) Set(value T) {
+	if b := s.state.binding; len(b) == 2 && (b[0] == "l" || b[0] == "t") {
+		panic(fmt.Sprintf("rx.Signal.Set: storage signal %q: the server cannot write the browser's storage; set it in an event handler or an Effect function, which run in the browser", b[1]))
+	}
 	s.state.value = value
 }
 

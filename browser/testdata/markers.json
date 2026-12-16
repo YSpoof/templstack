@@ -614,9 +614,12 @@
  "signalBindings": [
   {"value": "q", "valid": true},
   {"value": "s", "valid": true},
+  {"value": "l", "valid": true},
+  {"value": "t", "valid": true},
   {"value": "", "valid": false},
   {"value": "Q", "valid": false},
   {"value": "x", "valid": false},
-  {"value": "qs", "valid": false}
+  {"value": "qs", "valid": false},
+  {"value": "L", "valid": false}
  ]
 }

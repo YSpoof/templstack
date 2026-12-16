@@ -46,6 +46,9 @@ type Context struct {
 	// stateKeys are the keys of URL state and snapshots the render declared,
 	// "KIND KEY" (query.go).
 	stateKeys map[string]bool
+	// storageKeys are the storage signals the render declared, "KIND KEY"
+	// to the signature of the first declaration (storage.go).
+	storageKeys map[string]string
 	// table is the signal table of a page or shard render (table.go), nil
 	// in every other render.
 	table *table

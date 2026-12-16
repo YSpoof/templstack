@@ -1,0 +1,25 @@
+package storage
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+var grid = ui.NewShard1("templgenTest.storageErrors", Grid)
+
+templ Grid(favs Signal[[]string]) {
+	{{ cart := LocalStorage(ctx, "cart", []string{}) }}
+	{{ seen := SessionStorage(ctx, "te2:seen", false) }}
+	<p>@Text(len(favs.Get())) @Text(len(cart.Get())) @Text(seen.Get())</p>
+}
+
+templ Page(name string) {
+	{{ a := LocalStorage(ctx, name, 0) }}
+	{{ b := LocalStorage(ctx, "templstack:favs", 0) }}
+	{{ c := SessionStorage(ctx, "TemplStack.x", "") }}
+	{{ d := SessionStorage(ctx, "a b", "") }}
+	{{ e := LocalStorage(ctx, "te2:favorites", []string{}) }}
+	<p>@Text(a.Get()) @Text(b.Get()) @Text(c.Get()) @Text(d.Get())</p>
+	@grid.Defer(e, Text("…"))
+}

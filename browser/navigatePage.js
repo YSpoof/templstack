@@ -69,7 +69,9 @@ export const pendingDelay = 200; // ms
  * copiesAttribute reports whether a navigation copies the html element's
  * attribute name from the new page. data-templstack,
  * data-templstack-pending, data-templstack-busy and data-templstack-live
- * are the runtime's own marks and stay. Bindings on the html element are not supported: the element stays
+ * are the runtime's own marks and stay. data-templstack-stored is copied,
+ * and so removed, on purpose: runtime.js sets it again once the new page is
+ * bound, in the same task. Bindings on the html element are not supported: the element stays
  * across navigations, so its markers (data-ts-...) are neither copied nor
  * removed.
  */

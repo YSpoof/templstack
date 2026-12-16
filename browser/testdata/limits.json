@@ -7,5 +7,6 @@
  "descriptorBytes": 4096,
  "queryValueBytes": 1024,
  "snapshotBytes": 65536,
- "snapshotEntries": 50
+ "snapshotEntries": 50,
+ "storedBytes": 65536
 }

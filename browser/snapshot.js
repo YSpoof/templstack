@@ -12,7 +12,7 @@
 import { get, has } from "./dom.js";
 import { pendingWrites } from "./handlers.js";
 import { untracked } from "./reactive.js";
-import { stateSignals } from "./urlState.js";
+import { reportOnce, stateSignals } from "./urlState.js";
 import { decodeValue, encodeValue, parseValueType } from "./wire.js";
 
 /**
@@ -67,12 +67,6 @@ const storageOf = (window) => {
 };
 
 const reported = new Set();
-
-const reportOnce = (what, error) => {
-  if (reported.has(what)) return;
-  reported.add(what);
-  console.error(`templstack: ${what}`, ...(error === undefined ? [] : [error]));
-};
 
 const isPlainObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -195,7 +189,7 @@ export const storeSnapshot = (document, entryKey, url, build, visitor) => {
   try {
     storeIn(storageOf(window), document, entryKey, url, build, visitor);
   } catch (error) {
-    reportOnce("snapshots kept in memory: the session storage refused a write", error);
+    reportOnce(reported, "snapshots kept in memory: the session storage refused a write", error);
     refused.add(window);
     storeIn(memoryOf(window), document, entryKey, url, build, visitor);
   }
@@ -211,7 +205,7 @@ const storeIn = (storage, document, entryKey, url, build, visitor) => {
   for (const [key, e] of signals) values[key] = [e.typeText, encodeValue(parseValueType(e.typeText), untracked(() => e.signal.value()))];
   const text = JSON.stringify({ build, url: recordUrl(url), visitor, values });
   if (text.length > snapshotBytes) {
-    reportOnce(`snapshot not stored: its record is longer than ${snapshotBytes} characters`);
+    reportOnce(reported, `snapshot not stored: its record is longer than ${snapshotBytes} characters`);
     remove(storage, entryKey);
     return;
   }

@@ -10,14 +10,14 @@ import (
 
 func init() {
 	render.BindingOf = func(c any) []any {
-		if s, ok := c.(interface{ urlBinding() []any }); ok {
-			return s.urlBinding()
+		if s, ok := c.(interface{ binding() []any }); ok {
+			return s.binding()
 		}
 		return nil
 	}
 }
 
-func (s Signal[T]) urlBinding() []any { return s.state.binding }
+func (s Signal[T]) binding() []any { return s.state.binding }
 
 // Query returns a signal of the render, like State, whose value lives in the
 // page URL's query under key: {{ q := Query(ctx, "q", "") }}. The server

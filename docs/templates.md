@@ -51,7 +51,7 @@ context: render through `ui.Page`, or use `ui.NewContext(ctx)` in a test.
 `Get()` reads and `Set(v)` writes; copies of a `Signal[T]` share one value.
 `ui.Request(ctx)` is the `*http.Request` being rendered, or nil outside HTTP.
 The dot import brings these names: `State`, `Signal`, `Derived`, `Computed`,
-`Query`, `QueryFlag`, `Snapshot`, `Effect`, `If`, `Format`, `Text`, `Attr`,
+`Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Effect`, `If`, `Format`, `Text`, `Attr`,
 `Attrs`, `Join`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `BindOption`,
 `Lazy`, `Debounce`, `Class`, `Style`, `Append`, `With`, `Without`, `Event`,
 `Ref`, `ElementRef`, `ElementByID`, `Keep`, `ConfirmLeave`, `Dispatch`,

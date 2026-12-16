@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { clearLayers, computed, createRun, effect, endRun, readsLayered, signal, whenFlushed } from "../reactive.js";
+import { clearLayers, computed, createRun, effect, endRun, readsUnrendered, signal, whenFlushed } from "../reactive.js";
 
 const table = JSON.parse(readFileSync(new URL("../testdata/optimistic.json", import.meta.url), "utf8"));
 
@@ -94,7 +94,7 @@ test("a layer needs a run", () => {
   assert.throws(() => signal(0).optimistic(1, { signals: new Set() }), /SetOptimistic/);
 });
 
-test("readsLayered sees a layer read directly or through a computed", async () => {
+test("readsUnrendered sees a layer read directly or through a computed", async () => {
   const s = signal(1);
   const plain = signal(2);
   const through = computed(() => s.get() + 1);
@@ -103,15 +103,15 @@ test("readsLayered sees a layer read directly or through a computed", async () =
   const found = {};
   effect(() => {
     plain.get();
-    found.plain = readsLayered();
+    found.plain = readsUnrendered();
   });
   effect(() => {
     through.get();
-    found.through = readsLayered();
+    found.through = readsUnrendered();
   });
   effect(() => {
     s.value();
-    found.value = readsLayered();
+    found.value = readsUnrendered();
   });
   assert.deepEqual(found, { plain: false, through: true, value: false });
   endRun(run);

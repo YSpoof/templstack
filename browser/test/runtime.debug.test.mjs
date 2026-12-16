@@ -6,7 +6,7 @@ import { setImmediate as settle } from "node:timers/promises";
 import * as $ from "../expr.js";
 import { start } from "./testStart.mjs";
 import { start as startRuntime } from "../runtime.js";
-import { comment, fakeFetch, h, makeDocument, testToken } from "./fakeDom.mjs";
+import { comment, fakeFetch, h, makeDocument, testToken, withWindow } from "./fakeDom.mjs";
 import "./fakeDomExtra.mjs";
 
 const table = { e0: [[(n, s) => () => { n.set($.add(n.get(), 1n)); s.set(`${s.get()}!`); }, ["si", "st"]]] };
@@ -128,4 +128,17 @@ test("the list inside a shard follows a signal redeclared with another type", as
   for (let i = 0; i < 10; i++) await settle();
   assert.match(await loaded(list), /1:0 i = 7/);
   owner.dispose();
+});
+
+// A storage signal (add-storage-signals) shows the value read from storage,
+// not the declaration's own copy, which keeps the initial value.
+test("a storage signal is listed with its stored value", async (t) => {
+  const list = h("pre", { "data-ts-debug": "signals" });
+  const button = h("button", { "data-ts-e0.0": `e click ${JSON.stringify([[0, "i", "2"], [1, "t", "", ["l", "name"]]])}` });
+  const doc = makeDocument(button, list);
+  const window = withWindow(doc, "https://site.test/");
+  window.localStorage = { getItem: (key) => (key === "name" ? '"Ana"' : null), setItem: () => {}, removeItem: () => {} };
+  const owner = start(doc, table, { dev: true });
+  t.after(() => owner.dispose());
+  assert.equal(await loaded(list), `0 i = 2\n1 t = "Ana"`);
 });

@@ -1,0 +1,175 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Declaring storage signals
+`LocalStorage(ctx, key, initial)` and `SessionStorage(ctx, key, initial)`
+SHALL return a signal of the render, of any type that travels, used like a
+signal of `State`, whose value lives in the browser's `localStorage` or
+`sessionStorage` under `key`. The server SHALL render `initial` and SHALL
+NOT receive the stored value with the page request.
+
+#### Scenario: Favourites
+- **WHEN** a component declares `{{ favs := LocalStorage(ctx, "te2:favorites", []string{}) }}` and renders a marker reading it
+- **THEN** the page's HTML shows the state of `[]string{}`, and the browser shows the stored value once bound
+
+#### Scenario: Type that cannot travel
+- **WHEN** a render declares `LocalStorage(ctx, "k", map[string]int{})`
+- **THEN** the render fails with a message naming the function and the key
+
+### Requirement: Keys of storage signals
+A key SHALL be a constant string of an ASCII letter followed by ASCII
+letters, digits, `.`, `_`, `-` and `:`, at most 64 bytes, whose lowercase
+form does not start with `templstack`, by the same rule in the generator,
+the render and the browser, pinned in one shared table. The key SHALL be
+used in storage exactly as written.
+
+#### Scenario: Non-constant key
+- **WHEN** a template declares `LocalStorage(ctx, prefix+"favs", 0)`
+- **THEN** generation fails and says the key is a constant
+
+#### Scenario: Reserved prefix
+- **WHEN** a template declares `SessionStorage(ctx, "TemplStack.x", "")`
+- **THEN** generation fails and names the key rule
+
+#### Scenario: Declared in a shard component
+- **WHEN** a shard component declares `LocalStorage(ctx, "cart", []string{})`
+- **THEN** generation succeeds
+
+### Requirement: One signal per key
+Every declaration of one storage area and key in a page SHALL be one signal
+in the browser: a change through any of them SHALL show in all. Within one
+render the declarations SHALL agree on type and initial value, or the render
+SHALL fail naming the key; across renders (a shard answer) a declaration
+that disagrees SHALL be reported once and SHALL work in memory from its
+initial value.
+
+#### Scenario: Hearts of one listing
+- **WHEN** 100 cards each declare `LocalStorage(ctx, "te2:favorites", []string{})` and one heart adds an id
+- **THEN** every heart reading that id shows it
+
+#### Scenario: Disagreeing declarations
+- **WHEN** one render declares `LocalStorage(ctx, "n", 0)` and `LocalStorage(ctx, "n", 1)`
+- **THEN** the render fails with a message naming `n`
+
+### Requirement: Storage format
+A value SHALL be stored as the JSON text of its wire encoding: a slice of
+strings as a plain array, a string and a bool as plain JSON, an `int` and a
+`float64` as a string, a struct as an object of exactly its fields. Text that
+is missing, not JSON, not of the type, or longer than 65536 characters SHALL
+read as `initial` and the key SHALL stay untouched until the next write.
+
+#### Scenario: Data written before templstack
+- **WHEN** `localStorage` holds `["a","b"]` under `te2:favorites`
+- **THEN** the signal of type `[]string` holds `a` and `b`
+
+#### Scenario: Malformed text
+- **WHEN** the key holds `{bad` and the signal is then set to `["x"]`
+- **THEN** the page shows `initial` until the write, and the key holds `["x"]` after it
+
+### Requirement: Read when the page is bound
+The browser SHALL read every storage signal when the first binding that
+reads it is bound, before deferred or lazy shards load. Every
+binding that reads one SHALL write on its first run, text, attributes,
+classes and styles alike. After each page is bound the runtime SHALL
+set `data-templstack-stored` on `<html>`.
+
+#### Scenario: No flash after bind
+- **WHEN** the stored value differs from `initial` and the page is bound
+- **THEN** every binding reading the signal already shows the stored value, and `<html>` carries `data-templstack-stored`
+
+#### Scenario: Deferred shard
+- **WHEN** a shard placed with `Defer` takes the signal as an argument
+- **THEN** its first request carries the stored value
+
+### Requirement: Writes to storage
+A change of the signal SHALL be written to its storage: a value whose
+encoding equals `initial`'s SHALL remove the key, text longer than 65536
+characters SHALL NOT be written and SHALL be reported once, an unchanged
+value SHALL write nothing. Only the signal's value SHALL be written, never
+an optimistic value shown in its place.
+
+#### Scenario: Back to initial
+- **WHEN** a handler runs `favs.Set([]string{})` with initial `[]string{}`
+- **THEN** the key is removed from storage
+
+#### Scenario: Optimistic value
+- **WHEN** a handler shows an optimistic value of the signal
+- **THEN** storage keeps the signal's value
+
+### Requirement: Changes from other tabs and the back-forward cache
+A `storage` event of the same area and key SHALL set the signal from its new
+value without writing it back; a removed key or a cleared area SHALL set
+`initial`. A page shown again from the back-forward cache SHALL read every
+key again.
+
+#### Scenario: Second tab
+- **WHEN** two tabs show a heart of id `7` and one adds it
+- **THEN** the other tab's heart shows it, and that tab writes nothing
+
+#### Scenario: Cleared storage
+- **WHEN** another tab clears `localStorage`
+- **THEN** every local storage signal of the page holds its initial value
+
+### Requirement: Storage that is unavailable
+When the browser blocks a storage area or refuses a write, it SHALL be
+reported once per area and the refused keys SHALL be kept in memory per
+window: a navigation in place keeps them, a document load shows what storage
+holds (`initial` where it is blocked). A `storage` event for such a key, or
+a cleared area, SHALL drop it from memory.
+
+#### Scenario: Blocked storage
+- **WHEN** reading `localStorage` throws and a heart is toggled, then the visitor follows a link in place
+- **THEN** the heart shows the toggled state on both pages
+
+#### Scenario: Full storage
+- **WHEN** a write throws a quota error
+- **THEN** the value stays in the signal and in memory, and one error is reported
+
+### Requirement: Storage signals as shard arguments
+A shard that takes a storage signal as an argument SHALL be placed with
+`Defer` or `Lazy`; `Component` SHALL fail the render with a message that
+names the fix. A storage signal SHALL NOT be sent back with a shard request
+as the shard's scoped state, and a value a request carries for one as scoped
+state SHALL NOT be taken; as an argument it is sent under the argument's own
+identity.
+
+#### Scenario: Placed with Component
+- **WHEN** a page renders `grid.Component(favs)` with a `LocalStorage` signal
+- **THEN** the render fails with a message saying to place the shard with `Defer` or `Lazy`
+
+#### Scenario: Shard update
+- **WHEN** a shard's content declares the storage signal and its answer arrives
+- **THEN** no further request is queued for it
+
+#### Scenario: Forged request
+- **WHEN** a shard request carries a value for a storage signal declared in the shard
+- **THEN** the render uses `initial`
+
+### Requirement: Storage signals declared inside a shard
+A storage signal declared inside a shard SHALL NOT be passed as an argument
+to a shard placed there: the render SHALL fail with a message that says to
+declare it outside every shard and pass it in, since in the enclosing
+shard's render again `Defer` renders like `Component`.
+
+#### Scenario: Passed on from a shard
+- **WHEN** a shard's content declares `LocalStorage(ctx, "favs", []string{})` and renders `grid.Defer(favs, nil)`
+- **THEN** the render fails with a message saying to declare it outside every shard
+
+### Requirement: The server does not write storage
+Setting a storage signal on the server, during a render, SHALL fail the
+render with a message that says the server cannot write the browser's
+storage.
+
+#### Scenario: Set in a template
+- **WHEN** a template runs `{{ favs.Set([]string{"x"}) }}` on a `LocalStorage` signal
+- **THEN** the render fails with a message saying to set it in an event handler or an Effect
+
+### Requirement: The stored mark on every page
+The runtime SHALL set `data-templstack-stored` on `<html>` once a page is
+bound, on every page, also one without storage signals; a navigation in place
+SHALL remove it and set it again in the same task as the swap.
+
+#### Scenario: Navigation in place
+- **WHEN** a visitor follows a link in place to a page with hearts
+- **THEN** no frame shows a heart without the mark on `<html>`

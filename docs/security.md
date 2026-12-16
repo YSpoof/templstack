@@ -389,6 +389,20 @@ A restored value is set as any change: an effect that saves a draft
 (autosave) sends it again after a restore, under the account of the page it
 was restored into, which the tag makes the same visitor's.
 
+## Storage signals
+
+A storage signal (`LocalStorage`, `SessionStorage`, `docs/storedstate.md`)
+keeps its value in the browser's storage, readable and writable by any script
+of the origin, an injected one included, and by anyone at the computer: never
+a password, a token or a secret, and personal data only where it may stay on
+the computer (`SessionStorage` ends with the tab; scripts read it all the
+same).
+The visitor controls the value: wherever the server receives it (a shard or
+procedure argument) it is input, decoded into the declared type within the
+codec's limits, and the application checks the rest (known ids, counts, never
+a price). Storage belongs to the browser profile, not to the account: clear at
+sign-out what should not stay.
+
 ## URL state and path parameters
 
 `docs/securityanswers.md`, "URL state" and "Path parameters".

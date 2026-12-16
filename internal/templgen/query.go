@@ -10,13 +10,13 @@ import (
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// queries checks every call of Query, QueryFlag and Snapshot of package rx
-// in the file: the key a constant string by the key rule, and no
+// queries checks every call of Query, QueryFlag, Snapshot, LocalStorage and
+// SessionStorage of package rx in the file: the key a constant string by
+// its rule (storage keys have their own), and for the first three no
 // declaration in a shard component, where the URL cannot be the source and
 // a key could meet a second signal (add-url-state, add-snapshots,
-// add-query-flag). The type of the initial
-// value is the type checker's: Query's constraint names the four allowed
-// types.
+// add-query-flag, add-storage-signals). The type of the initial value is the
+// type checker's: Query's constraint names the four allowed types.
 func (r *rewriter) queries() {
 	shards := shardComponents(r.pkg)
 	for _, d := range r.ast.Decls {
@@ -31,10 +31,14 @@ func (r *rewriter) queries() {
 			}
 			id, _, _ := callee(nil, nil, call.Fun)
 			fn, ok := r.pkg.Info.Uses[id].(*types.Func)
-			if !ok || !isRxFunc(fn) || !slices.Contains([]string{"Query", "QueryFlag", "Snapshot"}, fn.Name()) || len(call.Args) < 2 {
+			if !ok || !isRxFunc(fn) || !slices.Contains([]string{"Query", "QueryFlag", "Snapshot", "LocalStorage", "SessionStorage"}, fn.Name()) || len(call.Args) < 2 {
 				return true
 			}
 			name, what := fn.Name(), "URL state"
+			if name == "LocalStorage" || name == "SessionStorage" {
+				r.storageKey(call.Args[1], name)
+				return true
+			}
 			if name == "Snapshot" {
 				what = "snapshot state"
 			}
@@ -51,5 +55,16 @@ func (r *rewriter) queries() {
 			}
 			return true
 		})
+	}
+}
+
+// storageKey checks the key of a call of name (LocalStorage,
+// SessionStorage): a constant string by the storage key rule.
+func (r *rewriter) storageKey(key ast.Expr, name string) {
+	if !r.constantName(key, "key of "+name, "favorites") {
+		return
+	}
+	if k := constant.StringVal(r.pkg.Info.Types[key].Value); !render.ValidStorageKey(k) {
+		r.errorAt(key.Pos(), "the key "+strconv.Quote(k)+" of "+name+" is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack")
 	}
 }

@@ -5,6 +5,11 @@ A signal whose value lives in the page URL's query: `Query` for a value,
 `docs/reactivity.md`, navigation between entries in `docs/navigation.md` ("URL
 state"); the example is `examples/urlstate`.
 
+URL state is one of two kinds of signals whose truth is in the browser. The
+other keeps its value in the browser's storage instead of the address:
+`LocalStorage` and `SessionStorage` (`docs/storedstate.md`), for state that
+belongs to the visitor's browser and should not be shared as a link.
+
 ```templ
 {{ q := Query(ctx, "q", "") }}
 {{ page := Query(ctx, "page", 1) }}

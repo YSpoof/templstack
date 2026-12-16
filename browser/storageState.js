@@ -1,0 +1,225 @@
+// Storage signals (add-storage-signals): signals declared with LocalStorage
+// and SessionStorage keep their value in the browser's storage, as the JSON
+// text of the wire encoding under the key given. Every declaration of one
+// area and key in a page is one signal, read while the page is bound: the
+// declaration's own signal (decodeSignal's, in ctx.signals) keeps the
+// server's initial value, so a shard answer that declares it again sees no
+// change, and storedOf maps it to the page's storage signal, which every
+// expression uses. A value read from storage is untrusted input: it is
+// decoded as strictly as a server payload, and anything else reads as the
+// initial value.
+
+import { own, check, decodeValue, encodeValue, signalInfo } from "./wire.js";
+import { signal, storedState } from "./reactive.js";
+import { reportOnce } from "./urlState.js";
+
+/**
+ * storedBytes is the longest JSON text kept under a key, in UTF-16 code
+ * units (testdata/limits.json).
+ */
+export const storedBytes = 65536;
+
+/**
+ * storageKinds are the kinds of a signal entry's binding member that name a
+ * storage area: l localStorage, t sessionStorage (testdata/markers.json,
+ * signalBindings).
+ */
+export const storageKinds = ["l", "t"];
+const areaNames = { l: "localStorage", t: "sessionStorage" };
+
+/**
+ * isStorageKey reports whether key may name a storage signal: an ASCII
+ * letter, then ASCII letters, digits, ".", "_", "-" and ":", at most 64
+ * bytes, not starting with "templstack" in any case, the prefix of the
+ * runtime's own keys (testdata/names.json, storedKeys).
+ */
+export const isStorageKey = (key) => typeof key === "string" && /^[A-Za-z][A-Za-z0-9._:-]{0,63}$/.test(key) && !key.toLowerCase().startsWith("templstack");
+
+/**
+ * storedOf maps each declaration's own signal to the page's storage signal
+ * of its area and key.
+ */
+export const storedOf = new WeakMap();
+
+// ---------------------------------------------------------------------------
+// The storage areas, with memory in place of what the browser refuses
+
+/**
+ * memories holds per window, for each area, the keys the browser refused to
+ * store (blocked storage, a full quota): key -> text, null for removed.
+ * They outlive the page, so a navigation in place keeps them; a document
+ * load starts without. reported holds the failures reported once.
+ */
+const memories = new WeakMap();
+const noWindow = {};
+
+const memoryOf = (view) => {
+  if (!memories.has(view)) memories.set(view, { l: new Map(), t: new Map(), reported: new Set() });
+  return memories.get(view);
+};
+
+const refused = (memory, area, error) => reportOnce(memory.reported, `storage ${areaNames[area]} kept in memory: the browser refused it`, error);
+
+/**
+ * areaOf returns the storage object of area, or null where it is blocked.
+ */
+const areaOf = (view, area) => {
+  try {
+    return view[areaNames[area]];
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * readText returns the text under key in area, or null.
+ */
+const readText = (view, area, key) => {
+  const memory = memoryOf(view);
+  if (memory[area].has(key)) return memory[area].get(key);
+  try {
+    return view[areaNames[area]].getItem(key);
+  } catch (error) {
+    refused(memory, area, error);
+    return null;
+  }
+};
+
+/**
+ * writeText stores text under key in area, or removes the key for null.
+ */
+const writeText = (view, area, key, text) => {
+  const memory = memoryOf(view);
+  try {
+    const storage = view[areaNames[area]];
+    if (text === null) storage.removeItem(key);
+    else storage.setItem(key, text);
+    memory[area].delete(key);
+  } catch (error) {
+    refused(memory, area, error);
+    memory[area].set(key, text);
+  }
+};
+
+// ---------------------------------------------------------------------------
+// The page's storage signals
+
+/**
+ * registries holds per page (ctx.page) its storage signals, "AREA KEY" ->
+ * entry, and the problems reported once. An entry is { area, key, signal,
+ * type, typeText, initial, initialText, lastText, held }: lastText is the
+ * text storage holds as last read or written, held the value last read or
+ * written, which the write back skips.
+ */
+const registries = new WeakMap();
+
+/**
+ * apply sets entry's signal from text read from storage (null: none): the
+ * decoded value, or the initial value for text that is missing, too long,
+ * not JSON or not of the type. Nothing is written back.
+ */
+const apply = (entry, text) => {
+  let value = entry.initial;
+  if (text !== null && text.length <= storedBytes) {
+    try {
+      value = decodeValue(entry.type, JSON.parse(text));
+    } catch {
+      // The initial value; the key stays as it is until the next write.
+    }
+  }
+  entry.lastText = text ?? entry.initialText;
+  entry.held = value;
+  entry.signal?.set(value);
+  return value;
+};
+
+/**
+ * write stores entry's value: its initial value removes the key, text over
+ * storedBytes is not written (reported once), the text storage holds
+ * already writes nothing.
+ */
+const write = (view, registry, entry, value) => {
+  if (value === entry.held) return;
+  entry.held = value;
+  const text = JSON.stringify(encodeValue(entry.type, value));
+  if (text === entry.lastText) return;
+  if (text.length > storedBytes) {
+    reportOnce(registry.reported, `storage ${JSON.stringify(entry.key)} not written: its text is longer than ${storedBytes} characters`);
+    return;
+  }
+  writeText(view, entry.area, entry.key, text === entry.initialText ? null : text);
+  entry.lastText = text;
+};
+
+/**
+ * registryOf returns the registry of ctx's page, created with the page's
+ * listeners: a storage event of an area and key sets its signal (a key of
+ * null, a cleared area, every key of it), and a page shown again from the
+ * back-forward cache reads every key again.
+ */
+const registryOf = (ctx) => {
+  if (registries.has(ctx.page)) return registries.get(ctx.page);
+  const registry = { entries: new Map(), reported: new Set() };
+  registries.set(ctx.page, registry);
+  const view = ctx.view;
+  if (typeof view?.addEventListener !== "function") return registry;
+  const listeners = {
+    storage: (e) => {
+      const area = storageKinds.find((a) => e.storageArea !== null && e.storageArea === areaOf(view, a));
+      if (area === undefined) return;
+      // The other tab's write is the truth now, also for a key this window
+      // kept in memory.
+      const memory = memoryOf(view)[area];
+      if (e.key === null) memory.clear();
+      else memory.delete(e.key);
+      for (const entry of registry.entries.values()) {
+        if (entry.area === area && (e.key === null || e.key === entry.key)) apply(entry, e.key === null ? null : e.newValue);
+      }
+    },
+    pageshow: (e) => {
+      if (!e.persisted) return;
+      for (const entry of registry.entries.values()) apply(entry, readText(view, entry.area, entry.key));
+    },
+  };
+  for (const [type, listener] of Object.entries(listeners)) {
+    view.addEventListener(type, listener);
+    ctx.page.onDispose(() => view.removeEventListener(type, listener));
+  }
+  return registry;
+};
+
+/**
+ * bindStorage binds the declaration s of a storage signal, whose entry's
+ * binding member is [KIND, KEY]: the first declaration of the area and key
+ * in the page reads storage and creates the page's storage signal, which
+ * writes its changes back; later ones of the same type and initial value
+ * map to it (storedOf). A malformed binding, or a declaration that
+ * disagrees, is reported once, and s works in memory from its initial
+ * value. It returns s.
+ */
+export const bindStorage = (s, binding, ctx) => {
+  const registry = registryOf(ctx);
+  const [area, key] = Array.isArray(binding) ? binding : [];
+  try {
+    check(Array.isArray(binding) && binding.length === 2 && storageKinds.includes(area) && isStorageKey(key), `malformed binding ${JSON.stringify(binding)}`);
+    const info = signalInfo.get(s);
+    const initialText = JSON.stringify(info.initial);
+    const name = `${area} ${key}`;
+    let entry = registry.entries.get(name);
+    if (entry === undefined) {
+      const view = ctx.view ?? noWindow;
+      entry = { area, key, type: info.type, typeText: info.typeText, initial: decodeValue(info.type, info.initial), initialText };
+      entry.signal = storedState(signal(apply(entry, readText(view, area, key))));
+      signalInfo.set(entry.signal, { ...info });
+      registry.entries.set(name, entry);
+      // The real value, never a guess (an optimistic layer); the first run
+      // reads the held value and writes nothing.
+      own({ ...ctx, owner: ctx.page }, () => write(view, registry, entry, entry.signal.value()), `storage ${key}`);
+    }
+    check(entry.typeText === info.typeText && entry.initialText === initialText, `storage ${key} declared with another type or initial value`);
+    storedOf.set(s, entry.signal);
+  } catch (error) {
+    reportOnce(registry.reported, `storage binding ${JSON.stringify(key ?? null)} skipped`, error);
+  }
+  return s;
+};

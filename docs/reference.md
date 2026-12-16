@@ -37,6 +37,7 @@ explains them. Every entry was checked against the code.
 | `data-templstack-noscroll` | on a link, GET form or ancestor: the destination keeps the scroll position; `docs/navigation.md` |
 | `data-templstack-preload` | `hover`, `visible` or `off`: prefetch; `docs/navigation.md` |
 | `data-templstack-pending` | set by the runtime: on the link being followed in place, and on the `html` element once a navigation in place has lasted 200 ms; `docs/navigation.md` |
+| `data-templstack-stored` | set by the runtime on the `html` element once a page is bound, after it read storage signals (`LocalStorage`, `SessionStorage`): CSS hides until then what would show the server's initial value; `docs/storedstate.md` |
 | `data-templstack-busy` | set by the runtime on the `html` element once procedure calls, streams, shard requests or form submissions have been under way without a break for 200 ms, removed when none is; not for a shard's poll (`Every`) or live refresh, a live connection, or the first load of a deferred or lazy shard, nor for a navigation in place (`data-templstack-pending`); see below |
 | `data-templstack-current` | `exact`, `prefix` or `off` on a link or ancestor: how links to the page on screen get `aria-current`; `docs/navigation.md` |
 | `aria-current="page"` | set by the runtime on links to the page on screen, unless the link has `aria-current` already; `docs/navigation.md` |
@@ -284,7 +285,8 @@ digest.
   `Ref`, `Signal`, `State`, `Style`, `Text`, `With`, `Without`;
   `ConfirmLeave`, the leave guard (`docs/navigation.md`); `Query` and
   `QueryFlag`, URL state (`docs/urlstate.md`); `Snapshot`, state kept with the history entry
-  (`docs/reactivity.md`);
+  (`docs/reactivity.md`); `LocalStorage` and `SessionStorage`, state kept in the
+  browser's storage (`docs/storedstate.md`);
   `Keep`, an element that keeps the visitor's version (`docs/shards.md`,
   `docs/navigation.md`); `ParseInt` and `ParseDecimal`, which read a decimal
   `int` and a decimal text times 10^places into a `ParsedInt` (`Value`, `OK`)
@@ -390,6 +392,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | a lazy shard's distance from the viewport when it loads | 200 px |
 | URL state: a value, the write delay | 1024 bytes (`browser/testdata/limits.json`), 300 ms |
 | snapshots: a record, records per tab | 65 536 characters, 50 (`browser/testdata/limits.json`) |
+| storage signals: the JSON text of a key | 65 536 characters (`browser/testdata/limits.json`) |
 
 The numbers of the first five rows are those of `browser/testdata/limits.json`.
 

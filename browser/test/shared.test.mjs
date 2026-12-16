@@ -17,6 +17,7 @@ import { keepable } from "../keep.js";
 import { start } from "./testStart.mjs";
 import { h, makeDocument } from "./fakeDom.mjs";
 import { bindingKinds, isStateKey, queryValueBytes } from "../urlState.js";
+import { storageKinds } from "../storageState.js";
 
 const table = (name) => JSON.parse(readFileSync(new URL(`../testdata/${name}`, import.meta.url), "utf8"));
 const names = table("names.json");
@@ -43,6 +44,7 @@ const known = [
     "floatTexts",
   "stateKeys",
   "keepNames",
+  "storedKeys",
 ];
 
 // parses reports whether fn runs without throwing.
@@ -54,7 +56,7 @@ const parses = (fn) => {
     return false;
   }
 };
-const limitKeys = ["bodyBytes", "elementsPerValue", "signalsPerScope", "valueDepth", "fieldsPerStruct", "descriptorBytes", "queryValueBytes", "snapshotBytes", "snapshotEntries"];
+const limitKeys = ["bodyBytes", "elementsPerValue", "signalsPerScope", "valueDepth", "fieldsPerStruct", "descriptorBytes", "queryValueBytes", "snapshotBytes", "snapshotEntries", "storedBytes"];
 
 test("the shared tables hold only keys this test knows", () => {
   assert.deepEqual(Object.keys(names).sort(), [...known].sort());
@@ -211,6 +213,6 @@ test("redirect destinations follow the shared table", () => {
 test("the runtime's URL-state rules are the shared tables'", () => {
   assert.ok(names.stateKeys.length >= 10);
   for (const c of names.stateKeys) assert.equal(isStateKey(c.value), c.valid, JSON.stringify(c.value));
-  for (const c of table("markers.json").signalBindings) assert.equal(bindingKinds.includes(c.value), c.valid, JSON.stringify(c.value));
+  for (const c of table("markers.json").signalBindings) assert.equal([...bindingKinds, ...storageKinds].includes(c.value), c.valid, JSON.stringify(c.value));
   assert.equal(queryValueBytes, limits.queryValueBytes);
 });

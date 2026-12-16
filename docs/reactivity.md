@@ -63,6 +63,12 @@ its captures, which the browser reads too. [`internal/render/table.go`,
 URL state, a signal whose value lives in the page URL's query (`Query`,
 `QueryFlag`), has its own page: `docs/urlstate.md`.
 
+## Stored state
+
+A signal whose value lives in the browser's `localStorage` or
+`sessionStorage` (`LocalStorage`, `SessionStorage`) has its own page:
+`docs/storedstate.md`.
+
 ## Snapshots
 
 ```templ

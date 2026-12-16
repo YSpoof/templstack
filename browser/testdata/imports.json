@@ -61,7 +61,8 @@
       "expr.js",
       "dom.js",
       "wire.js",
-      "reactive.js"
+      "reactive.js",
+      "storageState.js"
     ],
     "dynamic": []
   },
@@ -390,7 +391,8 @@
   "shardRequest.js": {
     "static": [
       "dom.js",
-      "wire.js"
+      "wire.js",
+      "storageState.js"
     ],
     "dynamic": []
   },
@@ -420,6 +422,14 @@
     "static": [
       "dom.js",
       "documentLoad.js"
+    ],
+    "dynamic": []
+  },
+  "storageState.js": {
+    "static": [
+      "wire.js",
+      "reactive.js",
+      "urlState.js"
     ],
     "dynamic": []
   },
@@ -478,6 +488,7 @@
       "refs.js",
       "shardRefresh.js",
       "urlState.js",
+      "storageState.js",
       "signalTable.js"
     ],
     "dynamic": []

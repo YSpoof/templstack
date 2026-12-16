@@ -7,6 +7,7 @@ import { text } from "./expr.js";
 import { set } from "./dom.js";
 import { own, signalInfo } from "./wire.js";
 import { signal } from "./reactive.js";
+import { storedOf } from "./storageState.js";
 
 const longest = 500; // characters of one value
 
@@ -93,7 +94,9 @@ export const showSignals = (el, ctx) => {
       added.get();
       const entries = [...ctx.signals.entries()].map(([key, s]) => [JSON.parse(key), s]).sort(byIdentity);
       shown = [...ctx.signals.values()];
-      set(el, "textContent", entries.map(([id, s]) => line(id, s)).join("\n"));
+      // A storage signal shows the page's shared one, not the declaration's
+      // copy, which keeps the initial value.
+      set(el, "textContent", entries.map(([id, s]) => line(id, storedOf.get(s) ?? s)).join("\n"));
     },
     "debug",
   );

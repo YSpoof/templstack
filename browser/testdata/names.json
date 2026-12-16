@@ -1920,5 +1920,87 @@
    "value": "",
    "valid": false
   }
+ ],
+ "storedKeys": [
+  {
+   "value": "te2:favorites",
+   "valid": true
+  },
+  {
+   "value": "a",
+   "valid": true
+  },
+  {
+   "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "valid": true
+  },
+  {
+   "value": "a.b_c-d:e",
+   "valid": true
+  },
+  {
+   "value": "Cart",
+   "valid": true
+  },
+  {
+   "value": "a1",
+   "valid": true
+  },
+  {
+   "value": "templ",
+   "valid": true
+  },
+  {
+   "value": "x:templstack",
+   "valid": true
+  },
+  {
+   "value": "",
+   "valid": false
+  },
+  {
+   "value": "1a",
+   "valid": false
+  },
+  {
+   "value": ":a",
+   "valid": false
+  },
+  {
+   "value": "a b",
+   "valid": false
+  },
+  {
+   "value": "a/b",
+   "valid": false
+  },
+  {
+   "value": "\u00e9",
+   "valid": false
+  },
+  {
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "valid": false
+  },
+  {
+   "value": "templstack:x",
+   "valid": false
+  },
+  {
+   "value": "TemplStack.x",
+   "valid": false
+  },
+  {
+   "value": "templstack",
+   "valid": false
+  },
+  {
+   "value": "_a",
+   "valid": false
+  },
+  {
+   "value": "a\n",
+   "valid": false
+  }
  ]
 }

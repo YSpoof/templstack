@@ -1,0 +1,40 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Favorites is the page for /favorites: the grid of favourites, deferred so
+// its request carries the stored ids, and a button that sends them to the
+// server and clears the key.
+//
+//templstack:page
+templ Favorites() {
+	{{ favs := LocalStorage(ctx, "favorites", []string{}) }}
+	{{ saved := State(ctx, "") }}
+	<h1>Favourites</h1>
+	@grid.Defer(favs, GridLoading())
+	<button type="button" class="sync" { on.Click(func() { saved.Set(syncFavorites.Call(favs.Get())); favs.Set([]string{}) })... } disabled?={ len(favs.Get()) == 0 }>Save to my account</button>
+	<button type="button" class="refresh" { on.Click(func() { ui.RefreshPage() })... }>Refresh</button>
+	<p class="saved">{ saved.Get() }</p>
+}
+
+templ GridLoading() {
+	<p class="loading">Loading favourites…</p>
+}
+
+// Grid is the shard's component: the server renders it with the ids the
+// browser sent.
+templ Grid(ids Signal[[]string]) {
+	{{ chosen := favorite(ids.Get()) }}
+	if len(chosen) == 0 {
+		<p class="empty">No favourites yet.</p>
+	}
+	<ul class="cards grid">
+		for _, p := range chosen {
+			<li class="card" data-id={ p.ID }>{ p.Name } @Heart(p.ID)</li>
+		}
+	</ul>
+}

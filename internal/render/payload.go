@@ -19,7 +19,8 @@ var (
 	// SignalOf reports whether c is a signal, and its identity and value.
 	SignalOf = func(c any) (id ID, value any, ok bool) { return ID{}, nil, false }
 	// BindingOf returns the binding member of signal c's entries (URL
-	// state: ["q", KEY, INITIAL]), or nil.
+	// state: ["q", KEY, INITIAL]; a snapshot: ["s", KEY]; a storage signal:
+	// ["l", KEY] or ["t", KEY]), or nil.
 	BindingOf = func(c any) []any { return nil }
 	// ProcOf reports whether c is a procedure, and its name.
 	ProcOf = func(c any) (name string, ok bool) { return "", false }

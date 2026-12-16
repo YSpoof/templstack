@@ -4,6 +4,7 @@
 
 import { call, get, ownerDocument, precedes, set } from "./dom.js";
 import { check, decodeSignal, encodeValue, inScope, signalInfo } from "./wire.js";
+import { storedOf } from "./storageState.js";
 
 /**
  * shardArgument reads one argument entry: a signal is [id, TYPE, value], or
@@ -14,8 +15,9 @@ import { check, decodeSignal, encodeValue, inScope, signalInfo } from "./wire.js
  */
 export const shardArgument = (entry, ctx) => {
   if (Array.isArray(entry)) {
-    const s = decodeSignal(entry, ctx);
-    return { id: signalInfo.get(s).id, signal: s };
+    // The entry's own identity, which the server rebuilds: a storage
+    // signal's is the first declaration's of its key (storageState.js).
+    return { id: entry[0], signal: decodeSignal(entry, ctx) };
   }
   const plain = typeof entry === "string" || typeof entry === "boolean" || (typeof entry === "object" && entry !== null);
   check(plain, `argument expected, got ${JSON.stringify(entry)}`);
@@ -28,12 +30,14 @@ export const currentEntry = (s) => encodeValue(signalInfo.get(s).type, s.value()
  * scopedSignals returns the current values of the signals created inside
  * the shard instance, "INSTANCE:n", and inside shards nested in it,
  * "INSTANCE.m:n", so the server starts them where the browser has them.
+ * A storage signal's declaration is left out: its value is the browser's
+ * alone (storageState.js).
  */
 export const scopedSignals = (signals, instance) => {
   const scoped = {};
   for (const s of signals.values()) {
     const info = signalInfo.get(s); // computeds have none: they are derived
-    if (info !== undefined && inScope(info.id, instance)) scoped[info.id] = [info.typeText, currentEntry(s)];
+    if (info !== undefined && inScope(info.id, instance) && !storedOf.has(s)) scoped[info.id] = [info.typeText, currentEntry(s)];
   }
   return scoped;
 };

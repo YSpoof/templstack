@@ -40,6 +40,7 @@ func TestSharedLimits(t *testing.T) {
 		DescriptorBytes  int `json:"descriptorBytes"`
 		// Checked by internal/render's test.
 		QueryValueBytes int `json:"queryValueBytes"`
+		StoredBytes     int `json:"storedBytes"`
 		// The browser's alone (browser/snapshot.js).
 		SnapshotBytes   int `json:"snapshotBytes"`
 		SnapshotEntries int `json:"snapshotEntries"`
@@ -89,8 +90,9 @@ func TestSharedBoundAttributes(t *testing.T) {
 		IntTexts         []sharedCase `json:"intTexts"`
 		FloatTexts       []sharedCase `json:"floatTexts"`
 		// Checked by internal/render's test.
-		StateKeys []sharedCase `json:"stateKeys"`
-		KeepNames []sharedCase `json:"keepNames"` // checked in internal/render
+		StateKeys  []sharedCase `json:"stateKeys"`
+		KeepNames  []sharedCase `json:"keepNames"`  // checked in internal/render
+		StoredKeys []sharedCase `json:"storedKeys"` // checked in internal/render
 	}
 	readShared(t, "names.json", &names)
 	for _, rule := range []struct {

@@ -220,12 +220,13 @@ const registryOf = (document) => {
 const scalarTypes = ["t", "i", "f", "b"];
 
 /**
- * reportOnce reports a refused binding or write once per key and page.
+ * reportOnce reports what (a refused binding, write or storage) once per
+ * set reported: a page's, a window's, the module's.
  */
-const reportOnce = (registry, what, error) => {
-  if (registry.reported.has(what)) return;
-  registry.reported.add(what);
-  console.error(`templstack: ${what}`, error);
+export const reportOnce = (reported, what, error) => {
+  if (reported.has(what)) return;
+  reported.add(what);
+  console.error(`templstack: ${what}`, ...(error === undefined ? [] : [error]));
 };
 
 /**
@@ -274,7 +275,7 @@ export const bindSignal = (s, binding, ctx) => {
       `url ${key}`,
     );
   } catch (error) {
-    reportOnce(registry, `binding ${JSON.stringify(key ?? null)} skipped`, error);
+    reportOnce(registry.reported, `binding ${JSON.stringify(key ?? null)} skipped`, error);
   }
   return s;
 };
@@ -351,7 +352,7 @@ const write = (document, registry) => {
     const text = valueText(e.typeText, value);
     const encoded = queryText(text);
     if (text === valueText(e.typeText, e.initial)) query = writeQuery(query, key, null);
-    else if (encoded === null) reportOnce(registry, `URL state ${JSON.stringify(key)} not written: its text is longer than ${queryValueBytes} bytes`);
+    else if (encoded === null) reportOnce(registry.reported, `URL state ${JSON.stringify(key)} not written: its text is longer than ${queryValueBytes} bytes`);
     else query = writeQuery(query, key, encoded);
   }
   url.search = query === "" ? "" : `?${query}`;
@@ -363,7 +364,7 @@ const write = (document, registry) => {
   } catch (error) {
     // The browser refused it (its limit on replaceState): the signal keeps
     // its value, the next change tries again.
-    reportOnce(registry, "URL state not written: the browser refused the address", error);
+    reportOnce(registry.reported, "URL state not written: the browser refused the address", error);
   }
 };
 

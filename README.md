@@ -70,6 +70,8 @@ Experimental. What works, each with its guide and its example
 - State in the address (`Query`, `QueryFlag`) and state kept with a history
   entry (`Snapshot`): `docs/urlstate.md`, `docs/navigation.md`,
   `docs/reactivity.md`; `urlstate`, `snapshots`.
+- State kept in the browser's storage (`LocalStorage`, `SessionStorage`):
+  `docs/storedstate.md`; `stored`.
 - Keep across navigation (`Keep()`): `docs/navigation.md`; `keepnav`.
 - Refreshing the page in place (`ui.RefreshPage`, `cx.RefreshPage`), what the
   visitor entered and the open dialogs kept: `docs/refresh.md`; `language`.

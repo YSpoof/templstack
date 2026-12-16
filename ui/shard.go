@@ -206,6 +206,9 @@ func placeShardAs(name string, args []any, content func() templ.Component, later
 			return fmt.Errorf("ui: shard %q: %w", name, err)
 		}
 		payload, err := shardPayload(ctx, args)
+		if err == nil {
+			err = storageArguments(args, later != nil)
+		}
 		if err != nil {
 			return fmt.Errorf("ui: shard %q: %w", name, err)
 		}
@@ -251,6 +254,28 @@ func shardPayload(ctx context.Context, args []any) (string, error) {
 		}
 	}
 	return rc.Payload(args)
+}
+
+// storageArguments refuses a storage signal (rx.LocalStorage,
+// rx.SessionStorage) among a shard's args unless the shard is deferred:
+// the server renders its initial value, and only the browser's request
+// carries the stored one. One declared inside a shard is refused too: in
+// that shard's render again Defer renders like Component. A signal rebuilt
+// from a request has no binding and carries the browser's value.
+func storageArguments(args []any, deferred bool) error {
+	for i, a := range args {
+		binding := render.BindingOf(a)
+		if len(binding) == 0 || (binding[0] != "l" && binding[0] != "t") {
+			continue
+		}
+		if !deferred {
+			return fmt.Errorf("argument %d is a LocalStorage or SessionStorage signal, whose value only the browser knows; place the shard with Defer or Lazy", i+1)
+		}
+		if id, _, _ := render.SignalOf(a); id.Instance != "" {
+			return fmt.Errorf("argument %d is a storage signal declared inside a shard; declare it outside every shard and pass it in", i+1)
+		}
+	}
+	return nil
 }
 
 // Pending reports whether the shard is being rendered again: true in the

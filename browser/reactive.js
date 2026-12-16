@@ -271,11 +271,6 @@ export const readsAny = (targets) => {
   return reads((node) => wanted.has(node));
 };
 
-/**
- * readsLayered reports whether the computation running now has read a
- * signal that shows an optimistic layer, directly or through computeds.
- */
-export const readsLayered = () => reads((node) => node.layers?.length > 0);
 
 /**
  * runtimeState marks signal s as the runtime's own state of a page (a
@@ -293,6 +288,24 @@ export const runtimeState = (s) => {
  * signal of runtimeState, directly or through computeds.
  */
 export const readsRuntimeState = () => reads((node) => runtimeNodes.has(node));
+
+/**
+ * storedState marks signal s as a storage signal (storageState.js), whose
+ * value the browser read from storage: the server rendered its initial
+ * value. It returns s.
+ */
+const storedNodes = new WeakSet();
+export const storedState = (s) => {
+  storedNodes.add(nodeOf.get(s));
+  return s;
+};
+
+/**
+ * readsUnrendered reports whether the computation running now has read,
+ * directly or through computeds, a value the server did not render: a
+ * signal that shows an optimistic layer, or one of storedState.
+ */
+export const readsUnrendered = () => reads((node) => node.layers?.length > 0 || storedNodes.has(node));
 
 /**
  * computed returns a value derived by fn, with get() only. It is lazy: fn

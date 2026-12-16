@@ -4,10 +4,11 @@
 
 import { procedure } from "./procedure.js";
 import { form } from "./form.js";
-import { bookkeeping, computed, effect, readsAny, readsLayered, readsRuntimeState, runtimeState, signal, untracked } from "./reactive.js";
+import { bookkeeping, computed, effect, readsAny, readsRuntimeState, readsUnrendered, runtimeState, signal, untracked } from "./reactive.js";
 import { decodeRef } from "./refs.js";
 import { refreshShards } from "./shardRefresh.js";
 import { bindSignal } from "./urlState.js";
+import { bindStorage, storageKinds, storedOf } from "./storageState.js";
 import { isIdentity, isReference, reportSkipped, tableEntry } from "./signalTable.js";
 
 export const check = (ok, message) => {
@@ -320,14 +321,15 @@ export const redeclaration = (instance, sent) => ({ instance, sent, done: new Se
 /**
  * readsKept reports whether the binding running now read, directly or
  * through computeds, a signal that shows an optimistic layer
- * (add-optimistic), or, in a shard's new content, a signal whose browser
+ * (add-optimistic) or a storage signal (add-storage-signals), whose value
+ * the server never knows, or, in a shard's new content, a signal whose browser
  * value was kept over a different value the server rendered there, or the
  * runtime's own state of the page (runtimeState: a form's, a procedure's, a
  * shard's), which the server rendered at rest. Such a binding writes on its
  * first run when what the server rendered differs.
  */
 export const readsKept = (ctx) => {
-  if (readsLayered()) return true;
+  if (readsUnrendered()) return true;
   const r = ctx.redeclaration;
   return r !== undefined && (readsRuntimeState() || (r.kept.size > 0 && readsAny(r.kept)));
 };
@@ -360,11 +362,22 @@ const sameEncoded = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * entry's type must be the same. A reference [id] reads its entry in the
  * signal table of the render (signalTable.js), on every reference, so the
  * type is checked each time; the registry creates the signal once.
+ * A storage signal's declaration returns the page's storage signal
+ * (storageState.js), which every declaration of its area and key shares.
  */
 export const decodeSignal = (entry, ctx, declared = null) => {
-  if (isReference(entry)) return decodeSignal(tableEntry(ctx, entry[0]), ctx, declared);
-  // URL state's entries carry a fourth member, the binding (urlState.js).
-  if (Array.isArray(entry) && entry.length === 4) return bindSignal(decodeSignal(entry.slice(0, 3), ctx, declared), entry[3], ctx);
+  const s = declareSignal(entry, ctx, declared);
+  return storedOf.get(s) ?? s;
+};
+
+const declareSignal = (entry, ctx, declared) => {
+  if (isReference(entry)) return declareSignal(tableEntry(ctx, entry[0]), ctx, declared);
+  // The entries of URL state, snapshots and storage signals carry a fourth
+  // member, the binding (urlState.js, storageState.js).
+  if (Array.isArray(entry) && entry.length === 4) {
+    const bind = storageKinds.includes(entry[3]?.[0]) ? bindStorage : bindSignal;
+    return bind(declareSignal(entry.slice(0, 3), ctx, declared), entry[3], ctx);
+  }
   check(Array.isArray(entry) && entry.length === 3, `signal expected, got ${JSON.stringify(entry)}`);
   const [id, typeText, value] = entry;
   checkId(id);

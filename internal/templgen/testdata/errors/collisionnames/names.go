@@ -19,19 +19,21 @@ type (
 	Debounce     struct{}
 )
 
-func Derived()     {}
-func Dispatch()    {}
-func Effect()      {}
-func ElementByID() {}
-func ElementRef()  {}
-func Event()       {}
-func Format()      {}
-func If()          {}
-func Join()        {}
+func Derived()      {}
+func Dispatch()     {}
+func Effect()       {}
+func ElementByID()  {}
+func ElementRef()   {}
+func Event()        {}
+func Format()       {}
+func If()           {}
+func Join()         {}
+func LocalStorage() {}
 
 var (
 	Keep, Lazy, ParseDecimal, ParseInt int
 	ParsedInt, Query, QueryFlag, Ref   int
+	SessionStorage                     int
 )
 
 const (

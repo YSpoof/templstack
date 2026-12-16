@@ -660,6 +660,12 @@ export const boot = async (document, load = (name) => modules[name]()) => {
   // page reacts to input before that module has loaded.
   navigateWith(documentNavigation(document));
   let page = start(document, table, { token: readToken(document), dev, fetch, loadFetch });
+  // Storage signals were read while the page was bound (storageState.js):
+  // styles may show what they hid until now. A navigation's swap copies the
+  // html element's attributes from the new page, so each page marks it.
+  const root = get(document, "documentElement");
+  const stored = () => root !== null && setAttribute(root, "data-templstack-stored", "");
+  stored();
   try {
     const { install, forgetPages } = await load("navigate.js");
     if (forgetPages) forget = () => forgetPages(document);
@@ -673,6 +679,7 @@ export const boot = async (document, load = (name) => modules[name]()) => {
         const carried = refresh ? carriedValues(page) : null;
         page.dispose();
         page = start(body, table, { token, dev, fetch, loadFetch });
+        stored();
         if (carried !== null) applyCarried(page, carried);
       },
       patterns,
@@ -686,7 +693,6 @@ export const boot = async (document, load = (name) => modules[name]()) => {
     console.error("templstack: navigation is not available", error);
   }
   // Lets styles and tests tell that the page reacts to input now.
-  const root = get(document, "documentElement");
   if (root !== null) setAttribute(root, "data-templstack", "ready");
   // The service worker of ui.ServiceWorker: only a page that announces it
   // loads the module, which registers after the page's load event.

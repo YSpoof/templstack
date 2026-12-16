@@ -88,6 +88,7 @@ Reading order for a newcomer:
 | [slash](slash) | `//templstack:slash`: page addresses that end in `/`, the 308 of the other form followed in place, typed links and current marks, a file-like `robots.txt` and an endpoint that answers both forms | `docs/routing.md`, `docs/navigation.md` |
 | [snapshots](snapshots) | `Snapshot`: a draft kept with the history entry, back after a link or another site | `docs/reactivity.md`, `docs/navigation.md` |
 | [statuses](statuses) | `ui.Fail` in a page and a layout, `cx.Fail` in a procedure, an error page that shows the status, `ui.NotFound` | `docs/server.md`, `docs/routing.md` |
+| [stored](stored) | `LocalStorage` and `SessionStorage`: favourites on every card and in a deferred grid, a second tab that follows, a tip closed for the tab | `docs/storedstate.md`, `docs/shards.md` |
 | [streams](streams) | `ui.NewStream1` and `Each`: values arriving one by one, `Pending`, `Failed`; a clock that stays open (`ui.NoLimit`, `ui.Restart`) | `docs/server.md` |
 | [styles](styles) | Tailwind CSS: `styles/app.css`, the built stylesheet, `@ui.Styles()` | `docs/styles.md` |
 | [toasts](toasts) | a toast stack with no script: `on.Flash` for the flash of an answer in place, `on.Failure` for a failed request, `ui.Flashed` for a redirect's, counted down by `on.Interval` | `docs/triggers.md`, `docs/sessions.md` |

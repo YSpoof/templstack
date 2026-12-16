@@ -499,6 +499,12 @@ a shard: a shard rendered again is a request to `/_templstack/shard/NAME`, which
 carries no page URL. Pass the signal as an argument; the shard renders again
 when it changes, also when back, forward or a link sets it from the URL.
 
+## Storage signals as arguments
+
+A shard that takes a `LocalStorage` or `SessionStorage` signal is placed with
+`Defer` or `Lazy`, whose first request carries the stored value;
+`Component` fails the render (`docs/storedstate.md`).
+
 ## Optimistic values and shards
 
 A layer set with `SetOptimistic` (`docs/reactivity.md`) never travels: a

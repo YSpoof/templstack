@@ -33,6 +33,12 @@ CAP_MEM=4G CAP_TIMEOUT=600 scripts/capped.sh nice -n 3 sh -c \
 # The command's tests build and run small programs through the development
 # loop, which takes a couple of minutes on a busy machine: more than the
 # default time cap.
+# The race detector multiplies a test binary's memory: four of them at once
+# do not fit the default cap.
+case " $* " in
+*" -race "*) run_mem=3G ;;
+*) run_mem=1G ;;
+esac
 # $PKGS is split on purpose: it may hold several patterns.
 # shellcheck disable=SC2086
-CAP_TIMEOUT="${CAP_TIMEOUT:-420}" scripts/capped.sh nice -n 5 go test -p 4 "$@" $PKGS
+CAP_MEM="${CAP_MEM:-$run_mem}" CAP_TIMEOUT="${CAP_TIMEOUT:-420}" scripts/capped.sh nice -n 5 go test -p 4 "$@" $PKGS

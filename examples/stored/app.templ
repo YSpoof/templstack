@@ -1,0 +1,66 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page of the tree. Its style hides the hearts and the
+// tip until the runtime has read storage, so none shows the server's state
+// first.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Stored state</title>
+			<link rel="icon" href="data:,"/>
+			<style>
+				@media (scripting: enabled) {
+					html:not([data-templstack-stored]) :is(.heart, .tip) { visibility: hidden; }
+				}
+				.heart { border: none; background: none; font-size: 1.5rem; color: #bbb; cursor: pointer; }
+				.heart.on { color: #d22; }
+				.cards { display: grid; grid-template-columns: repeat(3, 10rem); gap: 1rem; list-style: none; padding: 0; }
+			</style>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Products</a> · <a href="/favorites">Favourites</a></nav>
+			@Tip()
+			{ children... }
+		</body>
+	</html>
+}
+
+// Tip is dismissed for the tab: a SessionStorage flag.
+templ Tip() {
+	{{ closed := SessionStorage(ctx, "stored:tipClosed", false) }}
+	<p class="tip" hidden?={ closed.Get() }>
+		Tap a heart to keep a product. <button type="button" class="close" { on.Click(func() { closed.Set(true) })... }>Got it</button>
+	</p>
+}
+
+// Heart shows and toggles one product's favourite. Every heart declares the
+// same key: in the browser they are one signal.
+templ Heart(id string) {
+	{{ favs := LocalStorage(ctx, "favorites", []string{}) }}
+	<button type="button" data-id={ id } { on.Click(func() { favs.Set(toggle(favs.Get(), id)) })... } { Class("heart", "on", has(favs.Get(), id))... } { Attr("aria-pressed", pressed(favs.Get(), id))... }>♥</button>
+}
+
+// Products is the page for /: a featured product and six cards, each with
+// a heart; the featured product's two hearts change together.
+//
+//templstack:page
+templ Products() {
+	<h1>Products</h1>
+	<p class="featured">Featured: { products[0].Name } @Heart(products[0].ID)</p>
+	<ul class="cards">
+		for _, p := range products {
+			<li class="card">{ p.Name } @Heart(p.ID)</li>
+		}
+	</ul>
+}

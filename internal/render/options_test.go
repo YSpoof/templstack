@@ -18,10 +18,12 @@ func TestSharedOptions(t *testing.T) {
 		SignalBindings []sharedCase `json:"signalBindings"`
 	}
 	readShared(t, "markers.json", &table)
-	// The server writes the binding q (URL state); the browser's test checks
-	// every row against the runtime.
-	if !slices.Contains(table.SignalBindings, sharedCase{Value: "q", Valid: true}) {
-		t.Error(`signalBindings: the server writes q, which the table does not accept`)
+	// The server writes the bindings q (URL state), s (snapshots), l and t
+	// (storage); the browser's test checks every row against the runtime.
+	for _, kind := range []string{"q", "s", "l", "t"} {
+		if !slices.Contains(table.SignalBindings, sharedCase{Value: kind, Valid: true}) {
+			t.Errorf("signalBindings: the server writes %s, which the table does not accept", kind)
+		}
 	}
 	if len(table.HandlerOptions) < 40 || len(table.ModelOptions) < 10 {
 		t.Fatalf("too few cases: %d, %d", len(table.HandlerOptions), len(table.ModelOptions))
