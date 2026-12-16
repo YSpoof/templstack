@@ -33,8 +33,8 @@ type JS struct {
 	CaptureExprs []string
 	// Codes has one letter per capture, saying how its value travels to
 	// the browser: s for a signal, i for int, f for float64, t for string,
-	// b for bool, p for a procedure, r for an element reference, c for a
-	// struct or slice.
+	// b for bool, p for a procedure, r for an element reference, q for a
+	// resource, c for a struct or slice.
 	Codes string
 	// FloatProducts are the multiplications of floating-point values in
 	// the expression that are not constant, inner ones before outer ones.
@@ -56,13 +56,14 @@ type JS struct {
 	//	       | "r"                              element reference
 	//	       | "h"                              shard
 	//	       | "F"                              form
+	//	       | "q"                              resource
 	//	field  = name ":" type
 	//
 	// For example "[i]", "{Name:t,Tags:[t]}" and "s[{X:f,Y:f}]".
 	Types []string
 	// Reactive reports whether the value can change in the browser: the
-	// expression reads a signal, a derived value, or a procedure's Pending
-	// or Failed. A caller renders a value that is not reactive once,
+	// expression reads a signal, a derived value, a resource's Get, or a
+	// procedure's Pending or Failed. A caller renders a value that is not reactive once,
 	// without a binding.
 	Reactive bool
 	// PreventsDefault reports whether the handler calls the PreventDefault
@@ -185,7 +186,7 @@ type translator struct {
 	errs         []error
 	literals     int // function literals around the node being translated
 	root         ast.Expr
-	async        bool // the root literal calls a procedure or ui.CopyText
+	async        bool // the root literal calls a procedure or ui.CopyText or reads a resource
 	products     []*ast.BinaryExpr
 	reactive     bool                  // the expression reads state the browser can change
 	event        string                // the handler's event parameter, for rx.Dispatch

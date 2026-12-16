@@ -184,7 +184,7 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 // send no Sec-Fetch-Site header are checked by comparing their Origin with
 // Host, and are refused with 403 when the two differ.
 func Assets() http.Handler {
-	calls, shards, streams := newCallHandler(), newShardHandler(), newStreamHandler()
+	calls, shards, streams, resources := newCallHandler(), newShardHandler(), newStreamHandler(), newResourceHandler()
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if refuseDevHost(rw, r) {
 			return
@@ -210,6 +210,10 @@ func Assets() http.Handler {
 		}
 		if strings.HasPrefix(r.URL.Path, shardPath) {
 			shards.ServeHTTP(rw, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, resourcePath) {
+			resources.ServeHTTP(rw, r)
 			return
 		}
 		if r.URL.Path == livePath {

@@ -46,16 +46,7 @@ func (t *translator) expr(e ast.Expr) string {
 		if js, ok := t.fieldRead(e); ok {
 			return js
 		}
-		if isProc(t.typeOf(e)) {
-			t.reject(e.Pos(), "using the procedure "+types.ExprString(e)+" except to call Call")
-			break
-		}
-		if isShard(t.typeOf(e)) {
-			t.reject(e.Pos(), "using the shard "+types.ExprString(e)+" except to read Pending or Failed or to call Refresh")
-			break
-		}
-		if isForm(t.typeOf(e)) {
-			t.reject(e.Pos(), "using the form "+types.ExprString(e)+" except to read Error, Pending, Failed, Progress, Sent or Total or to call Reset or Cancel")
+		if t.rejectHandle(e.Pos(), types.ExprString(e), t.typeOf(e)) {
 			break
 		}
 		if fn, ok := t.info.Uses[e.Sel].(*types.Func); ok {
@@ -107,8 +98,9 @@ func (t *translator) ident(id *ast.Ident) string {
 }
 
 // rejectHandle rejects using name, of type typ, as a value when it is a
-// procedure, an element reference, a shard or a form: handles that the
-// browser only uses through their methods. It reports whether it did.
+// procedure, an element reference, a shard, a form or a resource: handles
+// that the browser only uses through their methods. It reports whether it
+// did.
 func (t *translator) rejectHandle(pos token.Pos, name string, typ types.Type) bool {
 	switch {
 	case isProc(typ):
@@ -124,6 +116,10 @@ func (t *translator) rejectHandle(pos token.Pos, name string, typ types.Type) bo
 		t.reject(pos, "using the shard "+name+" except to read Pending or Failed or to call Refresh")
 	case isForm(typ):
 		t.reject(pos, "using the form "+name+" except to read Error, Pending, Failed, Progress, Sent or Total or to call Reset or Cancel")
+	case IsResource(typ):
+		// A resource is a name the server knows; the browser reads it
+		// through its methods.
+		t.reject(pos, "using the resource "+name+" except to call Get, Pending, Failed or Refresh")
 	default:
 		return false
 	}

@@ -149,6 +149,7 @@ export const setup = async (t, options = {}) => {
     const path = new URL(r.url).pathname;
     if (path === "/_templstack/call/app.hold") return undefined; // a leave handler's call that holds the swap
     if (path.startsWith("/_templstack/call/") && layout.holdCalls) return undefined;
+    if (path.startsWith("/_templstack/resource/")) return undefined; // answered by the test
     if (path.startsWith("/_templstack/call/")) return [204, "", "", "", { "X-Templstack-Redirect": "/b", "X-Templstack-Emit": JSON.stringify([["app:saved", "1"]]) }];
     if (path.startsWith("/_templstack/shard/")) {
       if (layout.holdShard) return undefined; // answered by the test

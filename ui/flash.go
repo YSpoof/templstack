@@ -74,9 +74,10 @@ func flashKey() []byte { return secretKeys.Load().flash }
 // kind is 1 to 32 bytes of a to z, 0 to 9 and -; text is 1 to 1024 bytes
 // of UTF-8. Flash panics for another kind or text, without the text in the
 // message, in a stream and in a shard rendered on the runtime's request,
-// and when the answer's header is already written. ctx is as for Cookie.
+// in a resource's function, and when the answer's header is already
+// written. ctx is as for Cookie.
 func Flash(ctx context.Context, kind, text string) {
-	rec := record(ctx, "ui.Flash")
+	rec := writeRecord(ctx, "ui.Flash")
 	if !validFlashKind(kind) {
 		panic(fmt.Sprintf("ui.Flash: the kind %q is not 1 to %d bytes of a to z, 0 to 9 and -", kind, maxFlashKind))
 	}
@@ -112,9 +113,10 @@ func Flash(ctx context.Context, kind, text string) {
 // does not decode, or whose kind or text breaks the rules of Flash, reads
 // as none and is deleted. A page is not fetched ahead while the cookie
 // waits: the runtime's prefetch of it gets 204 No Content, and the click's
-// fetch renders it. ctx is as for Cookie.
+// fetch renders it. ctx is as for Cookie. It panics in a resource's
+// function: reading the flash consumes it.
 func Flashed(ctx context.Context) (kind, text string) {
-	rec := record(ctx, "ui.Flashed")
+	rec := writeRecord(ctx, "ui.Flashed")
 	wire := wireName(rec.PlainCookies(), flashCookie)
 	raw, carried := rec.Incoming(wire)
 	var got *render.Flash

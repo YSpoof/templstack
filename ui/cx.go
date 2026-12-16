@@ -40,6 +40,12 @@ type Cx struct {
 	// stay marks a call of Stay not replaced by a later Redirect, keep
 	// its option KeepValues.
 	stay, keep bool
+	// refreshResources holds the names of the resources Refresh named, in
+	// order.
+	refreshResources []string
+	// resource is the name of the resource whose function the Cx is of, ""
+	// for none: such a Cx only reads (writes).
+	resource string
 }
 
 // Redirect makes the call answer with a redirect to to instead of the
@@ -75,6 +81,7 @@ const KeepValues StayOption = 1
 // procedure or a stream, or with another option than KeepValues, it
 // panics.
 func (cx *Cx) Stay(options ...StayOption) {
+	cx.writes("cx.Stay")
 	if !cx.form {
 		panic("ui: cx.Stay belongs in a form's function; a procedure or a stream has no page to stay on")
 	}
@@ -95,7 +102,10 @@ func (cx *Cx) Context() context.Context {
 	return cx.ctx
 }
 
-// Request returns the HTTP request of the call.
+// Request returns the HTTP request of the call. In a resource's function it
+// is the request of the page whose render reads the resource, or of the
+// resource's endpoint, whose URL is not the page's; its context is the
+// function's, which only reads.
 func (cx *Cx) Request() *http.Request {
 	return cx.request
 }

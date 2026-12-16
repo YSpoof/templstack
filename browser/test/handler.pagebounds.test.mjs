@@ -89,6 +89,11 @@ test("every awaited browser call of translated code passes the run and stops wit
       awaited.add(m[1]);
       assert.ok(source.slice(m.index).startsWith(`(await $.${m[1]}(" + runParam`), `$.${m[1]} is awaited without the run`);
     }
+    // A resource's handler read, recv.fetch(run$, args...) (resource.js):
+    // its run comes first.
+    for (const m of source.matchAll(/\.fetch\("/g)) {
+      assert.ok(source.slice(m.index).startsWith(`.fetch(" + runParam`), "a resource's fetch is awaited without the run");
+    }
   }
   assert.deepEqual([...awaited], ["copyText"], "a new awaited browser call: make it go through awaitRun and list it here");
   withNavigator(t, { clipboard: { writeText: async () => {} } });

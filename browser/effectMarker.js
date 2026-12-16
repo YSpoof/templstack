@@ -9,7 +9,7 @@
 import { parentNode, precedes } from "./dom.js";
 import { reportFailure } from "./handlers.js";
 import { withRun } from "./optimistic.js";
-import { afterBindings, runLimit, sameValue, untracked } from "./reactive.js";
+import { afterBindings, isNotYet, runLimit, sameValue, untracked } from "./reactive.js";
 import { check, liveEntry, own, payloadScope, reference, resolve } from "./wire.js";
 import { reportSkipped } from "./signalTable.js";
 import { timersOf } from "./device.js";
@@ -50,11 +50,13 @@ export const bindEffect = (anchor, spec, ctx) => {
     // writes since that evaluation changed the value; every evaluation
     // clears it.
     let ownWrite = false;
+    // A value that waits for a resource after the write is a change: it
+    // will differ once its answer lands.
     const changesValue = () => {
       try {
         return !sameValue(untracked(() => compute(...computeCaptures)), latest);
-      } catch {
-        return false;
+      } catch (error) {
+        return isNotYet(error);
       }
     };
     const ownCapture = (capture) =>
@@ -162,8 +164,16 @@ export const bindEffect = (anchor, spec, ctx) => {
       ctx,
       () => {
         const isFirst = first;
+        // An evaluation that waits for a resource leaves the effect at its
+        // start: its first value, from the page or from the answer, is the
+        // start value, with no call. One that fails starts it without one.
+        try {
+          latest = compute(...computeCaptures);
+        } catch (error) {
+          if (!isNotYet(error)) first = false;
+          throw error;
+        }
         first = false;
-        latest = compute(...computeCaptures);
         const wroteOwn = ownWrite;
         ownWrite = false;
         if (isFirst) seen = latest;

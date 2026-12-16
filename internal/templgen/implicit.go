@@ -503,7 +503,9 @@ func (p *implicitPass) componentArgs(e parser.Expression) {
 			_, marker := markers[rxCall(p.info, n)]
 			if !marker && isNamed(p.info.TypeOf(n), templPath, "Component") {
 				for _, arg := range n.Args {
-					p.formArg(e, start+p.tf.Offset(arg.Pos())-p.tf.Offset(expr.Pos()), arg)
+					offset := start + p.tf.Offset(arg.Pos()) - p.tf.Offset(expr.Pos())
+					p.formArg(e, offset, arg)
+					p.resourceArg(e, offset, arg)
 				}
 			}
 		}
@@ -517,28 +519,23 @@ func (p *implicitPass) formArg(e parser.Expression, offset int, arg ast.Expr) {
 	if t, ok := p.info.TypeOf(arg).Underlying().(*types.Basic); !ok || t.Info()&(types.IsString|types.IsBoolean|types.IsNumeric) == 0 {
 		return
 	}
-	var read *ast.CallExpr
-	ast.Inspect(arg, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if _, lit := n.(*ast.FuncLit); lit || read != nil {
-			return false
-		}
-		if ok && p.formRead(call) != "" {
-			read = call
-		}
-		return read == nil
-	})
+	read := firstCall(arg, func(call *ast.CallExpr) bool { return p.formRead(call) != "" })
 	if read == nil {
 		return
 	}
 	r := formReads[p.formRead(read)]
+	p.warn(p.argAt(e, offset), types.ExprString(read)+" is read once here: a component given "+r.given+" does not show a later "+r.later+" of a form submitted in place; pass the form (templ Field[T any](f ui.Form[T], ...)) and read it in the component")
+}
+
+// argAt returns an expression that stands at offset in the value of e, for
+// a warning there.
+func (p *implicitPass) argAt(e parser.Expression, offset int) parser.Expression {
 	line, col := e.Range.From.Line, e.Range.From.Col+uint32(offset)
 	if before := e.Value[:offset]; strings.Contains(before, "\n") {
 		line += uint32(strings.Count(before, "\n"))
 		col = uint32(len(before) - strings.LastIndex(before, "\n") - 1)
 	}
-	at := parser.Expression{Range: parser.Range{From: parser.Position{Line: line, Col: col}}}
-	p.warn(at, types.ExprString(read)+" is read once here: a component given "+r.given+" does not show a later "+r.later+" of a form submitted in place; pass the form (templ Field[T any](f ui.Form[T], ...)) and read it in the component")
+	return parser.Expression{Range: parser.Range{From: parser.Position{Line: line, Col: col}}}
 }
 
 // formRead returns the name of the state read of a form that call is, or "".
@@ -590,7 +587,8 @@ func (p *implicitPass) isLocalState(n ast.Node) bool {
 // isState reports state the browser can change, by the translator's rule
 // for JS.Reactive: an expression of type signal or derived value, whatever
 // expression it is (a variable, a call, an element of a slice), the
-// Pending or Failed of a procedure, a shard or a form, or a form's Error. It decides by the types, so it also
+// Pending or Failed of a procedure, a shard or a form, a form's Error, or
+// a resource's Get, Pending or Failed. It decides by the types, so it also
 // holds in expressions that do not translate, which are then reported
 // instead of staying constant silently.
 func (p *implicitPass) isState(n ast.Node) bool {
@@ -608,7 +606,9 @@ func (p *implicitPass) isState(n ast.Node) bool {
 		}
 		switch s.Obj().Name() {
 		case "Pending", "Failed":
-			return isNamed(s.Recv(), uiPath, "Proc0", "Proc1", "Proc2", "Proc3", "Shard0", "Shard1", "Shard2", "Shard3", "Form")
+			return isNamed(s.Recv(), uiPath, "Proc0", "Proc1", "Proc2", "Proc3", "Shard0", "Shard1", "Shard2", "Shard3", "Form") || transpile.IsResource(s.Recv())
+		case "Get":
+			return transpile.IsResource(s.Recv())
 		case "Error":
 			return isNamed(s.Recv(), uiPath, "Form")
 		}

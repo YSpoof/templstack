@@ -21,30 +21,30 @@ var eventCases = []any{
 // handled.
 var preventCases = []any{
 	func(e rx.Event) { double.Call(1); e.PreventDefault() }, // want "e.PreventDefault() would run after the event was handled: the handler waits"
-	func(e rx.Event) { // want "the handler waits for a procedure call, a stream or ui.CopyText before it"
+	func(e rx.Event) { // want "the handler waits for a procedure call, a stream, ui.CopyText or a resource read before it"
 		_ = double.Call(1) + 1
 		if true {
 			e.PreventDefault()
 		}
 	},
-	func(e rx.Event) { feed.Each("q", func(r string) {}); e.PreventDefault() }, // want "the handler waits for a procedure call, a stream or ui.CopyText before it"
+	func(e rx.Event) { feed.Each("q", func(r string) {}); e.PreventDefault() }, // want "the handler waits for a procedure call, a stream, ui.CopyText or a resource read before it"
 	// Source order decides, also when the wait is in another branch at run
 	// time: a branch that returns, an else, a loop that has ended.
-	func(e rx.Event) { // want "the handler waits for a procedure call, a stream or ui.CopyText before it"
+	func(e rx.Event) { // want "the handler waits for a procedure call, a stream, ui.CopyText or a resource read before it"
 		if e.Key() == "x" {
 			double.Call(1)
 			return
 		}
 		e.PreventDefault()
 	},
-	func(e rx.Event) { // want "the handler waits for a procedure call, a stream or ui.CopyText before it"
+	func(e rx.Event) { // want "the handler waits for a procedure call, a stream, ui.CopyText or a resource read before it"
 		if e.Key() == "x" {
 			double.Call(1)
 		} else {
 			e.PreventDefault()
 		}
 	},
-	func(e rx.Event) { // want "the handler waits for a procedure call, a stream or ui.CopyText before it"
+	func(e rx.Event) { // want "the handler waits for a procedure call, a stream, ui.CopyText or a resource read before it"
 		for _, s := range []string{"a"} {
 			feed.Each(s, func(r string) {})
 		}

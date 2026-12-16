@@ -26,6 +26,9 @@ func init() {
 	link.ReadRedirect = readRedirect
 	link.ReadRefresh = readRefresh
 	link.ReadRefreshPage = readRefreshPage
+	link.ReadResources = readResources
+	link.ReadResourceItem = readResourceItem
+	link.ReadEmbedded = readEmbedded
 	link.ReadEmits = readEmits
 	link.ReadStay = readStay
 	link.ReadFlash = readFlash
@@ -69,6 +72,66 @@ func readRefresh(h http.Header) []string {
 		return strings.Split(v, ",")
 	}
 	return nil
+}
+
+// readResources returns the names of the resources the answer asks the
+// browser to read again.
+func readResources(h http.Header) []string {
+	if v := h.Get(resourcesHeader); v != "" {
+		return strings.Split(v, ",")
+	}
+	return nil
+}
+
+// readResourceItem returns the one item of a resource's answer of status
+// 200 and type application/json: [TYPE, VALUE] as item, or the status of
+// [STATUS]; none for any other answer, such as a refusal or a redirect.
+func readResourceItem(status int, h http.Header, body []byte) (item []byte, itemStatus int, err error) {
+	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusOK || media != "application/json" {
+		return nil, 0, nil
+	}
+	var items [][]jsontext.Value
+	if err := json.Unmarshal(body, &items); err != nil || len(items) != 1 {
+		return nil, 0, fmt.Errorf("the answer %.80s is not one item", body)
+	}
+	switch m := items[0]; len(m) {
+	case 1:
+		if itemStatus, err = strconv.Atoi(string(m[0])); err != nil || itemStatus < 400 || itemStatus > 599 {
+			return nil, 0, fmt.Errorf("the item %.80s is no status", body)
+		}
+		return nil, itemStatus, nil
+	case 2:
+		item, err = json.Marshal(m)
+		return item, 0, err
+	}
+	return nil, 0, fmt.Errorf("the item %.80s is malformed", body)
+}
+
+// readEmbedded returns the result that the page body, whose markers carry
+// token, carries for the resource resource with args, as a value of type
+// t, the resource's result type, and whether it carries one.
+func readEmbedded(body, token string, resource any, args []any, t reflect.Type) (reflect.Value, bool, error) {
+	name, p, values, err := resourceArgs(resource, args)
+	if err != nil {
+		return reflect.Value{}, false, err
+	}
+	if result := p.fn.Type().Out(0); result != t {
+		return reflect.Value{}, false, fmt.Errorf("the resource's result is of type %s, not %s", result, t)
+	}
+	key, err := setKey(values)
+	if err != nil {
+		return reflect.Value{}, false, err
+	}
+	typ, value, ok := render.TableResult(body, token, name, jsontext.Value(key))
+	if !ok {
+		return reflect.Value{}, false, nil
+	}
+	pair, err := json.Marshal([]any{typ, value})
+	if err != nil {
+		return reflect.Value{}, false, err
+	}
+	v, err := readTyped(pair, t)
+	return v, err == nil, err
 }
 
 // readRefreshPage reports whether the answer asks the browser to refresh

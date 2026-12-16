@@ -12,6 +12,7 @@ import { directLimits, uploadFailed } from "../formDirect.js";
 import { createOwner } from "../reactive.js";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { SubmitEvent } from "./formFake.mjs";
+import { resourceCache } from "../resource.js";
 
 const table = JSON.parse(readFileSync(new URL("../testdata/direct.json", import.meta.url), "utf8"));
 
@@ -108,7 +109,7 @@ const page = (t, { files = [["Cover", file("a.png", 10)]], partSize = 4, signs =
   };
   const owner = createOwner(new Map());
   // ctx.fetch forgets navigation's fetched pages, ctx.loadFetch does not.
-  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, view, fetch: serve("fetch"), loadFetch: serve("loadFetch") };
+  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, null), view, fetch: serve("fetch"), loadFetch: serve("loadFetch") };
   const post = form(["post", {}], ctx);
   bindForm(el, marker, ctx);
   const send = async () => {

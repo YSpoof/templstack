@@ -83,7 +83,7 @@ export const callBody = (argsText, rides) => (rides.length === 0 ? argsText : `{
  * (document order), at most maxRiders, their text within room bytes as
  * measure counts them (UTF-8 by default); an
  * instance over the room is released at once and refreshed after the
- * answer. Each ride is { name, instance, text, digest, current(), land(entry),
+ * answer. Each ride is { name, instance, text, digest, current(), land(entry, stamp),
  * release(), member }.
  */
 export const rideShards = (ctx, names, room, measure = (text) => utf8.encode(text).length) => {
@@ -140,9 +140,11 @@ export const releaseRides = (rides) => {
  * refreshed, as without rides: one that appeared during the mutation, got
  * no entry, or started a newer request before the answer was read. One
  * whose newer request started after needs nothing: that request is newer
- * than the mutation.
+ * than the mutation. stamp is resourceStamp after the mutation's refresh
+ * of resources: an entry's results, rendered after the mutation ran, fill
+ * the cache over it.
  */
-export const settleRides = (ctx, rides, refreshed, entries) => {
+export const settleRides = (ctx, rides, refreshed, entries, stamp) => {
   if (rides.length === 0) {
     refreshShards(ctx, refreshed);
     return;
@@ -152,7 +154,7 @@ export const settleRides = (ctx, rides, refreshed, entries) => {
     const done = new Set();
     for (const ride of rides) {
       const entry = refreshed.includes(ride.name) && ride.current() ? entries.find((e) => e.name === ride.name && e.instance === ride.instance) : undefined;
-      if (entry !== undefined) ride.land(entry);
+      if (entry !== undefined) ride.land(entry, stamp);
       else ride.release();
       if (entry !== undefined || (answered.has(ride) && !ride.current())) done.add(ride.member);
     }
@@ -208,12 +210,13 @@ export const inlineResponse = (entry) => {
 const refreshHeader = "X-Templstack-Refresh";
 
 /**
- * refreshNames returns the shard names a procedure's answer carries, none
- * when it has no header. Each is trimmed: a second header field, added by a
- * proxy or the application, is joined with ", ".
+ * refreshNames returns the shard names a procedure's answer carries, or the
+ * names of another header (the resources': resource.js), none when it has
+ * no header. Each is trimmed: a second header field, added by a proxy or
+ * the application, is joined with ", ".
  */
-export const refreshNames = (response) =>
-  (response.headers.get(refreshHeader) ?? "")
+export const refreshNames = (response, header = refreshHeader) =>
+  (response.headers.get(header) ?? "")
     .split(",")
     .map((name) => name.trim())
     .filter((name) => name !== "");

@@ -494,12 +494,16 @@ func (sh *shard) render(r *http.Request, rc *render.Context, name string, in sha
 		args[i] = signals[key]
 	}
 	rc.Restore(in.scoped)
-	c, _ := sh.fn.Call(args)[0].Interface().(templ.Component)
-	if c == nil {
-		return nil, "", render.Outcome{}, errors.New("the function returned no component")
-	}
 	var buf bytes.Buffer
-	err = c.Render(render.ShardScope(ctx, in.instance, name), &buf)
+	// A resource read in the function or the render may stop it, with an
+	// outcome to answer (stoppable).
+	err = stoppable(func() error {
+		c, _ := sh.fn.Call(args)[0].Interface().(templ.Component)
+		if c == nil {
+			return errors.New("the function returned no component")
+		}
+		return c.Render(render.ShardScope(ctx, in.instance, name), &buf)
+	})
 	if rc.Outcome.Failed {
 		return nil, "", render.Outcome{}, failure("ui.Fail", rc.Outcome.Status)
 	}

@@ -314,17 +314,21 @@ func runForm(cx *Cx, f *form, values render.FormValues) (panicked bool, err erro
 }
 
 // namesPage reports whether page names a page for r: its function returns
-// a component other than NoPage. A panic of the function names none.
+// a component other than NoPage. A panic of the function names none, but a
+// resource's read that stops it (a guard that redirects, a chosen status)
+// does: the function got as far as reading the page's data; except a 404,
+// which says that data, and so the page, is not there.
 func namesPage(r *http.Request, page func(*http.Request) templ.Component) (ok bool) {
+	rc := &render.Context{}
 	defer func() {
 		if v := recover(); v != nil {
 			if v == http.ErrAbortHandler {
 				panic(v)
 			}
-			ok = false
+			_, stopped := v.(stopRender)
+			ok = stopped && !(rc.Outcome.Failed && rc.Outcome.Status == http.StatusNotFound)
 		}
 	}()
-	rc := &render.Context{}
 	rc.Request = r.WithContext(render.With(r.Context(), rc))
 	c := page(rc.Request)
 	return c != nil && c != noPage && c != skipped

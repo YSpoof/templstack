@@ -24,6 +24,7 @@ func init() {
 	link.EncodeCall = encodeCall
 	link.FormRiders = formRidersPair
 	link.EncodeStream = encodeStream
+	link.EncodeResource = encodeResource
 	link.EncodeShard = encodeShard
 	link.FormTarget = formTarget
 	link.FormFiles = formFiles
@@ -191,6 +192,33 @@ func encodeStream(stream any, args []any) (path string, body []byte, value refle
 	}
 	body, err = encodeArgs(values)
 	return streamPath + name, body, p.stream.send.In(0), err
+}
+
+// encodeResource returns the path and the body of a request of the
+// resource resource, a declared resource value, with one set of args, and
+// the type of its result.
+func encodeResource(resource any, args []any) (path string, body []byte, result reflect.Type, err error) {
+	name, p, values, err := resourceArgs(resource, args)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	set, err := encodeArgs(values)
+	return resourcePath + name, append(append([]byte{'['}, set...), ']'), p.fn.Type().Out(0), err
+}
+
+// resourceArgs returns the name and the registration of resource, a
+// declared resource value, and args checked against its parameters.
+func resourceArgs(resource any, args []any) (string, *proc, []reflect.Value, error) {
+	name, _, ok := render.ResourceOf(resource)
+	if !ok {
+		return "", nil, nil, fmt.Errorf("%T is no resource", resource)
+	}
+	p := lookupResource(name)
+	if p == nil {
+		return "", nil, nil, errors.New("the resource was never created")
+	}
+	values, err := convertArgs("resource "+name, p.params, args)
+	return name, p, values, err
 }
 
 // encodeShard returns the path and the body of a request of the shard name

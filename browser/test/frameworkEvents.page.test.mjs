@@ -16,6 +16,7 @@ import { FakeFormData, SubmitEvent, response } from "./formFake.mjs";
 import { page as historyPage, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { page as apiPage, setup as setupApi } from "./navigateApiFake.mjs";
 import { flush, trigger } from "./frameworkEventsFake.mjs";
+import { resourceCache } from "../resource.js";
 
 // formPage binds form "add" with a flash and a failure handler, which
 // record what they got and the form's state then; the flash handler resets
@@ -37,7 +38,7 @@ const formPage = (t) => {
     return promise;
   };
   const owner = createOwner(new Map());
-  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, view, fetch };
+  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, fetch), view, fetch };
   const add = form(["add", { Name: "is taken" }], ctx);
   bindForm(el, '["add"]', ctx);
   const seen = [];

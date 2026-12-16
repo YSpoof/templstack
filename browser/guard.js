@@ -6,7 +6,7 @@
 // beforeunload.
 
 import { get, ownerDocument, precedes } from "./dom.js";
-import { untracked } from "./reactive.js";
+import { isNotYet, untracked } from "./reactive.js";
 import { bind, check, own } from "./wire.js";
 
 /**
@@ -46,13 +46,14 @@ const update = (document, registry) => {
 
 /**
  * holds reports whether guard's condition is true now, read without
- * subscribing to it. A condition that fails guards nothing.
+ * subscribing to it. A condition that fails guards nothing; one that waits
+ * for a resource's answer keeps the value it last had (off before one).
  */
 const holds = (guard) => {
   try {
     return untracked(guard.read) === true;
-  } catch {
-    return false;
+  } catch (error) {
+    return isNotYet(error) && guard.on;
   }
 };
 

@@ -255,10 +255,11 @@ func decodeCookie(raw string) (string, bool) {
 // SetCookie panics, naming the cookie, for a name that is not an HTTP
 // token, that starts with __Host- or __Secure- in any case, or that is
 // reserved (session, flash), for a name (with the prefix of the mode) and
-// encoded value over 4000 bytes together, and when the answer's header is
-// already written. ctx is as for Cookie.
+// encoded value over 4000 bytes together, when the answer's header is
+// already written, and in a resource's function, which only reads. ctx is
+// as for Cookie.
 func SetCookie(ctx context.Context, name, value string, maxAge time.Duration) {
-	rec := record(ctx, "ui.SetCookie")
+	rec := writeRecord(ctx, "ui.SetCookie")
 	checkCookieName("ui.SetCookie", name)
 	wire, encoded := wireName(rec.PlainCookies(), name), url.QueryEscape(value)
 	if size := len(wire) + len(encoded); size > maxCookieSize {

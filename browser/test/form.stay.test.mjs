@@ -12,6 +12,7 @@ import { joinShard } from "../shardRefresh.js";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { EditEvent, FakeFormData, SubmitEvent, response } from "./formFake.mjs";
 import "./fakeDomExtra.mjs"; // a control's form
+import { resourceCache } from "../resource.js";
 
 // page binds form "add" (Name, Email, a Terms checkbox) with the rendered
 // errors, a fetch that waits for each request's answer, and records
@@ -40,7 +41,7 @@ const page = (t, errors = {}) => {
     return promise;
   };
   const owner = createOwner(new Map());
-  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, view, fetch };
+  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, fetch), view, fetch };
   const add = form(["add", errors], ctx);
   bindForm(el, '["add"]', ctx);
   const failures = [];

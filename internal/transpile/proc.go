@@ -19,8 +19,8 @@ var shardTypes = []string{"Shard0", "Shard1", "Shard2", "Shard3"}
 func isShard(t types.Type) bool { return isNamed(t, uiPath, shardTypes...) }
 
 // hasState reports a type whose Pending and Failed read state of the
-// browser: a procedure, a shard or a form.
-func hasState(t types.Type) bool { return isProc(t) || isShard(t) || isForm(t) }
+// browser: a procedure, a shard, a form or a resource.
+func hasState(t types.Type) bool { return isProc(t) || isShard(t) || isForm(t) || IsResource(t) }
 
 // isProcConstructor reports ui.NewProc0 to ui.NewProc3. A procedure must be
 // registered on the server before any request, so an expression cannot make

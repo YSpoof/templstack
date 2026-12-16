@@ -129,8 +129,14 @@ func (r *rewriter) wrapped(expr ast.Expr, js transpile.JS) (string, bool) {
 	for i, in := range inserts {
 		edits[i] = edit{in.at - start, in.at - start, in.text}
 	}
-	// A form's Error inside is rewritten too; it holds no product.
-	edits = append(edits, r.innerForms(start, end)...)
+	// A form's Error inside is rewritten too; it holds no product. A
+	// resource read is a consumer's, but in a handler or an Effect's
+	// function, which the browser runs alone.
+	forms := r.innerForms(start, end)
+	edits = append(edits, forms...)
+	if _, lit := ast.Unparen(expr).(*ast.FuncLit); !lit {
+		edits = append(edits, r.followedReads(start, end, forms)...)
+	}
 	return string(apply(r.f.src[start:end], edits)), true
 }
 

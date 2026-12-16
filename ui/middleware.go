@@ -315,10 +315,16 @@ func sameGroup(a, b *link.Middleware) bool {
 // did not run every middleware of the shard's chain, as the start of its
 // own chain: the content would show what a request for the shard refuses.
 func checkPlacement(ctx context.Context, name string) error {
-	if err := notServedHere(ctx, shardEndpoint.key, name); err != nil {
+	return checkPlacementOf(ctx, shardEndpoint, name, "place it")
+}
+
+// checkPlacementOf is checkPlacement for an item of the endpoint e, a shard
+// or a resource; use says what to do with it on a page, for the message.
+func checkPlacementOf(ctx context.Context, e endpoint, name, use string) error {
+	if err := notServedHere(ctx, e.key, name); err != nil {
 		return err
 	}
-	need := chainOf(shardEndpoint.key, name)
+	need := chainOf(e.key, name)
 	if need == nil {
 		return nil
 	}
@@ -326,7 +332,7 @@ func checkPlacement(ctx context.Context, name string) error {
 	if ran != nil && startsWith(flatten(ran), flatten(need)) {
 		return nil
 	}
-	return fmt.Errorf("ui: shard %q is behind the middleware of %s, which did not run for this request: place it on a page behind that middleware", name, guardOf(need))
+	return fmt.Errorf("ui: %s %q is behind the middleware of %s, which did not run for this request: %s on a page behind that middleware", e.key, name, guardOf(need), use)
 }
 
 // callerPackages returns the packages of the functions on the calling

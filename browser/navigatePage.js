@@ -16,6 +16,7 @@ import { keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, pendingAttribute, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
 import { regionOf } from "./region.js";
+import { resourceStamp } from "./resource.js";
 import { aroundSwap } from "./transition.js";
 import { navigationMarked } from "./busy.js";
 import { createLeave } from "./leave.js";
@@ -206,6 +207,10 @@ export const createPages = (document, startPage, driver, patterns) => {
    * fetches the page.
    */
   const fetchPage = async (url, signal, priority = null) => {
+    // The resources refreshed after this fetch keep their refresh's value
+    // over the results the page carries (region swap, resource.js).
+    const region = regionOf(document);
+    const stamp = region === null ? undefined : resourceStamp(region.parent);
     const response = await fetch(url, {
       headers: priority === null ? { "X-Templstack-Navigate": "1" } : { "X-Templstack-Navigate": "1", [prefetchHeader]: "1" },
       credentials: "same-origin",
@@ -236,7 +241,7 @@ export const createPages = (document, startPage, driver, patterns) => {
       const why = build !== null && page === build ? type || "no type" : "not a page of this build";
       throw asDocument(new Error(`cannot show ${final.href} in place (${why})`));
     }
-    return { url: final.href, text: await response.text() };
+    return { url: final.href, text: await response.text(), stamp };
   };
 
   /**
@@ -353,13 +358,14 @@ export const createPages = (document, startPage, driver, patterns) => {
    * announces the frame digest of the layouts on screen, it was rendered for
    * the visitor the page on screen was (the layouts' state, handlers and
    * connections are that visitor's), and both pages have one well-formed
-   * region. Otherwise null: the body is swapped.
+   * region. Otherwise null: the body is swapped. stamp is the resource
+   * stamp of the page's fetch, which the region's results fill with.
    */
-  const regionSwap = ({ next, token, frame, visitor = null }) => {
+  const regionSwap = ({ next, token, frame, visitor = null }, stamp) => {
     const region = regionOf(document);
     if (region === null || frame === null || frame !== shownFrame || visitor !== shownVisitor) return null;
     const coming = pageRegion(next, token);
-    return coming === null ? null : { live: { start: region.start, end: region.end }, coming };
+    return coming === null ? null : { live: { start: region.start, end: region.end }, coming, stamp };
   };
 
   /**
@@ -393,7 +399,7 @@ export const createPages = (document, startPage, driver, patterns) => {
     const address = redirected ? target : new URL(url);
     try {
       const parsed = await parseReady(document, page, shownHead);
-      return { ...parsed, region: regionSwap(parsed), address, redirected };
+      return { ...parsed, region: regionSwap(parsed, page.stamp), address, redirected };
     } catch (error) {
       throw Object.assign(error, { target });
     }
@@ -613,7 +619,7 @@ export const createPages = (document, startPage, driver, patterns) => {
     fetchPage,
     parse: async (page) => {
       const parsed = await parseReady(document, page, shownHead);
-      return { ...parsed, region: regionSwap(parsed) };
+      return { ...parsed, region: regionSwap(parsed, page.stamp) };
     },
     show,
     announce,

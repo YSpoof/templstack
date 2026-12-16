@@ -365,6 +365,7 @@ func (r *rewriter) block(n parser.Node, c *candidate, next parser.Node, foreign 
 	}
 	ref, args := bb.finish()
 	r.warns = append(r.warns, bb.warns...)
+	r.reads = append(r.reads, r.blockReads(r.offset(stmt.Pos()), r.offset(stmt.End()))...)
 	edits := append(bb.products, edit{r.offset(stmt.Pos()), r.offset(stmt.Pos()),
 		"if templ_7745c5c3_Err = " + r.form("BlockOpen", "", append([]string{"ctx", "templ_7745c5c3_Buffer", strconv.Quote(ref)}, args...)...) +
 			"; templ_7745c5c3_Err != nil {\nreturn templ_7745c5c3_Err\n}\n"})

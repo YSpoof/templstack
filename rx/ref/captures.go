@@ -51,7 +51,8 @@ func scriptServed(ctx context.Context, ref string) error {
 
 // checkCaptures checks the captures of the expression ref against the
 // types its table registered: a procedure where the expression calls one, a
-// shard or a form where it reads one's state, a signal or derived value holding the
+// shard or a form where it reads one's state, a resource where it reads
+// one, a signal or derived value holding the
 // declared type where it reads one, and a plain value of the declared type
 // elsewhere. An expression of a table that registered no types, or that has
 // no such entry, is not checked: the browser does not run an expression it
@@ -92,6 +93,9 @@ func captureType(c any) string {
 	if _, ok := render.ShardOf(c); ok {
 		return "h"
 	}
+	if _, _, ok := render.ResourceOf(c); ok {
+		return "q"
+	}
 	if _, _, ok := render.FormOf(c); ok {
 		return "F"
 	}
@@ -124,6 +128,8 @@ func describe(d string) string {
 		return "a shard"
 	case d == "F":
 		return "a form"
+	case d == "q":
+		return "a resource"
 	case strings.HasPrefix(d, "s"):
 		return "a signal of type " + d[1:]
 	}

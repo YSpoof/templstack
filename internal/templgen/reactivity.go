@@ -68,7 +68,7 @@ func (r *rewriter) effect(call *ast.CallExpr) (string, bool) {
 	}
 	list := func(exprs []string) string { return "[]any{" + strings.Join(exprs, ", ") + "}" }
 	return r.form("EffectRef", "", strconv.Quote(r.add(compute)), strconv.Quote(r.add(js)),
-		"func() any { return "+r.text(value)+" }", text, list(compute.CaptureExprs), list(js.CaptureExprs)), true
+		"func() any { return "+r.followedText(value)+" }", text, list(compute.CaptureExprs), list(js.CaptureExprs)), true
 }
 
 // toggleKind describes Class or Style.

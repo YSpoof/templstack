@@ -119,6 +119,12 @@ type rewriter struct {
 	exprs map[position][]ast.Expr
 	// decls are the function declarations of the package (funcDecl).
 	decls map[*types.Func]*ast.FuncDecl
+	// consumers are the edits that make each read of a resource a
+	// consumer's (resourceReads); reads are those of them in blocks;
+	// followed are the offsets of the contexts of the reads made a
+	// consumer's.
+	consumers, reads []edit
+	followed         map[int]bool
 }
 
 // rewrite returns the file's generated Go with every marker call in its
@@ -140,6 +146,7 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 		}
 	}
 	forms := r.formEdits()
+	r.consumers = r.resourceReads()
 	var edits []edit
 	ast.Inspect(r.ast, func(n ast.Node) bool {
 		switch n := n.(type) {
@@ -168,8 +175,16 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 	// A block is built from the rewritten markers of its body. Once a marker
 	// failed (an effect whose value reads no state, say) the file is not
 	// generated, so no block is built from what that marker lacks.
+	r.derivedWaits()
 	if len(r.errs) == 0 {
 		edits = append(edits, r.blocks()...)
+		// A read in a marker call of a block is in that call's text.
+		kept := outside(r.reads, append(slices.Clone(edits), forms...))
+		for _, e := range kept {
+			r.follow(e.start)
+		}
+		edits = append(edits, kept...)
+		r.publishedFields()
 	}
 	// The wrappers go first: an insertion applies before an edit at its
 	// offset.

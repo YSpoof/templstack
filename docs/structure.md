@@ -234,6 +234,10 @@ table, about three times the size of its template text.
 - **Shards**: a block inside a shard is part of the shard's content; the
   shard's answer replaces the region and the new block binds. A shard placed
   inside a block is not supported.
+- **Resources**: a header or body that reads a resource
+  (`res.Get(ctx, ...)`) makes a block too: it renders again from the
+  resource's result when the arguments change or `cx.Refresh` names it, and
+  keeps its region, silently, while a set waits (`docs/resources.md`).
 - **Stored state**: a block that reads a storage signal renders the stored
   value on its first run, in the bind's task, before `data-templstack-stored`
   is set (`docs/storedstate.md`).

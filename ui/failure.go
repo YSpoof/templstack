@@ -15,16 +15,17 @@ import (
 // hook (OnError) is told of it.
 type Failure struct {
 	// Kind says where the failure is: "page", "error page", "procedure",
-	// "shard", "stream", "form" (a form's submission), "middleware" for a middleware that handed a
+	// "shard", "stream", "resource" (a request of a resource's endpoint;
+	// a resource read in a render fails the page), "form" (a form's submission), "middleware" for a middleware that handed a
 	// request on twice or with a context not derived from its own, or
 	// "live" for ui.Invalidate of a shard that is not live, outside
 	// development mode and tests, told with a nil request and status 0. A
 	// refused redirect destination, also one a middleware or a path rule
-	// answered with, takes the kind of the request: "procedure", "shard" or
-	// "stream" under AssetsPath, "page" otherwise.
+	// answered with, takes the kind of the request: "procedure", "shard",
+	// "stream" or "resource" under AssetsPath, "page" otherwise.
 	Kind string
-	// Name is the procedure's, shard's, stream's or form's name; ""
-	// otherwise.
+	// Name is the procedure's, shard's, stream's, resource's or form's
+	// name; "" otherwise.
 	Name string
 	// Status is the status of the answer: 500; for an error page the status
 	// it was rendered for; 200 for a stream that ends with its fail frame.
@@ -189,7 +190,7 @@ func logFailure(r *http.Request, f Failure, message string, attrs ...any) {
 func requestFailure(r *http.Request, err error) Failure {
 	f := Failure{Kind: "page", Status: http.StatusInternalServerError, Err: err}
 	for _, e := range []struct{ path, kind string }{
-		{callPath, procEndpoint.key}, {shardPath, shardEndpoint.key}, {streamPath, streamEndpoint.key},
+		{callPath, procEndpoint.key}, {shardPath, shardEndpoint.key}, {streamPath, streamEndpoint.key}, {resourcePath, resourceEndpoint.key},
 	} {
 		if name, ok := strings.CutPrefix(r.URL.Path, e.path); ok {
 			f.Kind, f.Name = e.kind, name

@@ -13,6 +13,7 @@ import { parseTable } from "../signalTable.js";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { EditEvent, FakeFormData, SubmitEvent, response } from "./formFake.mjs";
 import "./fakeDomExtra.mjs"; // a control's form
+import { resourceCache } from "../resource.js";
 
 // The markers of the form itself and of its instances 1 and 2.
 const markers = { "": '["rename"]', 1: '["rename",0,"1"]', 2: '["rename",0,"2"]' };
@@ -42,7 +43,7 @@ const page = (t, { url = "http://localhost/list?x=1", errors = {} } = {}) => {
     return promise;
   };
   const owner = createOwner(new Map());
-  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, view, fetch };
+  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, fetch), view, fetch };
   const forms = {};
   for (const key of Object.keys(markers)) {
     const shown = errors[key] ?? {};

@@ -44,9 +44,12 @@ Experimental. What works, each with its guide and its example
 - The development signal list: `docs/reactivity.md`, `docs/dev.md`;
   `dev_signals`.
 - Optimistic writes: `docs/reactivity.md`; `optimistic`.
-- Procedures, their request policy, events of the application, streams:
-  `docs/server.md`; `procedures`, `proc_policy`, `app_events`, `streams`.
-- POST forms: `docs/forms.md`; `forms`.
+- Procedures, their request policy, events of the application, streams
+  (restarting ones, `ui.Restart`, ride the page's live connection,
+  `docs/streams.md`): `docs/server.md`; `procedures`, `proc_policy`,
+  `app_events`, `streams`.
+- POST forms, with the field helpers `f.Field`, `f.ErrorFor` and
+  `ui.Sensitive`: `docs/forms.md`, `docs/formfields.md`; `forms`.
 - Repeated rows in a form, added and removed without JavaScript:
   `docs/forms.md`; `form_rows`.
 - File uploads with progress and `f.Cancel()`: `docs/forms.md`; `uploads`.
@@ -76,7 +79,7 @@ Experimental. What works, each with its guide and its example
   `get_forms`.
 - The leave event, `on.Leave`: `docs/navigation.md`, `docs/triggers.md`;
   `leave`.
-- Runtime events for the page's own scripts, and the busy mark:
+- Runtime events for the page's own scripts (`templstack:ready` among them), and the busy mark:
   `docs/shards.md`, `docs/server.md`, `docs/reference.md`; `runtime_events`.
 - State in the address (`Query`, `QueryFlag`) and state kept with a history
   entry (`Snapshot`): `docs/urlstate.md`, `docs/navigation.md`,
@@ -89,6 +92,9 @@ Experimental. What works, each with its guide and its example
 - Structure that follows state: `if`, `for` and `switch` whose header reads
   state rendered again in the browser, with no request; `//templstack:static`:
   `docs/structure.md`; `structure`, `lists`.
+- Server data a template reads with `res.Get(ctx, args...)`, followed in the
+  browser as its arguments change, refreshed after a mutation (resources):
+  `docs/resources.md`; `resources`.
 - Shards, their state, refresh, updates in place with keyed rows:
   `docs/shards.md`; `shards`, `shard_state`, `refresh`, `morph`.
 - One round trip for a mutation that refreshes shards (`ui.Refreshes`): the
@@ -106,7 +112,8 @@ Experimental. What works, each with its guide and its example
 - View transitions for shards and navigations: `docs/shards.md`, `docs/navigation.md`; `transitions`.
 - The stale-page check after a deploy: `docs/server.md` (Deploying); no
   example.
-- A content security policy with a nonce: `docs/security.md`; `csp`.
+- A content security policy with a nonce and a Trusted Types policy
+  (`trusted-types templstack`): `docs/security.md`; `csp`.
 - Styles with Tailwind CSS and daisyUI, without Node: `docs/styles.md`;
   `styles`, `daisyui`.
 - The application's own scripts, stylesheets and media, served with one

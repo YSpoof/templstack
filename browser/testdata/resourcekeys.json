@@ -1,0 +1,13 @@
+{
+ "comment": "Resource keys (add-resources): for each case, args is what render.EncodeArgs writes for the Go values of internal/render/resourcekeys_test.go, the ARGS of a table entry; types are the descriptors of the arguments. The browser decodes args by types into the values translated code holds, builds every object with its keys in reverse order, encodes them as a resource read does (encodeArgument), and its key (keyOf in browser/resource.js) must equal the key of args: a set the page carries is then read from the cache, never asked for again.",
+ "cases": [
+  {"name": "none", "types": [], "args": "[]"},
+  {"name": "int limits", "types": ["i", "i", "i", "i"], "args": "[\"9223372036854775807\",\"-9223372036854775808\",\"0\",\"-1\"]"},
+  {"name": "floats", "types": ["f", "f", "f", "f", "f", "f", "f", "f", "f"], "args": "[\"NaN\",\"Infinity\",\"-Infinity\",\"-0\",\"1e+21\",\"1e-7\",\"0.1\",\"5e-324\",\"123456789\"]"},
+  {"name": "strings", "types": ["t", "t", "t", "t", "t"], "args": "[\"& < > \\\" '\",\"ſ\",\"\",\"日本\",\"a\u2028b\"]"},
+  {"name": "bools", "types": ["b", "b"], "args": "[true,false]"},
+  {"name": "struct fields in another order", "types": ["{Z:i,A:t,M:b}"], "args": "[{\"Z\":\"1\",\"A\":\"x\",\"M\":true}]"},
+  {"name": "slices empty, one, many", "types": ["[i]", "[t]", "[f]"], "args": "[[],[\"a\"],[\"1\",\"2.5\",\"-0\"]]"},
+  {"name": "nested", "types": ["[{ID:i,Tags:[t],At:{X:f,Y:f}}]"], "args": "[[{\"ID\":\"4\",\"Tags\":[\"b\",\"a\"],\"At\":{\"X\":\"1\",\"Y\":\"-2\"}}]]"}
+ ]
+}

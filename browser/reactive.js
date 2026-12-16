@@ -308,14 +308,72 @@ export const storedState = (s) => {
 export const readsUnrendered = () => reads((node) => node.layers?.length > 0 || storedNodes.has(node));
 
 /**
+ * NotYet is what a read of a resource whose answer has not arrived throws
+ * (resource.js): the run stops where it is, keeps what it shows, reports
+ * nothing, and runs again when the answer lands, since the reads made
+ * before the throw stay tracked. force() asks for that answer even when no
+ * binding shows the value: a handler's read needs it for its next run.
+ * effect and computed here let it pass silently; any other caller that
+ * catches the errors of translated functions must too (isNotYet).
+ */
+export class NotYet {
+  message = "templstack: waiting for a resource's answer";
+  constructor(force) {
+    this.force = force;
+  }
+}
+
+/** isNotYet reports whether error is a NotYet. */
+export const isNotYet = (error) => error instanceof NotYet;
+
+/**
+ * stoppedWaiting handles a NotYet that stopped code that runs once, not
+ * again on landing (a handler, a ui.After function): it asks for the value,
+ * so the next run finds it, and tells the author once per label: a value
+ * shown only through a derived value is not there yet when nothing else
+ * asked for it.
+ */
+const warned = new Set();
+export const stoppedWaiting = (label, error) => {
+  error.force();
+  if (warned.has(label)) return;
+  warned.add(label);
+  console.warn(`templstack: ${label} stopped: a value it read is still waiting for a resource; read the resource in the handler (res.Get) or show the value on the page`);
+};
+
+/**
+ * observed reports whether signal s is read by a live effect, directly or
+ * through computeds: a computed that no effect reads any more keeps its
+ * sources, but shows nothing.
+ */
+export const observed = (s) => {
+  const visited = new Set();
+  const live = (node) => {
+    for (const reader of node.subscribers) {
+      if (reader.kind === "effect") return true;
+      if (!visited.has(reader)) {
+        visited.add(reader);
+        if (live(reader)) return true;
+      }
+    }
+    return false;
+  };
+  return live(nodeOf.get(s));
+};
+
+/**
  * computed returns a value derived by fn, with get() only. It is lazy: fn
  * runs on the first read and again only after something it read changed. A
  * computed that throws is reported and keeps its last value. label names it
- * in reports.
+ * in reports. One that throws a NotYet keeps its last value silently; before
+ * its first value, its get() throws that NotYet too, so its readers wait with it
+ * instead of reading undefined.
  */
 export const computed = (fn, label = "computed") => {
   let value;
   let computing = false;
+  let had = false; // fn gave a value once
+  let waiting = null; // the NotYet fn threw before it gave a value
   const node = {
     kind: "computed",
     state: dirty,
@@ -326,11 +384,15 @@ export const computed = (fn, label = "computed") => {
       computing = true;
       try {
         const next = runTracked(node, fn);
-        if (sameValue(next, value)) return;
+        const waited = waiting !== null;
+        had = true;
+        waiting = null;
+        if (!waited && sameValue(next, value)) return;
         value = next;
         for (const reader of node.subscribers) if (reader.state === check) reader.state = dirty;
       } catch (error) {
-        console.error(`templstack: ${label} failed`, error);
+        if (!isNotYet(error)) console.error(`templstack: ${label} failed`, error);
+        else if (!had) waiting = error;
       } finally {
         computing = false;
       }
@@ -341,6 +403,7 @@ export const computed = (fn, label = "computed") => {
       if (computing) throw new Error(`${label} reads itself`);
       refresh(node);
       track(node);
+      if (waiting !== null) throw waiting;
       return value;
     },
   };
@@ -349,7 +412,7 @@ export const computed = (fn, label = "computed") => {
 /**
  * effect runs fn now and again whenever a value it read in its last run
  * changes. label names it in error reports. It returns stop: after stop the
- * effect never runs again.
+ * effect never runs again. A run that throws a NotYet ends silently.
  */
 export const effect = (fn, label = "effect") => {
   live++;
@@ -365,7 +428,7 @@ export const effect = (fn, label = "effect") => {
       try {
         runTracked(node, fn);
       } catch (error) {
-        console.error(`templstack: ${label} failed`, error);
+        if (!isNotYet(error)) console.error(`templstack: ${label} failed`, error);
       }
       // An effect that stopped itself must not keep what it read meanwhile.
       if (node.stopped) unsubscribe(node);

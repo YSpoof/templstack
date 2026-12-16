@@ -63,7 +63,8 @@ Calls:
 | `ui.ExitFullscreen()` | leave fullscreen; see `docs/browsercalls.md` |
 | `s.Each(args..., func(v V) { ... })` | read the stream `s`, where `p.Call` may stand (`docs/reactivity.md`) |
 | `sh.Refresh()` | render the shard `sh` again; only in a handler or the function of an `Effect` (`docs/shards.md`) |
-| `p.Pending()`, `p.Failed()` | `bool` and `string`: state of the calls of a procedure or stream `p`, of the requests of a shard `p`, or of the submissions of a form `p`; allowed in any expression; see "Derived values and procedure state" |
+| `res.Get(ctx, args...)`, `res.Refresh()` | read the resource `res`: in an expression, the page's copy, followed; in a handler or an `Effect` function, waiting for the server when the page holds none; `Refresh` asks again, only there (`docs/resources.md`) |
+| `p.Pending()`, `p.Failed()` | `bool` and `string`: state of the calls of a procedure or stream `p`, of the requests of a shard or resource `p`, or of the submissions of a form `p`; allowed in any expression; see "Derived values and procedure state" |
 | `f.Error(field)` | `string`, the message of a field of the form `f` for the submission the page shows (`docs/forms.md`) |
 | `f.Progress()`, `f.Sent()`, `f.Total()` | `float64`, `int` and `int`: the share of the submission's body sent so far, from 0 to 1, and the bytes sent and in all, for a form with a file field; 0 on the server and otherwise (`docs/forms.md`, File uploads); allowed in any expression |
 | `f.Name(rows, i, field)` | `string`, the name of field `field` of row `i` of the row field `rows`, `Items.2.Price`: the same text as on the server. The browser builds it by concatenation and checks nothing: the server checks `Name` only for the values of its own render, so an index the browser computes, say from a signal, of -1 or 1000 gives `Items.-1.Price` or `Items.1000.Price` silently, and `{ order.Error(order.Name("Items", i, "Price")) }` is then `""`. For a row the page renders, it follows that row's error (`docs/forms.md`, "Rows") |
@@ -458,9 +459,9 @@ ended, and not in a loop that holds one. Anywhere else, such as a nested
 function literal, it is rejected:
 
 ```
-e.PreventDefault() would run after the event was handled: the handler waits for a procedure call, a stream or ui.CopyText before it; call it first
+e.PreventDefault() would run after the event was handled: the handler waits for a procedure call, a stream, ui.CopyText or a resource read before it; call it first
 e.PreventDefault() would run after the event was handled: a nested function literal may run at any time; call it in the handler's own body
-e.PreventDefault() would run after the event was handled: the loop around it waits for a procedure call, a stream or ui.CopyText, so a later pass comes after the wait; call it before the loop
+e.PreventDefault() would run after the event was handled: the loop around it waits for a procedure call, a stream, ui.CopyText or a resource read, so a later pass comes after the wait; call it before the loop
 ```
 
 `Event` is allowed only as the parameter of the literal that is the whole
@@ -647,8 +648,8 @@ using shared function label except to call it
 parameter s of bump of type rx.Signal[int]
 calling two, which returns more than one result,
 calling submit, which takes an Event: give it to the handler as on.KeyDown(submit), or pass it what it reads, as e.Value()
-e.PreventDefault() would run after the event was handled: save, called before it, waits for a procedure call, a stream or ui.CopyText; call it first
-calling save, which waits for a procedure call, a stream or ui.CopyText, in a nested function literal
+e.PreventDefault() would run after the event was handled: save, called before it, waits for a procedure call, a stream, ui.CopyText or a resource read; call it first
+calling save, which waits for a procedure call, a stream, ui.CopyText or a resource read, in a nested function literal
 calling hold, which sets an optimistic value, in a nested function literal
 in function choose: chosen names another variable at this handler; rename one of them
 in function bad: reading a next to a call that may change it

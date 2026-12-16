@@ -104,15 +104,15 @@ func sharedWaits() []any {
 	outer := func() { save() }
 	hold := func() { count.SetOptimistic(1) }
 	return []any{
-		func(e rx.Event) { save(); e.PreventDefault() },  // want "e.PreventDefault() would run after the event was handled: save, called before it, waits for a procedure call, a stream or ui.CopyText; call it first"
-		func(e rx.Event) { outer(); e.PreventDefault() }, // want "outer, called before it, waits for a procedure call, a stream or ui.CopyText"
-		func(e rx.Event) { // want "e.PreventDefault() would run after the event was handled: save, called in the loop around it, waits for a procedure call, a stream or ui.CopyText; call it before the loop"
+		func(e rx.Event) { save(); e.PreventDefault() },  // want "e.PreventDefault() would run after the event was handled: save, called before it, waits for a procedure call, a stream, ui.CopyText or a resource read; call it first"
+		func(e rx.Event) { outer(); e.PreventDefault() }, // want "outer, called before it, waits for a procedure call, a stream, ui.CopyText or a resource read"
+		func(e rx.Event) { // want "e.PreventDefault() would run after the event was handled: save, called in the loop around it, waits for a procedure call, a stream, ui.CopyText or a resource read; call it before the loop"
 			for i := 0; i < 2; i++ {
 				e.PreventDefault()
 				save()
 			}
 		},
-		func() { later := func() { save() }; later() },       // want "calling save, which waits for a procedure call, a stream or ui.CopyText, in a nested function literal is not supported"
+		func() { later := func() { save() }; later() },       // want "calling save, which waits for a procedure call, a stream, ui.CopyText or a resource read, in a nested function literal is not supported"
 		func() { later := func() { hold() }; later() },       // want "calling hold, which sets an optimistic value, in a nested function literal is not supported"
 		func() { feed.Each("q", func(r string) { hold() }) }, // want "calling hold, which sets an optimistic value, in a nested function literal is not supported"
 	}

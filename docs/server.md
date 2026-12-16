@@ -1,8 +1,8 @@
 # Calling the server
 
 A procedure is a server function that a handler in the browser can call, without
-you defining an API. For re-rendering part of a page see `docs/shards.md`; for
-what to check in what arrives, `docs/security.md`.
+you defining an API. Re-rendering part of a page: `docs/shards.md`; server data a
+template reads: `docs/resources.md`; what to check in what arrives: `docs/security.md`.
 One page to run: `examples/procedures` (a call, `Pending`, `Failed`, the wire).
 
 ## Declaring
@@ -205,10 +205,10 @@ var feed = ui.NewStream1("app.feed", func(cx *ui.Cx, q string, send func(Row) er
   may set state and dispatch events but not call a procedure or a stream.
   `feed.Pending()` and `feed.Failed()` work as for procedures, and so do the
   call policies, with one difference: a stream's default is `ui.Latest`, so
-  a new `Each` aborts the one under way. Each running stream holds one of the
-  browser's six HTTP/1.1 connections to the origin, and the page's other
-  requests wait behind them; declare `ui.Overlap` only for streams that must
-  run side by side, and few of them.
+  a new `Each` aborts the one under way. Each running stream without
+  `ui.Restart` holds one of the browser's six HTTP/1.1 connections to the
+  origin, and the page's other requests wait behind them; declare
+  `ui.Overlap` only for streams that must run side by side, and few of them.
 - `send` returns an error when the client went away, a limit was reached,
   the time is over or the server shuts down; `cx.Context()` is cancelled
   then too. Stop and return.

@@ -46,6 +46,16 @@ func IdentityKey(raw jsontext.Value) (string, bool) {
 // counts, and a table that fails any check of the browser's reader is
 // refused whole: nil, as for none.
 func TableEntries(html, token string) map[string]jsontext.Value {
+	tbl, found := lastTable(html, token)
+	if !found {
+		return nil
+	}
+	return tbl.signals
+}
+
+// lastTable returns the signal table of html with token as TableEntries
+// reads it, and false for none or one the browser's reader refuses.
+func lastTable(html, token string) (parsedTable, bool) {
 	var last string
 	found := false
 	for seg := range segmentsWith(html, browserRawText) {
@@ -57,13 +67,22 @@ func TableEntries(html, token string) map[string]jsontext.Value {
 		}
 	}
 	if !found {
-		return nil
+		return parsedTable{}, false
 	}
-	entries, ok := parseTable(last)
-	if !ok {
-		return nil
-	}
-	return entries
+	return parseTable(last)
+}
+
+// parsedTable is a table parseTable read: the signal entries by identity
+// key, and the resource entries in order.
+type parsedTable struct {
+	signals   map[string]jsontext.Value
+	resources []resourceResult
+}
+
+// resourceResult is a resource entry of a table: ARGS and VALUE as written.
+type resourceResult struct {
+	name, typ   string
+	args, value jsontext.Value
 }
 
 // codeModuleName is the name of a code module (isCodeName in
@@ -71,57 +90,88 @@ func TableEntries(html, token string) map[string]jsontext.Value {
 var codeModuleName = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
 
 // parseTable reads a table's JSON by the checks of the browser's
-// parseTable: an object of the members s, f and m only, arrays; each
+// parseTable: an object of the members s, f, m and r only, arrays; each
 // signal entry [id, TYPE, value] or with a binding, each derived entry
 // [id, "=", REF, PAYLOAD], each identity once; each form entry
 // [NAME, ERRORS] or [NAME, KEY, ERRORS] with a name, a key and string
-// messages, each name and key once; each code module's name well formed.
-// A repeated member counts last, as JSON.parse keeps it.
-func parseTable(text string) (map[string]jsontext.Value, bool) {
+// messages, each name and key once; each code module's name well formed;
+// each resource entry [NAME, ARGS, TYPE, VALUE] with a name, an array and
+// a type, each name and arguments once, compared as the browser's keyOf
+// compares them. A repeated member counts last, as JSON.parse keeps it.
+func parseTable(text string) (parsedTable, bool) {
 	var members map[string]jsontext.Value
 	if json.Unmarshal([]byte(text), &members, jsontext.AllowDuplicateNames(true)) != nil || members == nil {
-		return nil, false
+		return parsedTable{}, false
 	}
-	var signals, forms, code []jsontext.Value
+	lists := map[string][]jsontext.Value{}
 	for name, v := range members {
 		var list []jsontext.Value
-		if v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
-			return nil, false
+		if (name != "s" && name != "f" && name != "m" && name != "r") || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
+			return parsedTable{}, false
 		}
-		switch name {
-		case "s":
-			signals = list
-		case "f":
-			forms = list
-		case "m":
-			code = list
-		default:
-			return nil, false
-		}
+		lists[name] = list
 	}
-	for _, e := range code {
+	for _, e := range lists["m"] {
 		var name string
 		if e.Kind() != '"' || json.Unmarshal(e, &name) != nil || !codeModuleName.MatchString(name) {
-			return nil, false
+			return parsedTable{}, false
 		}
 	}
-	entries := map[string]jsontext.Value{}
-	for _, e := range signals {
+	tbl := parsedTable{signals: map[string]jsontext.Value{}}
+	for _, e := range lists["s"] {
 		key, ok := signalEntryKey(e)
-		if _, twice := entries[key]; !ok || twice {
-			return nil, false
+		if _, twice := tbl.signals[key]; !ok || twice {
+			return parsedTable{}, false
 		}
-		entries[key] = e
+		tbl.signals[key] = e
 	}
 	instances := map[[2]string]bool{}
-	for _, e := range forms {
+	for _, e := range lists["f"] {
 		instance, ok := formEntryInstance(e)
 		if !ok || instances[instance] {
-			return nil, false
+			return parsedTable{}, false
 		}
 		instances[instance] = true
 	}
-	return entries, true
+	sets := map[string]bool{}
+	for _, e := range lists["r"] {
+		res, ok := resourceEntryOf(e)
+		key, canonical := canonicalArgs(res.args)
+		if !ok || !canonical || sets[resourceKey(res.name, key)] {
+			return parsedTable{}, false
+		}
+		sets[resourceKey(res.name, key)] = true
+		tbl.resources = append(tbl.resources, res)
+	}
+	return tbl, true
+}
+
+// canonicalArgs returns the arguments of a resource entry as the browser
+// keys them (keyOf in browser/signalTable.js): parsed, and written again
+// with the keys of every object sorted, so two sets equal as values are one
+// set whatever their escapes and key order.
+func canonicalArgs(args jsontext.Value) (jsontext.Value, bool) {
+	var v any
+	if json.Unmarshal(args, &v, jsontext.AllowDuplicateNames(true)) != nil {
+		return nil, false
+	}
+	out, err := json.Marshal(v, json.Deterministic(true))
+	return out, err == nil
+}
+
+// resourceEntryOf reads a well-formed resource entry, [NAME, ARGS, TYPE,
+// VALUE] with a name that is not empty, an array and a string.
+func resourceEntryOf(e jsontext.Value) (resourceResult, bool) {
+	var m []jsontext.Value
+	if e.Kind() != '[' || json.Unmarshal(e, &m) != nil || len(m) != 4 || m[0].Kind() != '"' || m[1].Kind() != '[' || m[2].Kind() != '"' {
+		return resourceResult{}, false
+	}
+	var res resourceResult
+	if json.Unmarshal(m[0], &res.name) != nil || res.name == "" || json.Unmarshal(m[2], &res.typ) != nil {
+		return resourceResult{}, false
+	}
+	res.args, res.value = m[1], m[3]
+	return res, true
 }
 
 // signalEntryKey returns the identity key of a well-formed signal or

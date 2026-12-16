@@ -2,9 +2,11 @@
 // writes each signal, derived value and form that the render's markers
 // capture once, in the comment
 //
-//   <!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...]}-->
+//   <!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...]}-->
 //
-// (m names the code modules the markers' expressions are in: code.js), and
+// (m names the code modules the markers' expressions are in: code.js; r
+// holds the results of the resources the render's browser reads, each
+// [NAME, ARGS, TYPE, VALUE]: resource.js), and
 // the markers refer to them, a signal or derived value as [id], a form
 // by its name, an instance of a form with a key (ui.Form.At) as [NAME, KEY],
 // whose entry is [NAME, KEY, ERRORS]. A page holds its table before the body's end tag, a shard
@@ -106,19 +108,47 @@ export const formParts = (e) => {
 export const isCodeName = (name) => typeof name === "string" && /^code-[0-9a-f]{24}\.js$/.test(name);
 
 /**
- * parseTable reads the JSON of a table and checks it whole: members s, f
- * and m only, arrays; each signal or derived entry well formed, each identity
+ * sorted returns an encoded value with the keys of every object in sorted
+ * order: the server writes a struct's fields in declaration order, the
+ * translated code builds objects in any.
+ */
+const sorted = (v) => {
+  if (Array.isArray(v)) return v.map(sorted);
+  if (v !== null && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map((name) => [name, sorted(v[name])]));
+  return v;
+};
+
+/**
+ * keyOf returns the key of an encoded argument array of a resource read
+ * (resource.js). The codec writes
+ * each number and string in one canonical form on both sides, so the
+ * browser's key of a set equals the key of the server's ARGS for the same
+ * values; were they to differ, the set would cost one request, never a
+ * wrong value.
+ */
+export const keyOf = (args) => JSON.stringify(sorted(args));
+
+/**
+ * isResourceEntry reports whether e has the shape of a resource result,
+ * [NAME, ARGS, TYPE, VALUE]: a name, an argument array and a type.
+ */
+const isResourceEntry = (e) => Array.isArray(e) && e.length === 4 && isName(e[0]) && Array.isArray(e[1]) && typeof e[2] === "string";
+
+/**
+ * parseTable reads the JSON of a table and checks it whole: members s, f,
+ * m and r only, arrays; each signal or derived entry well formed, each identity
  * once; each form entry [NAME, ERRORS] or [NAME, KEY, ERRORS], each name and
- * key once, keyed by instanceKey; each code module name well formed. It
- * throws for a
- * table that fails any check. The values are checked when a reference
- * decodes them, against the type the expression expects.
+ * key once, keyed by instanceKey; each code module name well formed; each
+ * resource entry well formed, each name and arguments (keyOf) once. It
+ * throws for a table that fails any check. The values are checked when a
+ * reference decodes them, against the type the expression expects, and a
+ * resource's when the cache is filled.
  */
 export const parseTable = (text) => {
   const table = JSON.parse(text);
   if (table === null || typeof table !== "object" || Array.isArray(table)) throw new Error("a signal table is an object");
   for (const member of Object.keys(table)) {
-    if (member !== "s" && member !== "f" && member !== "m") throw new Error(`unknown member ${JSON.stringify(member)}`);
+    if (member !== "s" && member !== "f" && member !== "m" && member !== "r") throw new Error(`unknown member ${JSON.stringify(member)}`);
     if (!Array.isArray(table[member])) throw new Error(`member ${member} is not an array`);
   }
   const signals = new Map();
@@ -139,7 +169,15 @@ export const parseTable = (text) => {
   }
   const code = table.m ?? [];
   for (const name of code) if (!isCodeName(name)) throw new Error(`malformed code module ${JSON.stringify(name)}`);
-  return { signals, forms, code };
+  const resources = table.r ?? [];
+  const sets = new Set();
+  for (const entry of resources) {
+    if (!isResourceEntry(entry)) throw new Error(`malformed resource entry ${JSON.stringify(entry)}`);
+    const set = JSON.stringify([entry[0], keyOf(entry[1])]);
+    if (sets.has(set)) throw new Error(`resource set ${set} twice`);
+    sets.add(set);
+  }
+  return { signals, forms, code, resources };
 };
 
 /**
@@ -181,7 +219,7 @@ export const dropTable = (nodes, token) => {
  * whole, reported once.
  */
 export const takeTable = (nodes, token) => {
-  const state = { signals: null, forms: null, problem: "missing", reported: false };
+  const state = { signals: null, forms: null, resources: null, problem: "missing", reported: false };
   const [node, rest] = dropTable(nodes, token);
   if (node === null) return [state, rest];
   try {
@@ -220,6 +258,7 @@ export const pageTableOf = (root) => pages.get(root);
 export const releaseTable = (state) => {
   state.signals = null;
   state.forms = null;
+  state.resources = null;
   state.problem = "released";
 };
 

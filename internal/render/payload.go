@@ -71,7 +71,8 @@ var CommentEscaper = strings.NewReplacer("-", `\u002d`, "<", `\u003c`, ">", `\u0
 // the writer's derived writes it, the name for a procedure ([name, policy] for one
 // with a policy other than the default, [name, policy, "restart"] for a
 // stream declared with ui.Restart, [name, policy, SHARDS] for one declared
-// with ui.Refreshes) or a shard, [NAME, ERRORS] for a
+// with ui.Refreshes) or a shard, the name for a resource ([NAME, WORD...]
+// with the words of its options), [NAME, ERRORS] for a
 // form (FormCapture), [NAME, KEY, ERRORS] for an instance with a key, and the encoded value (EncodeValue) for any other
 // value. A derived value reached several times is written in full once.
 func Payload(captures []any) (string, error) { return (*Context)(nil).Payload(captures) }
@@ -142,6 +143,15 @@ type writer struct {
 
 // entry writes one capture.
 func (w writer) entry(c any) (any, error) {
+	if name, words, ok := ResourceOf(c); ok {
+		// The expression table gives the type q: the name and options are
+		// enough. What the table carries is decided by the reads
+		// (ConsumeResource), not by the capture.
+		if name == "" {
+			return nil, fmt.Errorf("a resource that was never created")
+		}
+		return resourceWire(name, words), nil
+	}
 	if name, ok := ProcOf(c); ok {
 		// The expression table gives the type p, so the name is enough;
 		// a policy other than the default travels beside it, and a

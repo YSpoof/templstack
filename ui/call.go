@@ -41,8 +41,9 @@ func serveCall(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 		http.NotFound(rw, r)
 		return
 	}
-	serveChecked(rw, r, protection, procEndpoint, name, p.params, p.refreshes(), func(rw http.ResponseWriter, r *http.Request, args []reflect.Value, riders []rider) {
-		runCall(rw, r, p, name, args, riders)
+	serveChecked(rw, r, protection, procEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
+		args, riders, err := decodeCall(body, p.params, p.refreshes())
+		return func(rw http.ResponseWriter, r *http.Request) { runCall(rw, r, p, name, args, riders) }, err
 	})
 }
 
@@ -154,13 +155,21 @@ func decodeCall(body io.Reader, params []reflect.Type, declared []string) ([]ref
 	default:
 		return nil, nil, errNotArray
 	}
+	if err == nil {
+		err = bodyEnd(dec)
+	}
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := dec.ReadToken(); err != io.EOF {
-		return nil, nil, cmp.Or(readError(err), errors.New("data after the body"))
-	}
 	return args, riders, nil
+}
+
+// bodyEnd checks that nothing follows the value of a body that dec read.
+func bodyEnd(dec *jsontext.Decoder) error {
+	if _, err := dec.ReadToken(); err != io.EOF {
+		return cmp.Or(readError(err), errors.New("data after the body"))
+	}
+	return nil
 }
 
 // readCallObject reads the members of {"args": ARRAY, "shards": RIDERS},

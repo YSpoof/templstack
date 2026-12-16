@@ -311,8 +311,9 @@ func sortLeftToRight(nodes []ast.Node) {
 
 // valueCall reports a call that may run a function literal: a call of a
 // variable, of a literal in place, or of a call result; and a procedure
-// call, a shard's Refresh and ui.CopyText, which the spec treats the same:
-// other handlers run while the browser waits.
+// call, a shard's or a resource's Refresh, a resource's Get in a handler and
+// ui.CopyText, which the spec treats the same: other handlers run while the
+// browser waits. A resource's Get elsewhere reads like a signal's.
 func (t *translator) valueCall(c *ast.CallExpr) bool {
 	if t.info.Types[c.Fun].IsType() {
 		return false
@@ -328,7 +329,7 @@ func (t *translator) valueCall(c *ast.CallExpr) bool {
 		v, ok := t.info.Uses[f].(*types.Var)
 		return ok && isFunc(v.Type())
 	case *ast.SelectorExpr:
-		return t.isProcCall(f) || t.isShardRefresh(f)
+		return t.isProcCall(f) || t.isShardRefresh(f) || t.isResourceFetch(f) || t.method(f, IsResource) == "Refresh"
 	}
 	return false
 }

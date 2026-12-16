@@ -7,6 +7,7 @@ import { joinLiveEvent } from "./live.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
 import { withRun } from "./optimistic.js";
 import { timersOf } from "./device.js";
+import { isNotYet, stoppedWaiting } from "./reactive.js";
 
 /**
  * eventView is what a handler with a ui.Event parameter receives: a snapshot
@@ -132,8 +133,14 @@ export const listenOwned = (el, types, listener, owner, options = {}) => {
 export const reportFailure = (ref, fn) => {
   // A call or browser call stopped because its run's page was left (or
   // the part of an Effect's), dropped or replaced by its policy, or
-  // answered with a redirect, stops the handler there; not a failure.
-  const report = (error) => error?.disposed || error?.redirected || console.error(`templstack: handler ${ref} failed`, error);
+  // answered with a redirect, stops the handler there; not a failure. A
+  // read of a derived value still waiting for a resource's answer stops it
+  // too, after its earlier writes: a handler cannot wait for it. The value
+  // is asked for, and the author told once (stoppedWaiting).
+  const report = (error) => {
+    if (isNotYet(error)) stoppedWaiting(`handler ${ref}`, error);
+    else if (!error?.disposed && !error?.redirected) console.error(`templstack: handler ${ref} failed`, error);
+  };
   try {
     const result = fn();
     if (typeof result?.then === "function") return result.then(undefined, report);

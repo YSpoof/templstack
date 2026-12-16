@@ -53,7 +53,7 @@ func (bb *blockBuilder) unreadStop(stmt ast.Node) *blockStop {
 			continue // state, or no struct
 		}
 		if u == nil {
-			u = bb.r.fieldUses(spans, captured)
+			u = bb.r.fieldUses(spans, captured, nil)
 		}
 		if unread := u.unread(c.goType); len(unread) > 0 {
 			noun := "field"
@@ -80,14 +80,41 @@ type fieldUse struct {
 // handing are the markers whose function literals are handlers or effects.
 var handing = map[kind]bool{onKind: true, wrapKind: true, triggerKind: true, effectKind: true}
 
+// handlerLiterals returns the function literals of call when it is a
+// rewritten marker whose literals are handlers or effects (handing): its
+// own literal arguments, and those of the handler call on.Window or
+// on.Document wraps, the package's only wrappers.
+func (r *rewriter) handlerLiterals(call *ast.CallExpr) []*ast.FuncLit {
+	m := r.nested[call]
+	if m == nil || !handing[m.m.kind] {
+		return nil
+	}
+	var out []*ast.FuncLit
+	for _, arg := range call.Args {
+		switch a := ast.Unparen(arg).(type) {
+		case *ast.FuncLit:
+			out = append(out, a)
+		case *ast.CallExpr:
+			if m.m.kind == wrapKind {
+				for _, inner := range a.Args {
+					if fl, ok := ast.Unparen(inner).(*ast.FuncLit); ok {
+						out = append(out, fl)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
 // fieldUses collects the field reads of spans and of the bodies of the
 // functions of the package they call, each once, and the structs of the
-// values of captured handed whole to a call inside a handler or effect
-// function of spans.
-func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool) *fieldUse {
+// values of captured, or of the expressions root reports (nil for none),
+// handed whole to a call inside a handler or effect function of spans.
+func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool, root func(ast.Expr) bool) *fieldUse {
 	info := r.pkg.Info
 	u := &fieldUse{read: map[*types.Var]bool{}, whole: map[*types.Struct]bool{}}
-	h := &roots{info: info, captured: captured, bound: map[types.Object]ast.Expr{}, moved: map[types.Object]bool{}}
+	h := &roots{info: info, captured: captured, root: root, bound: map[types.Object]ast.Expr{}, moved: map[types.Object]bool{}}
 	var handlers []*ast.FuncLit
 	visited := map[*ast.FuncDecl]bool{}
 	for len(spans) > 0 {
@@ -104,13 +131,7 @@ func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool) *fi
 					visited[fd] = true
 					spans = append(spans, fd)
 				}
-				if m := r.nested[n]; m != nil && handing[m.m.kind] {
-					for _, arg := range n.Args {
-						if fl, ok := ast.Unparen(arg).(*ast.FuncLit); ok {
-							handlers = append(handlers, fl)
-						}
-					}
-				}
+				handlers = append(handlers, r.handlerLiterals(n)...)
 			default:
 				h.bind(n)
 			}
@@ -139,12 +160,14 @@ func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool) *fi
 	return u
 }
 
-// roots tells whether an expression is a value the block captures: bound
-// are the expressions the range variables and local variables of the spans
-// are declared from, moved those assigned or addressed after.
+// roots tells whether an expression is a value the block captures, or one
+// root reports: bound are the expressions the range variables and local
+// variables of the spans are declared from, moved those assigned or
+// addressed after.
 type roots struct {
 	info     *types.Info
 	captured map[captureKey]bool
+	root     func(ast.Expr) bool
 	bound    map[types.Object]ast.Expr
 	moved    map[types.Object]bool
 }
@@ -190,9 +213,9 @@ func (h *roots) bind(n ast.Node) {
 	}
 }
 
-// rooted tells whether e is a capture of the block that is not state,
-// through parentheses, indexes, slices and fields, or a variable bound from
-// one and never assigned after.
+// rooted tells whether e is a capture of the block that is not state, or
+// an expression root reports, through parentheses, indexes, slices and
+// fields, or a variable bound from one and never assigned after.
 func (h *roots) rooted(e ast.Expr) bool {
 	seen := map[types.Object]bool{}
 	for {
@@ -229,7 +252,7 @@ func (h *roots) rooted(e ast.Expr) bool {
 			seen[obj] = true
 			e = b
 		default:
-			return false
+			return h.root != nil && h.root(x)
 		}
 	}
 }

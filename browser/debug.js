@@ -6,7 +6,7 @@
 import { text } from "./expr.js";
 import { set } from "./dom.js";
 import { own, signalInfo } from "./wire.js";
-import { signal } from "./reactive.js";
+import { isNotYet, signal } from "./reactive.js";
 import { storedOf } from "./storageState.js";
 
 const longest = 500; // characters of one value
@@ -73,6 +73,7 @@ const line = (id, s) => {
   try {
     return `${id} ${type} = ${show(s.get())}`;
   } catch (error) {
+    if (isNotYet(error)) return `${id} ${type} waits for a resource`;
     return `${id} ${type} fails: ${error?.message ?? error}`;
   }
 };

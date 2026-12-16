@@ -9,7 +9,7 @@
 
 import { attributeList, get, localName, nextSibling, nodeType, ownerDocument, parentNode } from "./dom.js";
 import { blockState, renderContext } from "./blockRender.js";
-import { createOwner, untracked } from "./reactive.js";
+import { createOwner, isNotYet, untracked } from "./reactive.js";
 import { parseRendered } from "./shardRequest.js";
 import { between, rerender } from "./rerender.js";
 import { bind, check, isIdentity, own, readsKept } from "./wire.js";
@@ -135,7 +135,9 @@ export const bindBlock = (start, spec, ctx, walk) => {
     /**
      * render runs the function with the identities of state to adopt, or
      * null; it returns the render context with the markup as b.html, or null
-     * when the function threw (a Go panic): the region stays as it is.
+     * when the function threw (a Go panic): the region stays as it is. A
+     * read of a resource still waiting (NotYet) stops it silently: the reads
+     * made before it stay tracked, so its answer runs the block again.
      */
     const render = (ids) => {
       slots.begin(ids);
@@ -143,7 +145,7 @@ export const bindBlock = (start, spec, ctx, walk) => {
       try {
         b.html = fn(...captures)(b);
       } catch (error) {
-        console.error(`templstack: ${label} not rendered again`, error);
+        if (!isNotYet(error)) console.error(`templstack: ${label} not rendered again`, error);
         return null;
       }
       slots.end();

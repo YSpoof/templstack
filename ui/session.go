@@ -38,9 +38,9 @@ var tokenEncoding = base64.RawURLEncoding.Strict()
 // before the call, on a sign-in. Starting again renews the expiry. Over
 // plain HTTP behind PlainHTTP the digest is of the token marked plain, so
 // the id is not the secure form's. ctx is as for Cookie. A negative maxAge
-// panics.
+// panics, and so does a call in a resource's function, which only reads.
 func StartSession(ctx context.Context, maxAge time.Duration) string {
-	rec := record(ctx, "ui.StartSession")
+	rec := writeRecord(ctx, "ui.StartSession")
 	if maxAge < 0 {
 		panic("ui.StartSession: maxAge is negative; end a session with ui.EndSession")
 	}
@@ -95,9 +95,10 @@ func incomingSession(rec *render.Request) string {
 // sent with any answer, a 5xx or a failed render included, so a sign-out
 // that fails after it still signs out. The session's
 // data stays in the application's store: delete it, by the id Session
-// returned before the call. ctx is as for Cookie.
+// returned before the call. ctx is as for Cookie. It panics in a
+// resource's function, which only reads.
 func EndSession(ctx context.Context) {
-	rec := record(ctx, "ui.EndSession")
+	rec := writeRecord(ctx, "ui.EndSession")
 	rec.ReadSession()
 	setCookie(rec, "ui.EndSession", wireName(rec.PlainCookies(), sessionCookie), "", -1)
 }

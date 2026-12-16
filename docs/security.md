@@ -116,7 +116,9 @@ directory's package is served behind it. One created outside every tree
 package is served by no handler in a program with route trees (404; attach its
 package, `docs/trees.md`), and is public in a program without trees; check the visitor inside its function, from cookies or headers
 (`cx.Request()` in a procedure, `ui.Request(ctx)` in a shard's component; the
-path there is the shard's, not the page's).
+path there is the shard's, not the page's). A resource is such an endpoint too,
+`/_templstack/resource/NAME`: its arguments are input, its result travels whole,
+and there is no rate limit (`docs/resources.md`, "Security").
 
 ## Middleware
 

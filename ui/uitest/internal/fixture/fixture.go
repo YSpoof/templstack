@@ -21,11 +21,14 @@ import (
 )
 
 // App is the tree's handler with two handlers beside it that panic: /panic
-// with "broken", /abort with http.ErrAbortHandler.
+// with "broken", /abort with http.ErrAbortHandler, the posts page,
+// written in Go (resources.go), and /posts/both, PostsBoth.
 func App() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/panic", func(http.ResponseWriter, *http.Request) { panic("broken") })
 	mux.HandleFunc("/abort", func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
+	mux.Handle("/posts", postsPage())
+	mux.Handle("/posts/both", treePage(PostsBoth()))
 	mux.Handle("/", Handler())
 	return mux
 }

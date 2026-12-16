@@ -7,7 +7,7 @@
 
 import { text } from "./expr.js";
 import { isUrlAttribute, safeStyleValue, safeUrl } from "./bind.js";
-import { signal, untracked } from "./reactive.js";
+import { isNotYet, signal, untracked } from "./reactive.js";
 import { encodeValue, lookup, parseValueType, signalInfo } from "./wire.js";
 
 const escapes = { "&": "&amp;", "'": "&#39;", "<": "&lt;", ">": "&gt;", '"': "&#34;" };
@@ -94,7 +94,19 @@ export const renderContext = (ctx, slots) => {
     if (!functions.has(ref)) functions.set(ref, lookup(ref, ctx.table)[0]);
     return functions.get(ref);
   };
-  const value = (ref, captures) => untracked(() => fn(ref)(...captures));
+  /**
+   * value is a marker's value, read untracked: the marker's own binding
+   * follows it. One that waits for a resource stops the run; read again
+   * tracked, its reads up to the wait run the block again when it lands.
+   */
+  const value = (ref, captures) => {
+    try {
+      return untracked(() => fn(ref)(...captures));
+    } catch (error) {
+      if (isNotYet(error)) fn(ref)(...captures);
+      throw error;
+    }
+  };
   /**
    * markerAttr writes data-ts-REF="TOKEN KIND TARGET @N" for the expression
    * ref with its live captures.

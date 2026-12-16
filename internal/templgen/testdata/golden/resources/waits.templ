@@ -1,0 +1,44 @@
+package resources
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Waits reads derived values of a resource in handlers: one that the page
+// shows nowhere else warns, as it would stop the handler while it waits.
+templ Waits() {
+	{{ id := State(ctx, "a") }}
+	{{ note := State(ctx, 0.0) }}
+	{{ cost := Derived(ctx, price.Get(ctx, id.Get())) }}
+	{{ twice := Derived(ctx, cost.Get() * 2) }}
+	{{ shown := Derived(ctx, price.Get(ctx, "b")) }}
+	<p>{ shown.Get() }</p>
+	<button { on.Click(func() { note.Set(twice.Get()) })... }>twice</button>
+	<button { on.Click(func() { note.Set(shown.Get()) })... }>shown</button>
+	<button { on.Click(func() { note.Set(price.Get(ctx, id.Get())) })... }>read</button>
+	<button { on.Click(func() { ui.After(time.Second, func() { note.Set(cost.Get()) }) })... }>later</button>
+	@Effect(id.Get(), func(v string) { note.Set(cost.Get()) })
+	// A derived value read in a handler on.Window wraps, and in another.
+	{{ late := Derived(ctx, price.Get(ctx, "c")) }}
+	<div { on.Window(on.KeyDown(func() { note.Set(late.Get()) }))... }></div>
+	<button { on.Click(func() { note.Set(late.Get()) })... }>late</button>
+	// The warning's remedy: the handler reads the resource first, which
+	// waits, then the derived value.
+	{{ fixed := Derived(ctx, price.Get(ctx, id.Get()) + 1) }}
+	<button { on.Click(func() { note.Set(price.Get(ctx, id.Get())); note.Set(fixed.Get()) })... }>fixed</button>
+	// A component given a resource's value, read once on the server.
+	@List(posts.Get(ctx, 1))
+	{{ rows := posts.Get(ctx, 2) }}
+	@List(rows)
+}
+
+// List shows rows as the server rendered them.
+templ List(rows []Row) {
+	for _, r := range rows {
+		<li>{ r.Title }</li>
+	}
+}

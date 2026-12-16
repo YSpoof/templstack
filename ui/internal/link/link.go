@@ -141,6 +141,10 @@ var (
 	// FormRiders returns the pair of a submission in place of the form
 	// name that carries riders, checked against the shards it declares.
 	FormRiders func(name string, riders []Rider) (pair, value string, err error)
+	// EncodeResource returns the path and the body of a request of the
+	// declared resource with one set of args, checked against its
+	// parameters, and the type of its result.
+	EncodeResource func(resource any, args []any) (path string, body []byte, result reflect.Type, err error)
 	// EncodeStream is EncodeCall for a declared stream; the type is the one
 	// of its values.
 	EncodeStream func(stream any, args []any) (path string, body []byte, value reflect.Type, err error)
@@ -166,6 +170,16 @@ var (
 	ReadRedirect func(status int, h http.Header) string
 	// ReadRefresh returns the shards an answer refreshes.
 	ReadRefresh func(h http.Header) []string
+	// ReadResources returns the resources an answer refreshes.
+	ReadResources func(h http.Header) []string
+	// ReadResourceItem returns the one item of a resource's answer of
+	// status 200: [TYPE, VALUE] as item, or the status of [STATUS]; none
+	// for any other answer.
+	ReadResourceItem func(status int, h http.Header, body []byte) (item []byte, itemStatus int, err error)
+	// ReadEmbedded returns the result a page of body, whose markers carry
+	// token, carries for the declared resource with args, as a value of
+	// type t, and whether it carries one.
+	ReadEmbedded func(body, token string, resource any, args []any, t reflect.Type) (v reflect.Value, ok bool, err error)
 	// ReadRefreshPage reports whether an answer refreshes the page.
 	ReadRefreshPage func(h http.Header) bool
 	// ReadEmits returns an answer's events as [name, detail] pairs.

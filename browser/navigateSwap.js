@@ -153,9 +153,10 @@ export const pageRegion = (doc, token) => {
  * the html element's attributes as swapPage does; the layouts around it
  * stay. Kept elements of the region (keptAcross with the regions) move into
  * the new one. Returns the new region's comments and the signal table of
- * next, which its markers resolve their references in (signalTable.js).
+ * next, which its markers resolve their references in (signalTable.js),
+ * with the region's resource stamp (navigatePage.js regionSwap).
  */
-export const swapRegion = (document, next, { live, coming }, shownToken, nextToken, report, pairs) => {
+export const swapRegion = (document, next, { live, coming, stamp }, shownToken, nextToken, report, pairs) => {
   swapHead(document, next, shownToken, nextToken);
   copyHtml(document, next);
   const nodes = [coming.start];
@@ -172,7 +173,7 @@ export const swapRegion = (document, next, { live, coming }, shownToken, nextTok
     }
     removeChild(parent, live.end);
   }
-  return { start: coming.start, end: coming.end, next, signalTable: pageTable(get(next, "body"), nextToken) };
+  return { start: coming.start, end: coming.end, next, signalTable: pageTable(get(next, "body"), nextToken), stamp };
 };
 
 /**

@@ -13,6 +13,7 @@
   "X-Templstack-Refresh",
   "X-Templstack-Refresh-Page",
   "X-Templstack-Request",
+  "X-Templstack-Resources",
   "X-Templstack-Stay",
   "X-Templstack-Token"
  ],

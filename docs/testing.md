@@ -377,6 +377,14 @@ func TestAddInOneTrip(t *testing.T) {
 }
 ```
 
+## Resources
+
+`c.Resource(res, args...)` reads one set through the resource's endpoint
+(`Value` reads the result, `Status` a failed set's status), and
+`uitest.Embedded[T](page, res, args...)` the result a page or a shard's
+answer carries, false for a read the browser does not follow:
+`docs/resources.md`, "Testing".
+
 ## Forms
 
 ```go

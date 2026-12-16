@@ -6,6 +6,7 @@
 // browser lacks the ability.
 
 import { call, get, has } from "./dom.js";
+import { isNotYet, stoppedWaiting } from "./reactive.js";
 
 /**
  * awaitRun awaits promise for run, the run of a handler, a trigger or an
@@ -86,7 +87,9 @@ export const after = (run, site, ms, fn) => {
     try {
       fn();
     } catch (error) {
-      console.error("templstack: the function of ui.After failed", error);
+      // A read still waiting for a resource stops it, as a handler.
+      if (isNotYet(error)) stoppedWaiting("the function of ui.After", error);
+      else console.error("templstack: the function of ui.After failed", error);
     }
   }, ms);
   timers.pending.set(site, timer);

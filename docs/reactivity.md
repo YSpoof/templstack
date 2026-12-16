@@ -16,6 +16,7 @@ One page to run: `examples/counter` (a derived value; `examples/README.md` lists
 | effect | `$effect(() => ...)` | `createEffect(() => ...)` | `@Effect(value, func(v T) { ... })` |
 | toggles | `class:on={c}`, `style:width` | `classList`, `style` | `Class(...)`, `Style(...)` |
 | two-way | `bind:value` | none | `Bind(signal)` |
+| server data | `query(fn)` (SvelteKit) | `createResource` | `res.Get(ctx, args...)`, `docs/resources.md` |
 
 Reads are explicit (`Get()`), as in Solid. An effect names the value it
 watches, and its function is not tracked. `templstack generate` rewrites `Derived`,
@@ -68,6 +69,12 @@ URL state, a signal whose value lives in the page URL's query (`Query`,
 A signal whose value lives in the browser's `localStorage` or
 `sessionStorage` (`LocalStorage`, `SessionStorage`) has its own page:
 `docs/storedstate.md`.
+
+## Resources
+
+Data a server function returns, which a template reads with `res.Get(ctx,
+args...)` and the browser follows as the arguments change, has its own
+page: `docs/resources.md`.
 
 ## Snapshots
 

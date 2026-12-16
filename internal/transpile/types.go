@@ -215,6 +215,9 @@ func captureCode(t types.Type) byte {
 	if isForm(t) {
 		return 'F'
 	}
+	if IsResource(t) {
+		return 'q'
+	}
 	return captureCodes[kindOf(t)]
 }
 
@@ -242,6 +245,8 @@ func descriptor(t types.Type) string {
 		return "h"
 	case isForm(t):
 		return "F"
+	case IsResource(t):
+		return "q"
 	case k == signalKind:
 		return "s" + descriptor(types.Unalias(t).(*types.Named).TypeArgs().At(0))
 	case k == sliceKind:

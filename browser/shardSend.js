@@ -19,6 +19,7 @@ import { staleAnswer, staleText } from "./stale.js";
 import { requestLife } from "./optimistic.js";
 import { afterBindings } from "./reactive.js";
 import { post, redirectOf, shardLimitProblems } from "./procedure.js";
+import { resourceStamp } from "./resource.js";
 import { shardState, signalInfo } from "./wire.js";
 
 const shardPath = "/_templstack/shard/";
@@ -26,7 +27,7 @@ const shardPath = "/_templstack/shard/";
 /**
  * shardSend sets up the requests of the instance of shard name between the
  * comments start and end, whose marker gave words and args, in ctx; label
- * names it in reports. replace(html, sent, token) shows an answer's content
+ * names it in reports. replace(html, sent, token, stamp) shows an answer's content
  * and reports whether nothing was kept (runtime.js); elements() returns the
  * content's top-level elements. It returns queue(), which asks for one
  * request, the instance's timing (shardTiming.js) and ride().
@@ -97,9 +98,10 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
 
   /**
    * send sends the instance's request; through, when given, is the fetch of
-   * a ride (ride below), which resolves to its inline answer or to null.
+   * a ride (ride below), which resolves to its inline answer or to null,
+   * and landed returns the stamp its entry landed with.
    */
-  const send = async (through) => {
+  const send = async (through, landed = () => null) => {
     queued = false;
     // A load is part of showing the page: it does not empty the cache of
     // fetched pages, as a render again does (ctx.loadFetch).
@@ -111,6 +113,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     controller?.abort();
     const mine = (controller = new AbortController());
     const body = requestBody();
+    const stamp = resourceStamp(ctx); // the resources refreshed after this send keep their refresh's value
     // A request the server would refuse is not sent: the content stays as it
     // is, and each limit is reported once until a request fits again.
     const { text, problems } = shardLimitProblems(body);
@@ -213,7 +216,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
           settled = mine;
           state.ended("");
           update();
-          const clean = replace(html, body.signals, token);
+          const clean = replace(html, body.signals, token, landed() ?? stamp);
           digest.applied(clean ? response : null, () => JSON.stringify(requestBody()));
           replaced = true;
         });
@@ -302,12 +305,13 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     if (ctx.owner.disposed || !timing.ride()) return null;
     const { promise, resolve } = Promise.withResolvers();
     let sent = null;
+    let landedAt = null; // the stamp of the entry's landing
     // send is synchronous up to the fetch, so sent is set on its return.
     const through = (url, init) => {
       sent = { text: init.body, digest: init.headers["X-Templstack-Digest"] ?? null };
       return promise;
     };
-    requests.sent(send(through));
+    requests.sent(send(through, () => landedAt));
     update();
     if (sent === null) return null;
     const mine = controller;
@@ -316,7 +320,10 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       instance,
       ...sent,
       current: () => controller === mine && !mine.signal.aborted,
-      land: (entry) => resolve(inlineResponse(entry)),
+      land: (entry, stamp) => {
+        landedAt = stamp;
+        resolve(inlineResponse(entry));
+      },
       release: () => {
         resolve(null);
         if (owed && controller === mine && !mine.signal.aborted) timing.now();

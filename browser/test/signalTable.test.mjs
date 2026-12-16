@@ -12,8 +12,9 @@ const { token } = data;
 
 test("accepted tables are read whole", () => {
   for (const c of data.accepted) {
-    const { signals, forms } = parseTable(c.data);
+    const { signals, forms, resources } = parseTable(c.data);
     assert.deepEqual([...signals.values()], c.table.s ?? [], c.name);
+    assert.deepEqual(resources, c.table.r ?? [], c.name);
     // An instance's entry [NAME, KEY, ERRORS] is keyed [NAME, KEY].
     const entries = (c.table.f ?? []).map((e) => [e.length === 3 ? JSON.stringify([e[0], e[1]]) : e[0], e.at(-1)]);
     assert.deepEqual([...forms.entries()], entries, c.name);

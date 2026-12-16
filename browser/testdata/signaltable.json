@@ -247,6 +247,18 @@
     ]
    },
    "data": "{\"s\":[[0,\"i\",\"3\"]],\"f\":[[\"shop.order\",{}]],\"m\":[\"code\\u002d0123456789abcdef01234567.js\"]}"
+  },
+  {
+   "name": "resource results: two sets of one name, one of another",
+   "table": {
+    "s": [[0, "i", "2"]],
+    "r": [
+     ["posts.list", ["1"], "[{ID:i,Title:t}]", [{"ID": "21", "Title": "Hello"}]],
+     ["posts.list", ["2"], "[{ID:i,Title:t}]", []],
+     ["shop.quote", [{"Items": [{"ID": "4", "Qty": "2"}]}], "{Total:f}", {"Total": "19.9"}]
+    ]
+   },
+   "data": "{\"s\":[[0,\"i\",\"2\"]],\"r\":[[\"posts.list\",[\"1\"],\"[{ID:i,Title:t}]\",[{\"ID\":\"21\",\"Title\":\"Hello\"}]],[\"posts.list\",[\"2\"],\"[{ID:i,Title:t}]\",[]],[\"shop.quote\",[{\"Items\":[{\"ID\":\"4\",\"Qty\":\"2\"}]}],\"{Total:f}\",{\"Total\":\"19.9\"}]]}"
   }
  ],
  "refused": [
@@ -373,6 +385,38 @@
   {
    "name": "code module not a string",
    "data": "{\"m\":[1]}"
+  },
+  {
+   "name": "resource set twice, its object's keys in another order",
+   "data": "{\"r\":[[\"posts.list\",[{\"A\":\"1\",\"B\":\"2\"}],\"t\",\"a\"],[\"posts.list\",[{\"B\":\"2\",\"A\":\"1\"}],\"t\",\"b\"]]}"
+  },
+  {
+   "name": "resource set twice, a string escaped another way",
+   "data": "{\"r\":[[\"posts.list\",[\"1\"],\"t\",\"a\"],[\"posts.list\",[\"\\u0031\"],\"t\",\"b\"]]}"
+  },
+  {
+   "name": "resource set twice",
+   "data": "{\"r\":[[\"posts.list\",[\"1\"],\"t\",\"a\"],[\"posts.list\",[\"1\"],\"t\",\"b\"]]}"
+  },
+  {
+   "name": "resource entry of three",
+   "data": "{\"r\":[[\"posts.list\",[\"1\"],\"t\"]]}"
+  },
+  {
+   "name": "resource without a name",
+   "data": "{\"r\":[[\"\",[\"1\"],\"t\",\"a\"]]}"
+  },
+  {
+   "name": "resource arguments not an array",
+   "data": "{\"r\":[[\"posts.list\",\"1\",\"t\",\"a\"]]}"
+  },
+  {
+   "name": "resource type not a string",
+   "data": "{\"r\":[[\"posts.list\",[\"1\"],1,\"a\"]]}"
+  },
+  {
+   "name": "resource member not an array",
+   "data": "{\"r\":{}}"
   }
  ],
  "comments": [

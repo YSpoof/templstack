@@ -29,6 +29,9 @@ type Answer struct {
 	// plain: the client is on a plain HTTP page outside the local machine;
 	// local: on the local machine (NewPlain).
 	plain, local bool
+	// item is the [TYPE, VALUE] of a resource's answer (Resource), which
+	// Value reads; nil for any other answer.
+	item []byte
 }
 
 // Event is an application event an answer carries: its name and its
@@ -58,10 +61,14 @@ func (a *Answer) Redirect() string {
 }
 
 // Refreshes reports whether the answer asks the browser to render the
-// shard declared as shard again, as cx.Refresh does.
-func (a *Answer) Refreshes(shard any) bool {
+// shard declared as item again, or to read the resource declared as item
+// again, as cx.Refresh does.
+func (a *Answer) Refreshes(item any) bool {
 	a.t.Helper()
-	return slices.Contains(link.ReadRefresh(a.Header), shardName(a.t, "uitest.Refreshes", shard))
+	if name, _, ok := render.ResourceOf(item); ok {
+		return name != "" && slices.Contains(link.ReadResources(a.Header), name)
+	}
+	return slices.Contains(link.ReadRefresh(a.Header), shardName(a.t, "uitest.Refreshes", item))
 }
 
 // RefreshesPage reports whether the answer asks the browser to refresh the
@@ -86,17 +93,22 @@ func (a *Answer) Emitted() []Event {
 	return events
 }
 
-// Value returns the result of the procedure call that a is the answer to,
-// as a value of type R. It fails the test when a is not a 200 result, such
-// as a redirect or a failure, or when the procedure's result type is not
-// R. For an answer of Do, which names no procedure, R is checked only as far
-// as the wire tells: a named type reads as its underlying type.
+// Value returns the result of the procedure call or resource read
+// (Resource) that a is the answer to, as a value of type R. It fails the
+// test when a is not a 200 result, such as a redirect or a failure, or when
+// the result type is not R. For an answer of Do, which names no procedure,
+// R is checked only as far as the wire tells: a named type reads as its
+// underlying type.
 func Value[R any](a *Answer) R {
 	a.t.Helper()
 	want := reflect.TypeFor[R]()
-	v, err := link.ReadResult(a.Status, a.Header, []byte(a.Body), want)
+	body := []byte(a.Body)
+	if a.item != nil {
+		body = a.item
+	}
+	v, err := link.ReadResult(a.Status, a.Header, body, want)
 	if err == nil && a.typ != nil && a.typ != want {
-		err = fmt.Errorf("the procedure's result is of type %s, not %s", a.typ, want)
+		err = fmt.Errorf("the result is of type %s, not %s", a.typ, want)
 	}
 	if err != nil {
 		a.t.Fatalf("uitest.Value: %v", err)

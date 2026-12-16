@@ -1,0 +1,23 @@
+package resources
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Published reads resources the browser follows: a field read only in a
+// handler counts, a value handed whole counts for every field, and a field
+// of a struct in a slice that nothing reads warns.
+templ Published() {
+	{{ note := State(ctx, "") }}
+	<p>{ profile.Get(ctx).Name }</p>
+	<button { on.Click(func() { note.Set(profile.Get(ctx).Bio) })... }>bio</button>
+	<p>{ team.Get(ctx).Name }</p>
+	<ul>
+		for _, m := range team.Get(ctx).Members {
+			<li data-templstack-key={ m.Name }>{ m.Name }</li>
+		}
+	</ul>
+	<p>{ card.Get(ctx).Title }</p>
+	<button { on.Click(func() { note.Set(keep.Call(card.Get(ctx))) })... }>keep</button>
+}

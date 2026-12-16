@@ -4,6 +4,7 @@
 
 import { procedure } from "./procedure.js";
 import { form } from "./form.js";
+import { resource } from "./resource.js";
 import { bookkeeping, computed, effect, readsAny, readsRuntimeState, readsUnrendered, runtimeState, signal, untracked } from "./reactive.js";
 import { decodeRef } from "./refs.js";
 import { refreshShards } from "./shardRefresh.js";
@@ -38,12 +39,13 @@ export const reference = /^[0-9a-f]+\.[0-9]+$/;
 //         | "s" type                         signal or derived value holding type
 //         | "p"                              procedure
 //         | "h"                              shard
+//         | "q"                              resource (resource.js)
 //   field = name ":" type
 //
 // Parsed, a type is { kind } with kind one of i f t b, or { kind: "slice",
 // element }, { kind: "struct", fields: [[name, type], ...] }, { kind:
 // "signal", value } (value null: the payload entry says), { kind:
-// "procedure" }, { kind: "shard" }.
+// "procedure" }, { kind: "shard" }, { kind: "resource" }.
 
 const scalarKinds = new Set(["i", "f", "t", "b"]);
 export const isScalarType = (type) => scalarKinds.has(type.kind);
@@ -105,6 +107,7 @@ const parseAt = (text, i, top, depth = 0) => {
   if (top && c === "r") return [{ kind: "ref" }, i + 1];
   if (top && c === "h") return [{ kind: "shard" }, i + 1];
   if (top && c === "F") return [{ kind: "form" }, i + 1];
+  if (top && c === "q") return [{ kind: "resource" }, i + 1];
   throw new Error(`type expected at ${i}`);
 };
 
@@ -207,6 +210,15 @@ export const decodeValue = (type, v) => {
     }
   }
   throw new Error(`a value cannot have type ${type.kind}`);
+};
+
+/**
+ * decodeTyped reads a result as an answer carries it, [TYPE, value]: a
+ * procedure call's, a resource set's.
+ */
+export const decodeTyped = (pair) => {
+  check(Array.isArray(pair) && pair.length === 2, "not [TYPE, value]");
+  return decodeValue(parseValueType(pair[0]), pair[1]);
 };
 
 /**
@@ -603,6 +615,7 @@ const decodeCaptures = (payload, types, ctx, scope = payloadScope()) => {
     if (types[i].kind === "ref") return decodeRef(isIdentity(value) ? value : null, ctx);
     if (types[i].kind === "shard") return shard(value, ctx);
     if (types[i].kind === "form") return form(value, ctx);
+    if (types[i].kind === "resource") return resource(value, ctx);
     return decodeValue(types[i], value);
   });
 };

@@ -32,6 +32,7 @@ import { importCode, installCode, loadPageCode } from "./code.js";
 import { between, rerender } from "./rerender.js";
 import { bindBlock, blockStart } from "./block.js";
 import { bindRegion, keepShard, regionMarker, startRegion } from "./region.js";
+import { fillResources, resourceCache } from "./resource.js";
 
 export { computed, effect, runLimit, signal } from "./reactive.js";
 export { safeUrl } from "./bind.js";
@@ -231,18 +232,19 @@ const bindShard = (start, spec, ctx) => {
    * replace shows the server's new content. sent holds the signal values the
    * request carried, which decide whose value wins for the scope's signals.
    * token is the one of the response's own render, from its X-Templstack-Token
-   * header; null when there is none or it is empty. The old content's
+   * header; null when there is none or it is empty. stamp is resourceStamp
+   * when the request was sent (resource.js). The old content's
    * bindings stop before any node changes; the new content is morphed into
    * the old (morph.js), so elements that match are kept, and bound anew from
    * their new markers, all in this one task. The answer's signal table is
    * taken out of its nodes, never put on the page, and dropped once the new
    * content is bound.
    */
-  const replace = (html, sent, token) => {
+  const replace = (html, sent, token, stamp) => {
     const doc = ctx.document ?? ownerDocument(start);
     const [signalTable, nodes] = takeTable(parseHtml(html, doc, parentNode(start)), token);
     try {
-      return show(nodes, signalTable, sent, token, () => dropTable(parseHtml(html, doc, parentNode(start)), token)[1]);
+      return show(nodes, signalTable, sent, token, () => dropTable(parseHtml(html, doc, parentNode(start)), token)[1], stamp);
     } finally {
       releaseTable(signalTable);
     }
@@ -251,11 +253,12 @@ const bindShard = (start, spec, ctx) => {
   /**
    * show is replace once the answer is parsed: nodes and their
    * signalTable; again() gives the nodes once more, for a morph that
-   * failed. Every new content passes here, so a layout's instance notes
+   * failed; stamp is replace's, or undefined for content of a page shown
+   * now (fillResources). Every new content passes here, so a layout's instance notes
    * that its content is no longer the one its page was rendered with
    * (region.js).
    */
-  const show = (nodes, signalTable, sent, token, again) => {
+  const show = (nodes, signalTable, sent, token, again, stamp) => {
     check(between(start, end) !== null, "its end comment was moved");
     kept?.replaced();
     repeatedReported = false;
@@ -275,6 +278,8 @@ const bindShard = (start, spec, ctx) => {
         // its value; the bindings of the new content that read it write on
         // their first run where the server rendered another value (readsKept).
         const answerCtx = { ...ctx, owner, redeclaration: fresh, token, signalTable };
+        // The answer's resource results come first: its bindings read them.
+        fillResources(answerCtx, signalTable, stamp);
         walk(nextSibling(start), end, answerCtx);
         // The instance's state no marker referred to is held, and sent back.
         holdScoped(answerCtx, instance);
@@ -376,7 +381,7 @@ const commentKinds = [
  * options.signals is the signal registry, keyed by the text of each id; pass
  * the one of an earlier owner to share signals with it. options.fetch replaces
  * globalThis.fetch for server requests, options.loadFetch for a deferred
- * shard's load (default: fetch); options.token is the page's token
+ * shard's load and resource requests (default: fetch); options.token is the page's token
  * (none or null: no marker counts) and options.dev reports markers that
  * lack it; options.document creates the
  * template that parses a shard's new content (default: the shard comment's
@@ -395,8 +400,12 @@ export const start = (root, table, options = {}) => {
   // page is the page's own owner, whose release aborts its procedure calls.
   // view is the window emitted events are dispatched on (add-app-events);
   // the framework's own events go to the document of root (appEvents.js).
+  // resources is the page's cache of resource results (resource.js), filled
+  // from the table before the walk; its requests change nothing on the
+  // server, so they keep navigation's fetched pages, as a load does.
   const signalTable = pageTable(root, token);
-  const ctx = { table, signals, owner, page: owner, fetch, loadFetch, document, procedures: new Map(), shards: new Map(), forms: new Map(), token, dev, view: windowOf(root), root, signalTable };
+  const ctx = { table, signals, owner, page: owner, fetch, loadFetch, document, procedures: new Map(), shards: new Map(), forms: new Map(), resources: resourceCache(owner, root, loadFetch), token, dev, view: windowOf(root), root, signalTable };
+  fillResources(ctx, signalTable);
   if (nodeType(root) === elementNode) bindElement(root, ctx);
   walk(firstChild(root), null, ctx);
   // The shards' state no marker referred to is held, and sent back.
@@ -410,9 +419,16 @@ export const start = (root, table, options = {}) => {
  * document in place of the one on screen (navigateSwap.js swapRegion: its
  * comments and the destination's signal table), whose render announced
  * token: the old region's bindings are released, the layouts' stay
- * (region.js). Returns the new region's owner.
+ * (region.js), and the cache takes the region's resource results before
+ * its bindings run. Returns the new region's owner.
  */
-export const startPageRegion = (document, region, token) => startRegion(document, region, token, walk);
+export const startPageRegion = (document, region, token) =>
+  startRegion(document, region, token, (first, stop, ctx) => {
+    // The region's resource results come first: its bindings read them.
+    // Those refreshed since the page was fetched keep their refresh's.
+    fillResources(ctx, ctx.signalTable, region.stamp);
+    walk(first, stop, ctx);
+  });
 
 // ---------------------------------------------------------------------------
 // Start-up in the browser. In node there is no document and nothing happens.

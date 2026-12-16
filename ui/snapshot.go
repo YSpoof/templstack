@@ -34,9 +34,10 @@ const visitorDomain = "templstack snapshot\x00"
 //	id := sessionIDFromMyCookie(r) // random, changes at each sign-in
 //	ui.SnapshotVisitor(r.Context(), id)
 //
-// ctx is as for Cookie.
+// ctx is as for Cookie. It panics in a resource's function, which only
+// reads.
 func SnapshotVisitor(ctx context.Context, id string) {
-	record(ctx, "ui.SnapshotVisitor").SetVisitor(id)
+	writeRecord(ctx, "ui.SnapshotVisitor").SetVisitor(id)
 }
 
 // unknownVisitor is the tag of a page a shared cache may keep: the runtime

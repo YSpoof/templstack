@@ -169,7 +169,10 @@ func liveOptions(caller string, options []LiveOption) (ms int64, audienceFn func
 // request.
 //
 // Invalidate reaches every page whatever its audience (Audience), and every
-// page of the shard renders again.
+// page of the shard renders again. A resource's function must not call it:
+// any visitor may call a resource, 32 sets per request, and would make
+// every page of the shard render it again; it cannot refuse the call, as
+// it takes no context.
 func Invalidate(s Shard) {
 	name := s.shardName()
 	if sh := lookupShard(name); sh == nil || !sh.live {

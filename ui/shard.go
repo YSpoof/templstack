@@ -328,3 +328,9 @@ func (s Shard0) shardName() string          { return s.name }
 func (s Shard1[A]) shardName() string       { return s.name }
 func (s Shard2[A, B]) shardName() string    { return s.name }
 func (s Shard3[A, B, C]) shardName() string { return s.name }
+
+// Every shard value is Refreshable, so cx.Refresh takes it.
+func (s Shard0) refreshName() (string, string)          { return shardEndpoint.key, s.name }
+func (s Shard1[A]) refreshName() (string, string)       { return shardEndpoint.key, s.name }
+func (s Shard2[A, B]) refreshName() (string, string)    { return shardEndpoint.key, s.name }
+func (s Shard3[A, B, C]) refreshName() (string, string) { return shardEndpoint.key, s.name }

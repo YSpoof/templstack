@@ -182,17 +182,21 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	ctx, links := withCodeLinks(ctx)
 	// The request that page and ui.Request see carries the render context.
 	rc.Request = r.WithContext(ctx)
-	component := page(rc.Request)
-	switch component {
-	case nil:
-		return rendered{}, errors.New("ui: the page function returned no component")
-	case noPage:
-		return rendered{}, errNoPage
-	case skipped:
-		return rendered{}, errSkipped
-	}
 	var buf bytes.Buffer
-	err = component.Render(ctx, &buf)
+	// A resource read in the page function or the render may stop it, with
+	// an outcome to answer (stoppable).
+	err = stoppable(func() error {
+		switch component := page(rc.Request); component {
+		case nil:
+			return errors.New("ui: the page function returned no component")
+		case noPage:
+			return errNoPage
+		case skipped:
+			return errSkipped
+		default:
+			return component.Render(ctx, &buf)
+		}
+	})
 	warnVisitor(rc, rc.Request) // snapshot.go
 	if rc.Outcome.Failed {
 		return rendered{}, failure("ui.Fail", rc.Outcome.Status)

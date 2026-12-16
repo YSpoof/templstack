@@ -35,6 +35,9 @@ func (t *translator) call(c *ast.CallExpr) string {
 		t.reject(c.Pos(), "creating a procedure")
 		return ""
 	}
+	if js, ok := t.resourceCall(c, obj); ok {
+		return js
+	}
 	if fn, ok := obj.(*types.Func); ok && inPackage(fn, rxPath, "If") && kindOf(t.typeOf(c)) != unsupported {
 		return "$.cond(" + t.args(c.Args) + ")"
 	}

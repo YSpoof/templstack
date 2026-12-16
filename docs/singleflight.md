@@ -7,7 +7,8 @@ each instance on the page: two round trips. Declare the shards with
 or the submission, and the answer carries their new content: one round trip,
 as Next.js server actions, SvelteKit form actions and Nuxt's refresh helpers
 do (`ui/singleflight.go`, `browser/shardRefresh.js`,
-`openspec/specs/single-flight/`).
+`openspec/specs/single-flight/`). Shards only: a resource `cx.Refresh` names
+is asked for after the answer, one request per name (`docs/resources.md`).
 
 ```go
 var addTask = ui.NewProc1("todos.add", addFn, ui.Refreshes(todoList))

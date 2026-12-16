@@ -35,6 +35,7 @@ type emits struct {
 // name, a second detail or a broken limit makes the call fail with a 500,
 // logged without the detail.
 func (cx *Cx) Emit(name string, detail ...string) {
+	cx.writes("cx.Emit")
 	switch {
 	case len(detail) > 1:
 		cx.emits.fail(fmt.Sprintf("event %q emitted with %d details; give at most one", name, len(detail)))

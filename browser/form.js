@@ -19,6 +19,7 @@ import { withoutHash } from "./prefetch.js";
 import { announceFailure, announceFlash, emitOn, emittedEvents, flashOf } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { envelopeShards, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
+import { dropUnobserved, refreshResources, resourceHeader, resourceStamp } from "./resource.js";
 import { isShardNames } from "./policy.js";
 import { mediaType } from "./shardRequest.js";
 import { staleAnswer, staleText } from "./stale.js";
@@ -242,9 +243,10 @@ const uploadBody = (el, submitter, limit, extra = []) => {
 
 /**
  * answerOf reads the answer of a submission: { go } for the redirect
- * answer, { stay, keep, refresh, refreshPage, shards } for the stay answer
+ * answer, { stay, keep, refresh, resources, refreshPage, shards } for the stay answer
  * (keep when the controls keep their values, refresh, the shards to render
- * again, refreshPage, a refresh of the page, shards, the render of shards
+ * again, resources, the resources to ask again, refreshPage, a refresh of
+ * the page, shards, the render of shards
  * a 200 stay carries, each only when set), { errors } for a 422 with field
  * errors; anything else throws an error whose short text failed() shows,
  * with the answer's status.
@@ -261,6 +263,8 @@ export const answerOf = async (response) => {
     if (stay === "keep") answer.keep = true;
     const refresh = refreshNames(response);
     if (refresh.length > 0) answer.refresh = refresh;
+    const resources = refreshNames(response, resourceHeader);
+    if (resources.length > 0) answer.resources = resources;
     if (refreshesPage(response)) answer.refreshPage = true;
     return answer;
   };
@@ -621,6 +625,7 @@ export const bindForm = (el, value, ctx) => {
       }
       let response;
       try {
+        dropUnobserved(ctx); // resource results nothing shows: the submission may change them
         response = await ctx.fetch(url, init);
       } catch (error) {
         if (controller.signal.aborted) throw error;
@@ -656,7 +661,10 @@ export const bindForm = (el, value, ctx) => {
         // The shards' entries land, or their requests are queued: pending
         // from here, their new content arrives later. A refresh of the page
         // renders them all.
-        settleRides(ctx, rides, answer.refreshPage ? [] : (answer.refresh ?? []), answer.shards ?? []);
+        // The resources first: the shards' content, rendered after the
+        // submission ran, then fills the cache over the refresh.
+        refreshResources(ctx, answer.refreshPage ? [] : (answer.resources ?? []));
+        settleRides(ctx, rides, answer.refreshPage ? [] : (answer.refresh ?? []), answer.shards ?? [], resourceStamp(ctx));
         rides = []; // settled: not released below
         if (answer.refreshPage) refreshPage();
         end();

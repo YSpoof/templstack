@@ -62,8 +62,8 @@ func TestTableEveryMemberRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written := regexp.MustCompile(`writeMember\(&b, "(\w+)"`).FindAllStringSubmatch(string(source), -1)
-	if len(written) < 3 {
+	written := regexp.MustCompile(`writeMember\(&b, &sep, "(\w+)"`).FindAllStringSubmatch(string(source), -1)
+	if len(written) < 4 {
 		t.Fatalf("found %d members written in table.go", len(written))
 	}
 	for _, m := range written {

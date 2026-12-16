@@ -61,6 +61,8 @@ type Context struct {
 	// blocks are the State identities of each open block, innermost last
 	// (block.go).
 	blocks [][]any
+	// resources holds the resources the render read (resourceresult.go).
+	resources resourceMemo
 	// Poll is the wait before the next poll that the instance a shard
 	// request renders again asked for (ui.PollIn), when PollAsked.
 	Poll      time.Duration

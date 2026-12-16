@@ -45,8 +45,9 @@ type endpoint struct {
 }
 
 var (
-	procEndpoint  = endpoint{refused: "ui: procedure call refused", key: "procedure"}
-	shardEndpoint = endpoint{refused: "ui: shard request refused", key: "shard"}
+	procEndpoint     = endpoint{refused: "ui: procedure call refused", key: "procedure"}
+	shardEndpoint    = endpoint{refused: "ui: shard request refused", key: "shard"}
+	resourceEndpoint = endpoint{refused: "ui: resource request refused", key: "resource"}
 )
 
 // refuse answers a request that failed a check with 403, and logs why at

@@ -11,6 +11,7 @@ import { bindForm, form, formLimits, partFraming } from "../form.js";
 import { createOwner } from "../reactive.js";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { SubmitEvent } from "./formFake.mjs";
+import { resourceCache } from "../resource.js";
 
 // The platform's FormData, before the tests replace it.
 const RealFormData = globalThis.FormData;
@@ -64,7 +65,7 @@ const page = (t, { marker = '["upload",8388608]', errors = {} } = {}) => {
     return promise;
   };
   const owner = createOwner(new Map());
-  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, view, fetch };
+  const ctx = { forms: new Map(), shards: new Map(), owner, page: owner, resources: resourceCache(owner, null, fetch), view, fetch };
   const upload = form([JSON.parse(marker)[0], errors], ctx);
   bindForm(el, marker, ctx);
   const failures = [];

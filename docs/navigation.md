@@ -486,7 +486,10 @@ its fragment and without the page's URL-state keys.
 Such a navigation fetches nothing, so the server's `if`s and loops on the
 value do not run again: a page shows URL state through reactive bindings
 (texts, attributes, fields) and shards that take the signal as an argument,
-never through structure the server rendered once.
+never through structure the server rendered once. An `if`, `for` or
+`switch` whose header reads a `Query` signal is rendered again in the
+browser (`docs/structure.md`); structure that reads no state, or is marked
+`//templstack:static`, stays as rendered.
 
 ## Snapshots
 

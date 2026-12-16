@@ -5,7 +5,8 @@ state run once, on the server, so the browser cannot change which branch or
 items show. A shard is a templ component that the server renders again when the
 state it depends on changes: the browser sends the current values and updates
 the content to the answer in place. Examples: `examples/shards`.
-One page to run: `examples/deferred` (a deferred shard).
+One page to run: `examples/deferred` (a deferred shard). For data the
+browser can render itself, a resource moves less: `docs/resources.md`.
 
 ## Declaring and placing
 

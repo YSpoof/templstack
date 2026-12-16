@@ -304,3 +304,14 @@ templ HandedField() {
 		}
 	}
 }
+
+// HandedWindow hands each user in a handler on.Window wraps: a block.
+templ HandedWindow() {
+	{{ show := State(ctx, true) }}
+	{{ picked := State(ctx, User{}) }}
+	if show.Get() {
+		for _, u := range users {
+			<li id={ u.Name } { on.Window(on.KeyDown(func() { picked.Set(u) }))... }>{ u.Name }</li>
+		}
+	}
+}

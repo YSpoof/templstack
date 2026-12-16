@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"reflect"
@@ -97,12 +98,15 @@ func serveStream(rw http.ResponseWriter, r *http.Request, protection *http.Cross
 		http.NotFound(rw, r)
 		return
 	}
-	serveChecked(rw, r, protection, streamEndpoint, name, p.params, nil, func(rw http.ResponseWriter, r *http.Request, args []reflect.Value, _ []rider) {
-		if _, attach := r.Header[attachHeader]; attach {
-			serveAttached(rw, r, p, name, args)
-			return
-		}
-		runStream(rw, r, p, name, args)
+	serveChecked(rw, r, protection, streamEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
+		args, _, err := decodeCall(body, p.params, nil)
+		return func(rw http.ResponseWriter, r *http.Request) {
+			if _, attach := r.Header[attachHeader]; attach {
+				serveAttached(rw, r, p, name, args)
+				return
+			}
+			runStream(rw, r, p, name, args)
+		}, err
 	})
 }
 

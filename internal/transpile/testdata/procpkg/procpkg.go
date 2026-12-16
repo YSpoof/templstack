@@ -8,6 +8,9 @@ import "github.com/yspoof/templstack/ui"
 // Double returns twice its argument.
 var Double = ui.NewProc1("procpkg.double", func(cx *ui.Cx, n int) int { return n * 2 })
 
+// Latest is a resource of another package, type-checked only.
+var Latest ui.Resource0[int]
+
 // Opts holds a form, so it cannot be captured as a whole.
 var Opts struct {
 	Form ui.Form[struct{ Email string }]

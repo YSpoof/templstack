@@ -11,8 +11,9 @@ import { attachedRequest } from "./liveStreams.js";
 import { restarting } from "./streamRestart.js";
 import { bookkeeping, computed, runtimeState, signal } from "./reactive.js";
 import { callBody, envelopeShards, refreshesPage, refreshNames, releaseRides, rideShards, settleRides } from "./shardRefresh.js";
+import { dropUnobserved, refreshResources, resourceHeader, resourceStamp } from "./resource.js";
 import { staleAnswer, staleText } from "./stale.js";
-import { check, decodeValue, encodeArgument, parseValueType } from "./wire.js";
+import { check, decodeTyped, encodeArgument } from "./wire.js";
 import { regionOwnerOf } from "./region.js";
 
 /**
@@ -116,11 +117,12 @@ export const redirectOf = (response) => (response.status === 204 ? response.head
 const callPath = "/_templstack/call/";
 
 /**
- * failure is the error of a failed call. short is what failed() shows,
- * status the answer's HTTP status, 0 when there was none.
+ * failure is the error of a failed call, or of what kind names (a
+ * resource's set). short is what failed() shows, status the answer's HTTP
+ * status, 0 when there was none.
  */
-export const failure = (name, reason, short, cause, status = 0) =>
-  Object.assign(new Error(`procedure ${name} failed: ${reason}`, { cause }), { short, status });
+export const failure = (name, reason, short, cause, status = 0, kind = "procedure") =>
+  Object.assign(new Error(`${kind} ${name} failed: ${reason}`, { cause }), { short, status });
 
 /**
  * keepaliveBytes is the budget browsers give the bodies of keepalive
@@ -182,9 +184,7 @@ const callAnswer = async (fetch, name, text, signal, lasting) => {
       shards = envelopeShards(result, ["result", "shards"]);
       result = result.result;
     }
-    check(Array.isArray(result) && result.length === 2, "not [TYPE, value]");
-    const [typeText, value] = result;
-    return { value: decodeValue(parseValueType(typeText), value), refresh: refreshNames(response), refreshPage: refreshesPage(response), events, flash: flashOf(response), shards };
+    return { value: decodeTyped(result), refresh: refreshNames(response), resources: refreshNames(response, resourceHeader), refreshPage: refreshesPage(response), events, flash: flashOf(response), shards };
   } catch (error) {
     throw failure(name, `malformed response with status ${response.status}`, "malformed response", error, response.status);
   }
@@ -261,7 +261,11 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
     shards,
     call(args, owner, life = owner) {
       const ride = shards.length === 0 ? null : (room) => rideShards(ctx, shards, room);
-      return shared.run("procedure", args, owner, (body, signal) => request(ctx.fetch, name, body, signal, lasting.has(owner), ride), life);
+      const send = (body, signal) => {
+        dropUnobserved(ctx); // the call may change resource results nothing shows
+        return request(ctx.fetch, name, body, signal, lasting.has(owner), ride);
+      };
+      return shared.run("procedure", args, owner, send, life);
     },
     /**
      * each reads the stream name (stream.js), calling fn with each value; a
@@ -366,8 +370,19 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
         // values, in the same update, and outside this call's success. A
         // refresh of the page renders every shard anew. The rides land
         // their entries or end in a task of their own (settleRides).
-        const refreshed = answer.refreshPage || answer.redirect !== undefined ? [] : (answer.refresh ?? []);
-        queueMicrotask(() => settleRides(ctx, answer.rides ?? [], refreshed, answer.shards ?? []));
+        const stays = !answer.refreshPage && answer.redirect === undefined;
+        const refreshed = stays ? (answer.refresh ?? []) : [];
+        const resources = stays ? (answer.resources ?? []) : [];
+        // Queued before this run returns, so it runs before the code that
+        // awaits the call goes on: a read of a refreshed set there waits for
+        // its new value (resource.js fetch).
+        // The resources first: the shards' content, rendered after the
+        // mutation ran, then fills the cache over the refresh (resource.js
+        // fillResources), riders included.
+        queueMicrotask(() => {
+          refreshResources(ctx, resources);
+          settleRides(ctx, answer.rides ?? [], refreshed, answer.shards ?? [], resourceStamp(ctx));
+        });
         if (answer.refreshPage) queueMicrotask(refreshPage);
         // The answer's own effects, also for a handler that stops below; a
         // redirect's events are its destination's (below).

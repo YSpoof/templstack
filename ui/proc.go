@@ -116,9 +116,11 @@ type proc struct {
 	// refreshes returns the names of the shards the procedure declares
 	// (Refreshes), nil for none; a stream declares none.
 	refreshes func() []string
-	// stream is set for a stream (stream.go): procedures and streams share
-	// the table, so a name is unique across both.
-	stream *streamSpec
+	// stream is set for a stream (stream.go), resource for a resource
+	// (resource.go): procedures, streams and resources share the table, so
+	// a name is unique across the three.
+	stream   *streamSpec
+	resource bool
 }
 
 // procs is the program-wide table of procedures, filled from package
@@ -148,11 +150,25 @@ func namedFunc(kind, name string, fn any) reflect.Value {
 
 // checkProcType panics when t, the type of what, cannot travel between
 // browser and server, so the mistake shows when the program starts rather
-// than at the first call.
-func checkProcType(name, what string, t reflect.Type) {
+// than at the first call. kind is "procedure" or "resource".
+func checkProcType(kind, name, what string, t reflect.Type) {
 	if _, err := render.Descriptor(t); err != nil {
-		panic(fmt.Sprintf("ui: procedure %q: %s has type %s, which cannot travel between browser and server: %v", name, what, t, err))
+		panic(fmt.Sprintf("ui: %s %q: %s has type %s, which cannot travel between browser and server: %v", kind, name, what, t, err))
 	}
+}
+
+// checkedParams returns the types of the arguments of fn, the function of
+// the procedure or resource (kind) name, after its *Cx, read once so that
+// each call decodes its arguments without inspecting fn again, and panics
+// when an argument or the result cannot travel (checkProcType).
+func checkedParams(kind, name string, fn reflect.Value) []reflect.Type {
+	params := make([]reflect.Type, fn.Type().NumIn()-1)
+	for i := range params {
+		params[i] = fn.Type().In(i + 1)
+		checkProcType(kind, name, fmt.Sprintf("argument %d", i+1), params[i])
+	}
+	checkProcType(kind, name, "the result", fn.Type().Out(0))
+	return params
 }
 
 // registerProc records fn under name for the call endpoint, with its
@@ -171,24 +187,19 @@ func registerProc(name string, fn any, opts []ProcOption) {
 	}
 	pol := onePolicy(name, policies)
 	declared := declaredShards("procedure", name, refreshes)
-	params := make([]reflect.Type, v.Type().NumIn()-1)
-	for i := range params {
-		params[i] = v.Type().In(i + 1)
-		checkProcType(name, fmt.Sprintf("argument %d", i+1), params[i])
-	}
-	checkProcType(name, "the result", v.Type().Out(0))
+	params := checkedParams("procedure", name, v)
 	addProc(procEndpoint.key, name, &proc{fn: v, params: params, policy: pol, refreshes: declared})
 }
 
-// addProc records p, a procedure or a stream (kind: the key of its
-// endpoint), under name.
+// addProc records p, a procedure, a stream or a resource (kind: the key of
+// its endpoint), under name.
 func addProc(kind, name string, p *proc) {
 	procs.Lock()
 	defer procs.Unlock()
 	if _, ok := procs.byName[name]; ok {
 		// Two procedures with one name would make one handler call the
 		// other's function.
-		panic(fmt.Sprintf("ui: procedure %q is created twice; procedure names are unique in a program, streams included", name))
+		panic(fmt.Sprintf("ui: %s %q is created twice; procedure, stream and resource names are unique in a program", kind, name))
 	}
 	if procs.byName == nil {
 		procs.byName = map[string]*proc{}
@@ -199,15 +210,15 @@ func addProc(kind, name string, p *proc) {
 }
 
 // lookupProc returns the procedure name, or nil when there is none (a
-// stream is none).
+// stream or a resource is none).
 func lookupProc(name string) *proc {
-	if p := lookupEntry(name); p != nil && p.stream == nil {
+	if p := lookupEntry(name); p != nil && p.stream == nil && !p.resource {
 		return p
 	}
 	return nil
 }
 
-// lookupEntry returns the procedure or stream name, or nil.
+// lookupEntry returns the procedure, stream or resource name, or nil.
 func lookupEntry(name string) *proc {
 	procs.RLock()
 	defer procs.RUnlock()

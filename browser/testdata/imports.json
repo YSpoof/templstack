@@ -105,7 +105,8 @@
   },
   "device.js": {
     "static": [
-      "dom.js"
+      "dom.js",
+      "reactive.js"
     ],
     "dynamic": []
   },
@@ -145,6 +146,7 @@
       "appEvents.js",
       "busy.js",
       "shardRefresh.js",
+      "resource.js",
       "policy.js",
       "shardRequest.js",
       "stale.js",
@@ -183,7 +185,8 @@
       "live.js",
       "options.js",
       "optimistic.js",
-      "device.js"
+      "device.js",
+      "reactive.js"
     ],
     "dynamic": []
   },
@@ -309,6 +312,7 @@
       "navigateSwap.js",
       "navigateRefresh.js",
       "region.js",
+      "resource.js",
       "transition.js",
       "busy.js",
       "leave.js",
@@ -397,6 +401,7 @@
       "streamRestart.js",
       "reactive.js",
       "shardRefresh.js",
+      "resource.js",
       "stale.js",
       "wire.js",
       "region.js"
@@ -438,6 +443,22 @@
     ],
     "dynamic": []
   },
+  "resource.js": {
+    "static": [
+      "expr.js",
+      "appEvents.js",
+      "busy.js",
+      "device.js",
+      "policy.js",
+      "procedure.js",
+      "reactive.js",
+      "shardMarker.js",
+      "signalTable.js",
+      "stale.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
   "runtime.js": {
     "static": [
       "expr.js",
@@ -464,6 +485,7 @@
       "rerender.js",
       "block.js",
       "region.js",
+      "resource.js",
       "reactive.js",
       "bind.js"
     ],
@@ -524,6 +546,7 @@
       "optimistic.js",
       "reactive.js",
       "procedure.js",
+      "resource.js",
       "wire.js"
     ],
     "dynamic": []
@@ -620,6 +643,7 @@
     "static": [
       "procedure.js",
       "form.js",
+      "resource.js",
       "reactive.js",
       "refs.js",
       "shardRefresh.js",

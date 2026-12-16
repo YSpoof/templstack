@@ -1,0 +1,45 @@
+package resources
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Reads reads posts where the browser follows it, and again where the
+// server alone does: only the followed reads carry their result.
+templ Reads() {
+	{{ page := State(ctx, 1) }}
+	{{ picked := State(ctx, "") }}
+	// The server alone: a {{ }} statement and a for that reads no state.
+	{{ first := posts.Get(ctx, 1) }}
+	<ol>
+		for _, r := range first {
+			<li>{ r.Title }</li>
+		}
+	</ol>
+	// Followed: a text, an attribute, a toggle, a resource's state.
+	<p data-count={ stats.Get(ctx) }>{ stats.Get(ctx) } posts, { len(posts.Get(ctx, page.Get())) } here</p>
+	<p { Class("", "busy", posts.Pending())... }>{ posts.Failed() }</p>
+	// Followed: a block over the resource, a read in its body.
+	<ul>
+		for _, r := range posts.Get(ctx, page.Get()) {
+			{{ cost := price.Get(ctx, r.ID) }}
+			<li data-templstack-key={ r.ID }>{ r.Title } { cost } <button { on.Click(func() { picked.Set(posts.Get(ctx, page.Get())[0].ID) })... }>pick</button></li>
+		}
+	</ul>
+	// Opted out: rendered once, nothing carried.
+	//templstack:static
+	for _, r := range posts.Get(ctx, 2) {
+		<i>{ r.Title }</i>
+	}
+	// A block over a result with a field it does not show: published.
+	if account.Get(ctx).Name != "" {
+		<p>{ account.Get(ctx).Name }</p>
+	}
+	// A derived value and an Effect's value follow it too.
+	{{ total := Derived(ctx, price.Get(ctx, picked.Get()) * 2) }}
+	<p>{ total.Get() }</p>
+	@Effect(stats.Get(ctx), func(n int) { picked.Set(strconv.Itoa(n)) })
+}

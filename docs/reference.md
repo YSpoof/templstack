@@ -15,6 +15,7 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, which no click may ever use; a server may leave it out of its page views, but must answer it as any page fetch; `docs/navigation.md` |
 | `X-Templstack-Refresh: NAME,NAME` | response of a successful procedure call: the shards `cx.Refresh` named, which the browser renders again; those of `ui.Refreshes` whose render the answer carries too; `docs/shards.md`, `docs/singleflight.md` |
 | `X-Templstack-Refresh-Page: 1` | response of a successful procedure call, or the stay answer of a form submission of the runtime: `cx.RefreshPage` asks the browser to refresh the page in place, instead of the shards the answer names; `docs/refresh.md` |
+| `X-Templstack-Resources: NAME,NAME` | response of a successful procedure call, or the stay answer of a form submission of the runtime: the resources `cx.Refresh` named, which the browser asks for again for every set of arguments the page shows; `docs/resources.md` |
 | `X-Templstack-Poll: MS` | response of a shard request, 200 or unchanged 204: the wait before the next poll that `ui.PollIn` asked for, 0 (stop) or 1000 to 86400000; `docs/shardoptions.md` |
 | `X-Templstack-Digest` | response of a successful shard request: the digest of its content, 22 characters of base64url. Request: the digest of the content the page shows, sent while the instance's values are those it was rendered for; the same digest is answered 204 without a body; `docs/shards.md` |
 | `X-Templstack-Redirect` | response, status 204: the destination of a redirect, for a page fetched with `X-Templstack-Navigate: 1`, a procedure call, a shard request or a form submission; `docs/server.md` |
@@ -47,7 +48,7 @@ explains them. Every entry was checked against the code.
 | `data-templstack-transition` | on `html`, a link, a form or an ancestor: navigations in place run in a view transition of type `forward` or `back`; on an element around a shard (not `html`): its updates, of type `shard`; `off` wins; `docs/navigation.md`, `docs/shards.md` |
 | `data-templstack-keep` | written by `{ Keep()... }` (the render's token) or `{ Keep("class", ...)... }` (the token, then the names; package `rx`) on an element with an `id` or `data-templstack-key`: the whole element, or those attributes, keep the visitor's version when a shard renders again or a navigation in place leads to a page that marks the same element; a mark without the token of its render is ignored; `docs/shards.md`, `docs/navigation.md` |
 | `data-templstack-key` | on an element in a shard: its key among its siblings when the shard renders again (else its `id`); `docs/shards.md` |
-| `data-templstack-live` | set by the runtime on the `html` element of a page with live shards: `connecting`, `open`, or the cause of the last end, `reconnect`, `hidden`, `shutdown`, `lost`, `capped` or `refused`: the documented signal of the connection's state for styles and scripts, with no event; `docs/liveshards.md` |
+| `data-templstack-live` | set by the runtime on the `html` element of a page that holds a live connection (live shards, server events, restarting streams): `connecting`, `open`, or the cause of the last end, `reconnect`, `hidden`, `shutdown`, `lost`, `capped` or `refused`: the documented signal of the connection's state for styles and scripts, with no event; `docs/liveshards.md` |
 
 The binding markers, the `data-ts-*` attributes and the comment markers such as
 `<!--ts$ ...-->` (`ts` for templstack), are an implementation detail: do not
@@ -100,6 +101,7 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | `pages.js` | the page list of the handler's route tree for navigation, with `!` entries for paths never a page; `docs/navigation.md` |
 | `call/NAME` | `POST`: procedure NAME; `docs/server.md` |
 | `shard/NAME` | `POST`: shard NAME renders again; `docs/shards.md` |
+| `resource/NAME` | `POST`: resource NAME for 1 to 32 argument sets, `[[ARGS...],...]`, answered `[[TYPE, VALUE] or [STATUS],...]`; `docs/resources.md` |
 | `live` | `POST`: the live connection of a visible page with live shards, server event handlers or restarting streams, answered by `application/x-ndjson` frames; `docs/liveshards.md` |
 | `live/detach` | `POST` `{"conn": CONN, "streams": [ID]}`: stops attached streams of that connection, 204; `docs/liveshards.md` |
 | `stream/NAME` | `POST`: stream NAME, answered by `application/x-ndjson` frames; `docs/server.md` |
@@ -209,6 +211,7 @@ digest.
 
 - `github.com/yspoof/templstack/ui`, only what an application writes by hand: `Assets`, `AssetsPath`,
   `Cx`, `Head` (`docs/templates.md`), `NewContext`, `NewProc0` to `NewProc3`, `NewShard0` to `NewShard3`,
+  `NewResource0` to `NewResource3` and `Resource0` to `Resource3` (`docs/resources.md`),
   `NotFound`, `Page`, `Proc0` to `Proc3`, `RegisterPages`, `Request`, `Scripts`,
   `ServiceWorker` and `Worker` (`docs/serviceworker.md`; in a program with
   route trees the tree's generated `ServiceWorker` instead),
@@ -359,7 +362,8 @@ digest.
 - `github.com/yspoof/templstack/rx/ref`: the forms only generated code uses; a Go helper imports it
   (`docs/templates.md`). `FormRef`, `FormError`, `FormValues` are what a
   form's `Attrs`, `Error` and `Values` become in a template (`docs/forms.md`);
-  `FormField` is what `Field` becomes (`docs/formfields.md`).
+  `FormField` is what `Field` becomes (`docs/formfields.md`); `Consumed(ctx)` is
+  the context of a resource read the browser follows (`docs/resources.md`).
 
 ## Test helpers
 
@@ -379,6 +383,8 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Client.Stream(stream, args...) *Answer` | a stream, returned once its handler returned |
 | `Client.StreamFirst(n, stream, args...) *Answer` | a stream's first n values, its request cancelled after them |
 | `Client.Refresh(p, args...) *Answer` | a shard's placement rendered again, with its arguments or new ones; scoped signals sent empty |
+| `Client.Resource(resource, args...) *Answer` | one set of the declared resource read through its endpoint; `Value` reads the result, `Status` is the set's status for `[STATUS]` |
+| `Embedded[T](page, resource, args...) (T, bool)` | the result a page or shard answer carries for the resource and arguments, and whether it carries one (only for a read the browser follows) |
 | `Client.Submit(page, form, values, options...) *Answer` | a form submitted from `page`, without JavaScript or with `InPlace()` |
 | `Client.Do(r) *Answer` | any other request, made to the client's origin (HTTPS to `localhost` for `New`) |
 | `Client.Cookie(name)`, `Client.SetCookie(name, value)` | a cookie read as `ui.Cookie` reads it, planted as `ui.SetCookie` writes it; no prefix in either mode |
@@ -404,6 +410,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | --- | --- |
 | request body, procedure or shard | 1 MiB, 1048576 bytes (`docs/server.md`) |
 | shard instances a call or a submission in place carries | 16, rendered for one POST, which middleware that limits by request counts once; their ids and values are the visitor's (`browser/testdata/procedures.json`, `docs/singleflight.md`) |
+| argument sets in one resource request | 32, each once, run in order with a Cx each; the body is limited as a procedure's (`docs/resources.md`) |
 | elements and fields in one value | 100000 |
 | nesting of slices and structs | 8 levels |
 | signals in a shard's scope | 4096 |
@@ -449,7 +456,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | snapshots: a record, records per tab | 65 536 characters, 50 (`browser/testdata/limits.json`) |
 | storage signals: the JSON text of a key | 65 536 characters (`browser/testdata/limits.json`) |
 
-The numbers of the first five rows are those of `browser/testdata/limits.json`.
+The numbers of the rows for the request body and for elements, nesting, signals and the type descriptor are those of `browser/testdata/limits.json`; the single-flight row's is that of `browser/testdata/procedures.json`.
 
 ## For contributors
 

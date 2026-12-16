@@ -12,13 +12,14 @@ import (
 // derived value and form that the render's markers capture is written once,
 // in one comment the render places at its end,
 //
-//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...]}-->
+//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...]}-->
 //
 // (m names the code modules whose expressions the markers use, which the
 // browser loads before it binds them: UseCode), and its markers refer to
 // them: a signal or derived value as [id], a form
 // by its name, an instance of a form with a key as [NAME, KEY], whose entry
-// is [NAME, KEY, ERRORS]. A signal entry is [id, TYPE, value] (with URL state's or a
+// is [NAME, KEY, ERRORS]. The member r holds the results of the render's
+// consumer reads of resources (resourceresult.go). A signal entry is [id, TYPE, value] (with URL state's or a
 // snapshot's binding as a fourth member), a derived entry [id, "=", REF,
 // PAYLOAD] whose payload refers to the entries it captures. Each entry holds
 // the value of the render's first capture, in order of first capture; after
@@ -158,8 +159,9 @@ func (rc *Context) ShownTable() string {
 // layouts around the page region, one per line: the signals and derived
 // values whose identity lies outside the region's scope (RegionInstance)
 // that a marker captured, and the forms captured outside the region
-// (InRegion). It is part of the frame digest (ui.PageRegion): what the
-// layouts' markers start from. The shard state no marker captured is left
+// (InRegion), and the results of the consumer reads of resources made
+// outside the region. It is part of the frame digest (ui.PageRegion): what
+// the layouts' markers start from. The shard state no marker captured is left
 // out, as ShownTable leaves it out.
 func (rc *Context) FrameTable() string {
 	if rc == nil || rc.table == nil {
@@ -179,18 +181,23 @@ func (rc *Context) FrameTable() string {
 			b.WriteByte('\n')
 		}
 	}
+	for _, e := range rc.resourceEntries(true) {
+		b.Write(e)
+		b.WriteByte('\n')
+	}
 	return b.String()
 }
 
 // tableComment writes the table comment of signals, the render's forms and
-// the code modules it used.
+// the code modules it used and the results of its consumer reads of
+// resources.
 func (rc *Context) tableComment(signals []jsontext.Value) string {
-	forms := rc.table.formEntries
+	forms, resources := rc.table.formEntries, rc.resourceEntries(false)
 	var code []jsontext.Value
 	for _, name := range rc.table.code {
 		code = append(code, jsontext.Value(`"`+name+`"`)) // code-HEX.js: nothing to escape
 	}
-	if len(signals)+len(forms)+len(code) == 0 {
+	if len(signals)+len(forms)+len(code)+len(resources) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -199,23 +206,23 @@ func (rc *Context) tableComment(signals []jsontext.Value) string {
 		b.WriteString(rc.Token() + " ")
 	}
 	b.WriteString("{")
-	writeMember(&b, "s", signals)
-	writeMember(&b, "f", forms)
-	writeMember(&b, "m", code)
+	sep := ""
+	writeMember(&b, &sep, "s", signals)
+	writeMember(&b, &sep, "f", forms)
+	writeMember(&b, &sep, "m", code)
+	writeMember(&b, &sep, "r", resources)
 	b.WriteString("}-->")
 	return b.String()
 }
 
-// writeMember writes "name":[entries], escaped, for entries that are not
-// empty, after a comma when a member was written before.
-func writeMember(b *strings.Builder, name string, entries []jsontext.Value) {
+// writeMember writes "name":[entries], escaped, after *sep, for entries
+// that are not empty; *sep is "," from then on.
+func writeMember(b *strings.Builder, sep *string, name string, entries []jsontext.Value) {
 	if len(entries) == 0 {
 		return
 	}
-	if !strings.HasSuffix(b.String(), "{") {
-		b.WriteString(",")
-	}
-	b.WriteString(`"` + name + `":[`)
+	b.WriteString(*sep + `"` + name + `":[`)
+	*sep = ","
 	for i, e := range entries {
 		if i > 0 {
 			b.WriteString(",")

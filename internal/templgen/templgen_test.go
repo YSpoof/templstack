@@ -260,6 +260,18 @@ func stops(what, where string) string {
 	return "; the browser cannot render it again because its body " + what + " (at " + where + ")"
 }
 
+// waits ends the warning for a derived value of the resource price, named
+// v, read in a handler.
+func waits(v string) string {
+	return "reads a value derived from the resource price: while the value waits for the resource's answer, the read stops this function; read the resource here (price.Get, which waits for it), or show " + v + " on the page"
+}
+
+// published is the warning for a followed resource whose result holds a
+// field the file never reads.
+func published(resource, field string) string {
+	return "the resource " + resource + " is followed by the browser, so its whole result is written into the page: field " + field + " is read nowhere in this file; return a view type that holds only what the page shows"
+}
+
 // noRun is the construct of a block that the translator rejects.
 func noRun(what string) string {
 	return "has an expression the browser cannot run: " + what + " is not supported in a reactive expression"
@@ -384,6 +396,16 @@ func TestWarnings(t *testing.T) {
 			"beside.templ:62:9: " + besideRef("div", "third"),
 			"beside.templ:62:29: " + besideRef("div", "fourth"),
 			"dialog.templ:14:12: " + besideRef("dialog", "own"),
+		},
+		"resources": {
+			"published.templ:15:7: " + published("team", "Member.Email"),
+			"reads.templ:38:5: " + published("account", "Account.Email"),
+			"waits.templ:20:39: twice.Get() " + waits("twice"),
+			"waits.templ:23:70: cost.Get() " + waits("cost"),
+			"waits.templ:24:46: cost.Get() " + waits("cost"),
+			"waits.templ:27:48: late.Get() " + waits("late"),
+			"waits.templ:28:39: late.Get() " + waits("late"),
+			"waits.templ:34:8: posts.Get(ctx, 1) is read once here: a component given the value does not show a later refresh or argument change; read the resource in the component, or keep the first value with {{ v := posts.Get(ctx, 1) }}",
 		},
 		"plainstate": { // the block's warning names class first
 			"state.templ:9:5: reads state but is rendered once on the server" + stops("writes class={ ... }", "state.templ:10:6") + hint,

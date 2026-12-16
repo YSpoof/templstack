@@ -1,0 +1,21 @@
+package fixture
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PostsBoth reads Posts twice, with different pages: page 1 in a {{ }}
+// statement, for the server alone (it shows only the count), and the page
+// of a signal in a block, which the browser follows.
+templ PostsBoth() {
+	{{ page := State(ctx, 2) }}
+	{{ first := Posts.Get(ctx, 1) }}
+	<p id="first">{ strconv.Itoa(len(first)) }</p>
+	<ul>
+		for _, p := range Posts.Get(ctx, page.Get()) {
+			<li data-templstack-key={ strconv.Itoa(p.ID) }>{ p.Title }</li>
+		}
+	</ul>
+}
