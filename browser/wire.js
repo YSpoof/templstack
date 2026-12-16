@@ -11,8 +11,13 @@ import { bindSignal } from "./urlState.js";
 import { bindStorage, storageKinds, storedOf } from "./storageState.js";
 import { isIdentity, isReference, reportSkipped, tableEntry } from "./signalTable.js";
 
+/**
+ * check throws an error with message unless ok. A message built from the
+ * value checked is given as a function that builds it, called only on
+ * failure: checks run for every value and marker a page decodes.
+ */
 export const check = (ok, message) => {
-  if (!ok) throw new Error(message);
+  if (!ok) throw new Error(typeof message === "function" ? message() : message);
 };
 
 /**
@@ -72,7 +77,7 @@ const parseAt = (text, i, top, depth = 0) => {
   if ((c === "[" || c === "{") && depth === maxDepth) throw new Error(`more than ${maxDepth} levels of slices and structs`);
   if (c === "[") {
     const [element, j] = parseAt(text, i + 1, false, depth + 1);
-    check(text[j] === "]", `"]" expected at ${j}`);
+    check(text[j] === "]", () => `"]" expected at ${j}`);
     return [{ kind: "slice", element }, j + 1];
   }
   if (c === "{") {
@@ -81,14 +86,14 @@ const parseAt = (text, i, top, depth = 0) => {
     if (text[j] === "}") return [{ kind: "struct", fields }, j + 1];
     for (;;) {
       const colon = text.indexOf(":", j);
-      check(colon > j, `field name expected at ${j}`);
+      check(colon > j, () => `field name expected at ${j}`);
       const name = text.slice(j, colon);
-      check(isFieldName(name), `bad field name ${JSON.stringify(name)}`);
-      check(!fields.some(([n]) => n === name), `field ${name} twice`);
+      check(isFieldName(name), () => `bad field name ${JSON.stringify(name)}`);
+      check(!fields.some(([n]) => n === name), () => `field ${name} twice`);
       const [type, k] = parseAt(text, colon + 1, false, depth + 1);
       fields.push([name, type]);
       if (text[k] === "}") return [{ kind: "struct", fields }, k + 1];
-      check(text[k] === ",", `"," or "}" expected at ${k}`);
+      check(text[k] === ",", () => `"," or "}" expected at ${k}`);
       j = k + 1;
     }
   }
@@ -106,11 +111,11 @@ const parseAt = (text, i, top, depth = 0) => {
 const parsed = new Map(); // descriptor text -> type, [top, text] apart
 const parse = (text, top) => {
   // Checked before the cache, whose key would read ["i"] as "i".
-  check(typeof text === "string", `type descriptor expected, got ${JSON.stringify(text)}`);
+  check(typeof text === "string", () => `type descriptor expected, got ${JSON.stringify(text)}`);
   const cacheKey = `${top ? "capture" : "value"} ${text}`;
   if (!parsed.has(cacheKey)) {
     const [type, end] = parseAt(text, 0, top);
-    check(end === text.length, `unexpected ${JSON.stringify(text.slice(end))} after the type`);
+    check(end === text.length, () => `unexpected ${JSON.stringify(text.slice(end))} after the type`);
     parsed.set(cacheKey, type);
   }
   return parsed.get(cacheKey);
@@ -158,7 +163,7 @@ const isPlainObject = (v) => {
 const structOf = (type, v, convert) =>
   Object.fromEntries(
     type.fields.map(([name, field]) => {
-      check(Object.hasOwn(v, name), `field ${name} missing`);
+      check(Object.hasOwn(v, name), () => `field ${name} missing`);
       return [name, convert(field, v[name])];
     }),
   );
@@ -175,28 +180,29 @@ export const decodeValue = (type, v) => {
     case "i": {
       // Only the canonical form, as the server reads ints: no leading zeros,
       // no sign on zero, no plus.
-      check(typeof v === "string" && intForm.test(v), `int expected, got ${JSON.stringify(v)}`);
+      check(typeof v === "string" && intForm.test(v), () => `int expected, got ${JSON.stringify(v)}`);
       const n = BigInt(v);
-      // Translated code assumes every int is inside the signed 64-bit range.
-      check(BigInt.asIntN(64, n) === n, `int out of 64-bit range: ${v}`);
+      // Translated code assumes every int is inside the signed 64-bit range,
+      // which holds every int of at most 18 digits.
+      if (v.length > 18) check(BigInt.asIntN(64, n) === n, () => `int out of 64-bit range: ${v}`);
       return n;
     }
     case "f":
-      check(typeof v === "string" && isFloatText(v), `float64 expected, got ${JSON.stringify(v)}`);
+      check(typeof v === "string" && isFloatText(v), () => `float64 expected, got ${JSON.stringify(v)}`);
       return Number(v);
     case "t":
-      check(typeof v === "string", `string expected, got ${JSON.stringify(v)}`);
+      check(typeof v === "string", () => `string expected, got ${JSON.stringify(v)}`);
       return v;
     case "b":
-      check(typeof v === "boolean", `bool expected, got ${JSON.stringify(v)}`);
+      check(typeof v === "boolean", () => `bool expected, got ${JSON.stringify(v)}`);
       return v;
     case "slice":
-      check(Array.isArray(v), `slice expected, got ${JSON.stringify(v)}`);
+      check(Array.isArray(v), () => `slice expected, got ${JSON.stringify(v)}`);
       return Object.freeze(v.map((element) => decodeValue(type.element, element)));
     case "struct": {
-      check(isPlainObject(v), `struct expected, got ${JSON.stringify(v)}`);
+      check(isPlainObject(v), () => `struct expected, got ${JSON.stringify(v)}`);
       const names = Object.keys(v);
-      check(names.length === type.fields.length, `struct fields ${JSON.stringify(names)} do not match the type`);
+      check(names.length === type.fields.length, () => `struct fields ${JSON.stringify(names)} do not match the type`);
       return Object.freeze(structOf(type, v, decodeValue));
     }
   }
@@ -215,7 +221,7 @@ const numberText = (n) => (Object.is(n, -0) ? "-0" : String(n));
  * server.
  */
 const int64Text = (v) => {
-  check(BigInt.asIntN(64, v) === v, `int ${v} is outside the signed 64-bit range`);
+  check(BigInt.asIntN(64, v) === v, () => `int ${v} is outside the signed 64-bit range`);
   return v.toString();
 };
 
@@ -233,16 +239,16 @@ const wellFormed = (s) => (typeof s.toWellFormed === "function" ? s.toWellFormed
 export const encodeValue = (type, v) => {
   switch (type.kind) {
     case "i":
-      check(typeof v === "bigint", `int expected, got ${typeof v}`);
+      check(typeof v === "bigint", () => `int expected, got ${typeof v}`);
       return int64Text(v);
     case "f":
-      check(typeof v === "number", `float64 expected, got ${typeof v}`);
+      check(typeof v === "number", () => `float64 expected, got ${typeof v}`);
       return numberText(v);
     case "t":
-      check(typeof v === "string", `string expected, got ${typeof v}`);
+      check(typeof v === "string", () => `string expected, got ${typeof v}`);
       return wellFormed(v);
     case "b":
-      check(typeof v === "boolean", `bool expected, got ${typeof v}`);
+      check(typeof v === "boolean", () => `bool expected, got ${typeof v}`);
       return v;
     case "slice":
       check(Array.isArray(v), "slice expected");
@@ -300,7 +306,7 @@ const registryKey = (id) => JSON.stringify(id);
  */
 export const instanceForm = /^[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}$/;
 export { isIdentity };
-const checkId = (id) => check(isIdentity(id), `bad identity ${JSON.stringify(id)}`);
+const checkId = (id) => check(isIdentity(id), () => `bad identity ${JSON.stringify(id)}`);
 
 /**
  * inScope reports whether identity id was declared inside shard instance or
@@ -378,11 +384,11 @@ const declareSignal = (entry, ctx, declared, stored = false) => {
     const storage = storageKinds.includes(entry[3]?.[0]);
     return (storage ? bindStorage : bindSignal)(declareSignal(entry.slice(0, 3), ctx, declared, storage), entry[3], ctx);
   }
-  check(Array.isArray(entry) && entry.length === 3, `signal expected, got ${JSON.stringify(entry)}`);
+  check(Array.isArray(entry) && entry.length === 3, () => `signal expected, got ${JSON.stringify(entry)}`);
   const [id, typeText, value] = entry;
   checkId(id);
   const type = parseValueType(typeText);
-  if (declared !== null) check(sameEncoded(type, declared), `signal of ${typeText} where another type is expected`);
+  if (declared !== null) check(sameEncoded(type, declared), () => `signal of ${typeText} where another type is expected`);
   const key = registryKey(id);
   const existing = ctx.signals.get(key);
   // The first declaration of the identity in a rendered-again shard's scope.
@@ -398,9 +404,9 @@ const declareSignal = (entry, ctx, declared, stored = false) => {
     ctx.signals.set(key, s);
     return s;
   }
-  check(signalInfo.has(existing), `identity ${key} is a derived value, not a signal`);
+  check(signalInfo.has(existing), () => `identity ${key} is a derived value, not a signal`);
   // Never a value of one type in a signal of another.
-  check(signalInfo.get(existing).typeText === typeText, `identity ${key} was declared with another type`);
+  check(signalInfo.get(existing).typeText === typeText, () => `identity ${key} was declared with another type`);
   if (anew) {
     const sent = ctx.redeclaration.sent[id];
     const now = untracked(() => encodeValue(type, existing.value()));
@@ -448,21 +454,21 @@ export const payloadScope = () => ({ open: new Set(), declared: new Set() });
  * declaration wins, as for signals.
  */
 const decodeComputed = (entry, ctx, scope) => {
-  check(entry.length === 4, `computed expected, got ${JSON.stringify(entry)}`);
+  check(entry.length === 4, () => `computed expected, got ${JSON.stringify(entry)}`);
   const [id, , ref, payload] = entry;
   checkId(id);
   const key = registryKey(id);
   // A computed of a rendered-again shard's scope is defined anew with the
   // captures the server wrote this time.
   if (ctx.signals.has(key) && !redeclares(ctx, id)) {
-    check(!signalInfo.has(ctx.signals.get(key)), `identity ${key} is a signal, not a derived value`);
+    check(!signalInfo.has(ctx.signals.get(key)), () => `identity ${key} is a signal, not a derived value`);
     scope.declared.add(key);
     // Its payload was decoded by an earlier marker, but this payload may
     // refer to the derived values nested in it by short references.
     markDeclared(ref, payload, ctx, scope);
     return ctx.signals.get(key);
   }
-  check(!scope.open.has(key), `computed ${key} captures itself`);
+  check(!scope.open.has(key), () => `computed ${key} captures itself`);
   scope.open.add(key);
   const [fn, types] = lookup(ref, ctx.table);
   const captures = decodeCaptures(payload, types, ctx, scope);
@@ -505,7 +511,7 @@ const knownComputed = (entry, ctx, scope) => {
   const [id] = entry;
   checkId(id);
   const key = registryKey(id);
-  check(scope.declared.has(key), `derived value ${key} is not declared before in this payload`);
+  check(scope.declared.has(key), () => `derived value ${key} is not declared before in this payload`);
   return ctx.signals.get(key);
 };
 
@@ -561,7 +567,7 @@ export const shardState = (name, ctx) => {
  * procedure's (see procedure).
  */
 const shard = (name, ctx) => {
-  check(typeof name === "string" && name !== "", `shard name expected, got ${JSON.stringify(name)}`);
+  check(typeof name === "string" && name !== "", () => `shard name expected, got ${JSON.stringify(name)}`);
   const { pending, failed } = shardState(name, ctx);
   return { pending, failed, refresh: () => refreshShards(ctx, [name]) };
 };
@@ -573,11 +579,11 @@ const shard = (name, ctx) => {
  * lookup returns the expression function and its capture types for ref.
  */
 const lookup = (ref, table) => {
-  check(typeof ref === "string" && reference.test(ref), `reference ${JSON.stringify(ref)} is not key.index`);
+  check(typeof ref === "string" && reference.test(ref), () => `reference ${JSON.stringify(ref)} is not key.index`);
   const [key, index] = ref.split(".");
   const entries = Object.hasOwn(table, key) ? table[key] : undefined;
   const entry = Array.isArray(entries) ? entries[Number(index)] : undefined;
-  check(Array.isArray(entry), `unknown reference ${ref}`);
+  check(Array.isArray(entry), () => `unknown reference ${ref}`);
   const [fn, types] = entry;
   check(typeof fn === "function", "malformed expression table entry");
   return [fn, captureTypes(types)];
@@ -587,7 +593,7 @@ const lookup = (ref, table) => {
  * decodeCaptures reads a payload by the capture types of its expression.
  */
 const decodeCaptures = (payload, types, ctx, scope = payloadScope()) => {
-  check(Array.isArray(payload) && payload.length === types.length, `payload must be an array of ${types.length}`);
+  check(Array.isArray(payload) && payload.length === types.length, () => `payload must be an array of ${types.length}`);
   return payload.map((value, i) => {
     if (types[i].kind === "signal") return decodeReactive(value, ctx, scope, types[i].value);
     if (types[i].kind === "procedure") return procedure(value, ctx);

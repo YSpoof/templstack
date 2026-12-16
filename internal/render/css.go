@@ -2,6 +2,7 @@ package render
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -9,13 +10,6 @@ import (
 // generator at generation. They are the same in browser/bind.js; a change
 // has to be made on both sides.
 var (
-	// className is a class name: printable ASCII (0x21 to 0x7E), as
-	// Tailwind's variants and arbitrary values use it ("2xl:flex",
-	// "[&>p]:mt-2"); classNameRefused are the characters left out of it.
-	// Names are constants of the template, written with attribute escaping
-	// and applied with classList, never in a selector.
-	className = regexp.MustCompile(`^[\x21-\x7E]+$`)
-
 	// propertyName is a CSS property name: lower-case letters, then
 	// lower-case letters, digits and hyphens, optionally after the two
 	// hyphens of a custom property. Upper case is refused: custom properties
@@ -35,9 +29,18 @@ var (
 	staticStyleValue = regexp.MustCompile(`^[A-Za-z0-9 .%#+_(),-]+$`)
 )
 
-// ValidClassName reports whether name may be toggled or written by Class.
+// ValidClassName reports whether name may be toggled or written by Class:
+// a class name is printable ASCII (0x21 to 0x7E), as Tailwind's variants
+// and arbitrary values use it ("2xl:flex", "[&>p]:mt-2"), without
+// classNameRefused. Names are constants of the template, written with
+// attribute escaping and applied with classList, never in a selector.
 func ValidClassName(name string) bool {
-	return className.MatchString(name) && !strings.ContainsAny(name, classNameRefused)
+	for i := range len(name) {
+		if c := name[i]; c < 0x21 || c > 0x7e || strings.IndexByte(classNameRefused, c) >= 0 {
+			return false
+		}
+	}
+	return name != ""
 }
 
 // classNameRefused are quotes, backtick and backslash, which invite reading
@@ -51,12 +54,10 @@ func StaticClasses(static string) ([]string, bool) {
 		return nil, true
 	}
 	names := strings.Split(static, " ")
-	given := map[string]bool{}
-	for _, n := range names {
-		if !ValidClassName(n) || given[n] {
+	for i, n := range names {
+		if !ValidClassName(n) || slices.Contains(names[:i], n) {
 			return nil, false
 		}
-		given[n] = true
 	}
 	return names, true
 }

@@ -77,28 +77,39 @@ const segmentsOf = (pathname) => {
 };
 
 /**
- * pageAt prepares location, the address of the page on screen, for matches:
+ * pageAt prepares location, the address of the page on screen, for reach:
  * its parsed form and its decoded segments, which no link changes.
  */
 const pageAt = (location) => {
   const here = parseUrl(location);
-  return { location, here, have: here === null ? [] : segmentsOf(here.pathname) };
+  return { here, have: here === null ? [] : segmentsOf(here.pathname) };
 };
 
 /**
- * matches is isCurrent against a page prepared by pageAt.
+ * reach returns how url, a link's parsed address, points at the page
+ * prepared by pageAt: "exact" at its path, "prefix" at a path it is under
+ * by whole segments ("/" covers every path), or null: not a URL, another
+ * origin, not http(s), with "#", or elsewhere. A final slash is left out of
+ * both paths; the query is ignored.
  */
-const matches = (href, page, mode) => {
-  if (mode !== "exact" && mode !== "prefix") return false;
-  if (href.includes("#")) return false;
+const reach = (url, page) => {
   const { here, have } = page;
-  const url = parseUrl(href, page.location);
-  if (url === null || here === null || url.origin !== here.origin) return false;
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (url === null || here === null || url.href.includes("#") || url.origin !== here.origin) return null;
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   const want = segmentsOf(url.pathname);
-  if (mode === "exact") return want.length === have.length && want.every((segment, i) => segment === have[i]);
-  if (url.pathname === "/") return true;
-  return want.length <= have.length && want.every((segment, i) => segment === have[i]);
+  const under = want.length <= have.length && want.every((segment, i) => segment === have[i]);
+  if (under && want.length === have.length) return "exact";
+  return under || url.pathname === "/" ? "prefix" : null;
+};
+
+/**
+ * covers reports whether a link that reaches the page so is current in
+ * mode: an exact link in both modes, one above it in prefix mode only; any
+ * other mode is "off".
+ */
+const covers = (reached, mode) => {
+  if (reached === "exact") return mode === "exact" || mode === "prefix";
+  return reached === "prefix" && mode === "prefix";
 };
 
 /**
@@ -109,7 +120,7 @@ const matches = (href, page, mode) => {
  * segments ("prefix"; "/" covers every path), a final slash left out of
  * both. The query is ignored; any other mode is "off".
  */
-export const isCurrent = (href, location, mode) => matches(href, pageAt(location), mode);
+export const isCurrent = (href, location, mode) => covers(reach(parseUrl(href, location), pageAt(location)), mode);
 
 /**
  * modeOf returns how el matches: "off" when el or an ancestor carries
@@ -176,11 +187,11 @@ const pageOf = (document) => {
  */
 export const markCurrent = (el, pass = {}) => {
   if (!isLink(el)) return;
-  const document = ownerDocument(el);
-  if (document === null) return;
-  pass.page ??= pageOf(document);
-  const { base } = pass.page;
-  const href = parseUrl(getAttribute(el, "href"), base)?.href ?? "";
-  if (href !== "" && matches(href, pass.page, modeOf(el))) setMark(el, "aria-current", "page");
+  // An element always has an owner document; only a document has none.
+  pass.page ??= pageOf(ownerDocument(el));
+  // Its address is parsed once; its mode, two lookups up the tree, is read
+  // only for a link that points at the page or above it: few on a page.
+  const reached = reach(parseUrl(getAttribute(el, "href"), pass.page.base), pass.page);
+  if (reached !== null && covers(reached, modeOf(el))) setMark(el, "aria-current", "page");
   else clearMark(el, "aria-current", "page");
 };

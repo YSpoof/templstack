@@ -49,23 +49,22 @@ func Handler(fset *token.FileSet, info *types.Info, files []*ast.File, use *ast.
 		// A package function, a constant: what Expr says of the name.
 		return Expr(fset, info, files, use, options...)
 	}
-	t := newTranslator(fset, info, files, use)
-	for _, o := range options {
-		o(t)
-	}
-	if !isFunc(v.Type()) || v.IsField() {
-		t.reject(use.Pos(), "identifier "+use.Name)
-		return t.finish("")
-	}
-	lit, ok := t.sharedLit(use, v, true)
-	if !ok {
-		return t.finish("")
-	}
-	t.root, t.start, t.end = lit, lit.Pos(), lit.End()
-	t.byName, t.callPos = use, use.Pos()
-	body := t.expr(lit)
-	t.checkOrder(lit)
-	return t.finish(body)
+	return translate(func(whole map[*types.Var]bool) (*translator, string) {
+		t := newTranslator(fset, info, files, use, whole, options)
+		if !isFunc(v.Type()) || v.IsField() {
+			t.reject(use.Pos(), "identifier "+use.Name)
+			return t, ""
+		}
+		lit, ok := t.sharedLit(use, v, true)
+		if !ok {
+			return t, ""
+		}
+		t.root, t.start, t.end = lit, lit.Pos(), lit.End()
+		t.byName, t.callPos = use, use.Pos()
+		body := t.expr(lit)
+		t.checkOrder(lit)
+		return t, body
+	})
 }
 
 // SharedLiteral returns the function literal that use, a variable declared

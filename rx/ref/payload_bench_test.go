@@ -48,3 +48,21 @@ func BenchmarkRowMarkers(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkClassRef writes the class attribute and the toggle's marker of
+// one row of a bound table: a static class and a toggle reading a signal
+// and the row's id, in a render with a signal table.
+func BenchmarkClassRef(b *testing.B) {
+	rc := &render.Context{}
+	rc.KeepTable()
+	ctx := render.With(context.Background(), rc)
+	sel := rx.State(ctx, 0)
+	b.ReportAllocs()
+	id := 0
+	for b.Loop() {
+		id++
+		for _, kv := range ref.ClassRef(ctx, "row", ref.Toggle("sel", "ab.0", sel.Get() == id, sel, id)).Items() {
+			_ = kv.Value.(string)
+		}
+	}
+}

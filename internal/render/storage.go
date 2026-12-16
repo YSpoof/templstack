@@ -1,7 +1,6 @@
 package render
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -32,18 +31,10 @@ func ValidStorageKey(key string) bool {
 // travel and for text longer than StoredBytes, which the browser would
 // never store.
 func StorageSignature(initial reflect.Value) (string, error) {
-	d, err := Descriptor(initial.Type())
+	d, text, err := encodeTyped(initial)
 	if err == nil {
 		err = checkDescriptor(d)
 	}
-	if err != nil {
-		return "", err
-	}
-	encoded, err := EncodeValue(initial)
-	if err != nil {
-		return "", err
-	}
-	text, err := json.Marshal(encoded, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}

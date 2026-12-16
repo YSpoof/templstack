@@ -91,8 +91,13 @@ func (c *cdp) evaluate(expression string) string {
 
 // openPage loads url in headless Chrome, attached over the DevTools
 // Protocol, and waits for the runtime to start; stop ends Chrome, as the
-// test's end does at the latest.
+// test's end does at the latest, or a minute.
 func openPage(t *testing.T, url string) (c *cdp, stop func()) {
+	return openPageFor(t, url, time.Minute)
+}
+
+// openPageFor is openPage with Chrome ended after limit.
+func openPageFor(t *testing.T, url string, limit time.Duration) (c *cdp, stop func()) {
 	profile, err := os.MkdirTemp("../testdata", "tmp")
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +111,7 @@ func openPage(t *testing.T, url string) (c *cdp, stop func()) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	t.Cleanup(cancel)
 	command := exec.CommandContext(ctx, chrome(t),
 		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",

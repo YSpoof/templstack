@@ -1,0 +1,10 @@
+package plain
+
+import "github.com/yspoof/templstack/internal/perf/view"
+
+// Plain is view.RichTable of n rows, no bindings.
+//
+//templstack:page
+templ Plain(n int) {
+	@view.RichTable(view.MakeRows(n))
+}

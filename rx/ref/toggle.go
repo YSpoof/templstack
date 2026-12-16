@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 
@@ -38,31 +39,32 @@ func ClassRef(ctx context.Context, static string, toggles ...ClassToggle) templ.
 	if !ok {
 		panic(fmt.Sprintf("rx.Class: static classes %q are not distinct class names separated by single spaces", static))
 	}
-	given := map[string]bool{}
-	for _, n := range names {
-		given[n] = true
-	}
-	var markers templ.OrderedAttributes
-	for _, t := range toggles {
+	given := len(names) // names[:given] are the static ones
+	// The class attribute at 0 when a name is on, then the markers.
+	attrs := make(templ.OrderedAttributes, 1, 1+len(toggles))
+	for i, t := range toggles {
 		switch {
 		case !render.ValidClassName(t.name):
 			panic(fmt.Sprintf("rx.Class: %q is not a class name; use printable ASCII without space, quotes, backtick, backslash and <", t.name))
-		case given[t.name]:
+		case slices.Contains(names[:given], t.name) || slices.ContainsFunc(toggles[:i], func(o ClassToggle) bool { return o.name == t.name }):
 			panic(fmt.Sprintf("rx.Class: class %q is both static and toggled, or toggled twice", t.name))
 		}
-		given[t.name] = true
 		if t.on {
 			names = append(names, t.name)
 		}
 		if t.ref != "" {
-			markers = append(markers, marker(ctx, "c", t.name, t.ref, t.captures))
+			attrs = append(attrs, marker(ctx, "c", t.name, t.ref, t.captures))
 		}
 	}
-	var items templ.OrderedAttributes
-	if len(names) > 0 {
-		items = append(items, templ.KeyValue[string, any]{Key: "class", Value: strings.Join(names, " ")})
+	switch {
+	case len(names) == 0:
+		return attrs[1:]
+	case len(names) == given:
+		attrs[0] = templ.KeyValue[string, any]{Key: "class", Value: static} // the names joined
+	default:
+		attrs[0] = templ.KeyValue[string, any]{Key: "class", Value: strings.Join(names, " ")}
 	}
-	return append(items, markers...)
+	return attrs
 }
 
 // StyleProp is one property of StyleRef. Generated code makes it with Prop.

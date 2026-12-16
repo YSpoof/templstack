@@ -2,6 +2,7 @@ package render
 
 import (
 	"cmp"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"math"
@@ -86,11 +87,46 @@ func (rc *Context) Payload(captures []any) (string, error) {
 		}
 		entries[i] = entry
 	}
+	if payload, ok := appendEntry(nil, entries); ok {
+		return string(payload), nil
+	}
 	payload, err := json.Marshal(entries, json.Deterministic(true)) // the errors of a form capture in order
 	if err != nil {
 		return "", err
 	}
 	return string(payload), nil
+}
+
+// appendEntry appends e as json.Marshal writes it when e is made of the
+// common entries only: strings, ints, booleans, encoded values and lists
+// of them. ok is false for anything else, such as the errors of a form,
+// and for a string that is not valid UTF-8: json.Marshal writes or refuses
+// those. An encoded value (jsontext.Value) here is one appendEncoded wrote,
+// valid and compact, which json.Marshal would copy as it is.
+func appendEntry(dst []byte, e any) (out []byte, ok bool) {
+	switch e := e.(type) {
+	case string:
+		out, err := jsontext.AppendQuote(dst, e)
+		return out, err == nil
+	case int:
+		return strconv.AppendInt(dst, int64(e), 10), true
+	case bool:
+		return strconv.AppendBool(dst, e), true
+	case jsontext.Value:
+		return append(dst, e...), true
+	case []any:
+		dst = append(dst, '[')
+		for i, x := range e {
+			if i > 0 {
+				dst = append(dst, ',')
+			}
+			if dst, ok = appendEntry(dst, x); !ok {
+				return dst, false
+			}
+		}
+		return append(dst, ']'), true
+	}
+	return dst, false
 }
 
 // writer writes the entries of one payload: rc is the render's, or nil,
@@ -161,12 +197,7 @@ func (w writer) signal(kind string, id ID, value any) (any, error) {
 	if value == nil { // of interface type: reflect.ValueOf(nil) has no type
 		return nil, fmt.Errorf("%s %s: nil is not a value of the reactive vocabulary", kind, id)
 	}
-	v := reflect.ValueOf(value)
-	d, err := Descriptor(v.Type())
-	if err != nil {
-		return nil, fmt.Errorf("%s %s: %w", kind, id, err)
-	}
-	encoded, err := encode(v)
+	d, encoded, err := encodeTyped(reflect.ValueOf(value))
 	if err != nil {
 		return nil, fmt.Errorf("%s %s: %w", kind, id, err)
 	}

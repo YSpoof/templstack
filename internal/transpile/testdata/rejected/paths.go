@@ -59,5 +59,5 @@ var Paths = []any{
 	func() string { return eptr.Name },                                  // want "reading eptr.Name through a pointer is not supported in a reactive expression; pass the struct by value, or the field itself as a parameter"
 	func() int { return psize.Width },                                   // want "reading psize.Width through a pointer is not supported in a reactive expression; pass the struct by value, or the field itself as a parameter"
 	func() string { return procpkg.Opts.Form.Error(procpkg.Opts.Name) }, // want "reading procpkg.Opts.Form, a field of a variable of another package, is not supported in a reactive expression; pass it as a parameter or read it through a variable of this package"
-	func() int { return procpkg.Size.Width },                            // want "selector procpkg.Size"
+	func() int { return procpkg.Size.Width },                            // want "reading procpkg.Size.Width, a field of a variable of another package"
 }

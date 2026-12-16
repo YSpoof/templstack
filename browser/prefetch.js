@@ -122,9 +122,8 @@ const watchedIn = (document) => {
 export const observeLink = (el, owner) => {
   if (localName(el) !== "a" && localName(el) !== "area") return;
   if (!hasAttribute(el, "href") || preloadOf(el) !== "visible") return;
-  const document = ownerDocument(el);
-  if (document === null) return;
-  const state = watchedIn(document);
+  // An element always has an owner document; only a document has none.
+  const state = watchedIn(ownerDocument(el));
   state.links.add(el);
   state.watch?.observe(el);
   owner.onDispose(() => {

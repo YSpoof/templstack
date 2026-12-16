@@ -130,20 +130,33 @@ Shape of the JavaScript (`internal/transpile/transpile_test.go`):
 
 ### Field paths
 
-A struct variable that cannot be captured as a whole, because a field is a
-form, a signal, a procedure or another non-value, or is unexported, embedded
-or tagged, is not captured: each field path the expression reads is, on its
-own, as a variable of the field's type would be. `o.Form.Error(o.Name)` with
-`o FieldOptions` captures `o.Form`, a form, and `o.Name`, a string; deeper
-paths work alike (`o.Inner.Form`). A path read twice in one expression is
-one capture; `a.Form` and `b.Form` are two. A struct that can be captured as a
-whole still is, with its fields read in the browser. The value of each
-selected field travels to the page, in the expression's markers; the other
-fields of the struct, its unexported and tagged ones too, do not.
+A struct variable that an expression reads only through its fields is not
+captured: each field path the expression reads is, on its own, as a variable
+of the field's type would be. In a list,
+`on.Click(func() { pick.Set(r.ID) })` captures `pick` and `r.ID`, an `int`:
+each row's marker carries the id, not the row, so copying the field by hand
+(`{{ id := r.ID }}`) no longer makes a page smaller. `r.Owner.Name` captures
+the string; `r.Owner` read as a value, the struct `Owner`. A path read twice
+in one expression is one capture; `a.ID` and `b.ID` are two. The value of
+each path is taken at render, where the variable's was; the other fields of
+the struct do not travel. So a struct that cannot be captured as a whole,
+because a field is a form, a signal, a procedure, a `time.Time` or another
+non-value, or is unexported, embedded or tagged, still works through the
+fields it reads: `o.Form.Error(o.Name)` with `o FieldOptions` captures
+`o.Form`, a form, and `o.Name`, a string; deeper paths work alike
+(`o.Inner.Form`).
 
 ```js
+(pick, r_ID) => () => { pick.set(r_ID); }
 (o_Form, o_Name) => (o_Form.error(o_Name) !== "")
 ```
+
+An expression that also uses the variable itself as a value, passing it on
+(`picked.Set(r)`) or comparing it whole, captures it whole, once, and reads
+every field from it in the browser; a struct that cannot be captured whole
+is rejected at that use. Each expression decides
+on its own: on one button, `picked.Set(r)` captures `r` and
+`picked.Get().ID == r.ID` captures `r.ID`.
 
 A path is exported fields selected from a variable declared outside the
 expression, nothing else: a method call, an index or a function result in the

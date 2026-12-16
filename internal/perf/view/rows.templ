@@ -1,0 +1,30 @@
+package view
+
+import "strconv"
+
+// RichTable is the heavy-page subject: a table of rich rows, a pure view of
+// its parameter.
+templ RichTable(rows []Row) {
+	<table class="rows">
+		<thead><tr><th>ID</th><th>Name</th><th>Owner</th><th>Amount</th><th>Due</th><th>Status</th><th>Link</th><th>Active</th><th>Action</th></tr></thead>
+		<tbody>
+			for _, r := range rows {
+				@richRow(r)
+			}
+		</tbody>
+	</table>
+}
+
+templ richRow(r Row) {
+	<tr id={ "row-" + strconv.Itoa(r.ID) }>
+		<td class="id">{ strconv.Itoa(r.ID) }</td>
+		<td class="name">{ r.Name }</td>
+		<td class="owner">{ r.Owner }</td>
+		<td class="num">{ money(r.Cents) }</td>
+		<td class="date">{ r.Due }</td>
+		<td><span class={ badgeClass(r.Status) }>{ r.Status }</span></td>
+		<td><a href={ "/items/" + strconv.Itoa(r.ID) }>open</a></td>
+		<td><input type="checkbox" checked?={ r.Active }/></td>
+		<td><button type="button" data-id={ strconv.Itoa(r.ID) }>Edit</button></td>
+	</tr>
+}

@@ -352,21 +352,44 @@ const isMarker = (parsed) => {
 };
 
 /**
- * emptySensitive empties the controls of the form el named by one of the
- * sensitive fields names: what the visitor typed there is not kept after
- * an answer that keeps the controls, as a page rendered again does not
- * give it back. Each control emptied then gets input and change, as after
- * an edit, so a signal bound to it (Bind, lazy or debounced too) follows;
- * one empty already gets nothing.
+ * heldBy is the property of control that holds what it sends: checked for
+ * a checkbox or radio, value for the others.
  */
-const emptySensitive = (el, names) => {
+const heldBy = (control) => {
+  const type = (getAttribute(control, "type") ?? "").toLowerCase();
+  return type === "checkbox" || type === "radio" ? "checked" : "value";
+};
+
+/**
+ * sentSensitive maps each control of the form el named by one of the
+ * sensitive fields names to what it holds, taken as a submission's body is
+ * built.
+ */
+const sentSensitive = (el, names) => {
+  const sent = new Map();
   for (const control of get(el, "elements")) {
-    if (!names.includes(getAttribute(control, "name"))) continue;
-    const type = (getAttribute(control, "type") ?? "").toLowerCase();
-    const property = type === "checkbox" || type === "radio" ? "checked" : "value";
+    if (names.includes(getAttribute(control, "name"))) sent.set(control, get(control, heldBy(control)));
+  }
+  return sent;
+};
+
+/**
+ * emptySensitive empties the controls of a sensitive field that still hold
+ * what was submitted, sent as sentSensitive took it: what the visitor typed
+ * there is not kept after an answer that keeps the controls, as a page
+ * rendered again does not give it back. A control written again while the
+ * request was in flight (by the visitor, or by a script such as a challenge
+ * widget renewing its token) holds what was never sent and is left, as is
+ * one added since. Each control emptied then gets input and change, as
+ * after an edit, so a signal bound to it (Bind, lazy or debounced too)
+ * follows; one empty already gets nothing.
+ */
+const emptySensitive = (sent) => {
+  for (const [control, held] of sent) {
+    const property = heldBy(control);
     const empty = property === "checked" ? false : "";
     // An empty control is left alone: no edit to announce.
-    if (get(control, property) === empty) continue;
+    if (held === empty || get(control, property) !== held) continue;
     set(control, property, empty);
     for (const name of ["input", "change"]) call(control, "dispatchEvent", new Event(name, { bubbles: true }));
   }
@@ -452,6 +475,7 @@ export const bindForm = (el, value, ctx) => {
     call(event, "preventDefault");
     if (untracked(() => state.pending.get())) return; // one at a time
     const submitter = get(event, "submitter");
+    const sent = sentSensitive(el, sensitive);
     // A form with direct uploads encodes its body once its files are
     // uploaded.
     let body = null;
@@ -524,7 +548,7 @@ export const bindForm = (el, value, ctx) => {
     if (limit > 0) init.onProgress = progress;
     // showErrors shows the field errors of a failed submission and ends it.
     const showErrors = (errors) => {
-      emptySensitive(el, sensitive);
+      emptySensitive(sent);
       bookkeeping(() => {
         state.shown.set(errors);
         state.failed.set("");
@@ -578,7 +602,7 @@ export const bindForm = (el, value, ctx) => {
         // The controls return to the values the page loaded with, unless
         // the function asked to keep them (cx.Stay(ui.KeepValues)).
         if (!answer.keep) call(el, "reset");
-        else emptySensitive(el, sensitive);
+        else emptySensitive(sent);
         // The shards' requests are queued: pending from here, their new
         // content arrives later. A refresh of the page renders them all.
         if (answer.refreshPage) refreshPage();

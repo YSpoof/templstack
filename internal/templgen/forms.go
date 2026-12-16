@@ -166,8 +166,9 @@ var formControls = []string{"input", "select", "textarea"}
 // a constant path that names a field; it returns FormField's arguments
 // after the path, which tell what the element takes: kind "value" for a
 // text-like input, "checked" for a checkbox or radio, "" for the others (a
-// password and a file input among them) and for an element with its own
-// value or checked; own, the option's value.
+// password and a file input among them) and for an element whose value or
+// checked is written by itself, a binding or a reactive attribute; own, the
+// option's value.
 func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv types.Type, controls map[*element]int) (string, bool) {
 	what := types.ExprString(sel) + "()"
 	el := r.spread(call)
@@ -204,9 +205,12 @@ func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv t
 		r.errorAt(call.Pos(), "an <input> with "+what+" needs its type written as a constant, such as type=\"email\"")
 		return "", false
 	}
+	// A binding or a reactive attribute writes the value or checked: Field
+	// writes none then, as beside the element's own.
+	bound := r.binds(el)
 	switch typ = strings.ToLower(typ); {
 	// A hidden input is no control a visitor fixes: no aria attributes.
-	case typ == "hidden" && el.attrs["value"]:
+	case typ == "hidden" && (el.attrs["value"] || bound || reactive["value"]):
 		return `"name", ""`, true
 	case typ == "hidden":
 		return `"hidden", ""`, true
@@ -219,12 +223,12 @@ func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv t
 			r.errorAt(call.Pos(), `an <input type="`+typ+`"> with `+what+" needs its value written once, outside a condition and not as a reactive attribute")
 			return "", false
 		}
-		if el.attrs["checked"] {
+		if el.attrs["checked"] || bound || reactive["checked"] {
 			return `"", ""`, true
 		}
 		// A browser sends a checkbox without a value as on.
 		return `"checked", ` + cmp.Or(el.values["value"], `"on"`), true
-	case el.attrs["value"]:
+	case el.attrs["value"] || bound || reactive["value"]:
 		return `"", ""`, true
 	}
 	return `"value", ""`, true
@@ -254,6 +258,15 @@ func (r *rewriter) reactiveNames(el *element) map[string]bool {
 		}
 	}
 	return names
+}
+
+// binds reports whether a binding of package rx is spread on el: Bind,
+// BindAt and BindField, with or without Lazy or Debounce, and BindGroup,
+// which write the control's value or checked.
+func (r *rewriter) binds(el *element) bool {
+	return slices.ContainsFunc(el.spreads, func(p position) bool {
+		return markers[rxCall(r.pkg.Info, r.spreadExpr(p))].kind == bindKind
+	})
 }
 
 // formErrorFor checks f.ErrorFor(path): a constant path names a field, and

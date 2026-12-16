@@ -133,7 +133,7 @@ func Item(item todo) templ.Component {
 			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "ba656329.2", func() {
 				done.SetOptimistic(!done.Get())
 				done.Set(toggle.Call(item.ID))
-			}, done, toggle, item))
+			}, done, toggle, item.ID))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -232,6 +232,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("ba656329", "[[(toggle) => toggle.failed(), [\"p\"]], [(done) => $.cond(done.get(), \"true\", \"false\"), [\"sb\"]], [(done, toggle, item) => async (e$, run$) => { done.optimistic((!done.get()), run$); done.set((await toggle.call(item.ID))); }, [\"sb\", \"p\", \"{ID:i,Title:t,Done:b}\"]], [(done) => $.cond(done.get(), \"Done\", \"To do\"), [\"sb\"]]]")
-	templstackref.RegisterCaptures("ba656329", [][]string{{"p"}, {"sb"}, {"sb", "p", "{ID:i,Title:t,Done:b}"}, {"sb"}})
+	templstackui.RegisterScript("ba656329", "[[(toggle) => toggle.failed(), [\"p\"]], [(done) => $.cond(done.get(), \"true\", \"false\"), [\"sb\"]], [(done, toggle, item_ID) => async (e$, run$) => { done.optimistic((!done.get()), run$); done.set((await toggle.call(item_ID))); }, [\"sb\", \"p\", \"i\"]], [(done) => $.cond(done.get(), \"Done\", \"To do\"), [\"sb\"]]]")
+	templstackref.RegisterCaptures("ba656329", [][]string{{"p"}, {"sb"}, {"sb", "p", "i"}, {"sb"}})
 }

@@ -221,7 +221,7 @@ func TodoList() templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.OnRef(ctx, "change", "5af1feea.4", func() { toggleTask.Call(item.ID); todoList.Refresh() }, toggleTask, item, todoList))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.OnRef(ctx, "change", "5af1feea.4", func() { toggleTask.Call(item.ID); todoList.Refresh() }, toggleTask, item.ID, todoList))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -265,6 +265,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of todos.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("5af1feea", "[[(answer, addTask, title) => async () => { answer.set((await addTask.call(title.get()))); if ((answer.get() === \"\")) { title.set(\"\"); } }, [\"st\", \"p\", \"st\"]], [(title, addTask) => ((title.get() === \"\") || addTask.pending()), [\"st\", \"p\"]], [(answer) => answer.get(), [\"st\"]], [(addTask) => addTask.failed(), [\"p\"]], [(toggleTask, item, todoList) => async () => { (await toggleTask.call(item.ID)); todoList.refresh(); }, [\"p\", \"{ID:i,Title:t,Done:b}\", \"h\"]]]")
-	templstackref.RegisterCaptures("5af1feea", [][]string{{"st", "p", "st"}, {"st", "p"}, {"st"}, {"p"}, {"p", "{ID:i,Title:t,Done:b}", "h"}})
+	templstackui.RegisterScript("5af1feea", "[[(answer, addTask, title) => async () => { answer.set((await addTask.call(title.get()))); if ((answer.get() === \"\")) { title.set(\"\"); } }, [\"st\", \"p\", \"st\"]], [(title, addTask) => ((title.get() === \"\") || addTask.pending()), [\"st\", \"p\"]], [(answer) => answer.get(), [\"st\"]], [(addTask) => addTask.failed(), [\"p\"]], [(toggleTask, item_ID, todoList) => async () => { (await toggleTask.call(item_ID)); todoList.refresh(); }, [\"p\", \"i\", \"h\"]]]")
+	templstackref.RegisterCaptures("5af1feea", [][]string{{"st", "p", "st"}, {"st", "p"}, {"st"}, {"p"}, {"p", "i", "h"}})
 }

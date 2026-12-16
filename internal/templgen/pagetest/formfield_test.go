@@ -46,3 +46,18 @@ func TestFieldAccessibility(t *testing.T) {
 		}
 	}
 }
+
+// A control bound to a signal gets its value from the binding alone: after
+// a failed submission Field writes the name and the aria attributes, and
+// the page has one value, the signal's.
+func TestFieldBesideBind(t *testing.T) {
+	page := renderSignIn(t, SignIn{Email: "ann"}, map[string]string{"Email": "is no address"})
+	start := strings.Index(page, `<input id="bound"`)
+	if start < 0 {
+		t.Fatalf("no bound input in\n%s", page)
+	}
+	control := page[start : start+strings.Index(page[start:], ">")]
+	if n := strings.Count(control, " value="); n != 1 || !strings.Contains(control, `value="bound"`) || !strings.Contains(control, `aria-invalid="true"`) {
+		t.Errorf("%d value attributes in %s", n, control)
+	}
+}

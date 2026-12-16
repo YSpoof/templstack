@@ -82,7 +82,7 @@ func (t *translator) procReceiver(x ast.Expr) string {
 			if p == nil {
 				return ""
 			}
-			return t.capturePath(x.Pos(), p, types.ExprString(x))
+			return t.capturePath(x.Pos(), p)
 		}
 		if pkg, ok := x.X.(*ast.Ident); ok {
 			if _, ok := t.info.Uses[pkg].(*types.PkgName); ok {

@@ -64,14 +64,32 @@ export const has = (node, name) => {
 };
 
 /**
- * The members the walk uses most.
+ * The members the walk reads for every node. Each lives on one prototype
+ * that every node it is read on shares: Node.prototype, or Element.prototype
+ * for those read on elements only. So the getter or method is looked up
+ * once, above the first node it is read on, and called on every other: no
+ * lookup per read, and markup still cannot shadow it. It is the native
+ * member, also on a custom element whose class defines its own. The nodes
+ * of a document DOMParser made have this window's prototypes; a getter of
+ * one window accepts the nodes of another (an iframe's) too.
  */
-export const firstChild = (node) => get(node, "firstChild");
-export const nextSibling = (node) => get(node, "nextSibling");
-export const parentNode = (node) => get(node, "parentNode");
-export const nodeType = (node) => get(node, "nodeType");
-export const ownerDocument = (node) => get(node, "ownerDocument");
-export const localName = (el) => get(el, "localName");
+const onceGetter = (name) => {
+  let getter = null;
+  return (node) => (getter ??= member(node, name).get).call(node);
+};
+const onceMethod = (name) => {
+  let method = null;
+  return (node, arg) => (method ??= member(node, name).value).call(node, arg);
+};
+export const firstChild = onceGetter("firstChild");
+export const nextSibling = onceGetter("nextSibling");
+export const parentNode = onceGetter("parentNode");
+export const nodeType = onceGetter("nodeType");
+export const ownerDocument = onceGetter("ownerDocument");
+export const localName = onceGetter("localName");
+export const getAttribute = onceMethod("getAttribute");
+export const hasAttribute = onceMethod("hasAttribute");
+export const getAttributeNames = onceMethod("getAttributeNames");
 
 /**
  * attributeList returns an element's attributes as { name, value,
@@ -83,10 +101,8 @@ export const attributeList = (el) => Array.from(get(el, "attributes"), (a) => ({
 export const getAttributeNS = (el, namespace, name) => call(el, "getAttributeNS", namespace, name);
 export const setAttributeNS = (el, namespace, name, value) => call(el, "setAttributeNS", namespace, name, value);
 export const removeAttributeNS = (el, namespace, name) => call(el, "removeAttributeNS", namespace, name);
-export const getAttribute = (el, name) => call(el, "getAttribute", name);
 export const setAttribute = (el, name, value) => call(el, "setAttribute", name, value);
 export const removeAttribute = (el, name) => call(el, "removeAttribute", name);
-export const hasAttribute = (el, name) => call(el, "hasAttribute", name);
 
 export const insertBefore = (parent, node, ref) => call(parent, "insertBefore", node, ref);
 export const removeChild = (parent, node) => call(parent, "removeChild", node);

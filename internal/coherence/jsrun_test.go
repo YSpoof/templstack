@@ -38,7 +38,10 @@ type planForm struct {
 	Name     string `json:"name"`
 	Source   string `json:"source"`
 	Captures []int  `json:"captures"` // parameter index of each capture
-	Async    bool   `json:"async"`    // the source returns a promise to await
+	// Fields is parallel to Captures: the fields a field path capture
+	// selects from its parameter, none for the parameter itself.
+	Fields [][]string `json:"fields,omitempty"`
+	Async  bool       `json:"async"` // the source returns a promise to await
 }
 
 // jsLine is the driver's output for one case and form. Error is set when the

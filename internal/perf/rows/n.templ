@@ -1,0 +1,38 @@
+package rows
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/internal/perf/view"
+)
+
+// Rows is the table of view.RichTable with bindings on every row: a click
+// handler on the button and a class that follows the selection. Both read
+// id, not r: a binding carries every variable it captures, and capturing r
+// would put the whole row, encoded, in both markers of every row.
+//
+//templstack:page
+templ Rows(n int) {
+	{{ sel := State(ctx, 0) }}
+	<table class="rows">
+		<thead><tr><th>ID</th><th>Name</th><th>Owner</th><th>Amount</th><th>Due</th><th>Status</th><th>Link</th><th>Active</th><th>Action</th></tr></thead>
+		<tbody>
+			for _, r := range view.MakeRows(n) {
+				{{ id := r.ID }}
+				<tr id={ "row-" + strconv.Itoa(r.ID) } { Class("row", "sel", sel.Get() == id)... }>
+					<td class="id">{ strconv.Itoa(r.ID) }</td>
+					<td class="name">{ r.Name }</td>
+					<td class="owner">{ r.Owner }</td>
+					<td class="num">{ view.MoneyForTest(r.Cents) }</td>
+					<td class="date">{ r.Due }</td>
+					<td><span class={ view.BadgeForTest(r.Status) }>{ r.Status }</span></td>
+					<td><a href={ "/items/" + strconv.Itoa(r.ID) }>open</a></td>
+					<td><input type="checkbox" checked?={ r.Active }/></td>
+					<td><button type="button" data-id={ strconv.Itoa(r.ID) } { on.Click(func() { sel.Set(id) })... }>Edit</button></td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}

@@ -2,7 +2,7 @@
 // handlers and two-way bindings of form fields.
 
 import { text } from "./expr.js";
-import { attributeList, call, get, parseUrl, getAttribute, hasAttribute, localName, removeAttribute, setAttribute } from "./dom.js";
+import { attributeList, call, get, parseUrl, getAttribute, getAttributeNames, hasAttribute, localName, removeAttribute, setAttribute } from "./dom.js";
 import { bind, isIdentity, own, readsKept, reference } from "./wire.js";
 import { handlerTargets, listen } from "./handlers.js";
 import { bindModel, isHtml } from "./model.js";
@@ -421,6 +421,9 @@ const markerRanks = new Map([
 ]);
 
 export const bindElement = (el, ctx) => {
+  // Most elements carry no marker: their names tell, without a copy of
+  // their attributes.
+  if (!getAttributeNames(el).some((name) => name.startsWith(markerPrefix))) return;
   // A copy, because a binding may change the list. The two-way binding
   // goes first, whatever the attribute order: its listeners then run before
   // every handler's, so a handler for input or change sees the signal

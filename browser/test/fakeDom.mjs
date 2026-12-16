@@ -3,6 +3,7 @@
 // HTML parser on purpose.
 
 import { append, withToken } from "./fakeBuild.mjs";
+import { TreeWalker } from "./fakeTreeWalker.mjs";
 
 /**
  * The network fakes live in fakeNet.mjs and the builders in fakeBuild.mjs;
@@ -46,18 +47,32 @@ const parseStyle = (text) =>
  * dom.js reaches them the way it does in a browser.
  * counters counts calls of some fake members, for tests that bound work.
  */
-export const counters = { compareDocumentPosition: 0 };
+export const counters = { compareDocumentPosition: 0, attributes: 0, closest: {} }; // closest: by selector
 
 /**
  * moves counts the calls of moveBefore.
  */
 export const moves = { count: 0 };
 
+/**
+ * setHome gives the nodes of a tree outside any document the document that
+ * owns them, as browsers give a template's content one.
+ */
+let setHome;
+let aloneDocument = null; // the document of trees h() builds outside one
+
 class Node {
   #parent = null;
   #children = [];
   #type;
   #listeners = new Map();
+  #home = null; // the owning document of a tree outside one (setHome)
+
+  static {
+    setHome = (node, document) => {
+      node.#home = document;
+    };
+  }
 
   constructor(nodeType) {
     this.#type = nodeType;
@@ -89,12 +104,16 @@ class Node {
   }
 
   /**
-   * The document at the root of the tree, as tests always build under one.
+   * The document at the root of the tree, or the one that owns a tree
+   * outside any: a template's content its template's, a tree h() built
+   * alone the document of trees built so, as in browsers every node has
+   * one.
    */
   get ownerDocument() {
     let node = this;
     while (node.#parent) node = node.#parent;
-    return node.#type === 9 && node !== this ? node : null;
+    if (node.#type === 9) return node !== this ? node : null;
+    return node.#home ?? (aloneDocument ??= new Document());
   }
 
   get textContent() {
@@ -195,6 +214,7 @@ class Node {
    * tag[attr][attr~=word][attr=value], separated by commas.
    */
   closest(selector) {
+    counters.closest[selector] = (counters.closest[selector] ?? 0) + 1;
     for (let node = this; node; node = node.#parent) {
       if (node.#type === 1 && matches(node, selector)) return node;
     }
@@ -348,6 +368,7 @@ export class Element extends Node {
   }
 
   get attributes() {
+    counters.attributes++;
     return this.#attributes;
   }
 
@@ -550,6 +571,10 @@ export class Element extends Node {
     return this.getAttribute(name) !== null;
   }
 
+  getAttributeNames() {
+    return this.#attributes.map((a) => a.name);
+  }
+
   getAttribute(name) {
     return this.#attributes.find((a) => a.name === name)?.value ?? null;
   }
@@ -617,12 +642,14 @@ export class Template extends Element {
   constructor(document) {
     super("template");
     this.#document = document;
+    setHome(this.#content, document);
   }
 
   set innerHTML(html) {
     const build = this.#document.fragments.get(html);
     if (!build) throw new Error(`fake template: no fragment for ${JSON.stringify(html)}`);
     this.#content = append(new Fragment(), [build()]);
+    setHome(this.#content, this.#document);
     // A test page in token form gets its shard content in token form too.
     if (this.#document.markerToken) withToken(this.#content, this.#document.markerToken);
   }
@@ -722,6 +749,10 @@ export class Document extends Node {
   adoptNode(node) {
     node.parentNode?.removeChild(node);
     return node;
+  }
+
+  createTreeWalker(root, whatToShow) {
+    return new TreeWalker(root, whatToShow);
   }
 
   createTextNode(data) {

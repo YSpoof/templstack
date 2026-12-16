@@ -8,9 +8,9 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 
 	"encoding/json/jsontext"
-	"encoding/json/v2"
 )
 
 // Typed values of the wire format: scalars, structs and slices, described by
@@ -36,7 +36,30 @@ const maxValueDepth = 8
 // Descriptor returns the type descriptor of t, the text the translator
 // writes in transpile.JS.Types for the same type. Named types are described
 // as their underlying type. It refuses every type outside the vocabulary.
-func Descriptor(t reflect.Type) (string, error) { return descriptorAt(t, 0) }
+// The descriptor of a slice or struct type, or the error, is built once
+// (descriptors): every marker checks and encodes its captures.
+func Descriptor(t reflect.Type) (string, error) {
+	if k := t.Kind(); k != reflect.Slice && k != reflect.Struct {
+		return descriptorAt(t, 0)
+	}
+	if e, ok := descriptors.Load(t); ok {
+		return e.(descriptor).text, e.(descriptor).err
+	}
+	text, err := descriptorAt(t, 0)
+	descriptors.Store(t, descriptor{text, err})
+	return text, err
+}
+
+// descriptors holds the descriptor of each slice and struct type that
+// Descriptor was asked for, by reflect.Type. Types are those of the
+// program, so it stays small.
+var descriptors sync.Map
+
+// descriptor is what Descriptor returns for one type.
+type descriptor struct {
+	text string
+	err  error
+}
 
 func descriptorAt(t reflect.Type, depth int) (string, error) {
 	if depth == maxValueDepth && (t.Kind() == reflect.Slice || t.Kind() == reflect.Struct) {
@@ -87,66 +110,70 @@ func convertClause(t reflect.Type) string {
 	return ""
 }
 
-// EncodeValue returns v in the encoded form, ready for json.Marshal. A struct
-// becomes a JSON object with its fields in declaration order. Invalid UTF-8
-// in a string becomes the replacement character, as JavaScript would show it.
-func EncodeValue(v reflect.Value) (any, error) {
-	if _, err := Descriptor(v.Type()); err != nil {
-		return nil, err
-	}
-	return encode(v)
+// EncodeValue returns v in the encoded form, as JSON text. A struct becomes
+// a JSON object with its fields in declaration order. Invalid UTF-8 in a
+// string becomes the replacement character, as JavaScript would show it.
+func EncodeValue(v reflect.Value) (jsontext.Value, error) {
+	_, value, err := encodeTyped(v)
+	return value, err
 }
 
-// encode writes a value whose type Descriptor accepted.
-func encode(v reflect.Value) (any, error) {
+// encodeTyped returns the descriptor of v's type and v in the encoded
+// form, or Descriptor's error.
+func encodeTyped(v reflect.Value) (string, jsontext.Value, error) {
+	d, err := Descriptor(v.Type())
+	if err != nil {
+		return "", nil, err
+	}
+	return d, appendEncoded(nil, v), nil
+}
+
+// appendEncoded appends the encoded form of v, whose type Descriptor
+// accepted, to dst: one pass, no value per field or element. Strings are
+// quoted as json.Marshal quotes them.
+func appendEncoded(dst []byte, v reflect.Value) []byte {
 	switch v.Kind() {
 	case reflect.String:
-		return ValidUTF8(v.String()), nil
+		dst, _ = jsontext.AppendQuote(dst, ValidUTF8(v.String())) // valid UTF-8: no error
+		return dst
+	case reflect.Bool:
+		return strconv.AppendBool(dst, v.Bool())
+	case reflect.Int:
+		dst = append(dst, '"')
+		dst = strconv.AppendInt(dst, v.Int(), 10)
+		return append(dst, '"')
+	case reflect.Float64:
+		dst, _ = jsontext.AppendQuote(dst, FloatEntry(v.Float()))
+		return dst
 	case reflect.Slice:
-		out := make([]any, v.Len())
-		for i := range out {
-			var err error
-			if out[i], err = encode(v.Index(i)); err != nil {
-				return nil, err
-			}
-		}
-		return out, nil
-	case reflect.Struct:
-		var b bytes.Buffer
-		b.WriteByte('{')
-		for i := range v.NumField() {
+		dst = append(dst, '[')
+		for i := range v.Len() {
 			if i > 0 {
-				b.WriteByte(',')
+				dst = append(dst, ',')
 			}
-			field, err := encode(v.Field(i))
-			if err != nil {
-				return nil, err
-			}
-			pair, err := json.Marshal(map[string]any{v.Type().Field(i).Name: field})
-			if err != nil {
-				return nil, err
-			}
-			b.Write(pair[1 : len(pair)-1]) // "name":value without the braces
+			dst = appendEncoded(dst, v.Index(i))
 		}
-		b.WriteByte('}')
-		return jsontext.Value(b.Bytes()), nil
+		return append(dst, ']')
 	}
-	entry, _, ok := ScalarEntry(v)
-	if !ok {
-		return nil, fmt.Errorf("type %s is not a value of the reactive vocabulary%s", v.Type(), convertClause(v.Type()))
+	// A struct.
+	t := v.Type()
+	dst = append(dst, '{')
+	for i := range v.NumField() {
+		if i > 0 {
+			dst = append(dst, ',')
+		}
+		dst, _ = jsontext.AppendQuote(dst, t.Field(i).Name)
+		dst = append(dst, ':')
+		dst = appendEncoded(dst, v.Field(i))
 	}
-	return entry, nil
+	return append(dst, '}')
 }
 
 // TypedValue returns the pair [TYPE, value] of v, the form of a procedure
 // result and of a shard request's signal values. A signal entry is
 // [id, TYPE, value]: the same two elements after the identity.
 func TypedValue(v reflect.Value) ([]any, error) {
-	d, err := Descriptor(v.Type())
-	if err != nil {
-		return nil, err
-	}
-	value, err := encode(v)
+	d, value, err := encodeTyped(v)
 	if err != nil {
 		return nil, err
 	}

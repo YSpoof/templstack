@@ -64,6 +64,13 @@ text-like input shows the field's value (a number in its shortest form,
 nothing for the zero value), and a checkbox or radio is checked when its
 own value decodes to the field's value other than the zero value.
 
+After a 422 in place or a stay that keeps the values, the runtime empties a
+control of a sensitive field (`ui.Sensitive`, `docs/forms.md`) that still
+holds what was submitted. One written again while the request was in
+flight, by the visitor or by a script (a challenge widget renewing its
+token), is left, and so is one added since. A field a script fills that is
+no secret, such as a challenge token, needs no `ui.Sensitive`.
+
 While the field has an error, it also writes `aria-invalid="true"` and
 `aria-describedby` naming the id of `{ f.ErrorFor(path)... }`; while it has
 none, neither: absent `aria-invalid` is false. `Field` names that id
@@ -91,9 +98,14 @@ prefers to carry `aria-invalid`, is the author's.
   constant path that names no field fails generation, as for `Error`; on
   the server `Field` and `ErrorFor` panic for one, naming the form.
 - An element's own `value` (a text-like input) or `checked` wins: `Field`
-  writes none then. An edit form writes `value={ v.Name }` from
-  `f.Values(record)`, which holds the failed submission's input too: `Field`
-  gives no initial value of its own.
+  writes none then. So do a binding spread on it (`Bind`, `BindAt`,
+  `BindField`, with or without `Lazy` or `Debounce`, and `BindGroup`) and a
+  reactive `Attr("value", ...)` or `Attr("checked", ...)`: `Field` writes the
+  name and the aria attributes only. An edit form writes `value={ v.Name }`
+  from `f.Values(record)`, which holds the failed submission's input too:
+  `Field` gives no initial value of its own. A signal bound to a password
+  writes its value as `Bind` does: start it empty, `State(ctx, "")`, or
+  from `v.Password`, which `ui.Sensitive` zeroes.
 - `templstack generate` refuses `Field` that is not spread directly on a
   form control, given twice on one element, beside a `name`, `aria-invalid`
   or `aria-describedby` of the element's own, or on an `<input>` whose

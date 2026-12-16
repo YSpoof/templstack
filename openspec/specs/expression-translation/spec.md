@@ -68,6 +68,10 @@ be rejected. A constant SHALL NOT be a capture.
 
 #### Scenario: Struct capture
 - **WHEN** an expression reads `profile.Name` with `profile` a struct declared outside
+- **THEN** the capture list holds `profile.Name`, a string
+
+#### Scenario: Struct used as a value
+- **WHEN** an expression passes `profile`, a struct declared outside, to a function
 - **THEN** the capture list holds `profile`
 
 #### Scenario: Shard capture
@@ -430,11 +434,12 @@ that it would run after the event was handled.
 - **THEN** translation fails, saying `e.PreventDefault()` would run after the event was handled
 
 ### Requirement: Field paths are captured on their own
-When an expression reads exported fields selected by value from a variable
-declared outside it, as `o.Form` or `o.Inner.Name`, and the variable's struct
-type cannot be captured as a whole, each such field path SHALL be one capture
-of the field's type, once per expression. A struct that can be captured as a
-whole SHALL still be captured whole, with unchanged output.
+When an expression reads exported fields selected by value from a struct
+variable declared outside it and does not use the variable itself as a
+value, each such field path SHALL be one capture of the field's type, once
+per expression. A struct that can be captured as a whole and that the
+expression also uses as a value SHALL be captured whole, once, with no
+capture of its paths. Each expression decides on its own.
 
 #### Scenario: Form and name of an options struct
 - **WHEN** `o.Form.Error(o.Name) != ""` is translated with `o` a struct declared outside holding a `ui.Form[T]` and a `string` field `Name`
@@ -448,9 +453,29 @@ whole SHALL still be captured whole, with unchanged output.
 - **WHEN** `func() { o.Value.Set("") }` is translated with `o.Value` a `rx.Signal[string]` field of such a struct
 - **THEN** the capture is `o.Value`, a signal, and the handler sets it
 
-#### Scenario: Struct captured whole
+#### Scenario: Fields of a struct that can be captured whole
 - **WHEN** `size.Width + size.Height` is translated with `size` a struct of value fields declared outside
-- **THEN** the capture list holds `size` alone, as before
+- **THEN** the captures are `size.Width` and `size.Height`, two `int`s
+
+#### Scenario: Nested path and sub-struct
+- **WHEN** an expression reads `r.Owner.Name` and another compares `r.Owner == s.Owner`, `Owner` a struct field
+- **THEN** the first captures `r.Owner.Name`, a string, and the second `r.Owner` and `s.Owner`, structs
+
+#### Scenario: Struct captured whole
+- **WHEN** `sameSize(size, other)` is translated with `size` and `other` structs of value fields declared outside and `sameSize` a function of the package
+- **THEN** the capture list holds `size` and `other`, as before
+
+#### Scenario: Loop variable read by a field
+- **WHEN** `func() { pick.Set(r.ID) }` is translated with `r` the variable of a `for` over rows of eight fields
+- **THEN** the captures are `pick` and `r.ID`, an `int`, and the marker of each row carries the id, not the row
+
+#### Scenario: Struct used whole and by fields
+- **WHEN** an expression passes `row` to a function and reads `row.ID`
+- **THEN** the capture list holds `row` once, and no path of it
+
+#### Scenario: Field of a struct holding a value that cannot travel
+- **WHEN** an expression reads `s.ID` of a struct `s` that also holds a `time.Time`
+- **THEN** the capture is `s.ID`, and an expression that uses `s` itself as a value is rejected
 
 #### Scenario: Same result on both sides
 - **WHEN** a coherence case reads value fields, a nested struct and a slice index through field paths of a struct with an unexported field

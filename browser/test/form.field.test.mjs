@@ -13,7 +13,8 @@ const json = { "Content-Type": "application/json" };
 
 // page builds a sign-in form whose Email and Password inputs carry the
 // field marker, the form's marker formMarker, and starts it with fetch,
-// which answers each request with answer().
+// which answers each request with answer(), or with what the promise it
+// returns resolves to.
 const page = (t, { formMarker = '["signin"]', answer, attrs = {} } = {}) => {
   const original = globalThis.FormData;
   globalThis.FormData = FakeFormData;
@@ -27,7 +28,7 @@ const page = (t, { formMarker = '["signin"]', answer, attrs = {} } = {}) => {
   const form = h("form", { method: "post", action: "/?_form=signin", "data-ts-form": formMarker }, email, password, remember);
   const doc = makeDocument(h("html", {}, h("body", {}, form)));
   withWindow(doc, "http://localhost/");
-  const fetch = () => Promise.resolve(response(...answer()));
+  const fetch = () => Promise.resolve(answer()).then((parts) => response(...parts));
   const { signals } = start(doc, {}, { fetch });
   const submit = async () => {
     form.dispatchEvent(new SubmitEvent(null));
@@ -137,4 +138,48 @@ test("an empty sensitive control is left alone", async (t) => {
   for (const el of [p.password, p.remember]) for (const type of ["input", "change"]) el.addEventListener(type, () => seen.push(type));
   await p.submit();
   assert.deepEqual(seen, []);
+});
+
+// A sensitive control is emptied only if it still holds what was submitted:
+// what the visitor or a script (a challenge widget renewing its token)
+// wrote while the request was in flight was never sent, and stays. A
+// control added meanwhile was not submitted either.
+const inFlight = async (t, answer) => {
+  const gate = Promise.withResolvers();
+  const p = page(t, { formMarker: '["signin",0,"",[],["Email","Password","Remember"]]', answer: () => gate.promise.then(answer) });
+  const seen = [];
+  for (const el of [p.email, p.password, p.remember]) for (const type of ["input", "change"]) el.addEventListener(type, () => seen.push(`${el.getAttribute("name")} ${type}`));
+  await p.submit();
+  p.email.value = "renewed";
+  p.remember.checked = false;
+  const added = h("input", { name: "Password", value: "added" });
+  p.form.appendChild(added);
+  gate.resolve();
+  await settle();
+  await settle();
+  assert.equal(p.email.value, "renewed");
+  assert.equal(p.remember.checked, false);
+  assert.equal(added.value, "added");
+  assert.equal(p.password.value, "");
+  assert.deepEqual(seen, ["Password input", "Password change"]);
+};
+
+test("a sensitive control written again during a 422 submission keeps what was written", async (t) => {
+  await inFlight(t, () => [422, json, JSON.stringify({ errors: { Email: "x" } })]);
+});
+
+test("a sensitive control written again during a submission that stays with its values keeps what was written", async (t) => {
+  await inFlight(t, () => [204, { "X-Templstack-Stay": "keep" }]);
+});
+
+test("a sensitive checkbox checked again during the submission stays checked", async (t) => {
+  const gate = Promise.withResolvers();
+  const p = page(t, { formMarker: '["signin",0,"",[],["Remember"]]', answer: () => gate.promise.then(() => [422, json, JSON.stringify({ errors: { Email: "x" } })]) });
+  p.remember.checked = false;
+  await p.submit();
+  p.remember.checked = true;
+  gate.resolve();
+  await settle();
+  await settle();
+  assert.equal(p.remember.checked, true);
 });

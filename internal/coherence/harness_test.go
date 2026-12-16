@@ -118,13 +118,15 @@ func loadJobs(translate translateFunc, keep func(key string) bool) (jobs []job, 
 
 // translateForm translates one expression and maps each capture to the
 // parameter it stands for. A capture is matched by object identity, which is
-// the parameter with the same name without being fooled by shadowing.
+// the parameter with the same name without being fooled by shadowing. A
+// field path, p.Home.City, is the parameter its root names at the
+// expression, and its fields.
 func translateForm(pkg *gosrc.Package, e entry, name string, expr ast.Expr, translate translateFunc, sources transpile.Option) (planForm, error) {
 	js, err := translate(e.Key, name, pkg.Fset, pkg.Info, pkg.Files, expr, sources)
 	if err != nil {
 		return planForm{}, fmt.Errorf("translator rejected the case:\n%s", positioned(pkg.Fset, err, expr.Pos()))
 	}
-	form := planForm{Name: name, Source: js.Source, Captures: []int{}, Async: callsProc(pkg.Info, expr)}
+	form := planForm{Name: name, Source: js.Source, Captures: []int{}, Fields: [][]string{}, Async: callsProc(pkg.Info, expr)}
 	if name == "S" {
 		// A shared function the handler calls may wait.
 		form.Async = callsProc(pkg.Info, e.Lit)
@@ -133,10 +135,16 @@ func translateForm(pkg *gosrc.Package, e entry, name string, expr ast.Expr, tran
 		return planForm{}, fmt.Errorf("whole literal has captures %v", js.Captures)
 	}
 	ids := params(e.Lit)
-	for _, capture := range js.Captures {
+	for k, capture := range js.Captures {
+		root, fields := types.Object(capture), []string{}
+		if capture.IsField() {
+			first, rest, _ := strings.Cut(js.CaptureExprs[k], ".")
+			_, root = pkg.Types.Scope().Innermost(expr.Pos()).LookupParent(first, expr.Pos())
+			fields = strings.Split(rest, ".")
+		}
 		index := -1
 		for i, id := range ids {
-			if id != nil && pkg.Info.Defs[id] == types.Object(capture) {
+			if id != nil && pkg.Info.Defs[id] == root {
 				index = i
 			}
 		}
@@ -144,6 +152,7 @@ func translateForm(pkg *gosrc.Package, e entry, name string, expr ast.Expr, tran
 			return planForm{}, fmt.Errorf("capture %v is not a parameter of the case", capture)
 		}
 		form.Captures = append(form.Captures, index)
+		form.Fields = append(form.Fields, fields)
 	}
 	return form, nil
 }

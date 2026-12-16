@@ -1,0 +1,32 @@
+package perf
+
+import "github.com/yspoof/templstack/ui"
+
+// Package perf is the application of the server's rendering benchmarks
+// (perf_test.go): /plain/{n} renders view.RichTable without bindings,
+// /rows/{n} the same table with a handler and a reactive class per row, and
+// /fat/{n} the same table with a handler capturing the whole row.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Rich rows</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Home</a></nav>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+}

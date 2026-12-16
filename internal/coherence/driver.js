@@ -130,7 +130,8 @@ const failure = (e) =>
 
 // run calls one translation with one row of inputs. Form A's source returns
 // the case's function; form B's source is the returned expression with the
-// parameters it uses as captures; form S's source is the returned handler
+// parameters it uses as captures, or the fields it reads of them
+// (form.fields); form S's source is the returned handler
 // of a shared case, which takes the inputs after the case literal's
 // (c.outer). A handler that calls a procedure is async (form.async), so its
 // result is awaited before signals are read.
@@ -144,7 +145,7 @@ const run = async (translated, c, form, row) => {
   let out;
   navigations = [];
   try {
-    const made = translated(...form.captures.map((i) => args[i]));
+    const made = translated(...form.captures.map((i, k) => (form.fields?.[k] ?? []).reduce((v, f) => v[f], args[i])));
     let result = made;
     if (form.name === "A") result = made(...args);
     if (form.name === "S") result = made(...args.slice(c.outer));

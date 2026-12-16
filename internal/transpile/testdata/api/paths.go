@@ -47,16 +47,16 @@ var (
 
 // Paths maps a test name to an expression that reads field paths.
 var Paths = map[string]any{
-	"pathForm":      opts.Form.Error(opts.Name) != "",
-	"pathSignal":    opts.Value.Get() + opts.Name,
-	"pathSame":      opts.Name + opts.Name,
-	"pathNested":    opts.Inner.Form.Error("Email") + rx.Format(opts.Inner.Size.Width),
-	"pathTwo":       opts.Form.Error(opts.Name) + other.Form.Error(other.Name),
-	"pathStruct":    opts.Inner.Size.Width + opts.Inner.Size.Height,
-	"pathValue":     opts.Inner.Size,
-	"pathHandler":   func() { opts.Value.Set(opts.Name) },
-	"pathWholeSize": size.Width + size.Height,
-	"pathHidden":    hidden.Name,
-	"pathPromoted":  wb.Label + wb.Base.Label,
-	"pathFormState": rx.If(opts.Form.Pending(), "sending", opts.Form.Failed()),
+	"pathForm":       opts.Form.Error(opts.Name) != "",
+	"pathSignal":     opts.Value.Get() + opts.Name,
+	"pathSame":       opts.Name + opts.Name,
+	"pathNested":     opts.Inner.Form.Error("Email") + rx.Format(opts.Inner.Size.Width),
+	"pathTwo":        opts.Form.Error(opts.Name) + other.Form.Error(other.Name),
+	"pathStruct":     opts.Inner.Size.Width + opts.Inner.Size.Height,
+	"pathValue":      opts.Inner.Size,
+	"pathHandler":    func() { opts.Value.Set(opts.Name) },
+	"pathSizeFields": size.Width + size.Height,
+	"pathHidden":     hidden.Name,
+	"pathPromoted":   wb.Label + wb.Base.Label,
+	"pathFormState":  rx.If(opts.Form.Pending(), "sending", opts.Form.Failed()),
 }

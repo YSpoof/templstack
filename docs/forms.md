@@ -106,7 +106,8 @@ templ Page() {
 - `ui.Sensitive(paths...)`, an option of `ui.NewForm`, names fields never
   given back, a password: `f.Values` gives them zeroed after a failure, an
   `ui.Again` input's too, `Field` writes no value for them, and the runtime
-  empties their controls after a 422 in place and after
+  empties their controls that still hold what was sent
+  (`docs/formfields.md`) after a 422 in place and after
   `cx.Stay(ui.KeepValues)`, then sends `input` and `change`, as an edit
   would, so a signal bound to them (`Bind`, lazy or debounced) is emptied
   too. An answer in place never carries values. A path

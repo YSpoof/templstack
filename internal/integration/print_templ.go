@@ -87,7 +87,7 @@ func Print() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "li", templstackref.AttrRef(ctx, "hidden", "70a87e36.0", item.Done && hideDone.Get(), item, hideDone))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "li", templstackref.AttrRef(ctx, "hidden", "70a87e36.0", item.Done && hideDone.Get(), item.Done, hideDone))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -144,6 +144,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of print.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("70a87e36", "[[(item, hideDone) => (item.Done && hideDone.get()), [\"{ID:i,Title:t,Done:b}\", \"sb\"]]]")
-	templstackref.RegisterCaptures("70a87e36", [][]string{{"{ID:i,Title:t,Done:b}", "sb"}})
+	templstackui.RegisterScript("70a87e36", "[[(item_Done, hideDone) => (item_Done && hideDone.get()), [\"b\", \"sb\"]]]")
+	templstackref.RegisterCaptures("70a87e36", [][]string{{"b", "sb"}})
 }

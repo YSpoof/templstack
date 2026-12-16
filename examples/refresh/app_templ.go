@@ -222,7 +222,7 @@ func List() templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.OnRef(ctx, "change", "2ebd8c2b.3", func() { toggle.Call(item.ID); list.Refresh() }, toggle, item, list))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.OnRef(ctx, "change", "2ebd8c2b.3", func() { toggle.Call(item.ID); list.Refresh() }, toggle, item.ID, list))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -266,6 +266,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("2ebd8c2b", "[[(answer, add, title) => async () => { answer.set((await add.call(title.get()))); if ((answer.get() === \"\")) { title.set(\"\"); } }, [\"st\", \"p\", \"st\"]], [(title, add) => ((title.get() === \"\") || add.pending()), [\"st\", \"p\"]], [(answer) => answer.get(), [\"st\"]], [(toggle, item, list) => async () => { (await toggle.call(item.ID)); list.refresh(); }, [\"p\", \"{ID:i,Title:t,Done:b}\", \"h\"]]]")
-	templstackref.RegisterCaptures("2ebd8c2b", [][]string{{"st", "p", "st"}, {"st", "p"}, {"st"}, {"p", "{ID:i,Title:t,Done:b}", "h"}})
+	templstackui.RegisterScript("2ebd8c2b", "[[(answer, add, title) => async () => { answer.set((await add.call(title.get()))); if ((answer.get() === \"\")) { title.set(\"\"); } }, [\"st\", \"p\", \"st\"]], [(title, add) => ((title.get() === \"\") || add.pending()), [\"st\", \"p\"]], [(answer) => answer.get(), [\"st\"]], [(toggle, item_ID, list) => async () => { (await toggle.call(item_ID)); list.refresh(); }, [\"p\", \"i\", \"h\"]]]")
+	templstackref.RegisterCaptures("2ebd8c2b", [][]string{{"st", "p", "st"}, {"st", "p"}, {"st"}, {"p", "i", "h"}})
 }

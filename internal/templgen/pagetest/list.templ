@@ -1,0 +1,24 @@
+package pagetest
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ListRow is a list row of eight fields; List reads its ID only.
+type ListRow struct {
+	ID                        int
+	Name, Owner, Mail, Status string
+	Price, Stock              int
+	Rating                    float64
+}
+
+// List is a list whose button handler and class toggle read r.ID: each
+// marker carries the id, not the row.
+templ List(rows []ListRow) {
+	{{ pick := State(ctx, 0) }}
+	for _, r := range rows {
+		<button { on.Click(func() { pick.Set(r.ID) })... } { Class("row", "on", pick.Get() == r.ID)... }>{ r.Name }</button>
+	}
+}

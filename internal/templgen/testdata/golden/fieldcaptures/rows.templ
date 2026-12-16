@@ -1,0 +1,60 @@
+package fieldcaptures
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Row is a row of a list: it could travel whole.
+type Row struct {
+	ID    int
+	Name  string
+	Owner Person
+}
+
+// Person is a struct field of Row.
+type Person struct{ Name, Mail string }
+
+// Stamped cannot travel whole: a time.Time does not. Its ID does.
+type Stamped struct {
+	ID int
+	At time.Time
+}
+
+// Rows reads fields of each row: the markers carry r.ID and
+// r.Owner.Name, not the row.
+templ Rows(rows []Row) {
+	{{ pick := State(ctx, 0) }}
+	{{ owner := State(ctx, "") }}
+	for _, r := range rows {
+		<button { on.Click(func() { pick.Set(r.ID); owner.Set(r.Owner.Name) })... } { Class("row", "on", pick.Get() == r.ID)... }>{ r.Name }</button>
+	}
+}
+
+// ByHand copies the field by hand, as was the way to keep the page small:
+// the same capture.
+templ ByHand(rows []Row) {
+	{{ pick := State(ctx, 0) }}
+	for _, r := range rows {
+		{{ id := r.ID }}
+		<button { on.Click(func() { pick.Set(id) })... } { Class("row", "on", pick.Get() == id)... }>{ r.Name }</button>
+	}
+}
+
+// Whole passes the row on and reads its ID: the row travels whole, once.
+templ Whole(rows []Row, picked Signal[Row]) {
+	for _, r := range rows {
+		<button { on.Click(func() { picked.Set(r) })... } { Class("row", "on", picked.Get().ID == r.ID)... }>{ r.Name }</button>
+	}
+}
+
+// Stamps reads the ID of a struct that could not travel whole.
+templ Stamps(items []Stamped) {
+	{{ pick := State(ctx, 0) }}
+	for _, s := range items {
+		<button { on.Click(func() { pick.Set(s.ID) })... }>{ s.At.Format(time.DateOnly) }</button>
+	}
+}

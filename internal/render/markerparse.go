@@ -405,10 +405,7 @@ func segmentsWith(html string, raw []string) func(yield func(segment) bool) {
 					return
 				}
 				i += end
-				name := strings.ToLower(rest[1:end])
-				if k := strings.IndexFunc(name, func(r rune) bool { return r == '>' || r == '/' || r < '!' }); k >= 0 {
-					name = name[:k]
-				}
+				name := tagName(rest[1:end])
 				if !slices.Contains(raw, name) {
 					continue
 				}

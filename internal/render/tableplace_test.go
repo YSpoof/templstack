@@ -1,6 +1,7 @@
 package render
 
 import (
+	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -79,6 +80,46 @@ func TestPlaceTableManyComments(t *testing.T) {
 		data, _, closed := commentAt(text)
 		if data != want || closed != strings.HasSuffix(text, ">") {
 			t.Errorf("%s: %q %v, want %q", text, data, closed, want)
+		}
+	}
+}
+
+// PlaceTable copies the page and writes the result, and allocates nothing
+// per tag: the marker tokens in tags are upper case, and lowering a whole
+// tag to read its name copied every tag that holds one.
+func TestPlaceTableAllocations(t *testing.T) {
+	row := `<tr id="r" data-ts-ab.0="ABCDEFGHIJKLMNOPQRSTUVWXYZ c sel [[0],&#34;1&#34;]"><td>x</td><td>y</td></tr>`
+	page := []byte("<html><body><table>" + strings.Repeat(row, 1000) + "</table></body></html>")
+	if n := testing.AllocsPerRun(5, func() { PlaceTable(page, "<!--ts= T {}-->") }); n > 4 {
+		t.Errorf("%v allocations for 1000 rows", n)
+	}
+}
+
+// tagNameBefore is tagName as it was before it lowered the name only: it
+// lowered the whole text, then cut the name. TestTagName compares the two.
+func tagNameBefore(text string) string {
+	name := strings.ToLower(text)
+	if k := strings.IndexFunc(name, func(r rune) bool { return r == '>' || r == '/' || r < '!' }); k >= 0 {
+		name = name[:k]
+	}
+	return name
+}
+
+// tagName returns the name that lowering the whole text gave, also for
+// characters whose lower case is ASCII or of another length, and for
+// ill-formed UTF-8: lowering maps no character to one that ends a name, nor
+// one that ends a name to another.
+func TestTagName(t *testing.T) {
+	parts := []string{"a", "Z", "div", "TEMPLATE", "Body", ">", "/", " ", "\t", "\n", "\x00", "=", `"`, "!",
+		"\u0130", "\u212a", "\u1e9e", "\u00c9", "\u2028", "\xff", "\xe2\x82", "\xc3", "\uffff"}
+	rng := rand.New(rand.NewPCG(1, 2))
+	for range 20000 {
+		var b strings.Builder
+		for range rng.IntN(8) {
+			b.WriteString(parts[rng.IntN(len(parts))])
+		}
+		if text := b.String(); tagName(text) != tagNameBefore(text) {
+			t.Fatalf("%q: %q, before %q", text, tagName(text), tagNameBefore(text))
 		}
 	}
 }

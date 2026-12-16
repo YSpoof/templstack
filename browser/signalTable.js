@@ -12,10 +12,12 @@
 // form.js on every reference. A render without a table (ui.NewContext)
 // writes its captures inline, which wire.js reads as before.
 
-import { get, nodeType, parentNode, removeChild } from "./dom.js";
+import { call, nodeType, ownerDocument, parentNode, removeChild } from "./dom.js";
 
 const commentNode = 8;
+const documentNode = 9;
 const containers = new Set([1, 9, 11]); // element, document, fragment
+const showComment = 0x80; // NodeFilter.SHOW_COMMENT
 
 /**
  * A signal's identity, the server's forms (parseSignalID in ui/shardserve.go):
@@ -39,7 +41,11 @@ export const reportSkipped = (text, error) => {
 /**
  * lastTable returns the last comment, in document order, under the nodes
  * given (searched from the end, their subtrees included) whose text starts
- * with prefix, or null.
+ * with prefix, or null. A subtree is searched by a tree walker that shows
+ * comments only, from its last one back: the browser steps over the other
+ * nodes, so a page without a table costs no step in script per node. The
+ * walker is the runtime's own object, not page content: its members are
+ * read directly.
  */
 const lastTable = (nodes, prefix) => {
   for (let i = nodes.length - 1; i >= 0; i--) {
@@ -47,8 +53,10 @@ const lastTable = (nodes, prefix) => {
     const type = nodeType(node);
     if (type === commentNode && node.data.startsWith(prefix)) return node;
     if (!containers.has(type)) continue;
-    const found = lastTable(Array.from(get(node, "childNodes")), prefix);
-    if (found !== null) return found;
+    const walker = call(type === documentNode ? node : ownerDocument(node), "createTreeWalker", node, showComment);
+    for (let found = walker.lastChild(); found !== null; found = walker.previousSibling()) {
+      if (found.data.startsWith(prefix)) return found;
+    }
   }
   return null;
 };

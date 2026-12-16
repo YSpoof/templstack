@@ -4,15 +4,30 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 )
 
-// Field paths: a component that takes an options struct, such as
-// o FieldOptions holding a form, a signal and a name, cannot have o captured
-// as a whole, because a form or a signal is no value. A read of o.Form,
-// o.Value or o.Inner.Name is then captured on its own, as a variable of the
-// field's type would be. A struct that can be captured whole is captured
-// whole, as before.
+// Field paths: a struct variable declared outside the expression that the
+// expression reads only through chains of exported fields selected by value,
+// as r.ID or o.Inner.Name, is not captured: each path read is, on its own,
+// as a variable of the field's type would be. r.ID read twice is one
+// capture, r.ID and r.Name are two, r.Owner.Name captures the string and
+// r.Owner read as a value the struct Owner. So a list row whose handler
+// reads r.ID carries the id, not the row, and a component that takes an
+// options struct o FieldOptions holding a form, a signal and a name, which
+// cannot be captured as a whole, still reads o.Form, o.Value and o.Name.
+//
+// A path's value is taken at render where the variable's was: selecting a
+// field of a struct value cannot panic. A chain through a pointer, which
+// could, is rejected, as before; so is one through an embedded pointer.
+// An index in the chain ends the path before it, as r.Items in
+// r.Items[0].Name, whose index the browser checks.
+//
+// A struct that can be captured whole and is also used as a value, passed
+// on, compared or copied, is captured whole, once
+// (usedWhole), with every field read from it in the browser. A struct that
+// cannot be is rejected at that use, and its paths still are captured.
 
 // fieldPath is one field path: the variable it starts from, its fields as
 // ".Inner.Form", the field it selects and its text, as "o.Inner.Form".
@@ -29,8 +44,8 @@ type pathKey struct {
 }
 
 // path reports whether e is a field path: exported fields selected by value
-// from a variable declared outside the expression whose type cannot be
-// captured as a whole. ok with a nil path means the path goes through a
+// from a variable declared outside the expression that is not captured
+// whole (t.whole). ok with a nil path means the path goes through a
 // pointer, which path rejects.
 func (t *translator) path(e ast.Expr) (p *fieldPath, ok bool) {
 	sel, ok := ast.Unparen(e).(*ast.SelectorExpr)
@@ -56,7 +71,7 @@ func (t *translator) path(e ast.Expr) (p *fieldPath, ok bool) {
 			continue
 		case *ast.Ident:
 			root, ok := t.info.Uses[x].(*types.Var)
-			if !ok || root.IsField() || t.inside(root) || kindOf(root.Type()) == structKind {
+			if !ok || root.IsField() || t.inside(root) || t.whole[root] {
 				return nil, false
 			}
 			name := x.Name + "." + strings.Join(fields, ".")
@@ -73,9 +88,10 @@ func (t *translator) path(e ast.Expr) (p *fieldPath, ok bool) {
 
 // capturePath captures a field path as a parameter of its own: once per
 // expression, so a.Form and b.Form are two and o.Name read twice is one.
-// JS.Captures holds the selected field, JS.CaptureExprs the path.
-func (t *translator) capturePath(pos token.Pos, p *fieldPath, goExpr string) string {
-	if t.packageVar(pos, goExpr) || !t.sameAtUse(pos, goExpr, p.key.root) {
+// JS.Captures holds the selected field, JS.CaptureExprs the path, written
+// without parentheses: (r).ID is r.ID.
+func (t *translator) capturePath(pos token.Pos, p *fieldPath) string {
+	if t.packageVar(pos, p.name) || !t.sameAtUse(pos, p.name, p.key.root) {
 		return ""
 	}
 	if js, ok := t.paths[p.key]; ok {
@@ -87,9 +103,25 @@ func (t *translator) capturePath(pos token.Pos, p *fieldPath, goExpr string) str
 	}
 	t.paths[p.key] = js
 	t.captures = append(t.captures, p.field)
-	t.captureExprs = append(t.captureExprs, goExpr)
+	t.captureExprs = append(t.captureExprs, p.name)
 	t.params = append(t.params, js)
 	return js
+}
+
+// usedWhole returns the variables the translation captured both whole and
+// through field paths, or nil: the expression translates again with them
+// captured whole only, since the whole value holds every path.
+func (t *translator) usedWhole() map[*types.Var]bool {
+	var whole map[*types.Var]bool
+	for k := range t.paths {
+		if slices.Contains(t.captures, k.root) {
+			if whole == nil {
+				whole = map[*types.Var]bool{}
+			}
+			whole[k.root] = true
+		}
+	}
+	return whole
 }
 
 // pathRead translates a field path read as a value: a scalar, struct,
@@ -105,7 +137,7 @@ func (t *translator) pathRead(e *ast.SelectorExpr) (string, bool) {
 		return "", true
 	}
 	if k := kindOf(typ); k.value() || k == signalKind {
-		return t.capturePath(e.Pos(), p, types.ExprString(e)), true
+		return t.capturePath(e.Pos(), p), true
 	}
 	msg := "capturing " + p.name + " of type " + typeName(typ)
 	if b := blocker(typ); b != "" {
@@ -140,11 +172,9 @@ func blocker(t types.Type) string {
 }
 
 // otherPackageRoot rejects the path e when x, its root, is a variable of
-// another package, pkg.Opts, of a struct type that cannot be captured as a
-// whole: such a variable is captured only as the receiver of a procedure,
-// shard or form method, never as a value, so neither are its fields. It
-// reports whether it rejected e. A struct that can be captured whole keeps
-// the rejection of a selector.
+// another package, pkg.Opts: such a variable is captured only as the
+// receiver of a procedure, shard or form method, never as a value, so
+// neither are its fields. It reports whether it rejected e.
 func (t *translator) otherPackageRoot(x *ast.SelectorExpr, e ast.Expr) bool {
 	pkg, ok := ast.Unparen(x.X).(*ast.Ident)
 	if !ok {
@@ -153,8 +183,7 @@ func (t *translator) otherPackageRoot(x *ast.SelectorExpr, e ast.Expr) bool {
 	if _, ok := t.info.Uses[pkg].(*types.PkgName); !ok {
 		return false
 	}
-	root, ok := t.info.Uses[x.Sel].(*types.Var)
-	if !ok || kindOf(root.Type()) == structKind {
+	if _, ok := t.info.Uses[x.Sel].(*types.Var); !ok {
 		return false
 	}
 	t.fail(e.Pos(), "reading "+types.ExprString(e)+", a field of a variable of another package,"+notSupported+

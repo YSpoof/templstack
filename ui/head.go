@@ -66,19 +66,14 @@ func finishHead(html []byte, hs *headState, rc *render.Context, policy string) (
 	if err != nil || hs.attr == "" {
 		return html, err
 	}
-	// The placeholder, then the render's token wherever it is: on the
-	// framework's script element, and in the marker attributes and comments
-	// of reactive values, which a head element may carry too (a reactive
-	// theme-color, a reactive stylesheet href). Each render has its own
-	// token, so with it no two renders of a page would compare equal. The
-	// fallback for a head that cannot be scanned hashes this form too.
-	canonical := bytes.ReplaceAll(html, []byte(hs.attr), nil)
-	canonical = bytes.ReplaceAll(canonical, []byte(rc.Token()), nil)
-	if hs.visitor != "" {
-		canonical = bytes.ReplaceAll(canonical, []byte(hs.visitor), nil)
-	}
+	// Without the placeholder, then the render's token wherever it is: on
+	// the framework's script element, and in the marker attributes and
+	// comments of reactive values, which a head element may carry too (a
+	// reactive theme-color, a reactive stylesheet href). Each render has its
+	// own token, so with it no two renders of a page would compare equal.
+	// The fallback for a head that cannot be scanned hashes this form too.
 	attr := ""
-	if digest, found := headDigest(canonical); found {
+	if digest, found := headDigest(html, hs.attr, rc.Token(), hs.visitor); found {
 		attr = ` data-templstack-head="` + withPolicy(digest, policy) + `"`
 	}
 	return bytes.ReplaceAll(html, []byte(hs.attr), []byte(attr)), nil
@@ -135,8 +130,12 @@ func withPolicy(digest, policy string) string {
 // Markup inside a tag counts as written: attribute order and white space
 // inside tags make heads different. Inline script or style text counts too,
 // so text that differs per request makes every page's digest different and
-// links load documents: per-request data belongs in the body. The caller
-// has removed the per-render attributes of the framework's script element.
+// links load documents: per-request data belongs in the body.
+//
+// removed are strings taken out of doc first, every occurrence of each in
+// turn, an empty one skipped: finishHead passes the per-render attributes
+// of the framework's script element and the render's token. Only what the
+// scan reads is copied (scanHeadWithout).
 //
 // The scan is a small tokenizer, not an HTML parser: comments, quoted
 // attribute values, the raw text of script, style, title, textarea and
@@ -150,14 +149,14 @@ func withPolicy(digest, policy string) string {
 // preload links of Scripts, then differs from the document answer, and a
 // navigation to such a page loads a document. found is false for a document without a head element before
 // its body.
-func headDigest(doc []byte) (digest string, found bool) {
-	s := scanHead(doc)
+func headDigest(doc []byte, removed ...string) (digest string, found bool) {
+	s, whole := scanHeadWithout(doc, removed)
 	if !s.found {
 		return "", false
 	}
 	canon := s.canon
 	if !s.ok {
-		canon = append([]byte("raw\x00"), doc...)
+		canon = append([]byte("raw\x00"), whole...)
 	}
 	sum := sha256.Sum256(canon)
 	return hex.EncodeToString(sum[:12]), true
@@ -184,9 +183,56 @@ type headSpan struct {
 	tag        tag
 }
 
+// headWindow is how many bytes of a document the head scan reads first,
+// then eight times as many, and so on: the head is at the start of a
+// page, whose body may be megabytes long.
+var headWindow = 8 << 10
+
 // scanHead scans doc's head: its canonical form and, when found and ok,
 // the spans and end of the head.
-func scanHead(doc []byte) (s headScan) {
+func scanHead(doc []byte) headScan {
+	s, _ := scanHeadWithout(doc, nil)
+	return s
+}
+
+// scanHeadWithout is scanHead of whole, doc with every occurrence of each
+// of removed taken out in turn, the empty ones skipped. It scans prefixes
+// of whole first (headWindow): a scan that reads within a prefix is the
+// scan of the whole document, and every search that runs past the
+// prefix's end leaves the scan not ok or ending at that end. Only when the
+// head does not end within a prefix, or cannot be scanned there, is whole
+// made and scanned; whole is nil otherwise.
+func scanHeadWithout(doc []byte, removed []string) (s headScan, whole []byte) {
+	for size := headWindow; size < len(doc); size *= 8 {
+		prefix := without(doc[:size], removed, true)
+		if s := scanHeadIn(prefix); s.ok && s.end < len(prefix) {
+			return s, nil
+		}
+	}
+	whole = without(doc, removed, false)
+	return scanHeadIn(whole), whole
+}
+
+// without returns doc with every occurrence of each of removed taken out
+// in turn, the empty ones skipped. For a prefix of a document, each string
+// of n bytes taken out also takes the last n-1 bytes, which may hold an
+// occurrence cut short: what remains is a prefix of the whole document
+// with the strings taken out.
+func without(doc []byte, removed []string, prefix bool) []byte {
+	for _, r := range removed {
+		if r == "" {
+			continue
+		}
+		doc = bytes.ReplaceAll(doc, []byte(r), nil)
+		if prefix {
+			doc = doc[:max(0, len(doc)-(len(r)-1))]
+		}
+	}
+	return doc
+}
+
+// scanHeadIn is scanHead reading all of doc.
+func scanHeadIn(doc []byte) (s headScan) {
 	// Lower case for A to Z only, into a copy of the same length: every
 	// position found in lower is a position in doc. bytes.ToLower would
 	// change the length of non-ASCII text and of invalid UTF-8.

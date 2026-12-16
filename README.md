@@ -171,7 +171,8 @@ examples, the browser pages and `internal/integration`, under its own cap.
   text only today: no types, no `@param`) directly above the declaration;
   comments inside bodies and file headers are `//` lines.
 - `examples`: one program per feature; `internal/integration`: tests across
-  features in one application.
+  features in one application; `internal/perf`: pages of many rows for the
+  benchmarks of the server's rendering (`perf_test.go` says how to run them).
 - `scripts`, `docs`, `openspec`: runners, docs, specs.
 
 ## More

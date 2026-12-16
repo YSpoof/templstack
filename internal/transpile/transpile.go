@@ -21,8 +21,9 @@ type JS struct {
 	Source string
 	// Captures are the variables the expression uses but does not declare,
 	// in parameter order, which is the order of first use. For a field
-	// path captured on its own, such as o.Form of a struct o that cannot be
-	// captured whole, it is the selected field: two paths may share one.
+	// path captured on its own, such as r.ID of a struct r read only
+	// through its fields (path.go), it is the selected field: two paths may
+	// share one.
 	Captures []*types.Var
 	// CaptureExprs is parallel to Captures: the Go expression that passes
 	// each capture's value, as written in the expression. A variable of
@@ -93,17 +94,27 @@ func Expr(fset *token.FileSet, info *types.Info, files []*ast.File, expr ast.Exp
 	if info == nil || expr == nil {
 		return JS{}, errors.Join(&Error{Msg: "an expression without type information" + notSupported})
 	}
-	t := newTranslator(fset, info, files, expr)
-	for _, o := range options {
-		o(t)
+	return translate(func(whole map[*types.Var]bool) (*translator, string) {
+		t := newTranslator(fset, info, files, expr, whole, options)
+		body := t.expr(expr)
+		t.checkOrder(expr)
+		return t, body
+	})
+}
+
+// translate runs one translation, run, and runs it again when it captured
+// a struct variable both whole and through field paths: the second run
+// captures each such variable whole only (path.go).
+func translate(run func(whole map[*types.Var]bool) (*translator, string)) (JS, error) {
+	t, body := run(nil)
+	if whole := t.usedWhole(); whole != nil {
+		t, body = run(whole)
 	}
-	body := t.expr(expr)
-	t.checkOrder(expr)
 	return t.finish(body)
 }
 
-func newTranslator(fset *token.FileSet, info *types.Info, files []*ast.File, root ast.Expr) *translator {
-	return &translator{
+func newTranslator(fset *token.FileSet, info *types.Info, files []*ast.File, root ast.Expr, whole map[*types.Var]bool, options []Option) *translator {
+	t := &translator{
 		info:  info,
 		fset:  fset,
 		files: files,
@@ -112,7 +123,12 @@ func newTranslator(fset *token.FileSet, info *types.Info, files []*ast.File, roo
 		names: map[types.Object]string{},
 		used:  map[string]bool{},
 		root:  root,
+		whole: whole,
 	}
+	for _, o := range options {
+		o(t)
+	}
+	return t
 }
 
 // finish returns the translation of the root, whose body is body, or every
@@ -161,8 +177,9 @@ type translator struct {
 	start, end   token.Pos // source range of the whole expression
 	captures     []*types.Var
 	captureExprs []string
-	params       []string           // the JavaScript name of each capture
-	paths        map[pathKey]string // the JavaScript name of each field path captured
+	params       []string            // the JavaScript name of each capture
+	paths        map[pathKey]string  // the JavaScript name of each field path captured
+	whole        map[*types.Var]bool // the struct variables captured whole, not by field paths (path.go)
 	names        map[types.Object]string
 	used         map[string]bool
 	errs         []error

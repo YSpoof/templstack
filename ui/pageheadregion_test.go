@@ -155,10 +155,12 @@ func TestPageHeadErrorPages(t *testing.T) {
 }
 
 // checkRegionKeepsDigest requires that moving the head's title and
-// descriptive meta elements of d into a region leaves its digest as it is.
-// The digest tests call it for every document of theirs.
+// descriptive meta elements of d into a region leaves its digest as it is,
+// and that a window does not change its scan (checkWindowKeepsScan). The
+// digest tests call it for every document of theirs.
 func checkRegionKeepsDigest(t *testing.T, d string) {
 	t.Helper()
+	checkWindowKeepsScan(t, d)
 	rc := &render.Context{}
 	moved, err := placeHead([]byte(d), &headState{attr: "x"}, rc)
 	if err != nil {
