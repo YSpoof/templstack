@@ -1,0 +1,56 @@
+package gated
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Search is the page for /: a URL-state signal (?q=) placed in two shards,
+// a state signal placed in two shards, and the URL-state signal placed in
+// a shard nested in another.
+//
+//templstack:page
+templ Search() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ count := State(ctx, 3) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Gated</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			<p class="query">{ q.Get() }</p>
+			@Recent.Component(q)
+			@Results.Component(q)
+			@Tally.Component(count)
+			@Tally.Component(count)
+			@Outer.Component(q)
+		</body>
+	</html>
+}
+
+templ recent(q Signal[string]) {
+	<p class="recent">recent { q.Get() }</p>
+}
+
+templ results(q Signal[string]) {
+	<p class="results">results { q.Get() }</p>
+}
+
+templ tally(count Signal[int]) {
+	<p class="tally">{ count.Get() }</p>
+}
+
+// outer places the shard inner in its content.
+templ outer(q Signal[string]) {
+	<section class="outer">
+		@Inner.Component(q)
+	</section>
+}
+
+templ inner(q Signal[string]) {
+	<p class="inner">inner { q.Get() }</p>
+}

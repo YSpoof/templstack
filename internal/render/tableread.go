@@ -65,28 +65,43 @@ func TableEntries(html, token string) map[string]jsontext.Value {
 	return entries
 }
 
+// codeModuleName is the name of a code module (isCodeName in
+// browser/signalTable.js).
+var codeModuleName = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
+
 // parseTable reads a table's JSON by the checks of the browser's
-// parseTable: an object of the members s and f only, arrays; each signal
-// entry [id, TYPE, value] or with a binding, each derived entry
+// parseTable: an object of the members s, f and m only, arrays; each
+// signal entry [id, TYPE, value] or with a binding, each derived entry
 // [id, "=", REF, PAYLOAD], each identity once; each form entry
 // [NAME, ERRORS] or [NAME, KEY, ERRORS] with a name, a key and string
-// messages, each name and key once. A repeated member counts last, as
-// JSON.parse keeps it.
+// messages, each name and key once; each code module's name well formed.
+// A repeated member counts last, as JSON.parse keeps it.
 func parseTable(text string) (map[string]jsontext.Value, bool) {
 	var members map[string]jsontext.Value
 	if json.Unmarshal([]byte(text), &members, jsontext.AllowDuplicateNames(true)) != nil || members == nil {
 		return nil, false
 	}
-	var signals, forms []jsontext.Value
+	var signals, forms, code []jsontext.Value
 	for name, v := range members {
 		var list []jsontext.Value
-		if (name != "s" && name != "f") || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
+		if v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
 			return nil, false
 		}
-		if name == "s" {
+		switch name {
+		case "s":
 			signals = list
-		} else {
+		case "f":
 			forms = list
+		case "m":
+			code = list
+		default:
+			return nil, false
+		}
+	}
+	for _, e := range code {
+		var name string
+		if e.Kind() != '"' || json.Unmarshal(e, &name) != nil || !codeModuleName.MatchString(name) {
+			return nil, false
 		}
 	}
 	entries := map[string]jsontext.Value{}

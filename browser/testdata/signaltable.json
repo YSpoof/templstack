@@ -207,6 +207,28 @@
     ]
    },
    "data": "{\"s\":[[0,\"i\",\"1\"]],\"s\":[[0,\"i\",\"2\"]]}"
+  },
+  {
+   "name": "signals, forms and code modules: every member the server writes",
+   "table": {
+    "s": [
+     [
+      0,
+      "i",
+      "3"
+     ]
+    ],
+    "f": [
+     [
+      "shop.order",
+      {}
+     ]
+    ],
+    "m": [
+     "code-0123456789abcdef01234567.js"
+    ]
+   },
+   "data": "{\"s\":[[0,\"i\",\"3\"]],\"f\":[[\"shop.order\",{}]],\"m\":[\"code\\u002d0123456789abcdef01234567.js\"]}"
   }
  ],
  "refused": [
@@ -317,6 +339,14 @@
   {
    "name": "form entry of four",
    "data": "{\"f\":[[\"shop.order\",\"1\",\"2\",{}]]}"
+  },
+  {
+   "name": "code module name malformed",
+   "data": "{\"m\":[\"code-0123.js\"]}"
+  },
+  {
+   "name": "code module not a string",
+   "data": "{\"m\":[1]}"
   }
  ],
  "comments": [
