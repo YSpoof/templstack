@@ -55,6 +55,10 @@ func redirect(to string, status int, caller string) templ.Component {
 	})
 }
 
+// navigates reports whether r is a page request of the runtime's navigation
+// in place (navigateHeader), a prefetch for one included.
+func navigates(r *http.Request) bool { return r.Header.Get(navigateHeader) == "1" }
+
 // allowed holds the origins AllowRedirect admitted, in lower case.
 var allowed sync.Map
 
@@ -148,7 +152,7 @@ func answerPageRedirect(rw http.ResponseWriter, r *http.Request, to string, stat
 	h.Add("Vary", navigateHeader)
 	privateCache(h)
 	safe := r.Method == http.MethodGet || r.Method == http.MethodHead
-	if safe && r.Header.Get(navigateHeader) == "1" {
+	if safe && navigates(r) {
 		writeRedirectAnswer(rw, to, build)
 		return
 	}

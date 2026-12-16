@@ -144,9 +144,11 @@ func withPolicy(digest, policy string) string {
 // the head as inside it; a template's content counts as written. It
 // compares names in ASCII case only, on the document's own bytes, and is
 // linear in the document. A head
-// it cannot scan, such as one with an unclosed comment, gets the digest of
-// the document's raw bytes, so two such documents compare equal only when
-// identical. found is false for a document without a head element before
+// it cannot scan, such as one with an unclosed comment or quote, gets the
+// digest of the document's raw bytes, so two such documents compare equal
+// only when identical: the answer to a navigation, which leaves out the
+// preload links of Scripts, then differs from the document answer, and a
+// navigation to such a page loads a document. found is false for a document without a head element before
 // its body.
 func headDigest(doc []byte) (digest string, found bool) {
 	s := scanHead(doc)

@@ -6,10 +6,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setImmediate as settle } from "node:timers/promises";
-import { isCurrent, markCurrent, modeOf } from "../current.js";
+import { isCurrent, markCurrent, modeOf, showing } from "../current.js";
 import { start as startRuntime } from "../runtime.js";
 import { start } from "./testStart.mjs";
-import { bound, comment, fakeFetch, h, makeDocument, testBuild, withWindow } from "./fakeDom.mjs";
+import { Document, bound, comment, fakeFetch, h, makeDocument, testBuild, withWindow } from "./fakeDom.mjs";
 import { setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { setup as setupApi } from "./navigateApiFake.mjs";
 
@@ -167,4 +167,66 @@ test("api: relative links are marked for the destination of a redirect", async (
     assert.equal(doc.body.getAttribute("class"), "/docs/c");
     assert.equal(doc.getElementById("relative").getAttribute("aria-current"), "page", `precommit ${precommit}`);
   }
+});
+
+// A pass over many links reads the document once: the lookups of its base
+// and of its address do not grow with the number of links.
+const countingDocument = (href, base, links) => {
+  const doc = makeDocument(h("html", {}, h("head", {}, ...(base === null ? [] : [h("base", { href: base })])), h("body", {}, ...links)));
+  withWindow(doc, href);
+  const counts = { base: 0, url: 0 };
+  class Counting extends Document {
+    get URL() {
+      counts.url++;
+      return super.URL;
+    }
+    querySelector(selector) {
+      if (selector === "base[href]") counts.base++;
+      return super.querySelector(selector);
+    }
+    get baseURI() {
+      counts.base++;
+      return super.baseURI;
+    }
+  }
+  Object.setPrototypeOf(doc, Counting.prototype);
+  return { doc, counts };
+};
+
+test("a pass looks the base up once, however many links it marks", (t) => {
+  quiet(t);
+  for (const [base, shown] of [[null, false], [null, true], ["https://site.test/docs/", false], ["https://site.test/docs/", true]]) {
+    const lookups = [20, 200].map((n) => {
+      const links = Array.from({ length: n }, (_, i) => h("a", { href: i === 0 ? "c" : `d${i}`, id: `l${i}` }));
+      const { doc, counts } = countingDocument("https://site.test/docs/c", base, links);
+      const bind = () => startRuntime(doc, {}, { token: "T" });
+      if (shown) showing(doc, "https://site.test/docs/c", bind);
+      else bind();
+      assert.equal(doc.getElementById("l0").getAttribute("aria-current"), "page", `${base} ${shown}`);
+      assert.equal(doc.getElementById("l1").getAttribute("aria-current"), null);
+      return counts;
+    });
+    for (const kind of ["base", "url"]) {
+      const [few, many] = lookups.map((counts) => counts[kind]);
+      assert.equal(few, many, `${kind} ${base} ${shown}: ${few} and ${many}`);
+      assert.ok(many <= 2, `${kind} ${base} ${shown}: ${many}`);
+    }
+  }
+});
+
+test("a pass after the base changed reads the new base", () => {
+  const doc = on("https://site.test/docs/c", h("a", { href: "c", id: "rel" }));
+  const head = h("head", {}, h("base", { href: "https://site.test/docs/" }));
+  doc.documentElement.insertBefore(head, doc.body);
+  const rel = doc.getElementById("rel");
+  markCurrent(rel);
+  assert.equal(rel.getAttribute("aria-current"), "page");
+  head.firstChild.setAttribute("href", "https://site.test/other/");
+  markCurrent(rel);
+  assert.equal(rel.getAttribute("aria-current"), null);
+  startRuntime(doc, {}, { token: "T" });
+  assert.equal(rel.getAttribute("aria-current"), null);
+  head.firstChild.setAttribute("href", "https://site.test/docs/");
+  startRuntime(doc, {}, { token: "T" });
+  assert.equal(rel.getAttribute("aria-current"), "page");
 });

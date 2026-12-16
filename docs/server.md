@@ -485,7 +485,7 @@ The answers, by request:
 
 | Request | Answer |
 | --- | --- |
-| page, an error page renders | the status, the error page, `X-Templstack-Page` for `GET` and `HEAD`; the same for `X-Templstack-Navigate: 1`, so the runtime shows it in place |
+| page, an error page renders | the status, the error page, `X-Templstack-Page` and `Vary: X-Templstack-Navigate` for `GET` and `HEAD`; the same for `X-Templstack-Navigate: 1`, so the runtime shows it in place |
 | page, no error page renders | the status, its text, no `X-Templstack-Page`; a link to it loads as a document |
 | procedure call | the status, its text, `Cache-Control: no-store` |
 | shard request | the status, its text, `no-store`, no token |
@@ -609,7 +609,9 @@ a site-wide sign-in must then let the browser files and the sign-in page pass.
 The browser files (runtime modules, `exprs.js`, `pages.js`, the stylesheet)
 arrive already gzip-compressed, with `Content-Encoding: gzip`, when the browser
 accepts it: a compression middleware must pass on an answer that carries
-`Content-Encoding`, or it compresses the file twice.
+`Content-Encoding`, or it compresses the file twice. Page answers are not
+compressed by the framework: compress them in such a wrapper or at the proxy,
+adding `Accept-Encoding` to the page's `Vary`, not replacing it.
 
 ## When something fails
 

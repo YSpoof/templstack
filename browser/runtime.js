@@ -152,9 +152,10 @@ const bindText = (start, spec, ctx) => {
  * last sibling), with their subtrees, and marks the links among them that
  * point at the page on screen (current.js). A page without its token gets
  * no mark, as it gets no binding. Links fetched ahead once visible are
- * watched while ctx.owner lives (prefetch.js).
+ * watched while ctx.owner lives (prefetch.js). pass holds what the marks
+ * read of the document once for the whole walk (current.js).
  */
-const walk = (first, stop, ctx) => {
+const walk = (first, stop, ctx, pass = {}) => {
   for (let node = first; node && node !== stop; node = nextSibling(node)) {
     if (nodeType(node) === elementNode) {
       // An HTML noscript element's content is text with scripting on, as
@@ -163,9 +164,9 @@ const walk = (first, stop, ctx) => {
       // ordinary element. A whole kept element is static (keep.js).
       if (isHtmlNoscript(node) || staticKept(node, ctx.token, ctx.dev)) continue;
       bindElement(node, ctx);
-      if (ctx.token !== null) markCurrent(node);
+      if (ctx.token !== null) markCurrent(node, pass);
       observeLink(node, ctx.owner);
-      walk(firstChild(node), null, ctx);
+      walk(firstChild(node), null, ctx, pass);
       continue;
     }
     if (nodeType(node) !== commentNode) continue;

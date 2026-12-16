@@ -7,10 +7,10 @@ explains them. Every entry was checked against the code.
 
 | Name | Meaning |
 | --- | --- |
-| `X-Templstack-Page: BUILD` | response: a page the framework rendered, for `GET` and `HEAD`; `docs/navigation.md`. Request: the build of the page on every request the runtime makes with `X-Templstack-Request: 1`; another build is answered 412 with the server's build, and the page reloads once; `docs/shards.md` |
+| `X-Templstack-Page: BUILD` | response: a page the framework rendered, for `GET` and `HEAD`, with `Vary: X-Templstack-Navigate`; `docs/navigation.md`. Request: the build of the page on every request the runtime makes with `X-Templstack-Request: 1`; another build is answered 412 with the server's build, and the page reloads once; `docs/shards.md` |
 | `X-Templstack-Request: 1` | request: required on procedure calls and shard requests; `docs/server.md` |
 | `X-Templstack-Token` | response of a shard request: the token of that render; `docs/security.md` |
-| `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx; `docs/navigation.md` |
+| `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md` |
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
 | `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, which no click may ever use; a server may leave it out of its page views, but must answer it as any page fetch; `docs/navigation.md` |
 | `X-Templstack-Refresh: NAME,NAME` | response of a successful procedure call: the shards `cx.Refresh` named, which the browser renders again; `docs/shards.md` |
@@ -183,9 +183,11 @@ The `.gitignore` lines:
 runtime loads at start (its static imports, `exprs.js`, `pages.js` and the
 navigation module with its imports; not `dev.js` or the service worker's
 module), so the browser asks for all of them while it reads the page. The
-list is read from the modules' import statements. Each link costs every page
-about 92 B, 35 B more with a 26-character nonce: 4.2 KB for the 46 links of
-today's runtime, about 320 B when the application compresses its pages; preload links do not count in the head digest. With a
+list is read from the modules' import statements. Each link costs every document load
+about 91 B, 35 B more with a 26-character nonce: 5.2 KB for the 57 links of
+today's runtime (7.2 KB with nonces), about 380 B when the application
+compresses its pages; the answer to a navigation in place leaves them out, and
+preload links do not count in the head digest. With a
 nonce in the render (`templ.WithNonce`), `@ui.Scripts()` writes it on the
 script element and on each link, so the runtime loads under a nonce-based
 content security policy (`docs/security.md`); it does not change the head

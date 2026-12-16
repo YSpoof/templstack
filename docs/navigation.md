@@ -202,6 +202,14 @@ A `link` counts when it loads a stylesheet: its `rel` holds `stylesheet`, it has
 `manifest`, `modulepreload` and preloads of scripts or fonts do not. A page
 without a head element has no digest and loads as a document.
 
+The answer to a navigation in place (`X-Templstack-Navigate: 1`, a prefetch
+included) leaves out the module preload links of `ui.Scripts`, which the runtime
+that asked has loaded already; the rest of the page, the digest included, is
+the document's. So page answers to `GET` and `HEAD` carry `Vary:
+X-Templstack-Navigate`, and a cache must not hand the short form to a document
+load. A cache or CDN that ignores `Vary` on this header and does: the document
+still works, its modules only load later, without preloading.
+
 The head of a page should be the same on every request: inline script or style
 text that differs per request (a timestamp, a per-user value) gives every page
 another digest, so links to it always load a new document. Put per-request data

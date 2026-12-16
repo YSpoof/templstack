@@ -373,7 +373,7 @@ func behind(m *link.Middleware, h http.Handler) http.Handler {
 		r, report := collectFailures(r)
 		defer report()
 		switch {
-		case (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.Header.Get(navigateHeader) == "1":
+		case (r.Method == http.MethodGet || r.Method == http.MethodHead) && navigates(r):
 			rw = &redirectWriter{ResponseWriter: rw, r: r, page: true}
 		case r.Method == http.MethodPost && r.Header.Get(requestHeader) == "1": // a form submission of the runtime
 			rw = &redirectWriter{ResponseWriter: rw, r: r}

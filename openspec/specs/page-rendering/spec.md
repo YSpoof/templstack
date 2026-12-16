@@ -852,10 +852,11 @@ rel="modulepreload" href="URL">` in the runtime directory for each module
 other than `runtime.js` of the start-up graph: the modules `runtime.js`
 imports statically, directly or not, then `exprs.js`, `pages.js` and the
 static graph of the navigation module, breadth-first. Each link SHALL carry
-the render's nonce when it has one, and no `crossorigin` attribute.
+the render's nonce when it has one, and no `crossorigin` attribute, for a
+request without `X-Templstack-Navigate: 1`.
 
 #### Scenario: Links of a page
-- **WHEN** a page with `@ui.Scripts()` is rendered
+- **WHEN** a page with `@ui.Scripts()` is rendered for a request without `X-Templstack-Navigate: 1`
 - **THEN** one preload link per module of the start-up graph but `runtime.js` precedes the script element, each in the runtime directory, among them `dom.js`, `exprs.js`, `pages.js` and `navigate.js`
 
 #### Scenario: Modules not preloaded
@@ -873,6 +874,25 @@ the render's nonce when it has one, and no `crossorigin` attribute.
 #### Scenario: Head digest
 - **WHEN** two pages of one build differ only in their preload links' nonces
 - **THEN** their head digests are equal
+
+### Requirement: Navigation answers leave out the preload links
+`ui.Scripts()` SHALL write no preload link when the request carries
+`X-Templstack-Navigate: 1`, a prefetch included: the runtime that asked has
+its modules loaded. The rest of the page, the head digest included, SHALL be
+the same as in the answer to a document load. A page answer to GET or HEAD,
+an error page included, SHALL carry `Vary: X-Templstack-Navigate`, once.
+
+#### Scenario: Navigation in place
+- **WHEN** a page is requested with `X-Templstack-Navigate: 1`, with or without `X-Templstack-Prefetch: 1`
+- **THEN** the answer holds no preload link, and its script element and head digest are those of the document answer
+
+#### Scenario: Document load
+- **WHEN** the same page is requested without the header
+- **THEN** its preload links are written as before
+
+#### Scenario: Vary
+- **WHEN** a page, or an error page, is answered to GET, and a middleware set `Vary: Cookie` before
+- **THEN** `Vary` holds `Cookie` and `X-Templstack-Navigate`, the latter once
 
 ### Requirement: Preload list follows the import graph
 The preload list SHALL be computed once from the import and

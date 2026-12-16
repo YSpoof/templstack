@@ -17,7 +17,7 @@ import (
 func routeRedirect(w http.ResponseWriter, r *http.Request, to string, status int) {
 	w.Header().Add("Vary", navigateHeader)
 	safe := r.Method == http.MethodGet || r.Method == http.MethodHead
-	if safe && r.Header.Get(navigateHeader) == "1" {
+	if safe && navigates(r) {
 		writeRedirectAnswer(w, to, currentBuild())
 		return
 	}

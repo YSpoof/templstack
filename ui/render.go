@@ -25,7 +25,8 @@ import (
 // a status (Fail) answers with the plain answer of that status, without
 // any of the page, and is not logged. A page rendered for GET or HEAD carries the header X-Templstack-Page with the
 // program's build, the one its script element announces, which the browser
-// runtime requires before it shows a page in place. Every answer carries
+// runtime requires before it shows a page in place, and Vary:
+// X-Templstack-Navigate (see Scripts). Every answer carries
 // Cache-Control: private, no-cache, unless the application set a
 // Cache-Control before. A prefetch of the runtime that carries a flash
 // cookie is answered 204 No Content without running page (Flashed).
@@ -93,6 +94,8 @@ func servePage(page func(r *http.Request) templ.Component, errorPages link.Error
 		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if r.Method == http.MethodGet || r.Method == http.MethodHead {
 			rw.Header().Set(pageHeader, build)
+			// Scripts varies by it.
+			rw.Header().Add("Vary", navigateHeader)
 		}
 		privateCache(rw.Header())
 		rw.WriteHeader(out.status)
@@ -245,6 +248,9 @@ func Wrap(outer, inner templ.Component) templ.Component {
 //	<script type="module" src="/_templstack/runtime-HASH/runtime.js" nonce="N" data-templstack-token="T" data-templstack-build="B" data-templstack-head="D"></script>
 //
 // HASH names the runtime's modules (see Assets), the same in every mode.
+// The links are left out of the answer to a navigation in place (a request
+// with X-Templstack-Navigate: 1), whose runtime loaded the modules already;
+// the rest of the page, the head digest included, is the same.
 func Scripts() templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		// In development mode the attribute holds the identity of the build
@@ -261,9 +267,20 @@ func Scripts() templ.Component {
 		if n := templ.GetNonce(ctx); n != "" {
 			nonce = ` nonce="` + templ.EscapeString(n) + `"`
 		}
-		_, err := io.WriteString(w, preloadLinks(nonce)+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+`></script>`)
+		links := ""
+		if !navigating(ctx) {
+			links = preloadLinks(nonce)
+		}
+		_, err := io.WriteString(w, links+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+`></script>`)
 		return err
 	})
+}
+
+// navigating reports whether the render is for the runtime's navigation in
+// place (or a prefetch for one), which loaded the runtime's modules before.
+func navigating(ctx context.Context) bool {
+	rc := render.From(ctx)
+	return rc != nil && rc.Request != nil && navigates(rc.Request)
 }
 
 // runtimeScriptStart returns the start of the runtime's script element up

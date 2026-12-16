@@ -186,7 +186,7 @@ func sendFlash(h http.Header, status int, f render.FlashState, plain bool) {
 // for any prefetch. r carries the request record (install).
 func declinePrefetch(rw http.ResponseWriter, r *http.Request) bool {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead ||
-		r.Header.Get(navigateHeader) != "1" || r.Header.Get(prefetchHeader) != "1" {
+		!navigates(r) || r.Header.Get(prefetchHeader) != "1" {
 		return false
 	}
 	rec := render.RequestFrom(r.Context())

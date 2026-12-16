@@ -468,7 +468,7 @@ generated one is the application's to check. Never set
   fast as the visitor likes.
 - No security headers: the framework sets only `X-Templstack-Page`,
   `-Token`, `-Redirect`, `-Stay`, `-Flash`, `-Refresh`, `-Emit`, `-Poll` and `-Digest` (same prefix),
-  and `Vary` (redirects), `Retry-After` (the 503 of a server full of live connections),
+  and `Vary` (page answers, redirects), `Retry-After` (the 503 of a server full of live connections),
   `Cache-Control`, `ETag`, `Content-Type`, `Accept-Ranges`, `Content-Encoding: gzip`, `Vary: Accept-Encoding` (serving the browser
   files), `Service-Worker-Allowed: /` (the service worker), `Location` (the clean-path redirect and redirects), `Allow`
   (405), `X-Accel-Buffering: no` and `X-Content-Type-Options: nosniff` (streams, live connections; the latter on error answers too,

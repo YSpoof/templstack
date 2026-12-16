@@ -77,6 +77,31 @@ const segmentsOf = (pathname) => {
 };
 
 /**
+ * pageAt prepares location, the address of the page on screen, for matches:
+ * its parsed form and its decoded segments, which no link changes.
+ */
+const pageAt = (location) => {
+  const here = parseUrl(location);
+  return { location, here, have: here === null ? [] : segmentsOf(here.pathname) };
+};
+
+/**
+ * matches is isCurrent against a page prepared by pageAt.
+ */
+const matches = (href, page, mode) => {
+  if (mode !== "exact" && mode !== "prefix") return false;
+  if (href.includes("#")) return false;
+  const { here, have } = page;
+  const url = parseUrl(href, page.location);
+  if (url === null || here === null || url.origin !== here.origin) return false;
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  const want = segmentsOf(url.pathname);
+  if (mode === "exact") return want.length === have.length && want.every((segment, i) => segment === have[i]);
+  if (url.pathname === "/") return true;
+  return want.length <= have.length && want.every((segment, i) => segment === have[i]);
+};
+
+/**
  * isCurrent reports whether a link to href (as written, resolved against
  * location) points at the page at location, the rule the table
  * testdata/current.json pins: an http(s) URL of location's origin without
@@ -84,19 +109,7 @@ const segmentsOf = (pathname) => {
  * segments ("prefix"; "/" covers every path), a final slash left out of
  * both. The query is ignored; any other mode is "off".
  */
-export const isCurrent = (href, location, mode) => {
-  if (mode !== "exact" && mode !== "prefix") return false;
-  if (href.includes("#")) return false;
-  const here = parseUrl(location);
-  const url = parseUrl(href, location);
-  if (url === null || here === null || url.origin !== here.origin) return false;
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-  const want = segmentsOf(url.pathname);
-  const have = segmentsOf(here.pathname);
-  if (mode === "exact") return want.length === have.length && want.every((segment, i) => segment === have[i]);
-  if (url.pathname === "/") return true;
-  return want.length <= have.length && want.every((segment, i) => segment === have[i]);
-};
+export const isCurrent = (href, location, mode) => matches(href, pageAt(location), mode);
 
 /**
  * modeOf returns how el matches: "off" when el or an ancestor carries
@@ -138,23 +151,36 @@ export const showing = (document, url, bind) => {
 };
 
 /**
- * markCurrent sets aria-current="page" on el when it is a link to the page
- * on screen, and removes the one it set when it no longer is. Anything else
- * is left alone.
+ * pageOf returns what a marking pass needs of document and no link changes:
+ * the page on screen, and the base its links' relative hrefs resolve
+ * against.
  */
-export const markCurrent = (el) => {
-  if (!isLink(el)) return;
-  const document = ownerDocument(el);
-  if (document === null) return;
+const pageOf = (document) => {
   const shown = shownAt.get(document);
-  const location = shown ?? get(document, "URL");
   /**
    * Without a base element of its own, the document's base is the address
    * bar's URL, which may still be the one before a redirect: a relative
    * href resolves against the page being shown instead.
    */
   const base = shown !== undefined && call(document, "querySelector", "base[href]") === null ? shown : get(document, "baseURI");
+  return { ...pageAt(shown ?? get(document, "URL")), base };
+};
+
+/**
+ * markCurrent sets aria-current="page" on el when it is a link to the page
+ * on screen, and removes the one it set when it no longer is. Anything else
+ * is left alone. A pass over many links (runtime.js walk) hands every call
+ * the same pass object, which holds the page after the first link, so the
+ * document is read once per pass, not once per link; a call without one is
+ * a pass of its own.
+ */
+export const markCurrent = (el, pass = {}) => {
+  if (!isLink(el)) return;
+  const document = ownerDocument(el);
+  if (document === null) return;
+  pass.page ??= pageOf(document);
+  const { base } = pass.page;
   const href = parseUrl(getAttribute(el, "href"), base)?.href ?? "";
-  if (href !== "" && isCurrent(href, location, modeOf(el))) setMark(el, "aria-current", "page");
+  if (href !== "" && matches(href, pass.page, modeOf(el))) setMark(el, "aria-current", "page");
   else clearMark(el, "aria-current", "page");
 };

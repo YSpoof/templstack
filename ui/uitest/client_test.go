@@ -266,3 +266,15 @@ func TestPathAsSent(t *testing.T) {
 		t.Errorf("an encoded path: %d", a.Status)
 	}
 }
+
+// A navigation in place and a document load of the same page give the same
+// Clean output.
+func TestNavigationCleanEqualsDocument(t *testing.T) {
+	inModes(t, func(t *testing.T) {
+		c := New(t, fixture.App())
+		doc, nav := c.Get("/"), c.Navigate("/")
+		if doc.Status != http.StatusOK || nav.Status != http.StatusOK || doc.Clean() != nav.Clean() {
+			t.Errorf("document %d\n%s\nnavigation %d\n%s", doc.Status, doc.Clean(), nav.Status, nav.Clean())
+		}
+	})
+}
