@@ -44,6 +44,7 @@ var exported = []string{
 	"Client.StreamFirst func(n int, stream any, args ...any) *Answer",
 	"Client.Submit func(page string, form any, values url.Values, options ...SubmitOption) *Answer",
 	"Client.With func(t testing.TB) *Client",
+	"Direct func(field, filename string, content []byte) SubmitOption",
 	"Event struct",
 	"Event.Detail string",
 	"Event.Name string",
@@ -54,6 +55,7 @@ var exported = []string{
 	"New func(t testing.TB, h http.Handler) *Client",
 	"NewPlain func(t testing.TB, h http.Handler, host string) *Client",
 	"Placement struct",
+	"Stored func(field, ref, name, typ string, size int64) SubmitOption",
 	"SubmitOption struct",
 	"Value func[R any](a *Answer) R",
 }

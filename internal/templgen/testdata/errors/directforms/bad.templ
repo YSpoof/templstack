@@ -1,0 +1,11 @@
+package directforms
+
+templ Bad() {
+	<form { post.Attrs()... }>
+		<p>{ post.Error("Cover") }</p>
+		<p>{ post.Error("Files") }</p>
+		<p>{ post.Error("Cover.Ref") }</p>
+		<p>{ post.Error("Files.0.Ref") }</p>
+		<p>{ post.Name("Files", 0, "Ref") }</p>
+	</form>
+}

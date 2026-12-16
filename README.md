@@ -45,6 +45,8 @@ Experimental. What works, each with its guide and its example
 - Repeated rows in a form, added and removed without JavaScript:
   `docs/forms.md`; `formrows`.
 - File uploads with progress and `f.Cancel()`: `docs/forms.md`; `uploads`.
+- Uploads straight to object storage (`ui.Direct`): `docs/directuploads.md`;
+  `directuploads`.
 - Staying on the page after a submission, and resetting a form:
   `docs/forms.md`; `forms`.
 - Flash messages: `docs/sessions.md`, `docs/forms.md`; `forms`.

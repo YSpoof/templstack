@@ -1,0 +1,55 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Page is the page for /: the form and the posts saved. With JavaScript
+// the runtime uploads the chosen files straight to the store at submit,
+// showing the progress, then submits the form with a reference per file;
+// Cancel stops it. Without JavaScript a chosen file is refused with the
+// error "needs JavaScript to upload".
+//
+//templstack:page
+templ Page() {
+	{{ v := post.Values(Post{}) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Direct uploads</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Upload straight to storage</h1>
+			<form { post.Attrs()... }>
+				<p class="form-error" role="alert">{ post.Error("") }</p>
+				<p><label>Title <input name="Title" value={ v.Title }/></label> <span class="title-error">{ post.Error("Title") }</span></p>
+				<p><label>Cover <input name="Cover" type="file" accept="image/*"/></label> <span class="cover-error">{ post.Error("Cover") }</span></p>
+				<p><label>Files <input name="Files" type="file" multiple/></label> <span class="files-error">{ post.Error("Files") }</span></p>
+				<p>
+					<progress max="1" value={ post.Progress() } hidden?={ !post.Pending() }></progress>
+					<span class="bytes" hidden?={ !post.Pending() }>{ Format(post.Sent() / 1024) } of { Format(post.Total() / 1024) } KiB</span>
+				</p>
+				<button class="submit" disabled?={ post.Pending() }>Save</button>
+				<button class="cancel" type="button" disabled?={ !post.Pending() } { on.Click(func() { post.Cancel() })... }>Cancel</button>
+				<span class="failed">{ post.Failed() }</span>
+			</form>
+			<h2>Saved</h2>
+			<ul class="saved">
+				for _, s := range saved() {
+					<li>
+						<span class="title">{ s.Title }</span>
+						for _, f := range s.Files {
+							<span class="file">{ f.Name } ({ kib(f.Size) })</span>
+						}
+					</li>
+				}
+			</ul>
+		</body>
+	</html>
+}

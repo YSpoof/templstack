@@ -479,7 +479,9 @@ generated one is the application's to check. Never set
   `pages.js`, `dev.js` and, under the tree's `ServiceWorker`, `workerRegister.js`
   (a `script-src` path ending in `/_templstack/` covers them); no inline script, no `eval`, no
   `new Function`; `fetch` and `EventSource` go to your own origin, so
-  `connect-src 'self'` is needed; the runtime sets styles through the style
+  `connect-src 'self'` is needed, plus the storage's origin for a form with
+  `ui.Direct`, whose files the runtime PUTs there (`docs/directuploads.md`);
+  the runtime sets styles through the style
   object, and `script-src 'self'` is enough for scripts (style attributes: see
   the notes below). Under
   `require-trusted-types-for 'script'` shards, navigation in place and the
@@ -564,6 +566,24 @@ The rules: `docs/sessions.md`, "Security" [`ui/cookie.go`, `ui/session.go`].
 - Uploads: a file's name is the visitor's, never a path, and megabytes long
   unless the function checks its length; its type; what a request keeps in
   memory and on disk: `docs/forms.md`, "Uploads and security".
+- Direct uploads (`ui.Direct`, `docs/directuploads.md`): the runtime makes
+  its first cross-origin requests, PUTs of the files' parts, only to URLs a
+  same-origin hook answered; the server refuses a URL that is not https
+  (http for a loopback host or a plain HTTP page: development mode, or a
+  request without TLS through `ui.PlainHTTP`, as for cookies), carries user
+  information or a fragment, and the runtime an answer reached by a
+  redirect. The hooks need `X-Templstack-Request: 1` and JSON, as a
+  procedure, behind the form's checks and the page's middleware; 1 MiB per
+  request. The file's name, type and size are the visitor's claim: check
+  the real size in `Complete`. The application's reference is sealed (HMAC
+  under a key derived from `ui.Secret`, bound to the form, its instance,
+  the field and the kind of token, 24 hours), so the function receives only
+  references a `Complete` accepted. A stored token is a bearer value for 24
+  hours: whoever holds it can submit it to this form, repeatedly. Record
+  the visitor at `Begin`; in the function accept only their references,
+  each attached once. Put a form with `Direct` behind authentication or a
+  rate limit: anyone who can load the page can create uploads at the
+  store. The bucket's CORS must expose the collected header.
 
 ## Requests of an older page
 

@@ -65,7 +65,8 @@ var signUp = ui.NewForm("forms.signUp", func(cx *ui.Cx, in SignUp) error {
 A field's name in the form is its Go field name; a field of a nested struct
 is `Outer.Inner` (`Address.City`). Field types: `string`, `int`, `float64`,
 `bool`, named types of these, slices of `string`, `int` or `float64` (every
-value of a repeated name, in order), the file fields of "File uploads",
+value of a repeated name, in order), the file fields of "File uploads", the
+stored files of `docs/directuploads.md`,
 slices of structs (the rows of "Rows", `Items.0.Description`), and structs of
 these, at most 8 levels.
 Fields are exported, named in ASCII and untagged; embedded fields, slices of
@@ -257,6 +258,10 @@ var upload = ui.NewForm("uploads.upload", func(cx *ui.Cx, in Upload) error {
   text value other than the empty one for a file field, a second file for a
   one-file field, a file name over 255 bytes, a name that is no field, or a
   malformed body is 400.
+- Files that go straight from the browser to object storage, never through
+  the application, are `ui.StoredFile` fields with the option `ui.Direct`:
+  `docs/directuploads.md`. `_upload` is a reserved query name of a form's
+  address: a form POST with it is a request of those hooks.
 - A file field takes errors as any field: `ui.Invalid("Avatar", ...)`,
   `f.Error("Avatar")`. After a failed document submission `f.Values(...)`
   gives the text values sent and no files (`nil`, an empty slice): the files
@@ -763,8 +768,7 @@ tag, an error on a whole row or on the row slice (a form-level error or one
 on a row's field covers them), a list rendered in the browser by the
 framework (rows in place are a shard); a one-time token against a second
 submission without JavaScript. For uploads: streaming a file to the function while it arrives,
-resumable or chunked uploads, uploads straight to object storage, drag and
-drop, image previews, a rule per file of the framework's, progress for a form
+resumable or chunked uploads through the application, drag and drop, image previews, a rule per file of the framework's, progress for a form
 without a file field. Flash messages are
 `ui.Flash` (`docs/sessions.md`). A `<form method="get">` is a page request, not
 one of these.

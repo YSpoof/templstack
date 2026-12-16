@@ -15,7 +15,8 @@ import (
 	"github.com/yspoof/templstack/ui/internal/link"
 )
 
-// SubmitOption is an option of Client.Submit: InPlace, File or FileType.
+// SubmitOption is an option of Client.Submit: InPlace, File, FileType,
+// Direct or Stored.
 type SubmitOption struct {
 	apply func(*submission)
 }
@@ -24,6 +25,7 @@ type SubmitOption struct {
 type submission struct {
 	inPlace bool
 	files   []upload
+	stored  []stored // direct.go
 }
 
 // upload is a file of a submission.
@@ -63,7 +65,8 @@ func FileType(field, filename, contentType string, content []byte) SubmitOption 
 // rows included (Items.0.Description); values may hold what the form's
 // input cannot, such as "abc" for an int. A form with a file field is sent
 // as multipart/form-data, a file field without File as the empty part a
-// browser sends; any other form URL-encoded. form may be an instance,
+// browser sends; any other form URL-encoded. A stored file field (ui.Direct)
+// without Direct or Stored is sent empty. form may be an instance,
 // f.At(key): the submission carries its key.
 func (c *Client) Submit(page string, form any, values url.Values, options ...SubmitOption) *Answer {
 	c.t.Helper()
@@ -75,7 +78,7 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 	var s submission
 	for _, o := range options {
 		if o.apply == nil {
-			c.t.Fatalf("uitest.Submit: an option not made by InPlace, File or FileType")
+			c.t.Fatalf("uitest.Submit: an option not made by InPlace, File, FileType, Direct or Stored")
 		}
 		o.apply(&s)
 	}
@@ -84,6 +87,10 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 		if !slices.Contains(fileFields, f.field) {
 			c.t.Fatalf("uitest.Submit: %q is no file field of form %s", f.field, name)
 		}
+	}
+	values, refused := c.withStored(values, target, name, s)
+	if refused != nil {
+		return refused
 	}
 	kind := link.Submission
 	if s.inPlace {

@@ -186,6 +186,10 @@ func fieldPaths(t types.Type, prefix string, depth int, rows map[string][]string
 	}
 	var out []string
 	for f := range st.Fields() {
+		if storedFile(f.Type()) {
+			out = append(out, prefix+f.Name())
+			continue
+		}
 		if _, nested := f.Type().Underlying().(*types.Struct); nested {
 			out = append(out, fieldPaths(f.Type(), prefix+f.Name()+".", depth+1, rows)...)
 			continue
@@ -202,6 +206,21 @@ func fieldPaths(t types.Type, prefix string, depth int, rows map[string][]string
 		out = append(out, prefix+f.Name())
 	}
 	return out
+}
+
+// storedFile reports whether t is ui.StoredFile, the alias of
+// render.StoredFile, or a slice of it: a leaf of the field rule, neither a
+// struct of fields nor rows.
+func storedFile(t types.Type) bool {
+	if slice, ok := t.Underlying().(*types.Slice); ok {
+		t = slice.Elem()
+	}
+	named, ok := types.Unalias(t).(*types.Named)
+	if !ok {
+		return false
+	}
+	obj := named.Obj()
+	return obj.Pkg() != nil && obj.Pkg().Path() == "github.com/yspoof/templstack/internal/render" && obj.Name() == "StoredFile"
 }
 
 // withForms returns src[start:end] with the form edits inside it made.

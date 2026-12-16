@@ -23,7 +23,10 @@ import (
 // place. A form with a file field also gets enctype="multipart/form-data",
 // and its marker is [NAME, LIMIT], LIMIT its upload limit in bytes. An
 // instance with a key (ui.Form.At) adds _key to the action and has the
-// marker [NAME, LIMIT, KEY], LIMIT 0 for a form without a file field. In a
+// marker [NAME, LIMIT, KEY], LIMIT 0 for a form without a file field. A
+// form whose stored file fields upload straight to storage (ui.Direct) has
+// the marker [NAME, 0, KEY, FIELDS], KEY "" for the form itself and FIELDS
+// the paths of those fields, sorted. In a
 // shard rendered again, or outside HTTP, the action is "?_form=NAME" (and
 // "&_key=KEY"): the runtime posts to the document's URL. It panics when
 // form is no form, and when the form's package is behind middleware that
@@ -39,14 +42,18 @@ func FormRef(ctx context.Context, form any) templ.Attributer {
 	}
 	entry := []any{name}
 	limit, multipart := render.FormUpload(name)
+	stored := render.FormDirect(name)
 	if multipart {
 		attrs = append(attrs, templ.KeyValue[string, any]{Key: "enctype", Value: "multipart/form-data"})
 	}
-	if multipart || key != "" {
+	if multipart || key != "" || stored != nil {
 		entry = append(entry, limit)
 	}
-	if key != "" {
+	if key != "" || stored != nil {
 		entry = append(entry, key)
+	}
+	if stored != nil {
+		entry = append(entry, stored)
 	}
 	marker, _ := json.Marshal(entry) // strings and a number: cannot fail
 	return append(attrs, templ.KeyValue[string, any]{Key: "data-ts-form", Value: render.Marker(ctx, string(marker))})

@@ -15,6 +15,9 @@ const minSecret = 32
 // secret, one per use; it never uses the secret itself as a key.
 type derivedKeys struct {
 	flash []byte // seals the flash's cookie
+	// begun and stored seal the references of direct uploads: begun ones
+	// between the hooks, stored ones in a submission (formdirect.go).
+	begun, stored []byte
 }
 
 // secretKeys holds the keys derived from the last secret Secret set: at
@@ -30,10 +33,12 @@ func init() {
 }
 
 // Secret sets the program's secret, from which the framework derives the
-// keys of what it seals: today the flash's cookie. Without it each process
-// seals with a random key of its own, so a flash written before a redirect
-// by one replica of a program is not shown when another replica, or the
-// program after a restart, renders the destination. Call Secret at start,
+// keys of what it seals: the flash's cookie and the references of direct
+// uploads (Direct). Without it each process seals with a random key of its
+// own, so a flash written before a redirect by one replica of a program is
+// not shown when another replica, or the program after a restart, renders
+// the destination, and an upload begun on one replica cannot be completed
+// or submitted on another. Call Secret at start,
 // before serving, with the same value in every replica, such as 32 random
 // bytes from the application's secret store; keep it out of the
 // repository. Give each program and each environment its own secret: a
@@ -47,7 +52,11 @@ func Secret(key []byte) error {
 	if len(key) < minSecret {
 		return fmt.Errorf("ui.Secret: the key is %d bytes; at least %d are needed", len(key), minSecret)
 	}
-	secretKeys.Store(&derivedKeys{flash: derivedKey(key, "templstack flash cookie")})
+	secretKeys.Store(&derivedKeys{
+		flash:  derivedKey(key, "templstack flash cookie"),
+		begun:  derivedKey(key, "templstack directUpload begun"),
+		stored: derivedKey(key, "templstack directUpload stored"),
+	})
 	return nil
 }
 

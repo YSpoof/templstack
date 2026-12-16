@@ -1,0 +1,3 @@
+bad.templ:7:19: Post has no field "Cover.Ref": Error takes "" for the form's own error or a field path such as "Email" or "Address.City"
+bad.templ:8:19: Post has no field "Files.0.Ref": Error takes "" for the form's own error or a field path such as "Email" or "Address.City"
+bad.templ:9:18: Post has no row field "Files": Name takes the path of a slice of structs, such as "Items"

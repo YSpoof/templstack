@@ -349,6 +349,15 @@ func TestSignUp(t *testing.T) {
   `uitest.File("Avatar", "a.png", data)` adds a file, its content type from
   the extension; `uitest.FileType` states it. A file field without a file
   gets the empty part a browser sends, and arrives as `nil`.
+- A form with `ui.Direct` (`docs/directuploads.md`):
+  `uitest.Direct("Cover", "a.png", data)` uploads the file as the runtime
+  does, the begin hook, a PUT of each part to its URL over a plain HTTP
+  client, sign for the parts without a URL, the complete hook, then sends
+  its stored token with the form; serve the URLs from the test
+  (`httptest.Server`). A begin or complete refused with field errors is the
+  answer `Submit` returns. `uitest.Stored("Cover", ref, name, typ, size)`
+  sends a sealed token instead, to test the function alone. A stored field
+  without either is sent empty.
 - Bodies are written as a browser writes them: line breaks in names and
   values as CRLF, and in a part's name or file name a quote, CR and LF
   percent-encoded.

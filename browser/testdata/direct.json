@@ -1,0 +1,28 @@
+{
+ "messages": {
+  "needsScript": "needs JavaScript to upload",
+  "expired": "expired: choose the file again",
+  "failed": "could not be uploaded"
+ },
+ "limits": {
+  "hookBytes": 1048576,
+  "parts": 10000,
+  "signParts": 100,
+  "abortTokens": 1000,
+  "refBytes": 1024,
+  "tagBytes": 256,
+  "urlBytes": 8192,
+  "tokenBytes": 8192,
+  "tokenSeconds": 86400
+ },
+ "browser": {
+  "inFlight": 4,
+  "retries": 3,
+  "firstWaitMs": 1000,
+  "stallMs": 60000,
+  "signBatch": 32,
+  "signBelow": 4,
+  "reuseMarginMs": 600000,
+  "keepaliveBytes": 65536
+ }
+}

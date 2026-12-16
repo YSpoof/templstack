@@ -11,9 +11,27 @@ import (
 // File uploads (form-uploads): a form whose input has a file field is a
 // multipart form, whose body is bounded by its upload limit.
 
-// FormOption changes a form created by NewForm. UploadLimit is its one
-// option.
-type FormOption struct{ uploadLimit int64 }
+// FormOption changes a form created by NewForm: UploadLimit or Direct.
+type FormOption struct {
+	uploadLimit int64
+	direct      *DirectUpload
+}
+
+// formOptions returns the upload limit of the form name with fields
+// (uploadLimit) and its direct upload hooks, nil without them
+// (directOption).
+func formOptions(name string, fields map[string]render.FormField, opts []FormOption) (limit int64, direct *DirectUpload) {
+	var limits []FormOption
+	var directs []*DirectUpload
+	for _, o := range opts {
+		if o.direct != nil {
+			directs = append(directs, o.direct)
+			continue
+		}
+		limits = append(limits, o)
+	}
+	return uploadLimit(name, fields, limits), directOption(name, fields, directs, len(limits) > 0)
+}
 
 // UploadLimit sets the most bytes the body of a submission of a form with
 // a file field may hold, files and text values together, instead of 8 MiB;
@@ -48,6 +66,12 @@ func init() {
 			return f.limit, true
 		}
 		return 0, false
+	}
+	render.FormDirect = func(name string) []string {
+		if f := lookupForm(name); f != nil && f.direct != nil {
+			return render.StoredFields(f.fields)
+		}
+		return nil
 	}
 }
 

@@ -129,7 +129,7 @@ test("an answer that a redirect led to is refused", async (t) => {
   fake(t);
   const answer = uploadFetch(url, { method: "POST" });
   FakeXhr.last.answer(200, { "Content-Type": "text/html" }, "<p>login</p>", "http://localhost/login");
-  await assert.rejects(answer, TypeError);
+  await assert.rejects(answer, (error) => error instanceof TypeError && error.redirected === true);
 });
 
 test("an abort rejects with the signal's reason and stops the request", async (t) => {

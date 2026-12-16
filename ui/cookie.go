@@ -44,10 +44,15 @@ func install(rw http.ResponseWriter, r *http.Request) (http.ResponseWriter, *htt
 	if render.RequestFrom(r.Context()) != nil {
 		return rw, r
 	}
-	plain := render.Dev || r.TLS == nil && plainDeclared(r.Context())
+	plain := plainPage(r)
 	rec := render.NewRequest(r, wireName(plain, sessionCookie), plain)
 	return &cookieWriter{ResponseWriter: rw, rec: rec}, r.WithContext(render.WithRequest(r.Context(), rec))
 }
+
+// plainPage reports whether r comes from a plain HTTP page: in development
+// mode, or without TLS through ui.PlainHTTP. A request without TLS
+// otherwise comes through a proxy that ended it: an https page.
+func plainPage(r *http.Request) bool { return render.Dev || r.TLS == nil && plainDeclared(r.Context()) }
 
 // dropCookies, deferred with its result called, drops the cookies set
 // after the call when *err is set in the end: a render that failed sends

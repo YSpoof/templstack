@@ -26,6 +26,7 @@ type form struct {
 	fields map[string]render.FormField
 	run    func(cx *Cx, in reflect.Value) error
 	limit  int64 // the upload limit of a multipart form, else 0
+	direct *DirectUpload
 	// againWarned is set once the warning of an Again answered to the
 	// runtime was logged: once per form, since a visitor chooses the header
 	// that makes a submission the runtime's.
@@ -54,7 +55,8 @@ var forms struct {
 // untagged and not embedded, of type string, int, float64, bool (or a
 // named type of one), a slice of string, int or float64 (a name given
 // several times), a *multipart.FileHeader for a file input (nil without a
-// file) or a slice of them for one with multiple, a slice of structs, or a
+// file) or a slice of them for one with multiple, a StoredFile or a slice
+// of them (below), a slice of structs, or a
 // struct of these (named Outer.Inner), at most 8 levels deep. A field's
 // name in the form is its Go name.
 //
@@ -72,6 +74,12 @@ var forms struct {
 // uploaded file is readable through Open while fn runs and removed once
 // the submission is answered.
 //
+// A field of type StoredFile, or []StoredFile for an input with multiple,
+// is filled by uploads that go straight from the browser to storage: its
+// form needs the option Direct, and the page needs JavaScript to upload.
+// Its Ref is a value Begin returned whose Complete returned nil; the
+// framework vouches for it. Name, Type and Size are the browser's claim.
+//
 // fn returns nil for success: the visitor is redirected to where
 // cx.Redirect says, or else to the page again. It returns errors made by
 // Invalid, alone or joined with errors.Join, for a failure that the page
@@ -86,7 +94,8 @@ func NewForm[T any](name string, fn func(cx *Cx, in T) error, opts ...FormOption
 	if err != nil {
 		panic(fmt.Sprintf("ui: form %q: %v", name, err))
 	}
-	f := &form{typ: typ, fields: fields, limit: uploadLimit(name, fields, opts), run: func(cx *Cx, in reflect.Value) error {
+	limit, direct := formOptions(name, fields, opts)
+	f := &form{typ: typ, fields: fields, limit: limit, direct: direct, run: func(cx *Cx, in reflect.Value) error {
 		return fn(cx, in.Interface().(T))
 	}}
 	registerForm(name, f)

@@ -62,8 +62,13 @@ func refuse(rw http.ResponseWriter, r *http.Request, e endpoint, name, reason st
 // without detail, since a panic's message may hold server details, which stay
 // in the log.
 func (e endpoint) failed(rw http.ResponseWriter, r *http.Request, name string, err error) {
-	logFailure(r, Failure{Kind: e.key, Name: name, Status: http.StatusInternalServerError, Err: err}, "ui: "+e.key+" failed", e.key, name, "error", err)
+	e.logFailed(r, name, err)
 	http.Error(rw, "500 internal server error", http.StatusInternalServerError)
+}
+
+// logFailed logs the failure err of the function called name, a 500.
+func (e endpoint) logFailed(r *http.Request, name string, err error) {
+	logFailure(r, Failure{Kind: e.key, Name: name, Status: http.StatusInternalServerError, Err: err}, "ui: "+e.key+" failed", e.key, name, "error", err)
 }
 
 // methodNotAllowed answers 405 to a request whose method is not among allow.
@@ -89,10 +94,7 @@ func checkPost(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 		methodNotAllowed(rw, http.MethodPost)
 		return false
 	}
-	// A cross-site form cannot set a custom header, and a cross-site script
-	// cannot without a CORS preflight, which is never granted here.
-	if r.Header.Get(requestHeader) != "1" {
-		refuse(rw, r, e, name, "X-Templstack-Request: 1 is required")
+	if !fromRuntime(rw, r, e, name) {
 		return false
 	}
 	if crossSite(r) {
@@ -106,6 +108,24 @@ func checkPost(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	if refuseStale(rw, r) {
 		return false
 	}
+	return jsonBody(rw, r)
+}
+
+// fromRuntime answers 403 to a request to the endpoint e without the
+// header X-Templstack-Request: 1 and reports whether it has it. A
+// cross-site form cannot set a custom header, and a cross-site script
+// cannot without a CORS preflight, which is never granted here.
+func fromRuntime(rw http.ResponseWriter, r *http.Request, e endpoint, name string) bool {
+	if r.Header.Get(requestHeader) != "1" {
+		refuse(rw, r, e, name, "X-Templstack-Request: 1 is required")
+		return false
+	}
+	return true
+}
+
+// jsonBody answers 415 to a request whose body is not JSON and reports
+// whether it is.
+func jsonBody(rw http.ResponseWriter, r *http.Request) bool {
 	if media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || media != "application/json" {
 		http.Error(rw, "415 unsupported media type: application/json is required", http.StatusUnsupportedMediaType)
 		return false

@@ -449,7 +449,10 @@ Replacing the secret loses the flashes sealed in the last 60 seconds;
 there is no rotation with several keys. Whoever learns the secret can
 forge a flash cookie's text, which templ escapes where the page shows it,
 and only for a visitor whose cookies they can already set. Nothing else is
-sealed with it today.
+sealed with it today but the references of direct uploads, under keys of
+their own derived from it (`docs/directuploads.md`): with each process's
+random secret, an upload begun on one replica cannot be completed or
+submitted on another.
 
 ## Security
 

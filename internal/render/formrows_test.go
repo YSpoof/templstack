@@ -172,12 +172,12 @@ func TestRowFields(t *testing.T) {
 			}
 		}](), "field Items.X has a tag"},
 		{reflect.TypeFor[struct{ Items []struct{ x string } }](), "field Items.x is not exported"},
-		{reflect.TypeFor[struct{ Items []*rowItem }](), "field Items is a slice of *render.rowItem: a slice field holds string, int or float64 values, *multipart.FileHeader files, or rows (structs of scalars)"},
-		{reflect.TypeFor[struct{ N int32 }](), "field N has type int32: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a slice of them, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
-		{reflect.TypeFor[struct{ N int64 }](), "field N has type int64: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a slice of them, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
-		{reflect.TypeFor[struct{ N uint64 }](), "field N has type uint64: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a slice of them, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
+		{reflect.TypeFor[struct{ Items []*rowItem }](), "field Items is a slice of *render.rowItem: a slice field holds string, int or float64 values, *multipart.FileHeader files, ui.StoredFile files, or rows (structs of scalars)"},
+		{reflect.TypeFor[struct{ N int32 }](), "field N has type int32: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
+		{reflect.TypeFor[struct{ N int64 }](), "field N has type int64: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
+		{reflect.TypeFor[struct{ N uint64 }](), "field N has type uint64: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these; use int and convert at the boundary, as int(id)"},
 		{reflect.TypeFor[struct{ N float32 }](), "or a struct of these; use float64"},
-		{reflect.TypeFor[struct{ Ns []uint64 }](), "field Ns is a slice of uint64: a slice field holds string, int or float64 values, *multipart.FileHeader files, or rows (structs of scalars); use int and convert at the boundary, as int(id)"},
+		{reflect.TypeFor[struct{ Ns []uint64 }](), "field Ns is a slice of uint64: a slice field holds string, int or float64 values, *multipart.FileHeader files, ui.StoredFile files, or rows (structs of scalars); use int and convert at the boundary, as int(id)"},
 		{reflect.TypeFor[struct{ Items []struct{ N int64 } }](), "a row holds no struct, slice or file; use int and convert at the boundary, as int(id)"},
 		// 5 + 3 + 248 = 256 bytes in row 0, 258 in row 999.
 		{named("P" + strings.Repeat("a", 247)), "field Items.Paaaa"},

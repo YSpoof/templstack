@@ -39,6 +39,7 @@ Reading order for a newcomer:
 | [daisyui](daisyui) | daisyUI through `templstack daisyui`: components as class names, light and dark themes | `docs/styles.md` |
 | [deferred](deferred) | a deferred shard: the page first, the slow part after it | `docs/shards.md` |
 | [devsignals](devsignals) | the development list of signals, `@debug.Signals()`: shown under `TEMPLSTACK_DEV=1`, nothing written without it | `docs/reactivity.md`, `docs/dev.md` |
+| [directuploads](directuploads) | files straight from the browser to object storage: `ui.StoredFile` fields, `ui.Direct` presigning parts, a fake store on another origin, progress, cancel, `uitest.Direct` | `docs/directuploads.md`, `docs/security.md` |
 | [effects](effects) | `Effect`: a function the browser calls when a value changes, one that calls a procedure | `docs/reactivity.md` |
 | [endpoints](endpoints) | `//templstack:handler`: an image and a JSON feed beside pages | `docs/routing.md` |
 | [errorhook](errorhook) | `ui.OnError`: the last failures kept in memory and listed; a chosen status not reported | `docs/server.md` |

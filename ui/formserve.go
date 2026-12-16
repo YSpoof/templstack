@@ -71,7 +71,9 @@ func formPost(h http.Handler) http.Handler {
 // of another build (refuseStale), 400 for a _key that is empty, repeated or
 // no key of an instance, 415 for a body that is not URL-encoded UTF-8, or
 // not multipart/form-data for a form with a file field. A submission that
-// passes has its body bounded by the form's limit.
+// passes has its body bounded by the form's limit. A hook request of
+// direct uploads (_upload) gets checkUpload's checks instead of the last
+// two.
 func checkForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
 	name := r.URL.Query().Get(formQuery)
 	if name == "" {
@@ -101,6 +103,10 @@ func checkForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
 	if keys, ok := r.URL.Query()[formKeyQuery]; ok && (len(keys) != 1 || !render.ValidFormKey(keys[0])) {
 		http.Error(rw, "400 bad request", http.StatusBadRequest)
 		return nil, false
+	}
+	// A hook of direct uploads (formdirecthooks.go).
+	if _, ok := r.URL.Query()[uploadQuery]; ok {
+		return f, checkUpload(rw, r, f, name)
 	}
 	limit := int64(render.FormBodyBytes)
 	if f.limit > 0 {
@@ -166,6 +172,10 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		http.NotFound(rw, r)
 		return nil, true
 	}
+	if _, ok := r.URL.Query()[uploadQuery]; ok {
+		serveDirect(rw, r, f, name)
+		return nil, true
+	}
 	// The default destination, the page's own URL, is the visitor's: one no
 	// destination can hold is refused before the body is read or the
 	// function runs, as a redirect rule refuses it, unlogged.
@@ -188,6 +198,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	// before the page renders again for a failure, whatever the function
 	// did.
 	defer cleanup()
+	openStored(values, f, tokenScope(name, r.URL.Query().Get(formKeyQuery)))
 	runtime := r.Header.Get(requestHeader) == "1"
 	if runtime {
 		flashAsEvent(r)
@@ -252,20 +263,26 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		if shown.IsValid() && len(errs) == 0 && !f.againWarned.Swap(true) {
 			slog.WarnContext(r.Context(), "ui: form shown again to a submission in place, which shows nothing: give its buttons formmethod=\"post\", or handle them in place", formEndpoint.key, name)
 		}
-		body, _ := json.Marshal(map[string]map[string]string{"errors": errs}, json.Deterministic(true)) // strings only: cannot fail
-		rw.Header().Set("Content-Type", "application/json")
-		rw.WriteHeader(http.StatusUnprocessableEntity)
-		_, _ = rw.Write(body) // the client went away; nothing to do
+		writeFieldErrors(rw, errs)
 		return nil, true
 	}
 	// The files are gone when the page renders: f.Values gives none, of
-	// the decoded input or of the one an Again gave.
+	// the decoded input or of the one an Again gave, stored ones included.
 	input := values.Input
 	if shown.IsValid() {
 		input = shown
 	}
 	outcome := &render.FormOutcome{Name: name, Key: r.URL.Query().Get(formKeyQuery), Input: render.WithoutFiles(input, f.fields), Errors: errs}
 	return r.WithContext(render.WithFormOutcome(r.Context(), outcome)), false
+}
+
+// writeFieldErrors answers 422 with the field errors errs, as the runtime
+// reads them: {"errors": {FIELD: MESSAGE}}.
+func writeFieldErrors(rw http.ResponseWriter, errs map[string]string) {
+	body, _ := json.Marshal(map[string]map[string]string{"errors": errs}, json.Deterministic(true)) // strings only: cannot fail
+	rw.Header().Set("Content-Type", "application/json")
+	rw.WriteHeader(http.StatusUnprocessableEntity)
+	_, _ = rw.Write(body) // the client went away; nothing to do
 }
 
 // runForm calls the form's function and turns a panic into an error that

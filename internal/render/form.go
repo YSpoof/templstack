@@ -29,6 +29,11 @@ func ValidFormKey(key string) bool {
 // a multipart form: its input has a file field. Package ui sets it.
 var FormUpload = func(name string) (limit int64, multipart bool) { return 0, false }
 
+// FormDirect returns the paths of the stored file fields of the form name,
+// sorted, when it uploads them straight to storage (ui.Direct), else nil.
+// Package ui sets it.
+var FormDirect = func(name string) []string { return nil }
+
 // FormPlaced returns an error when the form name may not stand in the
 // render of ctx: its package's middleware did not run for the request.
 // Package ui sets it.

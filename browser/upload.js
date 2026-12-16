@@ -28,8 +28,8 @@ const headersOf = (xhr) => {
  * unless headers name one: for a FormData body the browser writes it with
  * the boundary. It rejects with a TypeError for a network error and for an
  * answer that a redirect led to (XMLHttpRequest follows redirects; fetch
- * with redirect: "error" refuses them), and with the signal's reason when
- * it aborts.
+ * with redirect: "error" refuses them), the latter with redirected set,
+ * and with the signal's reason when it aborts.
  */
 export const uploadFetch = (url, init = {}) => {
   const { promise, resolve, reject } = Promise.withResolvers();
@@ -53,7 +53,7 @@ export const uploadFetch = (url, init = {}) => {
   xhr.addEventListener("load", () => {
     settled();
     if (xhr.responseURL !== target.href) {
-      reject(new TypeError("the answer came from a redirect"));
+      reject(Object.assign(new TypeError("the answer came from a redirect"), { redirected: true }));
       return;
     }
     const status = xhr.status;

@@ -108,6 +108,9 @@ type FormField struct {
 	leaves map[string]FormField
 	// rows is the path of the row field of a row's field, else "".
 	rows string
+	// stored marks a stored file field: kind Struct for one StoredFile,
+	// Slice of Struct for several.
+	stored bool
 }
 
 // fileType is the type of a file field, one file; a slice of it takes
@@ -141,11 +144,82 @@ func FileFields(fields map[string]FormField) []string {
 	return paths
 }
 
+// StoredFile is a file the browser uploaded straight to storage (ui.Direct):
+// Ref is what the application's Begin returned, completed; Name, Type and
+// Size are what the browser declared. The zero value is no file.
+type StoredFile struct {
+	Ref  string
+	Name string
+	Type string
+	Size int64
+}
+
+// storedType is the type of a stored file field, one file; a slice of it
+// takes several.
+var storedType = reflect.TypeFor[StoredFile]()
+
+// The field errors of stored file fields, the last one set by the
+// browser (browser/testdata/direct.json).
+const (
+	UploadNeedsScript = "needs JavaScript to upload"
+	UploadExpired     = "expired: choose the file again"
+	UploadFailed      = "could not be uploaded"
+)
+
+// storedField returns the field at index of type t when t is StoredFile or
+// a slice of it.
+func storedField(t reflect.Type, index []int) (FormField, bool) {
+	switch {
+	case t == storedType:
+		return FormField{index: index, kind: reflect.Struct, stored: true}, true
+	case t.Kind() == reflect.Slice && t.Elem() == storedType:
+		return FormField{index: index, kind: reflect.Slice, elem: reflect.Struct, stored: true}, true
+	}
+	return FormField{}, false
+}
+
+// StoredFields returns the paths of the stored file fields among fields,
+// sorted, or nil.
+func StoredFields(fields map[string]FormField) []string {
+	var paths []string
+	for path, f := range fields {
+		if f.stored {
+			paths = append(paths, path)
+		}
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+// IsStored reports whether path is a stored file field among fields.
+func IsStored(fields map[string]FormField, path string) bool { return fields[path].stored }
+
+// SetStored sets the stored file field path of in, an input made by the
+// decoding, to files: the first for a field of one file, zero without one;
+// all of them for a slice, empty without one.
+func SetStored(in reflect.Value, fields map[string]FormField, path string, files []StoredFile) {
+	f := fields[path]
+	field := in.FieldByIndex(f.index)
+	if f.kind == reflect.Slice {
+		slice := reflect.MakeSlice(field.Type(), 0, len(files))
+		for _, file := range files {
+			slice = reflect.Append(slice, reflect.ValueOf(file))
+		}
+		field.Set(slice)
+		return
+	}
+	field.SetZero()
+	if len(files) > 0 {
+		field.Set(reflect.ValueOf(files[0]))
+	}
+}
+
 // FormFields returns the leaf field paths of t, or an error naming the
 // first field outside the field rule: t a struct; every field exported, in
 // ASCII, untagged, not embedded, of type string, int, float64, bool (or a
 // named type of one), a slice of string, int or float64, a file
-// (*multipart.FileHeader) or a slice of files, a slice of structs (rows,
+// (*multipart.FileHeader) or a slice of files, a stored file (StoredFile)
+// or a slice of them, a slice of structs (rows,
 // whose fields are scalars or named scalars: formrows.go), or a struct of
 // these, at most 8 levels deep, a row's struct counted. A row field is an
 // entry of its own, whose leaves LookupField finds.
@@ -169,7 +243,7 @@ func collectFields(t reflect.Type, prefix string, index []int, depth int, out ma
 		}
 		// A leaf's name fits a body's names; a row's leaves are checked
 		// with their index (collectRow).
-		if f.Type.Kind() != reflect.Struct && len(path) > FormNameBytes {
+		if (f.Type.Kind() != reflect.Struct || f.Type == storedType) && len(path) > FormNameBytes {
 			return fmt.Errorf("field %s is named in %d bytes: a name is at most %d", path, len(path), FormNameBytes)
 		}
 		at := append(append([]int(nil), index...), i)
@@ -184,6 +258,13 @@ func collectFields(t reflect.Type, prefix string, index []int, depth int, out ma
 		}
 		if f.Type == fileType.Elem() {
 			return fmt.Errorf("field %s has type %s: a file field is a *multipart.FileHeader", path, f.Type)
+		}
+		if field, ok := storedField(f.Type, at); ok {
+			out[path] = field
+			continue
+		}
+		if f.Type.Kind() == reflect.Pointer && f.Type.Elem() == storedType {
+			return fmt.Errorf("field %s has type *ui.StoredFile: a stored file field is a ui.StoredFile", path)
 		}
 		kind := f.Type.Kind()
 		switch kind {
@@ -200,14 +281,14 @@ func collectFields(t reflect.Type, prefix string, index []int, depth int, out ma
 				}
 				out[path] = FormField{index: at, kind: kind, elem: elem, leaves: leaves}
 			default:
-				return fmt.Errorf("field %s is a slice of %s: a slice field holds string, int or float64 values, *multipart.FileHeader files, or rows (structs of scalars)%s", path, f.Type.Elem(), convertClause(f.Type.Elem()))
+				return fmt.Errorf("field %s is a slice of %s: a slice field holds string, int or float64 values, *multipart.FileHeader files, ui.StoredFile files, or rows (structs of scalars)%s", path, f.Type.Elem(), convertClause(f.Type.Elem()))
 			}
 		case reflect.Struct:
 			if err := collectFields(f.Type, path+".", at, depth+1, out); err != nil {
 				return err
 			}
 		default:
-			return fmt.Errorf("field %s has type %s: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a slice of them, a slice of structs (rows), or a struct of these%s", path, f.Type, convertClause(f.Type))
+			return fmt.Errorf("field %s has type %s: a field is a string, int, float64, bool, a slice of string, int or float64, a *multipart.FileHeader, a ui.StoredFile, a slice of either, a slice of structs (rows), or a struct of these%s", path, f.Type, convertClause(f.Type))
 		}
 	}
 	return nil
@@ -230,10 +311,13 @@ func checkField(f reflect.StructField, path string) error {
 }
 
 // FormValues is a decoded submission: the input, and the field errors of
-// numbers that did not parse.
+// numbers that did not parse. Stored holds the values of each stored file
+// field by path, as sent, the empty ones dropped: package ui opens them
+// (SetStored), the field is zero until then.
 type FormValues struct {
 	Input  reflect.Value
 	Errors map[string]string
+	Stored map[string][]string
 }
 
 // DecodeForm reads a URL-encoded body into a new value of t, whose leaf
@@ -268,7 +352,7 @@ func DecodeForm(body io.Reader, t reflect.Type, fields map[string]FormField) (Fo
 // are looked up first, then the row slices are made (rowCount), then the
 // values set.
 func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField) (FormValues, error) {
-	out := FormValues{Input: reflect.New(t).Elem(), Errors: map[string]string{}}
+	out := FormValues{Input: reflect.New(t).Elem(), Errors: map[string]string{}, Stored: map[string][]string{}}
 	type named struct {
 		name string
 		f    FormField
@@ -299,6 +383,14 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 		if f.isFile() {
 			if slices.ContainsFunc(list, func(v string) bool { return v != "" }) {
 				return FormValues{}, fmt.Errorf("%s is a file field and is given text", name)
+			}
+			continue
+		}
+		if f.stored {
+			for _, v := range list {
+				if v != "" {
+					out.Stored[name] = append(out.Stored[name], v)
+				}
 			}
 			continue
 		}

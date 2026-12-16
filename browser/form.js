@@ -4,8 +4,10 @@
 // ERRORS] for an instance with a key, add-form-instances), and the
 // submission of a <form> that carries the marker data-ts-form="[NAME]", or
 // "[NAME, LIMIT]" for a multipart form (form-uploads), or
-// "[NAME, LIMIT, KEY]" for an instance with a key. The limits and the
-// answers are the server's (browser/testdata/forms.json).
+// "[NAME, LIMIT, KEY]" for an instance with a key, or "[NAME, 0, KEY,
+// FIELDS]" for a form whose stored file fields upload straight to storage
+// (formDirect.js). The limits and the answers are the server's
+// (browser/testdata/forms.json).
 
 import { follow, refreshPage } from "./expr.js";
 import { withoutHash } from "./prefetch.js";
@@ -16,6 +18,7 @@ import { staleAnswer, staleText } from "./stale.js";
 import { bookkeeping, computed, runtimeState, signal, untracked } from "./reactive.js";
 import { call, get, getAttribute, has, hasAttribute, listen, unlisten } from "./dom.js";
 import { formParts, instanceKey, isName, tableForm } from "./signalTable.js";
+import { directEntries, uploadDirect } from "./formDirect.js";
 
 /**
  * The limits of a submission, the server's. A multipart form's limit of its
@@ -171,8 +174,13 @@ export const entryPairs = (entries) => entries.map(([name, value]) => [crlf(name
  * gets the same text with JavaScript or without; null when it is over the
  * limits.
  */
-const encode = (el, submitter) => {
-  const params = new URLSearchParams(entryPairs([...new FormData(el, submitter ?? undefined)]));
+const encode = (el, submitter) => encodeEntries([...new FormData(el, submitter ?? undefined)]);
+
+/**
+ * encodeEntries is encode for the entries of a form's data.
+ */
+const encodeEntries = (entries) => {
+  const params = new URLSearchParams(entryPairs(entries));
   const names = [...params.keys()];
   const body = params.toString();
   const tooLong = names.some((name) => new TextEncoder().encode(name).length > formLimits.nameBytes);
@@ -295,11 +303,12 @@ const withForm = (location, name, key) => {
 
 /**
  * isMarker reports whether parsed is a form marker: [NAME], [NAME, LIMIT]
- * with a limit above 0, or [NAME, LIMIT, KEY] with a limit of 0 or more.
+ * with a limit above 0, [NAME, LIMIT, KEY] with a limit of 0 or more, or
+ * [NAME, 0, KEY, FIELDS] with KEY "" or a key and FIELDS unique field paths.
  */
 const isMarker = (parsed) => {
   if (!Array.isArray(parsed) || !isName(parsed[0])) return false;
-  const [, limit, key] = parsed;
+  const [, limit, key, fields] = parsed;
   switch (parsed.length) {
     case 1:
       return true;
@@ -307,6 +316,15 @@ const isMarker = (parsed) => {
       return Number.isSafeInteger(limit) && limit > 0;
     case 3:
       return Number.isSafeInteger(limit) && limit >= 0 && isName(key);
+    case 4:
+      return (
+        limit === 0 &&
+        (key === "" || isName(key)) &&
+        Array.isArray(fields) &&
+        fields.length > 0 &&
+        fields.every((field) => field !== "" && isErrorKey(field)) &&
+        new Set(fields).size === fields.length
+      );
   }
   return false;
 };
@@ -314,7 +332,8 @@ const isMarker = (parsed) => {
 /**
  * bindForm makes the <form> el, whose marker value is ["NAME"], or
  * ["NAME", LIMIT] for a multipart form, or ["NAME", LIMIT, "KEY"] for an
- * instance with a key (LIMIT 0 when not multipart), submit in place: the
+ * instance with a key (LIMIT 0 when not multipart), or ["NAME", 0, "KEY",
+ * FIELDS] for a form with direct uploads, submit in place: the
  * listener runs after the element's own submit handlers (the runtime binds
  * the marker last) and leaves alone what is the browser's.
  */
@@ -322,10 +341,11 @@ export const bindForm = (el, value, ctx) => {
   let name;
   let limit = 0; // the upload limit of a multipart form
   let key = ""; // the instance's key, "" for the form itself
+  let direct = null; // the stored file fields of a form with direct uploads
   try {
     const parsed = JSON.parse(value);
-    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT] or [NAME, LIMIT, KEY] expected");
-    [name, limit = 0, key = ""] = parsed;
+    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY] or [NAME, 0, KEY, FIELDS] expected");
+    [name, limit = 0, key = "", direct = null] = parsed;
   } catch (error) {
     console.error("templstack: binding data-ts-form skipped", error);
     return;
@@ -346,8 +366,13 @@ export const bindForm = (el, value, ctx) => {
     call(event, "preventDefault");
     if (untracked(() => state.pending.get())) return; // one at a time
     const submitter = get(event, "submitter");
-    const body = limit > 0 ? uploadBody(el, submitter, limit) : encode(el, submitter);
-    if (body === null) {
+    // A form with direct uploads encodes its body once its files are
+    // uploaded.
+    let body = null;
+    let entries = null;
+    if (direct !== null) entries = directEntries(new FormData(el, submitter ?? undefined), direct);
+    else body = limit > 0 ? uploadBody(el, submitter, limit) : encode(el, submitter);
+    if (body === null && entries === null) {
       failed("too large", 0);
       return;
     }
@@ -394,6 +419,11 @@ export const bindForm = (el, value, ctx) => {
       forget();
       done();
     };
+    const progress = (sent, total) =>
+      bookkeeping(() => {
+        state.sent.set(sent);
+        state.total.set(total);
+      });
     // A multipart body is FormData, whose Content-Type with its boundary
     // the browser writes; its progress is followed.
     const init = {
@@ -405,17 +435,32 @@ export const bindForm = (el, value, ctx) => {
       redirect: "error",
       signal: controller.signal,
     };
-    if (limit > 0) {
-      init.onProgress = (sent, total) =>
-        bookkeeping(() => {
-          state.sent.set(sent);
-          state.total.set(total);
-        });
-    }
+    if (limit > 0) init.onProgress = progress;
+    // showErrors shows the field errors of a failed submission and ends it.
+    const showErrors = (errors) => {
+      bookkeeping(() => {
+        state.shown.set(errors);
+        state.failed.set("");
+      });
+      focusFirst(el, errors);
+      end();
+    };
     try {
+      const url = withForm(get(get(el, "ownerDocument"), "defaultView").location, name, key);
+      let dropStored = () => {};
+      if (direct !== null) {
+        const uploaded = await uploadDirect({ entries, fields: direct, url, ctx, answerOf, state, controller, onProgress: progress });
+        if (uploaded.errors !== undefined) {
+          showErrors(uploaded.errors);
+          return;
+        }
+        init.body = encodeEntries(uploaded.entries);
+        if (init.body === null) throw Object.assign(new Error("too large"), { short: "too large" });
+        dropStored = uploaded.forget;
+      }
       let response;
       try {
-        response = await ctx.fetch(withForm(get(get(el, "ownerDocument"), "defaultView").location, name, key), init);
+        response = await ctx.fetch(url, init);
       } catch (error) {
         if (controller.signal.aborted) throw error;
         throw Object.assign(new Error("network"), { short: "network" });
@@ -429,15 +474,12 @@ export const bindForm = (el, value, ctx) => {
       // The flash of a 422 or a stay (ui.Flash), dispatched once the form
       // is no longer pending.
       if (answer.errors !== undefined) {
-        bookkeeping(() => {
-          state.shown.set(answer.errors);
-          state.failed.set("");
-        });
-        focusFirst(el, answer.errors);
-        end();
+        showErrors(answer.errors);
         announceFlash(el, flashOf(response));
         return;
       }
+      // The files went with a success: a next submission uploads again.
+      dropStored();
       /**
        * The events the form's function emitted (cx.Emit) come with a
        * success, dispatched once its destination is shown, or after a stay

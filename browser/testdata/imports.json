@@ -117,8 +117,13 @@
       "stale.js",
       "reactive.js",
       "dom.js",
-      "signalTable.js"
+      "signalTable.js",
+      "formDirect.js"
     ],
+    "dynamic": []
+  },
+  "formDirect.js": {
+    "static": [],
     "dynamic": []
   },
   "getForm.js": {

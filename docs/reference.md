@@ -101,6 +101,11 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | `serviceWorker.js` | the service worker, scope `/` (`Service-Worker-Allowed: /`): under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) the built-in one or `Worker.Source` after a line naming the build; without it a worker that deletes the site's caches and unregisters; `docs/serviceworker.md` |
 | `serviceWorkerBuild.js` | under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) only: `version`, `buildFiles`, `publicFiles`, `runtimeFiles` (the tree's own `exprs.js` and `pages.js`), `integrity`; `docs/serviceworker.md` |
 
+A form's submission is a `POST` to its page's own URL with `_form` (and
+`_key` for an instance); the hooks of direct uploads add
+`_upload=begin|sign|complete|abort` with a JSON body, so `_upload` is a
+reserved query name of a form's address (`docs/directuploads.md`).
+
 An application's own files are not below `/_templstack/`: a `ui.Files` set
 mounted at its own path PATH (ending in `/`) answers `PATH + HASH/NAME`
 (HASH: 24 hexadecimal digits over the whole set's content; `Cache-Control:
@@ -228,7 +233,8 @@ digest.
   which then admits nothing: check it, as in
   `if err := ui.AllowRedirect(origin); err != nil { log.Fatal(err) }`.
   `Secret(key []byte) error` sets the program's secret, at least 32 bytes,
-  from which the flash cookie's key is derived, so replicas that share it
+  from which the keys of the flash cookie and of direct uploads' references
+  are derived (`docs/directuploads.md`), so replicas that share it
   open each other's flashes; a shorter key is an error (`docs/sessions.md`,
   "Several instances").
   Browser navigation: `Go`, `Replace`, `Back`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
@@ -248,7 +254,10 @@ digest.
   `context.Context` (`docs/sessions.md`); `SnapshotVisitor`, the visitor
   snapshots belong to under a session cookie of the application's own
   (`docs/security.md`).
-  Forms: `NewForm` with `FormOption` and its value `UploadLimit`, `Form`
+  Forms: `NewForm` with `FormOption` and its values `UploadLimit` and
+  `Direct` (`DirectUpload` with `Begin`, `Sign`, `Complete`, `Abort`;
+  `FileInfo`, `Parts`; a stored file field is a `StoredFile` or a slice of
+  them: `docs/directuploads.md`), `Form`
   (`Attrs`, `Error`, `Values`, `Name`, `Pending`, `Failed`, `Progress`,
   `Sent`, `Total`, and `Reset` and `Cancel` in event handlers), `Invalid`,
   `Again`, `FormRows`, `Cx.Stay` with `StayOption` and its value `KeepValues`
@@ -347,6 +356,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Value[R](a) R` | a call's result as an `R`; fails for any other answer |
 | `Frames[V](a) ([]V, bool)` | a stream's values and whether it failed (`["fail"]` or `["shutdown"]`) |
 | `SubmitOption`: `InPlace()`, `File(field, name, content)`, `FileType(field, name, type, content)` | the runtime's submission; a file, its type from the extension or stated |
+| `SubmitOption`: `Direct(field, filename, content)`, `Stored(field, ref, name, typ, size)` | a stored file of a form with `ui.Direct`: uploaded through the hooks to URLs the test serves, or its token sealed (`docs/directuploads.md`) |
 
 ## Limits
 
@@ -380,6 +390,8 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | rows of a form: indexes | 0 to 999 (`ui.FormRows`, `browser/testdata/forms.json`), from 0 without a gap (`docs/forms.md`, "Rows") |
 | form with a file field: body, text values, parts | 8 MiB or `ui.UploadLimit`, 1 MiB, 1000 (`browser/testdata/forms.json`) |
 | file content kept in memory per submission, the rest in temporary files | 1 MiB (`docs/security.md`) |
+| direct uploads: hook body, parts per file, `Ref`, URL, tag, sign batch, abort tokens, token size and life | 1 MiB, 10000, 1024 bytes, 8 KiB, 256 bytes, 100, 1000, 8 KiB, 24 h (`browser/testdata/direct.json`) |
+| direct uploads in the browser: parts in flight, tries again, stall | 4, 3 (1, 2, 4 s apart), 60 s (`browser/testdata/direct.json`) |
 | a shard's debounce | 1 ms to 10 s (`browser/testdata/shards.json`) |
 | a shard's polling interval | 1 s to 24 h; after failures at most 8 times it |
 | a wait `ui.PollIn` asks for | 0, or 1 s to 24 h, clamped (`pollMinMs`, `pollMaxMs` of `browser/testdata/shards.json`) |
