@@ -65,7 +65,7 @@ func inTree(r *http.Request, t *link.Tree) *http.Request {
 	checkWorkerTree(r.Context(), t)
 	trees.noTreeWarned.Do(func() {
 		if names := trees.unattached(); len(names) > 0 {
-			slog.Warn("ui: these procedures, streams, shards and forms belong to no route tree, so no route handler serves them: " +
+			slog.Warn("ui: these procedures, streams, resources, shards and forms belong to no route tree, so no route handler serves them: " +
 				strings.Join(names, ", ") + "; attach their packages with //templstack:attach")
 		}
 	})

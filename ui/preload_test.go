@@ -53,7 +53,9 @@ func bfs(files map[string]*asset) []string {
 	}
 	static, dynamic := edges("runtime.js")
 	walk(static)
-	walk(slices.DeleteFunc(dynamic, func(name string) bool { return name == "dev.js" || name == "workerRegister.js" }))
+	walk(slices.DeleteFunc(dynamic, func(name string) bool {
+		return slices.Contains([]string{"dev.js", "workerRegister.js", "exprs.js", "pages.js"}, name)
+	}))
 	return order
 }
 
@@ -62,12 +64,14 @@ func TestPreloadList(t *testing.T) {
 	if want := bfs(staticAssets()); !slices.Equal(got, want) {
 		t.Errorf("preloads\n%v\nwant\n%v", got, want)
 	}
-	for _, name := range []string{"runtime.js", "dev.js", "debug.js", "workerRegister.js", "workerCache.js", "workerRemove.js"} {
+	// exprs.js and pages.js load under the names the page gives them
+	// (generatedNames), which Scripts preloads.
+	for _, name := range []string{"runtime.js", "dev.js", "debug.js", "workerRegister.js", "workerCache.js", "workerRemove.js", "exprs.js", "pages.js"} {
 		if slices.Contains(got, name) {
 			t.Errorf("preloads hold %s", name)
 		}
 	}
-	for _, name := range []string{"dom.js", "exprs.js", "pages.js", "navigate.js"} {
+	for _, name := range []string{"dom.js", "navigate.js"} {
 		if !slices.Contains(got, name) {
 			t.Errorf("preloads lack %s", name)
 		}

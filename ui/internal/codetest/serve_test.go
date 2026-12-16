@@ -2,6 +2,7 @@ package codetest_test
 
 import (
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -143,7 +144,7 @@ func TestUnknownModule(t *testing.T) {
 
 func TestWorkerListsNoModule(t *testing.T) {
 	body := get("/_templstack/serviceWorkerBuild.js").Body.String()
-	if !strings.Contains(body, "exprs.js") || strings.Contains(body, "code-") {
+	if !regexp.MustCompile(`/exprs-[0-9a-f]{24}\.js"`).MatchString(body) || strings.Contains(body, "code-") {
 		t.Errorf("worker build module: %s", body)
 	}
 }

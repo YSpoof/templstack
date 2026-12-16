@@ -11,8 +11,10 @@ Everything a reactive part needs is written into the page, so the visitor can
 read it: the value of every signal, derived value and form a binding captures,
 and of every `State` made inside a shard, captured or not (once per page or
 shard answer, in its signal table), the values of captured
-variables, the JavaScript of every reactive expression, and the names of the
-procedures a handler calls. The expression code of a route tree is one
+variables, the JavaScript of every reactive expression, the names of the
+procedures a handler calls, and the arguments and whole result, every exported
+field, of each resource read the browser follows (`docs/resources.md`, "What the
+page carries"). The expression code of a route tree is one
 file, `/_templstack/exprs.js` of its handler (a program without route trees
 serves one for the whole program), which anyone can fetch, as that handler's
 `/_templstack/pages.js` too: it lists every page pattern of the tree, also of
@@ -92,10 +94,10 @@ if err := ui.TrustOrigin("https://example.com"); err != nil {
 
 It does not admit a call the browser marks as cross-site. [`ui/endpoint.go`]
 
-The runtime sends calls, shard requests and the development reload stream to
-the origin its own script was loaded from; a `<base>` element in the page,
-even one from user data, does not redirect them, and a call or shard request
-that would leave the page's origin fails instead of being sent
+The runtime sends calls, shard and resource requests and the development reload
+stream to the origin its own script was loaded from; a `<base>` element in the
+page, even one from user data, does not redirect them, and a call, shard or
+resource request that would leave the page's origin fails instead of being sent
 [`browser/procedure.js`: `serverUrl`, `post`]. A content security policy may add
 `base-uri 'self'` as well.
 
@@ -107,11 +109,12 @@ session store of `examples/sessions` keeps at most 1000 sessions
 [`examples/sessions/store.go`]. Shards are the same: every render again takes
 its arguments and signal values from the browser (`docs/shards.md`).
 
-Authentication in a page function or a layout does not cover procedures and
-shards: they are reached directly at `/_templstack/call/NAME` and
-`/_templstack/shard/NAME`, without the page, its layouts or the routes.
+Authentication in a page function or a layout does not cover procedures,
+shards and resources: they are reached directly at `/_templstack/call/NAME`,
+`/_templstack/shard/NAME` and `/_templstack/resource/NAME`, without the page,
+its layouts or the routes.
 Middleware does: put the check in `//templstack:middleware` of the directory
-(see "Middleware" below), and a procedure or shard created by code of that
+(see "Middleware" below), and a procedure, shard or resource created by code of that
 directory's package is served behind it. One created outside every tree
 package is served by no handler in a program with route trees (404; attach its
 package, `docs/trees.md`), and is public in a program without trees; check the visitor inside its function, from cookies or headers
@@ -136,7 +139,8 @@ any other is redirected before the first middleware (`docs/routing.md`,
 Requests). It does not cover that redirect, the browser files, `OPTIONS *`, or the mux's 405 on a page URL. Where the framework cannot
 tell, it fails closed:
 
-- the chain runs inside the call and shard endpoints, and in a program with
+- the chain runs inside the call, shard and resource endpoints, and per name of
+  a live connection and of each update of its names; in a program with
   route trees a second mount of `ui.Assets()` serves no name at all
   (`TestEntriesOutsideHandler`);
 - a procedure or shard whose creating code belongs to packages of two
@@ -174,8 +178,11 @@ outside package initialization, belongs to no tree and no tree's handler
 serves it (next section).
 
 Risks: a middleware that decides by the path sees `/_templstack/call/NAME`,
-`/_templstack/shard/NAME` or `/_templstack/runtime-HASH/code-ID.js` for a call,
-a shard request or a section's code, with `r.PathValue` empty: decide by the
+`/_templstack/shard/NAME`, `/_templstack/resource/NAME` or
+`/_templstack/runtime-HASH/code-ID.js` for a call, a shard or resource request
+or a section's code, and `/_templstack/shard/NAME` or `/_templstack/event/NAME`,
+empty body, per name a live connection (`live`) or an update of its names
+(`live/names`) checks, with `r.PathValue` empty: decide by the
 visitor's identity, and check access to a resource in the procedure from its
 arguments. A middleware that reads the body consumes the call's arguments.
 
@@ -500,20 +507,7 @@ sign-out what should not stay.
 
 ## Development mode
 
-`templstack dev` starts the application with `TEMPLSTACK_DEV=1`. Then the
-application serves an event stream, `/_templstack/dev/events`, that names the
-running build, and the script element carries `data-templstack-dev`. The stream
-answers 403 to a request the browser marks cross-site and to one whose `Origin`
-names another host and port than `Host`, and, without `TEMPLSTACK_DEV`, 404. In
-development mode, the generated route handler answers 403 for every path
-(endpoints and the browser files included), and so do `ui.Assets()` and
-`ui.Page` mounted on their own, for a `Host` (port ignored) that is not an IP
-address, `localhost`, a name ending in `.localhost` or a name in
-`TEMPLSTACK_DEV_HOSTS`: a page of another site under a rebound name reads
-neither an endpoint's answer nor `exprs.js`. A handler mounted beside the
-generated one is the application's to check. Never set
-`TEMPLSTACK_DEV` in production: it opens the stream. [`ui/dev.go`,
-`docs/dev.md`]
+`docs/securityanswers.md`, "Development mode".
 
 ## What is not there
 
@@ -542,8 +536,8 @@ generated one is the application's to check. Never set
   no nonce), so the runtime loads under a nonce-based content security policy; the nonce's value does not change the head digest. What a
   strict policy needs, from reading `browser/` and `ui/`: the runtime is one
   module script from your own origin (`<script type="module"
-  src="/_templstack/runtime-HASH/runtime.js">`) that imports, beside it, `exprs.js`, `navigate.js`,
-  `pages.js`, `dev.js` and, under the tree's `ServiceWorker`, `workerRegister.js`
+  src="/_templstack/runtime-HASH/runtime.js">`) that imports, beside it, `exprs-X.js`, `navigate.js`,
+  `pages-X.js` (by content: public, cached a year), `dev.js`, under `ServiceWorker` `workerRegister.js`
   (a `script-src` path ending in `/_templstack/` covers them); no inline script, no `eval`, no
   `new Function`; `fetch` and `EventSource` go to your own origin, so
   `connect-src 'self'` is needed, plus the storage's origin for a form with
@@ -693,7 +687,7 @@ The rules: `docs/sessions.md`, "Security" [`ui/cookie.go`, `ui/session.go`].
 
 `docs/shards.md` [`ui/stale.go`, `browser/stale.js`].
 
-- A procedure call, stream read or shard request of a page rendered by
+- A procedure call, stream read, shard or resource request of a page rendered by
   another build is answered 412 before anything is read or run, middleware
   included: the old page numbers its signals by the old code, and its sent
   values would land on other signals of the new one. The build is a hash of

@@ -30,20 +30,17 @@ var slashDriver string
 
 // recorder is a classic script in the head of every page: it records
 // console errors and gives the driver e2eReady, which resolves true once
-// the runtime is ready, or false after 20 seconds (as in
-// browser/e2e/navigate_e2e_test.go).
+// the runtime is ready (the attribute, else its templstack:ready event), or
+// false after 20 seconds (as in browser/e2e/navigate_e2e_test.go).
 const recorder = `globalThis.e2eErrors = [];
 const original = console.error;
 console.error = (...args) => { globalThis.e2eErrors.push(args.map(String).join(" ")); original(...args); };
-globalThis.e2eReady = async () => {
-  const start = performance.now();
-  while (document.documentElement.dataset.templstack !== "ready") {
-    if (performance.now() - start > 20000) return false;
-    const { promise, resolve } = Promise.withResolvers();
-    setTimeout(resolve, 25);
-    await promise;
-  }
-  return true;
+globalThis.e2eReady = () => {
+  if (document.documentElement.dataset.templstack === "ready") return Promise.resolve(true);
+  const { promise, resolve } = Promise.withResolvers();
+  const timer = setTimeout(() => resolve(false), 20000);
+  document.addEventListener("templstack:ready", () => { clearTimeout(timer); resolve(true); }, { once: true });
+  return promise;
 };
 `
 
@@ -160,21 +157,14 @@ func slashServer() http.Handler {
 }
 
 // slashRun loads url in headless Chrome and returns what the page's script
-// wrote. A load that wrote no result is repeated once: when the machine is
-// under heavy load Chrome's virtual time budget can end before the script
-// runs. The server keeps no state, so the repeat starts from the same page. A
-// load that wrote a result is never repeated.
+// wrote. A load that wrote no result is a failure, never repeated (see
+// driverResult in browser/e2e/repeat_e2e_test.go).
 func slashRun(t *testing.T, url string) map[string]any {
 	t.Helper()
 	dom := slashDump(t, url)
 	found := result.FindSubmatch(dom)
 	if found == nil {
-		t.Logf("the first run wrote no result and was repeated")
-		dom = slashDump(t, url)
-		found = result.FindSubmatch(dom)
-	}
-	if found == nil {
-		t.Fatalf("the driver wrote no result after two runs; when the machine is under heavy load Chrome's virtual time budget can end before the drivers run; the page was:\n%s", dom)
+		t.Fatalf("the driver wrote no result; the page was:\n%s", dom)
 	}
 	var seen map[string]any
 	if err := json.Unmarshal([]byte(html.UnescapeString(string(found[1]))), &seen); err != nil {

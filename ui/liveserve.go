@@ -11,6 +11,7 @@ import (
 	"maps"
 	"math/rand/v2"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"sync"
@@ -60,6 +61,7 @@ const (
 	liveFrameOpen      = "open"
 	liveFrameRefresh   = "refresh"
 	liveFrameEvent     = "event"
+	liveFrameNames     = "names"
 	liveFrameReconnect = "reconnect"
 )
 
@@ -88,20 +90,11 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	}
 	var conn *liveConn
 	defer func() { hub.release(conn) }()
-	// The body has liveBodyTimeout, unless the server's ReadTimeout, which
-	// runs from the request's start, is as short. A writer without
-	// deadlines leaves the server's ReadTimeout alone in force.
-	rc := http.NewResponseController(rw)
-	if srv, _ := r.Context().Value(http.ServerContextKey).(*http.Server); srv == nil || srv.ReadTimeout <= 0 || srv.ReadTimeout > liveBodyTimeout {
-		_ = rc.SetReadDeadline(time.Now().Add(liveBodyTimeout))
-	}
-	sent, listened, err := readLiveBody(http.MaxBytesReader(rw, r.Body, liveMaxBody))
-	if err != nil {
-		refuseBody(rw, err)
+	body, ok := readLiveRequest(rw, r, false)
+	if !ok {
 		return
 	}
-	// Read to its end: the held answer reads nothing more.
-	_ = rc.SetReadDeadline(time.Time{})
+	rc := http.NewResponseController(rw)
 	// The server's WriteTimeout runs from the request's start; on HTTP/2 it
 	// resets the stream when it passes, written or not, so checks slower
 	// than it would end the connection before its first frame. Each frame
@@ -110,13 +103,8 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	_ = w.rc.SetWriteDeadline(time.Time{})
 	defer endDeadline(rc)
 	defer w.close() // before the handler returns: attached streams write no more
-	kept := keptNames(r, sent, listened)
-	kept.listed, kept.w = len(sent)+len(listened), w
-	// The session the cookie carried as the request arrived: never one a
-	// chain set during the checks.
-	if rec := render.RequestFrom(r.Context()); rec != nil {
-		kept.session = incomingSession(rec)
-	}
+	kept := keptNames(r, body.shards, body.events)
+	kept.listed, kept.w, kept.session = len(body.shards)+len(body.events), w, body.session
 	conn = hub.register(kept)
 	// Registered before the first write, so a shutdown that begins right
 	// after it still ends the connection.
@@ -128,6 +116,37 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	h.Set("X-Accel-Buffering", "no") // nginx would deliver the frames at the end
 	cause := serveFrames(r.Context(), w, conn, shutdown)
 	slog.DebugContext(r.Context(), "ui: live connection ended", "cause", cause, "names", len(conn.names), "events", len(conn.events))
+}
+
+// readLiveRequest reads the body of a live connection's request, or of an
+// update of its names, within its deadline, liveBodyTimeout unless the
+// server's ReadTimeout, which runs from the request's start, is as short (a
+// writer without deadlines leaves the server's ReadTimeout alone in force),
+// to its end, so the answer reads nothing more; a body refused is answered,
+// and ok is false. The body's session is the one the request's cookie
+// carried as it arrived: never one a chain sets during the checks.
+func readLiveRequest(rw http.ResponseWriter, r *http.Request, update bool) (body liveRequestBody, ok bool) {
+	rc := http.NewResponseController(rw)
+	if srv, _ := r.Context().Value(http.ServerContextKey).(*http.Server); srv == nil || srv.ReadTimeout <= 0 || srv.ReadTimeout > liveBodyTimeout {
+		_ = rc.SetReadDeadline(time.Now().Add(liveBodyTimeout))
+	}
+	body, err := readLiveBody(http.MaxBytesReader(rw, r.Body, liveMaxBody), update)
+	if err != nil {
+		refuseBody(rw, err)
+		return body, false
+	}
+	_ = rc.SetReadDeadline(time.Time{})
+	body.session = requestSession(r)
+	return body, true
+}
+
+// requestSession returns the id of the session r's cookie carried as it
+// arrived, "" for none.
+func requestSession(r *http.Request) string {
+	if rec := render.RequestFrom(r.Context()); rec != nil {
+		return incomingSession(rec)
+	}
+	return ""
 }
 
 // serveFrames writes the frames of the connection c and returns the cause
@@ -158,7 +177,7 @@ func serveFrames(ctx context.Context, w *liveWriter, c *liveConn, shutdown <-cha
 			// One that keeps no name and holds no attached stream gives its
 			// place in the count back; a page that still wants it connects
 			// again at once.
-			if len(c.names) == 0 && len(events) == 0 && !hub.holdsStreams(c) {
+			if len(c.names) == 0 && len(c.events) == 0 && !hub.holdsStreams(c) {
 				w.write(liveFrame(liveFrameReconnect))
 				return "reconnect"
 			}
@@ -183,6 +202,9 @@ func serveFrames(ctx context.Context, w *liveWriter, c *liveConn, shutdown <-cha
 				if !w.write(frame) {
 					return "lost"
 				}
+			}
+			if work.names != nil && !w.write(work.names) {
+				return "lost"
 			}
 		}
 	}
@@ -234,18 +256,41 @@ func (w *liveWriter) write(frame []byte) bool {
 	return true
 }
 
-// liveBodyForm is the form of a connection's body, for messages.
-const liveBodyForm = `the body is {"shards": {NAME: GEN}, "events": [NAME]}, events optional`
+// The forms of a connection's body and of an update's, for messages.
+const (
+	liveBodyForm  = `the body is {"shards": {NAME: GEN}, "events": [NAME]}, events optional`
+	namesBodyForm = `the body is {"conn": CONN, "token": TOKEN, "shards": {NAME: GEN}, "events": [NAME]}, events optional`
+)
 
-// readLiveBody reads {"shards": {NAME: GEN, ...}, "events": [NAME, ...]}
-// strictly, the events optional, the two keys in either order, to its end,
-// so the server's background read runs without a read deadline afterwards:
-// at most liveMaxNames names of both kinds together, each once, GEN a
-// whole number from 0 to liveGenMax.
-func readLiveBody(body io.Reader) (sent map[string]uint64, events []string, err error) {
-	dec := jsontext.NewDecoder(body) // refuses repeated names and invalid UTF-8
+// liveIDForm is the form of a connection's id and of an update's token:
+// 16 bytes in base64url.
+var liveIDForm = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
+
+// liveRequestBody is the body of a connection or of an update of its
+// names: the connection's id and the update's token, an update's only, the
+// live shards with the generation the page saw of each, and the server
+// events; and the session the request carried.
+type liveRequestBody struct {
+	conn    string
+	token   string
+	shards  map[string]uint64
+	events  []string
+	session string
+}
+
+// readLiveBody reads {"shards": {NAME: GEN, ...}, "events": [NAME, ...]},
+// with "conn": CONN and "token": TOKEN for an update, strictly, the events optional, the keys
+// in any order, to its end, so the server's background read runs without
+// a read deadline afterwards: at most liveMaxNames names of both kinds
+// together, each once, GEN a whole number from 0 to liveGenMax.
+func readLiveBody(r io.Reader, update bool) (body liveRequestBody, err error) {
+	form := liveBodyForm
+	if update {
+		form = namesBodyForm
+	}
+	dec := jsontext.NewDecoder(r) // refuses repeated names and invalid UTF-8
 	if err := expect(dec, '{', "an object"); err != nil {
-		return nil, nil, err
+		return body, err
 	}
 	names := 0
 	count := func() error {
@@ -257,33 +302,47 @@ func readLiveBody(body io.Reader) (sent map[string]uint64, events []string, err 
 	for dec.PeekKind() != '}' {
 		tok, err := dec.ReadToken()
 		if err != nil {
-			return nil, nil, err
+			return body, err
 		}
 		switch tok.String() {
 		case "shards":
-			sent, err = readLiveShards(dec, count)
+			body.shards, err = readLiveShards(dec, count)
 		case "events":
-			events, err = readLiveEvents(dec, count)
+			body.events, err = readLiveEvents(dec, count)
+		case "conn":
+			body.conn, err = readLiveID(dec, update, form)
+		case "token":
+			body.token, err = readLiveID(dec, update, form)
 		default:
-			err = errors.New(liveBodyForm)
+			err = errors.New(form)
 		}
 		if err != nil {
-			return nil, nil, err
+			return body, err
 		}
 	}
-	if sent == nil {
-		return nil, nil, errors.New(liveBodyForm)
+	if body.shards == nil || update && (body.conn == "" || body.token == "") {
+		return body, errors.New(form)
 	}
 	if _, err := dec.ReadToken(); err != nil { // the closing brace
-		return nil, nil, err
+		return body, err
 	}
 	if _, err := dec.ReadToken(); err != io.EOF {
 		if readError(err) != nil {
-			return nil, nil, err
+			return body, err
 		}
-		return nil, nil, errors.New("data after the object")
+		return body, errors.New("data after the object")
 	}
-	return sent, events, nil
+	return body, nil
+}
+
+// readLiveID reads a connection's id or an update's token, which only an
+// update's body has; form is the body's form, for the error.
+func readLiveID(dec *jsontext.Decoder, update bool, form string) (string, error) {
+	tok, err := dec.ReadToken()
+	if err == nil && (!update || tok.Kind() != '"' || !liveIDForm.MatchString(tok.String())) {
+		err = errors.New(form)
+	}
+	return tok.String(), err
 }
 
 // readLiveShards reads the object of shards of a connection's body,

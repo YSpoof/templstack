@@ -2,8 +2,8 @@
 
 For someone who knows Svelte or Solid, and templ. The server renders every
 page. The browser keeps the text, attributes, classes and styles up to date
-from signals. Structure (`if`, `for`) is not rendered in the browser: see the
-last section. Write the code with `import . "github.com/yspoof/templstack/rx"`; see
+from signals. Structure (`if`, `for`) is rendered in the browser when it reads
+state: see the last section. Write the code with `import . "github.com/yspoof/templstack/rx"`; see
 `docs/templates.md` for the basics (state, reactive text, attributes, event
 handlers). The examples here come from `examples/counter`, `toggles`, `effects`, `lists` and
 `internal/templgen/testdata`.
@@ -47,8 +47,10 @@ package variable or a cached component`. This holds for `Bind`, `BindGroup`,
 A page or shard answer writes the value of each signal, derived value and form
 its bindings capture once, however many markers capture it: the markers refer
 to it (`[0]`, a form by its name), and one comment before the body's end tag
-(at the end of a shard answer), `<!--ts= TOKEN {"s":[...],"f":[...]}-->`, holds
-the value each had when the render first wrote it. A `Set` later in the render
+(at the end of a shard answer), `<!--ts= TOKEN {"s":[...],"f":[...],"m":[...],"r":[...]}-->`, holds
+the value each had when the render first wrote it; `m` names the code modules
+the markers' expressions are in, `r` holds the results of the resources the
+render's browser reads. A `Set` later in the render
 shows in the text rendered after it; the browser starts from the first value.
 The browser takes the comment out of the page as it binds it. Raw HTML of
 your own that hides a `</body>` where only a parser quirk reads it (a bogus

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -29,13 +30,17 @@ func TestPreloadOff(t *testing.T) {
 	}
 }
 
-// TestBuildModule: the three names the worker imports.
+// TestBuildModule: the three names the worker imports; the build files are
+// exprs.js and pages.js under their content names.
 func TestBuildModule(t *testing.T) {
 	build := uitest.New(t, app()).Get("/_templstack/serviceWorkerBuild.js").Body
-	for _, want := range []string{"export const version = ", "export const buildFiles = [];", `export const publicFiles = ["/icon"];`} {
+	for _, want := range []string{"export const version = ", `export const publicFiles = ["/icon"];`} {
 		if !strings.Contains(build, want) {
 			t.Errorf("the build module lacks %s:\n%s", want, build)
 		}
+	}
+	if !regexp.MustCompile(`export const buildFiles = \["/_templstack/runtime-[0-9a-f]{24}/exprs-[0-9a-f]{24}\.js","/_templstack/runtime-[0-9a-f]{24}/pages-[0-9a-f]{24}\.js"\];`).MatchString(build) {
+		t.Errorf("the build module lacks exprs.js and pages.js in buildFiles:\n%s", build)
 	}
 }
 

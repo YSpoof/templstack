@@ -115,6 +115,7 @@ one JSON array per line:
 | `["open", ["tool.cards"], [], 30000, "k3J9…"]` | first: the shards kept, the server events kept, the bound of the wait after a loss in milliseconds (the smallest `ui.Reconnect` among them, else 30000) and the connection's id, 22 characters of base64url (16 random bytes) |
 | `["refresh", "tool.cards", 4294967301]` | a name and its new generation |
 | `["event", "player:toast", "Saved"]` | a server event the connection kept, and its detail (`docs/serverevents.md`) |
+| `["names", ["tool.log"], [], 30000, "Zm9v…"]` | after an update of the names (below): the shards and server events kept of the new names, the bound and the update's token; every frame before it is of the old names, every one after of the new |
 | `["attach", 3, "{Pos:i}"]`, `["value", 3, {"Pos":"1"}]`, `["end", 3]`, `["fail", 3]` | the frames of a restarting stream the page attached as id 3: its type once, then each value without it, then its end (`docs/streams.md`) |
 | `["ping"]` | every 15 s, whatever other frames were written |
 | `["reconnect"]` | at the maximum age, 10 min plus up to a tenth, or when the session the connection's request carried was ended or started anew; the server closes |
@@ -128,9 +129,26 @@ line over 4 KiB (a stream's value line: its frame limit, 1 MiB, and 32
 bytes) or 45 s without a line ends the connection as lost, and so does an
 open frame's bound outside 1000 to 30000. In development mode the browser
 reports once
-each listed name that the open frame leaves out; an open frame that keeps
+each listed name that the open or names frame leaves out; one that keeps
 none of the names listed ends the connection as refused. A connection that
 lists none, for restarting streams only, stays open.
+
+When the page's live names change while its connection is open (a region
+swapped under kept layouts, `docs/layouts.md`), the connection keeps going:
+`POST /_templstack/live/names`, `{"conn": CONN, "token": TOKEN, "shards":
+{...}, "events": [...]}`, with the request checks and body limits of the
+connection, lists the whole new set; TOKEN is 16 random bytes in base64url
+that the names frame repeats. Each name passes the tree check and its chain again, the
+names kept before too, and the request must carry the connection's session,
+as an attach must. 204: the connection writes the names frame; a name in
+both sets keeps its frames, none lost or doubled; attached streams go on;
+a shard new to the connection whose generation moved gets a refresh after
+the frame. 409: a connection unknown to this process, ended, of another
+session, or with an update already under way. The page sends one update at
+a time and then the latest names; any answer but 204, or none within
+15 s, makes the connection anew, and so does a names frame without the
+token of its own update under way. A 412 is a page of another build, as for
+the connection: it reloads, or, kept by the visitor, shows `refused`.
 
 A restarting stream attaches to the connection with its ordinary stream
 request and `X-Templstack-Attach: CONN.ID`, ID a number the page chose
@@ -155,7 +173,7 @@ is no event for it.
 | `shutdown` | `["shutdown"]` | after a uniform 0 to 5 s, never shortened, then as `lost` |
 | `lost` | network error, end without one of the two frames above, a bad line, 45 s of silence, another status | 1 s doubling to the bound (30 s, or `ui.Reconnect`'s), plus up to a tenth, never past the bound; back to 1 s only after a connection stayed open 30 s; at once on a hint (below) |
 | `capped` | 429 or 503 | `Retry-After` (1 s to 10 min), else 60 s doubling to 10 min; never shortened |
-| `refused` | 400, 403, 404, 405, 413, 415, an open frame that keeps none of the names listed (its restarting streams then read directly); a 412 of a page the visitor kept at a leave guard's question (a reload goes otherwise) | never again from that page, also when shown again, until its live names change |
+| `refused` | 400, 403, 404, 405, 413, 415, an open or names frame that keeps none of the names listed (its restarting streams then read directly); a 412 of a page the visitor kept at a leave guard's question (a reload goes otherwise) | never again from that page, also when shown again, until its live names change |
 
 While a page waits after a `lost` end, it tries at once on a hint that
 the server answers again: the window's `online` event, the page shown
@@ -335,7 +353,8 @@ across a restart.
 | events queued per connection | 64; one more ends the connection as lost |
 | attached streams per connection | 32; one more is answered 409 `X-Templstack-Attach: full`, and the page reads it directly |
 | a detach | 32 ids, 1 KiB of body |
-| connection body | 64 KiB (413), read within 10 s (400) |
+| connection body | 64 KiB (413), read within 10 s (400); an update of its names too |
+| updates of a connection's names | one checked at a time (409 beyond); the page sends one at a time and waits 15 s for its answer |
 | a line, as the browser reads it | 4 KiB |
 | maximum age | 10 min plus up to a tenth |
 | ping | every 15 s; the browser gives up after 45 s without a line |

@@ -32,7 +32,7 @@ framework's script element, and the runtime registers it after the page has
 loaded, for the whole site (scope `/`). The worker:
 
 - precaches the framework's files of this build (the runtime's modules,
-  `exprs.js`, `pages.js`), the stylesheet of `@ui.Styles()` and each path in
+  `exprs.js` and `pages.js` under their content names), the stylesheet of `@ui.Styles()` and each path in
   `PublicFiles`, into the cache `templstack-BUILD`;
 - serves those files from that cache;
 - never caches anything else: pages, procedure answers, shard renders,
@@ -93,23 +93,36 @@ build, takes over at once (`skipWaiting`) and deletes the old cache.
 The runtime's files are listed at the URLs pages load them from, in the
 runtime directory `/_templstack/runtime-HASH/` (`docs/reference.md`). HASH
 names the framework's modules: a deploy that keeps the framework keeps it,
-so `exprs.js` and `pages.js` keep their names across builds and a cache
-could hand the old ones to a page of the new build. The built-in worker
-serves the runtime's files only to a page whose answer named the worker's
-own build; a page of a newer build, loaded while the old worker still runs,
-gets its files from the server. Pages are never cached, so the reload of a
+and a cache could hand the old modules to a page of a new framework. The
+built-in worker serves the modules only to a page whose answer named the
+worker's own build; a page of a newer build, loaded while the old worker
+still runs, gets them from the server. `exprs.js` and `pages.js` are listed
+as build files, under the names that hold their content (`exprs-X.js`), so
+a page of a new build asks for names the old worker does not hold. Pages are never cached, so the reload of a
 stale page (`docs/security.md`, Requests of an older page) always reaches
 the server.
 
 A deploy that upgrades the framework changes HASH, and the server holds
-only the new directory. Behind a load balancer that sends each request
-anywhere, a page of one version may ask the other version for its modules
-and get 404s while both run: upgrade the framework with session affinity,
-or switch every instance at once. A page whose `runtime.js` or one of its
+only the new directory; one that changes the application's templates or
+pages changes the names of `exprs.js` or `pages.js`. Behind a load balancer
+that sends each request anywhere, a page of one version may ask the other
+version for its files and get 404s while both run: deploy with session
+affinity, or switch every instance at once. A page whose `runtime.js` or one of its
 static imports is gone stays plain HTML: links load documents, forms submit
 as without JavaScript, and the next document load gets the new runtime. A
 page whose `exprs.js`, `pages.js` or `navigate.js` is gone reloads once into
 the new runtime (`docs/navigation.md`).
+
+With or without a worker, a page names `exprs.js` and `pages.js` by their
+content, and a browser keeps them for a year. A page of the old build that
+starts after a deploy (a tab opened before it, a page back from the
+browser's history) asks for its old names. When the browser holds them, the
+page starts with its own code, and its first request to the server is
+answered 412 and reloads it (`docs/security.md`, Requests of an older page);
+when it does not, the server answers 404 and the page reloads once into the
+new build. A tab reloads at most once a minute for gone files, and past
+that the page stays plain HTML; at most twice a minute for 412s, and past
+that its requests fail as `stale page`. The console says why.
 
 ## Development
 
@@ -144,9 +157,9 @@ import { buildFiles, publicFiles, runtimeFiles, integrity, version } from "./ser
 | Name | Value |
 | --- | --- |
 | `version` | the build |
-| `buildFiles` | files whose URL names their content: the stylesheet |
+| `buildFiles` | files whose URL names their content: the stylesheet, `exprs-X.js` and `pages-X.js` |
 | `publicFiles` | `PublicFiles`, in order |
-| `runtimeFiles` | the framework's modules, `exprs.js`, `pages.js`, at `/_templstack/runtime-HASH/NAME`: same names in every build of one framework version |
+| `runtimeFiles` | the framework's modules, at `/_templstack/runtime-HASH/NAME`: same names in every build of one framework version |
 | `integrity` | by URL of `buildFiles` and `runtimeFiles`: `sha256-...` of this build's content |
 
 Under `templstack dev` the lists are empty. The names are those of

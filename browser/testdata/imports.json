@@ -234,10 +234,17 @@
     "static": [
       "appEvents.js",
       "dom.js",
+      "liveNames.js",
       "procedure.js",
       "stale.js",
       "stream.js",
       "wire.js"
+    ],
+    "dynamic": []
+  },
+  "liveNames.js": {
+    "static": [
+      "procedure.js"
     ],
     "dynamic": []
   },

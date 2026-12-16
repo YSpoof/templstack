@@ -24,7 +24,7 @@ func RequireAdmin(next http.Handler) http.Handler {
 
 A middleware that redirects writes a plain `http.Redirect(w, r, url,
 http.StatusSeeOther)`, as above, also for a navigation in place, a
-procedure call, a shard request or a form submission of the runtime: the
+procedure call, a shard or resource request or a form submission of the runtime: the
 framework turns the 3xx into the answer the runtime follows (a destination
 that is neither a local path nor an origin `ui.AllowRedirect` admitted is
 refused with a 500, logged), so nothing is written by hand.
@@ -229,8 +229,20 @@ in `ui/internal/codetest` pins it):
 has, which is answered 404 without running middleware); false for every other
 request, the framework's other files, calls, shards, streams and form posts
 included. It reads the method and the path alone, which anyone can send:
-use it to leave out side effects, never to decide access. A middleware
-decides who passes as for any other request:
+use it to leave out side effects, never to decide access. It is true only
+for an address in the current runtime directory
+(`/_templstack/runtime-HASH/code-ID.js` with this program's HASH), written
+without percent-escapes: the same name in another `runtime-HASH/`, or spelled
+with an escape, is false. `ui.Assets()` alone answers both 404. A tree's
+`Handler()` first sends any other spelling a 307 to the canonical one, query
+kept, before any middleware (`docs/routing.md`, Requests): an escaped
+unreserved character (`code%2DID.js`, `%2d` alike) to the plain name, whose
+request is then a code request; a lower-case escape of another character
+(`%2f`) to its upper-case form, which answers 404; the other HASH answers
+404 there too. A test takes the
+directory from what `ui.Scripts()` wrote (the `src` of its script element),
+never a HASH written by hand. A middleware decides who passes as for any
+other request:
 
 ```go
 //templstack:middleware
@@ -324,8 +336,9 @@ func LogRequests(next http.Handler) http.Handler { ... }
 ```
 
 It runs exactly where it would without the word: before every page, endpoint,
-unknown path, procedure call, shard request and form of its directory and
-those below, and before the code modules of guarded directories below it. Only
+unknown path, procedure call, shard and resource request and form of its directory and
+those below, before the checks of their live names (a live connection's and
+each update of its names'), and before the code modules of guarded directories below it. Only
 the code changes: the packages at or below its directory, down to a deeper
 directory whose middleware guards code, are grouped as if it had no
 middleware. Their code is in the public `exprs.js`, they have no module, their
@@ -350,6 +363,14 @@ Do not mark a gate (a sign-in check, a first-run redirect, a tenant check): the
 code is then the gate's to keep, and a page it lets through without signing in
 should use only code outside it (above, the remedies for a gate). The word
 names the code, not the pages: the middleware still decides every request.
+
+Published code stays published. A page loads `exprs.js` as `exprs-X.js`,
+named by its content and cached for a year (`public, immutable`) by browsers
+and shared caches; `pages-X.js`, with the tree's route patterns, the same.
+Guarding a directory in a later deploy (removing `publiccode`, adding a guard
+above public code) takes back no copy already cached: those files keep the
+code and the patterns of the build that served them. Only the plain
+`exprs.js` and `pages.js`, revalidated, drop it at the next request.
 
 Still public, or outside the chain:
 
@@ -380,7 +401,7 @@ module instead. A program without middleware serves what it served before.
 
 ### Route trees and isolation
 
-A tree's `Handler()` serves only the procedures, streams, shards and forms
+A tree's `Handler()` serves only the procedures, streams, shards, resources and forms
 that the code of its own packages created, and a directory may attach a package
 outside the tree with `//templstack:attach`, so that the directory's
 middleware guards it. What a handler serves, the attach directive, the move

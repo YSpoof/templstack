@@ -2,7 +2,7 @@
 
 Package `github.com/yspoof/templstack/ui/uitest` tests an application through
 its `http.Handler` as the browser and the runtime use it: pages, procedures,
-streams, shards and forms, without a browser and without writing paths,
+streams, shards, resources and forms, without a browser and without writing paths,
 headers, bodies or markers by hand. The snippets below are tests of
 `ui/uitest/example_test.go`, which run.
 
@@ -230,8 +230,8 @@ func TestGreet(t *testing.T) {
   whose message holds the start of the body, or a result of another type
   (`ID` is not `int`). For an answer of `Do` only the wire's types are
   checked: a named type reads as its underlying type.
-- `answer.Refreshes(shard)` tells whether the call asks the page to render a
-  shard again (`cx.Refresh`); `answer.Emitted()` returns the events of
+- `answer.Refreshes(item)` tells whether the call asks the page to render a
+  shard again, or to read a resource again (`cx.Refresh`); `answer.Emitted()` returns the events of
   `cx.Emit`, in order.
 
 The arguments are checked against the procedure's parameters before the
@@ -291,7 +291,10 @@ returns with their detail. `live.Attach(stream, args...)` reads a stream
 declared with `ui.Restart` on the connection, as the page does, and returns
 the attach request's answer and the stream's id: its frames come from
 `Next()` (`attach`, `value`, `end`, `fail`, with `Stream`), and
-`uitest.LiveValue[V](live, f)` reads a value frame. It serves the
+`uitest.LiveValue[V](live, f)` reads a value frame. The client does not
+change a connection's names in place (`POST /_templstack/live/names`,
+`docs/liveshards.md`): open `c.Live` on the next page, whose names pass the
+same checks. It serves the
 connection in a goroutine of its own, in the bubble when there is one:
 
 ```go

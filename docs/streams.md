@@ -69,9 +69,10 @@ var clock = ui.NewStream0("app.clock", clockFn, ui.StreamLimits{Duration: ui.NoL
   hidden and starts again when it is shown, and starts again quietly (no
   `Failed()`, no `templstack:error`) at the connection's planned
   reconnect, about every 10 minutes, after a sign-in or sign-out of its
-  session, and whenever the page's live names change (a live shard or a
-  server event's handler appears or leaves, as a navigation in place
-  does), which makes the connection anew. It starts again at once after an
+  session, and when a change of the page's live names cannot apply in
+  place (the connection changes its names without ending otherwise:
+  `docs/liveshards.md`), which makes the connection anew. It starts again
+  at once after an
   attempt that stayed open 30 seconds, else after the growing wait, so a
   stream whose start ends its own connection does not loop.
 - The attach request answers at the first frame, so the stream's

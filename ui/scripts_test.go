@@ -28,7 +28,7 @@ func TestScriptsAttributes(t *testing.T) {
 		if err := Scripts().Render(ctx, &buf); err != nil {
 			t.Fatal(err)
 		}
-		want := preloadLinks("") + runtimeScriptStart() + ` data-templstack-token="` + render.From(ctx).Token() +
+		want := preloadLinks("") + generatedLinks("exprs.js", "pages.js", "") + runtimeScriptStart() + ` data-templstack-token="` + render.From(ctx).Token() +
 			`" data-templstack-build="` + currentBuild() + `"`
 		if dev {
 			want += ` data-templstack-dev="` + buildID + `"`
@@ -49,7 +49,7 @@ func TestScriptsNonce(t *testing.T) {
 	if err := Scripts().Render(ctx, &buf); err != nil {
 		t.Fatal(err)
 	}
-	want := preloadLinks(` nonce="a&#34;b&lt;c"`) + runtimeScriptStart() + ` nonce="a&#34;b&lt;c" data-templstack-token="` + render.From(ctx).Token() +
+	want := preloadLinks(` nonce="a&#34;b&lt;c"`) + generatedLinks("exprs.js", "pages.js", ` nonce="a&#34;b&lt;c"`) + runtimeScriptStart() + ` nonce="a&#34;b&lt;c" data-templstack-token="` + render.From(ctx).Token() +
 		`" data-templstack-build="` + currentBuild() + `"></script>`
 	if got := buf.String(); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
@@ -81,9 +81,10 @@ var preloadLink = regexp.MustCompile(`<link rel="modulepreload" href="([^"]*)"([
 // Scenarios "Links of a page", "Modules not preloaded" and "Nonce", in
 // both modes: the links precede the script element, in the runtime
 // directory, one per module of the start-up graph the test walks itself,
-// each with the element's nonce and without crossorigin.
+// then exprs.js and pages.js (plain outside a page's render), each with the
+// element's nonce and without crossorigin.
 func TestScriptsPreloadLinks(t *testing.T) {
-	want := bfs(staticAssets())
+	want := append(bfs(staticAssets()), "exprs.js", "pages.js")
 	for _, dev := range []bool{false, true} {
 		t.Cleanup(render.SwitchDev(dev))
 		var buf bytes.Buffer

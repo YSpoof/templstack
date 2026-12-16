@@ -137,6 +137,11 @@ func TestCodeRequestSeenByMiddleware(t *testing.T) {
 	serve(openH, http.MethodHead, module, as("bob"), script)
 	serve(outer, http.MethodGet, module, as("bob"), script)
 	serve(openH, http.MethodGet, "/leak/kit")
+	// exprs.js under its content name is public: no middleware runs for it.
+	sum := sha256.Sum256(serve(openH, http.MethodGet, "/_templstack/exprs.js").Body.Bytes())
+	if rw := serve(openH, http.MethodGet, runtimeDir()+"exprs-"+hex.EncodeToString(sum[:12])+".js", as("bob")); rw.Code != http.StatusOK {
+		t.Errorf("exprs.js under its content name: %d", rw.Code)
+	}
 	want := []open.Sight{
 		{Pattern: "", Path: module, Method: "GET", Dest: "script", Code: true},
 		{Pattern: "", Path: module, Method: "HEAD", Dest: "script", Code: true},

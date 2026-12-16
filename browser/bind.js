@@ -368,6 +368,27 @@ const soleAnnouncement = (doc, options, name) => {
  */
 export const readBuild = (doc, options) => soleAnnouncement(doc, options, "data-templstack-build") || null;
 
+/** contentNamed are the files the server names by their content, by plain name. */
+const contentNamed = new Map([
+  ["exprs.js", { attribute: "data-templstack-exprs", form: /^exprs-[0-9a-f]{24}\.js$/ }],
+  ["pages.js", { attribute: "data-templstack-pages", form: /^pages-[0-9a-f]{24}\.js$/ }],
+]);
+
+/**
+ * readContentName returns the name by its content under which doc's runtime
+ * loads name, exprs.js or pages.js: the one its own script elements
+ * announce in data-templstack-exprs or data-templstack-pages, exprs-X.js or
+ * pages-X.js with X 24 lowercase hexadecimal digits. null for any other
+ * name, when none is announced, several disagree or the value has another
+ * form: the runtime loads the plain name then.
+ */
+export const readContentName = (doc, name, options) => {
+  const file = contentNamed.get(name);
+  if (file === undefined) return null;
+  const announced = soleAnnouncement(doc, options, file.attribute);
+  return typeof announced === "string" && file.form.test(announced) ? announced : null;
+};
+
 /**
  * readVisitor returns the tag of the visitor doc was rendered for, which
  * snapshots are kept under (snapshot.js): "" when the page names none, null

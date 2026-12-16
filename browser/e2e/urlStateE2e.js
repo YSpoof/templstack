@@ -27,11 +27,14 @@ try {
   seen.typed = location.search;
   seen.typedShown = text("#shownQ");
   seen.typedEntries = history.length - start;
+  const swaps = [];
+  document.addEventListener("templstack:navigate", (event) => swaps.push(event.detail.swap));
   one("#p2").click();
   await until(() => location.search === "?page=2" && text("#shownPage") === "2");
   seen.pager = location.search;
   seen.pagerShown = text("#shownPage");
   seen.pagerEntries = history.length - start;
+  seen.pagerSwap = swaps;
   history.back();
   await until(() => location.search === "?q=go" && text("#shownPage") === "1");
   seen.back = location.search;

@@ -3,6 +3,7 @@
 // started during the wait, shards, Stop, and the moves that fire nothing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 import { bound, comment, h } from "./fakeDom.mjs";
 import { follow } from "../expr.js";
 import { start } from "./testStart.mjs";
@@ -186,6 +187,7 @@ test("api: Stop during the wait ends the leave at once", async (t) => {
   assert.equal(s.requests.length, 1, "the destination was fetched");
   s.window.stop(controller);
   await settle();
+  t.mock.timers.tick(1); // the end of the task that stopped
   assert.deepEqual([s.window.loads.map(([how]) => how), s.doc.body.getAttribute("class")], [["reload"], "/a"]);
   assert.equal(s.doc.documentElement.hasAttribute("data-templstack-pending"), false);
 });
@@ -199,6 +201,7 @@ test("api: after Stop with a precommit handler the next navigation is a new leav
   await settle();
   s.window.stop(controller);
   assert.ok((await stopped).cancelled, "the precommit handler gave up at once");
+  await sleep(5); // the visitor clicks again in a later task
   s.window.go({ url: "/b", sourceElement: link(s.doc, "toB") });
   await settle();
   assert.deepEqual(page.log.map(([what]) => what), ["leave", "call", "leave", "call"]);

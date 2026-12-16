@@ -125,6 +125,10 @@ func readLiveFrame(line []byte) (link.LiveFrame, error) {
 	case liveFrameOpen:
 		var bound int64
 		into = []any{&f.Shards, &f.Events, &bound, &f.Conn}
+	case liveFrameNames:
+		var bound int64
+		var token string
+		into = []any{&f.Shards, &f.Events, &bound, &token}
 	case liveFrameRefresh:
 		var gen uint64
 		into = []any{&f.Name, &gen}

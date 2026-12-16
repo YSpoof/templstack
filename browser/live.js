@@ -16,6 +16,7 @@
 
 import { detailFits, emitOn, isAppEvent } from "./appEvents.js";
 import { get, listen, ownerDocument, precedes, removeAttribute, setAttribute } from "./dom.js";
+import { sendNames, takeNames } from "./liveNames.js";
 import { post } from "./procedure.js";
 import { onServerAnswer } from "./stale.js";
 import { streamLimits } from "./stream.js";
@@ -33,7 +34,7 @@ const livePath = "/_templstack/live";
  * liveFrames are the kinds of the frames, as browser/testdata/shards.json
  * lists them; ping and shutdown are spelled as a stream's.
  */
-export const liveFrames = ["open", "refresh", "event", "attach", "value", "end", "fail", "ping", "reconnect", "shutdown"];
+export const liveFrames = ["open", "refresh", "event", "names", "attach", "value", "end", "fail", "ping", "reconnect", "shutdown"];
 /**
  * streamKinds are the frames of an attached stream, routed by its id.
  */
@@ -60,6 +61,12 @@ const sessionHeader = "X-Templstack-Live";
  * every 15 s.
  */
 const silence = 45_000;
+/**
+ * namesWait is how long an update of the connection's names may go without
+ * an answer (liveNames.js), above the server's 10 s for its body: then the
+ * connection is made anew.
+ */
+const namesWait = 15_000;
 /**
  * The waits before a new attempt, in milliseconds. The wait after a loss
  * doubles up to its bound: the one the last open frame named (ui.Reconnect,
@@ -166,7 +173,7 @@ const liveRegistry = (doc) => {
   const events = new Map(); // server event -> count of its handlers
   let fetch = null;
   let dev = false;
-  let conn = null; // { controller, key, listed, kept, events, id }
+  let conn = null; // { controller, key, listed, kept, events, id, pending: the { key, listed } of an update under way, or null }
   let retry = null; // the timer of the next attempt
   let retryCause = null; // the cause of the end it follows
   let calm = null; // the timer of the second after an early attempt
@@ -229,6 +236,14 @@ const liveRegistry = (doc) => {
   const generation = (name) => {
     const gens = new Set([...instances].filter((i) => i.name === name).map((i) => i.gen));
     return gens.size === 1 ? [...gens][0] : 0;
+  };
+  const keyOf = (listed) => [...listed.shards, "", ...listed.events].join("\n");
+  /**
+   * bodyOf returns the body that lists listed.
+   */
+  const bodyOf = (listed) => {
+    const shards = Object.fromEntries(listed.shards.map((name) => [name, generation(name)]));
+    return listed.events.length === 0 ? { shards } : { shards, events: listed.events };
   };
 
   // Requests caused by frames: at most liveRequests under way, the others
@@ -314,7 +329,8 @@ const liveRegistry = (doc) => {
   };
 
   // decide connects when the page should hold a connection and holds none
-  // for its names, after the instances or the visibility changed.
+  // for its names, after the instances or the visibility changed; an open
+  // connection changes its names in place (rename).
   let deciding = false;
   const decide = () => {
     if (deciding) return;
@@ -334,27 +350,45 @@ const liveRegistry = (doc) => {
         close("hidden");
         return;
       }
-      const key = [...listed.shards, "", ...listed.events].join("\n");
+      const key = keyOf(listed);
       if (key === refusedKey) return;
       refusedKey = null;
       if (conn !== null ? conn.key === key : retry !== null) return;
-      connect(listed, key);
+      if (conn !== null && conn.id !== null) rename(conn, listed, key);
+      else connect(listed, key);
     });
+  };
+
+  /**
+   * rename asks the server to change the names of the open connection mine
+   * to listed in place: one update under way at a time; its names frame
+   * decides again, so the names wanted meanwhile follow, the last of them.
+   * Any answer but 204, or none within namesWait, makes the connection
+   * again; a 412 is a stale page's.
+   */
+  const rename = async (mine, listed, key) => {
+    if (mine.pending !== null) return;
+    const status = await sendNames(fetch, mine, { key, listed }, bodyOf(listed), namesWait);
+    if (status === 204 || conn !== mine || mine.controller.signal.aborted) return;
+    if (status === 412) {
+      stale(mine, key);
+      return;
+    }
+    const now = names();
+    connect(now, keyOf(now));
   };
 
   const connect = async (listed, key) => {
     const old = conn;
-    const mine = { controller: new AbortController(), key, listed, kept: new Set(), events: new Set(), id: null };
+    const mine = { controller: new AbortController(), key, listed, kept: new Set(), events: new Set(), id: null, pending: null };
     conn = mine;
     old?.controller.abort();
     if (old !== null) cut("reconnect");
     show("connecting");
-    const shards = Object.fromEntries(listed.shards.map((name) => [name, generation(name)]));
-    const body = JSON.stringify(listed.events.length === 0 ? { shards } : { shards, events: listed.events });
     let response;
     reached = false;
     try {
-      response = await post(fetch, livePath, body, mine.controller.signal);
+      response = await post(fetch, livePath, JSON.stringify(bodyOf(listed)), mine.controller.signal);
     } catch {
       if (conn === mine) ended(mine, "lost", true);
       return;
@@ -368,14 +402,22 @@ const liveRegistry = (doc) => {
     }
     if (status === 429 || status === 503) ended(mine, "capped", true, retryAfter(response));
     else if (refusals.has(status)) refuse(mine, `status ${status}`);
-    else if (status === 412) {
-      // A page of another build: staleFetch reloads it, and the answer
-      // never settles; a page the visitor kept asks no more.
-      conn = null;
-      refusedKey = key;
-      show("refused");
-      settle(null);
-    } else ended(mine, "lost", true);
+    else if (status === 412) stale(mine, key);
+    else ended(mine, "lost", true);
+  };
+
+  /**
+   * stale ends the connection mine, for the names of key, of a page of
+   * another build: staleFetch reloads it, and the answer never settles; a
+   * page the visitor kept asks no more.
+   */
+  const stale = (mine, key) => {
+    if (conn === mine) conn = null;
+    mine.controller.abort();
+    refusedKey = key;
+    show("refused");
+    cut("refused");
+    settle(null);
   };
 
   /**
@@ -431,35 +473,10 @@ const liveRegistry = (doc) => {
    */
   const open = (mine, line, listed) => {
     const [kind, kept, events, named, id, ...rest] = Array.isArray(line) ? line : [];
-    const valid =
-      kind === "open" &&
-      rest.length === 0 &&
-      Array.isArray(kept) &&
-      kept.every((name) => listed.shards.includes(name)) &&
-      Array.isArray(events) &&
-      events.every((name) => listed.events.includes(name)) &&
-      Number.isSafeInteger(named) &&
-      named >= boundLimits.min &&
-      named <= boundLimits.max &&
-      typeof id === "string" &&
-      connIdForm.test(id);
-    if (!valid) throw new Error("no open frame");
-    mine.kept = new Set(kept);
-    mine.events = new Set(events);
+    if (kind !== "open" || rest.length !== 0 || typeof id !== "string" || !connIdForm.test(id)) throw new Error("no open frame");
     mine.id = id;
-    if (dev) {
-      for (const name of [...listed.shards, ...listed.events]) {
-        if (mine.kept.has(name) || mine.events.has(name) || reportedDrops.has(name)) continue;
-        reportedDrops.add(name);
-        console.error(`templstack: ${listed.shards.includes(name) ? "live shard" : "server event"} ${name} is left out of the live connection: unknown, not live, of another route tree, or refused by its middleware`);
-      }
-    }
-    if (listed.shards.length + listed.events.length > 0 && mine.kept.size === 0 && mine.events.size === 0) {
-      refuse(mine, "no name kept");
-      return "refused";
-    }
+    if (keep(mine, kept, events, named, listed)) return "refused";
     show("open");
-    bound = named;
     for (const instance of instances) {
       if (instance.failed()) push(instance);
     }
@@ -475,11 +492,63 @@ const liveRegistry = (doc) => {
   };
 
   /**
+   * keep takes the names an open or names frame kept of listed, KEPT and
+   * EVENTS, with the bound of the wait after a loss, BOUND: true when it
+   * kept none of them, which refuses the connection. A frame of other
+   * names ends it as lost.
+   */
+  const keep = (mine, kept, events, named, listed) => {
+    const valid =
+      Array.isArray(kept) &&
+      kept.every((name) => listed.shards.includes(name)) &&
+      Array.isArray(events) &&
+      events.every((name) => listed.events.includes(name)) &&
+      Number.isSafeInteger(named) &&
+      named >= boundLimits.min &&
+      named <= boundLimits.max;
+    if (!valid) throw new Error("a frame of other names");
+    mine.kept = new Set(kept);
+    mine.events = new Set(events);
+    if (dev) {
+      for (const name of [...listed.shards, ...listed.events]) {
+        if (mine.kept.has(name) || mine.events.has(name) || reportedDrops.has(name)) continue;
+        reportedDrops.add(name);
+        console.error(`templstack: ${listed.shards.includes(name) ? "live shard" : "server event"} ${name} is left out of the live connection: unknown, not live, of another route tree, or refused by its middleware`);
+      }
+    }
+    if (listed.shards.length + listed.events.length > 0 && mine.kept.size === 0 && mine.events.size === 0) {
+      refuse(mine, "no name kept");
+      return true;
+    }
+    bound = named;
+    return false;
+  };
+
+  /**
+   * renamed takes the names frame of the update under way,
+   * ["names", [KEPT...], [EVENTS...], BOUND, TOKEN]: from here on the connection's
+   * frames are of its names. The names wanted meanwhile follow.
+   */
+  const renamed = (mine, { key, listed }, [, kept, events, named]) => {
+    mine.key = key;
+    mine.listed = listed;
+    if (keep(mine, kept, events, named, listed)) return "refused";
+    decide();
+    return null;
+  };
+
+  /**
    * frame acts on a frame after the first: the cause of an end, or null. A
    * refresh frame's field is a generation, an event frame's its detail.
    */
   const frame = (mine, line) => {
     const [kind, name, field, ...rest] = Array.isArray(line) ? line : [];
+    if (kind === "names") {
+      // One the page did not ask for: the connection is made anew with the
+      // page's own names.
+      const update = takeNames(mine, line);
+      return update === null ? "reconnect" : renamed(mine, update, line);
+    }
     if (kind === "refresh" && rest.length === 0 && mine.kept.has(name) && Number.isSafeInteger(field) && field >= 0) {
       for (const instance of instances) {
         if (instance.name !== name) continue;

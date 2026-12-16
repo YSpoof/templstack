@@ -2,8 +2,9 @@
 
 For an application author: what a redirect, a failure, a path rule, an error
 report, the address of the page, an emitted event, a server event, a message,
-a storage event and a response taken for a page can and cannot do. The rest
-of the security page is `docs/security.md`.
+a storage event, a response taken for a page and the development mode's
+event stream can and cannot do. The rest of the security page is
+`docs/security.md`.
 
 ## Events a procedure emits
 
@@ -45,6 +46,25 @@ the old session; on other replicas, and for a change of role in the
 application's store, the connection's maximum age bounds it, 11 minutes.
 Details are text of at most 256 bytes, dispatched as a `CustomEvent`'s
 detail, never put in markup; 64 events wait per connection at most.
+
+A page changes its connection's names in place (`POST
+/_templstack/live/names`, `docs/liveshards.md`): the update passes the
+request checks of the connection, and each name of the new set passes its
+tree check and its chain again, those kept before too, so an update grants
+nothing a new connection would not. The update must carry the session the
+connection's request carried, as an attach must. A connection without a
+session is bound to nothing but its id, 16 random bytes the page keeps in
+memory and sends only to its own origin: the id is the secret, as for an
+attach and a detach. Whoever holds it can at most make the page connect
+again: each update carries a random token that its `names` frame repeats,
+and the page makes its connection anew, with its own names, on a `names`
+frame without the token of its own update. An application that
+authenticates without the framework's sessions (`docs/sessions.md`) has no
+session bound to its connections, so the connection's id is the only secret
+for an attach, a detach and an update: whoever holds it could add the names
+their own requests are admitted to, and the page would receive those
+events. Keep the id out of logs: the `X-Templstack-Attach` request header
+carries it.
 
 ## Pages of this application
 
@@ -231,3 +251,20 @@ file:line without argument values. The same rule holds as for the log: keep
 secrets out of panic messages and errors. Nothing of it reaches the browser,
 and a refused request (any visitor can send one) is never reported.
 [`ui/failure.go`; `ui/failureendpoint_test.go`: `TestProcedureFailuresTold`]
+
+## Development mode
+
+`templstack dev` starts the application with `TEMPLSTACK_DEV=1`. Then the
+application serves an event stream, `/_templstack/dev/events`, that names the
+running build, and the script element carries `data-templstack-dev`. The stream
+answers 403 to a request the browser marks cross-site and to one whose `Origin`
+names another host and port than `Host`, and, without `TEMPLSTACK_DEV`, 404. In
+development mode, the generated route handler answers 403 for every path
+(endpoints and the browser files included), and so do `ui.Assets()` and
+`ui.Page` mounted on their own, for a `Host` (port ignored) that is not an IP
+address, `localhost`, a name ending in `.localhost` or a name in
+`TEMPLSTACK_DEV_HOSTS`: a page of another site under a rebound name reads
+neither an endpoint's answer nor `exprs.js`. A handler mounted beside the
+generated one is the application's to check. Never set
+`TEMPLSTACK_DEV` in production: it opens the stream. [`ui/dev.go`,
+`docs/dev.md`]

@@ -211,7 +211,7 @@ export const installHistory = (document, startPage, patterns) => {
     shownIndex = index;
     pages.snapshots.shown(key, url);
     pages.urlState.apply(url);
-    pages.announce(url);
+    pages.announce(url, "none");
   };
 
   /**
@@ -263,7 +263,9 @@ export const installHistory = (document, startPage, patterns) => {
       // followed, else html). A navigation superseded by then changes
       // nothing.
       const type = index !== undefined && index < shownIndex ? "back" : "forward";
-      const swapped = pages.show(prepared, { type, decidedBy: link, skip, superseded: () => own.signal.aborted, enter }, () => {
+      let replaced = "body";
+      const swapped = pages.show(prepared, { type, decidedBy: link, skip, superseded: () => own.signal.aborted, enter }, (swap) => {
+        replaced = swap;
         shownKey = key;
         currentKey = key;
         shownIndex = index ?? shownIndex;
@@ -278,7 +280,7 @@ export const installHistory = (document, startPage, patterns) => {
         await swapped;
         if (own.signal.aborted) return;
       }
-      pages.announce(address);
+      pages.announce(address, replaced);
     } catch (error) {
       // A newer navigation took over; it decides what is shown.
       if (own.signal.aborted) return;

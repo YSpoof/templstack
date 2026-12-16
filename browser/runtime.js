@@ -11,7 +11,7 @@
 import { navigateWith, reloadPage, text } from "./expr.js";
 import { documentNavigation } from "./navigateDocument.js";
 import { call, firstChild, get, insertBefore, isHtmlNoscript, listen, localName, nextSibling, nodeType, ownerDocument, parentNode, removeChild, setAttribute } from "./dom.js";
-import { bindElement, readBuild, readDev, readToken, readWorker } from "./bind.js";
+import { bindElement, readBuild, readContentName, readDev, readToken, readWorker } from "./bind.js";
 import { bindEffect } from "./effectMarker.js";
 import { announce, windowOf } from "./appEvents.js";
 import { markCurrent } from "./current.js";
@@ -458,7 +458,22 @@ const modules = {
   "workerRegister.js": () => import("./workerRegister.js"),
 };
 
-export const boot = async (document, load = (name) => (Object.hasOwn(modules, name) ? modules[name]() : importCode(name))) => {
+/**
+ * loader returns the load of document's boot: exprs.js and pages.js under
+ * the names by their content the page announces (readContentName), through
+ * importModule, the import of a code module; without such a name, and for
+ * every other module of modules, by its literal specifier; any other name
+ * is a code module's.
+ */
+export const loader =
+  (document, importModule = importCode) =>
+  (name) => {
+    const named = readContentName(document, name);
+    if (named !== null) return importModule(named);
+    return Object.hasOwn(modules, name) ? modules[name]() : importModule(name);
+  };
+
+export const boot = async (document, load = loader(document)) => {
   // A second copy of the runtime (this module under another URL) must not
   // start again: it finds no script of its own, and its navigation would
   // take the links a second time.

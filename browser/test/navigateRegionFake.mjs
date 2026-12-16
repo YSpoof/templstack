@@ -5,7 +5,8 @@
 // width of its element with a Style binding, menuStyle), the visitor, the
 // head digest, nodes of the test's own in the layout and the
 // region (extra), calls held for the test to answer (holdCalls), and
-// answers of the test's own by path.
+// answers of the test's own by path. The live connection and the updates
+// of its names go to streamed fakes (live, names).
 import { setImmediate } from "node:timers/promises";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../bind.js";
@@ -13,6 +14,7 @@ import { start as startRuntime, startPageRegion } from "../runtime.js";
 import { asPage, comment, fakeFetch, h, makeDocument, on, testBuild, withToken } from "./fakeDom.mjs";
 import { blocked } from "./fakeStyle.mjs";
 import { fakeWindow } from "./navigateHistoryFake.mjs";
+import { streamFetch } from "./fakeStream.mjs";
 import { reactive } from "./testStart.mjs";
 import "./fakeDomExtra.mjs";
 
@@ -147,13 +149,18 @@ export const page = (path) => {
  * set layout first; answer(path, request) answers a page request of the
  * test's own (a fakeFetch answer), undefined for the page. A shard request for the
  * menu answers with the menu of layout.menu, nothing while
- * layout.holdShard, or a failure of layout.shardStatus.
+ * layout.holdShard, or a failure of layout.shardStatus. live and names
+ * are the streamed requests of the live connection and of its names'
+ * updates, which the test answers.
  */
 export const setup = async (t, options = {}) => {
   log.length = 0;
   Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false }, options);
   const own = options.answer ?? (() => undefined);
   const window = fakeWindow("/a");
+  // The runtime finds a window's members on its prototype, as in browsers:
+  // the live connection and window handlers listen there.
+  Object.setPrototypeOf(window, { addEventListener: window.addEventListener, removeEventListener: window.removeEventListener, dispatchEvent: (event) => window.fire(event.type, event) });
   window.confirmed = [];
   window.confirm = (message) => (window.confirmed.push(message), window.answer ?? true);
   const doc = page("/a");
@@ -179,7 +186,15 @@ export const setup = async (t, options = {}) => {
     }
     return own(path, r) ?? [200, "text/html", path];
   };
-  const { fetch, requests } = fakeFetch(asPage(answer));
+  const net = fakeFetch(asPage(answer));
+  const live = streamFetch();
+  const names = streamFetch();
+  const fetch = (url, init) => {
+    const path = new URL(String(url), "https://site.test").pathname;
+    if (path === "/_templstack/live") return live.fetch(url, init);
+    return (path === "/_templstack/live/names" ? names : net).fetch(url, init);
+  };
+  const requests = net.requests;
   const originals = { fetch: globalThis.fetch, DOMParser: globalThis.DOMParser };
   globalThis.fetch = fetch;
   globalThis.DOMParser = class {
@@ -207,7 +222,7 @@ export const setup = async (t, options = {}) => {
     event.preventDefault = () => (event.defaultPrevented = true);
     doc.dispatchEvent(event);
   };
-  return { window, doc, requests, current, swaps, click };
+  return { window, doc, requests, current, swaps, click, live: live.requests, names: names.requests };
 };
 
 export const text = (doc, id) => doc.getElementById(id).textContent;

@@ -84,13 +84,9 @@ func serveAttached(rw http.ResponseWriter, r *http.Request, p *proc, name string
 		http.Error(rw, "400 bad request: "+attachHeader+" is CONN.ID, on a request of a stream declared with ui.Restart", http.StatusBadRequest)
 		return
 	}
-	session := ""
-	if rec := render.RequestFrom(r.Context()); rec != nil {
-		session = incomingSession(rec) // the cookie as it arrived
-	}
 	// The values of the request, without its end: the stream outlives it.
 	client, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
-	c, refusal := hub.attach(connID, session, id, cancel)
+	c, refusal := hub.attach(connID, requestSession(r), id, cancel) // the cookie as it arrived
 	if refusal != "" {
 		cancel()
 		refuseAttach(rw, refusal)

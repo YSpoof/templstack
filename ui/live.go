@@ -97,9 +97,24 @@ var reconnectBounds sync.Map // string -> int64
 
 // openFrame returns the first frame of the connection id that kept the
 // live shards shards and the server events events: ["open", SHARDS,
-// EVENTS, BOUND, ID], BOUND the smallest Reconnect bound among them in
-// milliseconds, else that of a page without one.
+// EVENTS, BOUND, ID], BOUND as reconnectBound says.
 func openFrame(shards, events []string, id string) []byte {
+	// A nil list would be null: the page reads arrays.
+	return liveFrame(liveFrameOpen, append([]string{}, shards...), append([]string{}, events...), reconnectBound(shards, events), id)
+}
+
+// namesFrame returns the frame of a connection whose names changed in
+// place to the live shards shards and the server events events by the
+// update of token: ["names", SHARDS, EVENTS, BOUND, TOKEN], BOUND as
+// reconnectBound says.
+func namesFrame(shards, events []string, token string) []byte {
+	return liveFrame(liveFrameNames, append([]string{}, shards...), append([]string{}, events...), reconnectBound(shards, events), token)
+}
+
+// reconnectBound returns the smallest Reconnect bound among the live
+// shards shards and the server events events in milliseconds, else that
+// of a page without one.
+func reconnectBound(shards, events []string) int64 {
 	bound := reconnectMax.Milliseconds()
 	for _, name := range shards {
 		if ms, ok := reconnectBounds.Load(name); ok && ms.(int64) < bound {
@@ -111,8 +126,7 @@ func openFrame(shards, events []string, id string) []byte {
 			bound = ev.ms
 		}
 	}
-	// A nil list would be null: the page reads arrays.
-	return liveFrame(liveFrameOpen, append([]string{}, shards...), append([]string{}, events...), bound, id)
+	return bound
 }
 
 // Live makes the shard live: a page that shows it and is visible holds one

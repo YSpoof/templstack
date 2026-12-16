@@ -252,12 +252,17 @@ func Wrap(outer, inner templ.Component) templ.Component {
 // the process's identity; under ServiceWorker, data-templstack-worker, which
 // makes the runtime register the worker; with a session (or a name
 // SnapshotVisitor gave), data-templstack-visitor, the visitor's tag the
-// runtime keeps snapshots under. With a nonce in the context
+// runtime keeps snapshots under; data-templstack-exprs and
+// data-templstack-pages, the names of exprs.js and pages.js by their
+// content (see Assets), which the runtime loads and the links preload,
+// when the handler serving the page serves those files (not for a ui.Page
+// mounted outside a route tree's handler in a program with trees, which
+// loads the plain names). With a nonce in the context
 // (templ.WithNonce) the element and the links carry it, for a content
 // security policy with nonces:
 //
 //	<link rel="modulepreload" href="/_templstack/runtime-HASH/expr.js" nonce="N">...
-//	<script type="module" src="/_templstack/runtime-HASH/runtime.js" nonce="N" data-templstack-token="T" data-templstack-build="B" data-templstack-head="D"></script>
+//	<script type="module" src="/_templstack/runtime-HASH/runtime.js" nonce="N" data-templstack-token="T" data-templstack-build="B" data-templstack-head="D" data-templstack-exprs="exprs-X.js" data-templstack-pages="pages-Y.js"></script>
 //
 // HASH names the runtime's modules (see Assets), the same in every mode.
 // The links are left out of the answer to a navigation in place (a request
@@ -279,13 +284,40 @@ func Scripts() templ.Component {
 		if n := templ.GetNonce(ctx); n != "" {
 			nonce = ` nonce="` + templ.EscapeString(n) + `"`
 		}
+		exprs, pages, named := generatedNames(ctx)
+		names := ""
+		if named {
+			names = ` data-templstack-exprs="` + exprs + `" data-templstack-pages="` + pages + `"`
+		}
 		links := ""
 		if !navigating(ctx) {
-			links = preloadLinks(nonce) + codeLinksMark(ctx, nonce)
+			links = preloadLinks(nonce) + generatedLinks(exprs, pages, nonce) + codeLinksMark(ctx, nonce)
 		}
-		_, err := io.WriteString(w, links+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+`></script>`)
+		_, err := io.WriteString(w, links+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+names+`></script>`)
 		return err
 	})
+}
+
+// generatedNames returns the names under which a page rendered in ctx
+// loads exprs.js and pages.js in the runtime directory, and whether they
+// are content names (contentName): in a render for a request of a tree's
+// handler, or of any handler in a program without trees, where the handler
+// that serves the page serves the files under those names; else the plain
+// names, which every handler serves revalidated (a render without a
+// request, a ui.Page mounted outside the tree's handler).
+func generatedNames(ctx context.Context) (exprs, pages string, named bool) {
+	if !treeRender(ctx) || (treeOf(ctx) == nil && trees.has()) {
+		return "exprs.js", "pages.js", false
+	}
+	return contentName("exprs", exprsFor(ctx)), contentName("pages", pagesFor(ctx)), true
+}
+
+// generatedLinks returns the modulepreload links of exprs and pages in the
+// runtime directory, the addresses the runtime imports them at, each with
+// nonce, the attribute or "".
+func generatedLinks(exprs, pages, nonce string) string {
+	dir := AssetsPath + runtimeDir() + "/"
+	return `<link rel="modulepreload" href="` + dir + exprs + `"` + nonce + `><link rel="modulepreload" href="` + dir + pages + `"` + nonce + `>`
 }
 
 // navigating reports whether the render is for the runtime's navigation in

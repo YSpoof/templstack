@@ -172,8 +172,11 @@ func TestBlockInShardInTheBrowser(t *testing.T) {
 	if calls.Load() != 0 {
 		t.Errorf("%d requests for the block", calls.Load())
 	}
+	// The block follows the new size in the browser before the answer comes:
+	// the shard's event proves the request ended.
+	c.evaluate(`(globalThis.e2eShards = 0, document.addEventListener("templstack:shard", () => globalThis.e2eShards++), 0)`)
 	c.click(`#grow`)
-	c.waitFor(`document.querySelector("#size").textContent === "Size 2" && document.querySelector("#inside")?.textContent === "Inside a shelf of 2"`)
+	c.waitFor(`globalThis.e2eShards > 0 && document.querySelector("#size").textContent === "Size 2" && document.querySelector("#inside")?.textContent === "Inside a shelf of 2"`)
 	if calls.Load() != 1 {
 		t.Errorf("%d requests for the shard", calls.Load())
 	}

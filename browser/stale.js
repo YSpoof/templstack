@@ -173,7 +173,9 @@ const goneReloads = new WeakMap();
 /**
  * reloadForGone reloads document once when a module it starts with
  * (exprs.js, pages.js, the navigation module) failed to load: the server
- * runs another runtime, after a deploy that upgraded the framework. It goes
+ * runs another runtime, after a deploy that upgraded the framework, or
+ * serves other expressions or pages, whose content names differ from those
+ * the page announces. It goes
  * through the leave guard and a loop stop of one reload a minute; a hidden
  * page waits until it is shown; a page whose document load is under way
  * (documentLoad.js) is leaving anyway and does not reload. Every failed

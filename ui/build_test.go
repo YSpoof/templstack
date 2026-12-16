@@ -102,7 +102,7 @@ func TestBuildFollowsPageRegistration(t *testing.T) {
 }
 
 // scriptBuild finds the build the script element announces.
-var scriptBuild = regexp.MustCompile(render.RuntimeScriptPattern + ` data-templstack-token="[A-Z2-7]{26}" data-templstack-build="([0-9a-f]{24})" data-templstack-head="[0-9a-f]{24}"></script>`)
+var scriptBuild = regexp.MustCompile(render.RuntimeScriptPattern + ` data-templstack-token="[A-Z2-7]{26}" data-templstack-build="([0-9a-f]{24})" data-templstack-head="[0-9a-f]{24}" data-templstack-exprs="exprs-[0-9a-f]{24}\.js" data-templstack-pages="pages-[0-9a-f]{24}\.js"></script>`)
 
 // headPage renders a document whose head loads the runtime.
 var headPage = Page(func(r *http.Request) templ.Component {

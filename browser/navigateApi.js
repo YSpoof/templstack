@@ -222,7 +222,13 @@ export const installApi = (document, startPage, patterns) => {
   // a replace the driver does not intercept.
   pages.urlState.writer((url) => history.replaceState(history.state, "", url.href));
 
+  // Every navigate event counts, the ones the driver leaves to the browser
+  // too: an aborted navigation tells by the count whether a newer one took
+  // its place.
+  let navigations = 0;
+
   navigation.addEventListener("navigate", (event) => {
+    const number = ++navigations;
     const leaves = event.navigationType === "traverse" && event.canIntercept && !event.hashChange && pages.isActive();
     // A waiting write of URL state is for the entry being left: dropped once
     // a traversal goes ahead, not when the visitor keeps the page.
@@ -276,7 +282,7 @@ export const installApi = (document, startPage, patterns) => {
           remember(ownEntries, navigation.currentEntry?.key, shownPage());
           pages.snapshots.shown(snapshotKey(), destination);
           pages.urlState.apply(destination);
-          pages.announce(destination);
+          pages.announce(destination, "none");
         },
       });
       return;
@@ -290,13 +296,23 @@ export const installApi = (document, startPage, patterns) => {
     dropWrite();
     pages.begin(taken.link, destination);
     /**
-     * stopped ends the marks of a navigation the visitor stopped: one that
-     * was aborted, and no newer one took its place.
+     * afterAbort runs then once the task that aborted this navigation is
+     * over. A newer navigation aborts it in the task of its own navigate
+     * event, before dispatching it: the abort's microtasks, and the
+     * rejection of its fetch, may run before that event or during it, while
+     * no transition is under way and the address is still this navigation's
+     * (Chrome). Stop aborts it the same way, with no newer event. Only once
+     * that task is over is it known which it was.
      */
-    const stopped = () => navigation.transition === null && pages.end();
+    const afterAbort = (then) => setTimeout(then, 0);
+    /**
+     * stopped ends the marks of a navigation that was aborted, unless a
+     * newer one in place took them over.
+     */
+    const stopped = () => afterAbort(() => navigation.transition === null && pages.end());
     // A Stop ends the marks at once, also while a prefetched page, which
     // does not watch this signal, is still on its way.
-    event.signal.addEventListener("abort", () => queueMicrotask(stopped), { once: true });
+    event.signal.addEventListener("abort", stopped, { once: true });
     const url = new URL(event.destination.url);
     const from = location.href; // the address before this navigation
     /**
@@ -320,16 +336,16 @@ export const installApi = (document, startPage, patterns) => {
     };
     /**
      * abandoned runs when the navigation was aborted before its page was
-     * shown. A newer navigation takes over and decides what is shown.
+     * shown. A newer navigation, shown in place or not, decides what is
+     * shown: a reload would replace a document load the browser has started.
      * Without one (the visitor pressed Stop) the address may already show a
      * page that is not on screen: then that page is loaded. An entry of the
      * page on screen (the application's own) needs nothing.
      */
-    const abandoned = () =>
-      queueMicrotask(() => {
-        stopped();
-        if (navigation.transition === null && ownerOf(navigation.currentEntry?.key)?.page !== shownUrl) pages.loadDocument(null);
-      });
+    const abandoned = () => {
+      stopped();
+      afterAbort(() => navigations === number && ownerOf(navigation.currentEntry?.key)?.page !== shownUrl && pages.loadDocument(null));
+    };
     const options = {
       /**
        * The browser scrolls (to the top, to the fragment, or back to where a
@@ -380,7 +396,9 @@ export const installApi = (document, startPage, patterns) => {
          * starts while it binds may commit another before after() runs.
          */
         const entry = navigation.currentEntry?.key;
-        const swapped = pages.show(prepared, around, () => {
+        let replaced = "body";
+        const swapped = pages.show(prepared, around, (swap) => {
+          replaced = swap;
           // The page on screen is named where the swap ran, so a navigation
           // aborted during it (started while the page binds) still leaves
           // it named; then a page shown by back or forward gets its snapshot
@@ -411,7 +429,7 @@ export const installApi = (document, startPage, patterns) => {
         // focus reset, which runs before the transition is finished.
         const done = () => {
           pages.refocus();
-          pages.announce(address);
+          pages.announce(address, replaced);
         };
         const transition = navigation.transition;
         if (transition) transition.finished.then(done, () => {});
@@ -429,7 +447,7 @@ export const installApi = (document, startPage, patterns) => {
         } catch (error) {
           // A refused redirect destination cancels the navigation: the page
           // stays.
-          if (event.signal.aborted) queueMicrotask(stopped);
+          if (event.signal.aborted) stopped();
           else pages.end();
           if (event.signal.aborted || error.refused) throw error;
           console.warn("templstack: loading the page instead", error);

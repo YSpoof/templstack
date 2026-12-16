@@ -111,6 +111,23 @@ test("a refresh of the page replaces the region alone", async (t) => {
   assert.deepEqual(s.swaps, [["/a", "page"]]);
 });
 
+// A change of URL state alone, after a region swap, replaces nothing: swap
+// is none, not what the last navigation did; the next navigation says its own.
+test("a change of URL state alone says none after a region swap", async (t) => {
+  const s = await setup(t);
+  s.click("to/b");
+  await settle();
+  s.click("to/bz");
+  await settle();
+  s.click("to/c");
+  await settle();
+  assert.deepEqual(s.swaps, [
+    ["/b", "page"],
+    ["/b", "none"],
+    ["/c", "body"],
+  ]);
+});
+
 // A kept element inside the region is carried as a body swap carries it;
 // one of the same key in the layout is not the region's.
 test("a kept element of the region is carried into the new region", async (t) => {

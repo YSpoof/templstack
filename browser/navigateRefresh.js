@@ -66,11 +66,11 @@ export const createRefresh = (document, { busy, active, begin, end, fetchPage, p
       // A microtask later: the new page's mount handlers ran up to their
       // first awaited call (triggers.js); a dialog one of them opened by then
       // is left alone.
-      show({ ...parsed, address }, { skip: true, refresh: true }, () =>
+      show({ ...parsed, address }, { skip: true, refresh: true }, (swap) =>
         queueMicrotask(() =>
           whenFlushed(() => {
             restoreView(document, view);
-            announce(address, true);
+            announce(address, swap, true);
           }),
         ),
       );

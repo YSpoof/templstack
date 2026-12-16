@@ -17,8 +17,9 @@ A page with layouts renders inside the page region,
 none). Its script element announces the frame digest,
 `data-templstack-frame`: 128 bits of SHA-256 of everything the document holds
 outside the head and the region (the doctype and `html` tag, the layouts'
-markup, texts, attributes and markers, the `body` tag) and of the values the
-layouts' signals start from, each part hashed after its length, without the
+markup, texts, attributes and markers, the `body` tag), of the values the
+layouts' signals start from and of the results of the layouts' followed resource
+reads (`docs/resources.md`), each part hashed after its length, without the
 render's token and nonce.
 
 A layout must place `{ children... }` where any content is valid: not
@@ -47,7 +48,8 @@ the same for links, `ui.Go`, `ui.Replace`, redirects of procedures and forms,
 GET forms, back and forward, pages fetched ahead, and a refresh of the page
 (`cx.RefreshPage()`: the layouts' state survives it too). A view transition
 wraps a region swap as it wraps a body swap. `templstack:navigate` says which:
-`detail.swap` is `"page"` or `"body"`.
+`detail.swap` is `"page"`, `"body"`, or `"none"` for a change of URL state
+alone.
 
 The framework's own sessions (`ui.StartSession`, `ui.EndSession`) change the
 visitor's tag at sign-in and sign-out, so a change of visitor replaces the
@@ -68,7 +70,11 @@ from the session, an `aria-current` it computed from the path, a signal's
 initial value) gives another digest, and the body is replaced with the
 server's new layout: correct by construction, no directive. Let the runtime
 mark the current link (`docs/navigation.md`, Loading and current-page marks):
-it marks the kept layouts' links after each region swap.
+it marks the kept layouts' links after each region swap. A layout that
+renders the page's path into itself (a stream's argument holding the path, a
+current-link mark the server writes instead of the runtime's marks) differs on
+every navigation to another path, so only navigations that keep the path swap
+the region; that is safe, the body is replaced as before.
 
 ## What stays
 
@@ -77,10 +83,13 @@ handlers, refs, timers (`ui.After`, `on.Interval`), `on.Visible`, streams,
 live shards, open dialogs and popovers, playing media, scroll positions and
 focus; `on.Mount` of their elements does not run again. A layout's
 restarting stream rides the live connection (`docs/streams.md`): it keeps
-its run across a region swap when the two pages' regions name the same live
-shards and server events (often none); when they differ, the connection is
-made anew for the page's new names, and the stream starts again quietly, as
-on any change of the page's live names. Focus in a kept layout stays; under
+its run across every region swap. When the two pages' regions name other
+live shards or server events, the connection changes its names in place
+(`docs/liveshards.md`): it stays open, its state stays `open`, and the
+events of the layout's handlers keep arriving. Only when the update cannot
+apply, a refusal or an answer from another process of a deploy without
+session affinity, is the connection made anew, and the stream starts again
+quietly. Focus in a kept layout stays; under
 the Navigation API it comes back after the browser's focus reset, with a
 blur and a focus event. A layout's URL state
 (`rx.Query`) takes the values of the new address, which is the truth for URL

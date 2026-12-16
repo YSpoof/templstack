@@ -193,7 +193,7 @@ func workerAttribute(ctx context.Context) string {
 
 // workerBuild returns the build module: the current build and the lists of
 // files, empty in development mode, where files change on every edit, with
-// exprs and pages as exprs.js and pages.js.
+// exprs and pages as exprs.js and pages.js, under their content names.
 func workerBuild(public []string, exprs, pages *asset) *asset {
 	buildFiles, runtimeFiles, integrity := []string{}, []string{}, map[string]string{}
 	add := func(list *[]string, url string, file *asset) {
@@ -210,11 +210,14 @@ func workerBuild(public []string, exprs, pages *asset) *asset {
 		if file != nil {
 			add(&buildFiles, AssetsPath+name, file)
 		}
-		// The runtime's files at the URLs pages load them from.
-		modules := maps.Clone(staticAssets())
-		modules["exprs.js"], modules["pages.js"] = exprs, pages
+		// exprs.js and pages.js at the addresses that name their content,
+		// the runtime's modules at theirs, as pages load them.
+		dir := AssetsPath + runtimeDir() + "/"
+		add(&buildFiles, dir+contentName("exprs", exprs), exprs)
+		add(&buildFiles, dir+contentName("pages", pages), pages)
+		modules := staticAssets()
 		for _, name := range slices.Sorted(maps.Keys(modules)) {
-			add(&runtimeFiles, AssetsPath+runtimeDir()+"/"+name, modules[name])
+			add(&runtimeFiles, dir+name, modules[name])
 		}
 	}
 	var body bytes.Buffer

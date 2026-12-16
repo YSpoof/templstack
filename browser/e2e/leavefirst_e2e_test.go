@@ -118,7 +118,10 @@ func TestLeaveBeforeFetchInTheBrowser(t *testing.T) {
 			stale := 0
 			page, stop := openPage(t, srv.URL+"/first/"+c.mode+"/one")
 			defer stop()
-			time.Sleep(500 * time.Millisecond) // the page list
+			// The page list loads beside the runtime, after it is ready; until
+			// then a hover fetches nothing ahead. The runtime imports the same
+			// module, and sets the list a few microtasks after it evaluated.
+			page.evaluate(`import("` + ui.AssetsPath + `pages.js").then(() => true)`)
 			for i := range c.repeats {
 				for _, id := range []string{"other", "same"} {
 					text := fmt.Sprintf("%s %s %d", c.mode, id, i)
@@ -170,7 +173,7 @@ func leaveFirstRun(t *testing.T, c *cdp, mode, id, text string) string {
 	// The page on screen is never fetched ahead: its own address is fetched
 	// at the click.
 	if id == "other" {
-		waitFor(t, text+": the prefetch", func() bool { return slices.Contains(since(), "prefetch "+path) })
+		waitFor(t, fmt.Sprintf("%s: the prefetch, logged after entry %d", text, logged), func() bool { return slices.Contains(since(), "prefetch "+path) })
 	} else {
 		time.Sleep(150 * time.Millisecond)
 	}
@@ -205,12 +208,15 @@ func leaveFirstRun(t *testing.T, c *cdp, mode, id, text string) string {
 	return shown
 }
 
-// waitFor polls done every 25 ms for up to 10 seconds.
+// waitFor polls done every 25 ms for up to 10 seconds; a timeout reports the
+// server's log.
 func waitFor(t *testing.T, what string, done func() bool) {
 	t.Helper()
 	for i := 0; !done(); i++ {
 		if i == 400 {
-			t.Fatalf("timed out waiting for %s", what)
+			firstMu.Lock()
+			defer firstMu.Unlock()
+			t.Fatalf("timed out waiting for %s; the server's log: %q", what, firstLog)
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

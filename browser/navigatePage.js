@@ -118,11 +118,9 @@ export const createPages = (document, startPage, driver, patterns) => {
   /**
    * shownFrame is the frame digest of the layouts on screen (readFrame): a
    * destination that announces it, with one page region, replaces the
-   * region alone (regionSwap). swapped says how the last page was shown,
-   * "page" or "body", for templstack:navigate.
+   * region alone (regionSwap).
    */
   let shownFrame = readFrame(document);
-  let swapped = "body";
   /**
    * shownToken is the token of the page on screen, for its head region: read
    * on the first navigation in place, then the one each page announced.
@@ -479,8 +477,8 @@ export const createPages = (document, startPage, driver, patterns) => {
 
   /**
    * show puts a prepared destination on screen: the swap, the binding, then
-   * after() (the driver's scroll), inside a view transition when the page
-   * opted in (transition.js; add-view-transitions): of type forward or back,
+   * after(swap) (the driver's scroll; swap is "page" or "body", what was
+   * replaced), inside a view transition when the page opted in (transition.js; add-view-transitions): of type forward or back,
    * decided by decidedBy (the link or form, else the html element), skipped
    * with skip (the browser animated the traversal). A navigation
    * superseded() by then changes nothing. The kept nodes are matched first,
@@ -526,8 +524,7 @@ export const createPages = (document, startPage, driver, patterns) => {
         }
         shownToken = token;
         shownFrame = frame;
-        swapped = region === null ? "body" : "page";
-        after();
+        after(region === null ? "body" : "page");
       } finally {
         end();
       }
@@ -550,11 +547,12 @@ export const createPages = (document, startPage, driver, patterns) => {
 
   /**
    * announce dispatches templstack:navigate for the page shown at address,
-   * with how it was shown (swap: "page" for the page region alone, "body");
-   * a refresh of the page says so (refresh true).
+   * with what was swapped (swap: "page" for the page region alone, "body",
+   * "none" for a change of URL state alone); a refresh of the page says so
+   * (refresh true).
    */
-  const announce = (address, refresh = false) =>
-    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, swap: swapped, ...(refresh ? { refresh } : {}) } }));
+  const announce = (address, swap, refresh = false) =>
+    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, swap, ...(refresh ? { refresh } : {}) } }));
 
   const scrollToFragment = (url) => {
     const element = call(document, "getElementById", fragmentId(url.hash));

@@ -523,7 +523,8 @@ log one console message, and its links SHALL load as documents.
 The runtime's page requests SHALL carry the header `X-Templstack-Navigate: 1`.
 After a page was shown in place, the event `templstack:navigate` with
 `{url, driver, swap}` SHALL fire on the document, `swap` being `"page"`
-when only the page region was replaced and `"body"` when the body was.
+when only the page region was replaced, `"body"` when the body was and
+`"none"` when only URL state changed.
 After a refresh of the page the detail SHALL carry one more member,
 `refresh: true`.
 
@@ -534,6 +535,10 @@ After a refresh of the page the detail SHALL carry one more member,
 #### Scenario: Event after the swap
 - **WHEN** a page was shown in place
 - **THEN** `templstack:navigate` fired on the document with the page's URL, the name of the driver and the kind of swap
+
+#### Scenario: Event after a change of URL state
+- **WHEN** a link changes only the page's URL state, after a region swap
+- **THEN** `templstack:navigate` fired with `swap` `"none"`
 
 #### Scenario: Event after a refresh
 - **WHEN** the page was refreshed in place
@@ -2159,6 +2164,10 @@ SHALL NOT run again.
 #### Scenario: Layout mount
 - **WHEN** a layout element has `on.Mount` and the visitor navigates within the frame
 - **THEN** the mount handler ran once, at the first load
+
+#### Scenario: Layout stream across other live names
+- **WHEN** a layout reads a restarting stream and the two pages' regions listen to different server events
+- **THEN** the stream keeps its run, no live connection or attach is made, and the state stays `open`
 
 ### Requirement: Every page replacement takes the frame rule
 The region rule SHALL hold for links, `ui.Go`, `ui.Replace`, redirects of

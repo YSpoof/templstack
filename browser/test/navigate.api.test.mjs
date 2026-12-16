@@ -164,20 +164,44 @@ test("Stop after the address changed loads the page the address shows", async (t
     await settle();
     window.stop(controller); // no navigation is under way any more
     await pending;
+    await sleep(5); // the reload waits for the end of the task that stopped
     assert.deepEqual(window.loads, [["reload", `${origin}/a`]], `precommit ${precommit}`);
   }
 });
 
-test("a navigation ended by a newer one loads nothing", async (t) => {
-  const { window, doc } = await setup(t, { answer: (r) => (String(r.url).endsWith("/b") ? [200, "text/html", "/b"] : null) });
-  await window.go({ url: "/b", sourceElement: link(doc, "toB") });
-  const controller = new AbortController();
-  const pending = window.go({ url: "/a", navigationType: "traverse", cancelable: false }, controller);
-  await settle();
-  window.navigation.transition = { finished: Promise.withResolvers().promise }; // the newer one
-  controller.abort();
-  await pending;
-  assert.deepEqual(window.loads, []);
+// A newer navigation aborts a back or forward whose page is still on its way
+// (as Chrome does: see the fake) and decides what is shown: nothing loads as
+// a document, whenever the aborted fetch rejects (during the abort, or while
+// the newer navigate event is dispatched, Chrome's order), whether the newer
+// one starts in a later task or in the same one, and whether the browser
+// shows it (forward again) or loads it as a document (a link the runtime
+// leaves to the browser).
+test("a back or forward a newer navigation supersedes while its page is fetched loads nothing", async (t) => {
+  const newer = {
+    forward: (window) => traverse(window, "/b"),
+    documentLink: (window, doc) => window.go({ url: "/c", sourceElement: link(doc, "toC") }),
+  };
+  for (const [kind, sameTask, late] of [
+    ["forward", false, true],
+    ["forward", true, true],
+    ["forward", false, false],
+    ["forward", true, false],
+    ["documentLink", false, true],
+  ]) {
+    const name = `${kind}, same task ${sameTask}, late rejection ${late}`;
+    const { window, doc, requests, path } = await setup(t, { ignoreAbort: late, answer: (r) => (String(r.url).endsWith("/b") ? [200, "text/html", "/b"] : null) });
+    await window.go({ url: "/b", sourceElement: link(doc, "toB") });
+    // The aborted fetch rejects while the newer navigate event is dispatched.
+    if (late) window.navigation.addEventListener("navigate", () => requests[1]?.aborted && requests[1].fail(new DOMException("aborted", "AbortError")));
+    const first = traverse(window, "/a"); // its page never answers
+    if (!sameTask) await settle();
+    await Promise.all([first, newer[kind](window, doc)]);
+    await sleep(5);
+    assert.equal(requests[1].aborted, true, name);
+    assert.deepEqual(window.loads, [], name);
+    assert.equal(doc.body.getAttribute("class"), "/b", name);
+    if (kind === "forward") assert.equal(path(), "/b", name);
+  }
 });
 
 test("an abort before the address changed loads nothing", async (t) => {
@@ -187,7 +211,7 @@ test("an abort before the address changed loads nothing", async (t) => {
   await settle();
   window.stop(controller);
   await pending;
-  await settle();
+  await sleep(5); // past the task that stopped
   assert.deepEqual(window.loads, []);
 });
 
@@ -385,7 +409,7 @@ test("an abort that leaves an application entry of the page on screen current re
   assert.equal((await traverse(window, "/x")).intercepted, false);
   window.stop(controller);
   await pending;
-  await settle();
+  await sleep(5); // past the task that stopped
   assert.deepEqual(window.loads, []);
   assert.equal(doc.body.getAttribute("class"), "/a");
 });

@@ -26,6 +26,8 @@ const until = async (check) => {
 const build = () => document.querySelector("script[data-templstack-build]").dataset.templstackBuild;
 // runtimeDir is the runtime directory the page's script element loads from.
 const runtimeDir = () => new URL(".", document.querySelector("script[data-templstack-build]").src).pathname;
+// exprsName is the name by its content under which the page loads exprs.js.
+const exprsName = () => document.querySelector("script[data-templstack-exprs]").dataset.templstackExprs;
 const announced = () => document.querySelector("script[data-templstack-worker]") !== null;
 const keys = async () => (await caches.keys()).sort();
 const cached = async (name, path) => Boolean(await (await caches.open(name)).match(path));
@@ -45,7 +47,7 @@ if (step === 1) {
   const name = `templstack-${build()}`;
   seen.announced = announced();
   seen.installed = await until(async () => (await keys()).includes(name) && (await navigator.serviceWorker.getRegistration())?.active != null);
-  seen.precached = (await cached(name, `${runtimeDir()}runtime.js`)) && (await cached(name, `${runtimeDir()}exprs.js`)) && (await cached(name, "/e2e/icon.svg"));
+  seen.precached = (await cached(name, `${runtimeDir()}runtime.js`)) && (await cached(name, `${runtimeDir()}${exprsName()}`)) && (await cached(name, "/e2e/icon.svg"));
   seen.scope = new URL((await navigator.serviceWorker.getRegistration()).scope).pathname;
   await fetch("/e2e/refuse?on=1");
   next("/?step=2");
@@ -65,7 +67,7 @@ if (step === 1) {
   seen.newBuild = ready && build() !== sessionStorage.getItem("e2eFirstBuild");
   // The module the runtime loaded: an import of the same URL is the same
   // module, not a new request.
-  seen.newExprs = Object.hasOwn((await import(`${runtimeDir()}exprs.js`)).default, sessionStorage.getItem("e2eKey"));
+  seen.newExprs = Object.hasOwn((await import(`${runtimeDir()}${exprsName()}`)).default, sessionStorage.getItem("e2eKey"));
   seen.replaced = await until(async () => JSON.stringify(await keys()) === JSON.stringify([name]));
   await fetch("/e2e/off"); // the wrapper is removed and deployed
   next("/?step=4");

@@ -95,6 +95,7 @@ func TestURLStateInTheBrowser(t *testing.T) {
 				"pager":         "?page=2",
 				"pagerShown":    "2",
 				"pagerEntries":  1.0,
+				"pagerSwap":     []any{"none"},
 				"back":          "?q=go",
 				"backShown":     []any{"go", "1"},
 				"forward":       "?page=2",

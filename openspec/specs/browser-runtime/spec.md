@@ -2027,10 +2027,11 @@ streams, with `keepalive`.
 
 ### Requirement: Planned ends restart quietly
 An attached attempt that the connection's planned end cut (its reconnect,
-the page hidden, a changed session, changed live names) SHALL start again
-when the page is visible, with no `Failed()` and no `templstack:error`: at
-once after an attempt that stayed open 30 s, else after the growing wait.
-An open restarting stream SHALL therefore stop while its page is hidden.
+the page hidden, a changed session, live names that could not change in
+place) SHALL start again when the page is visible, with no `Failed()` and
+no `templstack:error`: at once after an attempt that stayed open 30 s, else
+after the growing wait. An open restarting stream SHALL therefore stop
+while its page is hidden.
 
 #### Scenario: Hidden while open
 - **WHEN** an attached restarting stream's page is hidden and shown again
@@ -2039,6 +2040,10 @@ An open restarting stream SHALL therefore stop while its page is hidden.
 #### Scenario: A start that ends its own connection
 - **WHEN** each attach of a stream makes the connection's planned end at once
 - **THEN** the attempts come after 1, 2, 4 seconds and so on, never in a loop
+
+#### Scenario: Names changed in place
+- **WHEN** the page's live names change while a restarting stream is attached
+- **THEN** the stream keeps its run and its attach
 
 ### Requirement: Falling back to a direct stream
 An attempt SHALL read the stream directly, as before, when the live
@@ -2071,3 +2076,22 @@ otherwise. Any other kept element SHALL get the attribute written.
 #### Scenario: New element without a marker
 - **WHEN** a shard answer under `style-src 'self'` brings a new plain element with a `style` attribute
 - **THEN** the style does not apply and the policy reports a violation, as in the first document
+
+### Requirement: Code files by their content names
+The runtime SHALL import `exprs.js` and `pages.js` under the name its own
+script elements announce in `data-templstack-exprs` and
+`data-templstack-pages`, through the code module import, only when one
+value is announced and it matches `^exprs-[0-9a-f]{24}\.js$` or
+`^pages-[0-9a-f]{24}\.js$`; otherwise by the plain literal import.
+
+#### Scenario: Announced names
+- **WHEN** the page announces `exprs-X.js` and `pages-Y.js`
+- **THEN** the runtime imports those two names beside itself, and no plain file
+
+#### Scenario: Value of another form
+- **WHEN** an announced value has the wrong length, upper-case digits, a path separator, `..`, a query, a fragment, a scheme, or the other file's stem
+- **THEN** the runtime imports the plain file, and the code module import never sees the value
+
+#### Scenario: Name no longer served
+- **WHEN** the server answers 404 for the announced names at start
+- **THEN** the document reloads once, as for a start-up module that fails to load

@@ -311,7 +311,7 @@ func TestLiveFrames(t *testing.T) {
 	if err := json.Unmarshal(data, &table); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{liveFrameOpen, liveFrameRefresh, liveFrameEvent, frameAttach, frameValue, frameEnd, frameFail, framePing, liveFrameReconnect, frameShutdown}; !slices.Equal(table.LiveFrames, want) {
+	if want := []string{liveFrameOpen, liveFrameRefresh, liveFrameEvent, liveFrameNames, frameAttach, frameValue, frameEnd, frameFail, framePing, liveFrameReconnect, frameShutdown}; !slices.Equal(table.LiveFrames, want) {
 		t.Errorf("live frames: the table %v, the server %v", table.LiveFrames, want)
 	}
 	if table.Limits.LiveQueued != liveMaxQueued || table.Limits.LiveStreams != liveMaxStreams {

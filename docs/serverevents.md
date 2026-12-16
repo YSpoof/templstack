@@ -79,10 +79,12 @@ hears both.
 ## Delivery
 
 - At most once, and only to pages connected when it is emitted: a page
-  hidden, reconnecting (also while it makes its connection anew because
-  its live names changed), or not yet connected misses it, and nothing is
-  replayed. Show state with a shard or a stream; use an event for what may
-  be missed.
+  hidden, reconnecting, or not yet connected misses it, and nothing is
+  replayed. When the page's live names change, the connection changes them
+  in place (`docs/liveshards.md`): an event of a name in both sets, a
+  layout's handler's, arrives once; one of a name only the new set lists
+  arrives from the moment the update applies. Show state with a shard or a
+  stream; use an event for what may be missed.
 - The events of one caller arrive in call order. There is no order across
   sources: an event and a live shard's frame, or a stream's value, may
   arrive either way.

@@ -96,8 +96,8 @@ func TestRegionSwapResources(t *testing.T) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, ui.AssetsPath+"resource/"):
 			resources.Add(1)
-		case strings.HasPrefix(r.URL.Path, ui.AssetsPath) && strings.HasSuffix(r.URL.Path, "/pages.js"):
-			pages(w, r) // the runtime's page list, in its own directory
+		case strings.HasPrefix(r.URL.Path, ui.AssetsPath) && (strings.HasSuffix(r.URL.Path, "/pages.js") || pagesName.MatchString(r.URL.Path)):
+			pages(w, r) // the runtime's page list, in its own directory, under its plain or its content name
 			return
 		}
 		mux.ServeHTTP(w, r)

@@ -152,11 +152,15 @@ func openPageFor(t *testing.T, url string, limit time.Duration) (c *cdp, stop fu
 		t.Fatal("no page to attach to")
 	}
 	c.call("Page.navigate", map[string]any{"url": url})
-	// The runtime is ready after its dynamic imports load: seconds on a
-	// loaded machine, the same limit as the drivers' e2eReady.
+	// The runtime is ready after its dynamic imports load, the same limit as
+	// the drivers' e2eReady, polled from here in real time: the page may
+	// still be about:blank. A timeout reports what the recorder's e2eReady
+	// reports.
 	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready"`) != "true"; {
 		if time.Since(start) > 20*time.Second {
-			t.Fatal("the runtime was not ready after 20 seconds")
+			t.Fatalf("the runtime was not ready after 20 seconds: %s", c.evaluate(`[location.href, document.readyState, document.visibilityState,
+  "failed or uncaught: " + (globalThis.e2eUncaught?.join(" | ") || "none"),
+  "scripts loaded: " + performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((p) => p.endsWith(".js")).join(" ")]`))
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

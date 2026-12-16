@@ -8,6 +8,15 @@ import { runtimeUrl } from "../bind.js";
 import { asPage, fakeFetch, h, makeDocument, testBuild } from "./fakeDom.mjs";
 
 export const origin = "https://site.test";
+
+/**
+ * microtasks lets the queued microtasks run, chains of them too, as the
+ * browser's checkpoint after an event listener does, and no task: a timer
+ * set meanwhile still waits.
+ */
+const microtasks = async () => {
+  for (let turn = 0; turn < 100; turn++) await null;
+};
 export const heads = { "/other/": "other.css" };
 /**
  * tokens gives some pages a token on their framework script.
@@ -152,7 +161,7 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
       replaceState(state, _, url) {
         // As browsers: a navigate event of type replace from a script, which
         // the driver does not intercept; the address changes after it.
-        if (url !== undefined && url !== null) window.go({ url: new URL(url, current().url).href, navigationType: "replace", sourceElement: null, cancelable: false });
+        if (url !== undefined && url !== null) window.go({ url: new URL(url, current().url).href, navigationType: "replace", sourceElement: null, cancelable: false, stateUpdate: true });
         if (url !== undefined && url !== null) setHref(new URL(url, current().url).href);
         window.replaced.push(current().url);
         changed();
@@ -250,9 +259,22 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
       }
       if (sourceElement) event.sourceElement = fields.sourceElement ?? null;
       else delete event.sourceElement;
-      // As browsers: a new navigation aborts one that has not committed.
-      precommitting?.abort(new DOMException("Navigation was aborted", "AbortError"));
+      // As Chrome: a new navigation aborts the one under way, committed or
+      // not, in the task of its own navigate event, before dispatching it.
+      // The microtasks of the abort's listeners run while the aborted
+      // navigation is still the transition; then the transition is gone, and
+      // the microtasks queued since (a fetch rejection) run after the first
+      // navigate listener, while the address is still the aborted one's.
+      // An address change of the application (stateUpdate) aborts only a
+      // navigation that has not committed.
+      const ongoing = fields.stateUpdate ? precommitting : (precommitting ?? underWay);
+      if (ongoing !== null) {
+        ongoing.abort(new DOMException("Navigation was aborted", "AbortError"));
+        await microtasks();
+        window.navigation.transition = null;
+      }
       for (const listener of listeners) listener(event);
+      if (ongoing !== null) await microtasks();
       if (event.defaultPrevented) return { intercepted: false, prevented: true };
       const commit = (url) => {
         if (event.navigationType === "traverse") index = to;
@@ -363,14 +385,16 @@ export const back = (window) => {
  * build is what the page's framework script announces, null for nothing.
  * start(body, token, refresh), when given, binds each page shown in place,
  * as the runtime's boot does.
+ * ignoreAbort leaves an aborted request pending (fakeFetch): the test fails
+ * it when it chooses.
  */
-export const setup = async (t, { path = "/a", precommit = true, sourceElement = true, answer, site, patterns = ["/", "/{}", "/{}/{}"], build = testBuild, start } = {}) => {
+export const setup = async (t, { path = "/a", precommit = true, sourceElement = true, answer, site, patterns = ["/", "/{}", "/{}/{}"], build = testBuild, start, ignoreAbort = false } = {}) => {
   const window = fakeApiWindow(path, { precommit, sourceElement, site });
   const doc = page(path);
   if (build === null) doc.querySelector("script").removeAttribute("data-templstack-build");
   doc.defaultView = window;
   window.document = doc;
-  const { fetch, requests } = fakeFetch(asPage(answer ?? ((r) => [200, "text/html", pageText(new URL(r.url).pathname)])));
+  const { fetch, requests } = fakeFetch(asPage(answer ?? ((r) => [200, "text/html", pageText(new URL(r.url).pathname)])), { ignoreAbort });
   const originals = { fetch: globalThis.fetch, DOMParser: globalThis.DOMParser, warn: console.warn };
   globalThis.fetch = fetch;
   globalThis.DOMParser = class {

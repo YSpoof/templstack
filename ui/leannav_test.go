@@ -105,7 +105,7 @@ func TestNavigationAnswerKeepsApplicationLinks(t *testing.T) {
 		return err
 	})
 	body := fetchPage(Page(pageFn(page)), navigateHeader, "1").Body.String()
-	if !strings.Contains(body, `<link rel="modulepreload" href="/app.js">`) || strings.Contains(body, AssetsPath+runtimeDir()+"/exprs.js") {
+	if !strings.Contains(body, `<link rel="modulepreload" href="/app.js">`) || strings.Contains(body, AssetsPath+runtimeDir()+"/exprs") {
 		t.Errorf("navigation answer: %s", body)
 	}
 }

@@ -111,8 +111,8 @@ var addTask = ui.NewProc1("todos.add", func(cx *ui.Cx, title string) string {
 - Both render every instance of the shard on the page again, with the request
   a signal change sends: a refresh and signal changes made together send one
   request per instance, and a newer request supersedes one under way.
-- `cx.Refresh(shards ...ui.Shard)` takes any `Shard0` to `Shard3`; each name
-  goes once, in the order first named, into the answer's
+- `cx.Refresh(items ...ui.Refreshable)` takes any `Shard0` to `Shard3`, and a
+  resource (`docs/resources.md`); each shard name goes once, in the order first named, into the answer's
   `X-Templstack-Refresh: todos.list,todos.summary`. After a 200 answer the
   browser queues the named shards' instances on the page; names without one are
   ignored. A call that fails (a panic, `cx.Fail`) or redirects carries no header
@@ -652,14 +652,16 @@ argument, an instance nested too deep, a wrong argument count or type).
 For testing with `curl`. A Go test does not write the body: `ui/uitest` does
 (`examples/shards/shards_test.go`, `docs/testing.md`). The body has exactly three
 members. `args` holds one entry per parameter: a signal as `[id, TYPE, value]`
-(a number for a signal outside every shard, `"INSTANCE:n"` for one inside), a
+(a number for a signal outside every shard and the page region, `"INSTANCE:n"`
+for one inside, `"0:n"` for one in the page region), a
 plain value encoded as in `docs/server.md` (an `int` is a string). `signals`
 holds the values of the instance's scope, `"INSTANCE:n": [TYPE, value]`.
 
-Identities are numbered in render order, across the layouts and the page
-outside shards and per instance inside one: a `State` added to a layout
-renumbers every page's signals, and one created only under a condition moves
-the numbers of those after it. A number is not stable: tests read identities
+Identities are numbered in render order, in each scope alone: outside shards
+and the page region, in the page region (`"0:N"`, a page inside layouts) and
+per shard instance. A `State` added to a layout renumbers the signals after it
+outside the region, not the page's, and one created only under a condition
+moves the numbers of those after it in its scope. A number is not stable: tests read identities
 from the rendered page, not write them down.
 
 What the server does with an identity the render does not have:

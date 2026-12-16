@@ -8,7 +8,7 @@ import { start } from "./testStart.mjs";
 import { liveFrames, liveLimits } from "../live.js";
 import { staleFetch } from "../stale.js";
 import { h } from "./fakeDom.mjs";
-import { cards, consoleOf, flush, livePage, nextWait, openFrame, opened, setVisibility, shard, tick, withTimers } from "./liveFake.mjs";
+import { cards, connId, consoleOf, flush, livePage, nextWait, openFrame, opened, setVisibility, shard, tick, withTimers } from "./liveFake.mjs";
 
 const shards = JSON.parse(readFileSync(new URL("../testdata/shards.json", import.meta.url), "utf8"));
 
@@ -299,9 +299,9 @@ test("a page hidden through a deploy reloads only when shown", async (t) => {
   assert.deepEqual(reloads, [1]);
 });
 
-// Scenario "New name after navigation": the new page's names, the old
-// connection closed.
-test("a page replaced in place connects again with its own names", async (t) => {
+// Scenario "New name after navigation": the open connection changes to the
+// new page's names in place (live.names.test.mjs).
+test("a page replaced in place lists its own names on the connection", async (t) => {
   withTimers(t);
   const page = livePage([h("main", {}, cards()), h("aside", {}, shard("tool.log", "1", ["live=4"], []))]);
   page.owner.dispose();
@@ -313,8 +313,11 @@ test("a page replaced in place connects again with its own names", async (t) => 
   first.dispose(); // navigation in place: the old page released, the new one bound
   start(aside, {}, { fetch: page.fetch, loadFetch: page.fetch });
   await flush();
-  assert.equal(old.aborted, true);
-  assert.deepEqual(page.live.at(-1).body, { shards: { "tool.log": 4 } });
+  assert.equal(old.aborted, false);
+  assert.equal(page.live.at(-1), old);
+  const { token, ...body } = page.names.at(-1).body;
+  assert.equal(token.length, 22);
+  assert.deepEqual(body, { conn: connId, shards: { "tool.log": 4 } });
 });
 
 // More than 64 names: the first 64 in sorted order, reported once.

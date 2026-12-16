@@ -32,6 +32,13 @@ type shardTable struct {
 	// The frames of a live connection, checked by ui's TestLiveFrames and
 	// the runtime's test.
 	LiveFrames []string `json:"liveFrames"`
+	// An update of a live connection's names and its frame, checked by ui's
+	// TestLiveNamesToken and the runtime's test.
+	LiveUpdate struct {
+		Conn  string `json:"conn"`
+		Token string `json:"token"`
+		Frame string `json:"frame"`
+	} `json:"liveUpdate"`
 	// The digests of shard answers, checked by ui's TestDigestSharedTable.
 	Digests []struct {
 		HTML   string `json:"html"`

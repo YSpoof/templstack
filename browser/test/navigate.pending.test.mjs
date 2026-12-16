@@ -485,6 +485,7 @@ for (const precommit of [true, false]) {
     assert.equal(pending(s.html), true);
     s.window.stop(s.controllers[0]);
     await flush();
+    t.mock.timers.tick(1); // the end of the task that stopped
     assert.equal(pending(s.html), false);
     assert.equal(pending(s.link("one")), false);
   });
@@ -504,6 +505,7 @@ for (const precommit of [true, false]) {
     assert.equal(pending(s.html), true);
     s.window.stop(s.controllers[0]);
     await flush();
+    t.mock.timers.tick(1);
     assert.equal(pending(s.html), false);
     assert.equal(pending(s.link("one")), false);
     assert.equal(s.requests.length, 1, "the click used the prefetch");

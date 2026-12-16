@@ -80,3 +80,31 @@ func TestFrameDigestCoversLayoutResources(t *testing.T) {
 		t.Errorf("the layout's value changed and the frame did not: %q", frameOf(first))
 	}
 }
+
+// Pages with followed reads and a region name exprs.js and pages.js by
+// their content, the files of the build: the r member stays in the page's
+// table, never in exprs.js, and two pages of one layout that read other
+// sets keep one head digest and one frame.
+func TestContentNamesWithResources(t *testing.T) {
+	one := regionResourcePage(t, layoutRead, followedRows(1))
+	two := regionResourcePage(t, layoutRead, followedRows(2))
+	for name, page := range map[string]string{"one": one, "two": two} {
+		if !strings.Contains(page, contentAttributes()+`></script>`) {
+			t.Errorf("%s: no content names on the script element", name)
+		}
+		if !strings.Contains(page, `"r":[["uiRegionTest.layoutWord",[],"t","ab"],["uiResourceTest.rows",`) {
+			t.Errorf("%s: no member r with both reads", name)
+		}
+	}
+	headOne, headTwo := headDigestAttr.FindStringSubmatch(one), headDigestAttr.FindStringSubmatch(two)
+	if headOne == nil || headTwo == nil || headOne[1] != headTwo[1] {
+		t.Errorf("head digests differ: %v %v", headOne, headTwo)
+	}
+	if frameOf(one) == "" || frameOf(one) != frameOf(two) {
+		t.Errorf("frames differ: %q %q", frameOf(one), frameOf(two))
+	}
+	rec := encodingGet(http.MethodGet, AssetsPath+runtimeDir()+"/"+contentName("exprs", exprsAsset()))
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "uiResourceTest") {
+		t.Errorf("exprs-X.js: %d, names a resource: %v", rec.Code, strings.Contains(rec.Body.String(), "uiResourceTest"))
+	}
+}

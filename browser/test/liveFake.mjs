@@ -55,19 +55,25 @@ export const consoleOf = (t) => {
 };
 
 /**
- * livePage binds a document of nodes; live requests go to a streamed fake,
- * shard requests are answered at once with "<p>new</p>".
+ * livePage binds a document of nodes; live requests and updates of their
+ * names go to streamed fakes, shard requests are answered at once with
+ * "<p>new</p>".
  */
 export const livePage = (nodes, { dev = false, visible = true, wrap = (f) => f, answer, table = {} } = {}) => {
   const live = streamFetch();
+  const names = streamFetch();
   const net = fakeFetch(answer ?? (() => [200, "text/html", "<p>new</p>"]));
-  const fetch = wrap((url, init) => (String(url).endsWith("/_templstack/live") ? live.fetch(url, init) : net.fetch(url, init)));
+  const route = (url) => {
+    if (String(url).endsWith("/_templstack/live")) return live;
+    return String(url).endsWith("/_templstack/live/names") ? names : net;
+  };
+  const fetch = wrap((url, init) => route(url).fetch(url, init));
   const doc = makeDocument(h("html", {}, ...nodes));
   const view = withWindow(doc);
   doc.visibilityState = visible ? "visible" : "hidden";
   doc.fragments.set("<p>new</p>", () => [h("p", {}, "new")]);
   const owner = start(doc, table, { fetch, loadFetch: fetch, dev });
-  return { doc, view, owner, fetch, live: live.requests, requests: net.requests, state: () => doc.documentElement.getAttribute("data-templstack-live") };
+  return { doc, view, owner, fetch, live: live.requests, names: names.requests, requests: net.requests, state: () => doc.documentElement.getAttribute("data-templstack-live") };
 };
 
 /**

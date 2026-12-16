@@ -10,7 +10,11 @@
 import { codeNames, isCodeName } from "./signalTable.js";
 import { parseHtml } from "./shardRequest.js";
 
-/** importCode imports the code module name, which sits beside this module. */
+/**
+ * importCode imports the module name the server writes beside this one: a
+ * code module, or exprs.js or pages.js under their names by their content
+ * (readContentName in bind.js), each checked against its form first.
+ */
 export const importCode = (name) => import(new URL(name, import.meta.url));
 
 /** loaders holds the loader of each document a runtime started (installCode). */

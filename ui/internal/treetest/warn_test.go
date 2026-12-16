@@ -61,13 +61,29 @@ func TestEntriesOutsideHandler(t *testing.T) {
 	if got := get(mux, dir+"exprs.js").Body.String(); got != "import * as $ from \"./expr.js\";\nexport default {};\n" {
 		t.Errorf("hand-mounted %sexprs.js: %q", dir, got)
 	}
+	// A page outside every tree's handler names the plain files, which any
+	// handler serves, and preloads those.
+	mux.Handle("/scripts", ui.Page(func(*http.Request) templ.Component { return ui.Scripts() }))
+	if page := get(mux, "/scripts").Body.String(); strings.Contains(page, "data-templstack-exprs") || strings.Contains(page, "data-templstack-pages") ||
+		!strings.Contains(page, `<link rel="modulepreload" href="`+dir+`exprs.js"><link rel="modulepreload" href="`+dir+`pages.js">`) {
+		t.Errorf("page outside the handler: %s", page)
+	}
+	// It answers the content names of those empty files, not a tree's.
+	for _, file := range []string{"exprs.js", "pages.js"} {
+		if own := contentNameOf(mux, file); get(mux, dir+own).Code != 200 {
+			t.Errorf("hand-mounted %s%s: %d", dir, own, get(mux, dir+own).Code)
+		}
+		if web := contentNameOf(webH, file); get(mux, dir+web).Code != 404 {
+			t.Errorf("hand-mounted: web's %s%s: %d", dir, web, get(mux, dir+web).Code)
+		}
+	}
 }
 
 func TestDeclarationsOfNoTreeReported(t *testing.T) {
 	call(webH, "lan.open", nil)
 	call(webH, "lan.open", nil)
 	logged := logs.String()
-	const warning = "belong to no route tree, so no route handler serves them: "
+	const warning = "ui: these procedures, streams, resources, shards and forms belong to no route tree, so no route handler serves them: "
 	if n := strings.Count(logged, warning); n != 1 {
 		t.Fatalf("%d warnings, want 1: %s", n, logged)
 	}

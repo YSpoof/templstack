@@ -187,6 +187,21 @@ for (const [driver, setup] of [["history", history], ["api", api]]) {
   });
 }
 
+// templstack:navigate says swap "none" for a change of URL state alone, and
+// the right value again for the next real navigation.
+for (const [driver, setup] of [["history", history], ["api", api]]) {
+  test(`${driver}: a change of URL state alone announces swap none; a navigation after it announces its own`, async (t) => {
+    const s = await setup(t);
+    const swaps = [];
+    s.doc.addEventListener("templstack:navigate", (event) => swaps.push(event.detail.swap));
+    await s.click("p2");
+    await settle();
+    await s.click("to/b");
+    await settle();
+    assert.deepEqual(swaps, ["none", "body"]);
+  });
+}
+
 // Review finding 1: back from another page to an entry of a URL state is
 // that entry's page, by the keys it had, not the keys of the page shown.
 for (const [driver, setup] of [["history", history], ["api", api]]) {

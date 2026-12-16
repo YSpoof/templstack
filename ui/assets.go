@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/jsontext"
@@ -8,6 +9,7 @@ import (
 	"io/fs"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -164,9 +166,12 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 // it first, a worker that removes itself and the site's caches from a
 // browser that still holds one. Mount it at AssetsPath. The runtime's
 // modules are served in the runtime directory, runtime-HASH/ with HASH
-// named by their content, cached for a year; exprs.js and pages.js there,
-// and every file at its plain path, are revalidated on every use, so a new
-// build is picked up at once, and an unchanged file costs a 304. The code
+// named by their content, cached for a year; so are exprs-X.js and
+// pages-X.js there, X the first 24 hexadecimal digits of the SHA-256 of the
+// file the handler serves as exprs.js or pages.js, which pages load (an X
+// of other content answers 404). exprs.js and pages.js there, and every
+// file at its plain path, are revalidated on every use, so a new build is
+// picked up at once, and an unchanged file costs a 304. The code
 // of the packages behind a directory's middleware is not in exprs.js,
 // unless that middleware is marked publiccode: it is that directory's
 // module, code-ID.js in the runtime directory, served only through the
@@ -224,6 +229,10 @@ func Assets() http.Handler {
 			serveDetach(rw, r, crossOrigin)
 			return
 		}
+		if r.URL.Path == namesPath {
+			serveNames(rw, r, crossOrigin)
+			return
+		}
 		if render.Dev && r.URL.Path == devEventsPath {
 			serveDevEvents(rw, r)
 			return
@@ -255,6 +264,8 @@ func Assets() http.Handler {
 			file = exprsFor(r.Context())
 		case name == "pages.js":
 			file = pagesFor(r.Context())
+		case inDir && generatedFile.MatchString(name):
+			file, cache = namedFile(r.Context(), name), immutableCache
 		default:
 			file = staticAssets()[name]
 			if inDir {
@@ -271,6 +282,35 @@ func Assets() http.Handler {
 		}
 		serveFile(rw, r, name, file, "text/javascript; charset=utf-8", cache)
 	})
+}
+
+// generatedFile matches the content names of exprs.js and pages.js in the
+// runtime directory (contentName).
+var generatedFile = regexp.MustCompile(`^(?:exprs|pages)-[0-9a-f]{24}\.js$`)
+
+// contentName returns the name of file, exprs.js or pages.js with stem
+// "exprs" or "pages", by its content: stem-, the first 12 bytes in
+// hexadecimal of its SHA-256 (its ETag), .js.
+func contentName(stem string, file *asset) string {
+	return stem + "-" + strings.Trim(file.etag, `"`)[:24] + ".js"
+}
+
+// namedFile returns the exprs.js or pages.js the handler of ctx serves
+// whose content name is name, which generatedFile matches, or nil: a name
+// of other content (an older build's, another tree's) is no file, so no
+// cache keeps other bytes under it. The file compared is the one returned,
+// and an asset never changes, so a table registered meanwhile cannot put
+// other bytes under the name.
+func namedFile(ctx context.Context, name string) *asset {
+	stem, _, _ := strings.Cut(name, "-")
+	file := pagesFor(ctx)
+	if stem == "exprs" {
+		file = exprsFor(ctx)
+	}
+	if contentName(stem, file) != name {
+		return nil
+	}
+	return file
 }
 
 // runtimeDir is the runtime directory's name below AssetsPath:

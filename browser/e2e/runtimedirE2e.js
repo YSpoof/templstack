@@ -11,7 +11,8 @@ const script = () => document.querySelector("script[data-templstack-build]");
 const directory = () => new URL(".", script().src).pathname;
 const modules = () => performance.getEntriesByType("resource").filter((entry) => new URL(entry.name).pathname.startsWith(directory()));
 const nameOf = (entry) => new URL(entry.name).pathname.slice(directory().length);
-const generated = (entry) => ["exprs.js", "pages.js"].includes(nameOf(entry));
+// generated: exprs.js or pages.js, under a content name or the plain one.
+const generated = (entry) => /^(exprs|pages)(-[0-9a-f]{24})?\.js$/.test(nameOf(entry));
 const fetched = (entry) => entry.transferSize > 0;
 const loaded = () => [...new Set(modules().map(nameOf))].sort();
 
@@ -27,7 +28,7 @@ const until = async (check) => {
 };
 // pagesLoaded: the page list loads beside navigation, so it may still be on
 // its way when the page is ready.
-const pagesLoaded = () => loaded().includes("pages.js");
+const pagesLoaded = () => loaded().some((name) => name.startsWith("pages"));
 
 const ready = await e2eReady();
 if (new URL(location.href).searchParams.has("first")) {

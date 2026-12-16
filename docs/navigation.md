@@ -36,8 +36,9 @@ nor in place and loads as a document, which that handler answers with its 404
 ahead nor in place"; `ui/internal/treetest`: `TestPageListOfATree`).
 
 When `exprs.js`, `pages.js` or `navigate.js` fails to load at start, as on a
-page of the previous runtime after a deploy that upgraded the framework
-(`docs/serviceworker.md`, Updates and deploys), the page reloads once,
+page of the previous build after a deploy that upgraded the framework or
+changed those files (`docs/serviceworker.md`, Updates and deploys), the page
+reloads once,
 through the leave guard; a hidden page waits until it is shown, and a page
 whose document load is under way (a redirect answer that came first) does
 not reload. A second such failure within a minute, or a page without
@@ -56,8 +57,9 @@ Avoid the case instead: roll a framework upgrade out with session affinity
 or cut over at once (`docs/server.md`, Deploying).
 
 A click fetches the destination and replaces the document's head region (its
-title and description) and body, when its head digest matches the current one. The address bar shows the destination, a
-history entry is added, and the markers in the new body are bound as after a normal
+title and description) and body (the page region alone, when the layouts are the
+same: `docs/layouts.md`), when its head digest matches the current one. The address bar shows the destination, a
+history entry is added, and the markers in the new body (region) are bound as after a normal
 load; those in the head are not bound again, and scripts in the destination's body
 do not run (such a page needs `data-templstack-reload` or another head). A path that
 is not a page (a file, an endpoint) loads as a document, and every link works
@@ -477,7 +479,7 @@ differs only in the keys the page declared with `Query` (`docs/urlstate.md`)
 is not fetched: an entry is added (or the current one replaced), the signals
 are set from the destination, the scroll position stays, nothing is
 prefetched, no pending mark is set and the leave guard does not ask, since the
-document stays; `templstack:navigate` fires. Back and forward between such
+document stays; `templstack:navigate` fires with `detail.swap` `"none"`. Back and forward between such
 entries set the signals again and restore each entry's position, without a
 fetch. Any other destination, one that changes another parameter too, is
 navigated as before. In both drivers "the page on screen" is the URL without
@@ -672,7 +674,8 @@ render: on the page left, as it was bound; on the destination, the token it
 announces. A `data-templstack-keep` that user HTML writes, or one written by
 hand, keeps nothing.
 
-- Matching is by key anywhere in the body. A key that any element repeats in
+- Matching is by key anywhere in the body (in a region swap, in the two page
+  regions alone). A key that any element repeats in
   either body, marked or not, keeps nothing; neither does an empty key, an
   element of another name or namespace, or the attribute on `body` or `html`.
   A kept element inside another kept element goes with the outer one.
@@ -736,11 +739,11 @@ once per navigation for each reason why an element was not kept. Script that
 must react (seek an embedded player again) tests
 `"moveBefore" in Element.prototype` itself.
 
-During the swap, within one task, the document briefly holds the new body
+During a body swap, within one task, the document briefly holds the new body
 before the old one: a `MutationObserver` sees the new body added before the
 old one is removed, and `document.body` is already the new body while kept
 nodes move (a custom element's callbacks then see the page that stays).
-Nothing paints in between. With view transitions, give a
+Nothing paints in between. A region swap keeps the body. With view transitions, give a
 kept element its own `view-transition-name` so it moves from its old place to
 its new one instead of fading with the page.
 

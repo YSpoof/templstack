@@ -197,8 +197,8 @@ The stream answers `403 forbidden: cross-site request` to a request the browser
 marks cross-site (`Sec-Fetch-Site` neither `same-origin` nor `none`) and to one
 whose `Origin` names another host and port than `Host`. In development mode,
 the generated route handler answers 403, for every path (pages, endpoints,
-form submissions, the browser files, procedure calls, shard requests, the
-stream), to a `Host` (port ignored) that is not an IP address, `localhost`, a
+form submissions, the browser files, procedure calls, shard and resource requests,
+the stream), to a `Host` (port ignored) that is not an IP address, `localhost`, a
 name ending in `.localhost` or a name in `TEMPLSTACK_DEV_HOSTS`
 (comma-separated); so do `ui.Assets()` and `ui.Page` mounted on their own. A
 page of another site cannot reach the server under a name of its own that way

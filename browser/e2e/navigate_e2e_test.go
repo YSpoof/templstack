@@ -36,10 +36,14 @@ var driver string
 // position at each popstate.
 //
 // e2eReady is the one way a driver waits for the runtime: it resolves true
-// once the runtime marks <html data-templstack="ready">, which it does only
-// after its dynamic imports (exprs.js, navigate.js) load, so well after the
-// driver starts on a loaded machine. After 20 seconds, within
-// virtualTimeBudget, it resolves false and reports why as an error.
+// once the runtime marks <html data-templstack="ready">, at once when it did
+// already, else at its templstack:ready event, which it dispatches when it
+// sets the attribute, after its dynamic imports (exprs.js, navigate.js)
+// loaded. After 20 seconds, within virtualTimeBudget, it resolves false and
+// reports as an error what tells why: the document's state and visibility
+// (a runtime whose start-up module failed waits for a hidden page to be
+// shown before it reloads), the loads that failed and the errors nothing
+// caught, and the scripts that finished loading.
 const recorder = `globalThis.e2eErrors = [];
 for (const level of ["error", "warn"]) {
   const original = console[level];
@@ -47,28 +51,29 @@ for (const level of ["error", "warn"]) {
 }
 globalThis.e2ePopstateScroll = [];
 addEventListener("popstate", () => globalThis.e2ePopstateScroll.push(scrollY));
-globalThis.e2eReady = async () => {
+globalThis.e2eUncaught = [];
+addEventListener("error", (e) => e2eUncaught.push(e.message || e.target.src || e.target.href || e.target.localName), true);
+addEventListener("unhandledrejection", (e) => e2eUncaught.push(String(e.reason)));
+globalThis.e2eReady = () => {
+  if (document.documentElement.dataset.templstack === "ready") return Promise.resolve(true);
   const limit = 20000;
-  const start = performance.now();
-  while (document.documentElement.dataset.templstack !== "ready") {
-    if (performance.now() - start > limit) {
-      const scripts = performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((p) => p.endsWith(".js"));
-      console.error("e2eReady: the runtime was not ready after " + limit + " ms; scripts loaded: " + scripts.join(" "));
-      return false;
-    }
-    const { promise, resolve } = Promise.withResolvers();
-    setTimeout(resolve, 25);
-    await promise;
-  }
-  return true;
+  const { promise, resolve } = Promise.withResolvers();
+  const timer = setTimeout(() => {
+    const scripts = performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((p) => p.endsWith(".js"));
+    console.error("e2eReady: the runtime was not ready after " + limit + " ms; document " + document.readyState + " and " + document.visibilityState +
+      "; failed or uncaught: " + (e2eUncaught.join(" | ") || "none") + "; scripts loaded: " + scripts.join(" "));
+    resolve(false);
+  }, limit);
+  document.addEventListener("templstack:ready", () => { clearTimeout(timer); resolve(true); }, { once: true });
+  return promise;
 };
 `
 
 // virtualTimeBudget is Chrome's --virtual-time-budget for the tests that read
 // the page with --dump-dom: Chrome dumps the page once that much virtual time
-// has passed, whether the driver wrote its result or not. Virtual time runs
-// ahead while the page only waits on timers, so on a loaded machine the
-// polls of e2eReady can spend seconds of it while the runtime loads. It
+// has passed, whether the driver wrote its result or not. Virtual time stands
+// still while a request or a module load is under way, however long it takes
+// on a loaded machine, and runs ahead while the page waits on timers only. It
 // covers e2eReady's 20 seconds and the waits of a driver after it, so a late
 // runtime is reported, not cut off.
 const virtualTimeBudget = "--virtual-time-budget=40000"

@@ -93,6 +93,8 @@ type liveConn struct {
 	queue     [][]byte // event frames, at most liveMaxQueued
 	kick      string   // the cause it ends with when it wakes: reconnect or lost, or "" to run on
 	wake      chan struct{}
+	next      *liveKept // the names an update kept, applied when its goroutine wakes (livenames.go)
+	checking  bool      // an update of its names is checked: one at a time
 }
 
 // hub is the program's registry.
@@ -373,18 +375,7 @@ func (h *liveHub) release(c *liveConn) {
 		stop()
 	}
 	for name, audience := range c.events {
-		l := h.events[name]
-		if audience == "" {
-			delete(l.all, c)
-		} else if set := l.audiences[audience]; set != nil {
-			delete(set, c)
-			if len(set) == 0 {
-				delete(l.audiences, audience)
-			}
-		}
-		if len(l.all) == 0 && len(l.audiences) == 0 {
-			delete(h.events, name)
-		}
+		h.dropEvent(c, name, audience)
 	}
 	if set := h.bySession[c.session]; set != nil {
 		delete(set, c)
@@ -393,17 +384,70 @@ func (h *liveHub) release(c *liveConn) {
 		}
 	}
 	for _, name := range c.names {
-		n := h.names[name]
-		audience := c.audiences[name]
-		if audience == "" {
-			delete(n.conns, c)
-			continue
+		h.dropShard(c, name, c.audiences[name])
+	}
+}
+
+// addShard makes c a listener of the live shard name for audience, ""
+// for none. The caller holds mu.
+func (h *liveHub) addShard(c *liveConn, name, audience string) {
+	n := h.name(name)
+	if audience == "" {
+		n.conns[c] = struct{}{}
+		return
+	}
+	n.audience(audience).conns[c] = struct{}{}
+}
+
+// dropShard ends c's listening to the live shard name for audience: an
+// audience left without listeners nor a generation of its own is deleted.
+// The caller holds mu.
+func (h *liveHub) dropShard(c *liveConn, name, audience string) {
+	n := h.names[name]
+	if audience == "" {
+		delete(n.conns, c)
+		return
+	}
+	a := n.audiences[audience]
+	delete(a.conns, c)
+	if len(a.conns) == 0 && a.gen == 0 {
+		delete(n.audiences, audience)
+	}
+}
+
+// addEvent makes c a listener of the server event name for audience, ""
+// for none. The caller holds mu.
+func (h *liveHub) addEvent(c *liveConn, name, audience string) {
+	l := h.events[name]
+	if l == nil {
+		l = &liveListeners{all: map[*liveConn]struct{}{}, audiences: map[string]map[*liveConn]struct{}{}}
+		h.events[name] = l
+	}
+	if audience == "" {
+		l.all[c] = struct{}{}
+		return
+	}
+	if l.audiences[audience] == nil {
+		l.audiences[audience] = map[*liveConn]struct{}{}
+	}
+	l.audiences[audience][c] = struct{}{}
+}
+
+// dropEvent ends c's listening to the server event name for audience;
+// sets and events left without listeners are deleted. The caller holds
+// mu.
+func (h *liveHub) dropEvent(c *liveConn, name, audience string) {
+	l := h.events[name]
+	if audience == "" {
+		delete(l.all, c)
+	} else if set := l.audiences[audience]; set != nil {
+		delete(set, c)
+		if len(set) == 0 {
+			delete(l.audiences, audience)
 		}
-		a := n.audiences[audience]
-		delete(a.conns, c)
-		if len(a.conns) == 0 && a.gen == 0 {
-			delete(n.audiences, audience)
-		}
+	}
+	if len(l.all) == 0 && len(l.audiences) == 0 {
+		delete(h.events, name)
 	}
 }
 
@@ -419,6 +463,7 @@ type liveKept struct {
 	listed    int
 	session   string
 	w         *liveWriter
+	token     string // of the update that kept them, echoed in its names frame
 }
 
 // register makes a connection that kept k, under a new random id; the
@@ -441,29 +486,11 @@ func (h *liveHub) register(k liveKept) *liveConn {
 		h.bySession[c.session][c] = struct{}{}
 	}
 	for name, audience := range c.events {
-		l := h.events[name]
-		if l == nil {
-			l = &liveListeners{all: map[*liveConn]struct{}{}, audiences: map[string]map[*liveConn]struct{}{}}
-			h.events[name] = l
-		}
-		if audience == "" {
-			l.all[c] = struct{}{}
-			continue
-		}
-		if l.audiences[audience] == nil {
-			l.audiences[audience] = map[*liveConn]struct{}{}
-		}
-		l.audiences[audience][c] = struct{}{}
+		h.addEvent(c, name, audience)
 	}
 	for name, seen := range kept {
-		n := h.name(name)
-		audience := audiences[name]
-		if audience == "" {
-			n.conns[c] = struct{}{}
-		} else {
-			n.audience(audience).conns[c] = struct{}{}
-		}
-		if n.generationFor(audience) != seen {
+		h.addShard(c, name, audiences[name])
+		if h.names[name].generationFor(audiences[name]) != seen {
 			c.mark(name)
 		}
 	}
@@ -535,18 +562,21 @@ type liveRefresh struct {
 }
 
 // liveWork is what a connection's goroutine writes when it wakes: the
-// refresh frames, then the frames of server events, or the cause to end
-// with, which drops them.
+// refresh frames, then the frames of server events, then the names frame
+// of an update, or the cause to end with, which drops them.
 type liveWork struct {
 	refreshes []liveRefresh
 	events    [][]byte
+	names     []byte
 	kick      string
 }
 
 // take returns the work pending for c and clears it: the names marked for
-// c, in order, with their generations for c's audiences now, and the
-// frames of server events queued, in order; or only the cause c is to end
-// with.
+// c, in order, with their generations for c's audiences now, the frames of
+// server events queued, in order, and, after an update, the names frame,
+// with the new names in place; or only the cause c is to end with. One
+// critical section: all the work before the names frame is of the old
+// names, all that is marked or queued later of the new.
 func (h *liveHub) take(c *liveConn) liveWork {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -554,12 +584,14 @@ func (h *liveHub) take(c *liveConn) liveWork {
 		c.queue = nil
 		return liveWork{kick: c.kick}
 	}
-	events := c.queue
+	work := liveWork{refreshes: make([]liveRefresh, 0, len(c.pending)), events: c.queue}
 	c.queue = nil
-	out := make([]liveRefresh, 0, len(c.pending))
 	for _, name := range slices.Sorted(maps.Keys(c.pending)) {
-		out = append(out, liveRefresh{name, h.name(name).generationFor(c.audiences[name])})
+		work.refreshes = append(work.refreshes, liveRefresh{name, h.name(name).generationFor(c.audiences[name])})
 		delete(c.pending, name)
 	}
-	return liveWork{refreshes: out, events: events}
+	if c.next != nil {
+		work.names = h.swap(c, work.refreshes)
+	}
+	return work
 }

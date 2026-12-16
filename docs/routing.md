@@ -647,6 +647,13 @@ the tree's `/_templstack/pages.js` lists every page pattern of it, guarded
 ones included (`docs/security.md`). What a page shows is what the middleware
 guards.
 
+Since the 308 of the other form is answered before the directory's
+middleware, a header that middleware sets (`Clear-Site-Data`, a session
+refresh) is on the answer of the tree's form only, never on the 308
+(`/about` in a slash tree). A header that must be on both goes in a header
+rule of `ui.Rules` (`docs/rules.md`), whose headers are set on every answer
+of its paths, redirects included.
+
 The form is applied to the canonical spelling (Requests), so one redirect goes
 to the final address: `/%61bout` in a slash tree is one 307 to `/about/`; 308
 only when the form alone changed. The runtime's navigation in place gets the

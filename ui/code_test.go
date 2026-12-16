@@ -150,7 +150,7 @@ func TestCodeRequest(t *testing.T) {
 	for name := range staticAssets() {
 		others = append(others, struct{ method, target string }{"GET", AssetsPath + name}, struct{ method, target string }{"GET", dir + name})
 	}
-	for _, name := range []string{"exprs.js", "pages.js"} {
+	for _, name := range []string{"exprs.js", "pages.js", contentName("exprs", exprsAsset()), contentName("pages", pagesAsset())} {
 		others = append(others, struct{ method, target string }{"GET", AssetsPath + name}, struct{ method, target string }{"GET", dir + name})
 	}
 	for _, c := range others {

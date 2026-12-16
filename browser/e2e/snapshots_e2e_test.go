@@ -4,9 +4,14 @@ package e2e_test
 
 import (
 	_ "embed"
+	"io"
 	"net/http"
 	"reflect"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/gen"
@@ -61,10 +66,40 @@ func TestSnapshotsInTheBrowser(t *testing.T) {
 			mux.Handle("/e2e/recorder.js", script(recorder))
 			mux.Handle("/e2e/driver.js", script(snapshotsDriver))
 			mux.Handle("/e2e/hide.js", script(hideNavigationAPI))
+			// After /e2e/hold, the next fetch of /other in place waits until
+			// the browser aborts it, or 5 seconds: held says how it ended.
+			var hold atomic.Bool
+			held := make(chan string, 1)
+			mux.HandleFunc("/e2e/hold", func(w http.ResponseWriter, r *http.Request) { hold.Store(true) })
+			// The driver's progress, shown when the test fails.
+			var mu sync.Mutex
+			var progress []string
+			mux.HandleFunc("/e2e/progress", func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				mu.Lock()
+				progress = append(progress, string(body))
+				mu.Unlock()
+			})
+			t.Cleanup(func() {
+				if t.Failed() {
+					mu.Lock()
+					defer mu.Unlock()
+					t.Logf("the driver's progress:\n%s", strings.Join(progress, "\n"))
+				}
+			})
 			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path != "/draft" && r.URL.Path != "/other" {
 					http.NotFound(w, r)
 					return
+				}
+				if r.URL.Path == "/other" && r.Header.Get("X-Templstack-Navigate") == "1" && hold.CompareAndSwap(true, false) {
+					select {
+					case <-r.Context().Done():
+						held <- "aborted"
+						return
+					case <-time.After(5 * time.Second):
+						held <- "answered"
+					}
 				}
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.Header().Set("X-Templstack-Page", navBuild)
@@ -76,6 +111,7 @@ func TestSnapshotsInTheBrowser(t *testing.T) {
 			want := map[string]any{
 				"inPlace":       "half a comment",
 				"again":         "half a comment",
+				"superseded":    map[string]any{"path": "/draft", "marker": "kept", "draft": "half a comment"},
 				"documentBack":  "half a comment",
 				"documentType":  "back_forward",
 				"persisted":     false,
@@ -84,6 +120,15 @@ func TestSnapshotsInTheBrowser(t *testing.T) {
 			}
 			if !reflect.DeepEqual(seen, want) {
 				t.Errorf("saw %v, want %v", seen, want)
+			}
+			// The back came while the forward page was on its way.
+			select {
+			case how := <-held:
+				if how != "aborted" {
+					t.Errorf("the held forward page was %s, want aborted by the back", how)
+				}
+			default:
+				t.Error("the forward page was not fetched while held")
 			}
 		})
 	}

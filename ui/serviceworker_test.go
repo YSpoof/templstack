@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -152,8 +153,10 @@ func TestServiceWorkerBuildModule(t *testing.T) {
 	if exports["version"] != currentBuild() {
 		t.Errorf("version %v, build %s", exports["version"], currentBuild())
 	}
-	if got := exports["buildFiles"].([]any); len(got) != 1 || got[0] != styles {
-		t.Errorf("buildFiles %v, want [%s]", got, styles)
+	dir := AssetsPath + runtimeDir() + "/"
+	exprs, pages := dir+contentName("exprs", exprsAsset()), dir+contentName("pages", pagesAsset())
+	if got := exports["buildFiles"].([]any); len(got) != 3 || got[0] != styles || got[1] != exprs || got[2] != pages {
+		t.Errorf("buildFiles %v, want [%s %s %s]", got, styles, exprs, pages)
 	}
 	if got := exports["publicFiles"].([]any); len(got) != 2 || got[0] != "/icon.svg" || got[1] != "/a/manifest.webmanifest" {
 		t.Errorf("publicFiles %v", got)
@@ -162,10 +165,15 @@ func TestServiceWorkerBuildModule(t *testing.T) {
 	for _, url := range exports["runtimeFiles"].([]any) {
 		runtime[url.(string)] = true
 	}
-	dir := AssetsPath + runtimeDir() + "/"
-	for _, name := range []string{"runtime.js", "exprs.js", "pages.js", "workerCache.js", "workerRemove.js"} {
+	for _, name := range []string{"runtime.js", "workerCache.js", "workerRemove.js"} {
 		if !runtime[dir+name] {
 			t.Errorf("runtimeFiles lacks %s", dir+name)
+		}
+	}
+	// exprs.js and pages.js are build files, under their content names.
+	for _, name := range []string{"exprs.js", "pages.js"} {
+		if runtime[dir+name] {
+			t.Errorf("runtimeFiles lists %s", dir+name)
 		}
 	}
 	// Scenario "No plain path listed": every entry is in the runtime
@@ -176,10 +184,10 @@ func TestServiceWorkerBuildModule(t *testing.T) {
 		}
 	}
 	integrity := exports["integrity"].(map[string]any)
-	if len(integrity) != len(runtime)+1 {
-		t.Errorf("integrity has %d entries, want %d", len(integrity), len(runtime)+1)
+	if len(integrity) != len(runtime)+3 {
+		t.Errorf("integrity has %d entries, want %d", len(integrity), len(runtime)+3)
 	}
-	for _, url := range []string{dir + "runtime.js", dir + "exprs.js", dir + "pages.js", styles} {
+	for _, url := range []string{dir + "runtime.js", exprs, pages, styles} {
 		served := workerGet(t, h, http.MethodGet, url, nil)
 		sum := sha256.Sum256(served.Body.Bytes())
 		if want := "sha256-" + base64.StdEncoding.EncodeToString(sum[:]); integrity[url] != want {
@@ -192,21 +200,46 @@ func TestServiceWorkerBuildModule(t *testing.T) {
 	if src = strings.TrimSuffix(src, `"`); !runtime[src] {
 		t.Errorf("the script element's src %q is not in runtimeFiles", src)
 	}
-	// Scenario "Preloaded modules".
+	// Scenario "Preloaded modules": the runtime's modules, then exprs.js
+	// and pages.js under the names the page announces.
 	for _, m := range preloadLink.FindAllStringSubmatch(page, -1) {
-		if !runtime[m[1]] {
-			t.Errorf("the preload link's href %q is not in runtimeFiles", m[1])
+		if !runtime[m[1]] && m[1] != exprs && m[1] != pages {
+			t.Errorf("the preload link's href %q is not in runtimeFiles or the build's exprs.js or pages.js", m[1])
 		}
+	}
+	if !strings.Contains(page, ` data-templstack-exprs="`+strings.TrimPrefix(exprs, dir)+`" data-templstack-pages="`+strings.TrimPrefix(pages, dir)+`"`) {
+		t.Errorf("the page does not name %s and %s: %s", exprs, pages, page)
+	}
+}
+
+// A new build's build module lists the new exprs.js under its new content
+// name, with its integrity; the old name is gone from both.
+func TestServiceWorkerListsNewNames(t *testing.T) {
+	t.Cleanup(render.SwitchDev(false))
+	h := ServiceWorker(workerApp(), Worker{})
+	dir := AssetsPath + runtimeDir() + "/"
+	old := dir + contentName("exprs", exprsAsset())
+	registerScript(fmt.Sprintf("uiBuildTest%d", buildKeys.Add(1)), "[]")
+	current := dir + contentName("exprs", exprsAsset())
+	exports := readBuildModule(t, workerGet(t, h, http.MethodGet, "/_templstack/serviceWorkerBuild.js", nil).Body.String())
+	files, integrity := exports["buildFiles"].([]any), exports["integrity"].(map[string]any)
+	if !slices.Contains(files, any(current)) || integrity[current] == nil || current == old {
+		t.Errorf("buildFiles %v, integrity %v: want %s", files, integrity, current)
+	}
+	if slices.Contains(files, any(old)) || integrity[old] != nil {
+		t.Errorf("buildFiles %v still lists %s", files, old)
 	}
 }
 
 // TestServiceWorkerBuildModuleEmpty: no stylesheet and no public files
-// still give lists, not null.
+// still give lists, not null: the build files are exprs.js and pages.js.
 func TestServiceWorkerBuildModuleEmpty(t *testing.T) {
 	t.Cleanup(render.SwitchDev(false))
 	t.Cleanup(ResetStyles(t))
 	rec := workerGet(t, ServiceWorker(workerApp(), Worker{}), http.MethodGet, "/_templstack/serviceWorkerBuild.js", nil)
-	if !strings.Contains(rec.Body.String(), "export const buildFiles = [];\nexport const publicFiles = [];\n") {
+	dir := AssetsPath + runtimeDir() + "/"
+	files := `["` + dir + contentName("exprs", exprsAsset()) + `","` + dir + contentName("pages", pagesAsset()) + `"]`
+	if !strings.Contains(rec.Body.String(), "export const buildFiles = "+files+";\nexport const publicFiles = [];\n") {
 		t.Errorf("body\n%s", rec.Body)
 	}
 }
@@ -247,7 +280,7 @@ func TestServiceWorkerDevelopment(t *testing.T) {
 func TestServiceWorkerAnnounced(t *testing.T) {
 	t.Cleanup(render.SwitchDev(false))
 	if page := workerGet(t, ServiceWorker(workerApp(), Worker{}), http.MethodGet, "/", nil).Body.String(); !strings.Contains(page, `data-templstack-build="`+currentBuild()+`" data-templstack-head="`) ||
-		!strings.Contains(page, ` data-templstack-worker=""></script>`) {
+		!strings.Contains(page, ` data-templstack-worker=""`+contentAttributes()+`></script>`) {
 		t.Errorf("page under the wrapper: %s", page)
 	}
 	if page := workerGet(t, workerApp(), http.MethodGet, "/", nil).Body.String(); strings.Contains(page, "data-templstack-worker") {

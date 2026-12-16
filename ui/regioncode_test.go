@@ -40,3 +40,25 @@ func TestFrameDigestLeavesCodeModulesOut(t *testing.T) {
 		t.Errorf("frames differ: %q %q %q", frameOf(a), frameOf(b), frameOf(none))
 	}
 }
+
+// The content names of exprs.js and pages.js on the script element are
+// those of the build, the same on every page of it: two pages of one layout
+// chain whose regions differ share the head digest and the frame digest.
+// (Pages of two trees name other files: their head digests differ,
+// treetest's TestContentNamesInTheHead.)
+func TestDigestsKeepContentNames(t *testing.T) {
+	a := framePage(t, shownFrame, regionPage(1, "<p>a</p>"))
+	b := framePage(t, shownFrame, regionPage(3, "<p>bb</p>"))
+	for name, page := range map[string]string{"a": a, "b": b} {
+		if !strings.Contains(page, contentAttributes()) {
+			t.Errorf("%s: no content names:\n%s", name, page)
+		}
+	}
+	headA, headB := headDigestAttr.FindStringSubmatch(a), headDigestAttr.FindStringSubmatch(b)
+	if headA == nil || headB == nil || headA[1] != headB[1] {
+		t.Errorf("head digests differ: %v %v", headA, headB)
+	}
+	if frameOf(a) == "" || frameOf(a) != frameOf(b) {
+		t.Errorf("frames differ: %q %q", frameOf(a), frameOf(b))
+	}
+}

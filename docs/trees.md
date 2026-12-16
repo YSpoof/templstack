@@ -10,7 +10,7 @@ host names are in `docs/listeners.md`.
 ## Attaching packages outside the tree
 
 Feature code often lives outside the route tree, in `features/ban`. Its
-procedures, streams, shards and forms belong to no tree, so no tree's handler
+procedures, streams, shards, resources and forms belong to no tree, so no tree's handler
 serves them, until a directory attaches the package:
 
 ```go
@@ -45,7 +45,10 @@ package attached to one tree cannot serve another: split it.
 
 A tree's `Handler()` serves its pages, the runtime's files, its own page list
 (`pages.js`) and expression code (`exprs.js`), and only the procedures,
-streams, shards and forms that belong to its tree. A declaration belongs to a
+streams, shards, resources and forms that belong to its tree; a live
+connection, at its start (`/_templstack/live`) and at each update of its names
+(`/_templstack/live/names`), keeps only the live shards and server events of
+its tree, each past its own chain. A declaration belongs to a
 tree when it is created during package initialization by code of the root
 package, of a package below it, or of an attached package, the nearest root or
 attachment above deciding; one created in `main.main`, in a request or in a
@@ -127,7 +130,7 @@ Entry points in a program with a route tree, and what each serves:
 | the tree's `Handler()` (`gen.Route`, `gen.RouteNotFound`, `gen.FormPost`, its `gen.Assets()`) | its tree only (`TestOtherTreesNamesAnswerAsUnknown`) |
 | `ui.Page` beside the handler | its page; no name, no reactive marker (500), warns once (`TestEntriesOutsideHandler`) |
 | `ui.Assets()` mounted by hand | the runtime files; no name, `pages.js` `null`, empty `exprs.js` (`TestEntriesOutsideHandler`) |
-| the tree's `ServiceWorker` | its two files, listing the tree's own `exprs.js` and `pages.js`, never a code module; no name (`TestTreeServiceWorker`, `TestWorkerListsNoModule`) |
+| the tree's `ServiceWorker` | its two files, listing the tree's own `exprs.js` and `pages.js` under their content names, never a code module; no name (`TestTreeServiceWorker`, `TestWorkerListsNoModule`) |
 | `ui.ServiceWorker` | panics (`TestTreeServiceWorker`) |
 | `ui.NewContext` renders | HTML only; no tree check, the middleware check of a placed shard applies; what its output calls reaches a handler that checks the name (`TestRendersWithoutARequest`) |
 
@@ -139,19 +142,20 @@ package `ui`).
 Generate every tree again: `ServiceWorker` is now a name the root package may
 not declare. What changes:
 
-- A procedure, stream, shard or form declared outside its tree, or created
+- A procedure, stream, shard, resource or form declared outside its tree, or created
   outside package initialization, answers 404 on every tree's handler; a page
   that places its shard or renders its form answers 500, logging `ui: shard
   "NAME" is not served by this route tree; attach its package with
   //templstack:attach`. The first request logs every such name once: `ui: these
-  procedures, streams, shards and forms belong to no route tree, so no route
-  handler serves them: NAMES; attach their packages with //templstack:attach`.
+  procedures, streams, resources, shards and forms belong to no route tree, so
+  no route handler serves them: NAMES; attach their packages with
+  //templstack:attach`.
   The fix is one line, `//templstack:attach example.com/app/features/x` above
   the package clause of the directory whose middleware should guard it (the
   root for none), then generate again; move declarations made in `main.main`
   or later to package level.
 - In a program with a route tree, a hand-mounted `ui.Page` or `ui.Assets()`
-  serves no procedure, stream, shard or form, `pages.js` as `null` and
+  serves no procedure, stream, shard, resource or form, `pages.js` as `null` and
   `exprs.js` as an empty table, and fails a page that writes a reactive
   marker; the first answer logs a warning. Serve the tree's `Handler()`.
 - `ui.ServiceWorker` panics in a program with a route tree: wrap with the

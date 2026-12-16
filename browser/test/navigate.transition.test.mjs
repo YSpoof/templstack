@@ -2,7 +2,7 @@
 // under both drivers, with a fake startViewTransition.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
+import { setImmediate, setTimeout as sleep } from "node:timers/promises";
 import "./fakeDomExtra.mjs"; // scroll offsets, blur, createComment
 import { h, testToken } from "./fakeDom.mjs";
 import { verifyKeep } from "../keep.js";
@@ -247,6 +247,7 @@ test("api: a navigation stopped before its update ran loads the page the address
   s.window.stop(controller);
   calls[0].release();
   await settle();
+  await sleep(5); // past the task that stopped
   assert.equal(s.doc.body.getAttribute("class"), "/a", "the update changed nothing");
   assert.equal(new URL(s.window.entries.at(-1).url).pathname, "/b");
   assert.equal(s.window.loads.length, 1);

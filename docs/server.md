@@ -81,8 +81,8 @@ them like state (`examples/procedures/app.templ`):
 ```
 
 For one indicator for the whole page instead, style `data-templstack-busy`:
-the runtime sets it on the `html` element once calls, streams, shard requests
-or form submissions have been under way without a break for 200 ms, and
+the runtime sets it on the `html` element once calls, streams, shard or resource
+requests or form submissions have been under way without a break for 200 ms, and
 removes it when none is (`docs/reference.md`).
 
 ## Calls that overlap
@@ -273,7 +273,8 @@ the program (503 with `Retry-After: 60`, counted before the body and any
 middleware), a body of at most 64 names and 64 KiB, each name's tree check
 and middleware; then `application/x-ndjson` frames that carry names and
 generations only (`open`, `refresh`, `ping` every 15 s, `reconnect` after
-10 minutes, `shutdown`). Each frame has its own write deadline of 10 s, cleared after it, in
+10 minutes, `shutdown`; `names` ends an update: a region swap changes the
+names in place, `POST /_templstack/live/names`, through the same checks). Each frame has its own write deadline of 10 s, cleared after it, in
 place of `WriteTimeout`; the connection outlives `ReadTimeout` once its body
 is read; wrappers need `Unwrap`, proxies must not buffer, and a proxy's
 per-client limit is the defense per visitor. Live connections end when
@@ -416,6 +417,7 @@ The answers, by request:
 | page, another method | 303 or 308 with `Location`, without `X-Templstack-Page` |
 | procedure call | 204, `X-Templstack-Redirect`, `Cache-Control: no-store`, no body |
 | shard request | 204, `X-Templstack-Redirect`, `no-store`, no body, no token |
+| resource request | 204, `X-Templstack-Redirect`, `no-store`, no body |
 
 A destination is a path that starts with exactly one `/`, or an absolute URL of
 an origin `ui.AllowRedirect` admitted (`docs/securityanswers.md`); anything else
@@ -473,7 +475,7 @@ the visitor is a result: return it.
 
 One generic message for any failed request, instead of a `Failed()` next to
 each control, is a hand-written script on `templstack:error`, which the
-runtime fires on `document` when a procedure, stream, shard or form request
+runtime fires on `document` when a procedure, stream, shard, resource or form request
 fails (`docs/reference.md`, `examples/runtime_events`):
 
 ```js
@@ -499,6 +501,7 @@ The answers, by request:
 | page, no error page renders | the status, its text, no `X-Templstack-Page`; a link to it loads as a document |
 | procedure call | the status, its text, `Cache-Control: no-store` |
 | shard request | the status, its text, `no-store`, no token |
+| resource request | the status, its text, `no-store` |
 
 HTTP asks for a `WWW-Authenticate` header with 401; browsers accept the status
 without it, and a handler around the program's can add it.
@@ -534,7 +537,7 @@ middleware on the creating stack panics at start-up, naming the procedure and
 both packages; directories with the same middleware (one below another, without
 its own) count as one.
 
-A tree's `Handler()` serves only the procedures, streams, shards and forms of
+A tree's `Handler()` serves only the procedures, streams, shards, resources and forms of
 its own tree (`docs/trees.md`, "What a handler serves"); any other name gets
 the 404 of a name that does not exist, at the same step and with the same bytes
 (`TestOtherTreesNamesAnswerAsUnknown` in `ui/internal/treetest`). A procedure

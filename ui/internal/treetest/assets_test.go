@@ -1,9 +1,11 @@
 package treetest_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -108,7 +110,7 @@ func TestTreeServiceWorker(t *testing.T) {
 	}
 	body := module.Body.String()
 	for _, file := range []string{"exprs.js", "pages.js"} {
-		if own := integrity(lanH, file); !regexp.MustCompile(`"/_templstack/runtime-[0-9a-f]{24}/` + file + `":"` + regexp.QuoteMeta(own) + `"`).MatchString(body) {
+		if own := integrity(lanH, file); !regexp.MustCompile(`"/_templstack/runtime-[0-9a-f]{24}/` + regexp.QuoteMeta(contentNameOf(lanH, file)) + `":"` + regexp.QuoteMeta(own) + `"`).MatchString(body) {
 			t.Errorf("build module of lan: %s is not %s: %s", file, own, body)
 		}
 		if other := integrity(webH, file); strings.Contains(body, other) {
@@ -177,6 +179,80 @@ func TestTreeFilesInRuntimeDirectory(t *testing.T) {
 		if rw.Code != want {
 			t.Errorf("ui.Hosts, Host %s: %s: %d, want %d", host, dir+"runtime.js", rw.Code, want)
 		}
+	}
+}
+
+// contentNameOf returns the content name of file, exprs.js or pages.js, as
+// h serves it at its plain path: stem-, 24 hexadecimal digits of its
+// SHA-256, .js.
+func contentNameOf(h http.Handler, file string) string {
+	sum := sha256.Sum256(get(h, "/_templstack/"+file).Body.Bytes())
+	return strings.TrimSuffix(file, ".js") + "-" + hex.EncodeToString(sum[:12]) + ".js"
+}
+
+// Each tree's handler answers the content names of its own files only (a
+// hand-mounted ui.Assets() in TestEntriesOutsideHandler).
+func TestTreeContentNames(t *testing.T) {
+	dir := runtimeDirOf(t, webH)
+	for _, file := range []string{"exprs.js", "pages.js"} {
+		web, lan := contentNameOf(webH, file), contentNameOf(lanH, file)
+		if web == lan {
+			t.Fatalf("%s: web and lan both name it %s", file, web)
+		}
+		for _, c := range []struct {
+			name       string
+			h          http.Handler
+			own, other string
+		}{{"web", webH, web, lan}, {"lan", lanH, lan, web}} {
+			rw := get(c.h, dir+c.own)
+			if rw.Code != 200 || rw.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" || rw.Body.String() != get(c.h, "/_templstack/"+file).Body.String() {
+				t.Errorf("%s: its own %s: %d %v", c.name, c.own, rw.Code, rw.Header())
+			}
+			if rw := get(c.h, dir+c.other); rw.Code != 404 || rw.Header().Get("Cache-Control") != "no-store" {
+				t.Errorf("%s: the other tree's %s: %d %v", c.name, c.other, rw.Code, rw.Header())
+			}
+		}
+	}
+}
+
+// A page of each tree names that tree's files by their content on the
+// script element and preloads them, so the same document in two trees has
+// two head digests: no page of one is shown in place of the other's.
+func TestContentNamesInTheHead(t *testing.T) {
+	document := func() templ.Component {
+		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			io.WriteString(w, "<!DOCTYPE html><html><head>")
+			if err := ui.Scripts().Render(ctx, w); err != nil {
+				return err
+			}
+			_, err := io.WriteString(w, "</head><body>doc</body></html>")
+			return err
+		})
+	}
+	web.Views["document"], lan.Views["document"] = document, document
+	dir := runtimeDirOf(t, webH)
+	head := regexp.MustCompile(`data-templstack-head="([0-9a-f]+)"`)
+	digests := map[string]bool{}
+	for _, c := range []struct {
+		name string
+		h    http.Handler
+	}{{"web", webH}, {"lan", lanH}} {
+		page := get(c.h, "/t/document").Body.String()
+		exprs, pages := contentNameOf(c.h, "exprs.js"), contentNameOf(c.h, "pages.js")
+		if !strings.Contains(page, ` data-templstack-exprs="`+exprs+`" data-templstack-pages="`+pages+`"`) {
+			t.Errorf("%s: the page does not name %s and %s: %s", c.name, exprs, pages, page)
+		}
+		if !strings.Contains(page, `<link rel="modulepreload" href="`+dir+exprs+`"><link rel="modulepreload" href="`+dir+pages+`">`) {
+			t.Errorf("%s: no links to %s and %s: %s", c.name, exprs, pages, page)
+		}
+		m := head.FindStringSubmatch(page)
+		if m == nil {
+			t.Fatalf("%s: no head digest: %s", c.name, page)
+		}
+		digests[m[1]] = true
+	}
+	if len(digests) != 2 {
+		t.Errorf("web and lan share the head digest %v", digests)
 	}
 }
 

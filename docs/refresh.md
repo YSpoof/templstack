@@ -24,8 +24,9 @@ var setLanguage = ui.NewProc1("app.setLanguage", func(cx *ui.Cx, lang string) st
 
 The page is fetched as a navigation fetches it, never taken from the pages
 fetched ahead, which are forgotten, and swapped as a navigation swaps it: the
-head region or the title, the `html` element's attributes, the body, kept
-elements, bindings started anew. No history entry is added, the address and
+head region or the title, the `html` element's attributes, the body (the page
+region alone when the layouts are the same, and their state survives:
+`docs/layouts.md`), kept elements, bindings started anew. No history entry is added, the address and
 the scroll position stay, the leave guard is not asked, `templstack:leave` is
 not dispatched and no view transition runs; `templstack:navigate` fires with
 `refresh: true`.

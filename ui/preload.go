@@ -24,9 +24,11 @@ var (
 	blockComment = regexp.MustCompile(`(?ms)(?:^|[ \t\n])/\*.*?\*/`)
 )
 
-// onDemand are the modules runtime.js imports dynamically that a page does
-// not need at start: development mode's and the service worker's.
-var onDemand = []string{"dev.js", "workerRegister.js"}
+// onDemand are the modules runtime.js imports dynamically that the
+// start-up graph leaves out: development mode's and the service worker's,
+// which a page does not need at start, and exprs.js and pages.js, which a
+// page loads under the names Scripts preloads them by (generatedLinks).
+var onDemand = []string{"dev.js", "workerRegister.js", "exprs.js", "pages.js"}
 
 // withoutComments returns source with its comments blanked.
 func withoutComments(source string) string {
@@ -48,9 +50,8 @@ func imports(source string) (static, dynamic []string) {
 
 // startupModules returns the modules of the start-up graph of files but
 // runtime.js, breadth-first: those runtime.js imports statically, directly
-// or not, then those it imports dynamically but onDemand (exprs.js,
-// pages.js, navigate.js) with their static imports. A name that is not in
-// files (exprs.js, pages.js) is a leaf.
+// or not, then those it imports dynamically but onDemand (navigate.js)
+// with their static imports. A name that is not in files is a leaf.
 func startupModules(files map[string]*asset) []string {
 	seen := []string{"runtime.js"}
 	walk := func(queue []string) {

@@ -73,6 +73,10 @@ the events of `cx.Emit`.
 - **WHEN** an event is emitted while a page that listens to it is hidden, and the page is shown
 - **THEN** the page never receives that event
 
+#### Scenario: Layout handler across a region swap
+- **WHEN** a layout's handler listens to an event and a region swap changes the connection's other names
+- **THEN** each emit of the event during and after the update arrives once, and the old region's handlers hear none
+
 ### Requirement: Listening to a server event
 `on.Event` SHALL take the event's name as `N ~string`, so
 `on.Window(on.Event(ev, func(e Event) { ... }))` listens to a declared
