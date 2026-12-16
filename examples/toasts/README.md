@@ -41,8 +41,10 @@ Do not keep the stack whole with `Keep()` across navigations: nothing inside
 a whole kept element is bound, so its handlers never run. Keep it by a list
 of names (`Keep("class")`) or let each page render it, as here.
 
-`examples/runtimeevents` shows the same events for a page's own script.
+`examples/runtime_events` shows the same events for a page's own script.
 
 Guides: `docs/triggers.md` (Flash and failure handlers),
 `docs/sessions.md` (Flash messages). The end-to-end test drives it in
 Chrome: `scripts/e2e.sh -run TestToastsInTheBrowser`.
+
+After editing, regenerate: `go run ./cmd/templstack generate examples/toasts`.

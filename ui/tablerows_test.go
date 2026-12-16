@@ -18,7 +18,7 @@ import (
 	"github.com/yspoof/templstack/rx/ref"
 )
 
-// The shape of the rows shard of examples/formrows, which caps its rows at
+// The shape of the rows shard of examples/form_rows, which caps its rows at
 // 50: each row's quantity, price and remove handlers capture the keys, the
 // amounts and the order form; scenarios "Rows captured by every row" and
 // "Failing rows" of add-signal-table.
@@ -119,7 +119,7 @@ func TestTableFailingRows(t *testing.T) {
 	t.Logf("50 failing rows: %d bytes", len(page))
 }
 
-// The cause the security audit of examples/formrows found: a forged shard
+// The cause the security audit of examples/form_rows found: a forged shard
 // request of 0.9 MiB, 50 amounts of 18 KiB each, captured by three markers
 // per row, was answered with 138 MiB. Each value is written once now: the
 // answer stays under 2 MiB, linear in the state and the markers.

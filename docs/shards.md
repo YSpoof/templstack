@@ -211,7 +211,7 @@ A hand-written script that sets up elements (a date picker, a chart) does so
 again when a shard's markup changes: it listens to `templstack:shard` on
 `document`, fired after each update with `detail: { name, instance,
 elements }`, and to `templstack:navigate` for a page shown in place
-(`docs/reference.md`, `examples/runtimeevents`). `elements` holds the
+(`docs/reference.md`, `examples/runtime_events`). `elements` holds the
 shard's top-level elements on the page, after the update (a shard has no
 element of its own around its content): set up inside them instead of
 searching the whole document. Make the setup idempotent: an element kept by the
@@ -220,7 +220,7 @@ listeners. An update resets the text, classes, styles and attributes a script
 wrote on a kept element to the answer's; `Keep` (below) protects the
 attributes it names, or the whole element. `templstack:beforeshard` fires before
 the update, and `e.detail.hold(promise)` makes it wait, for a script that must
-finish first (`docs/reference.md`, `examples/runtimeevents`).
+finish first (`docs/reference.md`, `examples/runtime_events`).
 
 ```js
 // setUp draws the charts inside root (an element, or the document) that are
@@ -490,7 +490,7 @@ shard name gives separate state. A page reached by navigation starts with
 spinner above renders `hidden`. They may be read in any reactive expression,
 also in a handler, which does not become asynchronous. A shard's own component
 may read them too, when the shard variable is assigned in `init` (see
-`initialization cycle` under `Refresh`; `examples/formrows`).
+`initialization cycle` under `Refresh`; `examples/form_rows`).
 
 ## URL state as an argument
 
@@ -564,7 +564,7 @@ change until the shard renders again for another reason.
 
 The same shard can be placed several times. Each placement is an instance,
 numbered by order within its parent (`1`, `2`; inside shard `2`, `2.1`), with
-its own state (`examples/shardstate`: the shard's like counter). Shards nest
+its own state (`examples/shard_state`: the shard's like counter). Shards nest
 at most 8 levels; a nested shard sends no request when its parent renders again.
 
 ## What the component sees

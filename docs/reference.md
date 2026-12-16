@@ -32,6 +32,7 @@ explains them. Every entry was checked against the code.
 | `data-templstack-head` | on the script element: digest of the head; `docs/navigation.md` |
 | `data-templstack-dev` | on the script element with `TEMPLSTACK_DEV=1`: the start; `docs/dev.md` |
 | `data-templstack-worker` | on the script element of a page under the tree's `ServiceWorker`: the runtime registers the service worker; `docs/serviceworker.md` |
+| `data-templstack-visitor` | on the script element of a page with a session (or a name `ui.SnapshotVisitor` gave): the visitor's tag, under which the runtime keeps snapshots; `docs/security.md`, "Snapshots" |
 | `data-templstack-reload` | on a link or ancestor: always a normal load; `docs/navigation.md` |
 | `data-templstack-replace` | on a link, GET form or ancestor: the navigation in place replaces the current entry; `docs/navigation.md` |
 | `data-templstack-noscroll` | on a link, GET form or ancestor: the destination keeps the scroll position; `docs/navigation.md` |
@@ -239,6 +240,8 @@ digest.
   are derived (`docs/directuploads.md`), so replicas that share it
   open each other's flashes; a shorter key is an error (`docs/sessions.md`,
   "Several instances").
+  Files: `Files(path, fsys) *FileSet`, the application's own public files under
+  one content hash, with `FileSet.URL(name)` (`docs/files.md`).
   Browser navigation: `Go`, `Replace`, `Back`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
   `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
   Browser calls: `CopyText` (awaited, a `bool`), `After`, `Vibrate`, `PostToWorker` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
@@ -443,7 +446,7 @@ identities and shard instances in the server's forms.
 The runtime fires these custom events on `document`, for the page's own
 scripts; they do not bubble and cannot be cancelled; only
 `templstack:beforeshard` and `templstack:leave` let a listener delay what
-follows (`examples/runtimeevents`):
+follows (`examples/runtime_events`):
 
 - `templstack:navigate` after each navigation in place, with
   `detail: { url, driver }`: `url` is absolute (`https://host/path`);
@@ -487,7 +490,7 @@ follows (`examples/runtimeevents`):
   navigation, its parent shard rendered again) drops it without an error.
   Nothing else waits: other shards, procedures and navigation go on. The
   recipe that holds a shard's updates while a pointer is down inside it is
-  in `examples/runtimeevents`.
+  in `examples/runtime_events`.
 - `templstack:error` when a request of the runtime failed and its `Failed()`
   was set to a non-empty text. `detail: { kind, name, status, reason }`:
   `kind` is `procedure`, `stream`, `shard` or `form`; `reason` is the text

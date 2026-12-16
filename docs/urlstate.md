@@ -3,7 +3,7 @@
 A signal whose value lives in the page URL's query: `Query` for a value,
 `QueryFlag` for the presence of a key. Signals in general are in
 `docs/reactivity.md`, navigation between entries in `docs/navigation.md` ("URL
-state"); the example is `examples/urlstate`.
+state"); the example is `examples/url_state`.
 
 URL state is one of two kinds of signals whose truth is in the browser. The
 other keeps its value in the browser's storage instead of the address:
@@ -74,7 +74,7 @@ and links normally.
 })
 ```
 
-(`examples/urlstate`.) `QueryFlag(ctx, key)` returns a `bool` signal of URL
+(`examples/url_state`.) `QueryFlag(ctx, key)` returns a `bool` signal of URL
 state read by the presence of `key`, whatever its value: `/?add=`, `/?add`,
 `/?add=1` and `/?add=false` are true, `/` is false. A key that `Query` would
 not read either, repeated (`/?add&add=1`) or with a value over 1024 bytes,

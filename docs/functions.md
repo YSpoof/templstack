@@ -114,7 +114,7 @@ A reactive expression, a handler and a called function may also call an
 exported function declared at package level in another package of the same
 module: the module whose `go.mod` holds the page's package. Helpers that many
 pages need, such as input masks, live in one package instead of a copy in
-each page package (`examples/sharedfuncs`):
+each page package (`examples/shared_funcs`):
 
 ```go
 // internal/masks/masks.go
@@ -162,7 +162,7 @@ Testing: a Go test of the helper covers Go only. The framework checks its own
 translation rules on both sides (`internal/coherence`), not your helper's
 result in the browser: keep helpers to what the rules of this file cover, and
 test a page that uses them in a browser when the result matters, as
-`examples/sharedfuncs` does.
+`examples/shared_funcs` does.
 
 The output names it after its package: `masks$CPF` (`$` cannot occur in a Go
 name). As for a function of the page's package, each expression defines every
@@ -256,7 +256,7 @@ panics. A text it accepts the form decoding accepts for a `float64` field, with
 the same number; a text the decoding refuses it refuses
 (`browser/testdata/decimals.json` is the table both sides are tested with).
 Writing cents back as text is integer arithmetic in a package function
-(`money` in `examples/formrows`).
+(`money` in `examples/form_rows`).
 
 A text of another grammar is application code built from these calls, in a
 package function that the server and the browser share. This one reads a

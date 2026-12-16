@@ -161,4 +161,4 @@ rx.Dispatch needs the event of an element; on.Flash and on.Failure have none
 
 `on.Event` with a `templstack:` name gets a warning: off `on.Document` it
 never arrives, a flash's or error's detail never reaches a handler, an
-unknown name is listed against the five events. Scripts: `examples/runtimeevents`.
+unknown name is listed against the five events. Scripts: `examples/runtime_events`.

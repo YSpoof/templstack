@@ -1,0 +1,19 @@
+package signup
+
+import (
+	"github.com/yspoof/templstack/examples/shared_funcs/internal/masks"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Index is the page for /signup: a CPF and a phone, empty, masked as they
+// are typed by the functions of package masks.
+//
+//templstack:page
+templ Index() {
+	{{ cpf := State(ctx, "") }}
+	{{ phone := State(ctx, "") }}
+	<h1>Sign up</h1>
+	<label>CPF <input type="text" class="cpf" inputmode="numeric" { Bind(cpf)... } { on.Input(func(e Event) { cpf.Set(masks.CPF(e.Value())) })... }/></label>
+	<label>Phone <input type="tel" class="phone" { Bind(phone)... } { on.Input(func(e Event) { phone.Set(masks.Phone(e.Value())) })... }/></label>
+}

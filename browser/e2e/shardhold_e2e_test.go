@@ -44,13 +44,13 @@ var (
 )
 
 // TestShardHoldInTheBrowser presses the ticker's button with a real pointer
-// on a page running examples/runtimeevents/events.js: while it is down a
+// on a page running examples/runtime_events/events.js: while it is down a
 // poll's answer is held and nothing inside the ticker changes; on release
 // the click reaches its handler, then the update is applied. A press of
 // the secondary button, or with Ctrl, holds nothing, and a contextmenu
 // event releases a primary press's hold.
 func TestShardHoldInTheBrowser(t *testing.T) {
-	events, err := os.ReadFile("../../examples/runtimeevents/events.js")
+	events, err := os.ReadFile("../../examples/runtime_events/events.js")
 	if err != nil {
 		t.Fatal(err)
 	}

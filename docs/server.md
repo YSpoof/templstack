@@ -464,7 +464,7 @@ the visitor is a result: return it.
 One generic message for any failed request, instead of a `Failed()` next to
 each control, is a hand-written script on `templstack:error`, which the
 runtime fires on `document` when a procedure, stream, shard or form request
-fails (`docs/reference.md`, `examples/runtimeevents`):
+fails (`docs/reference.md`, `examples/runtime_events`):
 
 ```js
 document.addEventListener("templstack:error", (e) => {

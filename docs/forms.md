@@ -140,7 +140,7 @@ templ Page() {
 - One component can render every field: pass it the form, the field's name
   and the value or a signal, as parameters or in one options struct, and let
   it read `f.Error(name)`. See "Shared field components" in
-  `docs/templates.md` and `examples/fieldcomponent`. An error passed to a
+  `docs/templates.md` and `examples/field_component`. An error passed to a
   component as text, `@Field("Name", f.Error("Name"))`, is rendered once on
   the server and never shows a later error of a form submitted in place: pass
   the form to a generic `templ Field[T any](f ui.Form[T], name string)`.
@@ -374,7 +374,7 @@ description, a quantity and a price, posted as one form. It works without
 JavaScript, and each field of a row takes its own error.
 
 ```go
-// examples/formrows/order.go
+// examples/form_rows/order.go
 type Item struct {
 	Key         int // hidden: keys the row, and makes it send a pair
 	Description string
@@ -440,7 +440,7 @@ type Order struct {
 - `ui.FormRows` is the row limit, 1000: `Name` panics for the index 1000,
   which fails the render (a logged 500). The rows argument of a shard and
   its state come from the visitor, up to 100000 elements each, so bound them
-  before every use, rendering and totals alike: `examples/formrows` refuses
+  before every use, rendering and totals alike: `examples/form_rows` refuses
   more than its 50 rows, in the keys or in the amounts, and an amount's
   text over 64 bytes, with `ui.Fail(http.StatusBadRequest)` before anything
   else. Each signal's value is written once per answer, in its signal
@@ -456,7 +456,7 @@ alone. The buttons "Add a row" and "Remove" post the form, and the function
 changes the rows:
 
 ```go
-// examples/formrows/order.go
+// examples/form_rows/order.go
 var order = ui.NewForm("formrows.order", func(cx *ui.Cx, in Order) error {
 	switch {
 	case in.Add:
@@ -474,7 +474,7 @@ var order = ui.NewForm("formrows.order", func(cx *ui.Cx, in Order) error {
 ```
 
 ```templ
-// examples/formrows/app.templ
+// examples/form_rows/app.templ
 {{ v := order.Values(fresh()) }}
 {{ ids := rowIDs(keys.Get()) }} // "item-" and the key, unique
 for i, key := range keys.Get() {
@@ -519,7 +519,7 @@ for i, key := range keys.Get() {
   ```
 
   This relies on implicit submission as Chrome, Firefox and Safari implement
-  it; `examples/formrows` checks it in Chrome.
+  it; `examples/form_rows` checks it in Chrome.
 
 ## One form, many instances
 
@@ -655,7 +655,7 @@ data-templstack-key={ Format(key) }>`), and give the same buttons a click
 handler with `on.Prevent`, so that without the runtime they still post:
 
 ```templ
-// examples/formrows/app.templ
+// examples/form_rows/app.templ
 templ Rows(keys Signal[[]int]) {
 	{{ v := order.Values(fresh()) }}
 	{{ amounts := State(ctx, amountsOf(v.Items)) }} // the shard's own state
@@ -732,7 +732,7 @@ templ Rows(keys Signal[[]int]) {
   the index or the name: the morph matches an element without a
   `data-templstack-key` by its `id`, so an id that changes with the index
   makes the control new, and what was typed in it is lost. A crafted body
-  may repeat a key: `rowIDs` in `examples/formrows` adds the index to a key
+  may repeat a key: `rowIDs` in `examples/form_rows` adds the index to a key
   seen before, so no id repeats.
 - A page that does not handle the buttons in place gives them
   `formmethod="post"`: the runtime then leaves the submit to the browser,

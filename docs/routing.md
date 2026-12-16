@@ -161,7 +161,7 @@ templ Layout() {
 ```
 
 `GET /posts` renders `Index` inside the `posts` layout, inside the root layout.
-The root layout of `examples/pagehead`, in `app.templ`, holds the whole document, with
+The root layout of `examples/page_head`, in `app.templ`, holds the whole document, with
 `@ui.Scripts()` in the head and the default title and description in a
 `@ui.Head()`; a page's own `@ui.Head()` renders later, inside
 `{ children... }`, and wins (`about.templ`; `docs/templates.md`). A

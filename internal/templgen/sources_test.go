@@ -16,7 +16,7 @@ func TestFramework(t *testing.T) {
 		"github.com/yspoof/templstack":                                       true,
 		"github.com/yspoof/templstack/rx":                                    true,
 		"github.com/yspoof/templstack/ui/uitest":                             true,
-		"github.com/yspoof/templstack/examples/sharedfuncs/internal/masks":   false,
+		"github.com/yspoof/templstack/examples/shared_funcs/internal/masks":  false,
 		"github.com/yspoof/templstack/internal/templgen/testdata/golden/a/b": false,
 		"github.com/yspoof/templstack/internal/transpile/testdata":           false,
 		"github.com/yspoof/templstackx/masks":                                false,

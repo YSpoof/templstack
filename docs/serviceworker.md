@@ -64,7 +64,7 @@ install at all and its console names the path. A listed file is fetched
 again with every new build; one that changes without a deploy is served old
 until the next.
 
-`examples/serviceworker` shows it.
+`examples/service_worker` shows it.
 
 ## The web manifest
 
@@ -151,7 +151,7 @@ import { buildFiles, publicFiles, runtimeFiles, integrity, version } from "./ser
 
 Under `templstack dev` the lists are empty. The names are those of
 `vite-plugin-typed-sw`, and its README worker runs with the import path
-changed (`examples/ownworker`, which also turns navigation preload off: see
+changed (`examples/own_worker`, which also turns navigation preload off: see
 below).
 
 What to keep away from:
@@ -173,7 +173,7 @@ What to keep away from:
   `event.preloadResponse` then has every navigation requested twice (once
   by the preload, once by its own `fetch`). Read `event.preloadResponse`,
   or call `self.registration.navigationPreload?.disable()` in `activate`,
-  as `examples/ownworker` does.
+  as `examples/own_worker` does.
 - Precaching `runtimeFiles` without their `integrity`: a server deployed
   again during the install would fill the cache with the next build's files.
 

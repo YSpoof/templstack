@@ -35,7 +35,7 @@ const urlStateFlagExpressions = `[` +
 
 // urlStateFlagPage is /flag as the server writes a page that declares add
 // with QueryFlag (on: the request's address holds add) and a dialog that
-// follows it, as examples/urlstate does: a link that adds the key, and in
+// follows it, as examples/url_state does: a link that adds the key, and in
 // the dialog a button that sets the flag false and a link without the key.
 // The example's on.Close is left out: headless Chrome under a virtual time
 // budget fires the close event seconds late, after the next step reopened

@@ -25,3 +25,6 @@ Open http://127.0.0.1:8080 in two windows, start a job, then stop the tool.
 For the inboxes, open http://127.0.0.1:8080/inbox in two browsers (or a
 private window), sign in as ann in one and bob in the other, and send to
 each.
+
+After editing, regenerate:
+`go run ./cmd/templstack generate examples/live`.

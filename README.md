@@ -16,18 +16,18 @@ Experimental. What works, each with its guide and its example
 
 - Templates in templ: reactive text and attributes, event handlers, form
   fields, one page with `ui.Page`: `docs/templates.md`; `counter`,
-  `attributes`, `components`, `events`, `fields`, `singlepage`.
+  `attributes`, `components`, `events`, `fields`, `single_page`.
 - Shared field components, with the error and the value of each submission:
-  `docs/templates.md`, `docs/forms.md`; `fieldcomponent`.
+  `docs/templates.md`, `docs/forms.md`; `field_component`.
 - Expressions translated to JavaScript, the same result on both sides:
   `docs/expressions.md`; `expressions`.
 - Calls of package functions in expressions, of the page's package and of
   the other packages of its module: `docs/functions.md`; `money`,
-  `sharedfuncs`.
+  `shared_funcs`.
 - Derived values, effects, class and style toggles, structs and slices in
   state: `docs/reactivity.md`; `counter`, `effects`, `toggles`, `lists`.
 - Handler options, window and document events: `docs/reactivity.md`;
-  `handleroptions`, `windowevents`.
+  `handler_options`, `window_events`.
 - Element references, `ElementByID` for an element of another shard:
   `docs/refs.md`; `refs`.
 - Browser calls from a handler, the clipboard, a timer, vibration, a message
@@ -37,24 +37,24 @@ Experimental. What works, each with its guide and its example
 - Triggers, a flash or failed request handled with no script (`on.Flash`,
   `on.Failure`): `docs/triggers.md`; `triggers`, `toasts`.
 - Conditional `e.PreventDefault()` in a handler: `docs/reactivity.md`;
-  `handleroptions`.
+  `handler_options`.
 - The development signal list: `docs/reactivity.md`, `docs/dev.md`;
-  `devsignals`.
+  `dev_signals`.
 - Optimistic writes: `docs/reactivity.md`; `optimistic`.
 - Procedures, their request policy, events of the application, streams:
-  `docs/server.md`; `procedures`, `procpolicy`, `appevents`, `streams`.
+  `docs/server.md`; `procedures`, `proc_policy`, `app_events`, `streams`.
 - POST forms: `docs/forms.md`; `forms`.
 - Repeated rows in a form, added and removed without JavaScript:
-  `docs/forms.md`; `formrows`.
+  `docs/forms.md`; `form_rows`.
 - File uploads with progress and `f.Cancel()`: `docs/forms.md`; `uploads`.
 - Uploads straight to object storage (`ui.Direct`): `docs/directuploads.md`;
-  `directuploads`.
+  `direct_uploads`.
 - Staying on the page after a submission, and resetting a form:
   `docs/forms.md`; `forms`.
 - Flash messages: `docs/sessions.md`, `docs/forms.md`; `forms`.
 - Cookies and sessions: `docs/sessions.md`; `cookies`, `sessions`.
 - Redirects, chosen statuses, the error hook: `docs/server.md`; `redirects`,
-  `statuses`, `errorhook`.
+  `statuses`, `error_hook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
   typed links, a trailing slash by choice: `docs/routing.md`; path rules:
   `docs/rules.md`; middleware: `docs/middleware.md`; `routing`, `layouts`,
@@ -62,27 +62,30 @@ Experimental. What works, each with its guide and its example
 - Route tree isolation: each `Handler()` serves only its own tree, packages
   attached with `//templstack:attach`, two trees on two listeners behind
   `ui.Hosts` or `ui.PlainHTTP`: `docs/trees.md`, `docs/listeners.md`, `docs/security.md`; `listeners`.
-- The page head: `docs/templates.md`; `pagehead`.
+- The page head: `docs/templates.md`; `page_head`.
 - Navigation in place, prefetch triggers, pending and current marks:
   `docs/navigation.md`; `navigation`, `prefetch`, `marks`.
-- The leave guard and GET forms: `docs/navigation.md`; `leaveguard`,
-  `getforms`.
+- The leave guard and GET forms: `docs/navigation.md`; `leave_guard`,
+  `get_forms`.
 - The leave event, `on.Leave`: `docs/navigation.md`, `docs/triggers.md`;
   `leave`.
 - Runtime events for the page's own scripts, and the busy mark:
-  `docs/shards.md`, `docs/server.md`, `docs/reference.md`; `runtimeevents`.
+  `docs/shards.md`, `docs/server.md`, `docs/reference.md`; `runtime_events`.
 - State in the address (`Query`, `QueryFlag`) and state kept with a history
   entry (`Snapshot`): `docs/urlstate.md`, `docs/navigation.md`,
-  `docs/reactivity.md`; `urlstate`, `snapshots`.
+  `docs/reactivity.md`; `url_state`, `snapshots`.
 - State kept in the browser's storage (`LocalStorage`, `SessionStorage`):
   `docs/storedstate.md`; `stored`.
-- Keep across navigation (`Keep()`): `docs/navigation.md`; `keepnav`.
+- Keep across navigation (`Keep()`): `docs/navigation.md`; `keep_nav`.
 - Refreshing the page in place (`ui.RefreshPage`, `cx.RefreshPage`), what the
   visitor entered and the open dialogs kept: `docs/refresh.md`; `language`.
 - Shards, their state, refresh, updates in place with keyed rows:
-  `docs/shards.md`; `shards`, `shardstate`, `refresh`, `morph`.
+  `docs/shards.md`; `shards`, `shard_state`, `refresh`, `morph`.
 - Deferred shards: `docs/shards.md`; lazy, debounced and polled shards:
-  `docs/shardoptions.md`; `deferred`, `shardoptions`.
+  `docs/shardoptions.md`; `deferred`, `shard_options`.
+- Live shards, rendered again when the server says so, for every page or one
+  audience (`ui.Live`, `ui.Invalidate`, `ui.Audience`, `ui.InvalidateFor`):
+  `docs/liveshards.md`; `live`.
 - Keep through a shard's update (`Keep()`): `docs/shards.md`; `keep`.
 - View transitions for shards and navigations: `docs/shards.md`, `docs/navigation.md`; `transitions`.
 - The stale-page check after a deploy: `docs/server.md` (Deploying); no
@@ -93,7 +96,7 @@ Experimental. What works, each with its guide and its example
 - The application's own scripts, stylesheets and media, served with one
   content hash and cached for a year (`ui.Files`): `docs/files.md`; `files`.
 - The service worker, built in or the application's own:
-  `docs/serviceworker.md`; `serviceworker`, `ownworker`.
+  `docs/serviceworker.md`; `service_worker`, `own_worker`.
 - Tests of an application through its handler, without a browser:
   `docs/testing.md`; every example's test.
 - `templstack generate` and `templstack dev`: `docs/dev.md`.
@@ -181,6 +184,14 @@ examples, the browser pages and `internal/integration`, under its own cap.
 - `docs/middleware.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
   a directory; redirects and headers by path; when a shard asks (debounce,
   polling, lazy loading).
+- `docs/liveshards.md`, `docs/refresh.md`: shards the server renders again
+  from any goroutine; refreshing the page in place.
+- `docs/functions.md`, `docs/refs.md`, `docs/triggers.md`: functions in
+  expressions; element references; handlers for what is not an event.
+- `docs/urlstate.md`, `docs/storedstate.md`: state in the address; state in
+  the browser's storage.
+- `docs/files.md`, `docs/directuploads.md`: the application's own files;
+  uploads straight to object storage.
 - `docs/testing.md`: tests with `ui/uitest`.
 - `docs/forms.md`, `docs/sessions.md`: POST forms; cookies and sessions.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP

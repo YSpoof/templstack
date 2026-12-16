@@ -4,7 +4,7 @@ A form's files can go straight from the browser to object storage (S3, R2,
 MinIO, GCS, Azure Blob) through URLs the application presigns: the bytes
 never pass through the application, and the application writes no
 JavaScript. The form's function receives a reference per file, which the
-framework vouches for. `examples/directuploads` runs it against a fake store
+framework vouches for. `examples/direct_uploads` runs it against a fake store
 on another origin.
 
 ## The form
@@ -16,7 +16,7 @@ hooks. In the template it is an ordinary form with file inputs; `Progress`,
 (`docs/forms.md`, "File uploads").
 
 ```go
-// examples/directuploads/directuploads.go (shortened)
+// examples/direct_uploads/direct_uploads.go (shortened)
 type Post struct {
 	Title string
 	Cover ui.StoredFile

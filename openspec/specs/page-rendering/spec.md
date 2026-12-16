@@ -410,7 +410,7 @@ children SHALL be escaped as anywhere else. Outside a page render (no page
 handler around it) it SHALL write nothing and not fail.
 
 #### Scenario: Title set by a page
-- **WHEN** a page inside the root layout of `examples/pagehead` renders `@ui.Head() { <title>{ t }</title> }` with `t` holding `First post`
+- **WHEN** a page inside the root layout of `examples/page_head` renders `@ui.Head() { <title>{ t }</title> }` with `t` holding `First post`
 - **THEN** the document's head holds `<title>First post</title>` and the body holds nothing from `ui.Head`
 
 #### Scenario: Escaped value
@@ -521,7 +521,7 @@ at their former places. The region SHALL NOT change the head digest. A page
 render with neither SHALL be written unchanged.
 
 #### Scenario: Region at the end of the head
-- **WHEN** the home page of `examples/pagehead` is rendered
+- **WHEN** the home page of `examples/page_head` is rendered
 - **THEN** the head ends with a start marker, `<title>Page head</title>`, the root layout's description `meta` and an end marker, both markers carrying the token the script element announces, and the head holds no other `title`
 
 #### Scenario: Digest unchanged
@@ -952,11 +952,11 @@ page or answer grows with the number of markers plus the size of these
 values, not with their product.
 
 #### Scenario: Rows captured by every row
-- **WHEN** the rows shard of `examples/formrows` renders 1000 rows whose buttons each capture the rows' signal and the form
+- **WHEN** the rows shard of `examples/form_rows` renders 1000 rows whose buttons each capture the rows' signal and the form
 - **THEN** the rows' value and the form's errors occur once in the answer, which is under 4 MB where it was 130 MB, and the handler takes under 2 seconds
 
 #### Scenario: Failing rows
-- **WHEN** a submission of 50 rows of `examples/formrows` fails with an error on every row
+- **WHEN** a submission of 50 rows of `examples/form_rows` fails with an error on every row
 - **THEN** the form's error map occurs once in the 422 page, which is under 300 KB where it was 2 MB
 
 #### Scenario: Linear size

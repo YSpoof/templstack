@@ -69,7 +69,7 @@ the prefix instead: `import
 
 A component that renders every field of a form takes the form, an id, the
 field's name and the value, and reads the error itself
-(`examples/fieldcomponent/field.templ`):
+(`examples/field_component/field.templ`):
 
 ```templ
 templ Field(f ui.Form[SignUp], id, name, label, value string) {
@@ -91,7 +91,7 @@ the server renders them for a failure without JavaScript. A generic
 component, `templ Field[T any](f ui.Form[T], name string)`, works too.
 
 In a row loop the component takes the row's field name from `f.Name`
-(`examples/formrows/app.templ`, `docs/forms.md` "Rows"); its `f.Error(name)`
+(`examples/form_rows/app.templ`, `docs/forms.md` "Rows"); its `f.Error(name)`
 then follows the error of that row's field, on the server and in place. Its
 id comes from the row's key, which stays when rows are renumbered:
 
@@ -480,7 +480,7 @@ for _, row := range rows.Get() {
   `ref.BindAtContentRef` for a textarea, a select, an input that writes its own
   `value` and a checkbox that writes its own `checked`.
 
-`examples/formrows` binds the quantity and the price of each row this way
+`examples/form_rows` binds the quantity and the price of each row this way
 (`docs/forms.md`, "Rows").
 
 ### A field of a struct
@@ -567,7 +567,7 @@ Keep the page's template out of a file named `app.templ`: that name marks the
 root of a route tree, and `templstack generate` then fails with "the root
 package declares Handler, which the generated routes_templstack.go declares or
 imports: rename it", since your own `Handler()` is in the same package
-(`examples/singlepage/` uses `page.templ`).
+(`examples/single_page/` uses `page.templ`).
 
 The document component loads the runtime with `@ui.Scripts()` in its `<head>`,
 as the layout in `examples/routing/app.templ` does. The examples' layouts also carry
@@ -581,7 +581,7 @@ page (a route page gives the error page with 500: `docs/routing.md`).
 ## Title and description
 
 `@ui.Head()` sets the document's title and descriptive metadata from any page,
-layout or error page (`ui/pagehead.go`, `examples/pagehead/about.templ`):
+layout or error page (`ui/pagehead.go`, `examples/page_head/about.templ`):
 
 ```templ
 @ui.Head() {
@@ -621,7 +621,7 @@ ASCII lower case, without surrounding white space. The head's own `title` and
 descriptive `meta` are the earliest block. A `link` written directly in the
 head stays where it is. So a layout's `ui.Head` in its head, before
 `{ children... }`, holds defaults the page overrides
-(`examples/pagehead/app.templ`); one after `{ children... }` overrides the page
+(`examples/page_head/app.templ`); one after `{ children... }` overrides the page
 (`TestPageHeadPrecedence`, `ui/pageheadregion_test.go`).
 
 An element that replaces another does not take its place: the replaced one is
@@ -633,7 +633,7 @@ with `title` then `description`, and a page with only a `title`, give:
 ```
 
 An error page's `title` likewise lands after the layout's description. The
-page `/team` of `examples/pagehead/` shows it.
+page `/team` of `examples/page_head/` shows it.
 
 `ui.Head` may hold only `title`, `meta` elements the head digest leaves out
 and `link` elements that load no stylesheet (`canonical`, `alternate`), with

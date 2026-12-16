@@ -18,7 +18,7 @@ var Static = ui.Files("/static/", must(fs.Sub(embedded, "static")))
 
 Mount the set at its own path on an outer mux, beside the generated handler,
 not through `http.StripPrefix`: the set reads the whole path. `ui.Hosts` and
-`ui.Rules` go around the mux, so they cover the set (`docs/routing.md`).
+`ui.Rules` go around the mux, so they cover the set (`docs/routing.md`, `docs/rules.md`).
 
 ```go
 mux := http.NewServeMux()

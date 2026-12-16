@@ -38,3 +38,6 @@ Open <http://127.0.0.1:8080> and <http://127.0.0.1:8081/p/demo>. Try:
 
 Guides: `docs/trees.md` ("Attaching packages outside the tree", "What a
 handler serves"), `docs/listeners.md`, `docs/security.md`.
+
+After editing, regenerate: `go run ./cmd/templstack generate
+examples/listeners/web examples/listeners/lan`.

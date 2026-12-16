@@ -684,7 +684,7 @@ is open when a deploy brings redirects runs the older runtime, which treats the
 
 `Keep()`, the mark that keeps an element through a shard's
 update (`docs/shards.md`), also keeps it across a navigation in place
-(`browser/keepPage.js`; isolated: `examples/keepnav/`). The classic case, a
+(`browser/keepPage.js`; isolated: `examples/keep_nav/`). The classic case, a
 player in the layout that keeps playing from page to page:
 
 ```templ

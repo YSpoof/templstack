@@ -808,7 +808,7 @@ is no row's field.
 rows it renders from what the visitor sent, such as a shard's argument.
 
 #### Scenario: Rows of a shard argument bounded
-- **WHEN** a crafted shard request gives the rows' shard of `examples/formrows` more keys or amounts than its 50 rows
+- **WHEN** a crafted shard request gives the rows' shard of `examples/form_rows` more keys or amounts than its 50 rows
 - **THEN** the shard answers 400 before it renders a row, so no render reaches `ui.FormRows`
 
 ### Requirement: Showing the form again

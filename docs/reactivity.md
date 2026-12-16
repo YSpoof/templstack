@@ -528,7 +528,7 @@ form when it is closed.
 confirms an input method's composition, which belongs to the composition and
 must not be prevented.
 
-(`examples/handleroptions`, `internal/templgen/testdata/golden/preventdefault`.)
+(`examples/handler_options`, `internal/templgen/testdata/golden/preventdefault`.)
 The browser handles the event once the handler first waits, so the call
 stands in the handler's own body, also inside its `if` and `for` blocks,
 before the first procedure `Call` or stream `Each` in source order, also
@@ -551,7 +551,7 @@ on.Throttle cannot stand with e.PreventDefault() in the handler: the delayed han
 
 Two controls that do the same thing, such as a button and Enter in a field,
 share one function of their component: a local variable set once to a
-function literal (`examples/handleroptions/app.templ`):
+function literal (`examples/handler_options/app.templ`):
 
 ```templ
 {{ draft := State(ctx, "") }}
