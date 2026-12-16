@@ -104,17 +104,17 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /admin", true, templstackui.Behind(templstackM_admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_admin.Index())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_admin.Index()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	})))
 	templstackPage(templstackMux, "GET /admin/broken", true, templstackui.Behind(templstackM_admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_admin.Broken())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_admin.Broken()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	})))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -328,7 +328,7 @@ func templstackSegments(r *http.Request) []string {
 
 // templstackE renders the error page of the root inside its layouts.
 func templstackE(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), Oops(templstackStatus))
+	return templstackui.Wrap(Layout(), templstackui.PageRegion(Oops(templstackStatus)))
 }
 
 // templstackString reads a string path value: any but . and .., which would

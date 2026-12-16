@@ -90,19 +90,19 @@ func TestRealUI(t *testing.T) {
 		body         string
 		header       bool
 	}{
-		{"GET", "/", 200, "<main>home</main>", true},
-		{"GET", "/fail", 500, "<main>oops 500</main>", true},
-		{"GET", "/abc", 404, "<main>oops 404</main>", true},
-		{"GET", "/1/nothing", 404, "<main>oops 404</main>", true},
+		{"GET", "/", 200, "<main>[home]</main>", true},
+		{"GET", "/fail", 500, "<main>[oops 500]</main>", true},
+		{"GET", "/abc", 404, "<main>[oops 404]</main>", true},
+		{"GET", "/1/nothing", 404, "<main>[oops 404]</main>", true},
 		{"HEAD", "/1/nothing", 404, "", true},
-		{"POST", "/1/nothing", 404, "<main>oops 404</main>", false},
+		{"POST", "/1/nothing", 404, "<main>[oops 404]</main>", false},
 		// A page's URL answers POST for forms only: without _form, 405.
 		{"POST", "/1", 405, "405 method not allowed\n", false},
 	} {
 		rec := request(h, c.method, c.path)
 		_, header := rec.Header()["X-Templstack-Page"]
-		if rec.Code != c.status || c.method != "HEAD" && rec.Body.String() != c.body || header != c.header {
-			t.Errorf("%s %s: %d %q, page header %v; want %d %q, %v", c.method, c.path, rec.Code, rec.Body.String(), header, c.status, c.body, c.header)
+		if rec.Code != c.status || c.method != "HEAD" && regions(rec.Body.String()) != c.body || header != c.header {
+			t.Errorf("%s %s: %d %q, page header %v; want %d %q, %v", c.method, c.path, rec.Code, regions(rec.Body.String()), header, c.status, c.body, c.header)
 		}
 	}
 }

@@ -27,7 +27,16 @@ segment.
 | `admin/` | `//templstack:layout bare` | `/admin` | admin |
 | `info/` | `//templstack:group`: a layout, no segment | `/about`, `/credits` | root, info |
 
-`layouts_test.go` requests each kind of path and checks which layouts wrap it.
+The root layout's sidebar has state of its own: a click count, an open group,
+a search box and a clock. Follow a link between pages of the same layouts
+(`/` and `/posts/summary`, or `/about` and `/credits`): only the page is
+replaced, and the sidebar keeps its count, open group, typed text, focus and
+running clock. Follow one to `/posts`, inside the posts layout too: the body is
+replaced, and the sidebar starts again (`docs/layouts.md`).
+
+`layouts_test.go` requests each kind of path and checks which layouts wrap it,
+and which pages share a frame; `layouts_e2e_test.go` navigates in Chrome,
+under both drivers, and checks what the sidebar keeps.
 
 Read `docs/routing.md` (Layouts, Breaking out, Groups, The error page). After
 editing, regenerate: `go run ./cmd/templstack generate examples/layouts`.

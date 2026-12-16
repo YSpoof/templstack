@@ -22,10 +22,12 @@ const showComment = 0x80; // NodeFilter.SHOW_COMMENT
 
 /**
  * A signal's identity, the server's forms (parseSignalID in ui/shardserve.go):
- * an integer from 0 to 2^53-1 outside every shard, "INSTANCE:n" inside one.
- * A shard instance is its place among the shards of each level: 1, 2.1, ...
+ * an integer from 0 to 2^53-1 outside every shard and the page region,
+ * "INSTANCE:n" inside a shard, "0:n" inside the page region (region.js).
+ * A shard instance is its place among the shards of each level: 1, 2.1,
+ * ..., after "0." in the page region: 0.1, 0.2.1, ...
  */
-const scopedForm = /^([1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}):(0|[1-9][0-9]{0,8})$/;
+const scopedForm = /^(0|(0\.)?[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}):(0|[1-9][0-9]{0,8})$/;
 export const isIdentity = (id) => (Number.isSafeInteger(id) && id >= 0) || (typeof id === "string" && scopedForm.test(id));
 
 /** quiet holds the errors already reported for their root, which the binding that meets one does not report again. */

@@ -12,6 +12,7 @@ import { parseHandlerOptions, parseModelOptions, parseTrigger } from "../options
 import { shardLimits } from "../procedure.js";
 import { inScope, instanceForm, isFloatText, isIdentity, isIntText, maxDepth, parseValueType, reference } from "../wire.js";
 import { headMarker } from "../navigatePage.js";
+import { regionMarker } from "../region.js";
 import { destinationForm, isPageList, maxDestination } from "../navigateRules.js";
 import { keepable } from "../keep.js";
 import { start } from "./testStart.mjs";
@@ -153,8 +154,9 @@ test("the runtime's limits are the shared table's", () => {
 // against the same file.
 test("the runtime's protocol names are the shared table's", () => {
   const protocol = table("protocol.json");
-  assert.deepEqual(Object.keys(protocol).sort(), ["attributes", "failures", "headMarker", "headers", "stale", "transitionTypes"]);
+  assert.deepEqual(Object.keys(protocol).sort(), ["attributes", "failures", "headMarker", "headers", "regionMarker", "stale", "transitionTypes"]);
   assert.equal(headMarker, protocol.headMarker, "the kind of the head region's marker comments");
+  assert.equal(regionMarker, protocol.regionMarker, "the kind of the page region's marker comments");
   const names = new Set([...protocol.headers, ...protocol.attributes]);
   const used = new Set();
   // The runtime's modules and the end-to-end drivers, which name them too.

@@ -29,6 +29,10 @@ func Assets() http.Handler { return ui.Assets() }
 // layouts.
 func Wrap(outer, inner templ.Component) templ.Component { return ui.Wrap(outer, inner) }
 
+// PageRegion is ui.PageRegion, which the route handler places around a page
+// inside its layouts.
+func PageRegion(page templ.Component) templ.Component { return ui.PageRegion(page) }
+
 // RegisterPages is ui.RegisterPages, which the route handler calls from
 // init with the patterns of its pages.
 func RegisterPages(patterns ...string) { ui.RegisterPages(patterns...) }

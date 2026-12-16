@@ -182,6 +182,41 @@ func TestBlockInShardInTheBrowser(t *testing.T) {
 	c.noErrors()
 }
 
+// Blocks in the page region (keep-layouts-on-navigation with
+// add-reactive-structure): / and /many share the layout, so a link between
+// them replaces the page region alone. The rows the visitor changed on / do
+// not come back after /many and back: the page's blocks start again from the
+// server's state, they follow their state as before, and nothing is
+// reported.
+func TestBlocksAcrossPageSwaps(t *testing.T) {
+	srv, _ := newServer(t)
+	c := openPage(t, srv.URL+"/")
+	c.evaluate(`(globalThis.e2eSwaps = [], document.addEventListener("templstack:navigate", (event) => globalThis.e2eSwaps.push(event.detail.swap)), 0)`)
+	counts := `[...document.querySelectorAll("#counters li")].map((li) => li.id.slice(4) + "=" + li.querySelector(".n").textContent).join(",")`
+	c.click(`#row-b button`)
+	c.click(`#row-b button`)
+	c.click(`#reverse`)
+	c.waitFor(counts + ` === "c=0,b=2,a=0"`)
+	c.typeInto(`#query`, "ap")
+	c.waitFor(`document.querySelectorAll("#words li").length === 3`)
+	c.click(`nav a[href="/many"]`)
+	c.waitFor(`location.pathname === "/many" && document.querySelectorAll("#rows li").length === 1000 && document.querySelector("#counters") === null`)
+	c.click(`#hundred`)
+	c.waitFor(`document.querySelectorAll("#rows li").length === 100`)
+	c.click(`nav a[href="/"]`)
+	c.waitFor(`location.pathname === "/" && document.querySelector("#rows") === null && document.querySelector("#counters") !== null`)
+	c.waitFor(counts + ` === "a=0,b=0,c=0"`)
+	if got := c.evaluate(`[document.querySelectorAll("#words li").length, document.querySelector("#query").value, globalThis.e2eSwaps.join(",")].join("|")`); got != `"6||page,page"` {
+		t.Errorf("rows, query and swaps after /many and back: %s", got)
+	}
+	c.click(`#row-a button`)
+	c.click(`#reverse`)
+	c.waitFor(counts + ` === "c=0,b=0,a=1"`)
+	c.typeInto(`#query`, "ap")
+	c.waitFor(`document.querySelectorAll("#words li").length === 3`)
+	c.noErrors()
+}
+
 // TestManyRowsCost measures a render again of the whole list of /many, the
 // rows the same, with two handlers per row, for 100 and 1000 rows, at full
 // speed and with the CPU throttled four times: the median of 20 renders, from

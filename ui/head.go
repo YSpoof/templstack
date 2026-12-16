@@ -29,6 +29,12 @@ type headState struct {
 	// render order (see pagehead.go).
 	used   bool
 	blocks [][]headElement
+	// regionStart and regionEnd are the comments PageRegion wrote around
+	// the page region, regions how many times it did; frame is the frame
+	// digest the render computed (frameDigest), "" for none.
+	regionStart, regionEnd string
+	regions                int
+	frame                  string
 }
 
 // withHead returns ctx for a page render that fills in the head digest.
@@ -58,9 +64,10 @@ func headAttribute(ctx context.Context) string {
 // finishHead writes the head region of the rendered page (placeHead), then
 // replaces the placeholder with the digest of its head, computed without
 // the placeholder and without the render's token wherever it occurs, with
-// the response's policy (responsePolicy) folded in. A page without a head
-// element gets no attribute: the browser then loads it as a document. The
-// error is placeHead's.
+// the response's policy (responsePolicy) folded in, and the frame digest
+// (hs.frame) as data-templstack-frame when there is one. A page without a
+// head element gets neither attribute: the browser then loads it as a
+// document. The error is placeHead's.
 func finishHead(html []byte, hs *headState, rc *render.Context, policy string) ([]byte, error) {
 	html, err := placeHead(html, hs, rc)
 	if err != nil || hs.attr == "" {
@@ -75,6 +82,9 @@ func finishHead(html []byte, hs *headState, rc *render.Context, policy string) (
 	attr := ""
 	if digest, found := headDigest(html, hs.attr, rc.Token(), hs.visitor); found {
 		attr = ` data-templstack-head="` + withPolicy(digest, policy) + `"`
+		if hs.frame != "" {
+			attr += ` data-templstack-frame="` + hs.frame + `"`
+		}
 	}
 	return bytes.ReplaceAll(html, []byte(hs.attr), []byte(attr)), nil
 }
@@ -174,6 +184,7 @@ type headScan struct {
 	// spans are the title and descriptive meta elements of the head, in
 	// document order: what the head region (pagehead.go) takes from it.
 	spans []headSpan
+	start int // where the head starts: its start tag
 	end   int // where the head ends: its end tag, the body's start tag or the end of the document
 }
 
@@ -280,6 +291,7 @@ func scanHeadIn(doc []byte) (s headScan) {
 		switch {
 		case !inHead && !tag.closing && tag.name == "head":
 			inHead = true
+			s.start = i
 			i = tag.end
 			continue
 		case !inHead && tag.name == "body":

@@ -169,7 +169,7 @@ func (w writer) entry(c any) (any, error) {
 			f.Errors = map[string]string{}
 		}
 		if t := w.rc.recording(); t != nil {
-			return t.recordForm(f)
+			return t.recordForm(f, w.rc.regionDepth == 0)
 		}
 		return f.entry(), nil
 	}

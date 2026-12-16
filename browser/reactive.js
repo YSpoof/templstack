@@ -504,13 +504,15 @@ const runBindings = (runs) => {
  * createOwner returns the owner of the bindings of one part of the page.
  * dispose stops its effects, removes its listeners and disposes its child
  * owners, so a replaced part leaves nothing running. Signals stay: another
- * part may share them.
+ * part may share them. parent is the owner it is a child of (null for
+ * none), which within reads.
  */
 export const createOwner = (signals, parent = null) => {
   const cleanups = new Set();
   let detach = null;
   const owner = {
     signals,
+    parent,
     disposed: false,
     /**
      * onDispose runs fn when the owner is disposed, at once if it is already.
@@ -530,4 +532,12 @@ export const createOwner = (signals, parent = null) => {
   };
   detach = parent?.onDispose(owner.dispose) ?? null;
   return owner;
+};
+
+/**
+ * within reports whether owner is scope or one of its descendants.
+ */
+export const within = (owner, scope) => {
+  for (let o = owner; o !== null && o !== undefined; o = o.parent) if (o === scope) return true;
+  return false;
 };

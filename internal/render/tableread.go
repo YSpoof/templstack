@@ -14,9 +14,10 @@ import (
 // browser/signalTable.js (parseTable, takeTable): both read the shared
 // cases of browser/testdata/signaltable.json.
 
-// scopedIdentity is the form of a signal identity inside a shard,
-// "INSTANCE:n" (isIdentity in browser/signalTable.js).
-var scopedIdentity = regexp.MustCompile(`^([1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}):(0|[1-9][0-9]{0,8})$`)
+// scopedIdentity is the form of a signal identity inside a shard or the
+// page region, "INSTANCE:n" or "0:n" (isIdentity in
+// browser/signalTable.js).
+var scopedIdentity = regexp.MustCompile(`^(0|(0\.)?[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}):(0|[1-9][0-9]{0,8})$`)
 
 // IdentityKey returns the key of a signal identity as the browser keys its
 // registry, the JSON text of the identity after JSON.parse: an integer from

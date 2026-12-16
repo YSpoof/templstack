@@ -166,7 +166,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackr_posts.Post(templstackP1))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_posts.Post(templstackP1)))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -177,7 +177,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		Upload(templstackW, templstackR)
 	})))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -374,7 +374,7 @@ func templstackSegments(r *http.Request) []string {
 
 // templstackE renders the error page of the root inside its layouts.
 func templstackE(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), Oops(templstackStatus))
+	return templstackui.Wrap(Layout(), templstackui.PageRegion(Oops(templstackStatus)))
 }
 
 // templstackRest returns the segments of r's path after the first n, each

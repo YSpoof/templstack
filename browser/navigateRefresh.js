@@ -1,0 +1,90 @@
+// A refresh of the page in place (add-refresh-page), for navigatePage.js:
+// the page on screen fetched again and shown with what the visitor entered
+// kept, slowed by the brake (refreshBrake.js).
+
+import { get, has } from "./dom.js";
+import { forgetPages } from "./prefetch.js";
+import { flushWrites } from "./urlState.js";
+import { noteView, restoreView } from "./carryView.js";
+import { pendingWrites } from "./handlers.js";
+import { whenFlushed } from "./reactive.js";
+import { brake } from "./refreshBrake.js";
+
+/**
+ * createRefresh returns the refresh of the page of document for
+ * createPages, which hands it its own steps: busy() whether a navigation is
+ * under way, active() whether pages are shown in place, begin and end of
+ * the pending marks, fetchPage, parse(page) the parsed page with its swap
+ * decided, show, announce and reload. It returns refresh(go), slowed to one
+ * a second; drop(), which forgets a refresh the brake holds back; and
+ * abort(), which stops the one under way.
+ */
+export const createRefresh = (document, { busy, active, begin, end, fetchPage, parse, show, announce, reload }) => {
+  const { location } = get(document, "defaultView");
+  /**
+   * refreshNow fetches the page on screen again and shows it in place
+   * (add-refresh-page): no history entry, address or scroll change, no
+   * leave guard or leave event, no view transition, what the visitor
+   * entered, the open dialogs and popovers, the focus and the scroll
+   * position kept (carry.js, carryView.js). Waiting writes of the focused
+   * Lazy or Debounce field and of URL state are made first. The page is
+   * fetched, never taken from the fetched pages, which are forgotten. A
+   * redirect answer goes to its destination through the driver's go, as a
+   * replace; a page that cannot be shown in place, or a failed fetch,
+   * reloads the document after the leave guard's question, and a visitor
+   * who stays ends the refresh; a failure once the new body is in reloads
+   * without the question. A refresh while a navigation is under way
+   * does nothing: that navigation shows a fresh page. A later refresh or
+   * navigation aborts this one.
+   */
+  let refreshing = null; // the controller of the refresh under way
+  const refreshNow = async (go) => {
+    if (busy()) return;
+    if (!active()) {
+      reload();
+      return;
+    }
+    if (has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
+    flushWrites(document);
+    const address = new URL(location.href);
+    begin(null, null);
+    const own = (refreshing = new AbortController());
+    forgetPages(document);
+    let body = null; // the old body, once the swap may have begun
+    try {
+      const page = await fetchPage(address, own.signal);
+      own.signal.throwIfAborted();
+      if (page.redirect !== undefined) {
+        end();
+        await go(page.redirect, { replace: true, external: true, redirect: true });
+        return;
+      }
+      const parsed = await parse(page);
+      own.signal.throwIfAborted();
+      const view = noteView(document);
+      body = get(document, "body");
+      // A microtask later: the new page's mount handlers ran up to their
+      // first awaited call (triggers.js); a dialog one of them opened by then
+      // is left alone.
+      show({ ...parsed, address }, { skip: true, refresh: true }, () =>
+        queueMicrotask(() =>
+          whenFlushed(() => {
+            restoreView(document, view);
+            announce(address, true);
+          }),
+        ),
+      );
+    } catch (error) {
+      if (own.signal.aborted) return;
+      console.warn("templstack: loading the page instead", error);
+      // Once the new body is in, the old page is gone: staying would leave
+      // a body without bindings, so the guard is not asked.
+      if (!reload({ ask: body === null || get(document, "body") === body })) end();
+    } finally {
+      if (refreshing === own) refreshing = null;
+    }
+  };
+
+  const { ask, drop } = brake(refreshNow);
+  return { refresh: ask, drop, abort: () => refreshing?.abort() };
+};

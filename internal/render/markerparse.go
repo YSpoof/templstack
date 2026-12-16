@@ -42,8 +42,9 @@ const (
 )
 
 // InstanceForm is a shard instance: its place among the shards of each
-// enclosing scope, from 1, at most 8 levels deep, such as "2" or "2.1".
-var InstanceForm = regexp.MustCompile(`^[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}$`)
+// enclosing scope, from 1, at most 8 levels deep, such as "2" or "2.1",
+// after "0." inside the page region (RegionInstance).
+var InstanceForm = regexp.MustCompile(`^(0\.)?[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}$`)
 
 // attributePrefix starts the name of every attribute of the framework
 // that carries no token (browser/testdata/protocol.json); markerPrefix
@@ -54,8 +55,8 @@ const (
 )
 
 // markerKinds are the kinds of the marker comments: text, effect, shard,
-// the head region, the signal table and block.
-var markerKinds = []string{"ts$", "ts!", "ts#", "ts^", "ts=", "ts%"}
+// the head region, the signal table, block and the page region.
+var markerKinds = []string{"ts$", "ts!", "ts#", "ts^", "ts=", "ts%", "ts&"}
 
 // The option words of a shard's start comment, in the order they stand in,
 // with the range of their number (none for defer and lazy): the limits of

@@ -69,6 +69,9 @@ Experimental. What works, each with its guide and its example
 - The page head: `docs/templates.md`; `page_head`.
 - Navigation in place, prefetch triggers, pending and current marks:
   `docs/navigation.md`; `navigation`, `prefetch`, `marks`.
+- Layouts that stay on screen with their state while only the page is
+  replaced, their shards, leave work and guards: `docs/layouts.md`;
+  `layouts`.
 - The leave guard and GET forms: `docs/navigation.md`; `leave_guard`,
   `get_forms`.
 - The leave event, `on.Leave`: `docs/navigation.md`, `docs/triggers.md`;

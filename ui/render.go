@@ -203,6 +203,9 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	if err != nil {
 		return rendered{}, err
 	}
+	// The frame before the table: the layouts' entries count on their own
+	// (render.FrameTable), the region's not at all.
+	hs.frame = frameDigest(buf.Bytes(), hs, rc.FrameTable(), rc.Token(), templ.GetNonce(ctx))
 	html, err := finishHead(render.PlaceTable(buf.Bytes(), rc.SignalTable()), hs, rc, policy)
 	if err != nil {
 		return rendered{}, err
@@ -239,7 +242,9 @@ func Wrap(outer, inner templ.Component) templ.Component {
 // the document. In a page render it announces the render's
 // token, the program's build, which the page's X-Templstack-Page header repeats,
 // and the digest of the page's head, which has to be equal on two pages for
-// the browser to show one in place of the other; in development mode also
+// the browser to show one in place of the other; on a page with a page
+// region (PageRegion), the digest of its frame, which has to be equal for
+// the browser to replace only the region; in development mode also
 // the process's identity; under ServiceWorker, data-templstack-worker, which
 // makes the runtime register the worker; with a session (or a name
 // SnapshotVisitor gave), data-templstack-visitor, the visitor's tag the

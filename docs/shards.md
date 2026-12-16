@@ -608,6 +608,10 @@ The same shard can be placed several times. Each placement is an instance,
 numbered by order within its parent (`1`, `2`; inside shard `2`, `2.1`), with
 its own state (`examples/shard_state`: the shard's like counter). Shards nest
 at most 8 levels; a nested shard sends no request when its parent renders again.
+A page inside layouts is its own scope, the page region (`docs/layouts.md`):
+its shards are `0.1`, `0.2`, inside them `0.1.1`, and
+its signals `"0:N"`, so a layout's shards and signals keep their numbers
+whatever the page places. The `0.` prefix is no level of nesting.
 
 ## What the component sees
 

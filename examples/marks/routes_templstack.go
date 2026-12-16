@@ -104,16 +104,16 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /section", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_section.Index())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_section.Index()))
 	}, nil))
 	templstackPage(templstackMux, "GET /section/inner", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_section.Inner())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_section.Inner()))
 	}, nil))
 	templstackPage(templstackMux, "GET /slow", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Slow())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Slow()))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })

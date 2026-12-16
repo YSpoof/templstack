@@ -85,9 +85,9 @@ export const clobber = (target, name, value) => Object.defineProperty(target, na
  */
 export const withToken = (node, token = testToken) => {
   if (dom.nodeType(node) === 8) {
-    const start = /^(ts[$!#=%]) /.exec(node.data);
+    const start = /^(ts[$!#=%&]) /.exec(node.data);
     if (start && !node.data.startsWith(`${start[0]}${token} `)) node.data = `${start[0]}${token} ${node.data.slice(start[0].length)}`;
-    else if (node.data === "/ts$" || node.data === "/ts#" || node.data === "/ts%") node.data = `${node.data} ${token}`;
+    else if (node.data === "/ts$" || node.data === "/ts#" || node.data === "/ts%" || node.data === "/ts&") node.data = `${node.data} ${token}`;
     else if (node.data.startsWith("/ts% [")) node.data = `/ts% ${token} ${node.data.slice("/ts% ".length)}`;
   }
   if (dom.nodeType(node) === 1) {

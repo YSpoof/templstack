@@ -16,7 +16,7 @@ func TestDraft(t *testing.T) {
 	c := uitest.New(t, Handler())
 	home := c.Get("/")
 	page := html.UnescapeString(home.Body)
-	for _, want := range []string{`<textarea class="draft" placeholder="Write a comment"`, `[0,"t","",["s","draft"]]`} {
+	for _, want := range []string{`<textarea class="draft" placeholder="Write a comment"`, `["0:0","t","",["s","draft"]]`} {
 		if home.Status != http.StatusOK || !strings.Contains(page, want) {
 			t.Errorf("GET /: status %d, lacks %s:\n%s", home.Status, want, page)
 		}

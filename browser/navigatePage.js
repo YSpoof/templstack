@@ -4,25 +4,27 @@
 // (navigateApi.js, navigateHistory.js) decide when this runs and keep the
 // history.
 
-import { readBuild, readDev, readHead, readToken, readVisitor } from "./bind.js";
+import { readBuild, readDev, readFrame, readHead, readToken, readVisitor } from "./bind.js";
 import { parseReady } from "./parsePage.js";
-import { clearMark, setMark, showing } from "./current.js";
-import { attributeList, call, firstChild, get, insertBefore, nextSibling, nodeType, parentNode, parseUrl, removeChild, getAttribute, has, hasAttribute, removeAttribute, set, setAttribute } from "./dom.js";
+import { clearMark, markLinks, setMark, showing } from "./current.js";
+import { call, get, parseUrl, getAttribute, has, hasAttribute } from "./dom.js";
 import { createPrefetch, forgetPages, preloadOf } from "./prefetch.js";
 import { mayLeave as leaveAllowed, resumeGuard, suspendGuard } from "./guard.js";
 import { adoptVisitor, dropSnapshot, markTraversal, restoreSnapshot, storeSnapshot, takeTraversal } from "./snapshot.js";
 import { applyUrl, dropWrites, flushWrites, onlyUrlState, pauseWrites, resumeWrites, setAddressWriter, urlKeys, withoutUrlState } from "./urlState.js";
-import { carryKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
+import { keepReport, keptAcross, leaveKept } from "./keepPage.js";
+import { focusOutside, pageRegion, pendingAttribute, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
+import { createRefresh } from "./navigateRefresh.js";
+import { regionOf } from "./region.js";
 import { aroundSwap } from "./transition.js";
-import { busyAttribute, navigationMarked } from "./busy.js";
+import { navigationMarked } from "./busy.js";
 import { createLeave } from "./leave.js";
 import { documentLoadStarted } from "./documentLoad.js";
 import { serverAnswered } from "./stale.js";
-import { noteView, restoreView } from "./carryView.js";
-import { pendingWrites } from "./handlers.js";
-import { whenFlushed } from "./reactive.js";
-import { brake } from "./refreshBrake.js";
+import { within } from "./reactive.js";
 import { checkDestination, differsOnlyInFragment, followsInPlace, movesWithinPage, fragmentId, isPageList, matchesPage, prefetches, shouldHandle } from "./navigateRules.js";
+
+export { copiesAttribute, headMarker, pendingAttribute, swapPage } from "./navigateSwap.js";
 
 export const reloadAttribute = "data-templstack-reload";
 /**
@@ -58,111 +60,10 @@ export const maxRedirects = 10;
 const redirectHeader = "X-Templstack-Redirect";
 const prefetchHeader = "X-Templstack-Prefetch";
 /**
- * pendingAttribute marks the link being followed in place at once, and the
- * html element once a navigation in place has lasted pendingDelay ms, so a
- * fast one does not flash.
+ * pendingDelay is how long a navigation in place lasts before the html
+ * element gets the pending mark (pendingAttribute, navigateSwap.js).
  */
-export const pendingAttribute = "data-templstack-pending";
 export const pendingDelay = 200; // ms
-
-/**
- * copiesAttribute reports whether a navigation copies the html element's
- * attribute name from the new page. data-templstack,
- * data-templstack-pending, data-templstack-busy and data-templstack-live
- * are the runtime's own marks and stay. data-templstack-stored is copied,
- * and so removed, on purpose: runtime.js sets it again once the new page is
- * bound, in the same task. Bindings on the html element are not supported: the element stays
- * across navigations, so its markers (data-ts-...) are neither copied nor
- * removed. Inline event handlers (on...) are not copied either: writing one
- * is a Trusted Types sink; a page whose handlers differ loads as a document
- * (parsePage.js).
- */
-export const copiesAttribute = (name) => name !== "data-templstack" && name !== pendingAttribute && name !== busyAttribute && name !== "data-templstack-live" && !name.startsWith("data-ts-") && !name.startsWith("on");
-
-/**
- * headMarker is the kind of the comments around the head region the server
- * writes (ui/pagehead.go): <!--ts^ TOKEN-->, the page's title and
- * descriptive metadata, <!--/ts^ TOKEN-->. browser/testdata/protocol.json
- * holds it for both sides.
- */
-export const headMarker = "ts^";
-const commentNode = 8;
-
-/**
- * headRegion returns the markers of the head region of doc, or null when it
- * has none that is well formed: exactly one start and one end marker among
- * the head's direct children, in that order, both carrying token. A region
- * the parser moved out of the head (the head ended early), a doubled or
- * forged one, or a page without a token has none.
- */
-const headRegion = (doc, token) => {
-  const head = get(doc, "head");
-  if (head === null || token === null) return null;
-  const markers = [];
-  for (let node = firstChild(head); node !== null; node = nextSibling(node)) {
-    if (nodeType(node) === commentNode && (node.data.startsWith(headMarker) || node.data.startsWith(`/${headMarker}`))) markers.push(node);
-  }
-  const [start, end] = markers;
-  if (markers.length !== 2 || start.data !== `${headMarker} ${token}` || end.data !== `/${headMarker} ${token}`) return null;
-  return { start, end };
-};
-
-/**
- * swapHead replaces the head region of document, markers included, with
- * next's, adopted, when both are well formed (headRegion; shownToken is the
- * token of the page on screen, nextToken the one next announced): the title
- * then follows from the region. Otherwise it copies the title. Nothing else
- * in the head changes, also what scripts added to it.
- */
-const swapHead = (document, next, shownToken, nextToken) => {
-  const live = headRegion(document, shownToken);
-  const coming = headRegion(next, nextToken);
-  if (live === null || coming === null) {
-    set(document, "title", get(next, "title"));
-    return;
-  }
-  const nodes = [coming.start];
-  while (nodes.at(-1) !== coming.end) nodes.push(nextSibling(nodes.at(-1)));
-  const head = parentNode(live.start);
-  for (const node of nodes) insertBefore(head, call(document, "adoptNode", node), live.start);
-  for (let node = live.start; node !== live.end; ) {
-    const following = nextSibling(node);
-    removeChild(head, node);
-    node = following;
-  }
-  removeChild(head, live.end);
-};
-
-/**
- * swapPage shows the page next, a parsed document, in document: the head
- * region or else the title (swapHead), the html element's attributes and the
- * body. The body element itself is replaced, so listeners and bindings on
- * the old one go with it. Returns the new body. Kept elements (keepPage.js)
- * move into the new body while both are in the document; report is told
- * what keeping refuses.
- */
-export const swapPage = (document, next, shownToken = null, nextToken = null, report = () => {}, pairs = keptAcross(document, next, nextToken, report)) => {
-  swapHead(document, next, shownToken, nextToken);
-  const html = get(document, "documentElement");
-  const nextHtml = get(next, "documentElement");
-  for (const { name } of attributeList(html)) {
-    if (copiesAttribute(name) && !hasAttribute(nextHtml, name)) removeAttribute(html, name);
-  }
-  for (const { name, value } of attributeList(nextHtml)) {
-    if (copiesAttribute(name) && getAttribute(html, name) !== value) setAttribute(html, name, value);
-  }
-  const old = get(document, "body");
-  const body = call(document, "adoptNode", get(next, "body"));
-  // Before the old body: while kept nodes move (custom element callbacks run
-  // inside the move), document.body and getElementById find the new one.
-  insertBefore(parentNode(old), body, old);
-  try {
-    carryKept(pairs, report);
-  } finally {
-    removeChild(parentNode(old), old);
-  }
-  return body;
-};
 
 // ---------------------------------------------------------------------------
 // Pages
@@ -170,8 +71,10 @@ export const swapPage = (document, next, shownToken = null, nextToken = null, re
 /**
  * createPages returns what both drivers use to show a destination in place.
  * driver names the driver in the templstack:navigate event.
- * startPage(body, token, refresh) binds the new body element after a swap,
- * for a refresh of the page with the values the visitor changed. patterns
+ * startPage(body, token, refresh, region) binds the new body element after a
+ * swap, or the page region alone (body null) when region, what swapRegion
+ * placed, is not null; refresh is true for a refresh of the page with the
+ * values the visitor changed. patterns
  * is a promise of the page list
  * (pages.js); it loads once per document.
  */
@@ -211,6 +114,14 @@ export const createPages = (document, startPage, driver, patterns) => {
   // to the head does not count. After each navigation in place the digest
   // is the destination's.
   let shownHead = readHead(document);
+  /**
+   * shownFrame is the frame digest of the layouts on screen (readFrame): a
+   * destination that announces it, with one page region, replaces the
+   * region alone (regionSwap). swapped says how the last page was shown,
+   * "page" or "body", for templstack:navigate.
+   */
+  let shownFrame = readFrame(document);
+  let swapped = "body";
   /**
    * shownToken is the token of the page on screen, for its head region: read
    * on the first navigation in place, then the one each page announced.
@@ -393,12 +304,62 @@ export const createPages = (document, startPage, driver, patterns) => {
     try {
       prepared = await preparePage(url, signal);
     } catch (error) {
-      if (!signal?.aborted) await left;
+      // A destination that loads as a document replaces the layouts too.
+      if (!signal?.aborted && !error.refused && !error.declined) await Promise.all([left, leaveLayouts(url, signal)]);
+      else if (!signal?.aborted) await left;
       throw error;
     }
+    const layoutsLeft = prepared.region === null ? leaveLayouts(url, signal) : null;
     await left;
+    await layoutsLeft;
     signal?.throwIfAborted();
     return prepared;
+  };
+
+  /**
+   * leaveLayouts leaves the layouts on screen, which the navigation to url
+   * replaces (a body swap or a document load): their guards ask, unless
+   * the question was skipped or asked already (askLayouts), and a visitor
+   * who stays ends the navigation as refused; then their leave handlers run
+   * and hold it as the region's do. Nothing without a region on screen.
+   */
+  const leaveLayouts = (url, signal) => {
+    if (regionOf(document) === null) return null;
+    if (askLayouts && !leaveAllowed(document, outsideRegion())) {
+      throw Object.assign(new Error(`${url} replaces the layouts, which the visitor kept`), { refused: true, target: new URL(url) });
+    }
+    askLayouts = false; // accepted, or nothing to ask: not again in this leave
+    return untilAborted(leave?.rest() ?? null, signal);
+  };
+
+  /**
+   * insideRegion returns what counts for the leave work and guards of a
+   * navigation in place, which replaces the page region at least: an owner
+   * inside the region on screen, or any owner when there is none.
+   * outsideRegion is the rest, the layouts'.
+   */
+  const insideRegion = () => {
+    const region = regionOf(document);
+    return region === null ? () => true : (owner) => within(owner, region.owner);
+  };
+  const outsideRegion = () => {
+    const region = regionOf(document);
+    return (owner) => region === null || !within(owner, region.owner);
+  };
+
+  /**
+   * regionSwap returns the page regions of the page on screen and of next,
+   * { live, coming }, when next is shown by replacing the region alone: it
+   * announces the frame digest of the layouts on screen, it was rendered for
+   * the visitor the page on screen was (the layouts' state, handlers and
+   * connections are that visitor's), and both pages have one well-formed
+   * region. Otherwise null: the body is swapped.
+   */
+  const regionSwap = ({ next, token, frame, visitor = null }) => {
+    const region = regionOf(document);
+    if (region === null || frame === null || frame !== shownFrame || visitor !== shownVisitor) return null;
+    const coming = pageRegion(next, token);
+    return coming === null ? null : { live: { start: region.start, end: region.end }, coming };
   };
 
   /**
@@ -431,7 +392,8 @@ export const createPages = (document, startPage, driver, patterns) => {
     const redirected = target.href !== new URL(url).href;
     const address = redirected ? target : new URL(url);
     try {
-      return { ...(await parseReady(document, page, shownHead)), address, redirected };
+      const parsed = await parseReady(document, page, shownHead);
+      return { ...parsed, region: regionSwap(parsed), address, redirected };
     } catch (error) {
       throw Object.assign(error, { target });
     }
@@ -462,10 +424,14 @@ export const createPages = (document, startPage, driver, patterns) => {
   // Once the visitor accepted a leave guard's question, the page is left:
   // until the navigation ends, a second click or a go is not asked again.
   let leaving = false;
+  // Whether the layouts' guards ask once the answer shows a body swap: the
+  // navigation's question was asked (mayGo), not skipped, and it is no
+  // back or forward.
+  let askLayouts = false;
   let pendingTimer = null;
   const begin = (link, url) => {
-    refreshing?.abort();
-    if (url !== null) dropHeldRefresh();
+    refreshing.abort();
+    if (url !== null) refreshing.drop();
     cancelHover(); // nothing waiting is fetched ahead
     resumeGuard(document);
     pauseWrites(document); // no URL-state write while the navigation is under way
@@ -480,12 +446,13 @@ export const createPages = (document, startPage, driver, patterns) => {
     // navigation by then, so a listener or handler that navigates replaces
     // one fully under way.
     if (url !== null && leave === null) {
-      leave = createLeave(document, url, dev);
+      leave = createLeave(document, url, dev, insideRegion());
       queueMicrotask(leave.start);
     }
   };
   const end = () => {
     leaving = false;
+    askLayouts = false;
     leave = null;
     resumeWrites(document);
     rearm(); // the links in view of a page that stays are fetched ahead again
@@ -518,10 +485,10 @@ export const createPages = (document, startPage, driver, patterns) => {
    * ran when it returns, and nothing is returned. refresh binds the new page
    * with what the visitor entered into bound controls (carry.js).
    */
-  const show = ({ next, head, token, address, visitor = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
+  const show = ({ next, head, token, address, visitor = null, frame = null, region = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
     storeShown(); // the page left keeps its snapshot values (add-snapshots), before anything is captured
     const report = keepReport(dev);
-    const pairs = keptAcross(document, next, token, report);
+    const pairs = keptAcross(document, next, token, report, region);
     const swap = () => {
       if (superseded()) return;
       enter();
@@ -533,10 +500,27 @@ export const createPages = (document, startPage, driver, patterns) => {
       shownHead = head;
       if (shownToken === undefined) shownToken = readToken(document);
       try {
-        const body = swapPage(document, next, shownToken, token, report, pairs);
-        if (driver === "history") leaveKept(document); // the browser resets focus under the Navigation API
+        // The page region alone, bound again; the layouts stay, and their
+        // links are marked for the new address. Or the body.
+        if (region !== null) {
+          keptFocus = focusOutside(document, region.live);
+          const placed = swapRegion(document, next, region, shownToken, token, report, pairs);
+          if (driver === "history") leaveKept(document, placed);
+          showing(document, address.href, () => {
+            startPage(null, token, refresh, placed);
+            markLinks(document);
+            // The address is the truth for URL state: the kept layouts'
+            // signals take its values, as the server rendered the region's.
+            applyUrl(document, address);
+          });
+        } else {
+          const body = swapPage(document, next, shownToken, token, report, pairs);
+          if (driver === "history") leaveKept(document); // the browser resets focus under the Navigation API
+          showing(document, address.href, () => startPage(body, token, refresh));
+        }
         shownToken = token;
-        showing(document, address.href, () => startPage(body, token, refresh));
+        shownFrame = frame;
+        swapped = region === null ? "body" : "page";
         after();
       } finally {
         end();
@@ -547,11 +531,24 @@ export const createPages = (document, startPage, driver, patterns) => {
   };
 
   /**
-   * announce dispatches templstack:navigate for the page shown at address;
+   * keptFocus is the focus in the layouts when the page region alone was
+   * replaced (focusOutside): the Navigation API resets the focus once the
+   * navigation is done, and refocus, which the driver calls then, gives it
+   * back.
+   */
+  let keptFocus = null;
+  const refocus = () => {
+    refocusKept(document, keptFocus);
+    keptFocus = null;
+  };
+
+  /**
+   * announce dispatches templstack:navigate for the page shown at address,
+   * with how it was shown (swap: "page" for the page region alone, "body");
    * a refresh of the page says so (refresh true).
    */
   const announce = (address, refresh = false) =>
-    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, ...(refresh ? { refresh } : {}) } }));
+    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, swap: swapped, ...(refresh ? { refresh } : {}) } }));
 
   const scrollToFragment = (url) => {
     const element = call(document, "getElementById", fragmentId(url.hash));
@@ -561,72 +558,6 @@ export const createPages = (document, startPage, driver, patterns) => {
   };
 
   const isActive = () => Array.isArray(list);
-
-  /**
-   * refreshNow fetches the page on screen again and shows it in place
-   * (add-refresh-page): no history entry, address or scroll change, no
-   * leave guard or leave event, no view transition, what the visitor
-   * entered, the open dialogs and popovers, the focus and the scroll
-   * position kept (carry.js, carryView.js). Waiting writes of the focused
-   * Lazy or Debounce field and of URL state are made first. The page is
-   * fetched, never taken from the fetched pages, which are forgotten. A
-   * redirect answer goes to its destination through the driver's go, as a
-   * replace; a page that cannot be shown in place, or a failed fetch,
-   * reloads the document after the leave guard's question, and a visitor
-   * who stays ends the refresh; a failure once the new body is in reloads
-   * without the question. A refresh while a navigation is under way
-   * does nothing: that navigation shows a fresh page. A later refresh or
-   * navigation aborts this one.
-   */
-  let refreshing = null; // the controller of the refresh under way
-  const refreshNow = async (go) => {
-    if (leave !== null) return;
-    if (!isActive()) {
-      reload();
-      return;
-    }
-    if (has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
-    flushWrites(document);
-    const address = new URL(location.href);
-    begin(null, null);
-    const own = (refreshing = new AbortController());
-    forgetPages(document);
-    let body = null; // the old body, once the swap may have begun
-    try {
-      const page = await fetchPage(address, own.signal);
-      own.signal.throwIfAborted();
-      if (page.redirect !== undefined) {
-        end();
-        await go(page.redirect, { replace: true, external: true, redirect: true });
-        return;
-      }
-      const parsed = await parseReady(document, page, shownHead);
-      own.signal.throwIfAborted();
-      const view = noteView(document);
-      body = get(document, "body");
-      // A microtask later: the new page's mount handlers ran up to their
-      // first awaited call (triggers.js); a dialog one of them opened by then
-      // is left alone.
-      show({ ...parsed, address }, { skip: true, refresh: true }, () =>
-        queueMicrotask(() =>
-          whenFlushed(() => {
-            restoreView(document, view);
-            announce(address, true);
-          }),
-        ),
-      );
-    } catch (error) {
-      if (own.signal.aborted) return;
-      console.warn("templstack: loading the page instead", error);
-      // Once the new body is in, the old page is gone: staying would leave
-      // a body without bindings, so the guard is not asked.
-      if (!reload({ ask: body === null || get(document, "body") === body })) end();
-    } finally {
-      if (refreshing === own) refreshing = null;
-    }
-  };
-
-  const { ask: refresh, drop: dropHeldRefresh } = brake(refreshNow);
 
   /**
    * loadDocument loads url as a document, adding a history entry or replacing the
@@ -674,12 +605,39 @@ export const createPages = (document, startPage, driver, patterns) => {
     return true;
   };
 
+  const refreshing = createRefresh(document, {
+    busy: () => leave !== null,
+    active: isActive,
+    begin,
+    end,
+    fetchPage,
+    parse: async (page) => {
+      const parsed = await parseReady(document, page, shownHead);
+      return { ...parsed, region: regionSwap(parsed) };
+    },
+    show,
+    announce,
+    reload,
+  });
+
   /**
    * mayGo reports whether a navigation to url may go ahead: a redirect
    * (redirect true) and a move within the page are never asked; anything
-   * else asks the visitor when a leave guard is true.
+   * else asks the visitor when a leave guard is true. how is "inPlace" for
+   * a navigation in place, which asks the guards of the page region on
+   * screen (insideRegion), the layouts' later if they are replaced
+   * (leaveLayouts); "traverse" for a back or forward the browser lets the
+   * runtime cancel, and "document" for a document load, which ask every
+   * guard at once: the browser cannot wait for the answer before it
+   * decides a traversal. By default a page of the list is shown in place.
+   * Once the visitor let the page go (leaving), a second navigation of the
+   * same leave asks nothing, the layouts' guard included.
    */
-  const mayGo = (url, redirect = false) => redirect || movesWithinPage(url, new URL(location.href)) || stateOnly(url) || leaving || (leaving = leaveAllowed(document));
+  const mayGo = (url, redirect = false, how = traverses(url) ? "inPlace" : "document") => {
+    if (redirect || movesWithinPage(url, new URL(location.href)) || stateOnly(url) || leaving) return true;
+    askLayouts = how === "inPlace";
+    return (leaving = leaveAllowed(document, how === "inPlace" ? insideRegion() : undefined));
+  };
 
   /**
    * URL state (add-url-state). stateOnly reports whether a navigation to url
@@ -748,5 +706,5 @@ export const createPages = (document, startPage, driver, patterns) => {
       }),
   };
 
-  return { active: activated.promise, isActive, linkOf, follows, handles, traverses, route, loadDocument, reload, refresh, mayGo, prepare, show, announce, scrollToFragment, cancelHover, begin, end, urlState, snapshots };
+  return { active: activated.promise, isActive, linkOf, follows, handles, traverses, route, loadDocument, reload, refresh: refreshing.refresh, mayGo, prepare, show, announce, refocus, scrollToFragment, cancelHover, begin, end, urlState, snapshots };
 };

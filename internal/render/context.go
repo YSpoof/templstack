@@ -35,8 +35,14 @@ type Context struct {
 	// tokenOnce.
 	token     string
 	tokenOnce sync.Once
-	// page is the scope of the identities outside shards.
-	page scope
+	// page is the scope of the identities outside shards and the page
+	// region; region the page region's, nil until the region is entered
+	// (EnterRegion).
+	page   scope
+	region *scope
+	// regionDepth counts the renders of the page region under way
+	// (InRegion).
+	regionDepth int
 	// sent holds the values a shard request sent for the signals of its
 	// scope, by identity text (see Restore).
 	sent map[string]Sent

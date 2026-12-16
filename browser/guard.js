@@ -58,22 +58,24 @@ const holds = (guard) => {
 
 /**
  * guardMessage returns the message of the first guard of document, in
- * document order, whose condition is true now, or null.
+ * document order, whose condition is true now and whose owner counts
+ * (counts(owner): every guard by default), or null.
  */
-export const guardMessage = (document) => {
+export const guardMessage = (document, counts = () => true) => {
   let first = null;
   for (const guard of registries.get(document)?.guards ?? []) {
-    if (holds(guard) && (first === null || precedes(guard.el, first.el))) first = guard;
+    if (counts(guard.owner) && holds(guard) && (first === null || precedes(guard.el, first.el))) first = guard;
   }
   return first?.message ?? null;
 };
 
 /**
- * mayLeave reports whether a navigation may replace the page of document:
- * no guard is true, or the visitor confirmed its message.
+ * mayLeave reports whether a navigation may replace the part of the page of
+ * document whose guards count (counts, as guardMessage takes it): no such
+ * guard is true, or the visitor confirmed its message.
  */
-export const mayLeave = (document) => {
-  const message = guardMessage(document);
+export const mayLeave = (document, counts) => {
+  const message = guardMessage(document, counts);
   return message === null || get(document, "defaultView").confirm(message) === true;
 };
 
@@ -132,7 +134,7 @@ export const bindGuard = (el, name, payload, ref, ctx) => {
   if (document === null) return;
   bind(`${ref} ${JSON.stringify(entries.slice(0, -1))}`, ctx, (ref, fn, captures) => {
     const registry = registryOf(document);
-    const guard = { el, message: entries.at(-1), read: () => fn(...captures), on: false };
+    const guard = { el, owner: ctx.owner, message: entries.at(-1), read: () => fn(...captures), on: false };
     registry.guards.add(guard);
     own(
       ctx,

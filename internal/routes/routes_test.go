@@ -318,17 +318,17 @@ func TestScenarios(t *testing.T) {
 		"index page":             `"GET /posts"`,
 		"root page":              `"GET /{$}"`,
 		"underscore":             `"GET /release-notes"`,
-		"nested layouts":         `return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackr_posts.Index()))`,
-		"page outside directory": `return templstackui.Wrap(Layout(), About())`,
-		"file parameter":         `return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackr_posts.Post(templstackP1)))`,
+		"nested layouts":         `return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackui.PageRegion(templstackr_posts.Index())))`,
+		"page outside directory": `return templstackui.Wrap(Layout(), templstackui.PageRegion(About()))`,
+		"file parameter":         `return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackui.PageRegion(templstackr_posts.Post(templstackP1))))`,
 		"wrong type":             `templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))`,
 		"directory parameter":    `"GET /users/{name}/settings"`,
 		"directory page":         `"GET /users/{name}"`,
-		"layout parameter":       `templstackui.Wrap(templstackr_users__user.Layout(templstackP1), templstackr_users__user.Settings(templstackP1))`,
+		"layout parameter":       `templstackui.Wrap(templstackr_users__user.Layout(templstackP1), templstackui.PageRegion(templstackr_users__user.Settings(templstackP1)))`,
 		"static beats parameter": `"GET /posts/{id}"`,
 		"unused int parameter":   `if _, templstackOK := templstackInt(templstackR.PathValue("n")); !templstackOK {`,
 		"variables by position":  `templstackr_items__item.Show(templstackP1, templstackP2)`,
-		"error page":             `return templstackui.Wrap(Layout(), Missing(templstackStatus))`,
+		"error page":             `return templstackui.Wrap(Layout(), templstackui.PageRegion(Missing(templstackStatus)))`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("%s: no %s in the handler", scenario, want)

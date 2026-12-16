@@ -16,7 +16,7 @@ import (
 
 // headMarker is the kind of the comments around the head region,
 // <!--ts^ TOKEN--> and <!--/ts^ TOKEN-->; the browser runtime has the same
-// value (navigatePage.js), both checked against browser/testdata/protocol.json.
+// value (navigateSwap.js), both checked against browser/testdata/protocol.json.
 const headMarker = "ts^"
 
 // Head returns a component whose children set the document's title and

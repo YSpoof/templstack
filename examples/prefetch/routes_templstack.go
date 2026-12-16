@@ -108,10 +108,10 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackr_pages.Page(templstackP1))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_pages.Page(templstackP1)))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })

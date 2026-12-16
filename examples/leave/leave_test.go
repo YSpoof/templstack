@@ -42,8 +42,8 @@ func TestDraft(t *testing.T) {
 	}
 	// The field's signal starts from the draft; the runtime fills the
 	// textarea from it.
-	draft := rendertest.Signal(0, "t", "half a sentence")
-	if page := rendertest.MaskTokens(c.Get("/").Body); !strings.Contains(page, `[`+draft.Attr()) || !strings.Contains(page, rendertest.Table(rendertest.Placeholder, rendertest.Signal(1, "b", false), draft)) {
+	draft := rendertest.Signal("0:0", "t", "half a sentence") // of the page region
+	if page := rendertest.MaskTokens(c.Get("/").Body); !strings.Contains(page, `[`+draft.Attr()) || !strings.Contains(page, rendertest.Table(rendertest.Placeholder, rendertest.Signal("0:1", "b", false), draft)) {
 		t.Errorf("the note does not start from the draft:\n%s", page)
 	}
 }

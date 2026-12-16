@@ -30,7 +30,7 @@ const handlers = new WeakMap();
 export const addLeave = (document, start, owner, beforeFetch = false) => {
   if (!handlers.has(document)) handlers.set(document, new Set());
   const set = handlers.get(document);
-  const handler = { start, beforeFetch };
+  const handler = { start, beforeFetch, owner };
   set.add(handler);
   owner.onDispose(() => set.delete(handler));
 };
@@ -63,8 +63,12 @@ const within = (runs) => {
  * dispatched or the handlers start (a listener or handler that navigates)
  * gets a before that ends once that is over. A handler's failure is its own
  * (reported by its run): it ends its part of the wait like a success.
+ * Only the handlers whose owner counts (counts(owner)) start: those of the
+ * page region while one is on screen (navigatePage.js). rest() starts the
+ * others, once, when the navigation replaces the layouts too, and returns
+ * what waits for them as all does, or null when none started.
  */
-export const createLeave = (document, url, dev) => {
+export const createLeave = (document, url, dev, counts = () => true) => {
   const before = Promise.withResolvers();
   const all = Promise.withResolvers();
   let state = "new"; // then dispatching, announced, starting, started
@@ -78,7 +82,7 @@ export const createLeave = (document, url, dev) => {
     announce();
     if (state !== "announced") return waits();
     state = "starting";
-    const runs = [...(handlers.get(document) ?? [])].map(({ start, beforeFetch }) => ({ run: start(), beforeFetch }));
+    const runs = [...(handlers.get(document) ?? [])].filter((handler) => counts(handler.owner)).map(({ start, beforeFetch }) => ({ run: start(), beforeFetch }));
     state = "started";
     before.resolve(within([...held, ...runs.filter((r) => r.beforeFetch).map((r) => r.run)]));
     all.resolve(within([...held, ...runs.map((r) => r.run)]));
@@ -92,9 +96,15 @@ export const createLeave = (document, url, dev) => {
     held = holding(document, "templstack:leave", dev, late, (hold) =>
       call(document, "dispatchEvent", new window.CustomEvent("templstack:leave", { detail: { url: url.href, hold } })),
     );
-    first = held.length > 0 || [...(handlers.get(document) ?? [])].some((handler) => handler.beforeFetch);
+    first = held.length > 0 || [...(handlers.get(document) ?? [])].some((handler) => handler.beforeFetch && counts(handler.owner));
     state = "announced";
     return first ? start() : waits();
   };
-  return { announce, start };
+  let rested = false;
+  const rest = () => {
+    if (rested || state !== "started") return null;
+    rested = true;
+    return within([...(handlers.get(document) ?? [])].filter((handler) => !counts(handler.owner)).map(({ start }) => start()));
+  };
+  return { announce, start, rest };
 };

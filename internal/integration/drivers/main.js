@@ -146,9 +146,11 @@ export default async () => {
   link.remove();
   const main = one("main");
   seen.forgedShownAsText = text("main code") === "/posts/" + forged;
+  // The page region's own comments, with the render's token, are the
+  // framework's (docs/layouts.md).
   const comments = document.createTreeWalker(main, NodeFilter.SHOW_COMMENT);
   let commentCount = 0;
-  while (comments.nextNode()) commentCount++;
+  while (comments.nextNode()) if (!/^\/?ts& [A-Z2-7]{26}( page)?$/.test(comments.currentNode.data)) commentCount++;
   seen.forgedComments = commentCount;
   seen.forgedElements = document.querySelector("#forged") !== null;
   seen.forgedMarkerAttributes = [...main.querySelectorAll("*")].filter((el) => el.getAttributeNames().some((n) => n.startsWith("data-ts-"))).length;

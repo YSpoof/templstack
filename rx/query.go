@@ -53,7 +53,7 @@ func urlState[T int | float64 | string | bool](ctx context.Context, fn, key stri
 	}
 	s := State(ctx, initial)
 	rc := s.state.rc
-	if s.state.id.Instance != "" || rc.ShardRender {
+	if s.state.id.InShard() || rc.ShardRender {
 		panic(fmt.Sprintf("%s declares URL state %q inside shard instance %s; declare it in the page and pass the signal as an argument", fn, key, s.state.id.Instance))
 	}
 	if !rc.DeclareState("q", key) {

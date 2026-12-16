@@ -29,7 +29,7 @@ func (rc *Context) Restore(sent map[string]Sent) { rc.sent = sent }
 func (rc *Context) Restored(id ID, t reflect.Type) (reflect.Value, bool) {
 	key := id.Text()
 	s, ok := rc.sent[key]
-	if !ok || id.Instance == "" {
+	if !ok || !id.InShard() {
 		return reflect.Value{}, false
 	}
 	if d, err := Descriptor(t); err != nil || d != s.Type {

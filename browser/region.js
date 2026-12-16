@@ -1,0 +1,247 @@
+// The page region (ui.PageRegion): the output of the page component inside
+// its layouts, between <!--ts& TOKEN page--> and <!--/ts& TOKEN-->. It is
+// bound under an owner of its own, which ctx.page names inside it: a
+// navigation in place whose destination has the same frame (navigatePage.js)
+// replaces the region alone and binds it again, and the layouts around it
+// stay with their owners, signals, handlers and nodes. Its identities are of
+// a scope of their own, "0:N" and shards "0.N" (render.RegionInstance).
+
+import { createOwner } from "./reactive.js";
+import { call, get, nextSibling, nodeType, ownerDocument, parentNode } from "./dom.js";
+import { holdScoped, inScope } from "./wire.js";
+import { releaseTable } from "./signalTable.js";
+import { readShardMarker } from "./shardMarker.js";
+
+/**
+ * regionMarker is the kind of the region's comments; regionScope the scope
+ * of its identities. browser/testdata/protocol.json holds the marker for
+ * both sides.
+ */
+export const regionMarker = "ts&";
+export const regionScope = "0";
+const commentNode = 8;
+
+/**
+ * regions holds, per document, the region of the page on screen: { start,
+ * end, owner, parent, top, count }, parent the context of the layouts
+ * around it, top the owner of the whole page, count the regions its page
+ * holds. Only a page with exactly one has a region (regionOf).
+ */
+const regions = new WeakMap();
+
+/**
+ * regionOf returns the region of the page on screen in document, or null:
+ * none, more than one, or the page that bound it was released (a body
+ * swap, a page without a region).
+ */
+export const regionOf = (document) => {
+  const region = regions.get(document);
+  return region !== undefined && region.count === 1 && !region.top.disposed && !region.owner.disposed ? region : null;
+};
+
+/**
+ * regionOwnerOf returns the owner of the region on screen in the document
+ * of ctx's page, or null: a navigation that replaces the region releases
+ * it, which tells a caller in the layouts that its redirect was shown
+ * (procedure.js, form.js).
+ */
+export const regionOwnerOf = (ctx) => {
+  const root = ctx.root ?? null;
+  if (root === null) return null;
+  return regionOf(nodeType(root) === 9 ? root : ownerDocument(root))?.owner ?? null;
+};
+
+/**
+ * fosterParents are the elements whose content the HTML parser moves out
+ * (foster parenting) or drops when it is not of their own children: a
+ * region whose comments stand directly in one does not hold what the
+ * server put between them (<table>{ children... }</table> with a page of
+ * paragraphs), so it is none, and the body is swapped.
+ */
+const fosterParents = new Set(["table", "thead", "tbody", "tfoot", "tr", "colgroup", "select"]);
+
+/**
+ * wellPlaced reports whether the region comment start stands where any
+ * content stays.
+ */
+export const wellPlaced = (start) => {
+  const parent = parentNode(start);
+  return parent !== null && !fosterParents.has(get(parent, "localName"));
+};
+
+/**
+ * regionEnd returns the comment that ends the region opened by start, a
+ * later sibling, or null.
+ */
+const regionEnd = (start, token) => {
+  for (let node = nextSibling(start); node !== null; node = nextSibling(node)) {
+    if (nodeType(node) === commentNode && node.data === `/${regionMarker} ${token}`) return node;
+  }
+  return null;
+};
+
+/**
+ * regionContext returns the context the region's content binds with, from
+ * parent's, the layouts': an owner of its own, a child of parent's, which
+ * ctx.page names, so a handler's run in the region ends when the region is
+ * replaced (bind.js); top keeps naming the whole page's (storage signals,
+ * two-way bindings). The region starts from the layouts' procedures and
+ * forms and adds its own beside them, which go with it.
+ */
+const regionContext = (parent, more = {}) => {
+  const owner = createOwner(parent.signals, parent.owner);
+  return { ...parent, ...more, owner, page: owner, top: parent.top ?? parent.page, procedures: new Map(parent.procedures), forms: new Map(parent.forms) };
+};
+
+/**
+ * bindRegion binds the region that starts at the comment start, of a page
+ * bound with ctx, with walk(first, stop, ctx), and returns the node the walk
+ * of the page goes on after: its end comment. A region without its end
+ * comment is reported and its content bound as the page's.
+ */
+export const bindRegion = (start, ctx, walk) => {
+  const end = regionEnd(start, ctx.token);
+  const document = ownerDocument(start);
+  const top = ctx.top ?? ctx.page;
+  const known = regions.get(document);
+  const count = known !== undefined && known.top === top ? known.count + 1 : 1;
+  if (end === null || !wellPlaced(start)) {
+    console.error("templstack: the page region skipped", new Error(end === null ? "no end comment" : "its comments stand in a table or select, whose content the parser moved"));
+    regions.set(document, { ...known, top, count: 2 });
+    return start;
+  }
+  const inner = regionContext(ctx);
+  regions.set(document, { start, end, owner: inner.owner, parent: ctx, top, count });
+  walk(nextSibling(start), end, inner);
+  return end;
+};
+
+/**
+ * startRegion binds the region between start and end, new on screen, of the
+ * page next whose render announced token and whose signal table is
+ * signalTable, in place of the region of document, which it releases first,
+ * with the registry's identities of the region's scope: the new content
+ * declares them anew. walk is bindRegion's. Then the layouts' shards whose
+ * content changed since their frame was rendered catch up with next
+ * (refreshKept). It returns the new region's owner.
+ */
+export const startRegion = (document, { start, end, next, signalTable }, token, walk) => {
+  const old = regionOf(document);
+  old.owner.dispose();
+  dropScope(old.parent.signals, regionScope);
+  const inner = regionContext(old.parent, { token, signalTable });
+  regions.set(document, { start, end, owner: inner.owner, parent: old.parent, top: old.top, count: 1 });
+  walk(nextSibling(start), end, inner);
+  // The region's shard state no marker referred to is held, and sent back.
+  holdScoped(inner, regionScope);
+  refreshKept(document, next, token, signalTable);
+  releaseTable(signalTable);
+  return inner.owner;
+};
+
+// ---------------------------------------------------------------------------
+// The layouts' shards
+
+/**
+ * keptShards holds, per document, the shard instances of the layouts (not
+ * of the page region): { name, instance, start, live, busy, apply, renew,
+ * stale }, busy() true while a request is under way.
+ * The frame digest covers what the server rendered; an instance whose
+ * content was replaced since (a load, a refresh, a poll, a live update, a
+ * ride) shows something else, which a page swap must not keep blindly.
+ */
+const keptShards = new WeakMap();
+
+/**
+ * keepShard records the shard instance of shard of a page bound with ctx,
+ * when it is one of the layouts, while its owner lives, and returns its
+ * record, whose replaced() the instance calls on each new content; null
+ * for an instance of the region.
+ */
+export const keepShard = (ctx, shard) => {
+  if (ctx.top !== undefined && ctx.page !== ctx.top) return null;
+  const document = ownerDocument(shard.start);
+  if (!keptShards.has(document)) keptShards.set(document, new Set());
+  const set = keptShards.get(document);
+  const record = { ...shard, stale: false, replaced: () => (record.stale = true) };
+  set.add(record);
+  ctx.owner.onDispose(() => set.delete(record));
+  return record;
+};
+
+/**
+ * refreshKept brings each layout's shard instance whose content was
+ * replaced since its frame was rendered in line with next, the page just
+ * shown by a page swap: when next holds the same instance with its content
+ * rendered, that content is put in place as the instance's own answer
+ * would be (the answer's token and signal table), without a request, a
+ * request under way cancelled; otherwise (a deferred or lazy placeholder, or a live instance, whose
+ * content is the server's latest only by its own request) the instance asks
+ * again at once, which aborts a request under way, and keeps what it shows
+ * until the answer lands; if that request fails or is refused, the
+ * destination's own content of the instance (its placeholder) is shown, as
+ * a body swap would have. An instance whose request is under way counts as
+ * replaced: its older answer would land after the swap.
+ */
+const refreshKept = (document, next, token, signalTable) => {
+  const set = keptShards.get(document);
+  if (set === undefined) return;
+  for (const record of [...set]) {
+    // Untouched since the frame, and no request under way, whose older
+    // answer would land after the swap; or released by a content shown
+    // above.
+    if (!(record.stale || record.busy()) || !set.has(record)) continue;
+    record.stale = false;
+    const found = shardIn(next, token, record);
+    if (found !== null && found.rendered && !record.live) {
+      record.apply(found.nodes, signalTable, token);
+      record.stale = false;
+    } else record.renew(found === null ? null : { nodes: found.nodes, signalTable: keptTable(signalTable), token });
+  }
+};
+
+/**
+ * keptTable returns a copy of the signal table state, which outlives the
+ * release of the original after the binding pass: a fallback binds with it
+ * later (refreshKept).
+ */
+const keptTable = (state) => ({ ...state, signals: state.signals && new Map(state.signals), forms: state.forms && new Map(state.forms) });
+
+/**
+ * shardIn returns the instance of shard in the body of next, with the
+ * marks of token: { nodes, rendered }, its content nodes and whether they
+ * are its content (not the placeholder of a deferred or lazy instance); or
+ * null when next has none.
+ */
+const shardIn = (next, token, { name, instance }) => {
+  const prefix = `ts# ${token} ${name} ${instance} `;
+  const walker = call(next, "createTreeWalker", get(next, "body"), 0x80); // NodeFilter.SHOW_COMMENT
+  let start = null;
+  for (let node = walker.lastChild(); node !== null; node = walker.previousSibling()) if (node.data.startsWith(prefix)) start = node;
+  if (start === null) return null;
+  let rendered;
+  try {
+    const { words } = readShardMarker(start.data.slice(`ts# ${token} `.length));
+    rendered = !words.has("defer") && !words.has("lazy");
+  } catch {
+    return null;
+  }
+  const nodes = [];
+  let depth = 0;
+  for (let node = nextSibling(start); node !== null; node = nextSibling(node)) {
+    if (nodeType(node) === commentNode && node.data.startsWith(`ts# ${token} `)) depth++;
+    else if (nodeType(node) === commentNode && node.data === `/ts# ${token}` && depth-- === 0) return { nodes, rendered };
+    nodes.push(node);
+  }
+  return null;
+};
+
+/**
+ * dropScope removes from the registry signals the identities declared in
+ * the scope instance or in a shard nested in it.
+ */
+export const dropScope = (signals, instance) => {
+  for (const key of [...signals.keys()]) {
+    if (inScope(JSON.parse(key), instance)) signals.delete(key);
+  }
+};

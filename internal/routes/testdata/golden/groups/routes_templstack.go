@@ -113,42 +113,42 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /about", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_marketing.Layout(), templstackr_marketing.About()))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_marketing.Layout(), templstackui.PageRegion(templstackr_marketing.About())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /admin", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(templstackr_admin.Layout(), templstackr_admin.Index())
+		return templstackui.Wrap(templstackr_admin.Layout(), templstackui.PageRegion(templstackr_admin.Index()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /admin/users", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(templstackr_admin.Layout(), templstackui.Wrap(templstackr_admin__users.Layout(), templstackr_admin__users.Index()))
+		return templstackui.Wrap(templstackr_admin.Layout(), templstackui.Wrap(templstackr_admin__users.Layout(), templstackui.PageRegion(templstackr_admin__users.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /cart", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_shop.Layout(), templstackr_shop.Cart()))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_shop.Layout(), templstackui.PageRegion(templstackr_shop.Cart())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_shop, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /docs", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_docs.Index())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_docs.Index()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /docs/faq", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_marketing.Layout(), templstackr_marketing__docs.Faq()))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_marketing.Layout(), templstackui.PageRegion(templstackr_marketing__docs.Faq())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /notes", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_blog.Notes())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_blog.Notes()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /pricing", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_marketing.Layout(), templstackr_marketing.Pricing()))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_marketing.Layout(), templstackui.PageRegion(templstackr_marketing.Pricing())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -158,27 +158,27 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /products", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_shop.Layout(), templstackr_shop__products.Index()))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_shop.Layout(), templstackui.PageRegion(templstackr_shop__products.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_shop, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /receipt", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_shop.Receipt())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_shop.Receipt()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_shop, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /section", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_section.Layout(), templstackr_section.Index()))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_section.Layout(), templstackui.PageRegion(templstackr_section.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /section/docs", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_section__docs.Layout(), templstackr_section__docs.Index()))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_section__docs.Layout(), templstackui.PageRegion(templstackr_section__docs.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -390,12 +390,12 @@ func templstackSegments(r *http.Request) []string {
 
 // templstackE renders the error page of the root inside its layouts.
 func templstackE(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), Oops(templstackStatus))
+	return templstackui.Wrap(Layout(), templstackui.PageRegion(Oops(templstackStatus)))
 }
 
 // templstackE_shop renders the error page of shop inside its layouts.
 func templstackE_shop(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_shop.Layout(), templstackr_shop.Oops(templstackStatus)))
+	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_shop.Layout(), templstackui.PageRegion(templstackr_shop.Oops(templstackStatus))))
 }
 
 // templstackString reads a string path value: any but . and .., which would

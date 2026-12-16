@@ -33,6 +33,17 @@ const shardPath = "/_templstack/shard/";
  */
 export const shardSend = ({ ctx, name, instance, label, start, end, words, args, replace, elements }) => {
   let controller = null; // of the request under way
+  let cancelled = null; // the request cancel stopped, which ends as no failure
+  let onFailure = null; // what the next request that fails or is refused calls (failedNext)
+  /**
+   * failed calls what failedNext gave, once; a request that succeeds drops
+   * it.
+   */
+  const failedNow = () => {
+    const fn = onFailure;
+    onFailure = null;
+    fn?.();
+  };
   let queued = false;
   let loading = false; // the next request is a load or a poll (ctx.loadFetch)
   let waiting = false; // a debounced change waits for its request
@@ -68,7 +79,6 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     controller?.abort();
     update();
   });
-
 
   /**
    * requestBody is what a request carries now: the arguments and the
@@ -108,6 +118,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       controller = null;
       update();
       state.ended("too large");
+      failedNow();
       timing.ended(false);
       // Told once when the shard goes over, as the console report is: a
       // failure handler that writes an argument of the shard would feed
@@ -226,10 +237,12 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     } finally {
       if (controller === mine) {
         controller = null;
-        timing.ended(ok, status, poll);
+        timing.ended(ok || mine === cancelled, status, poll);
       }
       update();
       done();
+      if (failed !== null) failedNow();
+      else if (ok) onFailure = null;
       // Scripts set up what the markup holds (its top-level elements, as
       // they are now), or show the failure, and may ask again from their
       // listener.
@@ -310,5 +323,21 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       },
     };
   };
-  return { queue, timing, ride };
+  // For content put in place without a request of its own (region.js):
+  // forget drops the digest of the content shown, which it has none of;
+  // underWay tells whether a request is under way, whose older answer
+  // cancel keeps from landing, as an ended one, not a failure.
+  return {
+    queue,
+    timing,
+    ride,
+    forget: () => digest.applied(null),
+    underWay: () => controller !== null,
+    // failedNext(fn): fn runs when the next request fails or is refused.
+    failedNext: (fn) => (onFailure = fn),
+    cancel: () => {
+      cancelled = controller;
+      controller?.abort();
+    },
+  };
 };

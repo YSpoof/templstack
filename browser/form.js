@@ -26,6 +26,7 @@ import { bookkeeping, computed, effect, runtimeState, signal, untracked } from "
 import { call, get, getAttribute, has, hasAttribute, listen, removeAttribute, set, setAttribute, unlisten } from "./dom.js";
 import { formParts, instanceKey, isName, tableForm } from "./signalTable.js";
 import { directEntries, uploadDirect } from "./formDirect.js";
+import { regionOwnerOf } from "./region.js";
 
 /**
  * The limits of a submission, the server's. A multipart form's limit of its
@@ -666,6 +667,7 @@ export const bindForm = (el, value, ctx) => {
       // Pending until the destination is shown or, loaded as a document,
       // until the page is left (follow).
       const here = withoutHash(get(get(el, "ownerDocument"), "defaultView").location);
+      const region = regionOwnerOf(ctx); // a form in a layout: the region it leaves
       handOver(el, done); // the navigation's mark takes over
       const shown = await follow(answer.go, { replace: new URL(answer.go, here).href === here, external: true, redirect: true });
       // The events are for the destination: shown in place, it released
@@ -673,7 +675,7 @@ export const bindForm = (el, value, ctx) => {
       // navigation another one superseded leaves this page on screen, whose
       // handlers must not get them, as for a procedure's redirect.
       if (shown === false) failure = ["redirect refused", response.status];
-      else if (shown !== "document" && ctx.page.disposed) emitOn(ctx.view, events);
+      else if (shown !== "document" && (ctx.page.disposed || region?.disposed === true)) emitOn(ctx.view, events);
     } catch (error) {
       // A submission cancelled or released is no failure.
       if (!controller.signal.aborted) failure = [error?.short ?? "network", error?.status ?? 0];

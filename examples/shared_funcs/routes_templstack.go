@@ -105,13 +105,13 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /profile", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_profile.Index())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_profile.Index()))
 	}, nil))
 	templstackPage(templstackMux, "GET /signup", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_signup.Index())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_signup.Index()))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })

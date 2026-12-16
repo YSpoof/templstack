@@ -106,26 +106,26 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /about", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), About())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(About()))
 	}, nil))
 	templstackMux.Handle("GET /api/hello", templstackForms{Handler: http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
 		templstackr_api.Hello(templstackW, templstackR)
 	})})
 	templstackPage(templstackMux, "GET /posts", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_posts.Index())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_posts.Index()))
 	}, nil))
 	templstackPage(templstackMux, "GET /posts/{id}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackr_posts.Post(templstackP1))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_posts.Post(templstackP1)))
 	}, nil))
 	templstackMux.HandleFunc("GET /robots.txt", func(templstackW http.ResponseWriter, templstackR *http.Request) {
 		Robots(templstackW, templstackR)
 	})
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })

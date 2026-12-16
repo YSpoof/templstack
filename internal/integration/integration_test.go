@@ -65,8 +65,10 @@ func checkPages(t *testing.T, server *httptest.Server, rows []pageRow) map[strin
 func TestRoutes(t *testing.T) {
 	server := httptest.NewServer(Handler())
 	defer server.Close()
-	first, second := rendertest.Signal(0, "i", "3"), rendertest.Signal(1, "i", "-2")
-	title, body := rendertest.Signal(0, "t", ""), rendertest.Signal(1, "t", "")
+	// The pages are inside the root layout: their identities are those of
+	// the page region, "0:N".
+	first, second := rendertest.Signal("0:0", "i", "3"), rendertest.Signal("0:1", "i", "-2")
+	title, body := rendertest.Signal("0:0", "t", ""), rendertest.Signal("0:1", "t", "")
 
 	builds := checkPages(t, server, []pageRow{
 		{"/", 200, []string{
@@ -98,7 +100,7 @@ func TestRoutes(t *testing.T) {
 		// The navigation's link to a missing page: a path of the page list
 		// that the server answers with the nearest error page, that of
 		// posts, inside the posts layout.
-		{"/posts/missing", 404, []string{`<section class="posts"><h2>Posts</h2>` + noPost, `Nothing lives at <code>/posts/missing</code>.`}},
+		{"/posts/missing", 404, []string{`<section class="posts"><h2>Posts</h2><!--ts& ` + T + ` page-->` + noPost, `Nothing lives at <code>/posts/missing</code>.`}},
 		{"/posts/02", 404, []string{noPost}},
 	})
 	if len(builds) != 1 {

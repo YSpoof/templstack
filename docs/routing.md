@@ -167,6 +167,14 @@ The root layout of `examples/page_head`, in `app.templ`, holds the whole documen
 `{ children... }`, and wins (`about.templ`; `docs/templates.md`). A
 directory holds at most one layout.
 
+The generated handler puts the page (or error page) inside its layouts as the
+page region (`ui.PageRegion`): a navigation in place to a page whose layouts
+render the same replaces the page alone, and the layouts stay on screen with
+their state; one to a page of other layouts, or whose layouts render
+differently, replaces the body (`docs/layouts.md`;
+`examples/layouts`, its sidebar). A support package of its own
+(`routes.Config.SupportPath`) provides `PageRegion(page C) C` beside `Wrap`.
+
 **Breaking out.** `golden/groups`. `//templstack:page bare` renders a page inside no
 layout (`print.go`); `//templstack:page root` inside the root layout only
 (`shop/receipt.go`). On a layout, `root` skips the layouts between it and the

@@ -57,9 +57,10 @@ func answerTo(t *testing.T, row failureRow) *httptest.ResponseRecorder {
 func TestSharedFailureAnswers(t *testing.T) {
 	var protocol struct {
 		// Checked by TestSharedProtocolNames.
-		Headers    []string `json:"headers"`
-		HeadMarker string   `json:"headMarker"`
-		Attributes []string `json:"attributes"`
+		Headers      []string `json:"headers"`
+		HeadMarker   string   `json:"headMarker"`
+		RegionMarker string   `json:"regionMarker"`
+		Attributes   []string `json:"attributes"`
 		// Checked by TestStaleSharedAnswer.
 		Stale failureRow `json:"stale"`
 		// Read by the runtime's tests only (browser/transition.js).

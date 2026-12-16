@@ -42,11 +42,12 @@ func staleRequests(edit func(r *http.Request)) map[string]*httptest.ResponseReco
 // table's answer, nothing run.
 func TestStaleSharedAnswer(t *testing.T) {
 	var protocol struct {
-		Headers    []string     `json:"headers"`
-		HeadMarker string       `json:"headMarker"`
-		Attributes []string     `json:"attributes"`
-		Failures   []failureRow `json:"failures"`
-		Stale      failureRow   `json:"stale"`
+		Headers      []string     `json:"headers"`
+		HeadMarker   string       `json:"headMarker"`
+		RegionMarker string       `json:"regionMarker"`
+		Attributes   []string     `json:"attributes"`
+		Failures     []failureRow `json:"failures"`
+		Stale        failureRow   `json:"stale"`
 		// Read by the runtime's tests only.
 		TransitionTypes []string `json:"transitionTypes"`
 	}

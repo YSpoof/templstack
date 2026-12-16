@@ -80,3 +80,32 @@ func TestBarePage(t *testing.T) {
 		t.Errorf("GET /print holds the navigation of the root layout:\n%s", page)
 	}
 }
+
+// frame finds the frame digest a page announces: everything outside its
+// page region. Equal digests let the browser replace the page alone.
+var frame = regexp.MustCompile(`data-templstack-frame="([0-9a-f]{32})"`)
+
+// TestFrames: the pages inside the root layout alone share a frame, which
+// the browser keeps on screen between them with the sidebar's state;
+// /posts, inside the posts layout too, has another; /print, without
+// layouts, none.
+func TestFrames(t *testing.T) {
+	client := uitest.New(t, Handler())
+	digest := func(path string) string {
+		m := frame.FindStringSubmatch(client.Get(path).Body)
+		if m == nil {
+			return ""
+		}
+		return m[1]
+	}
+	home := digest("/")
+	if home == "" || digest("/posts/summary") != home || digest("/nowhere") != home {
+		t.Errorf("the pages of the root layout alone do not share a frame")
+	}
+	if other := digest("/posts"); other == "" || other == home || digest("/posts/2") != other {
+		t.Errorf("/posts: frame %q, the root's %q", other, home)
+	}
+	if digest("/print") != "" {
+		t.Error("/print, without layouts, announces a frame")
+	}
+}

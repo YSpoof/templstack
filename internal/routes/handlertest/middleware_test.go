@@ -89,14 +89,14 @@ func TestMiddlewareValues(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/admin", 200, "<main user=ana>admin of ana</main>"},
-		{"/admin/broken", 500, "<main user=ana>oops 500 for ana</main>"},
-		{"/admin/nothing", 404, "<main user=ana>oops 404 for ana</main>"},
-		{"/", 200, "<main user=>home</main>"},
+		{"/admin", 200, "<main user=ana>[admin of ana]</main>"},
+		{"/admin/broken", 500, "<main user=ana>[oops 500 for ana]</main>"},
+		{"/admin/nothing", 404, "<main user=ana>[oops 404 for ana]</main>"},
+		{"/", 200, "<main user=>[home]</main>"},
 	} {
 		rec := request(h, "GET", c.path, "X-Admin", "ana")
-		if rec.Code != c.status || !strings.Contains(rec.Body.String(), c.body) {
-			t.Errorf("%s: %d %q, want %d with %q", c.path, rec.Code, rec.Body, c.status, c.body)
+		if rec.Code != c.status || !strings.Contains(regions(rec.Body.String()), c.body) {
+			t.Errorf("%s: %d %q, want %d with %q", c.path, rec.Code, regions(rec.Body.String()), c.status, c.body)
 		}
 	}
 	// A redirect of the middleware: a document load gets it as written, a

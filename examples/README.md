@@ -55,7 +55,7 @@ Reading order for a newcomer:
 | [keep](keep) | `Keep()`: an element kept whole through a shard's render again, and a kept `class` | `docs/shards.md` |
 | [keep_nav](keep_nav) | `Keep()` across a navigation in place: a panel that stays the same node with its typed text, scroll and frame; a menu that keeps `open` | `docs/navigation.md` |
 | [language](language) | `cx.RefreshPage`: a language switch kept in a cookie, the page rendered again in place, what the visitor entered into bound controls with an id kept; a row removed on the server keeps the ticks on their own rows | `docs/refresh.md` |
-| [layouts](layouts) | nested layouts, `bare`, `root`, groups, the error page of a directory | `docs/routing.md` |
+| [layouts](layouts) | nested layouts, `bare`, `root`, groups, the error page of a directory; a sidebar whose count, open group, typed text and clock survive navigation between pages of the same layouts | `docs/layouts.md`, `docs/routing.md`, `docs/navigation.md` |
 | [leave](leave) | `on.Leave`: a note kept as a draft, without a question, when its page is left in place; `on.BeforeFetch`: a step saved before the next page is fetched | `docs/navigation.md` |
 | [leave_guard](leave_guard) | `ConfirmLeave`: asking before unsaved input is lost, and where it cannot ask | `docs/navigation.md` |
 | [links](links) | typed links from `//templstack:links`: one function for each page | `docs/routing.md` |

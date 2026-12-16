@@ -147,7 +147,9 @@ func TestSharedProtocolNames(t *testing.T) {
 	var protocol struct {
 		Headers    []string `json:"headers"`
 		HeadMarker string   `json:"headMarker"`
-		Attributes []string `json:"attributes"`
+		// The page region's kind, which the runtime has too (region.js).
+		RegionMarker string   `json:"regionMarker"`
+		Attributes   []string `json:"attributes"`
 		// Checked by TestSharedFailureAnswers.
 		Failures []failureRow `json:"failures"`
 		// Checked by TestStaleSharedAnswer.
@@ -158,6 +160,9 @@ func TestSharedProtocolNames(t *testing.T) {
 	readShared(t, "protocol.json", &protocol)
 	if headMarker != protocol.HeadMarker {
 		t.Errorf("headMarker: the server has %q, the table %q", headMarker, protocol.HeadMarker)
+	}
+	if regionMarker != protocol.RegionMarker {
+		t.Errorf("regionMarker: the server has %q, the table %q", regionMarker, protocol.RegionMarker)
 	}
 	names := map[string]bool{}
 	for _, n := range append(protocol.Headers, protocol.Attributes...) {

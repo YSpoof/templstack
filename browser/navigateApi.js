@@ -247,7 +247,7 @@ export const installApi = (document, startPage, patterns) => {
      */
     const asks = event.cancelable && event.info !== goInfo;
     if (leaves && traversal(event.destination) === "document") {
-      if (asks && !pages.mayGo(new URL(event.destination.url))) {
+      if (asks && !pages.mayGo(new URL(event.destination.url), false, "document")) {
         event.preventDefault();
         return;
       }
@@ -281,7 +281,9 @@ export const installApi = (document, startPage, patterns) => {
       });
       return;
     }
-    if (asks && !pages.mayGo(new URL(event.destination.url))) {
+    // Back and forward ask every guard now, the layouts' too: their answer
+    // cannot wait for the destination (navigatePage.js mayGo).
+    if (asks && !pages.mayGo(new URL(event.destination.url), false, event.navigationType === "traverse" ? "traverse" : "inPlace")) {
       event.preventDefault();
       return;
     }
@@ -405,7 +407,12 @@ export const installApi = (document, startPage, patterns) => {
         // must not have its own scrolling undone.
         const { address } = prepared;
         settleAddress(address);
-        const done = () => pages.announce(address);
+        // The layouts' focus a page swap kept comes back after the browser's
+        // focus reset, which runs before the transition is finished.
+        const done = () => {
+          pages.refocus();
+          pages.announce(address);
+        };
         const transition = navigation.transition;
         if (transition) transition.finished.then(done, () => {});
         else done();

@@ -31,6 +31,7 @@ explains them. Every entry was checked against the code.
 | `data-templstack` | on the `html` element: `ready` once the page reacts to input, when `templstack:ready` fires on the document; `docs/navigation.md`, `docs/files.md` |
 | `data-templstack-build` | on the script element: the build; `docs/navigation.md` |
 | `data-templstack-head` | on the script element: digest of the head; `docs/navigation.md` |
+| `data-templstack-frame` | on the script element of a page with layouts: digest of everything outside its head and page region; equal on two pages, a navigation replaces the page region alone; `docs/layouts.md` |
 | `data-templstack-dev` | on the script element with `TEMPLSTACK_DEV=1`: the start; `docs/dev.md` |
 | `data-templstack-worker` | on the script element of a page under the tree's `ServiceWorker`: the runtime registers the service worker; `docs/serviceworker.md` |
 | `data-templstack-visitor` | on the script element of a page with a session (or a name `ui.SnapshotVisitor` gave): the visitor's tag, under which the runtime keeps snapshots; `docs/security.md`, "Snapshots" |
@@ -488,8 +489,10 @@ follows (`examples/runtime_events`):
   page and set `data-templstack="ready"` on the `html` element; a navigation
   in place fires none (`docs/files.md`).
 - `templstack:navigate` after each navigation in place, with
-  `detail: { url, driver }`: `url` is absolute (`https://host/path`);
-  `driver` is `api` (the Navigation API) or `history` (`docs/navigation.md`).
+  `detail: { url, driver, swap }`: `url` is absolute (`https://host/path`);
+  `driver` is `api` (the Navigation API) or `history` (`docs/navigation.md`);
+  `swap` is `page` when the page region alone was replaced (the layouts
+  stayed) and `body` when the body was (`docs/layouts.md`).
   After a refresh of the page (`ui.RefreshPage`, `cx.RefreshPage`,
   `docs/refresh.md`) the detail has one more member, `refresh: true`.
 - `templstack:leave` before a navigation in place replaces the page, after

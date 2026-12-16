@@ -14,7 +14,7 @@ import (
 // headDigest finds the head digest on the script element, which carries
 // the request's nonce under the policy, and the visitor's tag of a signed-in
 // page.
-var headDigest = regexp.MustCompile(render.RuntimeScriptPattern + `(?: nonce="[A-Za-z0-9]+")? data-templstack-token="[A-Z2-7]{26}" data-templstack-build="[0-9a-f]{24}" data-templstack-head="([0-9a-f]{24})"(?: data-templstack-visitor="[0-9a-f]{16}")?></script>`)
+var headDigest = regexp.MustCompile(render.RuntimeScriptPattern + `(?: nonce="[A-Za-z0-9]+")? data-templstack-token="[A-Z2-7]{26}" data-templstack-build="[0-9a-f]{24}" data-templstack-head="([0-9a-f]{24})"(?: data-templstack-frame="[0-9a-f]{32}")?(?: data-templstack-visitor="[0-9a-f]{16}")?></script>`)
 
 // digestOf returns the head digest of the page at path.
 func digestOf(t *testing.T, server *httptest.Server, path string) string {

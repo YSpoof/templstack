@@ -1,6 +1,7 @@
 package render
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"slices"
@@ -38,7 +39,11 @@ type table struct {
 	// share the first's entry, as they are one signal in the browser: a
 	// table that declared an identity twice would be refused whole.
 	seen  map[string]bool
-	forms map[[2]string]bool
+	forms map[[2]string]int // the index of the instance's entry
+	// formsOutside marks the form entries captured at least once outside
+	// the page region (InRegion): the layouts' forms, which FrameTable
+	// holds.
+	formsOutside []bool
 	// signals and formEntries are the entries, encoded, in order of first
 	// capture; a derived value's slot is reserved before its payload is
 	// written, so it precedes what it captures.
@@ -81,7 +86,7 @@ func (rc *Context) Code() []string {
 // its signal table, which SignalTable returns. Only the page render and a
 // shard's render again call it: they own the end of their output.
 func (rc *Context) KeepTable() {
-	rc.table = &table{seen: map[string]bool{}, forms: map[[2]string]bool{}}
+	rc.table = &table{seen: map[string]bool{}, forms: map[[2]string]int{}}
 }
 
 // PauseTable makes the captures of rc written until resume is called inline
@@ -101,7 +106,7 @@ func (rc *Context) PauseTable() (resume func()) {
 // sends it back. A page signal, a render without a table and a paused one
 // note nothing.
 func (rc *Context) HoldState(id ID, c any) {
-	if t := rc.recording(); t != nil && id.Instance != "" {
+	if t := rc.recording(); t != nil && id.InShard() {
 		t.held = append(t.held, c)
 	}
 }
@@ -147,6 +152,34 @@ func (rc *Context) ShownTable() string {
 	}
 	rc.table.writeHeld()
 	return rc.tableComment(rc.table.signals[:len(rc.table.signals)-rc.table.heldOnly])
+}
+
+// FrameTable returns the entries of the render's table that belong to the
+// layouts around the page region, one per line: the signals and derived
+// values whose identity lies outside the region's scope (RegionInstance)
+// that a marker captured, and the forms captured outside the region
+// (InRegion). It is part of the frame digest (ui.PageRegion): what the
+// layouts' markers start from. The shard state no marker captured is left
+// out, as ShownTable leaves it out.
+func (rc *Context) FrameTable() string {
+	if rc == nil || rc.table == nil {
+		return ""
+	}
+	t := rc.table
+	var b strings.Builder
+	for _, e := range t.signals[:len(t.signals)-t.heldOnly] {
+		if !bytes.HasPrefix(e, []byte(`["0:`)) && !bytes.HasPrefix(e, []byte(`["0.`)) {
+			b.Write(e)
+			b.WriteByte('\n')
+		}
+	}
+	for i, e := range t.formEntries {
+		if t.formsOutside[i] {
+			b.Write(e)
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
 }
 
 // tableComment writes the table comment of signals, the render's forms and
@@ -246,16 +279,21 @@ func (t *table) recordDerived(id ID, payload func() (any, error)) (any, error) {
 // recordForm records the entry of a form instance at its first capture,
 // [NAME, ERRORS] or [NAME, KEY, ERRORS], and returns its reference: the
 // name, or [NAME, KEY].
-func (t *table) recordForm(f FormCapture) (any, error) {
+// outside says that the capture is outside the page region.
+func (t *table) recordForm(f FormCapture, outside bool) (any, error) {
 	instance := [2]string{f.Name, f.Key}
-	if !t.forms[instance] {
+	i, known := t.forms[instance]
+	if !known {
 		raw, err := json.Marshal(f.entry(), json.Deterministic(true)) // the errors in order
 		if err != nil {
 			return nil, err
 		}
-		t.forms[instance] = true
+		i = len(t.formEntries)
+		t.forms[instance] = i
 		t.formEntries = append(t.formEntries, raw)
+		t.formsOutside = append(t.formsOutside, false)
 	}
+	t.formsOutside[i] = t.formsOutside[i] || outside
 	if f.Key == "" {
 		return f.Name, nil
 	}

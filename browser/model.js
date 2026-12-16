@@ -342,10 +342,13 @@ export const twoWayBindings = (page) => [...(pageBindings.get(page) ?? [])];
  * signal root, written through s, while ctx's owner lives.
  */
 const keepBinding = (el, kind, code, radioValue, { s, root, pick }, ctx) => {
-  if (ctx.page === undefined) return; // bound outside a page
-  if (!pageBindings.has(ctx.page)) pageBindings.set(ctx.page, new Set());
+  // The whole page's (ctx.top inside the page region, region.js): a
+  // refresh carries the layouts' values and the region's.
+  const page = ctx.top ?? ctx.page;
+  if (page === undefined) return; // bound outside a page
+  if (!pageBindings.has(page)) pageBindings.set(page, new Set());
   const binding = { el, kind, code, radioValue, root, pick, write: (value) => input(s, radioValue ?? value), dev: ctx.dev === true };
-  const kept = pageBindings.get(ctx.page);
+  const kept = pageBindings.get(page);
   kept.add(binding);
   ctx.owner.onDispose(() => kept.delete(binding));
 };

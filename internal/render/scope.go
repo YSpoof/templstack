@@ -9,14 +9,32 @@ import (
 )
 
 // ID is the identity of a signal or derived value. The page knows it as N
-// outside shards and as "INSTANCE:N" inside shard INSTANCE, where N counts
-// the identities created in that scope. Key tells the identities of one
-// render apart on the server, across scopes; it never reaches the page.
+// outside shards and the page region, as "INSTANCE:N" inside shard
+// INSTANCE, and as "0:N" inside the page region (RegionInstance), where N
+// counts the identities created in that scope. Key tells the identities of
+// one render apart on the server, across scopes; it never reaches the page.
 type ID struct {
 	Key      int
-	Instance string // "" outside shards
+	Instance string // "" outside shards and the page region
 	N        int
 }
+
+// RegionInstance is the scope of the page region: the page component's
+// output inside its layouts (ui.PageRegion). Its identities are "0:N" and
+// the shards placed in it "0.1", "0.2", ..., so the layouts' identities
+// never depend on the page, and a region shown in place of another never
+// declares an identity of the layouts kept on screen.
+const RegionInstance = "0"
+
+// shardInstance reports whether instance names a shard's scope: neither
+// the page's ("") nor the page region's.
+func shardInstance(instance string) bool {
+	return instance != "" && instance != RegionInstance
+}
+
+// InShard reports whether the identity was created inside a shard, also one
+// placed in the page region.
+func (id ID) InShard() bool { return shardInstance(id.Instance) }
 
 // Wire returns the identity as the page writes it: a number outside shards,
 // a string inside.
@@ -39,7 +57,7 @@ func (id ID) Text() string {
 func (id ID) String() string { return id.Text() }
 
 // scope is where identities and shard instances are numbered: the page
-// (instance "") or one shard instance.
+// (instance ""), the page region (RegionInstance) or one shard instance.
 type scope struct {
 	rc       *Context // the render the scope belongs to
 	instance string
@@ -64,11 +82,31 @@ func (rc *Context) scopeIn(ctx context.Context) *scope {
 }
 
 // InShard reports whether ctx is inside a shard of the render it carries:
-// a shard placed in the page, at any depth, or the instance a shard request
-// renders again. Without a render context it is false.
+// a shard placed in the page or its region, at any depth, or the instance a
+// shard request renders again. Without a render context it is false.
 func InShard(ctx context.Context) bool {
 	rc := From(ctx)
-	return rc != nil && rc.scopeIn(ctx).instance != ""
+	return rc != nil && shardInstance(rc.scopeIn(ctx).instance)
+}
+
+// EnterRegion returns ctx with the scope of the page region open: the
+// identities and shards created in it are numbered apart from the
+// layouts'. A render has one region scope: a layout that places its
+// children twice numbers the second copy on from the first, so no identity
+// repeats. ctx must not be inside a shard. Without a render context ctx is
+// returned as it is.
+func EnterRegion(ctx context.Context) (context.Context, error) {
+	rc := From(ctx)
+	if rc == nil {
+		return ctx, nil
+	}
+	if shardInstance(rc.scopeIn(ctx).instance) {
+		return nil, fmt.Errorf("a page region cannot be placed inside a shard")
+	}
+	if rc.region == nil {
+		rc.region = &scope{rc: rc, instance: RegionInstance}
+	}
+	return context.WithValue(ctx, scopeKey{}, rc.region), nil
 }
 
 // NextID returns the render context in ctx and the identity of a new signal
@@ -100,7 +138,7 @@ const MaxScopedSignals = 4096
 func NextState(ctx context.Context, t reflect.Type) (*Context, ID) {
 	rc, id := NextID(ctx, "rx.State")
 	s := rc.scopeIn(ctx)
-	if s.instance == "" {
+	if !shardInstance(s.instance) {
 		return rc, id
 	}
 	d, err := Descriptor(t)
@@ -118,7 +156,21 @@ func NextState(ctx context.Context, t reflect.Type) (*Context, ID) {
 	return rc, id
 }
 
-// KnownID returns the identity N of scope instance ("" for the page) with a
+// InRegion runs render with the captures it makes counted as the page
+// region's: a form captured only there is not one of the layouts'
+// (FrameTable). Without a render context it runs render as it is.
+func InRegion(ctx context.Context, render func() error) error {
+	rc := From(ctx)
+	if rc == nil {
+		return render()
+	}
+	rc.regionDepth++
+	defer func() { rc.regionDepth-- }()
+	return render()
+}
+
+// KnownID returns the identity N of scope instance ("" for the page,
+// RegionInstance for the page region) with a
 // key of rc: the identity of a signal the browser sent, rebuilt for a
 // render again.
 func (rc *Context) KnownID(instance string, n int) ID {
@@ -150,7 +202,8 @@ func ShardIn(ctx context.Context) (name string, requested bool) {
 
 // EnterShard places the shard name in the scope ctx is in: it returns ctx
 // with the shard's own scope open and the shard's instance, "1", "2", ... in
-// the page and "2.1", ... inside shard 2, by order of placement.
+// the page, "0.1", ... in the page region and "2.1", ... inside shard 2, by
+// order of placement. The region's prefix is no level of nesting.
 func EnterShard(ctx context.Context, name string) (context.Context, string, error) {
 	rc := Must(ctx, "ui.Shard")
 	parent := rc.scopeIn(ctx)
@@ -159,11 +212,11 @@ func EnterShard(ctx context.Context, name string) (context.Context, string, erro
 	if parent.instance != "" {
 		instance = parent.instance + "." + instance
 	}
-	if parent.shards > maxShardsPerScope || strings.Count(instance, ".") >= maxShardDepth {
+	if parent.shards > maxShardsPerScope || strings.Count(strings.TrimPrefix(instance, RegionInstance+"."), ".") >= maxShardDepth {
 		return nil, "", fmt.Errorf("shard instance %s: %w", instance, ErrShardNesting)
 	}
 	inner := &scope{rc: rc, instance: instance, name: name}
-	if parent.instance != "" {
+	if shardInstance(parent.instance) {
 		inner.parent = parent
 	}
 	return context.WithValue(ctx, scopeKey{}, inner), instance, nil

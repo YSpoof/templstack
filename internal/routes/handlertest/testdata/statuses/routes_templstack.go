@@ -107,12 +107,12 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /admin", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_admin.Layout(), templstackr_admin.Index()))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_admin.Layout(), templstackui.PageRegion(templstackr_admin.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_admin, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /gone", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Gone())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Gone()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -121,17 +121,17 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackr_posts.Post(templstackP1)))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackui.PageRegion(templstackr_posts.Post(templstackP1))))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_posts, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /strict/denied", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_strict.Denied())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_strict.Denied()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_strict, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -338,22 +338,22 @@ func templstackSegments(r *http.Request) []string {
 
 // templstackE renders the error page of the root inside its layouts.
 func templstackE(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), Oops(templstackStatus))
+	return templstackui.Wrap(Layout(), templstackui.PageRegion(Oops(templstackStatus)))
 }
 
 // templstackE_admin renders the error page of admin inside its layouts.
 func templstackE_admin(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_admin.Layout(), templstackr_admin.Oops(templstackStatus)))
+	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_admin.Layout(), templstackui.PageRegion(templstackr_admin.Oops(templstackStatus))))
 }
 
 // templstackE_posts renders the error page of posts inside its layouts.
 func templstackE_posts(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackr_posts.Oops(templstackStatus)))
+	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackui.PageRegion(templstackr_posts.Oops(templstackStatus))))
 }
 
 // templstackE_strict renders the error page of strict inside its layouts.
 func templstackE_strict(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), templstackr_strict.Oops(templstackStatus))
+	return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_strict.Oops(templstackStatus)))
 }
 
 // templstackString reads a string path value: any but . and .., which would

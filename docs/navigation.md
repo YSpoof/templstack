@@ -161,7 +161,8 @@ Chrome, once with each driver; Firefox and Safari only read from documentation.
 
 Limits: an application mounted under a path prefix (`http.StripPrefix`) gets no
 in-place navigation, since the page list holds paths without the prefix: its
-links load documents. State is not kept across pages. A navigation copies the
+links load documents. State is not kept across pages, but the layouts' state
+is (`docs/layouts.md`). A navigation copies the
 `html` element's attributes (`lang`) but not `data-ts-*` ones, nor the
 runtime's marks `data-templstack`, `data-templstack-pending` and
 `data-templstack-busy`; bindings on
@@ -238,6 +239,12 @@ makes with `pushState` and `replaceState` belong to the page that was shown and
 are left to your code on back and forward. The framework adds a member `templstack`
 to plain-object history state and never touches other state: do not use it.
 
+## Layouts stay on screen
+
+A navigation in place to a page of the same layouts replaces the page region
+alone; the layouts stay with their state: `docs/layouts.md` (the rule, what
+stays, a layout's shards, leave work and guards, what an application sees).
+
 ## Replacing entries and keeping the scroll position
 
 `data-templstack-replace` on a link, a GET form or an ancestor, with any value:
@@ -273,12 +280,16 @@ a window-level listener registered after the runtime comes too late.
 any element, guards the page while that element's part of the page lives and
 the condition is true. The message is rendered once on the server (it can be
 localized; it cannot read state). With several guards true, the first in
-document order gives the message.
+document order gives the message. While a page region is on screen
+(`docs/layouts.md`), a link, a GET form or a go asks the region's guards
+first and a layout's only once the layout is replaced: the answer shows a
+body swap, or the navigation falls back to a document load; a back or
+forward asks every guard first.
 
 | Navigation | Navigation API driver | History driver |
 | --- | --- | --- |
-| link, GET form, `ui.Go`, `ui.Replace` | `confirm(message)` first; Cancel keeps page, address and history | the same |
-| back, forward, `ui.Back` | asked when the browser makes the `navigate` event cancelable | never asked: `popstate` comes after the address changed |
+| link, GET form, `ui.Go`, `ui.Replace` | `confirm(message)` first (a layout's once the answer replaces it); Cancel keeps page, address and history | the same |
+| back, forward, `ui.Back` | asked when the browser makes the `navigate` event cancelable, every guard at once | never asked: `popstate` comes after the address changed |
 | link with `data-templstack-reload`, another origin, a reload, closing the tab | the browser's own `beforeunload` dialog | the same |
 | redirect of a procedure, a shard or a form | never asked, also when it loads a document | the same |
 | fragment link | not asked: the page stays | the same |
@@ -308,7 +319,8 @@ callers that follow a server's redirect pass `redirect: true` to `go`
 
 Something can run before a page is left in place, while its elements and
 signals still exist, without asking anything: keeping an unfinished form as a
-draft, say (`examples/leave`). `templstack:navigate` fires after the swap,
+draft, say (`examples/leave`). A layout's leave handler runs only when the
+layout is replaced (`docs/layouts.md`). `templstack:navigate` fires after the swap,
 when the form is gone, and a navigation in place unloads no document, so the
 browser's `pagehide` does not fire either.
 

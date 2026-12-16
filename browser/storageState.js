@@ -107,7 +107,8 @@ const writeText = (view, area, key, text) => {
 // The page's storage signals
 
 /**
- * registries holds per page (ctx.page) its storage signals, "AREA KEY" ->
+ * registries holds per page (ctx.top, the whole page's owner, also inside
+ * the page region, else ctx.page) its storage signals, "AREA KEY" ->
  * entry, and the problems reported once. An entry is { area, key, signal,
  * type, typeText, initial, initialText, lastText, held }: lastText is the
  * text storage holds as last read or written, held the value last read or
@@ -170,15 +171,23 @@ const write = (view, registry, entry, value) => {
 };
 
 /**
+ * pageOf returns the owner of the whole page of ctx: a storage signal
+ * declared in the page region and in a layout is one, and outlives a region
+ * shown in place of another (region.js).
+ */
+const pageOf = (ctx) => ctx.top ?? ctx.page;
+
+/**
  * registryOf returns the registry of ctx's page, created with the page's
  * listeners: a storage event of an area and key sets its signal (a key of
  * null, a cleared area, every key of it), and a page shown again from the
  * back-forward cache reads every key again.
  */
 const registryOf = (ctx) => {
-  if (registries.has(ctx.page)) return registries.get(ctx.page);
+  const page = pageOf(ctx);
+  if (registries.has(page)) return registries.get(page);
   const registry = { entries: new Map(), reported: new Set() };
-  registries.set(ctx.page, registry);
+  registries.set(page, registry);
   const view = ctx.view;
   if (typeof view?.addEventListener !== "function") return registry;
   const listeners = {
@@ -201,7 +210,7 @@ const registryOf = (ctx) => {
   };
   for (const [type, listener] of Object.entries(listeners)) {
     view.addEventListener(type, listener);
-    ctx.page.onDispose(() => view.removeEventListener(type, listener));
+    page.onDispose(() => view.removeEventListener(type, listener));
   }
   return registry;
 };
@@ -232,7 +241,7 @@ export const bindStorage = (s, binding, ctx) => {
       registry.entries.set(name, entry);
       // The real value, never a guess (an optimistic layer); the first run
       // reads the held value and writes nothing.
-      own({ ...ctx, owner: ctx.page }, () => write(view, registry, entry, entry.signal.value()), `storage ${key}`);
+      own({ ...ctx, owner: pageOf(ctx) }, () => write(view, registry, entry, entry.signal.value()), `storage ${key}`);
     }
     check(entry.typeText === info.typeText && entry.initialText === initialText, `storage ${key} declared with another type or initial value`);
     storedOf.set(s, entry.signal);

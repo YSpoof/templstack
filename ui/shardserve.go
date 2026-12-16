@@ -61,11 +61,11 @@ func (id signalID) in(instance string) bool {
 	return id.instance == instance || strings.HasPrefix(id.instance, instance+".")
 }
 
-// parseScopedID reads the identity of a signal created inside a shard,
-// "INSTANCE:n".
+// parseScopedID reads the identity of a signal created inside a shard or
+// the page region, "INSTANCE:n" or "0:n".
 func parseScopedID(s string) (signalID, bool) {
 	instance, n, ok := strings.Cut(s, ":")
-	if !ok || !instanceForm.MatchString(instance) || !counterForm.MatchString(n) {
+	if !ok || (instance != render.RegionInstance && !instanceForm.MatchString(instance)) || !counterForm.MatchString(n) {
 		return signalID{}, false
 	}
 	count, err := strconv.Atoi(n)

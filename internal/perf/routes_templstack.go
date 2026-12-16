@@ -111,24 +111,24 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackr_fat.Fat(templstackP1))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_fat.Fat(templstackP1)))
 	}, nil))
 	templstackPage(templstackMux, "GET /plain/{n}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		templstackP1, templstackOK := templstackInt(templstackR.PathValue("n"))
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackr_plain.Plain(templstackP1))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_plain.Plain(templstackP1)))
 	}, nil))
 	templstackPage(templstackMux, "GET /rows/{n}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		templstackP1, templstackOK := templstackInt(templstackR.PathValue("n"))
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackr_rows.Rows(templstackP1))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_rows.Rows(templstackP1)))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), Home())
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })

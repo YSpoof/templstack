@@ -31,6 +31,7 @@ import { dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./
 import { importCode, installCode, loadPageCode } from "./code.js";
 import { between, rerender } from "./rerender.js";
 import { bindBlock, blockStart } from "./block.js";
+import { bindRegion, keepShard, regionMarker, startRegion } from "./region.js";
 
 export { computed, effect, runLimit, signal } from "./reactive.js";
 export { safeUrl } from "./bind.js";
@@ -240,6 +241,23 @@ const bindShard = (start, spec, ctx) => {
   const replace = (html, sent, token) => {
     const doc = ctx.document ?? ownerDocument(start);
     const [signalTable, nodes] = takeTable(parseHtml(html, doc, parentNode(start)), token);
+    try {
+      return show(nodes, signalTable, sent, token, () => dropTable(parseHtml(html, doc, parentNode(start)), token)[1]);
+    } finally {
+      releaseTable(signalTable);
+    }
+  };
+
+  /**
+   * show is replace once the answer is parsed: nodes and their
+   * signalTable; again() gives the nodes once more, for a morph that
+   * failed. Every new content passes here, so a layout's instance notes
+   * that its content is no longer the one its page was rendered with
+   * (region.js).
+   */
+  const show = (nodes, signalTable, sent, token, again) => {
+    check(between(start, end) !== null, "its end comment was moved");
+    kept?.replaced();
     repeatedReported = false;
     const fresh = redeclaration(instance, sent);
     rerender({
@@ -250,7 +268,7 @@ const bindShard = (start, spec, ctx) => {
       ctx,
       adopt: (owner) => (content = owner),
       label,
-      fresh: () => dropTable(parseHtml(html, doc, parentNode(start)), token)[1],
+      fresh: again,
       options: { repeatedKey, keepReport, token },
       bind: (owner) => {
         // A signal the visitor changed while the request was under way keeps
@@ -260,7 +278,6 @@ const bindShard = (start, spec, ctx) => {
         walk(nextSibling(start), end, answerCtx);
         // The instance's state no marker referred to is held, and sent back.
         holdScoped(answerCtx, instance);
-        releaseTable(signalTable);
       },
     });
     // But the server also built content from the old value that no binding
@@ -271,7 +288,8 @@ const bindShard = (start, spec, ctx) => {
     return fresh.kept.size === 0;
   };
 
-  const { queue, timing, ride } = shardSend({
+  const elements = () => (between(start, end) ?? []).filter((n) => nodeType(n) === elementNode);
+  const { queue, timing, ride, forget, underWay, cancel, failedNext } = shardSend({
     ctx,
     name,
     instance,
@@ -281,12 +299,46 @@ const bindShard = (start, spec, ctx) => {
     words,
     args,
     replace,
-    elements: () => (between(start, end) ?? []).filter((n) => nodeType(n) === elementNode),
+    elements,
   });
   // x.refresh() and a procedure's answer reach the instance by its name;
   // a frame of the live connection reaches a live one (live.js).
   joinShard(ctx, name, timing.now, ride);
   if (words.has("live")) joinLive(ctx, start, name, words.get("live"), timing.pushed);
+  // An instance of the layouts, which a navigation that replaces the page
+  // region alone keeps: it gets the answer's content, or asks again, when
+  // its own is no longer the one the frame was rendered with (region.js).
+  // The answer's content is shown as an answer of its own would be, with
+  // nothing sent: the values the visitor gave the instance's signals stay,
+  // and where they differ from the server's one request follows. A request
+  // under way would land an older render over it: it is cancelled.
+  const kept = keepShard(ctx, {
+    name,
+    instance,
+    start,
+    live: words.has("live"),
+    busy: underWay,
+    apply: (nodes, signalTable, token) => {
+      cancel();
+      place(nodes, signalTable, token, () => (timing.now(), []));
+    },
+    // Asks again; fallback, the destination's own content of the instance
+    // (its placeholder), replaces what is shown if that request fails.
+    renew: (fallback) => {
+      failedNext(fallback && (() => place(fallback.nodes, fallback.signalTable, fallback.token, () => [])));
+      timing.now();
+    },
+  });
+
+  /**
+   * place shows content of a page's answer without a request of its own,
+   * and tells scripts as a shard's answer does (templstack:shard).
+   */
+  const place = (nodes, signalTable, token, again) => {
+    forget();
+    show(nodes, signalTable, {}, token, again);
+    announce(start, "templstack:shard", { name, instance, elements: elements() });
+  };
 
   let first = true;
   own(
@@ -315,6 +367,7 @@ const commentKinds = [
   [effectStart, bindEffect],
   [shardStart, bindShard],
   [blockStart, (start, spec, ctx) => bindBlock(start, spec, ctx, walk)],
+  [`${regionMarker} `, (start, spec, ctx) => bindRegion(start, ctx, walk)],
 ];
 
 /**
@@ -351,6 +404,15 @@ export const start = (root, table, options = {}) => {
   releaseTable(signalTable);
   return owner;
 };
+
+/**
+ * startPageRegion binds region, the page region a navigation showed in
+ * document in place of the one on screen (navigateSwap.js swapRegion: its
+ * comments and the destination's signal table), whose render announced
+ * token: the old region's bindings are released, the layouts' stay
+ * (region.js). Returns the new region's owner.
+ */
+export const startPageRegion = (document, region, token) => startRegion(document, region, token, walk);
 
 // ---------------------------------------------------------------------------
 // Start-up in the browser. In node there is no document and nothing happens.
@@ -450,13 +512,17 @@ export const boot = async (document, load = (name) => (Object.hasOwn(modules, na
     // A page reached by navigation is bound like a loaded one, with fresh
     // signals, after the old page's bindings are released. token is the
     // one the destination's document announced. A refresh of the page
-    // keeps what the visitor entered into bound controls (carry.js).
+    // keeps what the visitor entered into bound controls (carry.js). A
+    // destination of the same frame brings its region alone (region, with
+    // its signal table): the region is bound again, the layouts stay.
     install(
       document,
-      (body, token, refresh = false) => {
+      (body, token, refresh = false, region = null) => {
         const carried = refresh ? carriedValues(page) : null;
-        page.dispose();
-        page = start(body, table, { token, dev, fetch, loadFetch });
+        if (region === null) {
+          page.dispose();
+          page = start(body, table, { token, dev, fetch, loadFetch });
+        } else startPageRegion(document, region, token);
         stored();
         if (carried !== null) applyCarried(page, carried);
       },

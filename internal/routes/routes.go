@@ -50,6 +50,7 @@ type Config struct {
 	//	func RouteProtect(h http.Handler) http.Handler
 	//	func RouteRedirect(w http.ResponseWriter, r *http.Request, to string, status int)
 	//	func Wrap(outer, inner C) C
+	//	func PageRegion(page C) C
 	//
 	// and, with T and Worker types of its own:
 	//

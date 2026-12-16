@@ -17,6 +17,7 @@
   "X-Templstack-Token"
  ],
  "headMarker": "ts^",
+ "regionMarker": "ts&",
  "stale": {
   "status": 412,
   "type": "text/plain; charset=utf-8",
@@ -30,6 +31,7 @@
   "data-templstack-busy",
   "data-templstack-current",
   "data-templstack-dev",
+  "data-templstack-frame",
   "data-templstack-head",
   "data-templstack-keep",
   "data-templstack-key",

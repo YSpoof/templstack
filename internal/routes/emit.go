@@ -332,8 +332,12 @@ func (e *emitter) page(r *route, withTail bool) {
 	fmt.Fprintf(&e.b, "\t\treturn %s\n\t}, %s)%s)\n", e.wrap(r.layouts, vars, e.call(r.page, vars)), e.errorPagesOf(r.page.dir), end)
 }
 
-// wrap writes view inside layouts, outermost first.
+// wrap writes view inside layouts, outermost first, as the page region
+// when there is a layout: a page that writes the whole document has none.
 func (e *emitter) wrap(layouts []*fn, vars map[string]string, view string) string {
+	if len(layouts) > 0 {
+		view = e.support + ".PageRegion(" + view + ")"
+	}
 	for _, l := range slices.Backward(layouts) {
 		view = e.support + ".Wrap(" + e.call(l, vars) + ", " + view + ")"
 	}

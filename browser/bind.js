@@ -383,6 +383,18 @@ export const readHead = (doc, options) => {
 };
 
 /**
+ * readFrame returns the digest of the frame the server rendered doc with,
+ * everything its body holds outside the page region (ui.PageRegion), or
+ * null: a page without a region, or one whose own script elements do not
+ * announce exactly one. A navigation in place replaces the region alone
+ * only when the destination's digest equals the one of the page on screen.
+ */
+export const readFrame = (doc, options) => {
+  const carriers = ownScripts(doc, options).filter((el) => getAttribute(el, "data-templstack-frame") !== null);
+  return carriers.length === 1 ? getAttribute(carriers[0], "data-templstack-frame") || null : null;
+};
+
+/**
  * readDev returns the identity doc's own script elements announce in
  * data-templstack-dev ("" when it is empty), or null when the page is not in
  * development mode: no own script carries it, or several disagree.

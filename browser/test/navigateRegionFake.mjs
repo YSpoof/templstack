@@ -1,0 +1,195 @@
+// The fake of the region tests (navigate.region*.test.mjs): pages of one
+// layout around a page region under the History driver, bound as the
+// runtime's boot binds them. layout holds what the server renders next:
+// the layout's guard, its shard menu (its content, deferred or not), the
+// visitor, the head digest, nodes of the test's own in the layout and the
+// region (extra), calls held for the test to answer (holdCalls), and
+// answers of the test's own by path.
+import { setImmediate } from "node:timers/promises";
+import { install } from "../navigate.js";
+import { runtimeUrl } from "../bind.js";
+import { start as startRuntime, startPageRegion } from "../runtime.js";
+import { asPage, comment, fakeFetch, h, makeDocument, on, testBuild, withToken } from "./fakeDom.mjs";
+import { fakeWindow } from "./navigateHistoryFake.mjs";
+import { reactive } from "./testStart.mjs";
+import "./fakeDomExtra.mjs";
+
+const quiet = console.error;
+console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
+
+export const settle = async () => {
+  for (let i = 0; i < 10; i++) await setImmediate();
+};
+
+export const log = [];
+export const table = {
+  e2: [
+    [(s) => String(s.get()), "s"], // e2.0: a signal as text
+    [(s) => () => s.set(s.get() + 1n), "s"], // e2.1: a counter's click
+    [(where) => () => log.push(`leave ${where}`), "t"], // e2.2: a leave handler
+    [(where) => () => log.push(`mount ${where}`), "t"], // e2.3: a mount handler
+    [(dirty) => dirty.get(), "s"], // e2.4: a guard's condition
+    [(save) => async () => { await save.call(); }, "p"], // e2.5: a call
+    [(menu) => () => menu.refresh(), "h"], // e2.6: a shard's refresh
+    [(s) => () => s.set("y"), "s"], // e2.7: a URL state's write
+  ],
+};
+
+/**
+ * tokens names each page's render: a page of its own token each time it
+ * is fetched, as the server renders it.
+ */
+let renders = 0;
+const tokenOf = () => `TESTTOKENTESTTOKENTESTTO${String.fromCharCode(65 + (renders++ % 26))}A`;
+
+/**
+ * frames gives each path its layout: /c/... another one, with another
+ * frame digest. guard: the layout's guard is true.
+ */
+export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: false, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, holdLeave: false, extra: null, holdCalls: false };
+
+/**
+ * region returns the page region of path. With layout.tableRegion the
+ * layout placed it in a table: the parser left the comments there and moved
+ * the page's content before the table.
+ */
+const region = (path) => {
+  const content = [
+    h("h1", { class: path }, path),
+    h("p", { id: "regionText" }, ...reactive("e2.0", [["0:0", "t", path]], path)),
+    h("form", { id: "region", "data-ts-e2.2": `t leave ${JSON.stringify(["region"])}` }),
+    ...(layout.extra?.(path).region ?? []),
+  ];
+  if (layout.tableRegion) return [...content, h("table", {}, comment("ts& page"), comment("/ts&"))];
+  return [comment("ts& page"), ...content, comment("/ts&")];
+};
+
+/**
+ * tab is the layout's URL state tab (rx.Query), which the server renders
+ * empty: the frame is the same whatever the address holds.
+ */
+const tab = [2, "t", "", ["q", "tab", ""]];
+
+/**
+ * menu returns the nodes of the layout's shard app.menu, instance 1: its
+ * placeholder when deferred, else the visitor's menu.
+ */
+const menu = () => {
+  const words = [layout.deferMenu ? "defer" : "", layout.liveMenu ? "live=0" : ""].filter(Boolean).join(" ");
+  const content = layout.deferMenu ? [h("span", { id: "menu" }, "loading")] : menuContent(layout.menu);
+  return [comment(`ts# app.menu 1 ${words ? `${words} ` : ""}[]`), ...content, comment("/ts#")];
+};
+
+/**
+ * menuContent is the menu of who; with layout.menuInput, a search field
+ * bound to the instance's signal "1:0", which the server renders with q:
+ * empty in a page, the value a shard request sent in its answer.
+ */
+const menuContent = (who, q = "") => [h("span", { id: "menu" }, `signed ${who}`), ...(layout.menuInput ? [h("input", { id: "q", "data-ts-model": JSON.stringify([["1:0", "t", q]]) })] : [])];
+
+/**
+ * page builds the document the server renders for path: the layout (nav,
+ * a counter of signal 0, a leave handler, a mount, a guard) around the
+ * page region (a heading, a reactive text of "0:0", a leave handler).
+ */
+export const page = (path) => {
+  const token = tokenOf();
+  const other = path.startsWith("/c");
+  const frame = other ? "frame2" : "frame1";
+  const doc = makeDocument(
+    h(
+      "html",
+      {},
+      h("head", {}, h("script", { src: runtimeUrl, "data-templstack-build": testBuild, "data-templstack-head": layout.head, "data-templstack-token": token, "data-templstack-frame": frame, ...(layout.visitor === null ? {} : { "data-templstack-visitor": layout.visitor }) })),
+      h(
+        "body",
+        { class: other ? "other" : "app" },
+        h("nav", {}, h("a", { href: "/a", id: "to/a" }), h("a", { href: "/b", id: "to/b" }), h("a", { href: "/c", id: "to/c" }), h("a", { href: "/b?tab=z", id: "to/bz" })),
+        h("p", { id: "tab" }, ...reactive("e2.0", [tab], "")),
+        h("button", { id: "setTab", ...on("click", "e2.7", [tab]) }),
+        h("p", { id: "count" }, ...reactive("e2.0", [[0, "i", "0"]], "0")),
+        h("button", { id: "inc", ...on("click", "e2.1", [[0, "i", "0"]]) }),
+        h("button", { id: "save", ...on("click", "e2.5", ["app.save"]) }),
+        h("form", { id: "layout", "data-ts-e2.2": `t leave ${JSON.stringify(["layout"])}`, "data-ts-e2.3": `t mount ${JSON.stringify(["layout"])}` }),
+        h("form", { id: "guard", "data-ts-e2.4": `g leave ${JSON.stringify([[1, "b", layout.guard], "Leave the layout?"])}` }),
+        h("button", { id: "refreshMenu", ...on("click", "e2.6", ["app.menu"]) }),
+        ...(layout.holdLeave ? [h("form", { id: "slowLeave", "data-ts-e2.5": `t leave ${JSON.stringify(["app.hold"])}` })] : []),
+        ...menu(),
+        ...(layout.extra?.(path).layout ?? []),
+        ...region(path),
+      ),
+    ),
+  );
+  withToken(doc, token);
+  return doc;
+};
+
+/**
+ * setup shows /a, bound as the runtime's boot binds it, with navigation
+ * installed: the swap binds the region alone or the whole body. options
+ * set layout first; answer(path, request) answers a page request of the
+ * test's own (a fakeFetch answer), undefined for the page. A shard request for the
+ * menu answers with the menu of layout.menu, nothing while
+ * layout.holdShard, or a failure of layout.shardStatus.
+ */
+export const setup = async (t, options = {}) => {
+  log.length = 0;
+  Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, holdLeave: false, extra: null, holdCalls: false }, options);
+  const own = options.answer ?? (() => undefined);
+  const window = fakeWindow("/a");
+  window.confirmed = [];
+  window.confirm = (message) => (window.confirmed.push(message), window.answer ?? true);
+  const doc = page("/a");
+  for (const who of ["in", "out"]) doc.fragments.set(`menu ${who}`, () => menuContent(who).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
+  doc.defaultView = window;
+  window.document = doc;
+  // A call answers with a redirect to /b and an event, or not at all with
+  // holdCalls.
+  const answer = (r) => {
+    const path = new URL(r.url).pathname;
+    if (path === "/_templstack/call/app.hold") return undefined; // a leave handler's call that holds the swap
+    if (path.startsWith("/_templstack/call/") && layout.holdCalls) return undefined;
+    if (path.startsWith("/_templstack/call/")) return [204, "", "", "", { "X-Templstack-Redirect": "/b", "X-Templstack-Emit": JSON.stringify([["app:saved", "1"]]) }];
+    if (path.startsWith("/_templstack/shard/")) {
+      if (layout.holdShard) return undefined; // answered by the test
+      if (layout.shardStatus !== 200) return [layout.shardStatus, "text/plain", "failed"];
+      const q = r.body?.signals?.["1:0"]?.[1] ?? "";
+      const html = `menu ${layout.menu} q=${q}`;
+      doc.fragments.set(html, () => menuContent(layout.menu, q).map((node) => withToken(node, "SHARDTOKENSHARDTOKENSHARD2")));
+      return [200, "text/html", html, "", { "X-Templstack-Token": "SHARDTOKENSHARDTOKENSHARD2" }];
+    }
+    return own(path, r) ?? [200, "text/html", path];
+  };
+  const { fetch, requests } = fakeFetch(asPage(answer));
+  const originals = { fetch: globalThis.fetch, DOMParser: globalThis.DOMParser };
+  globalThis.fetch = fetch;
+  globalThis.DOMParser = class {
+    parseFromString(text) {
+      return page(text);
+    }
+  };
+  t.after(() => Object.assign(globalThis, originals));
+  const token = doc.querySelector("script").getAttribute("data-templstack-token");
+  const current = { owner: startRuntime(doc, table, { token, fetch }) };
+  const swaps = [];
+  doc.addEventListener("templstack:navigate", (event) => swaps.push([new URL(event.detail.url).pathname, event.detail.swap]));
+  install(
+    doc,
+    (body, token, refresh, region = null) => {
+      if (region !== null) return startPageRegion(doc, region, token);
+      current.owner.dispose();
+      current.owner = startRuntime(body, table, { token });
+    },
+    Promise.resolve(["/", "/{}", "/{}/{}"]),
+  );
+  await settle();
+  const click = (id) => {
+    const event = { type: "click", target: doc.getElementById(id), button: 0, defaultPrevented: false };
+    event.preventDefault = () => (event.defaultPrevented = true);
+    doc.dispatchEvent(event);
+  };
+  return { window, doc, requests, current, swaps, click };
+};
+
+export const text = (doc, id) => doc.getElementById(id).textContent;
+

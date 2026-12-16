@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -100,33 +101,47 @@ func TestStatusTreesAreCurrent(t *testing.T) {
 // nearest error page from its directory with the status it chose, and the
 // page header, falling back as for a failed page; without error pages, the
 // plain answer of the status, without the page header.
+// regionComment is a comment around the page region (ui.PageRegion).
+var regionComment = regexp.MustCompile(`<!--(/?)ts& [A-Z2-7]{26}( page)?-->`)
+
+// regions returns body with the start of the page region written "[" and
+// its end "]".
+func regions(body string) string {
+	return regionComment.ReplaceAllStringFunc(body, func(c string) string {
+		if strings.HasPrefix(c, "<!--/") {
+			return "]"
+		}
+		return "["
+	})
+}
+
 func TestChosenStatuses(t *testing.T) {
 	for _, c := range []struct {
 		method, path string
 		status       int
 		body         string
 	}{
-		{"GET", "/", 200, "<main>home</main>"},
-		{"GET", "/posts/8", 200, "<main><posts>post 8</posts></main>"},
+		{"GET", "/", 200, "<main>[home]</main>"},
+		{"GET", "/posts/8", 200, "<main><posts>[post 8]</posts></main>"},
 		// Forbidden below posts: the error page of posts, in its layouts.
-		{"GET", "/posts/7", 403, "<main><posts>posts oops 403</posts></main>"},
+		{"GET", "/posts/7", 403, "<main><posts>[posts oops 403]</posts></main>"},
 		{"HEAD", "/posts/7", 403, ""},
-		{"GET", "/posts/x", 404, "<main><posts>posts oops 404</posts></main>"},
+		{"GET", "/posts/x", 404, "<main><posts>[posts oops 404]</posts></main>"},
 		// A chosen status at the root.
-		{"GET", "/gone", 410, "<main>oops 410</main>"},
+		{"GET", "/gone", 410, "<main>[oops 410]</main>"},
 		// A guard in a layout: the error page of admin fails inside the same
 		// layout, so the root's renders, with the guard's status.
-		{"GET", "/admin", 401, "<main>oops 401</main>"},
-		{"GET", "/admin/nothing", 404, "<main>oops 404</main>"},
+		{"GET", "/admin", 401, "<main>[oops 401]</main>"},
+		{"GET", "/admin/nothing", 404, "<main>[oops 404]</main>"},
 		// An error page that fails with a status of its own: the next one up,
 		// with the page's status.
-		{"GET", "/strict/denied", 403, "<main>oops 403</main>"},
-		{"GET", "/strict/nothing", 404, "<main>oops 404</main>"},
+		{"GET", "/strict/denied", 403, "<main>[oops 403]</main>"},
+		{"GET", "/strict/nothing", 404, "<main>[oops 404]</main>"},
 	} {
 		rec := request(statuses.Handler(), c.method, c.path)
 		_, header := rec.Header()["X-Templstack-Page"]
-		if rec.Code != c.status || c.method != "HEAD" && rec.Body.String() != c.body || !header {
-			t.Errorf("%s %s: %d %q, page header %v; want %d %q and the header", c.method, c.path, rec.Code, rec.Body.String(), header, c.status, c.body)
+		if rec.Code != c.status || c.method != "HEAD" && regions(rec.Body.String()) != c.body || !header {
+			t.Errorf("%s %s: %d %q, page header %v; want %d %q and the header", c.method, c.path, rec.Code, regions(rec.Body.String()), header, c.status, c.body)
 		}
 	}
 	for _, c := range []struct {

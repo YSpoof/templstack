@@ -82,6 +82,7 @@ var exported = []string{
 	"OnError",
 	"Overlap",
 	"Page",
+	"PageRegion",
 	"Parts",
 	"PlainHTTP",
 	"PlainHTTPFunc",

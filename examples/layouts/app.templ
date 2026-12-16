@@ -1,12 +1,25 @@
 package main
 
-import "github.com/yspoof/templstack/ui"
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
 
 // Layout is the root layout, outermost around every page that does not
-// break out of it: the document and a navigation.
+// break out of it: the document, a navigation and a sidebar with state of
+// its own. A navigation in place to a page of the same layouts replaces the
+// page alone, so the sidebar keeps its count, its open group, the text in
+// its search box and its running clock; a page under other layouts
+// (/posts) replaces the body, and the sidebar starts again.
 //
 //templstack:layout
 templ Layout() {
+	{{ clicks := State(ctx, 0) }}
+	{{ search := State(ctx, "") }}
+	{{ seconds := State(ctx, 0) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -28,6 +41,14 @@ templ Layout() {
 				<a href="/admin">Admin</a> ·
 				<a href="/nowhere">A missing page</a>
 			</nav>
+			<aside class="sidebar" { on.Interval(time.Second, func() { seconds.Set(seconds.Get() + 1) })... }>
+				<button class="clicks" { on.Click(func() { clicks.Set(clicks.Get() + 1) })... }>Clicked { clicks.Get() } times</button>
+				<details class="group">
+					<summary>More</summary>
+					<input class="search" type="search" placeholder="Search" { Bind(search)... }/>
+				</details>
+				<p class="clock">On screen for { seconds.Get() } s</p>
+			</aside>
 			<main class="root">
 				{ children... }
 			</main>

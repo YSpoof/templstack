@@ -13,6 +13,7 @@ import { bookkeeping, computed, runtimeState, signal } from "./reactive.js";
 import { callBody, envelopeShards, refreshesPage, refreshNames, releaseRides, rideShards, settleRides } from "./shardRefresh.js";
 import { staleAnswer, staleText } from "./stale.js";
 import { check, decodeValue, encodeArgument, parseValueType } from "./wire.js";
+import { regionOwnerOf } from "./region.js";
 
 /**
  * serverUrl returns the absolute URL of the framework's path on the origin
@@ -389,14 +390,16 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
           // the failure state stays as it was. The navigation's mark takes
           // over from the busy mark.
           handOver(ctx.root, done);
+          const region = regionOwnerOf(ctx);
           const shown = await follow(answer.redirect, { replace: false, external: true, redirect: true });
           // Shown in place, the destination released this page part. A
           // refused destination (shown false), a document load or an
           // aborted navigation leave the page as it is: its handlers must
           // not get the events, which are lost then. A call its policy
           // replaced meanwhile is ignored, its events too: the turn's own
-          // stop, not the owner's release.
-          if (shown !== false && shown !== "document" && abort.aborted && turn.stopped() === null) emitOn(ctx.view, answer.events);
+          // stop, not the owner's release. A caller in a layout kept on
+          // screen sees the region it left replaced (region.js).
+          if (shown !== false && shown !== "document" && (abort.aborted || region?.disposed === true) && turn.stopped() === null) emitOn(ctx.view, answer.events);
           throw redirected(name, answer.redirect);
         }
         return answer.value;

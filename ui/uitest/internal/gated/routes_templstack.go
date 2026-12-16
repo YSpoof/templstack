@@ -12,6 +12,7 @@ import (
 
 	templstackc "github.com/a-h/templ"
 	templstackui "github.com/yspoof/templstack/ui/gen"
+	templstackr_framed "github.com/yspoof/templstack/ui/uitest/internal/gated/framed"
 )
 
 // Handler serves every page of the route tree inside its layouts, its
@@ -102,6 +103,9 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /framed/search", true, templstackui.Behind(templstackM_framed, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(templstackr_framed.Layout(), templstackui.PageRegion(templstackr_framed.Search()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Behind(templstackM, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return Search()
 	}, nil)))
@@ -239,6 +243,7 @@ func templstackCanonical(p string) string {
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
 var templstackM = templstackui.Chain(nil, "github.com/yspoof/templstack/ui/uitest/internal/gated", Pass)
+var templstackM_framed = templstackui.Chain(templstackM, "github.com/yspoof/templstack/ui/uitest/internal/gated/framed")
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -260,6 +265,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Package: "gated",
 	Pages: []string{
 		"/",
+		"/framed/search",
 	},
 	Imports: []string{},
 })

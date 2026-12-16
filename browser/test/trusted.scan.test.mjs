@@ -65,7 +65,7 @@ const computed = {
   "morph.js": ["if (a.name !== live && getAttributeNS(el, a.namespaceURI, a.localName) !== a.value) setAttributeNS(el, a.namespaceURI, a.name, a.value);"], // sameKind: newHandler replaces the element
   "refs.js": ['const result = typeof how === "function" ? how(el, ...args) : call(el, name, ...how);'], // methods: a fixed table of DOM methods and constant arguments
   "runtime.js": ["document[started] = true;"], // a symbol
-  "navigatePage.js": ["if (copiesAttribute(name) && getAttribute(html, name) !== value) setAttribute(html, name, value);"], // copiesAttribute leaves on... out
+  "navigateSwap.js": ["if (copiesAttribute(name) && getAttribute(html, name) !== value) setAttribute(html, name, value);"], // copiesAttribute leaves on... out
 };
 
 const isPunct = (token, text) => token?.kind === "punct" && token.text === text;
@@ -242,9 +242,9 @@ test("the guards the computed writes rely on still hold", () => {
     names.push(literal(list[1]));
   });
   assert.deepEqual([...new Set(names)].sort(), ["checked", "open", "value"]);
-  // morph.js and navigatePage.js: no handler is written on a kept element.
+  // morph.js and navigateSwap.js: no handler is written on a kept element.
   assert.ok(source("morph.js").includes("declaresShadow(next) || newHandler(old, next)) return false;"));
-  assert.ok(source("navigatePage.js").includes('&& !name.startsWith("on");'));
+  assert.ok(source("navigateSwap.js").includes('&& !name.startsWith("on");'));
 });
 
 test("the scan sees sinks in code, and nothing in comments or strings", () => {

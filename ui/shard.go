@@ -271,7 +271,7 @@ func storageArguments(args []any, deferred bool) error {
 		if !deferred {
 			return fmt.Errorf("argument %d is a LocalStorage or SessionStorage signal, whose value only the browser knows; place the shard with Defer or Lazy", i+1)
 		}
-		if id, _, _ := render.SignalOf(a); id.Instance != "" {
+		if id, _, _ := render.SignalOf(a); id.InShard() {
 			return fmt.Errorf("argument %d is a storage signal declared inside a shard; declare it outside every shard and pass it in", i+1)
 		}
 	}

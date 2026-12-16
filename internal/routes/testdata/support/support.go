@@ -116,6 +116,9 @@ func Wrap(outer, inner templ.Component) templ.Component {
 	return templ.Func(func(templ.Component) string { return outer.Render(inner) })
 }
 
+// PageRegion renders page as it is.
+func PageRegion(page templ.Component) templ.Component { return page }
+
 type notFoundComponent struct{ c templ.Component }
 
 func (n notFoundComponent) Render(templ.Component) string {

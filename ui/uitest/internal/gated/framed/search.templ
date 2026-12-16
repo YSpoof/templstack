@@ -1,0 +1,59 @@
+package framed
+
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout wraps the directory's page: the document, and a shard placed with
+// a state signal of the layout.
+//
+//templstack:layout
+templ Layout() {
+	{{ user := State(ctx, "ann") }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Framed</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			@Menu.Component(user)
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Search is the page for /framed/search: a URL-state signal (?q=) placed in a
+// shard and in a shard nested in another.
+//
+//templstack:page
+templ Search() {
+	{{ q := Query(ctx, "q", "") }}
+	<p class="query">{ q.Get() }</p>
+	@Results.Component(q)
+	@Outer.Component(q)
+}
+
+templ menu(user Signal[string]) {
+	<p class="menu">menu { user.Get() }</p>
+}
+
+templ results(q Signal[string]) {
+	<p class="results">results { q.Get() }</p>
+}
+
+// outer places the shard inner in its content.
+templ outer(q Signal[string]) {
+	<section class="outer">
+		@Inner.Component(q)
+	</section>
+}
+
+templ inner(q Signal[string]) {
+	<p class="inner">inner { q.Get() }</p>
+}

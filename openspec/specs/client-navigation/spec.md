@@ -522,8 +522,10 @@ log one console message, and its links SHALL load as documents.
 ### Requirement: Navigation request and event
 The runtime's page requests SHALL carry the header `X-Templstack-Navigate: 1`.
 After a page was shown in place, the event `templstack:navigate` with
-`{url, driver}` SHALL fire on the document. After a refresh of the page the
-detail SHALL carry one more member, `refresh: true`.
+`{url, driver, swap}` SHALL fire on the document, `swap` being `"page"`
+when only the page region was replaced and `"body"` when the body was.
+After a refresh of the page the detail SHALL carry one more member,
+`refresh: true`.
 
 #### Scenario: Request header
 - **WHEN** a link is followed in place
@@ -531,11 +533,11 @@ detail SHALL carry one more member, `refresh: true`.
 
 #### Scenario: Event after the swap
 - **WHEN** a page was shown in place
-- **THEN** `templstack:navigate` fired on the document with the page's URL and the name of the driver
+- **THEN** `templstack:navigate` fired on the document with the page's URL, the name of the driver and the kind of swap
 
 #### Scenario: Event after a refresh
 - **WHEN** the page was refreshed in place
-- **THEN** `templstack:navigate` fired with the page's URL, the driver and `refresh: true`
+- **THEN** `templstack:navigate` fired with the page's URL, the driver, the kind of swap and `refresh: true`
 
 ### Requirement: Back and forward fetch again
 Going back or forward to an entry of another page SHALL fetch the page
@@ -2131,3 +2133,152 @@ current page changes: writing a handler is a Trusted Types sink.
 #### Scenario: Same handler on the html element
 - **WHEN** both pages have `<html onkeydown="k()">`
 - **THEN** the destination is shown in place
+
+### Requirement: A navigation within a frame keeps the layouts
+A navigation in place whose destination passes the head check, holds
+exactly one well-formed page region and announces the frame digest of the
+page on screen SHALL replace only the page region, keep the kept elements
+inside it as a body swap does, and bind only the new region, after the old
+region's bindings are released. The head region and the html attributes
+SHALL be swapped as before. Anything else SHALL swap the body as before.
+
+#### Scenario: Layout state survives
+- **WHEN** the visitor raises a counter of the layout, opens a `<details>` of it, types in its search box and follows a link to a page of the same layout
+- **THEN** the counter, the open state and the text stay, and the page region shows the destination
+
+#### Scenario: Another frame
+- **WHEN** the destination's layout renders differently (another layout chain, another nav item)
+- **THEN** the body is replaced and the layout starts from the server's values
+
+### Requirement: What a region swap keeps
+On a region swap the layouts' nodes, owners, signals, handlers, refs,
+timers, intervals, streams, live shards, open dialogs and popovers, media,
+scroll positions and focus SHALL stay, and `on.Mount` of their elements
+SHALL NOT run again.
+
+#### Scenario: Layout mount
+- **WHEN** a layout element has `on.Mount` and the visitor navigates within the frame
+- **THEN** the mount handler ran once, at the first load
+
+### Requirement: Every page replacement takes the frame rule
+The region rule SHALL hold for links, `ui.Go`, `ui.Replace`, redirects of
+procedures and forms, GET forms, back and forward, prefetched and cached
+pages and a refresh of the page, inside a view transition when the page
+opted in, after the code modules loaded and the head and build checks
+passed.
+
+#### Scenario: Refresh of the page
+- **WHEN** a procedure answers with a refresh of the page and the layout renders the same
+- **THEN** only the region is replaced
+
+#### Scenario: Back
+- **WHEN** the visitor goes back to a page of the same frame
+- **THEN** only the region is replaced
+
+### Requirement: Leave guards of the layouts
+While a page region is on screen, an in-place navigation SHALL first ask
+the guards inside the region. A layout's guard SHALL be asked once the
+answer shows a body swap or the navigation falls back to a document load,
+not for a redirect; a back or forward SHALL ask every guard up front. A
+visitor who refuses SHALL keep the page.
+
+#### Scenario: Layout guard on a page swap
+- **WHEN** a guard of a layout is true and the visitor follows a link to a page of the same frame
+- **THEN** no confirmation appears and the layout stays
+
+#### Scenario: Layout guard on a body swap
+- **WHEN** a guard of a layout is true and the destination has another frame
+- **THEN** the confirmation appears once the answer arrived, and a refusal keeps the page
+
+#### Scenario: Layout guard before a document load
+- **WHEN** a guard of a layout is true and the destination answers with an HTTP redirect, another head, another build or a network failure
+- **THEN** the confirmation appears; accepted, the layout's leave work runs before the document loads
+
+#### Scenario: Back or forward with a layout guard
+- **WHEN** a guard of a layout is true and the visitor goes back under the Navigation API
+- **THEN** the confirmation appears before anything is fetched
+
+### Requirement: Current marks of kept layouts
+After a region swap, the links of the kept layouts SHALL be marked or
+unmarked `aria-current="page"` for the new address, by the rule of the
+current marks, without binding the layouts again.
+
+#### Scenario: Nav link marked
+- **WHEN** the visitor goes from `/a` to `/b` in place within one frame
+- **THEN** the layout's link to `/b` carries `aria-current="page"` and the one to `/a` no longer does
+
+### Requirement: Leave work of the layouts
+A leave handler declared inside the page region SHALL run on every
+navigation in place that replaces the region. A leave handler declared in a
+layout SHALL run only when the layout is replaced: on a body swap, after the
+answer shows it, holding the swap as leave handlers do; never on a region
+swap. The `templstack:leave` event SHALL fire as before.
+
+#### Scenario: Region swap
+- **WHEN** a page's and a layout's `on.Leave` are bound and the visitor follows a link within the frame
+- **THEN** the page's handler runs and the layout's does not
+
+#### Scenario: Body swap
+- **WHEN** the destination has another frame
+- **THEN** both run before the body is replaced
+
+### Requirement: A handler's run belongs to its part of the page
+A handler's run started in the page region SHALL end with the region when a
+navigation replaces it; one started in a layout SHALL go on across region
+swaps and end when the layout is replaced.
+
+#### Scenario: Run across a region swap
+- **WHEN** a click handler of the layout and one of the region await a call and the visitor navigates within the frame
+- **THEN** the layout's handler goes on after its call answers, the region's does not
+
+### Requirement: A layout's shards catch up
+On a region swap, a layout's shard instance whose content was replaced
+since its frame was rendered, or whose request is under way, SHALL take the
+destination's rendered content of that instance without a request, the
+request under way cancelled, or, when the destination holds its placeholder
+or the shard is live, ask again at once. An instance not replaced since
+SHALL be left alone.
+
+#### Scenario: Deferred menu after a sign-out
+- **WHEN** a layout's deferred menu loaded signed in and a form in the page signs out and redirects within the frame
+- **THEN** the menu asks again and shows the signed-out content
+
+#### Scenario: Shard untouched
+- **WHEN** a layout's shard was not replaced since its frame and the visitor navigates within the frame
+- **THEN** nothing is requested and its nodes stay
+
+#### Scenario: Request in flight, destination rendered
+- **WHEN** a layout shard's request is under way and the destination holds the instance rendered
+- **THEN** the destination's content is shown, the older answer never lands, and nothing more is requested
+
+#### Scenario: Request in flight, destination's placeholder
+- **WHEN** a deferred layout shard is still loading and the visitor navigates within the frame
+- **THEN** the older request is aborted and exactly one new one is sent
+
+#### Scenario: Request fails after a page swap
+- **WHEN** the request a layout shard sends after a page swap fails
+- **THEN** the destination's placeholder replaces the old content
+
+### Requirement: No page swap for another visitor
+A destination rendered for another visitor tag than the page on screen
+SHALL replace the body.
+
+#### Scenario: Signed in as someone else
+- **WHEN** the destination announces another visitor tag and the same frame digest
+- **THEN** the body is replaced
+
+### Requirement: A layout's URL state follows the address
+After a region swap, a layout's URL-state signals SHALL take the values of
+the new address, their initial values where it holds none.
+
+#### Scenario: Parameter gone
+- **WHEN** the layout's `tab` is `y` and the visitor follows a link to `/b` within the frame
+- **THEN** `tab` is its initial value and the address stays `/b`
+
+### Requirement: A region in a table is none
+A region whose comments stand directly in a `table`, `thead`, `tbody`,
+`tfoot`, `tr`, `colgroup` or `select` SHALL count as no region.
+
+#### Scenario: Layout places children in a table
+- **WHEN** the parser moved a page's paragraphs out of a region placed in a table
+- **THEN** the navigation replaces the body

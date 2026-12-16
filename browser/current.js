@@ -178,6 +178,16 @@ const pageOf = (document) => {
 };
 
 /**
+ * markLinks marks every link of document's body for the page on screen as
+ * markCurrent does, in one pass: after a navigation that replaced the page
+ * region alone, the links of the layouts kept on screen.
+ */
+export const markLinks = (document) => {
+  const pass = {};
+  for (const el of call(get(document, "body"), "querySelectorAll", "a[href], area[href]")) markCurrent(el, pass);
+};
+
+/**
  * markCurrent sets aria-current="page" on el when it is a link to the page
  * on screen, and removes the one it set when it no longer is. Anything else
  * is left alone. A pass over many links (runtime.js walk) hands every call

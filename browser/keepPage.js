@@ -9,7 +9,7 @@
 // listed attributes from the page on screen's element of the same key. A
 // data-templstack-keep without the token is ignored on both sides.
 
-import { call, get, hasAttribute, insertBefore, moveBefore, ownerDocument, parentNode, removeChild, set } from "./dom.js";
+import { call, get, hasAttribute, insertBefore, moveBefore, ownerDocument, parentNode, precedes, removeChild, set } from "./dom.js";
 import { copyKept, isKept, keepAttribute, keepsWhole, keptNames, keyOf, noKeyText, sameName, unverifiedText, verifyKeep } from "./keep.js";
 
 /**
@@ -35,20 +35,32 @@ const insideWhole = (el, body) => {
 };
 
 /**
- * scan returns, by key, the elements of body whose mark verified(el)
- * accepts that no whole kept element holds and whose key no other element
- * carries, marked or not. An empty key names nothing.
+ * elementsIn returns a function that finds the elements matching a selector
+ * in document order: under body, or among the nodes of a page region
+ * { start, end } and in their subtrees.
  */
-const scan = (body, report, verified) => {
+const elementsIn = (body, region) => {
+  if (region === null) return (selector) => [...call(body, "querySelectorAll", selector)];
+  const { start, end } = region;
+  return (selector) => [...call(parentNode(start), "querySelectorAll", selector)].filter((el) => precedes(start, el) && precedes(el, end));
+};
+
+/**
+ * scan returns, by key, the elements find gives (elementsIn) whose mark
+ * verified(el) accepts that no whole kept element below body holds and
+ * whose key no other element find gives carries, marked or not. An empty
+ * key names nothing.
+ */
+const scan = (find, body, report, verified) => {
   const seen = new Set();
   const repeated = new Set();
-  for (const el of call(body, "querySelectorAll", "[id], [data-templstack-key]")) {
+  for (const el of find("[id], [data-templstack-key]")) {
     const key = keyOf(el);
     if (seen.has(key)) repeated.add(key);
     seen.add(key);
   }
   const marked = new Map();
-  for (const el of call(body, "querySelectorAll", `[${keepAttribute}]`)) {
+  for (const el of find(`[${keepAttribute}]`)) {
     if (insideWhole(parentNode(el), body) || !verified(el)) continue;
     const key = keyOf(el) ?? "";
     if (key === "") report("noKey", `${noKeyText} across the navigation`);
@@ -65,9 +77,11 @@ const scan = (body, report, verified) => {
  * elements and puts a placeholder comment in place of each destination
  * element a node of the page on screen will take. It returns those pairs,
  * for carryKept. The page on screen's marks count when they were verified
- * as it was bound; the destination's when they carry nextToken.
+ * as it was bound; the destination's when they carry nextToken. With
+ * region, { live, coming }, the page regions of both (region.js), only the
+ * elements of the regions count: the layouts stay as they are.
  */
-export const keptAcross = (document, next, nextToken, report) => {
+export const keptAcross = (document, next, nextToken, report, region = null) => {
   const pairs = [];
   const shown = get(document, "body");
   const coming = get(next, "body");
@@ -77,8 +91,8 @@ export const keptAcross = (document, next, nextToken, report) => {
     }
   }
   if (shown === null || coming === null) return pairs;
-  const here = scan(shown, report, isKept);
-  const there = scan(coming, report, (el) => verifyKeep(el, nextToken) || (report("unverified", unverifiedText), false));
+  const here = scan(elementsIn(shown, region?.live ?? null), shown, report, isKept);
+  const there = scan(elementsIn(coming, region?.coming ?? null), coming, report, (el) => verifyKeep(el, nextToken) || (report("unverified", unverifiedText), false));
   for (const [key, element] of there) {
     // The page on screen's element must be a verified kept element too, in
     // either form: the destination's list says what is copied.
@@ -162,10 +176,13 @@ export const carryKept = (pairs, report) => {
 
 /**
  * leaveKept takes focus from an element inside a kept element of document:
- * after a navigation focus starts anew, as when the body is replaced.
+ * after a navigation focus starts anew, as when the body is replaced. With
+ * region, { start, end }, the page region just shown, only from one inside
+ * it: focus in the layouts kept on screen stays.
  */
-export const leaveKept = (document) => {
+export const leaveKept = (document, region = null) => {
   const active = get(document, "activeElement");
   const body = get(document, "body");
-  if (active !== null && active !== body && insideWhole(active, body)) call(active, "blur");
+  if (active === null || active === body || !insideWhole(active, body)) return;
+  if (region === null || (precedes(region.start, active) && precedes(active, region.end))) call(active, "blur");
 };

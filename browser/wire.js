@@ -302,9 +302,10 @@ const registryKey = (id) => JSON.stringify(id);
 
 /**
  * A signal's identity (isIdentity, signalTable.js). A shard instance is its
- * place among the shards of each level: 1, 2.1, ...
+ * place among the shards of each level: 1, 2.1, ..., after "0." in the page
+ * region (region.js).
  */
-export const instanceForm = /^[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}$/;
+export const instanceForm = /^(0\.)?[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}$/;
 export { isIdentity };
 const checkId = (id) => check(isIdentity(id), () => `bad identity ${JSON.stringify(id)}`);
 

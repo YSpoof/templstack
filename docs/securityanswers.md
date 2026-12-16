@@ -1,8 +1,8 @@
 # Security: answers, addresses and events
 
 For an application author: what a redirect, a failure, a path rule, an error
-report, the address of the page, an emitted event and a server event can and
-cannot do. The rest of the security page
+report, the address of the page, an emitted event, a server event, a message
+and a storage event can and cannot do. The rest of the security page
 is `docs/security.md`.
 
 ## Events a procedure emits
@@ -45,6 +45,20 @@ the old session; on other replicas, and for a change of role in the
 application's store, the connection's maximum age bounds it, 11 minutes.
 Details are text of at most 256 bytes, dispatched as a `CustomEvent`'s
 detail, never put in markup; 64 events wait per connection at most.
+
+## Messages and storage events
+
+`on.Window(on.Message(h))` runs for every `postMessage` sent to the window, from
+any origin, including another site that embeds your page or opened it. The
+runtime does not check the sender, and the `Event` a handler receives has no
+way to: it gives `Value()`, `Checked()`, `Key()`, `Detail()` and `PreventDefault()`, and
+for a handler on the window the first two are empty and false. The handler cannot read the
+origin, the source or the data of the message. The same holds for
+`on.Window(on.Storage(h))`: it cannot tell what changed or who changed it.
+Your job: such a handler must never grant anything or trust the message. Use
+it only as a signal to do something harmless, such as setting a signal to
+refresh a shard, and have the server decide what is allowed.
+[`rx/event.go`, `browser/bind.js`: `eventView`, `docs/reactivity.md`]
 
 ## URL state
 

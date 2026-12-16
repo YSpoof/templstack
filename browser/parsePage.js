@@ -2,7 +2,7 @@
 // checks that it can be shown in place, and the load of the code modules its
 // signal table names (code.js) before it is shown.
 
-import { readHead, readToken, readVisitor } from "./bind.js";
+import { readFrame, readHead, readToken, readVisitor } from "./bind.js";
 import { withoutNoscript } from "./noscript.js";
 import { loadPageCode } from "./code.js";
 import { answerHtml } from "./trusted.js";
@@ -37,8 +37,10 @@ export const parsePage = (document, page, shownHead) => {
   const [html, nextHtml] = [get(document, "documentElement"), get(next, "documentElement")];
   if (newHandler(html, nextHtml) || newHandler(nextHtml, html)) throw new Error(`${page.url} has other event handlers on its html element`);
   // The destination announces its own render's token in its head, which
-  // is compared but not swapped: the new body is bound with that token.
-  return { next, url: page.url, head, token: readToken(next, { url: page.url }), visitor: readVisitor(next, { url: page.url }) };
+  // is compared but not swapped: the new body is bound with that token;
+  // and the digest of its frame, which decides whether the page region
+  // alone is replaced (navigatePage.js).
+  return { next, url: page.url, head, token: readToken(next, { url: page.url }), visitor: readVisitor(next, { url: page.url }), frame: readFrame(next, { url: page.url }) };
 };
 
 /**

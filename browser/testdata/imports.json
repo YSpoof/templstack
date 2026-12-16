@@ -151,7 +151,8 @@
       "reactive.js",
       "dom.js",
       "signalTable.js",
-      "formDirect.js"
+      "formDirect.js",
+      "region.js"
     ],
     "dynamic": []
   },
@@ -305,16 +306,29 @@
       "snapshot.js",
       "urlState.js",
       "keepPage.js",
+      "navigateSwap.js",
+      "navigateRefresh.js",
+      "region.js",
       "transition.js",
       "busy.js",
       "leave.js",
       "documentLoad.js",
       "stale.js",
+      "reactive.js",
+      "navigateRules.js",
+      "navigateSwap.js"
+    ],
+    "dynamic": []
+  },
+  "navigateRefresh.js": {
+    "static": [
+      "dom.js",
+      "prefetch.js",
+      "urlState.js",
       "carryView.js",
       "handlers.js",
       "reactive.js",
-      "refreshBrake.js",
-      "navigateRules.js"
+      "refreshBrake.js"
     ],
     "dynamic": []
   },
@@ -322,6 +336,17 @@
     "static": [
       "dom.js",
       "prefetch.js"
+    ],
+    "dynamic": []
+  },
+  "navigateSwap.js": {
+    "static": [
+      "dom.js",
+      "shardRequest.js",
+      "keepPage.js",
+      "busy.js",
+      "region.js",
+      "signalTable.js"
     ],
     "dynamic": []
   },
@@ -373,7 +398,8 @@
       "reactive.js",
       "shardRefresh.js",
       "stale.js",
-      "wire.js"
+      "wire.js",
+      "region.js"
     ],
     "dynamic": []
   },
@@ -389,6 +415,16 @@
     "static": [
       "dom.js",
       "bind.js"
+    ],
+    "dynamic": []
+  },
+  "region.js": {
+    "static": [
+      "reactive.js",
+      "dom.js",
+      "wire.js",
+      "signalTable.js",
+      "shardMarker.js"
     ],
     "dynamic": []
   },
@@ -427,6 +463,7 @@
       "code.js",
       "rerender.js",
       "block.js",
+      "region.js",
       "reactive.js",
       "bind.js"
     ],

@@ -27,7 +27,7 @@ func TestPages(t *testing.T) {
 		t.Errorf("GET /: %d hearts in the initial state, want 7", n)
 	}
 	favorites := html.UnescapeString(c.Get("/favorites").Body)
-	for _, want := range []string{`stored.grid 1 defer`, `class="loading"`} {
+	for _, want := range []string{`stored.grid 0.1 defer`, `class="loading"`} {
 		if !strings.Contains(favorites, want) {
 			t.Errorf("GET /favorites lacks %s:\n%s", want, favorites)
 		}

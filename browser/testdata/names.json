@@ -1381,6 +1381,30 @@
    "valid": true
   },
   {
+   "value": "\"0.1:0\"",
+   "valid": true
+  },
+  {
+   "value": "\"0.1.2.3.4.5.6.7.8:0\"",
+   "valid": true
+  },
+  {
+   "value": "\"0.0:1\"",
+   "valid": false
+  },
+  {
+   "value": "\"00:1\"",
+   "valid": false
+  },
+  {
+   "value": "\"1.0.1:1\"",
+   "valid": false
+  },
+  {
+   "value": "\"0.1.2.3.4.5.6.7.8.9:0\"",
+   "valid": false
+  },
+  {
    "value": "9007199254740992",
    "valid": false
   },
@@ -1398,7 +1422,7 @@
   },
   {
    "value": "\"0:1\"",
-   "valid": false
+   "valid": true
   },
   {
    "value": "\"1:\"",
@@ -1457,6 +1481,26 @@
   {
    "value": "1.2.3.4.5.6.7.8",
    "valid": true
+  },
+  {
+   "value": "0.1",
+   "valid": true
+  },
+  {
+   "value": "0.1.2.3.4.5.6.7.8",
+   "valid": true
+  },
+  {
+   "value": "0",
+   "valid": false
+  },
+  {
+   "value": "0.0",
+   "valid": false
+  },
+  {
+   "value": "0.1.2.3.4.5.6.7.8.9",
+   "valid": false
   },
   {
    "value": "0",

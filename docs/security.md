@@ -2,8 +2,8 @@
 
 For an application author: what the framework does, and what stays your job.
 The files that prove each statement are named in brackets. Redirects,
-failures, path rules, error reports, URL state, path parameters and emitted
-events are in `docs/securityanswers.md`.
+failures, path rules, error reports, URL state, path parameters, emitted
+events, and messages and storage events are in `docs/securityanswers.md`.
 
 ## What reaches the browser
 
@@ -325,6 +325,14 @@ elements whose `src` resolves to its own URL (the query is ignored), and
 ignores every marker and table without it, forged end comments included. It
 fails closed: when those elements announce different tokens, or none, nothing
 is bound. A page reached in place has its own token. The token is not logged.
+The page region's comments (`<!--ts& TOKEN page-->`, `<!--/ts& TOKEN-->`,
+`ui.PageRegion`) carry it too: visitor text cannot form a comment, and markup
+without the token is no region, so content cannot move where the region a
+navigation replaces begins or ends. The frame digest
+(`data-templstack-frame`) leaves the token and the nonce out and covers the
+layouts' output and their signals' values: a layout that renders anything
+else for the next page (another visitor's name after a sign-in) gives another
+digest, and the body is replaced.
 [`internal/render/token.go`, `ui/render.go`, `browser/bind.js`, `browser/signalTable.js`]
 
 Your job:
@@ -332,7 +340,8 @@ Your job:
   one render to several visitors from a cache: they would share its token. Pages
   carry `Cache-Control: private, no-cache` unless the application sets its own;
 - never let visitors supply `script` elements or their attributes;
-- keep sanitizing user HTML: the token stops forged markers, not scripts or other markup.
+- keep sanitizing user HTML: the token stops forged markers, not scripts or other markup;
+- with a session cookie of your own, call `ui.SnapshotVisitor`, or a layout stays across a sign-out (`docs/layouts.md`, "The rule").
 
 A page that announces no token binds nothing: the browser no longer reads the
 older marker form without a token [`browser/bind.js`: `markerBody`].
@@ -491,17 +500,7 @@ your own. [`ui/build.go`, `ui/render.go`, `browser/navigatePage.js`,
 
 ## Messages and storage events
 
-`on.Window(on.Message(h))` runs for every `postMessage` sent to the window, from
-any origin, including another site that embeds your page or opened it. The
-runtime does not check the sender, and the `Event` a handler receives has no
-way to: it gives `Value()`, `Checked()`, `Key()`, `Detail()` and `PreventDefault()`, and
-for a handler on the window the first two are empty and false. The handler cannot read the
-origin, the source or the data of the message. The same holds for
-`on.Window(on.Storage(h))`: it cannot tell what changed or who changed it.
-Your job: such a handler must never grant anything or trust the message. Use
-it only as a signal to do something harmless, such as setting a signal to
-refresh a shard, and have the server decide what is allowed.
-[`rx/event.go`, `browser/bind.js`: `eventView`, `docs/reactivity.md`]
+`docs/securityanswers.md`, "Messages and storage events".
 
 ## Development mode
 

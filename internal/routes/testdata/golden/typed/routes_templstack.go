@@ -108,7 +108,7 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /colors/shade", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackui.Wrap(Layout(), templstackr_colors.Shade(nil))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_colors.Shade(nil)))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -117,7 +117,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackr_colors.Shade(&templstackP1))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_colors.Shade(&templstackP1)))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -126,7 +126,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_palette__pick.Layout(templstackP1), templstackr_palette__pick.Index(templstackP1)))
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_palette__pick.Layout(templstackP1), templstackui.PageRegion(templstackr_palette__pick.Index(templstackP1))))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_palette__pick, templstackE)
 	}))
@@ -135,7 +135,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), templstackr_tags.Tag(templstackP1))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_tags.Tag(templstackP1)))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -144,7 +144,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackui.Wrap(Layout(), Post(templstackP1))
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Post(templstackP1)))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -347,7 +347,7 @@ func templstackSegments(r *http.Request) []string {
 
 // templstackE renders the error page of the root inside its layouts.
 func templstackE(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackui.Wrap(Layout(), Oops(templstackStatus))
+	return templstackui.Wrap(Layout(), templstackui.PageRegion(Oops(templstackStatus)))
 }
 
 // templstackE_palette__pick renders the error page of palette/pick inside its layouts.
@@ -359,7 +359,7 @@ func templstackE_palette__pick(templstackS []string, templstackStatus int) templ
 	if !templstackOK {
 		return nil
 	}
-	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_palette__pick.Layout(templstackP2), templstackr_palette__pick.Oops(templstackStatus)))
+	return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_palette__pick.Layout(templstackP2), templstackui.PageRegion(templstackr_palette__pick.Oops(templstackStatus))))
 }
 
 // templstackText reads a path value of a type whose pointer implements

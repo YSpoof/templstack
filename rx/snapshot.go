@@ -23,7 +23,7 @@ func Snapshot[T any](ctx context.Context, key string, initial T) Signal[T] {
 	}
 	s := State(ctx, initial)
 	rc := s.state.rc
-	if s.state.id.Instance != "" || rc.ShardRender {
+	if s.state.id.InShard() || rc.ShardRender {
 		panic(fmt.Sprintf("Snapshot declares snapshot state %q inside shard instance %s; declare it in the page and pass the signal as an argument", key, s.state.id.Instance))
 	}
 	if !rc.DeclareState("s", key) {
