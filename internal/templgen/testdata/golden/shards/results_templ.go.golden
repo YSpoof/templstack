@@ -134,11 +134,20 @@ func Results(query Signal[string], limit int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "1989860f.3", likes); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if likes.Get() > 0 {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<p>liked</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "1989860f.4", liked); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		if liked.Get() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p>liked</p>")
@@ -146,17 +155,32 @@ func Results(query Signal[string], limit int) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "1989860f.5", save); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if save.Pending() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<p>saving</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "1989860f.6", generic); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if generic.Failed() != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<p>failed</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = Row(query, "found").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
@@ -188,11 +212,17 @@ func Plain(query Signal[string]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "1989860f.7", query); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if query.Get() != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<p>searching</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = Mixed(query).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
@@ -274,6 +304,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of results.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("1989860f", "[[(query) => $.len(query.get()), [\"st\"]], [(likes) => (likes.get() > 0n), [\"si\"]], [(q) => q.get(), [\"st\"]]]")
-	templstackref.RegisterCaptures("1989860f", [][]string{{"st"}, {"si"}, {"st"}})
+	templstackui.RegisterScript("1989860f", "[[(query) => $.len(query.get()), [\"st\"]], [(likes) => (likes.get() > 0n), [\"si\"]], [(q) => q.get(), [\"st\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((likes) => (likes.get() > 0n))(c0)) {\no += \"<p>liked</p>\";\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((liked) => liked.get())(c0)) {\no += \"<p>liked</p>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((save) => save.pending())(c0)) {\no += \"<p>saving</p>\";\n}\nreturn o;\n}, [\"p\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((generic) => (generic.failed() !== \"\"))(c0)) {\no += \"<p>failed</p>\";\n}\nreturn o;\n}, [\"h\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((query) => (query.get() !== \"\"))(c0)) {\no += \"<p>searching</p>\";\n}\nreturn o;\n}, [\"st\"]]]")
+	templstackref.RegisterCaptures("1989860f", [][]string{{"st"}, {"si"}, {"st"}, {"si"}, {"sb"}, {"p"}, {"h"}, {"st"}})
 }

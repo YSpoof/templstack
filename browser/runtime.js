@@ -11,7 +11,6 @@
 import { navigateWith, reloadPage, text } from "./expr.js";
 import { documentNavigation } from "./navigateDocument.js";
 import { call, firstChild, get, insertBefore, isHtmlNoscript, listen, localName, nextSibling, nodeType, ownerDocument, parentNode, removeChild, setAttribute } from "./dom.js";
-import { morph } from "./morph.js";
 import { bindElement, readBuild, readDev, readToken, readWorker } from "./bind.js";
 import { bindEffect } from "./effectMarker.js";
 import { announce, windowOf } from "./appEvents.js";
@@ -19,7 +18,7 @@ import { markCurrent } from "./current.js";
 import { observeLink } from "./prefetch.js";
 import { readShardMarker } from "./shardMarker.js";
 import { staticKept } from "./keep.js";
-import { focusIn, parseHtml, restoreFocus, shardArgument } from "./shardRequest.js";
+import { parseHtml, shardArgument } from "./shardRequest.js";
 import { joinShard } from "./shardRefresh.js";
 import { shardSend } from "./shardSend.js";
 import { joinLive } from "./live.js";
@@ -30,6 +29,8 @@ import { bind, check, holdScoped, own, readsKept, redeclaration } from "./wire.j
 import { applyCarried, carriedValues } from "./carry.js";
 import { dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./signalTable.js";
 import { importCode, installCode, loadPageCode } from "./code.js";
+import { between, rerender } from "./rerender.js";
+import { bindBlock, blockStart } from "./block.js";
 
 export { computed, effect, runLimit, signal } from "./reactive.js";
 export { safeUrl } from "./bind.js";
@@ -75,21 +76,6 @@ const isEnd = (node, end, ctx) => {
  */
 const isStart = (node, prefix, ctx) => {
   return nodeType(node) === commentNode && ctx.token !== null && node.data.startsWith(`${prefix}${ctx.token} `);
-};
-
-/**
- * between returns the nodes between two comments, or null when end is no
- * longer a later sibling of start: then removing "everything up to end"
- * would remove nodes that are not the binding's.
- */
-const between = (start, end) => {
-  if (parentNode(end) !== parentNode(start)) return null;
-  const nodes = [];
-  for (let n = nextSibling(start); n !== end; n = nextSibling(n)) {
-    if (n === null) return null;
-    nodes.push(n);
-  }
-  return nodes;
 };
 
 const sameText = (nodes, s) => nodes.every((n) => nodeType(n) === textNode) && nodes.map((n) => n.data).join("") === s;
@@ -253,33 +239,30 @@ const bindShard = (start, spec, ctx) => {
    */
   const replace = (html, sent, token) => {
     const doc = ctx.document ?? ownerDocument(start);
-    const [signalTable, nodes] = takeTable(parseHtml(html, doc), token);
-    check(between(start, end) !== null, "its end comment was moved");
-    const focus = focusIn(start, end);
-    content.dispose();
+    const [signalTable, nodes] = takeTable(parseHtml(html, doc, parentNode(start)), token);
     repeatedReported = false;
-    try {
-      morph(parentNode(start), start, end, nodes, { repeatedKey, keepReport, token });
-    } catch (error) {
-      // The morph may have left any mix of old and new nodes: the content is
-      // replaced by a fresh parse of the answer.
-      console.error(`templstack: shard ${name} could not be updated in place; its content is replaced`, error);
-      const old = between(start, end);
-      check(old !== null, "its end comment was moved");
-      for (const node of old) removeChild(parentNode(start), node);
-      for (const node of dropTable(parseHtml(html, doc), token)[1]) insertBefore(parentNode(end), node, end);
-    }
-    content = createOwner(ctx.signals, ctx.owner);
     const fresh = redeclaration(instance, sent);
-    // A signal the visitor changed while the request was under way keeps its
-    // value; the bindings of the new content that read it write on their
-    // first run where the server rendered another value (readsKept).
-    const answerCtx = { ...ctx, owner: content, redeclaration: fresh, token, signalTable };
-    walk(nextSibling(start), end, answerCtx);
-    // The instance's state no marker referred to is held, and sent back.
-    holdScoped(answerCtx, instance);
-    releaseTable(signalTable);
-    restoreFocus(focus);
+    rerender({
+      start,
+      end,
+      nodes,
+      content,
+      ctx,
+      adopt: (owner) => (content = owner),
+      label,
+      fresh: () => dropTable(parseHtml(html, doc, parentNode(start)), token)[1],
+      options: { repeatedKey, keepReport, token },
+      bind: (owner) => {
+        // A signal the visitor changed while the request was under way keeps
+        // its value; the bindings of the new content that read it write on
+        // their first run where the server rendered another value (readsKept).
+        const answerCtx = { ...ctx, owner, redeclaration: fresh, token, signalTable };
+        walk(nextSibling(start), end, answerCtx);
+        // The instance's state no marker referred to is held, and sent back.
+        holdScoped(answerCtx, instance);
+        releaseTable(signalTable);
+      },
+    });
     // But the server also built content from the old value that no binding
     // covers: a branch, the rows of a loop, a nested shard's results. So the
     // shard asks again with the current values. A response in which nothing
@@ -331,6 +314,7 @@ const commentKinds = [
   [textStart, bindText],
   [effectStart, bindEffect],
   [shardStart, bindShard],
+  [blockStart, (start, spec, ctx) => bindBlock(start, spec, ctx, walk)],
 ];
 
 /**

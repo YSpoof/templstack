@@ -10,7 +10,7 @@ import { parentNode, precedes } from "./dom.js";
 import { reportFailure } from "./handlers.js";
 import { withRun } from "./optimistic.js";
 import { afterBindings, runLimit, sameValue, untracked } from "./reactive.js";
-import { check, own, payloadScope, reference, resolve } from "./wire.js";
+import { check, liveEntry, own, payloadScope, reference, resolve } from "./wire.js";
 import { reportSkipped } from "./signalTable.js";
 import { timersOf } from "./device.js";
 
@@ -20,17 +20,25 @@ import { timersOf } from "./device.js";
  */
 const noStartValue = Symbol("no start value");
 
+/**
+ * decodePairs reads the payload [[...], [...]] of the effect's two
+ * expressions: each function with its captures.
+ */
+const decodePairs = (computeRef, applyRef, text, ctx) => {
+  const payload = JSON.parse(text);
+  check(Array.isArray(payload) && payload.length === 2, "payload must hold two capture arrays");
+  // One payload: a short reference in the second part may name a derived
+  // value the first declared.
+  const scope = payloadScope();
+  return [resolve(computeRef, payload[0], ctx, scope), resolve(applyRef, payload[1], ctx, scope)];
+};
+
 export const bindEffect = (anchor, spec, ctx) => {
   const [computeRef, applyRef = ""] = spec.split(" ", 2);
   try {
     check(reference.test(computeRef) && reference.test(applyRef), "the effect needs two references");
-    const payload = JSON.parse(spec.slice(computeRef.length + applyRef.length + 2));
-    check(Array.isArray(payload) && payload.length === 2, "payload must hold two capture arrays");
-    // One payload: a short reference in the second part may name a derived
-    // value the first declared.
-    const scope = payloadScope();
-    const [compute, computeCaptures] = resolve(computeRef, payload[0], ctx, scope);
-    const [makeApply, applyCaptures] = resolve(applyRef, payload[1], ctx, scope);
+    const text = spec.slice(computeRef.length + applyRef.length + 2);
+    const [[compute, computeCaptures], [makeApply, applyCaptures]] = text.startsWith("@") ? liveEntry(ctx, `${computeRef} ${applyRef}`, text).pairs : decodePairs(computeRef, applyRef, text, ctx);
     // The function's signal captures are its own: their writes are recorded
     // for this effect, from wherever in the function they come (before or
     // after any await). A handler or another effect has its own captures,

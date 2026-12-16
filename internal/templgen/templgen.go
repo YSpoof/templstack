@@ -118,7 +118,10 @@ type file struct {
 	texts   map[position]string
 	spreads map[position]*element
 	shifts  []shift
-	errs    ErrorList
+	// candidates are the if, for and switch nodes whose header reads state,
+	// which the rewrite makes blocks (blockcheck.go).
+	candidates map[parser.Node]*candidate
+	errs       ErrorList
 	// warns are the warnings of the template's tree, which the walk finds.
 	warns ErrorList
 	// aliased holds the paths the tree imports under the generator's alias.

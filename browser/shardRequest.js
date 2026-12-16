@@ -2,10 +2,10 @@
 // state (runtime.js): the arguments and scope signals a request carries, the
 // answer's media type, token and HTML, and the focus kept across an update.
 
-import { call, get, ownerDocument, precedes, set } from "./dom.js";
+import { call, get, getAttribute, localName, nodeType, ownerDocument, precedes, set, setAttribute } from "./dom.js";
 import { check, decodeSignal, encodeValue, inScope, signalInfo } from "./wire.js";
 import { storedOf } from "./storageState.js";
-import { answerHtml } from "./trusted.js";
+import { answerHtml, renderedHtml } from "./trusted.js";
 
 /**
  * shardArgument reads one argument entry: a signal is [id, TYPE, value], or
@@ -45,15 +45,63 @@ export const scopedSignals = (signals, instance) => {
 
 export const mediaType = (response) => (response.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
 
+const foreignNamespaces = ["http://www.w3.org/2000/svg", "http://www.w3.org/1998/Math/MathML"];
+
 /**
- * parseHtml turns the server's HTML into nodes through a template element.
- * This is the runtime's one use of innerHTML: the HTML is the server's own
- * render, and scripts parsed this way never run.
+ * parseHtml turns the server's HTML, a same-origin answer, into nodes
+ * (parse). parent, when given, is the node the nodes go into.
  */
-export const parseHtml = (html, doc) => {
+export const parseHtml = (html, doc, parent = null) => parse(html, doc, parent, false);
+
+/**
+ * parseRendered turns markup the runtime built in the browser from a
+ * translated template, a block's render (block.js), into nodes (parse), as
+ * parseHtml does the server's. parent, when given, is the node the nodes go
+ * into.
+ */
+export const parseRendered = (html, doc, parent = null) => parse(html, doc, parent, true);
+
+/**
+ * parse turns html into nodes through a template element. This is the
+ * runtime's one use of innerHTML, through the Trusted Types helper of the
+ * markup's origin (trusted.js): renderedHtml when the runtime rendered it,
+ * answerHtml for the server's; scripts parsed this way never run. Under an
+ * element parent of SVG or MathML the HTML is parsed as the children of an
+ * element of its name and namespace (and encoding, which makes an
+ * annotation-xml hold HTML), made in the template's inert document: so it
+ * parses as the page's parser parsed it there, a circle into SVG rather than
+ * an unknown element of HTML, and HTML again in a foreignObject or an mtext.
+ * Anywhere else the template parses as the page did, rows and options
+ * included.
+ */
+const parse = (html, doc, parent, rendered) => {
   const template = call(doc, "createElement", "template");
-  set(template, "innerHTML", answerHtml(html));
-  return Array.from(get(get(template, "content"), "childNodes"));
+  const context = foreignContext(parent, template);
+  set(context ?? template, "innerHTML", rendered ? renderedHtml(html) : answerHtml(html));
+  return Array.from(get(context ?? get(template, "content"), "childNodes"));
+};
+
+/**
+ * foreignContext returns an element like parent, of its name, namespace and
+ * encoding, made in template's inert document; null when parent is not an
+ * element of SVG or MathML, or its name cannot be made again: a prefixed one
+ * (the page's parser makes <svg><x:title> an element named x:title, which
+ * holds no HTML, createElementNS a title, which does) or one createElementNS
+ * refuses. There the template parses as before.
+ */
+const foreignContext = (parent, template) => {
+  if (parent === null || nodeType(parent) !== 1 || !foreignNamespaces.includes(get(parent, "namespaceURI"))) return null;
+  const name = localName(parent);
+  if (name.includes(":")) return null;
+  let context;
+  try {
+    context = call(get(get(template, "content"), "ownerDocument"), "createElementNS", get(parent, "namespaceURI"), name);
+  } catch {
+    return null;
+  }
+  const encoding = getAttribute(parent, "encoding");
+  if (encoding !== null) setAttribute(context, "encoding", encoding);
+  return context;
 };
 
 /**

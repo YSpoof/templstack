@@ -54,8 +54,8 @@ const (
 )
 
 // markerKinds are the kinds of the marker comments: text, effect, shard,
-// the head region and the signal table.
-var markerKinds = []string{"ts$", "ts!", "ts#", "ts^", "ts="}
+// the head region, the signal table and block.
+var markerKinds = []string{"ts$", "ts!", "ts#", "ts^", "ts=", "ts%"}
 
 // The option words of a shard's start comment, in the order they stand in,
 // with the range of their number (none for defer and lazy): the limits of
@@ -245,7 +245,8 @@ func frameworkComment(data, token string) bool {
 			}
 			continue
 		}
-		if data == kind+" "+token || strings.HasPrefix(data, kind+" "+token+" ") || data == "/"+kind+" "+token {
+		// A block's end comment may carry the identities of its state.
+		if data == kind+" "+token || strings.HasPrefix(data, kind+" "+token+" ") || data == "/"+kind+" "+token || strings.HasPrefix(data, "/"+kind+" "+token+" ") {
 			return true
 		}
 	}

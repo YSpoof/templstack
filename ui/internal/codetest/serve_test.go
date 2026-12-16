@@ -18,7 +18,7 @@ import (
 // with middleware below the root whose module holds them, "" for exprs.js.
 var constants = map[string][]string{
 	"":              {site.Constant, kit.Constant},
-	"account":       {account.Constant, users.Constant},
+	"account":       {account.Constant, account.BlockConstant, users.Constant},
 	"account/admin": {admin.Constant, admin.OtherConstant},
 	"staff":         {staff.Constant},
 }

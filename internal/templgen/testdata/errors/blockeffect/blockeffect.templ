@@ -1,0 +1,16 @@
+package blockeffect
+
+import . "github.com/yspoof/templstack/rx"
+
+func score(p int) int { return p * 2 }
+
+// The effect of each row reads no state: as outside a block, it can never
+// run, which is an error, not a crash of the block's builder.
+templ Scores() {
+	{{ points := State(ctx, []int{1, 2}) }}
+	{{ total := State(ctx, 0) }}
+	for _, p := range points.Get() {
+		<p data-templstack-key={ p }>{ p }</p>
+		@Effect(score(p), func(v int) { total.Set(v) })
+	}
+}

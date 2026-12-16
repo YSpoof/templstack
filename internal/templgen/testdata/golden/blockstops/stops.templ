@@ -1,0 +1,300 @@
+package blockstops
+
+import (
+	"strings"
+
+	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Results(q Signal[string]) {
+	{{ local := State(ctx, 0) }}
+	if local.Get() > 0 {
+		{{ inShard := State(ctx, 1) }}
+		<p>{ inShard.Get() }</p>
+	}
+}
+
+templ label(text string) {
+	<span>{ text }</span>
+}
+
+templ gen[T any](v T) {
+	<i>x</i>
+}
+
+templ rec(n int) {
+	if n > 0 {
+		@rec(n - 1)
+	}
+}
+
+templ ownBlock() {
+	{{ m := State(ctx, 0) }}
+	if m.Get() > 0 {
+		<i>m</i>
+	}
+}
+
+templ outside() {
+	<i>{ prefix }</i>
+}
+
+templ wraps() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		{ children... }
+	}
+}
+
+templ Stops(lvl level, name string, c templ.Component) {
+	{{ n := State(ctx, 0) }}
+	{{ q := State(ctx, "") }}
+	{{ el := Ref(ctx) }}
+	if n.Get() > 1 {
+		@results.Component(q)
+	}
+	if n.Get() > 2 {
+		<form { signup.Attrs()... }></form>
+	}
+	if n.Get() > 3 {
+		@ui.Scripts()
+	}
+	if n.Get() > 4 {
+		{{ d := Derived(ctx, n.Get()) }}
+		<p>{ d.Get() }</p>
+	}
+	if n.Get() > 5 {
+		{{ r := Ref(ctx) }}
+		<p { r.Attr()... }></p>
+	}
+	if n.Get() > 6 {
+		<p { el.Attr()... }></p>
+	}
+	if n.Get() > 7 {
+		{{ s := LocalStorage(ctx, "k", "") }}
+		<p>{ s.Get() }</p>
+	}
+	for _, x := range []string{q.Get()} {
+		<p>
+			{{ m := State(ctx, x) }}
+			{ m.Get() }
+		</p>
+	}
+	if n.Get() > 9 {
+		@templ.Raw("<b>")
+	}
+	if n.Get() > 10 {
+		@elsewhere()
+	}
+	if n.Get() > 11 {
+		@label("a") {
+			<b>c</b>
+		}
+	}
+	if n.Get() > 12 {
+		@gen(1)
+	}
+	if n.Get() > 13 {
+		@rec(1)
+	}
+	if n.Get() > 14 {
+		@ownBlock()
+	}
+	if n.Get() > 15 {
+		{! c }
+	}
+	if n.Get() > 16 {
+		<script>x()</script>
+	}
+	if n.Get() > 17 {
+		<style>p{}</style>
+	}
+	if n.Get() > 18 {
+		<p class={ "a" }></p>
+	}
+	if n.Get() > 19 {
+		<p style={ "color:red" }></p>
+	}
+	if n.Get() > 20 {
+		<p { templ.Attributes{"a": "b"}... }></p>
+	}
+	if n.Get() > 21 {
+		<iframe srcdoc={ "x" }></iframe>
+	}
+	if n.Get() > 22 {
+		{{ a, b := 1, 2 }}
+		<p>{ a + b }</p>
+	}
+	for i := 0; i < n.Get(); i++ {
+		<p>row</p>
+	}
+	if m := n.Get(); m > 23 {
+		<p>m</p>
+	}
+	switch v := any(n.Get()).(type) {
+		case int:
+			<p>{ v }</p>
+	}
+	switch n.Get() {
+		case 1:
+			<p>one</p>
+			fallthrough
+		case 2:
+			<p>two</p>
+	}
+	if n.Get() > 24 {
+		<p>{ lvl }</p>
+	}
+	if n.Get() > 25 {
+		<p { on.Leave(func() {})... }></p>
+	}
+	if n.Get() > 26 {
+		@outside()
+	}
+	if n.Get() > 27 {
+		<p>{ upper(strings.ToUpper(name)) }</p>
+	}
+	for _, x := range []string{"a"} {
+		<p>
+			if n.Get() > 28 {
+				{{ k := State(ctx, x) }}
+				{ k.Get() }
+			}
+		</p>
+	}
+	//templstack:static
+	if name != "" {
+		<p>static without state</p>
+	}
+	//templstack:static
+	<p>static before no structure</p>
+	if n.Get() > 29 {
+		<textarea>@label("x")</textarea>
+	}
+	if n.Get() > 30 {
+		<!DOCTYPE html>
+	}
+	if n.Get() > 31 {
+		<p { "data-" + name }={ "v" }></p>
+	}
+	for _, x := range []string{q.Get()} {
+		<li>{ x }<input/></li>
+	}
+	if n.Get() > 32 {
+		<sCRIPT>x()</sCRIPT>
+	}
+	if n.Get() > 33 {
+		<sTyle>p</sTyle>
+	}
+	if n.Get() > 34 {
+		<tEXTAREA>@label("x")</tEXTAREA>
+	}
+}
+
+// A component that declares state, built for a block outside a shard and
+// then called from a block in a shard, and the other way around.
+templ stateful() {
+	{{ s := State(ctx, 0) }}
+	<b>{ s.Get() }</b>
+}
+
+templ Before() {
+	{{ m := State(ctx, 0) }}
+	if m.Get() > 0 {
+		@stateful()
+	}
+}
+
+templ Later() {
+	{{ m := State(ctx, 0) }}
+	if m.Get() > 0 {
+		@stateful()
+	}
+}
+
+templ statefulToo() {
+	{{ s := State(ctx, 0) }}
+	<b>{ s.Get() }</b>
+}
+
+templ Early() {
+	{{ m := State(ctx, 0) }}
+	if m.Get() > 0 {
+		@statefulToo()
+	}
+}
+
+templ After() {
+	{{ m := State(ctx, 0) }}
+	if m.Get() > 0 {
+		@statefulToo()
+	}
+}
+
+// Rows whose component declares state but has no key.
+templ UnkeyedComponentRows() {
+	{{ order := State(ctx, []string{"a"}) }}
+	for _, id := range order.Get() {
+		@unkeyedRow(id)
+	}
+}
+
+templ unkeyedRow(id string) {
+	<li>
+		{{ n := State(ctx, 0) }}
+		{ id } { n.Get() }
+	</li>
+}
+
+// Blocks under <svg> and <math> stop; one in a foreignObject's HTML builds.
+templ Drawing() {
+	{{ n := State(ctx, 0) }}
+	<svg viewBox="0 0 10 10">
+		<g>
+			if n.Get() > 0 {
+				<circle r="1"></circle>
+			}
+		</g>
+		<foreignObject>
+			if n.Get() > 3 {
+				<b>direct</b>
+			}
+			<p>
+				if n.Get() > 1 {
+					<b>html</b>
+				}
+			</p>
+		</foreignObject>
+	</svg>
+	<math>
+		if n.Get() > 2 {
+			<mi>x</mi>
+		}
+	</math>
+}
+
+// A component whose float product would need a conversion in its Go, which
+// a block must not change for the component's other callers.
+templ scaled(x float64) {
+	<i>{ x*x + 1 }</i>
+}
+
+templ Scales() {
+	{{ n := State(ctx, 0.5) }}
+	if n.Get() > 0 {
+		@scaled(n.Get())
+	}
+}
+
+// A block over a non-state slice of structs that shows one field.
+templ People() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, p := range people {
+			<li>{ p.Name }</li>
+		}
+	}
+}

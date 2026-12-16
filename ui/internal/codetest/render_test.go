@@ -51,6 +51,26 @@ func TestGuardedCodeNeedsItsMiddleware(t *testing.T) {
 	}
 }
 
+// A block's function is an entry of its file's table: a block of a guarded
+// package rendered outside its chain is the render failure of guarded code;
+// behind the chain the page names the group's module, which holds it.
+func TestGuardedBlockNeedsItsMiddleware(t *testing.T) {
+	log := len(logs.String())
+	if rw := get("/leak/accountBlock", as("bob")); rw.Code != 500 || strings.Contains(rw.Body.String(), "ts%") {
+		t.Errorf("outside the chain: %d %q", rw.Code, rw.Body)
+	}
+	if want := ruleMessage("account/block.go", "account"); !strings.Contains(strings.ReplaceAll(logs.String()[log:], `\"`, `"`), want) {
+		t.Errorf("log %q lacks %q", logs.String()[log:], want)
+	}
+	rw := get("/account/users/leak/accountBlock", as("bob"))
+	if rw.Code != 200 || !strings.Contains(rw.Body.String(), "<!--ts% ") {
+		t.Fatalf("behind the chain: %d %q", rw.Code, rw.Body)
+	}
+	if got := tableCode(t, rw.Body.String()); !slices.Equal(got, []string{moduleOf("account")}) {
+		t.Errorf("the page names %v, want account's module", got)
+	}
+}
+
 // A page that a middleware renders to refuse has passed the middleware
 // before it: it may use their code, not its own directory's.
 func TestRefusalPageUsesTheCodeAbove(t *testing.T) {

@@ -20,6 +20,8 @@ import (
 //	<!--ts# NAME INSTANCE PAYLOAD-->         <!--ts# TOKEN NAME INSTANCE PAYLOAD-->
 //	<!--/ts#-->                              <!--/ts# TOKEN-->
 //	<!--ts= TABLE-->                         <!--ts= TOKEN TABLE-->
+//	<!--ts% REF PAYLOAD-->                   <!--ts% TOKEN REF PAYLOAD-->
+//	<!--/ts%[ STATES]-->                     <!--/ts% TOKEN[ STATES]-->
 //
 // It is on. The browser reads no marker without a token; this is a variable
 // only so that tests can switch to the form without one. Tests that switch

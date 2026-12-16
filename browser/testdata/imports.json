@@ -26,6 +26,27 @@
       "debug.js"
     ]
   },
+  "block.js": {
+    "static": [
+      "dom.js",
+      "blockRender.js",
+      "reactive.js",
+      "shardRequest.js",
+      "rerender.js",
+      "wire.js",
+      "signalTable.js"
+    ],
+    "dynamic": []
+  },
+  "blockRender.js": {
+    "static": [
+      "expr.js",
+      "bind.js",
+      "reactive.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
   "busy.js": {
     "static": [
       "dom.js",
@@ -357,12 +378,21 @@
     ],
     "dynamic": []
   },
+  "rerender.js": {
+    "static": [
+      "dom.js",
+      "morph.js",
+      "shardRequest.js",
+      "reactive.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
   "runtime.js": {
     "static": [
       "expr.js",
       "navigateDocument.js",
       "dom.js",
-      "morph.js",
       "bind.js",
       "effectMarker.js",
       "appEvents.js",
@@ -381,6 +411,8 @@
       "carry.js",
       "signalTable.js",
       "code.js",
+      "rerender.js",
+      "block.js",
       "reactive.js",
       "bind.js"
     ],

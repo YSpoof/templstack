@@ -1,0 +1,145 @@
+package blocks
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+type word struct {
+	ID   string
+	Text string
+}
+
+func filter(words []word, q string) []word {
+	var out []word
+	for _, w := range words {
+		if len(q) == 0 || w.Text == q {
+			out = Append(out, w)
+		}
+	}
+	return out
+}
+
+// List is a for over a slice with keyed rows and a handler per row.
+templ List(words []word) {
+	{{ query := State(ctx, "") }}
+	{{ pick := State(ctx, "") }}
+	<input type="search" { Bind(query)... }/>
+	<ul>
+		for _, w := range filter(words, query.Get()) {
+			<li data-templstack-key={ w.ID }>{ w.Text } <button { on.Click(func() { pick.Set(w.ID) })... }>pick</button></li>
+		}
+	</ul>
+}
+
+// Panel is an if, else if and else.
+templ Panel(n float64) {
+	{{ open := State(ctx, false) }}
+	{{ mode := State(ctx, 1) }}
+	<div>
+		if open.Get() {
+			<section class="  a  b " title={ "x" }>{ n } <a href={ "/p" }>p</a></section>
+		} else if mode.Get() > 1 {
+			<p>many</p>
+		} else {
+			closed
+		}
+	</div>
+}
+
+// Mode is a switch with a default and a component call.
+templ Mode() {
+	{{ mode := State(ctx, 1) }}
+	switch mode.Get() {
+		case 1:
+			@label("one")
+		case 2, 3:
+			<b>few</b>
+		default:
+			<i>{ mode.Get() }</i>
+	}
+}
+
+templ label(text string) {
+	<span>{ text }</span>
+}
+
+// Counters is a row state in keyed rows.
+templ Counters() {
+	{{ ids := State(ctx, []string{"a", "b"}) }}
+	for _, id := range ids.Get() {
+		<p id={ id }>
+			{{ n := State(ctx, 0) }}
+			{ n.Get() }
+			<button { on.Click(func() { n.Set(n.Get() + 1) })... }>+</button>
+		</p>
+	}
+}
+
+// Static is opted out.
+templ Static() {
+	{{ open := State(ctx, false) }}
+	//templstack:static
+	if open.Get() {
+		<p>once</p>
+	}
+}
+
+// ComponentRows are rows whose state is in the component each row calls:
+// kept by the key of the component's element.
+templ ComponentRows() {
+	{{ order := State(ctx, []string{"a", "b"}) }}
+	<ul>
+		for _, id := range order.Get() {
+			@counterRow(id)
+		}
+	</ul>
+}
+
+templ counterRow(id string) {
+	<li id={ "row-" + id }>
+		{{ n := State(ctx, 0) }}
+		{ n.Get() }
+	</li>
+}
+
+// StateBeside has state in the block and an unkeyed loop without state of
+// its own: the loop's rows enter their slot by index.
+templ StateBeside(xs []string) {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		{{ n := State(ctx, 0) }}
+		<p>{ n.Get() }</p>
+		for _, x := range xs {
+			<li>{ x }</li>
+		}
+	}
+}
+
+// LoopFirst is the same with the loop before the state.
+templ LoopFirst(xs []string) {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, x := range xs {
+			<li>{ x }</li>
+		}
+		{{ n := State(ctx, 0) }}
+		<p>{ n.Get() }</p>
+	}
+}
+
+// FloatRows call a component with a float product per row: the product is
+// wrapped once in the Go.
+templ FloatRows() {
+	{{ fs := State(ctx, []float64{1, 2}) }}
+	for _, f := range fs.Get() {
+		@floatRow(f*f + 1)
+	}
+}
+
+templ floatRow(v float64) {
+	<li id={ Format(v) }>
+		{{ n := State(ctx, 0) }}
+		{ n.Get() }
+	</li>
+}

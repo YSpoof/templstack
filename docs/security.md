@@ -21,6 +21,28 @@ covers. The 308 of a page's other form is answered before middleware too
 (`docs/routing.md`, Trailing slash). [`internal/render/payload.go`,
 `table.go`, `ui/assets.go`]
 
+A block, an `if`, `for` or `switch` the browser renders again
+(`docs/structure.md`), publishes two things. Its code, in the expression table
+of its file: the markup and constants of its body, of every branch and of the
+components it calls, also of a branch the server did not show. Its captures,
+in its start comment in the page: every value the body reads from outside the
+block, whole, also while the branch that reads it is closed or the rows that
+read it are filtered out; a slice is ranged whole, so it travels with every
+element. A value in state is in the page anyway. For any other value the
+generator refuses the block, which is then rendered once on the server with a
+warning, when the value holds a struct with an exported field the block never
+reads: only a field selector reads a field, in the block, in the components
+it calls and in the functions of the package it calls; a struct counts as
+read whole only when a handler or effect of the block hands it to a call.
+Range a view type that holds only what the block shows. A body that reads the server (the request, the session, a
+call the translator cannot run) is never a block either, and
+`//templstack:static` keeps any block on the server. Every value a block
+writes is escaped as templ escapes it, URL attributes go through `templ.URL`,
+and a body with `<script>` or `<style>` in any case, an event-handler
+attribute, `srcdoc`, `srcset`, `class={ ... }` or `style={ ... }`, or that
+stands inside `<svg>` or `<math>`, is never a block.
+[`internal/templgen/blockjs.go`, `blockpublic.go`, `browser/blockRender.js`]
+
 Your job: put nothing in page state that the visitor must not see; a signal that
 holds a secret is a leak, even when no template shows it. Keep a value only the
 server needs in a plain Go variable: inside a shard a `State` is written to the
@@ -519,7 +541,12 @@ generated one is the application's to check. Never set
   (`browser/trusted.js`), passes HTML unchanged, as a funnel, not a
   sanitizer: the HTML of a shard's answer and of a page fetched for a
   navigation in place, the server's own answers to the runtime's
-  same-origin requests. Any script that runs on the page can import that
+  same-origin requests (`answerHtml`), and the markup of a block, which the
+  runtime builds in the browser from its translated template
+  (`renderedHtml`, `docs/structure.md`): there the safety rests on the
+  template, which writes every dynamic value through the framework's
+  escaping, as templ does (`esc` and `url`, `browser/blockRender.js`). Any
+  script that runs on the page can import that
   module and get any string accepted as HTML, so for HTML sinks the
   directive protects against injected markup reaching a sink, not against a
   script already running. Script sinks stay closed: the policy has no
@@ -543,8 +570,9 @@ success), navigation in place and back, a shard in view transitions and the
 service worker. Any `securitypolicyviolation` event or console error fails the
 test, and a control page shows the policy is enforced (its inline script and
 `style` attribute are reported and do not run): `browser/e2e/csp_e2e_test.go`.
-The same pages and the service worker run with `require-trusted-types-for
-'script'; trusted-types templstack` added, with no violation
+The same pages, a block rendered again in the browser, and the service
+worker run with `require-trusted-types-for 'script'; trusted-types templstack`
+added, with no violation
 (`TestRunsUnderTrustedTypes`), and a `trusted-types` list without
 `templstack` gives the one console error while the page binds and its
 handlers run (`TestTrustedTypesWithoutTheRuntimesPolicy`).

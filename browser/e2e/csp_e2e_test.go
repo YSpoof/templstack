@@ -62,7 +62,7 @@ func expect(t *testing.T, seen, want map[string]any) {
 
 // TestRunsUnderPolicyWithoutNonce loads the pages of the other tests under
 // selfPolicy: a bound text and a procedure, a shard refreshed and a deferred
-// shard, a form sent in place with a validation error and with success, a
+// shard, a block the browser renders again, a form sent in place with a validation error and with success, a
 // navigation in place and back (api driver) in a view transition, and a
 // shard in a view transition. A violation or a console error fails each.
 func TestRunsUnderPolicyWithoutNonce(t *testing.T) { runsUnder(t, selfPolicy) }
@@ -94,6 +94,14 @@ func runsUnder(t *testing.T, policy string) {
 		defer srv.Close()
 		expect(t, reactiveDump(t, srv.URL+"/handlers"), map[string]any{
 			"ready": true, "handlers": "remove(2, 0) remove(2, 1) remove(2, 2)", "sameRows": true, "typedKept": true,
+		})
+	})
+	t.Run("block", func(t *testing.T) {
+		gen.RegisterScript(blockPolicyKey, blockPolicyExpressions)
+		srv := httptest.NewServer(underPolicy(policy, blockPolicyServer()))
+		defer srv.Close()
+		expect(t, reactiveDump(t, srv.URL+"/"), map[string]any{
+			"ready": true, "opened": true, "counted": true, "closed": true, "reopened": "8more",
 		})
 	})
 	t.Run("shardTransition", func(t *testing.T) {
@@ -151,7 +159,8 @@ const trustedTypesPolicy = selfPolicy + "; require-trusted-types-for 'script'; t
 
 // TestRunsUnderTrustedTypes runs the pages of TestRunsUnderPolicyWithoutNonce
 // under trustedTypesPolicy: a shard request applied (refreshed and deferred
-// shards, rows whose inline handlers change keep a typed field), a form's
+// shards, rows whose inline handlers change keep a typed field), a block
+// rendered again in the browser (its markup parsed through renderedHtml), a form's
 // validation error (422) and success in place, a navigation in place and
 // back that swaps without a document load (the window keeps a marker),
 // procedures and a redirect in place, and the service worker registered,

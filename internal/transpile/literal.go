@@ -78,3 +78,7 @@ func quote(s string) string {
 	b.WriteByte('"')
 	return b.String()
 }
+
+// Quote writes s as a JavaScript string literal by quote's rule, for the
+// generator's own code around translated expressions.
+func Quote(s string) string { return quote(s) }

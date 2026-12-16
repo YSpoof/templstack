@@ -1,0 +1,35 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Many is the page for /many: rows with two handlers each, rendered again
+// whole when tick changes, to show what a render again of a long list
+// costs (docs/structure.md).
+//
+//templstack:page
+templ Many() {
+	{{ size := State(ctx, 1000) }}
+	{{ tick := State(ctx, 0) }}
+	{{ picked := State(ctx, "") }}
+	<h1>Rows</h1>
+	<p>
+		<button id="tick" type="button" { on.Click(func() { tick.Set(tick.Get() + 1) })... }>Render again</button>
+		<button id="hundred" type="button" { on.Click(func() { size.Set(100) })... }>100 rows</button>
+		<button id="thousand" type="button" { on.Click(func() { size.Set(1000) })... }>1000 rows</button>
+		<span id="picked">{ picked.Get() }</span>
+	</p>
+	// The if reads tick, so the button renders the whole list again: the
+	// same rows, morphed and bound anew.
+	if tick.Get() >= 0 {
+		<ul id="rows">
+			for _, w := range first(many, size.Get()) {
+				<li data-templstack-key={ w.ID }>
+					{ w.Text } <button type="button" { on.Click(func() { picked.Set(w.ID) })... } { on.MouseEnter(func() { picked.Set("over " + w.ID) })... }>pick</button>
+				</li>
+			}
+		</ul>
+	}
+}

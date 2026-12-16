@@ -52,6 +52,9 @@ type Context struct {
 	// table is the signal table of a page or shard render (table.go), nil
 	// in every other render.
 	table *table
+	// blocks are the State identities of each open block, innermost last
+	// (block.go).
+	blocks [][]any
 	// Poll is the wait before the next poll that the instance a shard
 	// request renders again asked for (ui.PollIn), when PollAsked.
 	Poll      time.Duration

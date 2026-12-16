@@ -51,6 +51,9 @@ The binding markers, the `data-ts-*` attributes and the comment markers such as
 `<!--ts$ ...-->` (`ts` for templstack), are an implementation detail: do not
 write them by hand. The head region's comments, `<!--ts^ TOKEN-->` and
 `<!--/ts^ TOKEN-->`, hold the page's title and descriptive metadata
+(`docs/navigation.md`); a block's comments, `<!--ts% TOKEN REF PAYLOAD-->` and
+`<!--/ts% TOKEN-->` (`<!--/ts% TOKEN STATES-->` when its body declares state),
+hold an `if`, `for` or `switch` the browser renders again (`docs/structure.md`)
 (`docs/navigation.md`). The fields of a shard's start comment and their order
 (`every=`, `live=`) are not an interface either: tests assert on content.
 

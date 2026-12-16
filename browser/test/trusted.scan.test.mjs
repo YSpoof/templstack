@@ -4,9 +4,15 @@
 //
 // - An HTML sink's name (innerHTML, parseFromString, ...) as a property or a
 //   string is allowed only where `allowed` says: the line of a sink must
-//   call answerHtml (trusted.js), the one function every HTML sink of the
-//   runtime takes its value from; srcdoc is pinned to its two lines, lists
-//   of names that are compared, never written.
+//   call answerHtml (trusted.js), the function every HTML sink of the
+//   runtime takes the server's HTML from, or stand on its pinned line: the
+//   one innerHTML of parse (shardRequest.js), which takes answerHtml or
+//   renderedHtml, and srcdoc's two lines, lists of names that are compared,
+//   never written.
+// - The block modules (block*.js), which parse markup the runtime built
+//   from translated templates, name neither parseHtml nor answerHtml: they
+//   parse through parseRendered, which no other module calls; renderedHtml
+//   is called on parse's line alone.
 // - Script sinks are refused anywhere: document.write and writeln,
 //   execCommand, eval, Function, importScripts, Worker and SharedWorker, a
 //   timer given a string, a script element created, an attribute written
@@ -37,7 +43,7 @@ const scriptSinks = new Set(["execCommand", "eval", "Function", "importScripts",
 // allowed gives each HTML sink name a module may hold: the helper its line
 // must call, or the exact line it stands on.
 const allowed = {
-  "shardRequest.js": { innerHTML: { calls: "answerHtml" } }, // parseHtml
+  "shardRequest.js": { innerHTML: { line: 'set(context ?? template, "innerHTML", rendered ? renderedHtml(html) : answerHtml(html));' } }, // parse
   "parsePage.js": { parseFromString: { calls: "answerHtml" } }, // parsePage
   "morph.js": { srcdoc: { line: 'const frameAttributes = ["sandbox", "allow", "allowfullscreen", "referrerpolicy", "credentialless", "src", "srcdoc"];' } },
   "bind.js": { srcdoc: { line: 'const forbiddenAttributes = new Set(["srcdoc", "to", "from", "values", "by", "style", "class"]);' } },
@@ -153,7 +159,7 @@ const modules = readdirSync(dir).filter((name) => name.endsWith(".js"));
 const read = (file) => readFileSync(new URL(file, dir), "utf8");
 const scanned = Object.fromEntries(modules.map((file) => [file, scan(read(file))]));
 
-test("every HTML sink of the runtime calls answerHtml, and srcdoc is only compared", () => {
+test("every HTML sink of the runtime calls answerHtml or stands on its pinned line, and srcdoc is only compared", () => {
   assert.ok(modules.includes("runtime.js") && modules.includes("trusted.js"));
   const problems = [];
   const used = new Map();
@@ -178,6 +184,33 @@ test("no module of the runtime reaches a script sink, but the worker's registrat
   assert.deepEqual(
     found,
     Object.fromEntries(Object.keys(registers).map((file) => [file, [".register( with workerUrl"]])),
+  );
+});
+
+// callsOf returns the lines of the calls of the function name in tokens: no
+// method, no definition.
+const callsOf = (tokens, name) => tokens.flatMap((t, i) => (t.kind === "name" && t.text === name && isPunct(tokens[i + 1], "(") && !isPunct(tokens[i - 1], ".") ? [t.line] : []));
+
+test("the block modules parse through parseRendered alone, and only they call it", () => {
+  const tokensOf = Object.fromEntries(modules.map((file) => [file, tokenize(read(file))]));
+  const blockModules = modules.filter((file) => file.startsWith("block"));
+  assert.ok(blockModules.includes("block.js") && blockModules.includes("blockRender.js"));
+  const problems = [];
+  for (const [file, tokens] of Object.entries(tokensOf)) {
+    const block = blockModules.includes(file);
+    if (block) {
+      for (const t of tokens) if (t.kind === "name" && (t.text === "parseHtml" || t.text === "answerHtml")) problems.push(`${file}:${t.line}: ${t.text} in a block module`);
+    } else {
+      for (const line of callsOf(tokens, "parseRendered")) problems.push(`${file}:${line}: parseRendered outside the block modules`);
+    }
+    if (file !== "shardRequest.js") for (const line of callsOf(tokens, "renderedHtml")) problems.push(`${file}:${line}: renderedHtml outside parse`);
+  }
+  assert.deepEqual(problems, []);
+  assert.equal(callsOf(tokensOf["block.js"], "parseRendered").length, 3, "the development check and the two parses of a render again");
+  const lines = read("shardRequest.js").split("\n");
+  assert.deepEqual(
+    callsOf(tokensOf["shardRequest.js"], "renderedHtml").map((line) => lines[line - 1].trim()),
+    [allowed["shardRequest.js"].innerHTML.line],
   );
 });
 

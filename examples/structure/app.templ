@@ -1,0 +1,170 @@
+package main
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps both pages. Its style hides the favourites until the runtime
+// has read storage, so the server's empty list never shows first.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Structure</title>
+			<link rel="icon" href="data:,"/>
+			<style>
+				@media (scripting: enabled) {
+					html:not([data-templstack-stored]) .favs ul { visibility: hidden; }
+				}
+			</style>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a href="/">Structure</a> · <a href="/many">1000 rows</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Structure is the page for /.
+//
+//templstack:page
+templ Structure() {
+	<h1>Structure</h1>
+	@Filter()
+	@Panel()
+	@Favourites()
+	@Counters()
+	@Shelves()
+}
+
+// Filter is a for over the words that match what is typed: the list follows
+// the field in the browser, with no request. Each row is keyed by its id,
+// so a row that stays keeps its typed note, and its button picks its own
+// word.
+templ Filter() {
+	{{ query := State(ctx, "") }}
+	{{ picked := State(ctx, "") }}
+	<section class="filter">
+		<h2>Filter</h2>
+		<input id="query" type="search" placeholder="Filter fruit" { Bind(query)... }/>
+		<p id="picked">Picked: { picked.Get() }</p>
+		// One block: the list, or the message when nothing matches. It reads
+		// every field of word, so the words may travel in the page.
+		if len(matching(words, query.Get())) == 0 {
+			<p class="none">No fruit matches.</p>
+		} else {
+			<ul id="words">
+				for _, w := range matching(words, query.Get()) {
+					<li data-templstack-key={ w.ID }>
+						{ w.Text } <input class="note" aria-label="Note"/> <button type="button" { on.Click(func() { picked.Set(w.Text) })... }>pick</button>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}
+
+// Panel is an if: its content is made in the browser when it opens. When it
+// closes, its effects and their timers go with it; a handler's run and its
+// ui.After timer belong to the page, as in a shard, and still fire.
+templ Panel() {
+	{{ open := State(ctx, false) }}
+	{{ saved := State(ctx, 0) }}
+	{{ notes := State(ctx, 0) }}
+	{{ noted := State(ctx, 0) }}
+	<section class="panel">
+		<h2>Panel</h2>
+		<button id="toggle" type="button" { on.Click(func() { open.Set(!open.Get()) })... }>@Text(If(open.Get(), "Close", "Open"))</button>
+		<p id="noted">Noted { noted.Get() } times</p>
+		<p id="saved">Saved { saved.Get() } times</p>
+		if open.Get() {
+			<div id="details">
+				<p>Made in the browser when the panel opens.</p>
+				<button id="save" type="button" { on.Click(func() { ui.After(time.Second, func() { saved.Set(saved.Get() + 1) }) })... }>Save in a second</button>
+				<button id="note" type="button" { on.Click(func() { notes.Set(notes.Get() + 1) })... }>Note in a second</button>
+				@Effect(notes.Get(), func(n int) { ui.After(time.Second, func() { noted.Set(n) }) })
+			</div>
+		}
+	</section>
+}
+
+// Favourites is a for over a list kept in localStorage: the stored list
+// shows at once, with no request.
+templ Favourites() {
+	{{ favs := LocalStorage(ctx, "structure:favs", []string{}) }}
+	<section class="favs">
+		<h2>Favourites</h2>
+		for _, w := range words {
+			<button type="button" class="fav" data-id={ w.Text } { on.Click(func() { favs.Set(toggled(favs.Get(), w.Text)) })... }>{ w.Text }</button>
+		}
+		<ul id="favs">
+			for _, f := range favs.Get() {
+				<li data-templstack-key={ f }>{ f }</li>
+			}
+		</ul>
+	</section>
+}
+
+// Counters are rows with their own state, kept by the row's id when the
+// rows move; a row that leaves and comes back starts again.
+templ Counters() {
+	{{ order := State(ctx, []string{"a", "b", "c"}) }}
+	<section class="counters">
+		<h2>Rows with their own state</h2>
+		<button id="reverse" type="button" { on.Click(func() { order.Set(reversed(order.Get())) })... }>Reverse</button>
+		<button id="drop" type="button" { on.Click(func() { order.Set(toggled(order.Get(), "b")) })... }>Drop or bring back b</button>
+		<ul id="counters">
+			for _, id := range order.Get() {
+				<li id={ "row-" + id }>
+					{{ n := State(ctx, 0) }}
+					{ id }: <span class="n">{ n.Get() }</span> <button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>+1</button>
+				</li>
+			}
+		</ul>
+		<ul id="counted">
+			for _, id := range order.Get() {
+				@counted(id)
+			}
+		</ul>
+	</section>
+}
+
+// counted is a row whose state is in the component: kept by the key of the
+// component's element.
+templ counted(id string) {
+	<li id={ "counted-" + id }>
+		{{ n := State(ctx, 0) }}
+		{ id }: <span class="n">{ n.Get() }</span> <button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>+1</button>
+	</li>
+}
+
+// Shelves places the shard shelf, whose size is its argument.
+templ Shelves() {
+	{{ size := State(ctx, 1) }}
+	<section class="shelves">
+		<h2>A block inside a shard</h2>
+		<button id="grow" type="button" { on.Click(func() { size.Set(size.Get() + 1) })... }>Grow the shelf</button>
+		@shelf.Component(size)
+	</section>
+}
+
+// Shelf is the shard: the server renders it again when size changes; its
+// if follows its own state in the browser.
+templ Shelf(size Signal[int]) {
+	{{ open := State(ctx, false) }}
+	<div class="shelf">
+		<p id="size">Size { size.Get() }</p>
+		<button id="peek" type="button" { on.Click(func() { open.Set(!open.Get()) })... }>Peek</button>
+		if open.Get() {
+			<p id="inside">Inside a shelf of { size.Get() }</p>
+		}
+	</div>
+}

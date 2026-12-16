@@ -256,3 +256,7 @@ func descriptor(t types.Type) string {
 		return string(captureCodes[k])
 	}
 }
+
+// Descriptor returns the type descriptor of t, as JS.Types writes those of
+// captures.
+func Descriptor(t types.Type) string { return descriptor(t) }

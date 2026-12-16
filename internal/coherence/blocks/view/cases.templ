@@ -1,0 +1,335 @@
+package view
+
+import (
+	"time"
+
+	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// The cases of the coherence suite of blocks (internal/coherence/blocks):
+// one template per allowed row of the generator's construct table
+// (internal/templgen/blockcheck.go), each holding blocks that read state, so
+// the browser's function of each block can be compared with templ's output
+// for the same values.
+
+templ Texts(s string) {
+	{{ shown := State(ctx, true) }}
+	<div>
+		if shown.Get() {
+			plain text <!-- a comment --> { s }
+			// a Go comment
+			<em>{ s }</em>
+		}
+	</div>
+}
+
+templ Spaces(s string) {
+	{{ shown := State(ctx, true) }}
+	<p>
+		a <span>s</span>
+		if shown.Get() {
+			<b>x</b>
+		}
+		b
+	</p>
+	<p>
+		if shown.Get() {
+			{ s }
+		}
+	</p>
+	<div>
+		if shown.Get() {
+			<span>x</span> <i>y</i>
+			text
+		}
+		<b>after</b>
+	</div>
+	<p>
+		before
+		if shown.Get() {
+			{ s } <i>{ s }</i>
+		}
+		after
+	</p>
+	<p>
+		if shown.Get() {
+			<i>x</i>
+		}
+		@label(s)
+	</p>
+	<p>
+		if shown.Get() {
+			@label(s) text
+		} else {
+			text @label(s)
+		}
+	</p>
+	<p>
+		if shown.Get() {
+			a
+			b
+		}
+		{ s }
+	</p>
+}
+
+templ Elements() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<section><br/><img src="/a.png" alt=""/><input type="text"/><hr/></section>
+		<svg viewBox="0 0 10 10"><path d="M0 0"></path></svg>
+		<ul><li>a</li><li>b</li></ul>
+		<p></p>
+	}
+}
+
+templ ConstantAttributes() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<p class="  a   b  c " id="x" data-v='single "q"' hidden></p>
+		<input type="checkbox" checked disabled/>
+		<a href="/x?a=1&amp;b=2" title="&lt;t&gt;">a</a>
+	}
+}
+
+templ Escaping(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<p title={ s } data-x={ s }>{ s }</p>
+		<textarea>{ s }</textarea>
+		<title>{ s }</title>
+	}
+}
+
+templ URLs(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<a href={ s } ping={ s } data-url={ s }>a</a>
+		<img src={ s }/>
+		<form action={ s }><button formaction={ s }>b</button></form>
+		<a href={ templ.SafeURL(s) }>safe</a>
+		<svg><a xlink:href={ s }></a></svg>
+	}
+}
+
+templ Numbers(i int, f float64, b bool) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<p data-i={ i } data-f={ f } data-b={ b }>{ i } { f } { b }</p>
+	}
+}
+
+templ BoolAttributes(b bool) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<button disabled?={ b } hidden?={ !b }>x</button>
+		<p
+			if b {
+				class="yes"
+				data-b="1"
+			} else {
+				title="no"
+			}
+		>p</p>
+	}
+}
+
+templ Branches(i int) {
+	{{ n := State(ctx, i) }}
+	if n.Get() > 10 {
+		<b>big</b>
+	} else if n.Get() > 0 {
+		<i>{ n.Get() + 1 }</i>
+	} else if n.Get() == 0 {
+		zero
+	} else {
+		<u>negative</u>
+	}
+}
+
+templ Switch(i int) {
+	{{ n := State(ctx, i) }}
+	switch n.Get() {
+		case 1:
+			<b>one</b>
+		default:
+			<i>other</i>
+		case 2, 3:
+			<u>few</u>
+	}
+	switch {
+		case n.Get() < 0:
+			negative
+		case n.Get() > 100:
+			<b>big</b>
+	}
+}
+
+templ Rows(xs []string) {
+	{{ list := State(ctx, xs) }}
+	<ul>
+		for i, x := range list.Get() {
+			<li data-templstack-key={ x }>{ i }: { x }</li>
+		}
+	</ul>
+	if len(list.Get()) > 0 {
+		<ol>
+			for _, x := range list.Get() {
+				for _, y := range list.Get() {
+					<li>{ x }{ y }</li>
+				}
+			}
+		</ol>
+	}
+}
+
+templ Declarations(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ t := s + "!" }}
+		{{ n := len(t) }}
+		<p title={ t }>{ t } { n }</p>
+	}
+}
+
+templ RowState(xs []string) {
+	{{ list := State(ctx, xs) }}
+	<ul>
+		for _, x := range list.Get() {
+			<li id={ x }>
+				{{ n := State(ctx, len(x)) }}
+				{{ open := State(ctx, false) }}
+				{ n.Get() }
+				if open.Get() {
+					open
+				}
+				<button { on.Click(func() { n.Set(n.Get() + 1) })... }>+</button>
+			</li>
+		}
+	</ul>
+}
+
+templ label(s string) {
+	<span title={ s }>{ s }</span>
+}
+
+templ pair(a, b string) {
+	@label(a)
+	<i>and</i>
+	@label(b)
+}
+
+templ Components(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@label(s)
+		@pair(s, "b")
+		<p>@label("c") text</p>
+	}
+}
+
+templ Markers(s string) {
+	{{ shown := State(ctx, true) }}
+	{{ count := State(ctx, 2) }}
+	{{ name := State(ctx, s) }}
+	if shown.Get() {
+		<p title={ name.Get() } { Attrs("data-a", name.Get(), "data-b", s)... } { Attr("data-c", s)... }>{ count.Get() } { name.Get() } @Text(s)</p>
+		<a href={ name.Get() }>link</a>
+		<button { on.Click(func() { count.Set(count.Get() + 1) })... } { on.KeyDown(func(e Event) { name.Set(e.Key()) }, on.Prevent, on.Keys("enter"))... }>b</button>
+		<div { on.Window(on.Resize(func() { count.Set(0) }))... } { on.Submit(func(e Event) { e.PreventDefault() })... }></div>
+		<div { on.Mount(func() { count.Set(1) })... } { on.Visible(func() {}, on.Once)... } { on.Interval(time.Second, func() {})... } { on.SizeChange(func(width int, height int) { count.Set(width) }, on.Debounce(200*time.Millisecond))... }></div>
+		@Effect(count.Get(), func(v int) { name.Set(Format(v)) })
+		<details { Keep("open")... }></details>
+		<p { Keep()... }></p>
+	}
+}
+
+templ Toggles(b bool, s string) {
+	{{ shown := State(ctx, b) }}
+	{{ color := State(ctx, s) }}
+	if shown.Get() || !shown.Get() {
+		<p { Class("a b", "on", shown.Get(), "static", b, "[&>p]:mt-2", !b)... }>c</p>
+		<p { Class("", "on", shown.Get())... }>c</p>
+		<p { Style("margin: 1px", "color", color.Get(), "width", s)... }>s</p>
+		<p { Style("", "color", color.Get())... }>s</p>
+	}
+}
+
+templ Binds(s string, b bool) {
+	{{ shown := State(ctx, true) }}
+	{{ text := State(ctx, s) }}
+	{{ flag := State(ctx, b) }}
+	{{ pick := State(ctx, "a") }}
+	{{ n := State(ctx, 3) }}
+	if shown.Get() {
+		<input { Bind(text)... }/>
+		<input { Bind(text, Lazy)... }/>
+		<input type="number" { Bind(n, Debounce(300*time.Millisecond))... }/>
+		<input type="checkbox" { Bind(flag)... }/>
+		<input type="radio" name="r" { BindGroup(pick, "a")... }/>
+		<input type="radio" name="r" { BindGroup(pick, "b")... }/>
+		<textarea { Bind(text)... }>{ text.Get() }</textarea>
+		<select { Bind(pick)... }><option value="a">a</option><option value="b">b</option></select>
+		<details { Bind(flag)... }><summary>s</summary></details>
+		<div contenteditable="true" { Bind(text)... }></div>
+		<input type="radio" name="h" { BindGroup(text, s)... }/>
+	}
+}
+
+templ CondAttrs(s string, b bool) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<a
+			if b {
+				href={ s }
+				title={ s }
+			} else {
+				data-x={ s }
+				src={ s }
+			}
+		>a</a>
+	}
+}
+
+templ StaticAttrs(s string, i int, f float64, b bool) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<a { Attr("href", s)... } { Attr("data-i", i)... } { Attr("data-f", f)... } { Attr("hidden", b)... } { Attrs("title", s, "data-b", b)... }>a</a>
+	}
+}
+
+templ BranchState(i int) {
+	{{ n := State(ctx, i) }}
+	if n.Get() > 0 {
+		{{ count := State(ctx, i * 2) }}
+		<p>{ count.Get() }</p>
+	} else {
+		{{ word := State(ctx, "none") }}
+		{{ other := State(ctx, false) }}
+		<p>{ word.Get() } { other.Get() }</p>
+	}
+}
+
+templ Events(s string) {
+	{{ shown := State(ctx, true) }}
+	{{ seen := State(ctx, s) }}
+	if shown.Get() {
+		<div { on.Document(on.KeyDown(func(e Event) { seen.Set(e.Key()) }))... } { on.Event("my-event", func(e Event) { seen.Set(e.Detail()) })... }>{ seen.Get() }</div>
+		// The handler options and calls of browser calls 2: the option is in
+		// the marker; the calls are in the handlers' own table entries.
+		<input { on.Window(on.KeyDown(func(e Event) { if e.TargetMatches("input") { seen.Set(Format(e.ClientX())) } }, on.Keys("space"), on.Prevent, on.NotEditable))... }/>
+		<p { on.ContextMenu(func(e Event) { seen.Set(Format(e.PageY())) }, on.Prevent, on.Stop)... }>m</p>
+		<button { on.Click(func() { if ui.CopyText(seen.Get()) { seen.Set("copied") } })... } { on.DblClick(func() { ui.BackOr("/list") })... }>c</button>
+		@Effect(seen.Get(), func(v string) { Dispatch("app:seen", v) })
+	}
+}
+
+templ Named(l Label, c Count, r Ratio, f Flag) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<p title={ l } data-c={ c } data-r={ r } data-f={ f } href={ l }>{ l } { c } { r } { f }</p>
+	}
+}

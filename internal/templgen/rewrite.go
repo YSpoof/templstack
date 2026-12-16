@@ -108,6 +108,17 @@ type rewriter struct {
 	forms []edit
 	// args maps each call argument, without parentheses, to its call.
 	args map[ast.Expr]*ast.CallExpr
+	// nested are the marker calls rewritten, for the blocks' builder
+	// (blockmarkers.go); current is the one being rewritten; components are
+	// the references of the components' functions blocks call.
+	nested     map[*ast.CallExpr]*nestedMarker
+	current    *nestedMarker
+	components map[string]string
+	// exprs are the expressions of the generated Go by template position
+	// (goExprAt).
+	exprs map[position][]ast.Expr
+	// decls are the function declarations of the package (funcDecl).
+	decls map[*types.Func]*ast.FuncDecl
 }
 
 // rewrite returns the file's generated Go with every marker call in its
@@ -122,6 +133,7 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 	}
 	r.texts, r.markers, r.removed = textValues(r.ast, pkg.Info), map[position]bool{}, map[*ast.Ident]bool{}
 	r.args = callArgs(r.ast)
+	r.nested, r.components = map[*ast.CallExpr]*nestedMarker{}, map[string]string{}
 	for _, spec := range r.ast.Imports {
 		if p, _ := strconv.Unquote(spec.Path.Value); p == onPath && spec.Name != nil && spec.Name.Name == "." {
 			r.errorAt(spec.Pos(), `import github.com/yspoof/templstack/on by its name, not with a dot: as bare names its functions Click, Input, Change, ... would meet the names of this package; write import "github.com/yspoof/templstack/on" and on.Click(...)`)
@@ -138,7 +150,10 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 				return true
 			}
 			r.markers[r.source(n.Pos())] = true
-			if text, ok := r.call(typeArgs, m, n); ok {
+			r.current = &nestedMarker{m: m}
+			text, ok := r.call(typeArgs, m, n)
+			r.current.text, r.nested[n], r.current = text, r.current, nil
+			if ok {
 				edits = append(edits, edit{r.offset(n.Pos()), r.offset(n.End()), text})
 				// The arguments' text stays in the generated form; the
 				// marker's name and its qualifier do not.
@@ -150,6 +165,12 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 		}
 		return true
 	})
+	// A block is built from the rewritten markers of its body. Once a marker
+	// failed (an effect whose value reads no state, say) the file is not
+	// generated, so no block is built from what that marker lacks.
+	if len(r.errs) == 0 {
+		edits = append(edits, r.blocks()...)
+	}
 	// The wrappers go first: an insertion applies before an edit at its
 	// offset.
 	edits = append(r.foreignSpreads(), edits...)

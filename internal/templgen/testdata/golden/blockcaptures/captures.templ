@@ -1,0 +1,306 @@
+package blockcaptures
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/golden/blockcaptures/ext"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Unread ranges users and shows the names only: Email, Admin and the rest
+// would travel in the page.
+templ Unread() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, u := range users {
+			<li>{ u.Name }</li>
+		}
+	}
+}
+
+// AllRead shows every field.
+templ AllRead() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, u := range users {
+			<li data-e={ u.Email } data-a={ u.Admin } data-t={ u.Team } data-p={ u.Phone } data-o={ u.Office } data-d={ u.Desk }>{ u.Name }</li>
+		}
+	}
+}
+
+// View ranges a view type.
+templ View() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, c := range cards {
+			<li>{ c.Name }</li>
+		}
+	}
+}
+
+// Nested shows the owner's name, not its email.
+templ Nested() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, p := range projects {
+			<li>{ p.Title } { p.Owner.Name }</li>
+		}
+	}
+}
+
+// Mapped reads a map of view structs.
+templ Mapped() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		<p>{ byName["ann"].Name }</p>
+	}
+}
+
+// Whole passes the slice to a function, which takes only its length: no
+// field is read, so the block stops.
+templ Whole() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		<p>{ names(users) }</p>
+	}
+}
+
+// ThroughComponent passes each user to a component that shows the name.
+templ ThroughComponent() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, u := range users {
+			@userName(u)
+		}
+	}
+}
+
+templ userName(u User) {
+	<li>{ u.Name }</li>
+}
+
+// ThroughFullComponent passes each user to a component that shows them all.
+templ ThroughFullComponent() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, u := range users {
+			@userAll(u)
+		}
+	}
+}
+
+templ userAll(u User) {
+	<li data-e={ u.Email } data-a={ u.Admin } data-t={ u.Team } data-p={ u.Phone } data-o={ u.Office } data-d={ u.Desk }>{ u.Name }</li>
+}
+
+// Hidden and Tagged range structs the translator cannot capture.
+templ Hidden() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, s := range secrets {
+			<li>{ s.Name }</li>
+		}
+	}
+}
+
+templ Tagged() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, s := range tags {
+			<li>{ s.Name }</li>
+		}
+	}
+}
+
+// Stated keeps the users in state knowingly: unchanged.
+templ Stated() {
+	{{ list := State(ctx, users) }}
+	for _, u := range list.Get() {
+		<li>{ u.Name }</li>
+	}
+}
+
+// Alias reads every field through a local alias of the capture: a block.
+templ Alias() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		{{ os := owners }}
+		for _, o := range os {
+			<li>{ o.Name } { o.Email }</li>
+		}
+	}
+}
+
+// Indexed reads every field through an index of the capture: a block.
+templ Indexed() {
+	{{ show := State(ctx, true) }}
+	if show.Get() && len(owners) > 0 {
+		<p>{ owners[0].Name } { owners[0].Email }</p>
+	}
+}
+
+// Parens reads every field through parentheses: a block.
+templ Parens() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, o := range owners {
+			<li>{ (o).Name } { (o).Email }</li>
+		}
+	}
+}
+
+// Filtered ranges a helper's result and shows names only: it stops.
+templ Filtered() {
+	{{ q := State(ctx, "") }}
+	for _, u := range filter(users, q.Get()) {
+		<li>{ u.Name }</li>
+	}
+}
+
+// FilteredCards does the same over the view type: a block.
+templ FilteredCards() {
+	{{ q := State(ctx, "") }}
+	for _, c := range filterCards(cards, q.Get()) {
+		<li>{ c.Name }</li>
+	}
+}
+
+// Helped shows the email through a function of the package that reads it:
+// a block.
+templ Helped() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, o := range owners {
+			<li>{ o.Name } { contact(o) }</li>
+		}
+	}
+}
+
+// Foreign shows the email through a function of another package, whose
+// body is not followed: it stops.
+templ Foreign() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, c := range contacts {
+			<li>{ c.Name } { ext.Mail(c) }</li>
+		}
+	}
+}
+
+// Handed hands each owner to state in a handler: the author's explicit act,
+// a block.
+templ Handed() {
+	{{ show := State(ctx, true) }}
+	{{ picked := State(ctx, Owner{}) }}
+	if show.Get() {
+		for _, o := range owners {
+			<li id={ o.Name }>{ o.Name } <button { on.Click(func() { picked.Set(o) })... }>pick</button></li>
+		}
+	}
+}
+
+// Compared compares each owner whole in a plain expression: it stops.
+templ Compared() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, o := range owners {
+			<li>{ o.Name } { o == first }</li>
+		}
+	}
+}
+
+// StateHanded hands a state value of type User in a handler; the users the
+// block shows are not handed, so their unread fields stop it.
+templ StateHanded() {
+	{{ show := State(ctx, true) }}
+	{{ me := State(ctx, User{}) }}
+	{{ picked := State(ctx, User{}) }}
+	if show.Get() {
+		for _, u := range users {
+			<li>{ u.Name }</li>
+		}
+		<button { on.Click(func() { picked.Set(me.Get()) })... }>follow</button>
+	}
+}
+
+// Counted takes the users' length in a handler: a builtin hands nothing, so
+// it stops.
+templ Counted() {
+	{{ show := State(ctx, true) }}
+	{{ n := State(ctx, 0) }}
+	if show.Get() {
+		for _, u := range users {
+			<li>{ u.Name }</li>
+		}
+		<button { on.Click(func() { n.Set(len(users)) })... }>count</button>
+	}
+}
+
+// Scored computes an effect from each user: the computation is not a
+// handler, and score reads the name only, so it stops.
+templ Scored() {
+	{{ show := State(ctx, true) }}
+	{{ bonus := State(ctx, 0) }}
+	{{ total := State(ctx, 0) }}
+	if show.Get() {
+		for _, u := range users {
+			<li>{ u.Name }</li>
+			@Effect(score(u)+bonus.Get(), func(v int) { total.Set(v) })
+		}
+	}
+}
+
+// Appended hands each user to state through Append: a block.
+templ Appended() {
+	{{ show := State(ctx, true) }}
+	{{ list := State(ctx, []User{}) }}
+	if show.Get() {
+		for _, u := range users {
+			<li id={ u.Name }>{ u.Name } <button { on.Click(func() { list.Set(Append(list.Get(), u)) })... }>add</button></li>
+		}
+	}
+}
+
+// HandedAlias hands a row of a local alias of the users: a block.
+templ HandedAlias() {
+	{{ show := State(ctx, true) }}
+	{{ picked := State(ctx, User{}) }}
+	if show.Get() {
+		{{ us := users }}
+		for _, u := range us {
+			<li id={ u.Name }>{ u.Name } <button { on.Click(func() { picked.Set(u) })... }>pick</button></li>
+		}
+	}
+}
+
+// HandedIndex hands an index of the users: a block.
+templ HandedIndex() {
+	{{ show := State(ctx, true) }}
+	{{ picked := State(ctx, User{}) }}
+	if show.Get() && len(users) > 0 {
+		<p>{ users[0].Name }</p>
+		<button { on.Click(func() { picked.Set(users[0]) })... }>pick</button>
+	}
+}
+
+// HandedParens hands each user in parentheses: a block.
+templ HandedParens() {
+	{{ show := State(ctx, true) }}
+	{{ picked := State(ctx, User{}) }}
+	if show.Get() {
+		for _, u := range users {
+			<li id={ u.Name }>{ u.Name } <button { on.Click(func() { picked.Set((u)) })... }>pick</button></li>
+		}
+	}
+}
+
+// HandedField hands each resident's home: the home's fields count as
+// shown, the resident's email does not, so it stops.
+templ HandedField() {
+	{{ show := State(ctx, true) }}
+	{{ where := State(ctx, Address{}) }}
+	if show.Get() {
+		for _, r := range residents {
+			<li id={ r.Name }>{ r.Name } <button { on.Click(func() { where.Set(r.Home) })... }>where</button></li>
+		}
+	}
+}

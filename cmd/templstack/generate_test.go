@@ -343,12 +343,12 @@ func TestMissingDirectory(t *testing.T) {
 
 func TestWarningsDoNotFail(t *testing.T) {
 	dir := copyTree(t)
-	page := []byte("package a\n\nimport . \"github.com/yspoof/templstack/rx\"\n\ntempl Page() {\n\t{{ n := State(ctx, 1) }}\n\tif n.Get() > 0 {\n\t\t<p>{ n.Get() }</p>\n\t}\n}\n")
+	page := []byte("package a\n\nimport . \"github.com/yspoof/templstack/rx\"\n\ntempl Page() {\n\t{{ n := State(ctx, 1) }}\n\tif n.Get() > 0 {\n\t\t<script>x()</script>\n\t}\n}\n")
 	if err := os.WriteFile(filepath.Join(dir, "a/page.templ"), page, 0o666); err != nil {
 		t.Fatal(err)
 	}
 	status, stderr := runIn(t, dir, "generate", "a")
-	if want := "a/page.templ:7:5: warning: reads state but is rendered once on the server; to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument\n"; status != 0 || stderr != want {
+	if want := "a/page.templ:7:5: warning: reads state but is rendered once on the server; the browser cannot render it again because its body writes a <script> element (at page.templ:8:3); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument\n"; status != 0 || stderr != want {
 		t.Errorf("status %d, standard error %q; want 0, %q", status, stderr, want)
 	}
 }

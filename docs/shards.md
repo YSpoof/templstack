@@ -143,7 +143,11 @@ var addTask = ui.NewProc1("todos.add", func(cx *ui.Cx, title string) string {
 The answer is not swapped in: the browser compares it with the content on the
 page and changes only what differs, so an element the visitor works in stays
 the same element, with its focus, caret, selection, scroll position and typed
-text. A search field can sit inside the shard that lists its results.
+text. A search field can sit inside the shard that lists its results. The
+answer is parsed where the shard stands, as the page was: a shard inside an
+`<svg>` or `<math>` element updates SVG or MathML elements (HTML again in a
+`foreignObject` or `mtext`), and one in a `<tbody>` or `<select>` its rows or
+options.
 
 - An element is kept when the answer has one of the same tag at its place
   (for `input`, the same `type`); a text or comment at its place is kept too.
@@ -583,11 +587,15 @@ struct").
 render again, with no warning. So is a text that reads only signal arguments
 and calls a function of another package of the module: the server renders it,
 and it follows the argument by the shard's render (`docs/functions.md`,
-"Functions of other packages"). Reading state made inside the shard, a derived
-value, procedure state or another shard's state warns (test data `testdata/golden/shards`):
+"Functions of other packages"). Structure that reads state made inside the
+shard, a derived value, procedure state or another shard's state is a block
+the browser renders again (`docs/structure.md`); the shard's answer replaces
+it with the rest of its content. When the browser cannot render its body
+(`State` declared in it, a shard placed in it), it warns, with the construct
+that stops it before the hint (test data `testdata/golden/blockstops`):
 
 ```
-reads state that is not an argument of this shard, so a change of it does not render the shard again; pass the signal as an argument of the shard, or read it in a reactive text
+reads state that is not an argument of this shard, so a change of it does not render the shard again; the browser cannot render it again because its body declares state inside a shard (at stops.templ:15:6); pass the signal as an argument of the shard, or read it in a reactive text
 ```
 
 The state keeps its value all the same: the next render again starts from what

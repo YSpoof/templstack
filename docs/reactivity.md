@@ -318,8 +318,8 @@ before the page updates.
 A shard variable has the same two methods for its requests:
 `results.Pending()` while a render of it is queued or under way, and
 `results.Failed()` for the last failed one, shared by every instance of the
-shard on the page (`docs/shards.md`). Like procedure state, both count as state
-for the generator's warnings: a plain `if results.Pending()` is rendered once.
+shard on the page (`docs/shards.md`). Like procedure state, both count as state:
+a plain `if results.Pending()` follows them in the browser (`docs/structure.md`).
 
 ## Optimistic values
 
@@ -643,29 +643,33 @@ for an event without one and for any other detail: a custom event of another
 script may carry an object, which never reaches a handler. The text is data:
 `{ msg.Get() }` shows it escaped, never as markup.
 
-## What still renders only on the server
+## Structure that follows state
 
-`if`, `for` and `switch` run once, on the server. When their header reads
-state, the generator warns at the header (`testdata/golden/shards`):
+`if`, `for` and `switch` whose header reads state are rendered again in the
+browser whenever that state changes, with no request (`docs/structure.md`):
+
+```templ
+if open.Get() {
+	<section>...</section>
+}
+```
+
+A structure whose body the browser cannot render (a shard placed in it, a
+`<script>`, `class={ ... }`) is rendered once on the server, and the generator
+warns at its header with the construct that stops it (`golden/plainstate`):
 
 ```
-warning: reads state but is rendered once on the server; to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+warning: reads state but is rendered once on the server; the browser cannot render it again because its body writes class={ ... } (at state.templ:10:6); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
 ```
 
 Inside a shard, structure that reads a signal argument is current after every
-render again, with no warning; reading state created inside the shard, a
-derived value or procedure state warns (`docs/shards.md`):
-
-```
-warning: reads state that is not an argument of this shard, so a change of it does not render the shard again; pass the signal as an argument of the shard, or read it in a reactive text
-```
-
-A read of a derived value or procedure state (`save.Pending()`) counts as
-reading state, as do `class={ ... }` and `style={ ... }` (`golden/plainstate`):
+render again; reading state created inside the shard, a derived value or
+procedure state makes a block too (`docs/shards.md`). Outside a block,
+`class={ ... }` and `style={ ... }` that read state warn:
 
 ```
 warning: reads state but is rendered once on the server; class does not follow state, write it with { Class(static, name, condition)... }
 ```
 
-To show and hide, use `hidden?={ ... }` or a class toggle. To change which
-branch or items show, use a shard (`docs/shards.md`).
+`//templstack:static` before a structure keeps it rendered once
+(`docs/structure.md`, Opt-out).

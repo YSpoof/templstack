@@ -372,6 +372,8 @@ const sameEncoded = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * (storageState.js), which every declaration of its area and key shares.
  */
 export const decodeSignal = (entry, ctx, declared = null) => {
+  // A live payload (liveEntry) passes the signal itself; JSON cannot.
+  if (signalInfo.has(entry)) return entry;
   const s = declareSignal(entry, ctx, declared);
   return storedOf.get(s) ?? s;
 };
@@ -578,7 +580,7 @@ const shard = (name, ctx) => {
 /**
  * lookup returns the expression function and its capture types for ref.
  */
-const lookup = (ref, table) => {
+export const lookup = (ref, table) => {
   check(typeof ref === "string" && reference.test(ref), () => `reference ${JSON.stringify(ref)} is not key.index`);
   const [key, index] = ref.split(".");
   const entries = Object.hasOwn(table, key) ? table[key] : undefined;
@@ -623,6 +625,11 @@ export const bind = (spec, ctx, setup) => {
   const ref = space < 0 ? spec : spec.slice(0, space);
   try {
     check(space > 0, "marker has no payload");
+    if (spec[space + 1] === "@") {
+      const { fn, captures } = liveEntry(ctx, ref, spec.slice(space + 1));
+      setup(ref, fn, captures);
+      return;
+    }
     // The reference first: a bad one is reported as such.
     const [fn, types] = lookup(ref, ctx.table);
     const captures = decodeCaptures(JSON.parse(spec.slice(space + 1)), types, ctx);
@@ -630,6 +637,20 @@ export const bind = (spec, ctx, setup) => {
   } catch (error) {
     reportSkipped(`templstack: binding ${ref} skipped`, error);
   }
+};
+
+/**
+ * liveEntry returns the entry of the live payload "@N" of the marker ref:
+ * entry N of ctx.live, the list of live values a block's render in the
+ * browser made for its markers (blockRender.js). Only the walk of such a
+ * render carries ctx.live; a page or a shard answer cannot name its entries.
+ */
+export const liveEntry = (ctx, ref, payload) => {
+  check(ctx.live !== undefined, "a live payload outside a render in the browser");
+  check(/^@(0|[1-9][0-9]*)$/.test(payload), "malformed live payload");
+  const entry = ctx.live[Number(payload.slice(1))];
+  check(entry?.ref === ref, () => `live payload ${payload} is not of ${ref}`);
+  return entry;
 };
 
 /**

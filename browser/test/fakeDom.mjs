@@ -105,7 +105,7 @@ class Node {
 
   /**
    * The document at the root of the tree, or the one that owns a tree
-   * outside any: a template's content its template's, a tree h() built
+   * outside any: a template's content its inert one, a tree h() built
    * alone the document of trees built so, as in browsers every node has
    * one.
    */
@@ -635,9 +635,9 @@ export class Fragment extends Node {
 }
 
 /**
- * Template stands for a template element. Setting innerHTML does not parse:
- * it looks the HTML up in the document's fragments, which a test fills with
- * functions that build the nodes, and fails for HTML the test did not expect.
+ * Template stands for a template element; its content is in an inert
+ * document sharing the page's fragments and token. innerHTML does not parse:
+ * it calls the build a test set in fragments for the HTML, or fails.
  */
 export class Template extends Element {
   #content = new Fragment();
@@ -649,8 +649,8 @@ export class Template extends Element {
 
   constructor(document) {
     super("template");
-    this.#document = document;
-    setHome(this.#content, document);
+    this.#document = Object.assign(new Document(), { fragments: document.fragments, markerToken: document.markerToken });
+    setHome(this.#content, this.#document);
   }
 
   set innerHTML(html) {

@@ -20,8 +20,8 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // is never changed in place: Append, With and Without return a new slice,
 // and Set stores it. A field of a struct is changed in a copy.
 //
-// A for loop of a template runs once, on the server, so the browser shows
-// the list as one text that a function literal builds from the slice.
+// The for loop reads the signal, so the browser renders the list again
+// whenever it changes (docs/structure.md).
 //
 //templstack:page
 func Lists() templ.Component {
@@ -43,19 +43,6 @@ func Lists() templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		todos := State(ctx, []todo{{Title: "write", Done: true}, {Title: "test", Done: false}})
 		count := templstackref.DerivedRef(ctx, "0f29cc30.0", len(todos.Get()), todos)
-		summary := templstackref.DerivedRef(ctx, "0f29cc30.1", func() string {
-			text := ""
-			for i, t := range todos.Get() {
-				if i > 0 {
-					text += ", "
-				}
-				text += t.Title
-				if t.Done {
-					text += " (done)"
-				}
-			}
-			return text
-		}(), todos)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Lists</title><link rel=\"icon\" href=\"data:,\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -68,7 +55,7 @@ func Lists() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("0f29cc30.2", count.Get(), count).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("0f29cc30.1", count.Get(), count).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -84,7 +71,7 @@ func Lists() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0f29cc30.3", func() { todos.Set(Append(todos.Get(), todo{Title: "item " + Format(count.Get()+1), Done: false})) }, todos, count))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0f29cc30.2", func() { todos.Set(Append(todos.Get(), todo{Title: "item " + Format(count.Get()+1), Done: false})) }, todos, count))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -110,11 +97,11 @@ func Lists() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0f29cc30.4", func() { todos.Set(Without(todos.Get(), 0)) }, todos))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0f29cc30.3", func() { todos.Set(Without(todos.Get(), 0)) }, todos))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "0f29cc30.5", count.Get() == 0, count))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "0f29cc30.4", count.Get() == 0, count))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -140,7 +127,7 @@ func Lists() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0f29cc30.6", func() {
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "0f29cc30.5", func() {
 				if len(todos.Get()) > 0 {
 					first := todos.Get()[0]
 					first.Done = !first.Done
@@ -150,7 +137,7 @@ func Lists() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "0f29cc30.7", count.Get() == 0, count))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "0f29cc30.6", count.Get() == 0, count))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -164,15 +151,58 @@ func Lists() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">Toggle the first</button></p><p class=\"summary\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">Toggle the first</button></p><ul class=\"todos\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("0f29cc30.8", summary.Get(), summary).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0f29cc30.7", todos); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</p></body></html>")
+		for _, t := range todos.Get() {
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<li")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "li", templstackref.ClassRef(ctx, "", templstackref.Toggle("done", "", t.Done)))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, ">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var2 string
+			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(t.Title)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/lists/app.templ`, Line: 44, Col: 51}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</li>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</ul></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -184,6 +214,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("0f29cc30", "[[(todos) => $.length(todos.get()), [\"s[{Title:t,Done:b}]\"]], [(todos) => (() => { let text = \"\"; for (let range$ = todos.get(), for$ = 0n; for$ < range$.length; for$++) { let i = for$; let t = range$[for$]; { if ((i > 0n)) { text = (text + \", \"); } text = (text + t.Title); if (t.Done) { text = (text + \" (done)\"); } } } return text; })(), [\"s[{Title:t,Done:b}]\"]], [(count) => count.get(), [\"si\"]], [(todos, count) => () => { todos.set($.append(todos.get(), [({Title: (\"item \" + $.text($.add(count.get(), 1n))), Done: false})])); }, [\"s[{Title:t,Done:b}]\", \"si\"]], [(todos) => () => { todos.set($.remove(todos.get(), 0n)); }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(todos) => () => { if (($.length(todos.get()) > 0n)) { let first = $.index(todos.get(), 0n); first = $.put((!first.Done), first, \"Done\"); todos.set($.replace(todos.get(), 0n, first)); } }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(summary) => summary.get(), [\"st\"]]]")
-	templstackref.RegisterCaptures("0f29cc30", [][]string{{"s[{Title:t,Done:b}]"}, {"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]", "si"}, {"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]"}, {"si"}, {"st"}})
+	templstackui.RegisterScript("0f29cc30", "[[(todos) => $.length(todos.get()), [\"s[{Title:t,Done:b}]\"]], [(count) => count.get(), [\"si\"]], [(todos, count) => () => { todos.set($.append(todos.get(), [({Title: (\"item \" + $.text($.add(count.get(), 1n))), Done: false})])); }, [\"s[{Title:t,Done:b}]\", \"si\"]], [(todos) => () => { todos.set($.remove(todos.get(), 0n)); }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(todos) => () => { if (($.length(todos.get()) > 0n)) { let first = $.index(todos.get(), 0n); first = $.put((!first.Done), first, \"Done\"); todos.set($.replace(todos.get(), 0n, first)); } }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((todos) => todos.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_t = s1[i1];\n    o += \"<li\";\n    o += b.classes(\"\", [[\"done\", null, ((t_Done) => t_Done)(v_t[\"Done\"])]]);\n    o += \">\";\n    o += b.esc(((t_Title) => t_Title)(v_t[\"Title\"]));\n  o += \"</li>\";\n  }\n}\nreturn o;\n}, [\"s[{Title:t,Done:b}]\"]]]")
+	templstackref.RegisterCaptures("0f29cc30", [][]string{{"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]", "si"}, {"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]"}})
 }

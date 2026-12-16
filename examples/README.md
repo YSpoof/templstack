@@ -60,7 +60,7 @@ Reading order for a newcomer:
 | [leave_guard](leave_guard) | `ConfirmLeave`: asking before unsaved input is lost, and where it cannot ask | `docs/navigation.md` |
 | [links](links) | typed links from `//templstack:links`: one function for each page | `docs/routing.md` |
 | [listeners](listeners) | two route trees on two listeners: each `Handler()` serves only its own tree, `//templstack:attach`, `ui.Hosts` and `ui.PlainHTTP` on plain HTTP | `docs/trees.md`, `docs/listeners.md`, `docs/security.md` |
-| [lists](lists) | structs and slices in state: `Append`, `With`, `Without` | `docs/reactivity.md` |
+| [lists](lists) | structs and slices in state: `Append`, `With`, `Without`, shown by a `for` loop the browser renders again | `docs/reactivity.md`, `docs/structure.md` |
 | [live](live) | a local tool: a job's progress in every open window through a live shard (`ui.Live`, `ui.Invalidate` from the job's goroutine), and a stop button that sends every window to `/stopped` and shuts the server down; an inbox per account on `/inbox` (`ui.Audience`, `ui.InvalidateFor`); a team's board on `/plans` whose handlers run to their end while the board renders again mid-call | `docs/liveshards.md`, `docs/shards.md` |
 | [marks](marks) | the pending mark of a slow navigation and the current-page mark, shown by CSS | `docs/navigation.md` |
 | [middleware](middleware) | a `middleware.go` guarding a directory's pages, a procedure, a shard and the code below it, and a logger at the root | `docs/server.md`, `docs/middleware.md` |
@@ -91,6 +91,7 @@ Reading order for a newcomer:
 | [snapshots](snapshots) | `Snapshot`: a draft kept with the history entry, back after a link or another site | `docs/reactivity.md`, `docs/navigation.md` |
 | [statuses](statuses) | `ui.Fail` in a page and a layout, `cx.Fail` in a procedure, an error page that shows the status, `ui.NotFound` | `docs/server.md`, `docs/routing.md` |
 | [stored](stored) | `LocalStorage` and `SessionStorage`: favourites on every card and in a deferred grid, a second tab that follows, a tip closed for the tab | `docs/storedstate.md`, `docs/shards.md` |
+| [structure](structure) | `if`, `for` and `switch` that follow state with no request: a list filtered as you type with keyed rows, a panel made in the browser whose handler timer outlives it and whose `Effect` timer does not, a list from `LocalStorage`, rows with their own `State`, a block inside a shard, 1000 rows at `/many` | `docs/structure.md` |
 | [streams](streams) | `ui.NewStream1` and `Each`: values arriving one by one, `Pending`, `Failed`; a clock that stays open (`ui.NoLimit`, `ui.Restart`) | `docs/server.md` |
 | [styles](styles) | Tailwind CSS: `styles/app.css`, the built stylesheet, `@ui.Styles()` | `docs/styles.md` |
 | [toasts](toasts) | a toast stack with no script: `on.Flash` for the flash of an answer in place, `on.Failure` for a failed request, `ui.Flashed` for a redirect's, counted down by `on.Interval` | `docs/triggers.md`, `docs/sessions.md` |

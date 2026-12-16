@@ -86,6 +86,7 @@ type signalState[T any] struct {
 // and every shard request sends it back.
 func State[T any](ctx context.Context, initial T) Signal[T] {
 	rc, id := render.NextState(ctx, reflect.TypeFor[T]())
+	rc.RecordState(id) // for the block around it, if any
 	if sent, ok := rc.Restored(id, reflect.TypeFor[T]()); ok {
 		initial = sent.Interface().(T)
 	}

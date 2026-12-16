@@ -431,13 +431,14 @@ SHALL report a warning at the attribute and SHALL NOT fail.
 ### Requirement: Derived values and procedure state count as state
 Every check of the generator that depends on whether an expression reads
 state SHALL treat a read of a derived value, or of the `Pending` or `Failed`
-of a procedure or a shard, like a read of a signal: the warnings for a plain
-`if`, `for`, `class` or `style` that reads state, and the failures for an
+of a procedure or a shard, like a read of a signal: a plain `if`, `for` or
+`switch` that reads state becomes a block the browser renders again, the
+warnings for `class` or `style` that read state, and the failures for an
 expression that cannot be translated.
 
 #### Scenario: Plain if over a derived value
 - **WHEN** a template writes `if total.Get() > 10 { ... }` with `total` a derived value
-- **THEN** generation warns, as for a signal, that the condition is rendered once
+- **THEN** the condition is a block, as for a signal, and follows `total` in the browser
 
 #### Scenario: Untranslatable expression over procedure state
 - **WHEN** a template writes `{ strings.ToUpper(save.Failed()) }`
@@ -445,7 +446,7 @@ expression that cannot be translated.
 
 #### Scenario: Plain if over shard state
 - **WHEN** a page writes `if results.Pending() { ... }`
-- **THEN** generation warns, as for a signal, that the condition is rendered once
+- **THEN** the condition is a block, as for a signal
 
 ### Requirement: Values of another render are refused
 `Bind`, `BindAt`, `BindField` and `BindGroup` SHALL refuse a signal that
@@ -511,7 +512,7 @@ slice of signals, as much as a plain variable.
 
 #### Scenario: Signal from a method
 - **WHEN** a template writes `if cart.Total().Get() > 10 { ... }` with `Total` a method that returns a signal
-- **THEN** generation warns, as for a plain signal, that the condition is rendered once
+- **THEN** the condition reads state, as for a plain signal, and is a block when its header and body translate
 
 #### Scenario: Element of a slice of signals
 - **WHEN** a template writes `{ rows[i].Get() }` with `rows` a slice of signals

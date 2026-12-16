@@ -233,6 +233,34 @@ test("a shard answer superseded while its module loads changes nothing", async (
   assert.deepEqual(errors, []);
 });
 
+// A shard answer holding a block of moduleA's table: the module loads before
+// the block binds, and the block renders again in the browser from then on.
+// A mutation's inline answer lands through the same send (shardSend.js ride).
+test("a shard answer holding a block loads the block's module before binding it", async (t) => {
+  const errors = captureErrors(t);
+  const { fetch, requests } = fakeFetch();
+  const doc = makeDocument(h("div", {}, comment("ts# panel 1 defer []"), "loading", comment("/ts#")));
+  const answer = `<!--ts% aaaa.0 [["1:0","b",false]]--><!--/ts%--><!--ts= {"m":["${moduleA}"]}-->`;
+  doc.fragments.set(answer, () => [comment('ts% aaaa.0 [["1:0","b",false]]'), comment("/ts%"), comment(`ts= {"m":["${moduleA}"]}`)]);
+  doc.fragments.set("<p>open</p>", () => [h("p", {}, "open")]);
+  const table = {};
+  const fake = importer();
+  installCode(doc, table, fake.importModule);
+  const owner = start(doc, table, { fetch });
+  await settle();
+  requests[0].respond(200, "text/html", answer);
+  await settled();
+  assert.deepEqual(fake.imports, [moduleA]);
+  assert.equal(doc.textContent, "loading", "not bound before the module");
+  fake.resolve(moduleA, { default: { aaaa: [[(open) => (b) => (open.get() ? "<p>open</p>" : ""), ["sb"]]] } });
+  await settled();
+  assert.equal(doc.textContent, "");
+  owner.signals.get('"1:0"').set(true);
+  await settled();
+  assert.equal(doc.textContent, "open", "the block rendered again");
+  assert.deepEqual(errors, []);
+});
+
 test("an answer without member m is not parsed for code", () => {
   let parsed = 0;
   const doc = { createElement: () => ({ set innerHTML(_) { parsed++; }, content: { childNodes: [] } }) };

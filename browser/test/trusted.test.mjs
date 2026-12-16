@@ -52,18 +52,20 @@ test("the policy is created once, named templstack, without createScript", async
   assert.equal(name, "templstack");
   assert.deepEqual(Object.keys(rules).sort(), ["createHTML", "createScriptURL"]);
   trusted.answerHtml("<p>a</p>");
+  trusted.renderedHtml("<p>b</p>");
   trusted.workerUrl();
   assert.equal(factory.created.length, 1, "no creation per call");
-  assert.deepEqual(Object.keys(trusted).sort(), ["answerHtml", "workerUrl"]);
+  assert.deepEqual(Object.keys(trusted).sort(), ["answerHtml", "renderedHtml", "workerUrl"]);
 });
 
-test("answerHtml hands back the policy's TrustedHTML of the text unchanged", async (t) => {
+test("answerHtml and renderedHtml hand back the policy's TrustedHTML of the text unchanged", async (t) => {
   const trusted = await load(t, fakeTrustedTypes());
   const html = '<p onclick="x()">a</p><script>alert(1)</script>';
-  const value = trusted.answerHtml(html);
-  assert.ok(value instanceof Trusted);
-  assert.equal(value.kind, "TrustedHTML");
-  assert.equal(value.text, html, "a funnel, not a sanitizer");
+  for (const value of [trusted.answerHtml(html), trusted.renderedHtml(html)]) {
+    assert.ok(value instanceof Trusted);
+    assert.equal(value.kind, "TrustedHTML");
+    assert.equal(value.text, html, "a funnel, not a sanitizer");
+  }
 });
 
 test("workerUrl blesses the worker's address; the policy refuses any other script URL", async (t) => {
@@ -81,6 +83,7 @@ test("workerUrl blesses the worker's address; the policy refuses any other scrip
 test("without Trusted Types the helpers return plain strings", async (t) => {
   const trusted = await load(t, undefined);
   assert.equal(trusted.answerHtml("<p>a</p>"), "<p>a</p>");
+  assert.equal(trusted.renderedHtml("<p>b</p>"), "<p>b</p>");
   assert.equal(trusted.workerUrl(), worker);
 });
 
@@ -94,6 +97,7 @@ test("a refused policy is reported once and the helpers fall back to strings", a
   assert.match(errors[0][0], /^templstack: the Trusted Types policy templstack was refused; add it to the Content-Security-Policy as trusted-types templstack/);
   assert.equal(errors[0][1], refused);
   assert.equal(trusted.answerHtml("<p>a</p>"), "<p>a</p>");
+  assert.equal(trusted.renderedHtml("<p>b</p>"), "<p>b</p>");
   assert.equal(trusted.workerUrl(), worker);
   assert.equal(errors.length, 1, "once, not per call");
 });

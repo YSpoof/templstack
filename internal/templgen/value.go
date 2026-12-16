@@ -119,17 +119,37 @@ func (r *rewriter) translate(expr ast.Expr, options ...transpile.Option) (transp
 // Go compiler from fusing it with an addition: the browser never fuses, so
 // the server's first render could differ in the last bit.
 func (r *rewriter) wrapped(expr ast.Expr, js transpile.JS) (string, bool) {
-	type insert struct {
-		at, size int
-		text     string
-		open     bool
+	inserts, bad := r.productInserts(js)
+	if bad != nil {
+		r.errorAt(bad.Pos(), "cannot name the type "+types.TypeString(r.pkg.Info.Types[bad].Type, nil)+" here, which the product needs as a conversion; import its package")
+		return "", false
 	}
+	start, end := r.offset(expr.Pos()), r.offset(expr.End())
+	edits := make([]edit, len(inserts))
+	for i, in := range inserts {
+		edits[i] = edit{in.at - start, in.at - start, in.text}
+	}
+	// A form's Error inside is rewritten too; it holds no product.
+	edits = append(edits, r.innerForms(start, end)...)
+	return string(apply(r.f.src[start:end], edits)), true
+}
+
+// insert is a conversion's text inserted at an offset of the generated Go.
+type insert struct {
+	at, size int
+	text     string
+	open     bool
+}
+
+// productInserts returns the conversions that wrap each floating-point
+// product of js in its own type, in the order apply needs, or the product
+// whose type the generated file cannot name.
+func (r *rewriter) productInserts(js transpile.JS) ([]insert, *ast.BinaryExpr) {
 	var inserts []insert
 	for _, p := range js.FloatProducts {
 		typ, ok := r.typeName(r.pkg.Info.Types[p].Type)
 		if !ok {
-			r.errorAt(p.Pos(), "cannot name the type "+types.TypeString(r.pkg.Info.Types[p].Type, nil)+" here, which the product needs as a conversion; import its package")
-			return "", false
+			return nil, p
 		}
 		size := int(p.End() - p.Pos())
 		inserts = append(inserts, insert{r.offset(p.Pos()), size, typ + "(", true}, insert{r.offset(p.End()), size, ")", false})
@@ -150,14 +170,7 @@ func (r *rewriter) wrapped(expr ast.Expr, js transpile.JS) (string, bool) {
 		}
 		return cmp.Compare(a.size, b.size)
 	})
-	start, end := r.offset(expr.Pos()), r.offset(expr.End())
-	edits := make([]edit, len(inserts))
-	for i, in := range inserts {
-		edits[i] = edit{in.at - start, in.at - start, in.text}
-	}
-	// A form's Error inside is rewritten too; it holds no product.
-	edits = append(edits, r.innerForms(start, end)...)
-	return string(apply(r.f.src[start:end], edits)), true
+	return inserts, nil
 }
 
 // typeName returns how the generated file names t.
@@ -201,5 +214,9 @@ func (r *rewriter) add(js transpile.JS) string {
 	list := strings.Join(types, ", ")
 	r.types = append(r.types, "{"+list+"}")
 	r.table = append(r.table, "["+js.Source+", ["+list+"]]")
-	return r.key + "." + strconv.Itoa(len(r.table)-1)
+	ref := r.key + "." + strconv.Itoa(len(r.table)-1)
+	if r.current != nil {
+		r.current.refs, r.current.js = append(r.current.refs, ref), append(r.current.js, js)
+	}
+	return ref
 }

@@ -7,7 +7,7 @@
 
 import { text } from "./expr.js";
 import { get, getAttribute, has, hasAttribute, localName, ownerDocument } from "./dom.js";
-import { check, decodeSignal, isScalarType, own, signalInfo } from "./wire.js";
+import { check, decodeSignal, isScalarType, liveEntry, own, signalInfo } from "./wire.js";
 import { reportSkipped } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
 import { listenOwned, pendingWrites } from "./handlers.js";
@@ -384,13 +384,18 @@ const targetOf = (payload, ctx) => {
 
 /**
  * bindModel binds data-ts-model's value: PAYLOAD, or PAYLOAD OPTIONS. The
- * payload is JSON and ends with ], which no option holds.
+ * payload is JSON and ends with ], which no option holds; in a render in the
+ * browser it is @N, a live entry (wire.js liveEntry) whose model holds the
+ * signal itself.
  */
 export const bindModel = (el, value, ctx) => {
   try {
-    const space = value.endsWith("]") ? -1 : value.lastIndexOf(" ");
+    const live = value.startsWith("@");
+    const jsonSpace = value.endsWith("]") ? -1 : value.lastIndexOf(" ");
+    const space = live ? value.indexOf(" ") : jsonSpace;
     const options = space < 0 ? null : parseModelOptions(value.slice(space + 1));
-    const payload = JSON.parse(space < 0 ? value : value.slice(0, space));
+    const text = space < 0 ? value : value.slice(0, space);
+    const payload = live ? liveEntry(ctx, "model", text).model : JSON.parse(text);
     check(Array.isArray(payload) && payload.length >= 1 && payload.length <= 3, "payload must be [signal], [signal, value], [signal, [field]] or [signal, key, field]");
     const target = targetOf(payload, ctx);
     const { s, kind: code, what, radioValue } = target;

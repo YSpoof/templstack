@@ -9,7 +9,7 @@ import { fakeTrustedTypes, trustedText } from "./fakeTrustedTypes.mjs";
 
 const factory = fakeTrustedTypes();
 globalThis.trustedTypes = factory;
-const { parseHtml } = await import("../shardRequest.js");
+const { parseHtml, parseRendered } = await import("../shardRequest.js");
 const { register } = await import("../workerRegister.js");
 const { serverUrl } = await import("../procedure.js");
 const { link, setup } = await import("./navigateApiFake.mjs");
@@ -22,7 +22,7 @@ test("the runtime creates one policy, templstack, for all its modules", () => {
   );
 });
 
-test("a shard's HTML reaches innerHTML as the policy's TrustedHTML", () => {
+test("a shard's HTML and a block's markup reach innerHTML as the policy's TrustedHTML", () => {
   const seen = [];
   class Fragment {
     get childNodes() {
@@ -43,7 +43,8 @@ test("a shard's HTML reaches innerHTML as the policy's TrustedHTML", () => {
     }
   }
   parseHtml("<li>milk</li>", new Doc());
-  assert.deepEqual(seen, ["<li>milk</li>"]);
+  parseRendered("<li>tea</li>", new Doc());
+  assert.deepEqual(seen, ["<li>milk</li>", "<li>tea</li>"], "a block's markup the runtime rendered too");
 });
 
 test("a page fetched for a navigation in place reaches DOMParser as the policy's TrustedHTML", async (t) => {

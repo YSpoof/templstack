@@ -3,7 +3,6 @@ package templgen
 import (
 	"fmt"
 	"go/ast"
-	"go/scanner"
 	"go/token"
 	"go/types"
 	"path/filepath"
@@ -59,8 +58,12 @@ const rendersOnceHint = "; to render it again when the state changes, make the c
 const shardRule = "; a component is treated as a shard when its package passes it directly to ui.NewShard0 to NewShard3"
 
 // shardLocal is the warning for if, for and switch in a shard that read
-// state the shard does not take as an argument.
-const shardLocal = "reads state that is not an argument of this shard, so a change of it does not render the shard again; pass the signal as an argument of the shard, or read it in a reactive text"
+// state the shard does not take as an argument; shardLocalHint ends it.
+const (
+	shardLocal     = shardLocalHead + shardLocalHint
+	shardLocalHead = "reads state that is not an argument of this shard, so a change of it does not render the shard again"
+	shardLocalHint = "; pass the signal as an argument of the shard, or read it in a reactive text"
+)
 
 // prefixColumn is where the source map places the text a rewrite adds: far
 // beyond the end of any template line.
@@ -89,6 +92,9 @@ type implicitPass struct {
 	shard *shardScope
 	// signalParams is set inside a template that takes a signal.
 	signalParams bool
+	// inBlock counts the candidates for a block around the node (blockcheck.go);
+	// static counts the structures opted out with //templstack:static.
+	inBlock, static int
 }
 
 // implicit rewrites the reactive plain expressions of f's tree, using the
@@ -98,6 +104,7 @@ type implicitPass struct {
 // the place of a position in the package (places).
 func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, where func(token.Pos) string) (changed bool, errs, warns ErrorList) {
 	p := &implicitPass{f: f, info: pkg.Info, fset: pkg.Fset, files: pkg.Files, where: where}
+	f.candidates = map[parser.Node]*candidate{}
 	var err *Error
 	if p.ast, p.tf, err = f.syntax(pkg); err != nil {
 		return false, ErrorList{*err}, nil
@@ -126,11 +133,22 @@ func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, wher
 // a template or an element), not only the leading and trailing ones.
 func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) []parser.Node {
 	out := make([]parser.Node, 0, len(nodes))
-	prevRewritten := false // then the space after it is written already
+	prevRewritten := false       // then the space after it is written already
+	var static *parser.GoComment // //templstack:static before the node
 	for i, n := range nodes {
 		if all && isWhitespace(n) {
 			out = append(out, n) // templ drops it
 			continue
+		}
+		if isWhitespace(n) {
+			out = append(out, n)
+			prevRewritten = false
+			continue
+		}
+		optOut := static
+		static = staticDirectiveOf(n)
+		if optOut != nil && !isStructure(n) {
+			p.warnAt(optOut.Range.From, staticAlone)
 		}
 		rewritten := prevRewritten
 		prevRewritten = false
@@ -178,21 +196,27 @@ func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) [
 		case *parser.CallTemplateExpression:
 			p.componentArgs(n.Expression)
 		case *parser.IfExpression:
-			p.structure(n.Expression)
+			headers := []parser.Expression{n.Expression}
+			for _, e := range n.ElseIfs {
+				headers = append(headers, e.Expression)
+			}
+			leave := p.structure(n, headers, optOut)
 			n.Then = p.nodes(n.Then, next, false)
 			for j := range n.ElseIfs {
-				p.structure(n.ElseIfs[j].Expression)
 				n.ElseIfs[j].Then = p.nodes(n.ElseIfs[j].Then, next, false)
 			}
 			n.Else = p.nodes(n.Else, next, false)
+			leave()
 		case *parser.ForExpression:
-			p.structure(n.Expression)
+			leave := p.structure(n, []parser.Expression{n.Expression}, optOut)
 			n.Children = p.nodes(n.Children, next, false)
+			leave()
 		case *parser.SwitchExpression:
-			p.structure(n.Expression)
+			leave := p.structure(n, []parser.Expression{n.Expression}, optOut)
 			for j := range n.Cases {
 				n.Cases[j].Children = p.nodes(n.Cases[j].Children, next, false)
 			}
+			leave()
 		}
 		out = append(out, n)
 	}
@@ -323,7 +347,8 @@ func (p *implicitPass) attributes(attrs []parser.Attribute) {
 			case isEventHandler(lower):
 				continue // script, templ's business; handlers of templstack are spreads of On
 			case lower == "class" || lower == "style":
-				if expr, _, _ := p.goExpr(a.Expression); expr != nil && p.readsState(expr) {
+				// Inside a candidate for a block, the block's warning names it.
+				if expr, _, _ := p.goExpr(a.Expression); expr != nil && p.inBlock == 0 && p.readsState(expr) {
 					p.warn(a.Expression, rendersOnce+"; "+lower+" does not follow state, write it with "+toggleForms[lower])
 				}
 			default:
@@ -331,7 +356,7 @@ func (p *implicitPass) attributes(attrs []parser.Attribute) {
 				if expr != nil && isBool(p.info.Types[expr].Type) {
 					// templ writes a bool here as the text true or false,
 					// while a binding adds or removes the attribute.
-					if p.readsState(expr) {
+					if p.inBlock == 0 && p.readsState(expr) {
 						p.warn(a.Expression, rendersOnce+"; write "+key.Name+"?={ ... } for an attribute that follows it")
 					}
 					continue
@@ -349,7 +374,9 @@ func (p *implicitPass) attributes(attrs []parser.Attribute) {
 				attrs[i] = &parser.SpreadAttributes{Expression: p.attr(key.Name, a.Expression, start, end), Range: a.Range}
 			}
 		case *parser.ConditionalAttribute:
-			p.structure(a.Expression)
+			if p.inBlock == 0 && p.static == 0 {
+				p.structureWarning(a.Expression)
+			}
 			p.attributes(a.Then)
 			p.attributes(a.Else)
 		}
@@ -530,91 +557,16 @@ func (p *implicitPass) formRead(call *ast.CallExpr) string {
 	return s.Obj().Name()
 }
 
-// structure warns when the header of an if, for or switch reads state: the
-// browser never renders the block again.
-func (p *implicitPass) structure(e parser.Expression) {
-	start, ok := p.target(e)
-	if !ok {
-		return
-	}
-	end := start + token.Pos(len(e.Value))
-	found := false
-	ast.Inspect(p.ast, func(n ast.Node) bool {
-		if found || n == nil || n.End() <= start || n.Pos() >= end {
-			return false
-		}
-		found = p.isLocalState(n)
-		return !found
-	})
-	switch {
-	case !found:
-	case p.shard != nil:
-		p.warn(e, shardLocal)
-	case p.signalParams:
-		p.warn(e, rendersOnce+rendersOnceHint+shardRule)
-	default:
-		p.warn(e, rendersOnce+rendersOnceHint)
-	}
-}
-
 // goExpr returns the generated Go expression that templ copied from e, and
 // where it stands in e.Value, which may hold spaces and comments around it;
 // or nil when there is not exactly one.
 func (p *implicitPass) goExpr(e parser.Expression) (expr ast.Expr, start, end int) {
-	pos, ok := p.target(e)
-	if !ok {
-		return nil, 0, 0
-	}
-	start, end, ok = tokenSpan(e.Value)
-	if !ok {
-		return nil, 0, 0
-	}
-	from, to := pos+token.Pos(start), pos+token.Pos(end)
-	ast.Inspect(p.ast, func(n ast.Node) bool {
-		if expr != nil || n == nil || n.End() <= from || n.Pos() > from {
-			return false
-		}
-		if x, ok := n.(ast.Expr); ok && n.Pos() == from && n.End() == to {
-			expr = x
-		}
-		return true
-	})
-	return expr, start, end
-}
-
-// tokenSpan returns where the Go tokens of value start and end, without the
-// spaces and comments around them.
-func tokenSpan(value string) (start, end int, ok bool) {
-	fset := token.NewFileSet()
-	var s scanner.Scanner
-	s.Init(fset.AddFile("", -1, len(value)), []byte(value), nil, 0)
-	start = -1
-	for {
-		pos, tok, lit := s.Scan()
-		if tok == token.EOF {
-			return start, end, start >= 0
-		}
-		if tok == token.SEMICOLON && lit == "\n" {
-			continue // inserted by the scanner
-		}
-		offset := int(pos) - 1 // the file's base is 1
-		if start < 0 {
-			start = offset
-		}
-		if lit == "" {
-			lit = tok.String()
-		}
-		end = offset + len(lit)
-	}
+	return findExpr(p.f, p.ast, p.tf, e)
 }
 
 // target returns the position in the generated Go where templ wrote e.
 func (p *implicitPass) target(e parser.Expression) (token.Pos, bool) {
-	tgt, ok := p.f.sourceMap.TargetPositionFromSource(e.Range.From.Line, e.Range.From.Col)
-	if !ok || int(tgt.Line)+1 > p.tf.LineCount() {
-		return token.NoPos, false
-	}
-	return p.tf.LineStart(int(tgt.Line)+1) + token.Pos(tgt.Col), true
+	return templTarget(p.f, p.tf, e)
 }
 
 // readsState reports whether expr reads state the browser can change and

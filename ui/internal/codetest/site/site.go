@@ -48,7 +48,7 @@ func Badge() templ.Component { return ref.TextRef("a0000001.1", "root") }
 // Badges are the badges /leak/NAME and its siblings in the sections
 // render, by NAME.
 var Badges = map[string]func() templ.Component{
-	"root": Badge, "account": account.Badge, "users": users.Badge, "admin": admin.Badge, "staff": staff.Badge,
+	"root": Badge, "account": account.Badge, "accountBlock": account.Block, "users": users.Badge, "admin": admin.Badge, "staff": staff.Badge,
 	"kit": kit.Badge, "adminIcon": admin.Icon, "adminLogo": admin.Logo, "adminOther": admin.Other,
 }
 

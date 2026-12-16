@@ -289,11 +289,13 @@ spread on an element) and `data-ts-*`, reserved for the framework, also as a
 plain attribute. An expression outside the vocabulary, or of a type with no
 text form, is an error at its position.
 
-`if`, `for` and `switch` run once, on the server. When their header reads
-state, `templstack generate` warns "reads state but is rendered once on the server",
-and names shards (`docs/shards.md`); so it does for `class={ ... }` and
-`style={ ... }`. To show and hide, use `hidden?={ ... }`. See
-`docs/reactivity.md`, and `docs/security.md` for safety.
+`if`, `for` and `switch` whose header reads state are rendered again in the
+browser when it changes (`docs/structure.md`); one whose body the browser
+cannot render stays rendered once, and `templstack generate` warns "reads
+state but is rendered once on the server" with the construct that stops it,
+and names shards (`docs/shards.md`). Outside such a block it warns for
+`class={ ... }` and `style={ ... }` that read state. See `docs/reactivity.md`,
+and `docs/security.md` for safety.
 
 ## Event handlers
 

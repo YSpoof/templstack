@@ -248,11 +248,27 @@ func besideRef(el, ref string) string {
 		"a ref in that value would be dropped; write { Join(" + ref + ".Attr(), attrs)... } with that value as attrs, which fails the render when both carry one"
 }
 
+// shardLocalText2 and shardLocalHint2 are the two halves of the shard's
+// warning, around what stops a block.
+const (
+	shardLocalText2 = "reads state that is not an argument of this shard, so a change of it does not render the shard again"
+	shardLocalHint2 = "; pass the signal as an argument of the shard, or read it in a reactive text"
+)
+
+// stops is the part of the warning of a block that names what stops it.
+func stops(what, where string) string {
+	return "; the browser cannot render it again because its body " + what + " (at " + where + ")"
+}
+
+// noRun is the construct of a block that the translator rejects.
+func noRun(what string) string {
+	return "has an expression the browser cannot run: " + what + " is not supported in a reactive expression"
+}
+
 func TestWarnings(t *testing.T) {
 	for name, want := range map[string][]string{
-		"implicit": {
-			"implicit.templ:22:5: reads state but is rendered once on the server" + hint,
-			"implicit.templ:25:6: reads state but is rendered once on the server" + hint,
+		"implicit": { // 22:5 is a block
+			"implicit.templ:25:6: reads state but is rendered once on the server" + stops("has a for loop other than a range over a slice", "implicit.templ:25:6") + hint,
 			"implicit.templ:28:13: reads state but is rendered once on the server; class does not follow state, write it with { Class(static, name, condition)... }",
 			"implicit.templ:29:17: reads state but is rendered once on the server; write data-flag?={ ... } for an attribute that follows it",
 		},
@@ -262,20 +278,12 @@ func TestWarnings(t *testing.T) {
 		},
 		"plaintext": nil,
 		"shards": {
-			"helpers.templ:17:5: " + shardLocalText,
-			"helpers.templ:33:5: reads state but is rendered once on the server" + hint + rule, // Mixed: called from Plain too
-			"helpers.templ:42:5: reads state but is rendered once on the server" + hint + rule, // Generic: an instance
-			"helpers.templ:48:5: reads state but is rendered once on the server" + hint + rule, // Wrapped: through a wrapper
-			"helpers.templ:54:5: reads state but is rendered once on the server" + hint + rule, // Foreign: another package
-			"results.templ:24:5: " + shardLocalText,
-			"results.templ:27:5: " + shardLocalText,
-			"results.templ:30:5: " + shardLocalText,
-			"results.templ:33:5: " + shardLocalText,
-			"results.templ:42:5: reads state but is rendered once on the server" + hint + rule,
+			// Blocks: helpers 17, 33, 48 and 54, results 24, 27, 30, 33 and 42.
+			"helpers.templ:42:5: reads state but is rendered once on the server" + stops(noRun("calling fmt.Sprint"), "helpers.templ:42:5") + hint + rule, // Generic: an instance
 		},
 		"indirectstate": {
-			"state.templ:10:5: reads state but is rendered once on the server" + hint,
-			"state.templ:13:5: reads state but is rendered once on the server" + hint,
+			"state.templ:10:5: reads state but is rendered once on the server" + stops(noRun("calling s.Count"), "state.templ:10:5") + hint,
+			"state.templ:13:5: reads state but is rendered once on the server" + stops(noRun("indexing a []rx.Signal[int]"), "state.templ:13:5") + hint,
 			"state.templ:16:14: reads state but is rendered once on the server; write data-a?={ ... } for an attribute that follows it",
 			"state.templ:16:45: reads state but is rendered once on the server; write data-b?={ ... } for an attribute that follows it",
 		},
@@ -286,10 +294,75 @@ func TestWarnings(t *testing.T) {
 			`events.templ:14:16: event "zzzzzz" is not a known event; if it is a standard event of elements, report it; binding it as written`,
 			`events.templ:14:63: event "webkitanimationend" is not a known event; if it is a standard event of elements, report it; binding it as written`,
 		},
-		"statewarnings": {
-			"state.templ:10:5: reads state but is rendered once on the server" + hint,
-			"state.templ:13:5: reads state but is rendered once on the server" + hint,
-			"state.templ:16:5: reads state but is rendered once on the server" + hint,
+		"blocks": nil,
+		"blockcaptures": {
+			"captures.templ:13:5: reads state but is rendered once on the server" + stops("reads users, whose fields User.Email, User.Admin, User.Team, User.Phone, User.Office and 1 more the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:14:21") + hint,
+			"captures.templ:43:5: reads state but is rendered once on the server" + stops("reads projects, whose field Owner.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:44:21") + hint,
+			"captures.templ:53:5: reads state but is rendered once on the server" + stops("has an expression the browser cannot run: indexing a map[string]blockcaptures.Card is not supported in a reactive expression", "captures.templ:54:8") + hint,
+			"captures.templ:62:5: reads state but is rendered once on the server" + stops("reads users, whose fields User.Name, User.Email, User.Admin, User.Team, User.Phone and 2 more the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:63:8") + hint,
+			"captures.templ:70:5: reads state but is rendered once on the server" + stops("reads users, whose fields User.Email, User.Admin, User.Team, User.Phone, User.Office and 1 more the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:71:21") + hint,
+			"captures.templ:98:5: reads state but is rendered once on the server" + stops("has an expression the browser cannot run: capturing secrets of type []blockcaptures.secret with the unexported field token of blockcaptures.secret is not supported in a reactive expression", "captures.templ:99:21") + hint,
+			"captures.templ:107:5: reads state but is rendered once on the server" + stops("has an expression the browser cannot run: capturing tags of type []blockcaptures.tagged is not supported in a reactive expression", "captures.templ:108:21") + hint,
+			"captures.templ:154:6: reads state but is rendered once on the server" + stops("reads users, whose fields User.Email, User.Admin, User.Team, User.Phone, User.Office and 1 more the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:154:20") + hint,
+			"captures.templ:182:5: reads state but is rendered once on the server" + stops("reads contacts, whose field Contact.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:183:21") + hint,
+			"captures.templ:204:5: reads state but is rendered once on the server" + stops("reads owners, whose field Owner.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:205:21") + hint,
+			"captures.templ:217:5: reads state but is rendered once on the server" + stops("reads users, whose fields User.Email, User.Admin, User.Team, User.Phone, User.Office and 1 more the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:218:21") + hint,
+			"captures.templ:230:5: reads state but is rendered once on the server" + stops("reads users, whose fields User.Email, User.Admin, User.Team, User.Phone, User.Office and 1 more the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:231:21") + hint,
+			"captures.templ:244:5: reads state but is rendered once on the server" + stops("reads users, whose fields User.Email, User.Admin, User.Team, User.Phone, User.Office and 1 more the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:245:21") + hint,
+			"captures.templ:301:5: reads state but is rendered once on the server" + stops("reads residents, whose field Resident.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:302:21") + hint,
+		},
+		"blockstops": {
+			"stops.templ:14:5: reads state that is not an argument of this shard, so a change of it does not render the shard again" + stops("declares state inside a shard", "stops.templ:15:6") + "; pass the signal as an argument of the shard, or read it in a reactive text",
+			"stops.templ:47:5: reads state but is rendered once on the server" + stops("renders { children... }", "stops.templ:48:1") + hint,
+			"stops.templ:56:5: reads state but is rendered once on the server" + stops("places a shard", "stops.templ:57:4") + hint,
+			"stops.templ:59:5: reads state but is rendered once on the server" + stops("spreads a form's attributes", "stops.templ:60:11") + hint,
+			"stops.templ:62:5: reads state but is rendered once on the server" + stops("calls ui.Head", "stops.templ:63:4") + hint,
+			"stops.templ:65:5: reads state but is rendered once on the server" + stops("declares a derived value", "stops.templ:66:6") + hint,
+			"stops.templ:69:5: reads state but is rendered once on the server" + stops("declares an element reference", "stops.templ:70:6") + hint,
+			"stops.templ:73:5: reads state but is rendered once on the server" + stops("places an element reference", "stops.templ:74:8") + hint,
+			"stops.templ:76:5: reads state but is rendered once on the server" + stops("declares LocalStorage", "stops.templ:77:6") + hint,
+			"stops.templ:80:6: reads state but is rendered once on the server" + stops("declares state in a row whose element has no data-templstack-key or id", "stops.templ:80:6") + hint,
+			"stops.templ:86:5: reads state but is rendered once on the server" + stops("calls templ.Raw, a component of another package", "stops.templ:87:4") + hint,
+			"stops.templ:89:5: reads state but is rendered once on the server" + stops("calls elsewhere, a component of another file", "stops.templ:90:4") + hint,
+			"stops.templ:92:5: reads state but is rendered once on the server" + stops("calls label with children", "stops.templ:93:4") + hint,
+			"stops.templ:97:5: reads state but is rendered once on the server" + stops("calls gen, a generic component", "stops.templ:98:4") + hint,
+			"stops.templ:100:5: reads state but is rendered once on the server" + stops("calls rec, which calls itself", "stops.templ:30:4") + hint,
+			"stops.templ:103:5: reads state but is rendered once on the server" + stops("calls ownBlock, which renders a block of its own", "stops.templ:104:4") + hint,
+			"stops.templ:106:5: reads state but is rendered once on the server" + stops("passes a templ.Component", "stops.templ:107:3") + hint,
+			"stops.templ:109:5: reads state but is rendered once on the server" + stops("writes a <script> element", "stops.templ:110:3") + hint,
+			"stops.templ:112:5: reads state but is rendered once on the server" + stops("writes a <style> element", "stops.templ:113:3") + hint,
+			"stops.templ:115:5: reads state but is rendered once on the server" + stops("writes class={ ... }", "stops.templ:116:6") + hint,
+			"stops.templ:118:5: reads state but is rendered once on the server" + stops("writes style={ ... }", "stops.templ:119:6") + hint,
+			"stops.templ:121:5: reads state but is rendered once on the server" + stops("spreads templ.Attributes", "stops.templ:122:8") + hint,
+			"stops.templ:124:5: reads state but is rendered once on the server" + stops("writes an attribute in the srcdoc context", "stops.templ:125:11") + hint,
+			"stops.templ:127:5: reads state but is rendered once on the server" + stops("has a {{ }} statement other than a declaration", "stops.templ:128:6") + hint,
+			"stops.templ:131:6: reads state but is rendered once on the server" + stops("has a for loop other than a range over a slice", "stops.templ:131:6") + hint,
+			"stops.templ:134:5: reads state but is rendered once on the server" + stops("has an if with an initial statement", "stops.templ:134:5") + hint,
+			"stops.templ:137:9: reads state but is rendered once on the server" + stops("has a type switch", "stops.templ:137:9") + hint,
+			"stops.templ:141:9: reads state but is rendered once on the server" + stops("has a fallthrough", "stops.templ:144:4") + hint,
+			"stops.templ:148:5: reads state but is rendered once on the server" + stops("writes { lvl }, whose type blockstops.level has no text the browser writes as fmt does", "stops.templ:149:8") + hint,
+			"stops.templ:151:5: reads state but is rendered once on the server" + stops("uses on.Leave", "stops.templ:152:8") + hint,
+			"stops.templ:154:5: reads state but is rendered once on the server" + stops("calls outside, which reads prefix, a variable outside its parameters", "stops.templ:42:7") + hint,
+			"stops.templ:157:5: reads state but is rendered once on the server" + stops("has an expression the browser cannot run: calling strings.ToUpper is not supported in a reactive expression", "stops.templ:158:14") + hint,
+			"stops.templ:168:2: templstack:static stands before a block that reads no state; remove it",
+			"stops.templ:172:2: templstack:static stands before no if, for or switch; remove it",
+			"stops.templ:174:5: reads state but is rendered once on the server" + stops("calls a component inside <textarea>", "stops.templ:175:3") + hint,
+			"stops.templ:177:5: reads state but is rendered once on the server" + stops("writes a doctype", "stops.templ:178:3") + hint,
+			"stops.templ:180:5: reads state but is rendered once on the server" + stops("computes an attribute name", "stops.templ:181:6") + hint,
+			"stops.templ:183:6: this loop's rows have no data-templstack-key or id: when the list changes, rows are matched by position, so typed text and focus may move to another item",
+			"stops.templ:186:5: reads state but is rendered once on the server" + stops("writes a <script> element", "stops.templ:187:3") + hint,
+			"stops.templ:189:5: reads state but is rendered once on the server" + stops("writes a <style> element", "stops.templ:190:3") + hint,
+			"stops.templ:192:5: reads state but is rendered once on the server" + stops("calls a component inside <textarea>", "stops.templ:193:3") + hint,
+			// stateful is built for Before first, then called from the shard Later.
+			"stops.templ:213:5: " + shardLocalText2 + stops("declares state inside a shard", "stops.templ:214:4") + shardLocalHint2,
+			"stops.templ:225:5: " + shardLocalText2 + stops("declares state inside a shard", "stops.templ:226:4") + shardLocalHint2,
+			"stops.templ:240:6: reads state but is rendered once on the server" + stops("declares state in a row whose element has no data-templstack-key or id", "stops.templ:240:6") + hint,
+			"stops.templ:257:7: reads state but is rendered once on the server" + stops("is inside <svg>, whose markup the browser cannot render again there", "stops.templ:257:7") + hint,
+			"stops.templ:273:6: reads state but is rendered once on the server" + stops("is inside <math>, whose markup the browser cannot render again there", "stops.templ:273:6") + hint,
+			"stops.templ:287:5: reads state but is rendered once on the server" + stops("calls scaled, which multiplies floating-point values: a block does not change the Go of a component", "stops.templ:288:4") + hint,
+			"stops.templ:295:5: reads state but is rendered once on the server" + stops("reads people, whose field person.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "stops.templ:296:21") + hint,
+		},
+		"statewarnings": { // 10, 13 and 16 are blocks
 			"state.templ:19:21: reads state but is rendered once on the server; write data-big?={ ... } for an attribute that follows it",
 			"state.templ:19:47: reads state but is rendered once on the server; class does not follow state, write it with { Class(static, name, condition)... }",
 		},
@@ -312,10 +385,8 @@ func TestWarnings(t *testing.T) {
 			"beside.templ:62:29: " + besideRef("div", "fourth"),
 			"dialog.templ:14:12: " + besideRef("dialog", "own"),
 		},
-		"plainstate": {
-			"state.templ:9:5: reads state but is rendered once on the server" + hint,
-			"state.templ:10:14: reads state but is rendered once on the server; class does not follow state, write it with { Class(static, name, condition)... }",
-			"state.templ:11:14: reads state but is rendered once on the server; style does not follow state, write it with { Style(static, property, value)... }",
+		"plainstate": { // the block's warning names class first
+			"state.templ:9:5: reads state but is rendered once on the server" + stops("writes class={ ... }", "state.templ:10:6") + hint,
 		},
 	} {
 		dir, _ := filepath.Abs(filepath.Join("testdata/golden", name))

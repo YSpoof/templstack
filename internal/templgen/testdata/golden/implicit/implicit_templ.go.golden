@@ -229,11 +229,17 @@ func Panel(start int, label string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "35e9244a.7", count); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if count.Get() > 0 {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<p>positive</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		for range count.Get() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<i>x</i>")
@@ -302,6 +308,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of implicit.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("35e9244a", "[[(count) => count.get(), [\"si\"]], [(price) => ((price.get() * 2) + 1), [\"sf\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(count) => (count.get() > 9n), [\"si\"]], [(open) => $.cond(open.get(), \"open\", \"closed\"), [\"sb\"]], [(open) => (e) => { open.set((e.value() !== \"\")); }, [\"sb\"]], [(open) => open.get(), [\"sb\"]]]")
-	templstackref.RegisterCaptures("35e9244a", [][]string{{"si"}, {"sf"}, {"si"}, {"si"}, {"sb"}, {"sb"}, {"sb"}})
+	templstackui.RegisterScript("35e9244a", "[[(count) => count.get(), [\"si\"]], [(price) => ((price.get() * 2) + 1), [\"sf\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(count) => (count.get() > 9n), [\"si\"]], [(open) => $.cond(open.get(), \"open\", \"closed\"), [\"sb\"]], [(open) => (e) => { open.set((e.value() !== \"\")); }, [\"sb\"]], [(open) => open.get(), [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((count) => (count.get() > 0n))(c0)) {\no += \"<p>positive</p>\";\n}\nreturn o;\n}, [\"si\"]]]")
+	templstackref.RegisterCaptures("35e9244a", [][]string{{"si"}, {"sf"}, {"si"}, {"si"}, {"sb"}, {"sb"}, {"sb"}, {"si"}})
 }

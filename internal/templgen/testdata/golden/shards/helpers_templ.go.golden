@@ -15,6 +15,10 @@ import (
 	. "github.com/yspoof/templstack/rx"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Row is called only from the shard Results, with the shard's query: it
 // is rendered again with the shard, so it reads q like the shard does. Its
 // own state and label are not arguments.
@@ -68,11 +72,17 @@ func Row(q Signal[string], label string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "ad33100d.0", mine); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if mine.Get() > 0 {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<p>mine</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = Cell(q).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
@@ -129,11 +139,17 @@ func Mixed(q Signal[string]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "ad33100d.1", q); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if q.Get() != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p>mixed</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		return nil
 	})
@@ -186,11 +202,17 @@ func Wrapped(q Signal[string]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "ad33100d.2", q); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if q.Get() != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<p>wrapped</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		return nil
 	})
@@ -213,14 +235,26 @@ func Foreign(q Signal[string]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "ad33100d.3", q); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		if q.Get() != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<p>foreign</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		return nil
 	})
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of helpers.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("ad33100d", "[[(c0) => (b) => {\nlet o = \"\";\nif (((mine) => (mine.get() > 0n))(c0)) {\no += \"<p>mine</p>\";\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((q) => (q.get() !== \"\"))(c0)) {\no += \"<p>mixed</p>\";\n}\nreturn o;\n}, [\"st\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((q) => (q.get() !== \"\"))(c0)) {\no += \"<p>wrapped</p>\";\n}\nreturn o;\n}, [\"st\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((q) => (q.get() !== \"\"))(c0)) {\no += \"<p>foreign</p>\";\n}\nreturn o;\n}, [\"st\"]]]")
+	templstackref.RegisterCaptures("ad33100d", [][]string{{"si"}, {"st"}, {"st"}, {"st"}})
+}

@@ -1,0 +1,66 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Member is the author's data: a block that shows only the name must not
+// put the email into the page.
+type Member struct {
+	Name  string
+	Email string
+}
+
+// Unread is an if over state around a loop over members that shows their
+// names: the generator stops it, so the server renders it once and the
+// members' emails stay on the server.
+templ Unread(members []Member) {
+	{{ show := State(ctx, false) }}
+	if show.Get() || len(members) > 0 {
+		<ul>
+			for _, m := range members {
+				<li>{ m.Name }</li>
+			}
+		</ul>
+	}
+}
+
+// UnreadWhole passes the members to a function that takes their count: no
+// field is read, so the block stops.
+templ UnreadWhole(members []Member) {
+	{{ show := State(ctx, false) }}
+	if show.Get() || len(members) > 0 {
+		<p>{ count(members) } members</p>
+	}
+}
+
+// UnreadAlias ranges a local alias of the members and shows their names.
+templ UnreadAlias(members []Member) {
+	{{ show := State(ctx, false) }}
+	if show.Get() || len(members) > 0 {
+		{{ ms := members }}
+		<ul>
+			for _, m := range ms {
+				<li>{ m.Name }</li>
+			}
+		</ul>
+	}
+}
+
+// UnreadBesideState shows the members' names and hands a state value of
+// the same type in a handler: the members are not handed, so the block
+// stops and their emails stay on the server.
+templ UnreadBesideState(members []Member) {
+	{{ show := State(ctx, false) }}
+	{{ me := State(ctx, Member{}) }}
+	{{ picked := State(ctx, Member{}) }}
+	if show.Get() || len(members) > 0 {
+		<ul>
+			for _, m := range members {
+				<li>{ m.Name }</li>
+			}
+		</ul>
+		<button { on.Click(func() { picked.Set(me.Get()) })... }>follow</button>
+	}
+}

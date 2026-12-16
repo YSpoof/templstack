@@ -8,26 +8,13 @@ import . "github.com/yspoof/templstack/rx"
 // is never changed in place: Append, With and Without return a new slice,
 // and Set stores it. A field of a struct is changed in a copy.
 //
-// A for loop of a template runs once, on the server, so the browser shows
-// the list as one text that a function literal builds from the slice.
+// The for loop reads the signal, so the browser renders the list again
+// whenever it changes (docs/structure.md).
 //
 //templstack:page
 templ Lists() {
 	{{ todos := State(ctx, []todo{{Title: "write", Done: true}, {Title: "test", Done: false}}) }}
 	{{ count := Derived(ctx, len(todos.Get())) }}
-	{{ summary := Derived(ctx, func() string {
-		text := ""
-		for i, t := range todos.Get() {
-			if i > 0 {
-				text += ", "
-			}
-			text += t.Title
-			if t.Done {
-				text += " (done)"
-			}
-		}
-		return text
-	}()) }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -52,7 +39,11 @@ templ Lists() {
 					}
 				})... } disabled?={ count.Get() == 0 }>Toggle the first</button>
 			</p>
-			<p class="summary">{ summary.Get() }</p>
+			<ul class="todos">
+				for _, t := range todos.Get() {
+					<li { Class("", "done", t.Done)... }>{ t.Title }</li>
+				}
+			</ul>
 		</body>
 	</html>
 }

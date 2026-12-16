@@ -10,7 +10,7 @@ import (
 )
 
 // TestStart renders the page and checks the list it starts from: the count
-// and the text the derived value builds from the slice of structs.
+// and a row per item of the slice of structs.
 func TestStart(t *testing.T) {
 	answer := uitest.New(t, Handler()).Get("/")
 	if answer.Status != http.StatusOK {
@@ -19,7 +19,7 @@ func TestStart(t *testing.T) {
 	page := answer.Clean()
 	for _, want := range []string{
 		`<span class="count">2</span> todos`,
-		`<p class="summary">write (done), test</p>`,
+		`<ul class="todos"><li class="done">write</li><li>test</li></ul>`,
 		`<button class="removeFirst">`,
 		`<button class="toggleFirst">`,
 	} {

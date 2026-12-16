@@ -1,0 +1,250 @@
+// The render context of a block's function (block.js): what the generated
+// JavaScript of a block calls to write markup as the server's templ code
+// writes it, byte for byte, for the same values. The markers it writes are
+// the server's, with the same names and targets; only their payload differs:
+// @N, entry N of the render's list of live values (wire.js liveEntry),
+// instead of JSON.
+
+import { text } from "./expr.js";
+import { isUrlAttribute, safeStyleValue, safeUrl } from "./bind.js";
+import { signal, untracked } from "./reactive.js";
+import { encodeValue, lookup, parseValueType, signalInfo } from "./wire.js";
+
+const escapes = { "&": "&amp;", "'": "&#39;", "<": "&lt;", ">": "&gt;", '"': "&#34;" };
+
+/**
+ * esc is templ.EscapeString, Go's html.EscapeString.
+ */
+export const esc = (s) => s.replace(/[&'<>"]/g, (c) => escapes[c]);
+
+/**
+ * textEsc is the escaping of a reactive text (rx/ref TextRef): & < > only.
+ */
+const textEsc = (s) => s.replace(/[&<>]/g, (c) => escapes[c]);
+
+/**
+ * url is templ.URL: a value whose part before the first colon holds no slash
+ * and is not one of these schemes, compared as Go's strings.EqualFold does,
+ * becomes templ's failed-sanitization URL. Simple case folding maps U+017F
+ * (long s) to s, which toLowerCase leaves; the other folds that reach ASCII
+ * (the Kelvin sign to k) meet no letter of these schemes beyond toLowerCase.
+ */
+const schemes = new Set(["http", "https", "mailto", "tel", "ftp", "ftps"]);
+export const url = (s) => {
+  const colon = s.indexOf(":");
+  if (colon < 0 || s.slice(0, colon).includes("/")) return s;
+  return schemes.has(s.slice(0, colon).replace(/ſ/g, "s").toLowerCase()) ? s : "about:invalid#TemplFailedSanitizationURL";
+};
+
+/**
+ * float writes a float64 as Go's fmt.Sprint does (%v): the shortest digits,
+ * in exponent form when the exponent is below -4 or from 6 on, with at least
+ * two exponent digits.
+ */
+export const float = (x) => {
+  switch (true) {
+    case Number.isNaN(x):
+      return "NaN";
+    case x === Infinity:
+      return "+Inf";
+    case x === -Infinity:
+      return "-Inf";
+    case Object.is(x, -0):
+      return "-0";
+  }
+  const [mantissa, exponent] = x.toExponential().split("e");
+  const n = Number(exponent);
+  if (n >= -4 && n < 6) return String(x);
+  return `${mantissa}e${n < 0 ? "-" : "+"}${String(Math.abs(n)).padStart(2, "0")}`;
+};
+
+/**
+ * attribute writes the attribute name with value v as rx/ref's attr and
+ * templ's RenderAttributes write it: a bool as present or absent, any other
+ * value as its text, # where the framework's URL rule refuses it, sanitized
+ * again by templ.URL when templURL (templ's classification of the attribute
+ * on its element says URL), escaped.
+ */
+const attribute = (name, templURL, v) => {
+  if (v === true) return ` ${esc(name)}`;
+  if (v === false) return "";
+  let value = text(v);
+  if (isUrlAttribute(name) && !safeUrl(value)) value = "#";
+  if (templURL) value = url(value);
+  return ` ${esc(name)}="${esc(value)}"`;
+};
+
+/**
+ * renderContext returns the context b of one run of a block's function:
+ * ctx is the block's binding context; slots keeps the state of the body
+ * (blockState). b.live is the list the markers' @N name.
+ */
+export const renderContext = (ctx, slots) => {
+  const live = [];
+  const token = ctx.token;
+  // A block binds only on a page with a token (runtime.js commentMarker).
+  const marker = (fields) => `${token} ${fields}`;
+  const push = (entry) => {
+    live.push(entry);
+    return `@${live.length - 1}`;
+  };
+  // Each function is looked up once per render.
+  const functions = new Map();
+  const fn = (ref) => {
+    if (!functions.has(ref)) functions.set(ref, lookup(ref, ctx.table)[0]);
+    return functions.get(ref);
+  };
+  const value = (ref, captures) => untracked(() => fn(ref)(...captures));
+  /**
+   * markerAttr writes data-ts-REF="TOKEN KIND TARGET @N" for the expression
+   * ref with its live captures.
+   */
+  const markerAttr = (kind, target, ref, captures) => ` data-ts-${ref}="${esc(marker(`${kind} ${target} ${push({ ref, fn: fn(ref), captures })}`))}"`;
+  const b = {
+    live,
+    esc,
+    url,
+    float,
+    /** text writes a reactive text: TextRef's comments around its value. */
+    text(ref, captures) {
+      const shown = textEsc(text(value(ref, captures)));
+      return `<!--ts$ ${marker(`${ref} ${push({ ref, fn: fn(ref), captures })}`)}-->${shown}<!--/ts$ ${token}-->`;
+    },
+    /** plain writes a text that reads no state: StaticText. */
+    plain: (v) => textEsc(text(v)),
+    /** attr writes a reactive attribute: AttrRef. */
+    attr: (name, templURL, ref, captures) => attribute(name, templURL, value(ref, captures)) + markerAttr("b", name, ref, captures),
+    /** attrValue writes an attribute that reads no state: StaticAttr. */
+    attrValue: attribute,
+    /** on writes a handler (kind e, w, d) or a trigger (t) on its field. */
+    on: (kind, field, ref, captures) => markerAttr(kind, field, ref, captures),
+    /**
+     * classes writes ClassRef: the static names and the names that are on,
+     * then a marker per toggle with a reference. A toggle is [name, ref,
+     * captures], or [name, null, on] for a condition that reads no state.
+     */
+    classes(names, toggles) {
+      const on = names === "" ? [] : [names];
+      let markers = "";
+      for (const [name, ref, captures] of toggles) {
+        if ((ref === null ? captures : value(ref, captures)) === true) on.push(name);
+        if (ref !== null) markers += markerAttr("c", name, ref, captures);
+      }
+      return (on.length > 0 ? ` class="${esc(on.join(" "))}"` : "") + markers;
+    },
+    /**
+     * styles writes StyleRef: the static declarations and each property
+     * with a value the rule allows, then a marker per property with a
+     * reference. A property is [name, ref, captures], or [name, null, value].
+     */
+    styles(css, props) {
+      let markers = "";
+      for (const [name, ref, captures] of props) {
+        const v = text(ref === null ? captures : value(ref, captures));
+        if (v !== "" && safeStyleValue(v)) css += `${name}:${v};`;
+        if (ref !== null) markers += markerAttr("y", name, ref, captures);
+      }
+      return (css !== "" ? ` style="${esc(css)}"` : "") + markers;
+    },
+    /**
+     * bind writes a two-way binding of signal s in the form the generator
+     * chose for its element: value (BindRef), checked (a bool's BindRef),
+     * open (OpenRef), content (BindContentRef) or group (BindGroupRef, with
+     * the radio button's value). option is Lazy's or Debounce's text, or "".
+     */
+    bind(form, s, radio, option) {
+      const now = untracked(() => s.get());
+      let attrs = "";
+      switch (form) {
+        case "value":
+          attrs = attribute("value", false, text(now));
+          break;
+        case "checked":
+        case "open":
+          attrs = attribute(form, false, now);
+          break;
+        case "group":
+          attrs = attribute("value", false, radio) + attribute("checked", false, now === radio);
+          break;
+      }
+      const model = push({ ref: "model", model: form === "group" ? [s, radio] : [s] });
+      return `${attrs} data-ts-model="${esc(marker(option === "" ? model : `${model} ${option}`))}"`;
+    },
+    /** effect writes EffectRef's comment. */
+    effect(computeRef, applyRef, computeCaptures, applyCaptures) {
+      const pairs = [
+        [fn(computeRef), computeCaptures],
+        [fn(applyRef), applyCaptures],
+      ];
+      return `<!--ts! ${marker(`${computeRef} ${applyRef} ${push({ ref: `${computeRef} ${applyRef}`, pairs })}`)}-->`;
+    },
+    /** keep writes KeepRef's attribute; names are joined by spaces. */
+    keep: (names) => ` data-templstack-keep="${esc(marker(names).trimEnd())}"`,
+    /** component renders the component of the table entry ref. */
+    component: (ref, ...args) => fn(ref)()(b, ...args),
+    /** state, enter and leave: the body's State (blockState). */
+    state: (typeText, initial) => slots.state(typeText, initial),
+    enter: (key) => slots.enter(key),
+    leave: () => slots.leave(),
+  };
+  return b;
+};
+
+/**
+ * blockState keeps the signals of the State calls of a block's body across
+ * its renders. A slot is the path of the call, the key of each row and the
+ * index of each branch around it, and its ordinal there. adopt holds the
+ * identities the server's end comment listed, for the first render only:
+ * each call then takes the signal the server's markers declared, or creates
+ * it under that identity. A row first made in the browser gets a signal of
+ * its own, with no identity; a slot no render reached is dropped.
+ */
+export const blockState = (ctx) => {
+  let slots = new Map();
+  let next = null; // the slots of the run under way
+  let path = [];
+  let counts = new Map();
+  let adopt = null;
+  const make = (id, typeText, initial) => {
+    const type = parseValueType(typeText);
+    const s = signal(initial);
+    signalInfo.set(s, { id, type, typeText, initial: encodeValue(type, initial) });
+    if (id !== null) ctx.signals.set(JSON.stringify(id), s);
+    return s;
+  };
+  return {
+    /** begin starts a run; ids are the identities to adopt, or null. */
+    begin(ids) {
+      next = new Map();
+      path = [];
+      counts = new Map();
+      adopt = ids === null ? null : [...ids];
+    },
+    /** end keeps the slots of a run that completed. */
+    end() {
+      slots = next;
+    },
+    enter(key) {
+      path.push(text(key));
+    },
+    leave() {
+      path.pop();
+    },
+    state(typeText, initial) {
+      const at = path.join("\u0000");
+      const n = counts.get(at) ?? 0;
+      counts.set(at, n + 1);
+      const slot = `${at}#${n}`;
+      let s = slots.get(slot);
+      if (adopt !== null) {
+        const id = adopt.shift() ?? null;
+        const declared = id === null ? undefined : ctx.signals.get(JSON.stringify(id));
+        s = declared !== undefined && signalInfo.get(declared)?.typeText === typeText ? declared : make(id, typeText, initial);
+      } else if (s === undefined || signalInfo.get(s).typeText !== typeText) {
+        s = make(null, typeText, initial);
+      }
+      next.set(slot, s);
+      return s;
+    },
+  };
+};

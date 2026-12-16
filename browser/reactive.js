@@ -352,6 +352,7 @@ export const computed = (fn, label = "computed") => {
  * effect never runs again.
  */
 export const effect = (fn, label = "effect") => {
+  live++;
   const node = {
     kind: "effect",
     id: nextId++,
@@ -373,11 +374,19 @@ export const effect = (fn, label = "effect") => {
   };
   node.update();
   return () => {
+    if (!node.stopped) live--;
     node.stopped = true;
     unsubscribe(node);
     pending.delete(node);
   };
 };
+
+/**
+ * liveEffects returns the number of effects not stopped, for tests that
+ * check that a released part of the page leaves none behind.
+ */
+let live = 0;
+export const liveEffects = () => live;
 
 /**
  * Writes are collected until the current task's synchronous code is done, so

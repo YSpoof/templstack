@@ -83,6 +83,9 @@ Experimental. What works, each with its guide and its example
 - Keep across navigation (`Keep()`): `docs/navigation.md`; `keep_nav`.
 - Refreshing the page in place (`ui.RefreshPage`, `cx.RefreshPage`), what the
   visitor entered and the open dialogs kept: `docs/refresh.md`; `language`.
+- Structure that follows state: `if`, `for` and `switch` whose header reads
+  state rendered again in the browser, with no request; `//templstack:static`:
+  `docs/structure.md`; `structure`, `lists`.
 - Shards, their state, refresh, updates in place with keyed rows:
   `docs/shards.md`; `shards`, `shard_state`, `refresh`, `morph`.
 - One round trip for a mutation that refreshes shards (`ui.Refreshes`): the

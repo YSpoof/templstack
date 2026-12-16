@@ -60,10 +60,11 @@ until then:
 }
 ```
 
-The server renders structure (`if`, `for`) that reads the value, always with
-`initial`, also inside a shard that declares the signal. Only a shard that
-takes the signal as an argument, placed with `Defer`, renders structure for
-the stored value; otherwise show and hide with attributes and class toggles.
+Structure (`if`, `for`, `switch`) that reads the value is a block
+(`docs/structure.md`): the server renders it with `initial`, and the browser
+renders it again with the stored value on its first run, in the bind's task,
+before `data-templstack-stored` is set, with no request; the style above hides
+the moment before. A deferred shard is no longer needed for it.
 
 A navigation in place and `ui.RefreshPage` bind the new page in the same task
 as the swap, reading storage again: no flash there. A page shown again from
