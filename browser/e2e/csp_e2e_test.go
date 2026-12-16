@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/a-h/templ"
@@ -64,11 +65,14 @@ func expect(t *testing.T, seen, want map[string]any) {
 // shard, a form sent in place with a validation error and with success, a
 // navigation in place and back (api driver) in a view transition, and a
 // shard in a view transition. A violation or a console error fails each.
-func TestRunsUnderPolicyWithoutNonce(t *testing.T) {
+func TestRunsUnderPolicyWithoutNonce(t *testing.T) { runsUnder(t, selfPolicy) }
+
+// runsUnder runs the subtests of TestRunsUnderPolicyWithoutNonce under policy.
+func runsUnder(t *testing.T, policy string) {
 	t.Run("procedures", func(t *testing.T) {
 		gen.RegisterScript(procsKey, procsExpressions)
 		resetProcsCounters()
-		srv := httptest.NewServer(underPolicy(selfPolicy, procsServer()))
+		srv := httptest.NewServer(underPolicy(policy, procsServer()))
 		defer srv.Close()
 		expect(t, reactiveDump(t, srv.URL+"/"), map[string]any{
 			"ready": true, "paid": "1", "found": "AB", "queued": "|1|2|3", "inPlace": true, "welcome": "welcome",
@@ -76,19 +80,30 @@ func TestRunsUnderPolicyWithoutNonce(t *testing.T) {
 	})
 	t.Run("shards", func(t *testing.T) {
 		gen.RegisterScript(shardsKey, shardsExpressions)
-		srv := httptest.NewServer(underPolicy(selfPolicy, shardsServer()))
+		srv := httptest.NewServer(underPolicy(policy, shardsServer()))
 		defer srv.Close()
 		expect(t, reactiveDump(t, srv.URL+"/refresh"), map[string]any{"ready": true, "afterAdd": "milk", "markedAfter": "yes"})
 		expect(t, reactiveDump(t, srv.URL+"/defer"), map[string]any{"ready": true, "slowLoaded": "loaded", "brokenFallback": "try later"})
 	})
+	// Chrome reports an inline handler as it is parsed unless script-src-attr
+	// allows it; the Trusted Types sink is writing it, which that directive
+	// does not cover.
+	t.Run("handlers", func(t *testing.T) {
+		gen.RegisterScript(shardsKey, shardsExpressions)
+		srv := httptest.NewServer(underPolicy(policy+"; script-src-attr 'unsafe-inline'", shardsServer()))
+		defer srv.Close()
+		expect(t, reactiveDump(t, srv.URL+"/handlers"), map[string]any{
+			"ready": true, "handlers": "remove(2, 0) remove(2, 1) remove(2, 2)", "sameRows": true, "typedKept": true,
+		})
+	})
 	t.Run("shardTransition", func(t *testing.T) {
 		gen.RegisterScript(shardsKey, shardsExpressions)
-		expect(t, realTimeResult(t, underPolicy(selfPolicy, shardsServer()), "/transition?real"), map[string]any{
+		expect(t, realTimeResult(t, underPolicy(policy, shardsServer()), "/transition?real"), map[string]any{
 			"ready": true, "animated": true, "typeShard": true, "updated": true,
 		})
 	})
 	t.Run("form", func(t *testing.T) {
-		seen := realTimeResult(t, underPolicy(selfPolicy, uploadServer()), "/")
+		seen := realTimeResult(t, underPolicy(policy, uploadServer()), "/")
 		expect(t, seen, map[string]any{
 			"invalid": map[string]any{
 				"error": "not this one", "kept": true, "focused": true, "failed": "",
@@ -100,7 +115,7 @@ func TestRunsUnderPolicyWithoutNonce(t *testing.T) {
 		}
 	})
 	t.Run("navigation", func(t *testing.T) {
-		seen := realTimeResult(t, underPolicy(selfPolicy, transitionServer(transitionNavDriver, false)), "/one")
+		seen := realTimeResult(t, underPolicy(policy, transitionServer(transitionNavDriver, false)), "/one")
 		step := func(shown string, types ...any) map[string]any {
 			return map[string]any{"animated": true, "types": types, "announcedBeforeTheEnd": true, "shown": shown}
 		}
@@ -113,16 +128,86 @@ func TestRunsUnderPolicyWithoutNonce(t *testing.T) {
 // and without it (the registration then falls back to script-src 'self').
 func TestServiceWorkerUnderPolicyWithoutNonce(t *testing.T) {
 	for _, extra := range []string{"", "; worker-src 'self'"} {
-		t.Run("extra="+extra, func(t *testing.T) {
-			app := http.NewServeMux()
-			app.Handle(ui.AssetsPath, ui.Assets())
-			app.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return workerPage("/e2e/serviceworkerCsp.js") }))
-			app.Handle("/e2e/serviceworkerCsp.js", e2eScript(serviceWorkerCspDriver))
-			seen := realTimeResult(t, underPolicy(selfPolicy+extra, ui.ServiceWorker(app, ui.Worker{})), "/")
-			if want := map[string]any{"active": true, "installed": true, "cacheKeys": 1.0, "violations": []any{}, "errors": []any{}}; !reflect.DeepEqual(seen, want) {
-				t.Errorf("saw %v, want %v", seen, want)
-			}
-		})
+		t.Run("extra="+extra, func(t *testing.T) { workerUnder(t, selfPolicy+extra) })
+	}
+}
+
+// workerUnder registers the built-in service worker under policy, sent with
+// the worker's script too, and expects it active with no violation.
+func workerUnder(t *testing.T, policy string) {
+	app := http.NewServeMux()
+	app.Handle(ui.AssetsPath, ui.Assets())
+	app.Handle("GET /{$}", ui.Page(func(*http.Request) templ.Component { return workerPage("/e2e/serviceworkerCsp.js") }))
+	app.Handle("/e2e/serviceworkerCsp.js", e2eScript(serviceWorkerCspDriver))
+	seen := realTimeResult(t, underPolicy(policy, ui.ServiceWorker(app, ui.Worker{})), "/")
+	if want := map[string]any{"active": true, "installed": true, "cacheKeys": 1.0, "violations": []any{}, "errors": []any{}}; !reflect.DeepEqual(seen, want) {
+		t.Errorf("saw %v, want %v", seen, want)
+	}
+}
+
+// trustedTypesPolicy is selfPolicy with Trusted Types required for every
+// script sink, and the runtime's policy, templstack, the one allowed.
+const trustedTypesPolicy = selfPolicy + "; require-trusted-types-for 'script'; trusted-types templstack"
+
+// TestRunsUnderTrustedTypes runs the pages of TestRunsUnderPolicyWithoutNonce
+// under trustedTypesPolicy: a shard request applied (refreshed and deferred
+// shards, rows whose inline handlers change keep a typed field), a form's
+// validation error (422) and success in place, a navigation in place and
+// back that swaps without a document load (the window keeps a marker),
+// procedures and a redirect in place, and the service worker registered,
+// with worker-src 'self' added. Any securitypolicyviolation event, a refused
+// Trusted Types assignment among them, or console error fails it.
+func TestRunsUnderTrustedTypes(t *testing.T) {
+	runsUnder(t, trustedTypesPolicy)
+	t.Run("serviceWorker", func(t *testing.T) { workerUnder(t, trustedTypesPolicy+"; worker-src 'self'") })
+}
+
+// refusedDriver clicks a procedure's button, which needs no Trusted Types,
+// and writes what it saw and the errors the page reported.
+const refusedDriver = `const seen = { ready: await e2eReady() };
+document.querySelector("#pay").click();
+for (let i = 0; i < 200 && document.querySelector("#paid").textContent.trim() === "0"; i++) {
+  const { promise, resolve } = Promise.withResolvers();
+  setTimeout(resolve, 10);
+  await promise;
+}
+seen.paid = document.querySelector("#paid").textContent.trim();
+seen.errors = globalThis.e2eErrors;
+const out = document.createElement("pre");
+out.id = "e2e";
+out.textContent = JSON.stringify(seen);
+document.body.append(out);
+`
+
+// TestTrustedTypesWithoutTheRuntimesPolicy sends a trusted-types list that
+// names another policy only: the runtime's creation of templstack is refused
+// (one violation of trusted-types), it says so in one console error naming
+// the directive to add, and the page still binds and its handlers run.
+func TestTrustedTypesWithoutTheRuntimesPolicy(t *testing.T) {
+	gen.RegisterScript(procsKey, procsExpressions)
+	resetProcsCounters()
+	mux := http.NewServeMux()
+	mux.Handle("/", procsServer())
+	mux.Handle("/e2e/procs.js", e2eScript(refusedDriver))
+	srv := httptest.NewServer(underPolicy(selfPolicy+"; require-trusted-types-for 'script'; trusted-types other", mux))
+	defer srv.Close()
+	seen := reactiveDump(t, srv.URL+"/")
+	if seen["ready"] != true || seen["paid"] != "1" {
+		t.Errorf("the page did not bind or its handler did not run: %v", seen)
+	}
+	errors, _ := seen["errors"].([]any)
+	var violations, refused int
+	for _, e := range errors {
+		text, _ := e.(string)
+		switch {
+		case strings.HasPrefix(text, "violation: trusted-types "):
+			violations++
+		case strings.HasPrefix(text, "error: templstack: the Trusted Types policy templstack was refused; add it to the Content-Security-Policy as trusted-types templstack"):
+			refused++
+		}
+	}
+	if violations != 1 || refused != 1 || len(errors) != 2 {
+		t.Errorf("want one trusted-types violation and one console error, saw %#v", errors)
 	}
 }
 

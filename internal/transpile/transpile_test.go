@@ -177,6 +177,9 @@ func TestSources(t *testing.T) {
 		"navGo":            `(label) => () => { $.go(("/posts/" + label.get()), false); }`,
 		"navReplace":       `() => () => { $.go("/a", true); }`,
 		"navBack":          "() => () => { $.back(); }",
+		"navBackOr":        `() => () => { $.backOr("/list"); }`,
+		"navBackOrURL":     `() => () => { $.backOr("https://pay.example/", true); }`,
+		"navBackOrTo":      `(label) => () => { $.backOr(("/posts/" + label.get())); }`,
 		"navExternal":      `() => () => { $.go("https://pay.example/checkout", true, true); }`,
 		"navConstant":      `() => () => { $.go("/home", false); }`,
 		"navThen":          `(count) => () => { $.go("/a", false); count.set(1n); }`,
@@ -457,7 +460,7 @@ func TestReactive(t *testing.T) {
 // With ui imported with a dot, CopyText is a wait as ui.CopyText is: a shared
 // function that calls it waits, and e.PreventDefault() after it is refused.
 func TestDotImportCopyText(t *testing.T) {
-	const want = `(label, flag) => async () => { const copyCode = async () => { (await $.copyText(label.get())); }; (await copyCode()); flag.set(true); }`
+	const want = `(label, flag) => async (e$, run$) => { const copyCode = async () => { (await $.copyText(run$, label.get())); }; (await copyCode()); flag.set(true); }`
 	if js, err := caseIn(t, dotPackage, "dotCopyShared"); err != nil || js.Source != want {
 		t.Errorf("dotCopyShared: %v\n got %s\nwant %s", err, js.Source, want)
 	}

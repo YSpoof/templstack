@@ -133,9 +133,10 @@ Handlers of a flash or a failure.
 - They run after the request's bookkeeping and the document's listeners,
   once per announcement each, in registration order; one that throws stops
   no other. `Pending()` reads false; the markup updates a microtask later.
-- A call whose handler a render of its shard abandoned before the answer
-  still announces its flash, emitted events and failure; a call of a page
-  replaced in place announces nothing.
+- A call whose run a render of its shard stopped (an `Effect`,
+  `on.Visible`, `on.SizeChange`, `on.Interval`) still announces its flash,
+  emitted events and failure; a call of a page replaced in place announces
+  nothing.
 - Not through the DOM: the runtime calls them, each with its own copy. Via
   the events a script cannot forge, replay, change or stop what they get.
 - A function literal; it may do what a handler does, `Reset` and `Cancel`

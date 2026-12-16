@@ -18,7 +18,8 @@ import (
 // handlerOptions are the handler options in the order a marker writes them.
 // active has no option of package on: the generator writes it for a handler
 // that calls e.PreventDefault(), whose listener must not be passive.
-var handlerOptions = []string{"prevent", "stop", "once", "self", "capture", "passive", "active", "outside", "debounce", "throttle", "keys"}
+// notEditable comes last, after the options older markers carry.
+var handlerOptions = []string{"prevent", "stop", "once", "self", "capture", "passive", "active", "outside", "debounce", "throttle", "keys", "notEditable"}
 
 // MaxDelay is the longest delay of Debounce and Throttle.
 const MaxDelay = time.Hour

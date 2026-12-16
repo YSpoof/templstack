@@ -144,6 +144,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("4bd82115", "[[(command, copied, failed) => async (e$, run$) => { let ok = (await $.copyText(command)); copied.set(ok); failed.set((!ok)); $.after(run$, 1, 2500, () => { copied.set(false); }); }, [\"t\", \"sb\", \"sb\"]], [(copied) => $.cond(copied.get(), \"Copied\", \"Copy\"), [\"sb\"]], [(failed) => (!failed.get()), [\"sb\"]]]")
+	templstackui.RegisterScript("4bd82115", "[[(command, copied, failed) => async (e$, run$) => { let ok = (await $.copyText(run$, command)); copied.set(ok); failed.set((!ok)); $.after(run$, 1, 2500, () => { copied.set(false); }); }, [\"t\", \"sb\", \"sb\"]], [(copied) => $.cond(copied.get(), \"Copied\", \"Copy\"), [\"sb\"]], [(failed) => (!failed.get()), [\"sb\"]]]")
 	templstackref.RegisterCaptures("4bd82115", [][]string{{"t", "sb", "sb"}, {"sb"}, {"sb"}})
 }

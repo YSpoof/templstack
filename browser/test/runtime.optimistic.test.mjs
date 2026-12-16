@@ -286,8 +286,9 @@ test("an effect that saves a layered signal sends the guess", async (t) => {
 });
 
 // A handler whose part of the page is released while its call is under
-// way stops at the call; its layer ends and the value stays.
-test("a run whose part of the page is released ends without writing", async (t) => {
+// way goes on (handler-runs-to-its-end): it writes the answer, and its layer
+// ends after that write, so the page goes from the guess to the answer.
+test("a run whose part of the page is released writes its answer, and its layer ends after it", async (t) => {
   captureErrors(t);
   const { fetch, requests } = fakeFetch(null);
   const done = [0, "b", false];
@@ -309,7 +310,7 @@ test("a run whose part of the page is released ends without writing", async (t) 
   requests.find((r) => !isShardRequest(r)).respond(200, "application/json", '["b",true]');
   await settle();
   await settle();
-  assert.deepEqual([s.value(), s.get(), doc.textContent], [false, false, "false"]);
+  assert.deepEqual([s.value(), s.get(), doc.textContent], [true, true, "true"]);
 });
 
 // Navigation in place releases the page: its call is aborted, its run ends

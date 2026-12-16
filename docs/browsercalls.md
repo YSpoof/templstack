@@ -24,12 +24,14 @@ It is a statement or a value:
 ```
 
 ```js
-(code, copied, failed) => async () => { if ((await $.copyText(code.get()))) { copied.set(true); } else { failed.set(true); } }
+(code, copied, failed) => async (e$, run$) => { if ((await $.copyText(run$, code.get()))) { copied.set(true); } else { failed.set(true); } }
 ```
 
 It is false when the page has no clipboard, as a page that is not a secure
 context (plain HTTP to a host other than `localhost`), and when the browser
-refuses the write. Browsers want the click's activation for it, which a wait
+refuses the write. The run (`run$`) stops the handler at the wait when its
+page was left meanwhile, as a procedure call does (an `Effect` function's
+when its part of the page was released). Browsers want the click's activation for it, which a wait
 for the server can outlast: call it before any procedure call of the handler.
 
 ## Waiting a moment
@@ -54,17 +56,19 @@ the limits of a nested function literal: it sets signals, acts on element
 references, calls `ui.After` again, but calls no procedure and no
 `ui.CopyText`. The call itself may stand in a nested literal of the handler.
 
-The timer belongs to the binding that started it, its handler's, trigger's
-or `Effect`'s, and goes with that binding's part of the page: a shard
-rendered again, or a page left, cancels it. The state it was to set stays as
-it is: keep such a signal outside a shard that renders again. A second call
-from the same call site of the same binding, made while the first is
-pending, replaces it, so a second click restarts the delay; another
-`ui.After` of the handler, or the same handler on another element (the
-buttons of a loop), keeps its own. A call in a loop is one call site: each
-pass replaces the one before. A timer of another call site is never
-cancelled. In
-JavaScript the run (`run$`) carries the binding's timers and `1` is the call
+A timer started by an event handler, `on.Mount`, `on.Flash` or `on.Failure`
+belongs to the page: a shard rendered again does not cancel it, leaving the
+page does. One started by an `Effect` function or by `on.Visible`,
+`on.SizeChange` or `on.Interval`, which the new content runs again, goes
+with its part of the page, and the state it was to set stays as it is. A
+second call from the same call site of the same binding, made while the
+first is pending, replaces it, so a second click restarts the delay, also
+after a render of its shard that kept the button: a handler's timers are
+kept per element. A button the render replaced is a new one, and the old
+one's timer still runs. Another `ui.After` of the handler, or the same
+handler on another element (the buttons of a loop), keeps its own. A call in
+a loop is one call site: each pass replaces the one before. A timer of
+another call site is never cancelled. In JavaScript the run (`run$`) carries the binding's timers and `1` is the call
 site's number. For something that repeats, use `on.Interval`
 (`docs/triggers.md`).
 
@@ -87,6 +91,14 @@ constant, such as 20*time.Millisecond`, `a duration of ui.Vibrate is a whole
 number of milliseconds from 0 to 10s, not 11s`. Where the browser cannot
 vibrate (most desktops, iOS), or refuses before the visitor touched the
 page, nothing happens.
+
+## Leaving fullscreen
+
+`ui.ExitFullscreen()` leaves fullscreen, which an element entered through
+its reference's `RequestFullscreen()` (`docs/refs.md`, "Fullscreen"):
+`$.exitFullscreen()`. With no element in fullscreen it does nothing, and a
+refusal of the browser is swallowed. The visitor leaves with Escape too;
+`on.FullscreenChange` fires either way.
 
 ## Posting to the service worker
 

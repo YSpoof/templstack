@@ -237,13 +237,13 @@ func TestTreeUnattached(t *testing.T) {
 func TestTreeWarnUnhashed(t *testing.T) {
 	log := captureCallLog(t)
 	var s treeSet
-	s.warnUnhashed("", 1)
-	s.warnUnhashed("abc", 2)
+	s.warnUnhashed("", 1, false)
+	s.warnUnhashed("abc", 2, false)
 	if log.Len() != 0 {
 		t.Errorf("one tree or a digest: logged %q", log.String())
 	}
-	s.warnUnhashed("", 2)
-	s.warnUnhashed("", 2)
+	s.warnUnhashed("", 2, false)
+	s.warnUnhashed("", 2, false)
 	if n := strings.Count(log.String(), "several route trees"); n != 1 {
 		t.Errorf("logged %d warnings, want 1: %q", n, log.String())
 	}
@@ -256,8 +256,8 @@ func TestTreeBuildIdentity(t *testing.T) {
 	modules := map[string]*asset{"runtime.js": newAsset([]byte("start();"))}
 	exprs, pages := newAsset([]byte("export default {};")), newAsset([]byte("export default null;"))
 	list := func(p ...string) *asset { return pageListAsset(p) }
-	before := buildIdentity(modules, exprs, pages, "", treeFile{webRoot, exprs, list("/", "/about")}, treeFile{lanRoot, exprs, list("/p/{}")})
-	moved := buildIdentity(modules, exprs, pages, "", treeFile{webRoot, exprs, list("/")}, treeFile{lanRoot, exprs, list("/about", "/p/{}")})
+	before := buildIdentity(modules, exprs, pages, "", treeFile{webRoot, exprs, list("/", "/about"), ""}, treeFile{lanRoot, exprs, list("/p/{}"), ""})
+	moved := buildIdentity(modules, exprs, pages, "", treeFile{webRoot, exprs, list("/"), ""}, treeFile{lanRoot, exprs, list("/about", "/p/{}"), ""})
 	if before == moved {
 		t.Error("a page moved between trees: same build value")
 	}

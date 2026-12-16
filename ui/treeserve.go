@@ -150,12 +150,17 @@ func notServedHere(ctx context.Context, kind, name string) error {
 }
 
 // scriptServedHere is render.ScriptServed: a render for a request may write
-// a marker of the table key only when the exprs.js of its handler holds it.
+// a marker of the table key only when its handler serves it, in exprs.js
+// or, for a table behind middleware, in a code module the request passed
+// the chain of, which the render then records (useCode).
 func scriptServedHere(ctx context.Context, key string) error {
-	if !treeRender(ctx) || trees.scriptServed(treeOf(ctx), key) {
+	if !treeRender(ctx) {
 		return nil
 	}
-	return fmt.Errorf("ui: the expressions of %s are not served by this route tree", key)
+	if !trees.scriptServed(treeOf(ctx), key) {
+		return fmt.Errorf("ui: the expressions of %s are not served by this route tree", key)
+	}
+	return useCode(ctx, key)
 }
 
 // noteEntry logs once, in a program with route trees, that an entry of the
@@ -188,16 +193,23 @@ func pagesFor(ctx context.Context) *asset {
 	return pagesAsset()
 }
 
-// exprsOf returns the exprs.js of t: the tables it serves, built again
-// when an item or a table was added since; a tree s does not hold serves
-// none.
+// exprsOf returns the exprs.js of t: the tables it serves that belong to no
+// middleware group (code.go).
 func (s *treeSet) exprsOf(t *link.Tree) *asset {
+	return s.codeOf(t).exprs
+}
+
+// codeOf returns the exprs.js and code modules of t, built again when an
+// item, a table or a chain was added since; a tree s does not hold serves
+// an empty exprs.js and no module.
+func (s *treeSet) codeOf(t *link.Tree) treeCode {
 	registry.Lock()
 	sources := len(registry.sources)
 	registry.Unlock()
+	chains := chainsVersion.Load()
 	s.mu.RLock()
-	known, version, cached := s.registered(t), s.version, s.exprs[t]
-	fresh := cached.file != nil && cached.version == version && cached.sources == sources
+	known, version, cached := s.registered(t), s.version, s.code[t]
+	fresh := cached.exprs != nil && cached.version == version && cached.sources == sources && cached.chains == chains
 	var keys []string
 	if known && !fresh {
 		keys = s.scripts(t)
@@ -205,17 +217,16 @@ func (s *treeSet) exprsOf(t *link.Tree) *asset {
 	s.mu.RUnlock()
 	switch {
 	case !known:
-		return noExprs()
+		return treeCode{exprs: noExprs()}
 	case fresh:
-		return cached.file
+		return cached
 	}
-	registry.Lock()
-	file := newAsset(exprsBody(keys, registry.sources))
-	registry.Unlock()
+	code := buildCode(keys)
+	code.version, code.sources, code.chains = version, sources, chains
 	s.mu.Lock()
-	s.exprs[t] = treeExprs{version: version, sources: sources, file: file}
+	s.code[t] = code
 	s.mu.Unlock()
-	return file
+	return code
 }
 
 // noExprs is the exprs.js of a handler without a tree in a program with
@@ -236,8 +247,8 @@ func (s *treeSet) pagesOf(t *link.Tree) *asset {
 	return nullPages()
 }
 
-// treeFiles lists every tree's exprs.js and pages.js, by root path, for
-// the build value.
+// treeFiles lists every tree's exprs.js, pages.js and code modules, by
+// root path, for the build value.
 func (s *treeSet) treeFiles() []treeFile {
 	s.mu.RLock()
 	list := slices.Clone(s.list)
@@ -245,13 +256,16 @@ func (s *treeSet) treeFiles() []treeFile {
 	slices.SortFunc(list, func(a, b *link.Tree) int { return strings.Compare(a.Spec.Path, b.Spec.Path) })
 	out := make([]treeFile, len(list))
 	for i, t := range list {
-		out[i] = treeFile{path: t.Spec.Path, exprs: s.exprsOf(t), pages: s.pagesOf(t)}
+		code := s.codeOf(t)
+		out[i] = treeFile{path: t.Spec.Path, exprs: code.exprs, pages: s.pagesOf(t), code: code.hash}
 	}
 	return out
 }
 
-// treeFile is the pair of files a tree's handler serves, by its root path.
+// treeFile is the pair of files a tree's handler serves, by its root path,
+// and the content hash of its code modules, "" for none.
 type treeFile struct {
 	path         string
 	exprs, pages *asset
+	code         string
 }

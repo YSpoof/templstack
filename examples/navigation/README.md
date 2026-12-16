@@ -24,5 +24,5 @@ off: the links still work, the buttons do not.
   browser show them in place (the page list, the page header, one head digest),
   and that `ui.Go`, `ui.Replace` and `ui.Back` panic on the server.
 
-Read `docs/navigation.md` (Client navigation, Redirects). After editing,
+Read `docs/navigation.md` (Client navigation) and `docs/redirects.md`. After editing,
 regenerate: `go run ./cmd/templstack generate examples/navigation`.

@@ -26,11 +26,19 @@ func TestEventSources(t *testing.T) {
 		"scrollBox":          `(count) => (e) => { count.set($.add($.add($.add(e.scrollTop(), e.scrollWidth()), e.scrollHeight()), e.clientHeight())); }`,
 		"open":               `(flag) => (e) => { if ((!e.open())) { flag.set(true); } }`,
 		"dispatchShadow":     `(count) => (e$) => { let e = 1n; count.set(e); $.dispatch(e$, "app:x"); }`,
-		"preventIf":          `(open, count) => (e) => { if ((open && (e.key() === "Enter"))) { e.preventDefault(); return; } count.set(1n); }`,
-		"preventBeforeCall":  `(count, double) => async (e) => { e.preventDefault(); count.set((await double.call(1n))); }`,
-		"preventInLoop":      `() => (e) => { for (let i = 0n; (i < 2n); i = $.add(i, 1n)) { e.preventDefault(); } }`,
-		"preventElseWait":    `(open, count, double) => async (e) => { if (open) { e.preventDefault(); } else { count.set((await double.call(1n))); } }`,
-		"preventThenEach":    `(feedAll, count) => async (e) => { e.preventDefault(); (await feedAll.each((n) => { count.set(n); })); }`,
+		"targetMatches":      `(count) => (e) => { if (e.targetMatches("button, a")) { count.set(1n); } }`,
+		"pointer":            `(count) => (e) => { count.set($.add($.add($.add(e.clientX(), e.clientY()), e.pageX()), e.pageY())); }`,
+		// Requirement "Translating Dispatch in an Effect function": the run
+		// carries the element the Effect or trigger stands in.
+		"dispatchEffect":          `() => (v, run$) => { $.dispatch(run$, "app:status", v); }`,
+		"dispatchSize":            `() => (w, h, run$) => { $.dispatch(run$, "app:size"); }`,
+		"dispatchEffectAfterCall": `(count, double) => async (v, run$) => { count.set((await double.call(v))); $.dispatch(run$, "app:done"); }`,
+		"dispatchEffectNested":    `() => (v, run$) => { let later = () => { $.dispatch(run$, "app:later"); }; later(); }`,
+		"preventIf":               `(open, count) => (e) => { if ((open && (e.key() === "Enter"))) { e.preventDefault(); return; } count.set(1n); }`,
+		"preventBeforeCall":       `(count, double) => async (e) => { e.preventDefault(); count.set((await double.call(1n))); }`,
+		"preventInLoop":           `() => (e) => { for (let i = 0n; (i < 2n); i = $.add(i, 1n)) { e.preventDefault(); } }`,
+		"preventElseWait":         `(open, count, double) => async (e) => { if (open) { e.preventDefault(); } else { count.set((await double.call(1n))); } }`,
+		"preventThenEach":         `(feedAll, count) => async (e) => { e.preventDefault(); (await feedAll.each((n) => { count.set(n); })); }`,
 	} {
 		js, err := apiCase(t, key)
 		if err != nil {
@@ -87,21 +95,23 @@ func TestValueHandlers(t *testing.T) {
 
 // Requirement "Translating ui.CopyText": an awaited call that makes the
 // root literal async, as a procedure call does, in a handler or an Effect
-// function; e.PreventDefault() before it stands. Requirement "Translating
+// function, and passes the run, which stops there once its page is left;
+// e.PreventDefault() before it stands. Requirement "Translating
 // ui.After": the run, a number per call site, the delay in milliseconds and
 // the literal, nested literals included.
 func TestDeviceCalls(t *testing.T) {
 	for key, want := range map[string]string{
-		"copyIf":         `(label, flag) => async () => { if ((await $.copyText(label.get()))) { flag.set(true); } else { flag.set(false); } }`,
-		"copyStatement":  `(count) => async () => { (await $.copyText("x")); count.set(1n); }`,
-		"copyEffect":     `() => async (v) => { (await $.copyText(v)); }`,
+		"copyIf":         `(label, flag) => async (e$, run$) => { if ((await $.copyText(run$, label.get()))) { flag.set(true); } else { flag.set(false); } }`,
+		"copyStatement":  `(count) => async (e$, run$) => { (await $.copyText(run$, "x")); count.set(1n); }`,
+		"exitFullscreen": `() => () => { $.exitFullscreen(); }`,
+		"copyEffect":     `() => async (v, run$) => { (await $.copyText(run$, v)); }`,
 		"afterRevert":    `(flag) => (e$, run$) => { flag.set(true); $.after(run$, 1, 2500, () => { flag.set(false); }); }`,
 		"afterTwo":       `(count, label) => (e, run$) => { $.after(run$, 1, 1000, () => { count.set(1n); }); $.after(run$, 2, 3600000, () => { label.set(e.key()); }); }`,
 		"afterEffect":    `(count) => (v, run$) => { $.after(run$, 1, 100, () => { count.set(v); }); }`,
 		"afterNested":    `(count) => (e$, run$) => { $.after(run$, 1, 1000, () => { $.after(run$, 2, 1000, () => { count.set(1n); }); }); }`,
 		"vibratePattern": `() => () => { $.vibrate([100, 50, 100]); }`,
 		"postMount":      `(label) => () => { $.postToWorker(("warm:" + label.get())); }`,
-		"copyThenCall":   `(flag, count, double) => async (e) => { e.preventDefault(); flag.set((await $.copyText(e.value()))); count.set((await double.call(1n))); }`,
+		"copyThenCall":   `(flag, count, double) => async (e, run$) => { e.preventDefault(); flag.set((await $.copyText(run$, e.value()))); count.set((await double.call(1n))); }`,
 	} {
 		js, err := apiCase(t, key)
 		if err != nil {

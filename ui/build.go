@@ -29,9 +29,9 @@ const pageHeader = "X-Templstack-Page"
 // the program that answers it: 24 hexadecimal digits of a SHA-256 over the
 // runtime's modules, exprs.js and pages.js, each named and taken by its
 // ETag, itself the SHA-256 of its content, and program, the digest of the
-// executable ("" leaves it out), and the exprs.js and pages.js of each
-// route tree, by root path. Nothing that changes when the same binary
-// restarts goes in.
+// executable ("" leaves it out), and the exprs.js, pages.js and code
+// modules of each route tree, by root path, the modules only when it has
+// some. Nothing that changes when the same binary restarts goes in.
 func buildIdentity(modules map[string]*asset, exprs, pages *asset, program string, trees ...treeFile) string {
 	h := sha256.New()
 	for _, name := range slices.Sorted(maps.Keys(modules)) {
@@ -40,6 +40,9 @@ func buildIdentity(modules map[string]*asset, exprs, pages *asset, program strin
 	fmt.Fprintf(h, "exprs.js\x00%s\x00pages.js\x00%s\x00", exprs.etag, pages.etag)
 	for _, t := range trees {
 		fmt.Fprintf(h, "tree\x00%s\x00exprs.js\x00%s\x00pages.js\x00%s\x00", t.path, t.exprs.etag, t.pages.etag)
+		if t.code != "" {
+			fmt.Fprintf(h, "code\x00%s\x00", t.code)
+		}
 	}
 	if program != "" {
 		fmt.Fprintf(h, "program\x00%s\x00", program)
@@ -136,22 +139,23 @@ func currentBuild() string {
 	if pageBuild.exprs != exprs || pageBuild.pages != pages || !slices.Equal(pageBuild.trees, files) {
 		pageBuild.exprs, pageBuild.pages, pageBuild.trees = exprs, pages, files
 		digest := programDigest()
-		trees.warnUnhashed(digest, len(files))
+		trees.warnUnhashed(digest, len(files), slices.ContainsFunc(files, func(f treeFile) bool { return f.code != "" }))
 		pageBuild.value = buildIdentity(staticAssets(), exprs, pages, digest, files...)
 	}
 	return pageBuild.value
 }
 
-// warnUnhashed logs once, for a program of two or more route trees whose
-// executable cannot be hashed (digest ""), that the build value can confirm
-// a guess of another tree's files.
-func (s *treeSet) warnUnhashed(digest string, trees int) {
-	if digest != "" || trees < 2 {
+// warnUnhashed logs once, for a program of two or more route trees, or
+// whose trees serve code modules (guarded), whose executable cannot be
+// hashed (digest ""), that the build value can confirm a guess of another
+// tree's files or of a guarded section's code.
+func (s *treeSet) warnUnhashed(digest string, trees int, guarded bool) {
+	if digest != "" || trees < 2 && !guarded {
 		return
 	}
 	s.digestWarned.Do(func() {
-		slog.Warn("ui: the executable cannot be hashed and the program has several route trees: the build value covers only files, " +
-			"so a visitor of one tree's handler can confirm a guess of another tree's page list or expressions; run where the executable can be read")
+		slog.Warn("ui: the executable cannot be hashed and the program has several route trees or code behind middleware: the build value covers only files, " +
+			"so a visitor can confirm a guess of another tree's page list or expressions, or of a guarded section's code; run where the executable can be read")
 	})
 }
 

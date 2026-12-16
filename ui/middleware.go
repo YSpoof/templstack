@@ -18,11 +18,11 @@ import (
 
 // The middleware of route trees. The generated handler registers a chain
 // for each directory at or below one with middleware (gen.Chain) and puts
-// its pages and endpoints behind it (gen.Behind). Procedures and shards are
-// not part of a tree: each is attributed to the packages of the code that
-// created it, read from the stack when it is created, and served behind the
-// chain of one of them: its own or that of the nearest registered package
-// above it (chainFor).
+// its pages and endpoints behind it (gen.Behind). Procedures, shards and
+// expression tables (code.go) are not part of a tree: each is attributed to
+// the packages of the code that created it, read from the stack when it is
+// created, and served behind the chain of one of them: its own or that of
+// the nearest registered package above it (chainFor).
 
 // chainKey is the key of the request context that holds the chain the
 // request ran behind.
@@ -109,6 +109,7 @@ func addChain(pkg string, m *link.Middleware) (conflict string) {
 		guards.byPkg = map[string]*link.Middleware{}
 	}
 	guards.byPkg[pkg] = m
+	chainsVersion.Add(1) // a table may have changed group (code.go)
 	for it, o := range guards.items {
 		if slices.ContainsFunc(o.pkgs, func(p string) bool { return within(p, pkg) }) {
 			conflict = cmp.Or(conflict, resolve(it, o))
@@ -150,17 +151,21 @@ func rootPackage(name, path string) {
 // Called from registerProc and registerShard. An item refused for two
 // chains gets no tree either: no handler serves it.
 func attribute(kind, name string) {
-	pkgs, inits := callerOrigin()
+	pkgs, inits, _ := callerOrigin()
 	guardItem(item{kind, name}, pkgs)
 	trees.add(item{kind, name}, pkgs, inits)
 }
 
 // guardItem records pkgs, the packages of the code creating it, and finds
-// its chain.
+// its chain. An expression table registered again keeps its first record,
+// as its tree does.
 func guardItem(it item, pkgs []string) {
 	o := &origin{pkgs: pkgs}
 	guards.Lock()
 	defer guards.Unlock()
+	if it.kind == scriptKind && guards.items[it] != nil {
+		return
+	}
 	if guards.items == nil {
 		guards.items = map[item]*origin{}
 	}
@@ -260,12 +265,22 @@ func startsWith(ran, need []func(http.Handler) http.Handler) bool {
 // guardOf names the package whose middleware is the innermost of m, for
 // messages.
 func guardOf(m *link.Middleware) string {
-	for ; m != nil; m = m.Parent {
-		if len(m.Own) > 0 {
-			return m.Package
-		}
+	if g := groupOf(m); g != nil {
+		return g.Package
 	}
 	return ""
+}
+
+// groupOf returns the link of m whose middleware is the innermost of m: the
+// directory with middleware that code behind m is grouped by (code.go); nil
+// when m holds no middleware.
+func groupOf(m *link.Middleware) *link.Middleware {
+	for ; m != nil; m = m.Parent {
+		if len(m.Own) > 0 {
+			return m
+		}
+	}
+	return nil
 }
 
 // checkPlacement refuses to place the shard name in a render whose request
@@ -289,15 +304,17 @@ func checkPlacement(ctx context.Context, name string) error {
 // callerPackages returns the packages of the functions on the calling
 // goroutine's stack, inlined ones included, each once.
 func callerPackages() []string {
-	pkgs, _ := callerOrigin()
+	pkgs, _, _ := callerOrigin()
 	return pkgs
 }
 
 // callerOrigin returns callerPackages and, each once, the packages of the
 // package initializers on the stack (P.init, P.init.N): what runs during
 // package initialization has one, and nothing started later does, not even
-// a function literal or goroutine started by one (P.init.func1).
-func callerOrigin() (pkgs, inits []string) {
+// a function literal or goroutine started by one (P.init.func1); and the
+// innermost frame of a package other than the framework's (ui, ui/gen,
+// ui/internal/link), the caller that registers, zero without one.
+func callerOrigin() (pkgs, inits []string, caller runtime.Frame) {
 	pcs := make([]uintptr, 64)
 	for {
 		n := runtime.Callers(1, pcs)
@@ -318,8 +335,11 @@ func callerOrigin() (pkgs, inits []string) {
 		if p != "" && isInitializer(frame.Function) && !slices.Contains(inits, p) {
 			inits = append(inits, p)
 		}
+		if caller.Function == "" && p != "" && !slices.Contains([]string{uiPkg, uiPkg + "/gen", uiPkg + "/internal/link"}, p) {
+			caller = frame
+		}
 	}
-	return pkgs, inits
+	return pkgs, inits, caller
 }
 
 // isInitializer reports whether the function named fn, as the runtime
@@ -385,16 +405,40 @@ func behind(m *link.Middleware, h http.Handler) http.Handler {
 // compose returns serveTarget inside the middleware of m, the outermost
 // first. The innermost handler records m in the request's context, so the
 // chain counts as run only once every middleware handed the request on: a
-// page that a middleware renders to refuse does not place m's shards. Each
-// middleware runs inside removeParsed.
+// page that a middleware renders to refuse does not place m's shards. The
+// middleware passed so far is recorded too (passedKey), before each
+// middleware runs, and the whole list in the innermost handler: such a page
+// may use the code of the middleware before (code.go). Each middleware runs
+// inside removeParsed.
 func compose(m *link.Middleware) http.Handler {
+	list := flatten(m)
 	inner := http.Handler(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		serveTarget(rw, r.WithContext(context.WithValue(r.Context(), chainKey{}, m)))
+		ctx := context.WithValue(r.Context(), chainKey{}, m)
+		serveTarget(rw, r.WithContext(context.WithValue(ctx, passedKey{}, list)))
 	}))
-	for _, mw := range slices.Backward(flatten(m)) {
-		inner = removeParsed(mw(inner))
+	for i, mw := range slices.Backward(list) {
+		inner = passing(list[:i:i], removeParsed(mw(inner)))
 	}
 	return inner
+}
+
+// passedKey is the key of the request context that holds the middleware
+// the request has passed, outermost first.
+type passedKey struct{}
+
+// passing returns h with passed, the middleware before h's, recorded in the
+// request's context.
+func passing(passed []func(http.Handler) http.Handler, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), passedKey{}, passed)))
+	})
+}
+
+// passedOf returns the middleware the request of ctx has passed, outermost
+// first.
+func passedOf(ctx context.Context) []func(http.Handler) http.Handler {
+	passed, _ := ctx.Value(passedKey{}).([]func(http.Handler) http.Handler)
+	return passed
 }
 
 // serveBehind serves a checked procedure call or shard request through the

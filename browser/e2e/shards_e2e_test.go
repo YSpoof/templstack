@@ -183,6 +183,26 @@ var (
 	})
 )
 
+// shardsRows is the shard of /handlers: a field, and rows whose inline
+// handlers (templ's onclick={ templ.JSFuncCall(...) }) name the render, so
+// every render changes them. The driver never clicks them: writing the
+// attribute is the Trusted Types sink, not running it.
+var (
+	shardsRowRenders atomic.Int64
+	shardsRows       = ui.NewShard0("e2eShards.rows", func() templ.Component {
+		n := strconv.FormatInt(shardsRowRenders.Add(1), 10)
+		return rawHTML(func(ctx context.Context) string {
+			var b strings.Builder
+			b.WriteString(`<input id="typed"><ul id="rows">`)
+			for i := range 3 {
+				b.WriteString(`<li><button onclick="remove(` + n + `, ` + strconv.Itoa(i) + `)">x</button></li>`)
+			}
+			b.WriteString(`</ul><p id="rowsStamp">` + n + `</p>`)
+			return b.String()
+		})
+	})
+)
+
 // keepMark is the mark { Keep(names...)... } writes in the render of ctx.
 func keepMark(ctx context.Context, names ...string) string {
 	return ref.KeepRef(ctx, names...).Items()[0].Value.(string)
@@ -256,6 +276,12 @@ var shardsPages = map[string]func() templ.Component{
 		})
 		return shardsPage("Transition", button, shardsPanel.Component(), rawHTML(func(ctx context.Context) string { return `</section>` }))
 	},
+	"/handlers": func() templ.Component {
+		button := rawHTML(func(ctx context.Context) string {
+			return `<button id="again"` + handler(ctx, "3", "click", `["e2eShards.rows"]`) + `>again</button>`
+		})
+		return shardsPage("Handlers", button, shardsRows.Component())
+	},
 	"/state": func() templ.Component {
 		button := rawHTML(func(ctx context.Context) string {
 			return `<button id="again"` + handler(ctx, "3", "click", `["e2eShards.counter"]`) + `>again</button>`
@@ -291,6 +317,7 @@ func shardsServer() *http.ServeMux {
 	shardsData.Unlock()
 	shardsTicks.Store(0)
 	shardsRenders.Store(0)
+	shardsRowRenders.Store(0)
 	slow := newGate()
 	shardsSlowGate.Store(slow)
 	mux := http.NewServeMux()

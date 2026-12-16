@@ -60,6 +60,47 @@ func (e Event) ClientWidth() int { return 0 }
 // ClientHeight: see ScrollLeft.
 func (e Event) ClientHeight() int { return 0 }
 
+// ClientX and ClientY return where the pointer was when the event fired, in
+// whole CSS pixels from the top left corner of the window's visible area,
+// rounded: the clientX and clientY of a mouse or pointer event. PageX and
+// PageY count from the top left corner of the whole page instead. A menu
+// opens where the visitor right-clicked:
+//
+//	<div { on.ContextMenu(func(e Event) { x.Set(e.ClientX()); y.Set(e.ClientY()); open.Set(true) }, on.Prevent)... }>
+//
+// They read the event, not an element, so a handler of on.Window or
+// on.Document may call them. For an event without a position (a key) they
+// are 0. They are read once per run, the first time the handler calls one
+// of them. On the server they are 0.
+func (e Event) ClientX() int { return 0 }
+
+// ClientY: see ClientX.
+func (e Event) ClientY() int { return 0 }
+
+// PageX: see ClientX.
+func (e Event) PageX() int { return 0 }
+
+// PageY: see ClientX.
+func (e Event) PageY() int { return 0 }
+
+// TargetMatches reports whether the event started on an element that
+// matches selector, or inside one, within the element the handler is on: a
+// list's click handler tells a click on one of its buttons or links from a
+// click on empty space:
+//
+//	<ul { on.Click(func(e Event) { if e.TargetMatches("button, a") { picked.Set(true) } })... }>
+//
+// The element the event started on is its target as the handler's element
+// sees it: a click inside a custom element's shadow root counts as a click
+// on the custom element, whose shadow content is not matched. It and its
+// ancestors are matched up to the handler's element, which does not count;
+// in a handler of on.Window or on.Document every ancestor counts. selector
+// is a constant string that is not empty; `templstack generate` checks it.
+// The browser matches when the handler calls it: call it before the handler
+// waits. A selector the browser cannot parse makes the handler fail there.
+// On the server it is false.
+func (e Event) TargetMatches(selector string) bool { return false }
+
 // Detail returns the detail of the event when it is a text: the one that
 // Dispatch or a procedure's cx.Emit sent. For an event without a detail, and
 // for one whose detail is anything else (another script's event may carry

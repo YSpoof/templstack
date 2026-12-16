@@ -54,8 +54,9 @@ The dot import brings these names: `State`, `Signal`, `Derived`, `Computed`,
 `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Effect`, `If`, `Format`, `Text`, `Attr`,
 `Attrs`, `Join`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `BindOption`,
 `Lazy`, `Debounce`, `Class`, `Style`, `Append`, `With`, `Without`, `Event`,
-`Ref`, `ElementRef`, `ElementByID`, `Keep`, `ConfirmLeave`, `Dispatch`,
-`ParseInt`, `ParseDecimal`, `ParsedInt`; a test (`rx/exported_test.go`) keeps
+`Ref`, `ElementRef`, `ElementByID`, `ScrollOption`, `AlignNearest`,
+`AlignCenter`, `AlignStart`, `AlignEnd`, `Smooth`, `Keep`, `ConfirmLeave`,
+`Dispatch`, `ParseInt`, `ParseDecimal`, `ParsedInt`; a test (`rx/exported_test.go`) keeps
 the list. If your package declares one of them, as a type, function, variable
 or constant, in a Go file or a template, `templstack generate` reports it once,
 at the declaration (`internal/templgen/testdata/errors/collisionfiles`,
@@ -351,8 +352,8 @@ nothing, and reports, when it cannot place the import, the file imports
 
 Options follow the function: `on.Submit(f, on.Prevent)`,
 `on.KeyDown(f, on.Keys("ctrl", "s"), on.Prevent)`, `on.Click(close, on.Outside)`,
-`on.Input(f, on.Debounce(300*time.Millisecond))`. See "Handler options" in
-`docs/reactivity.md`.
+`on.Input(f, on.Debounce(300*time.Millisecond))`. See
+`docs/handleroptions.md`.
 
 Triggers run a handler for what is not an event: `on.Visible(f)` when the
 element enters the viewport, `on.SizeChange(func(w, h int) { ... })` when its
@@ -402,6 +403,14 @@ instead of `ref.BindRef`, and on a `<details>` it wraps the binding in
 </select>
 ```
 
+A number control corrects a value to fit it, and the signal follows what it
+shows: an `<input type="range">` clamps the signal bound to it to its `min`
+and `max` and rounds it to its `step` (`browser/model.js`), also a value
+another control set and the value the page renders with. A second control
+bound to the same signal, a number field, say, cannot hold a value outside
+the range: bind it to a signal of its own when the server is to refuse such
+a value.
+
 On a `<details>` the server writes `open` while the signal is true, and the
 signal follows every toggle, whoever made it: the visitor, the browser closing
 the others of a `name` group, a script, a handler's `Set` (`examples/toggles`).
@@ -446,8 +455,8 @@ as an application event a handler dispatches with `Dispatch` beside its `Set`
 case.
 
 `Bind(q, Debounce(300*time.Millisecond))` and `Bind(q, Lazy)` make the write
-to the signal wait while the field shows the typing ("Handler options" in
-`docs/reactivity.md`).
+to the signal wait while the field shows the typing
+(`docs/handleroptions.md`).
 
 ### A field of a row, by key
 

@@ -5,6 +5,7 @@
 import { call, get, ownerDocument, precedes, set } from "./dom.js";
 import { check, decodeSignal, encodeValue, inScope, signalInfo } from "./wire.js";
 import { storedOf } from "./storageState.js";
+import { answerHtml } from "./trusted.js";
 
 /**
  * shardArgument reads one argument entry: a signal is [id, TYPE, value], or
@@ -51,7 +52,7 @@ export const mediaType = (response) => (response.headers.get("Content-Type") ?? 
  */
 export const parseHtml = (html, doc) => {
   const template = call(doc, "createElement", "template");
-  set(template, "innerHTML", html);
+  set(template, "innerHTML", answerHtml(html));
   return Array.from(get(get(template, "content"), "childNodes"));
 };
 

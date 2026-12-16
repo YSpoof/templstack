@@ -1,7 +1,7 @@
 // Event handlers: the listener of a handler marker on its element, the
 // element's window or its document, owned by the element's part of the page.
 
-import { call, get, has, listen as addListener, ownerDocument } from "./dom.js";
+import { call, get, has, listen as addListener, localName, ownerDocument } from "./dom.js";
 import { check } from "./wire.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
 import { withRun } from "./optimistic.js";
@@ -29,7 +29,12 @@ export const eventView = (el, event) => {
   const detail = typeof event.detail === "string" ? event.detail : "";
   // rx.Dispatch sends from here: currentTarget is null once dispatch ends.
   const target = el ?? event.currentTarget ?? null;
+  // The event's target in the tree of the handler's listener (a shadow
+  // root's host): it changes as the event travels on, so it is read now,
+  // and matched when the handler asks.
+  const started = event.target ?? null;
   const view = { value: () => value, checked: () => checked, key: () => key, detail: () => detail, target };
+  view.targetMatches = (selector) => targetMatches(started, el, selector);
   /**
    * A toggle event says the new state; a <details> of an engine without
    * ToggleEvent only has its open property, read when first asked, as the
@@ -44,8 +49,33 @@ export const eventView = (el, event) => {
       return box[name];
     };
   }
+  let at = null;
+  for (const name of pointer) {
+    view[name] = () => {
+      at ??= readPointer(event);
+      return at[name];
+    };
+  }
   return view;
 };
+
+/**
+ * pointer are the position properties a handler reads from its event, as
+ * rounded ints: those of a mouse or pointer event.
+ */
+const pointer = ["clientX", "clientY", "pageX", "pageY"];
+
+/**
+ * readPointer reads all of pointer from event at once, 0 for one that is
+ * not a finite number (a keyboard event has none).
+ */
+const readPointer = (event) =>
+  Object.fromEntries(
+    pointer.map((name) => {
+      const value = event[name];
+      return [name, BigInt(Number.isFinite(value) ? Math.round(value) : 0)];
+    }),
+  );
 
 /**
  * geometry are the scroll and size properties a handler reads from its
@@ -99,8 +129,9 @@ export const listenOwned = (el, types, listener, owner, options = {}) => {
  * must not go unhandled, as a failure of the handler ref.
  */
 export const reportFailure = (ref, fn) => {
-  // A call aborted because its part of the page was released, or answered
-  // with a redirect, stops the handler there; that is not a failure.
+  // A call or browser call stopped because its run's page was left (or
+  // the part of an Effect's), dropped or replaced by its policy, or
+  // answered with a redirect, stops the handler there; not a failure.
   const report = (error) => error?.disposed || error?.redirected || console.error(`templstack: handler ${ref} failed`, error);
   try {
     const result = fn();
@@ -124,19 +155,69 @@ export const handlerTargets = {
 };
 
 /**
+ * pathOf returns the composed path of event, or none where the event has
+ * no composedPath.
+ */
+const pathOf = (event) => (typeof event.composedPath === "function" ? event.composedPath() : []);
+
+/**
  * inside reports whether event comes from el or from inside it, also from
  * inside a shadow root, whose host stands as the target (composedPath).
  */
-const inside = (el, event) =>
-  (typeof event.composedPath === "function" && event.composedPath().includes(el)) || call(el, "contains", event.target);
+const inside = (el, event) => pathOf(event).includes(el) || call(el, "contains", event.target);
+
+/**
+ * textless are the types of an <input> that take no typed text.
+ */
+const textless = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
+
+/**
+ * targetMatches is e.TargetMatches(selector): whether target, the event's
+ * target as the handler's listener saw it (the host of an open shadow root
+ * the event came from), or the parent element of a text node, or one of
+ * its ancestors matches selector, below el, which does not count; with el
+ * null (a window or document handler) every ancestor counts. Members come
+ * from the prototypes. A selector the browser cannot parse throws, so the
+ * handler fails.
+ */
+const targetMatches = (target, el, selector) => {
+  const node = target !== null && has(target, "nodeType") && get(target, "nodeType") === 3 ? get(target, "parentNode") : target;
+  if (node === null || !has(node, "closest")) return false;
+  const match = call(node, "closest", selector);
+  return match !== null && (el === null || (match !== el && call(el, "contains", match) === true));
+};
+
+/**
+ * typing reports whether event comes from where the visitor types: the
+ * first node of its composed path (a field inside an open shadow root),
+ * else its target, is an <input> of a type that takes text, a <textarea>, a
+ * <select> or editable content. An input of another namespace (<math>) has
+ * no type: no field. Members come from the prototypes: an element named
+ * isContentEditable cannot pass for editable content.
+ */
+const typing = (event) => {
+  const node = pathOf(event)[0] ?? event.target ?? null;
+  if (node === null || !has(node, "localName")) return false;
+  switch (localName(node)) {
+    case "textarea":
+    case "select":
+      return true;
+    case "input":
+      return has(node, "type") && !textless.has(get(node, "type"));
+  }
+  return has(node, "isContentEditable") && get(node, "isContentEditable") === true;
+};
 
 /**
  * passes reports whether event passes the filters of options for a handler
- * of el: self (the target is el), outside (the event does not come from el
- * or inside it, while el is in the document and shown) and keys.
+ * of el, in this order: self (the target is el), notEditable (the event
+ * does not come from where the visitor types), outside (the event does not
+ * come from el or inside it, while el is in the document and shown) and
+ * keys.
  */
 const passes = (options, el, event) => {
   if (options.self && event.target !== el) return false;
+  if (options.notEditable && typing(event)) return false;
   if (options.outside) {
     const shown = !has(el, "checkVisibility") || call(el, "checkVisibility") === true;
     if (get(el, "isConnected") !== true || !shown || inside(el, event)) return false;
@@ -204,9 +285,11 @@ const listenerOptions = (options) => {
  * handler runs, at once or delayed; an active handler may prevent the
  * event itself. An element's handler makes the pending
  * write of a bound field of el first (pendingWrites). An outside handler
- * listens on the document in the capture phase.
+ * listens on the document in the capture phase. timers holds the ui.After
+ * timers of its runs (device.js): bind.js gives the page's, which a render
+ * of el's part does not cancel.
  */
-export const listen = (el, kind, field, ref, handler, owner) => {
+export const listen = (el, kind, field, ref, handler, owner, timers = timersOf(owner)) => {
   check(typeof handler === "function", "handler expression did not give a function");
   const slash = field.indexOf("/");
   const type = slash < 0 ? field : field.slice(0, slash);
@@ -214,7 +297,6 @@ export const listen = (el, kind, field, ref, handler, owner) => {
   const target = options.outside ? ownerDocument(el) : handlerTargets[kind](el);
   check(target !== null, "the element has no window");
   const source = kind === "e" ? el : null;
-  const timers = timersOf(owner);
   const run = delayed(options, owner, (view) => {
     // The waiting writes of el and of the focused field: a shortcut on
     // the window reads what was just typed.

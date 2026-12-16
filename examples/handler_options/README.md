@@ -44,6 +44,6 @@ Try:
 - `handler_options_e2e_test.go`: the shared function in headless Chrome
   (`scripts/e2e.sh -run '^TestSharedFunction$'`).
 
-Read `docs/reactivity.md` (Handler options, Shared handler functions) and
+Read `docs/handleroptions.md`, `docs/reactivity.md` (Shared handler functions) and
 `docs/templates.md` (Form fields). After editing, regenerate:
 `go run ./cmd/templstack generate examples/handler_options`.

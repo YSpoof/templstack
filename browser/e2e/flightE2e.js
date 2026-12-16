@@ -21,7 +21,7 @@ const seen = { ready: await e2eReady() };
 seen.stamp = text("stamp");
 document.getElementById("toggle").click();
 seen.rendered = await until(() => text("stamp") !== seen.stamp);
-await wait(300);
+await until(() => text("after") === "true");
 seen.msg = text("msg");
 seen.done = text("done");
 seen.after = text("after");

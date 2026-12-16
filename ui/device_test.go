@@ -10,10 +10,11 @@ import (
 // ui.Go does.
 func TestBrowserCallsPanicOnTheServer(t *testing.T) {
 	for name, call := range map[string]func(){
-		"ui.CopyText":     func() { CopyText("x") },
-		"ui.After":        func() { After(time.Second, func() {}) },
-		"ui.Vibrate":      func() { Vibrate(time.Second) },
-		"ui.PostToWorker": func() { PostToWorker("x") },
+		"ui.CopyText":       func() { CopyText("x") },
+		"ui.After":          func() { After(time.Second, func() {}) },
+		"ui.Vibrate":        func() { Vibrate(time.Second) },
+		"ui.PostToWorker":   func() { PostToWorker("x") },
+		"ui.ExitFullscreen": func() { ExitFullscreen() },
 	} {
 		func() {
 			defer func() {

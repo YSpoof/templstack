@@ -285,3 +285,17 @@ export const movesWithinPage = (url, current) => withoutHash(url) === withoutHas
  * malformed escape is taken as written instead of failing the navigation.
  */
 export const fragmentId = (hash) => decoded(hash.replace(/^#/, ""));
+
+/**
+ * usesNavigationApi reports whether window can intercept navigations
+ * through the Navigation API. Without it, window.navigation may be a frame
+ * the page named navigation, whose members throw when it is of another
+ * origin: that is no API.
+ */
+export const usesNavigationApi = (window) => {
+  try {
+    return typeof window.navigation?.addEventListener === "function" && typeof window.NavigateEvent?.prototype?.intercept === "function";
+  } catch {
+    return false;
+  }
+};

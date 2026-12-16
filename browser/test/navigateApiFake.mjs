@@ -165,6 +165,12 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
         pushEntry(new URL(url, current().url).href);
         changed();
       },
+      /**
+       * back is the browser's: the traversal navigation.back makes.
+       */
+      back() {
+        window.navigation.back();
+      },
     },
     navigation: {
       transition: null,
@@ -173,6 +179,9 @@ export const fakeApiWindow = (path, { precommit, sourceElement, site = origin })
        */
       get currentEntry() {
         return Object.assign(current(), { index });
+      },
+      get canGoBack() {
+        return index > 0;
       },
       /**
        * navigate plays navigation.navigate: a push or replace from a

@@ -56,6 +56,11 @@ const local = (specifier) => (/^\.\/[^/]+$/.test(specifier) ? specifier.slice(2)
 
 const generated = new Set(["exprs.js", "pages.js"]); // written by the server, not embedded
 
+// The one module that imports a computed name: code.js, a section's code
+// module, which the server writes per directory with middleware, as it
+// writes exprs.js, after checking the name against the code module form.
+const computed = new Set(["code.js"]);
+
 test("every module an embedded module imports is embedded", () => {
   const files = embedded();
   assert.ok(files.includes("runtime.js"));
@@ -64,7 +69,7 @@ test("every module an embedded module imports is embedded", () => {
     const found = specifiers(readFileSync(here(file), "utf8"));
     for (const specifier of [...found.static, ...found.dynamic]) {
       if (specifier === null) {
-        problems.push(`${file}: a dynamic import of a computed name`);
+        if (!computed.has(file)) problems.push(`${file}: a dynamic import of a computed name`);
         continue;
       }
       const name = local(specifier);

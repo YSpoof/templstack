@@ -179,6 +179,7 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	rc := &render.Context{}
 	rc.KeepTable()
 	ctx, hs := withHead(withBuild(render.With(r.Context(), rc), build))
+	ctx, links := withCodeLinks(ctx)
 	// The request that page and ui.Request see carries the render context.
 	rc.Request = r.WithContext(ctx)
 	component := page(rc.Request)
@@ -206,7 +207,7 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	if err != nil {
 		return rendered{}, err
 	}
-	return rendered{html: html, status: cmp.Or(rc.Status, formStatus(ctx))}, nil
+	return rendered{html: placeCodeLinks(html, links, rc), status: cmp.Or(rc.Status, formStatus(ctx))}, nil
 }
 
 // NotFound returns a component that renders c and makes the page's response
@@ -231,7 +232,9 @@ func Wrap(outer, inner templ.Component) templ.Component {
 }
 
 // Scripts returns the script element that loads the browser runtime, after
-// a modulepreload link for each module the runtime loads at start, so the
+// a modulepreload link for each module the runtime loads at start, among
+// them the code modules of the sections behind middleware whose code the
+// page uses (see Assets), so the
 // browser asks for them all while it reads the page. Put it in the head of
 // the document. In a page render it announces the render's
 // token, the program's build, which the page's X-Templstack-Page header repeats,
@@ -269,7 +272,7 @@ func Scripts() templ.Component {
 		}
 		links := ""
 		if !navigating(ctx) {
-			links = preloadLinks(nonce)
+			links = preloadLinks(nonce) + codeLinksMark(ctx, nonce)
 		}
 		_, err := io.WriteString(w, links+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+`></script>`)
 		return err

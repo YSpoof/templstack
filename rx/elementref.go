@@ -87,8 +87,36 @@ func (r ElementRef) Blur() {}
 // Select selects the text of a text field.
 func (r ElementRef) Select() {}
 
-// ScrollIntoView scrolls the page as little as needed to show the element.
-func (r ElementRef) ScrollIntoView() {}
+// ScrollIntoView scrolls the page, and every scrolled box around the
+// element, to show it. Without options it scrolls as little as needed;
+// options choose where the element ends up on the vertical axis, with one of
+// AlignNearest, AlignCenter, AlignStart and AlignEnd, and Smooth scrolls
+// smoothly:
+//
+//	<button { on.Click(func() { current.ScrollIntoView(AlignCenter, Smooth) })... }>Show</button>
+//
+// The options are written in the call; `templstack generate` refuses an
+// option held in a variable, two alignments and Smooth twice. Without Smooth
+// the CSS scroll-behavior of the scrolled boxes decides.
+func (r ElementRef) ScrollIntoView(options ...ScrollOption) {}
+
+// ScrollOption is an option of ScrollIntoView. `templstack generate` reads
+// an option by the name of its variable, so the values hold nothing.
+type ScrollOption struct{}
+
+var (
+	// AlignNearest scrolls as little as needed to show the element: the
+	// alignment without an option.
+	AlignNearest = ScrollOption{}
+	// AlignCenter puts the element in the middle of the visible area.
+	AlignCenter = ScrollOption{}
+	// AlignStart puts the element's top at the top of the visible area.
+	AlignStart = ScrollOption{}
+	// AlignEnd puts the element's bottom at the bottom of the visible area.
+	AlignEnd = ScrollOption{}
+	// Smooth scrolls smoothly, whatever CSS scroll-behavior says.
+	Smooth = ScrollOption{}
+)
 
 // ScrollToChild scrolls the element, and only it, so that its child element
 // number i, counted from 0 among its element children, starts where the
@@ -121,6 +149,15 @@ func (r ElementRef) HidePopover() {}
 
 // Reset resets a <form> to its initial values.
 func (r ElementRef) Reset() {}
+
+// RequestFullscreen shows the element in fullscreen. Browsers want a user
+// activation for it, a click or a key, and refuse it otherwise or where the
+// page may not go fullscreen (an iframe without allow="fullscreen"); then
+// nothing happens, and development mode logs it once. The visitor leaves
+// fullscreen with Escape, or the page with ui.ExitFullscreen.
+// on.FullscreenChange fires on the element both ways and bubbles to the
+// document.
+func (r ElementRef) RequestFullscreen() {}
 
 // RequestSubmit submits a <form> as its submit button would: it is
 // validated and its submit handlers run.

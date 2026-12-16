@@ -21,6 +21,9 @@ func app() http.Handler { return withPolicy(Handler()) }
 //     navigation in place go to this origin;
 //   - style-src 'self': this page has no style; a page that uses rx.Style
 //     needs style-src-attr 'unsafe-inline' (docs/security.md);
+//   - require-trusted-types-for 'script': no string reaches a sink that
+//     parses HTML or loads a script; trusted-types templstack allows the
+//     runtime's one policy, through which the shard's HTML passes;
 //   - base-uri, form-action, object-src and frame-ancestors close what a
 //     page that was injected into could use.
 //
@@ -31,7 +34,8 @@ func withPolicy(next http.Handler) http.Handler {
 		nonce := rand.Text()
 		w.Header().Set("Content-Security-Policy",
 			"default-src 'none'; script-src 'nonce-"+nonce+"' 'strict-dynamic'; connect-src 'self'; "+
-				"style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'")
+				"style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'; "+
+				"require-trusted-types-for 'script'; trusted-types templstack")
 		next.ServeHTTP(w, r.WithContext(templ.WithNonce(r.Context(), nonce)))
 	})
 }

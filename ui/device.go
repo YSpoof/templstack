@@ -65,6 +65,12 @@ func Vibrate(pattern ...time.Duration) { browserCall("ui.Vibrate") }
 // on the server.
 func PostToWorker(message string) { browserCall("ui.PostToWorker") }
 
+// ExitFullscreen leaves fullscreen, which an element entered through its
+// reference's RequestFullscreen, or does nothing when no element is in
+// fullscreen. A refusal of the browser is swallowed. It stands in a
+// handler, a trigger or the function of an Effect. It panics on the server.
+func ExitFullscreen() { browserCall("ui.ExitFullscreen") }
+
 // browserCall panics with the message of a browser call made on the server.
 func browserCall(name string) {
 	panic(name + ": runs in the browser only, from an event handler, a trigger or the function of an Effect")

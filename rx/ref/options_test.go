@@ -29,6 +29,7 @@ func TestHandlerOptionMarkers(t *testing.T) {
 		{ref.HandlerRef(ctx, "w", "keydown", "0000000a.0", ref.Options(on.Keys("escape"), on.Once), func() {}), `w keydown/once,keys:escape []`},
 		{ref.HandlerRef(ctx, "d", "scroll", "0000000a.0", ref.Options(on.Throttle(time.Second), on.Passive, on.Capture), func() {}), `d scroll/capture,passive,throttle:1000 []`},
 		{ref.HandlerRef(ctx, "e", "click", "0000000a.0", ref.Options(on.Outside, on.Once), func() {}), `e click/once,outside []`},
+		{ref.HandlerRef(ctx, "w", "keydown", "0000000a.0", ref.Options(on.NotEditable, on.Keys("space"), on.Prevent), func() {}), `w keydown/prevent,keys:space,notEditable []`},
 		// A handler that calls e.PreventDefault(): active, among the others.
 		{ref.ActiveHandlerRef(ctx, "e", "keydown", "0000000a.0", ref.Options(), func(rx.Event) {}), `e keydown/active []`},
 		{ref.ActiveHandlerRef(ctx, "w", "keydown", "0000000a.0", ref.Options(on.Keys("enter"), on.Stop), func(rx.Event) {}, 5), `w keydown/stop,active,keys:enter ["5"]`},

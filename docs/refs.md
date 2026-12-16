@@ -24,6 +24,10 @@ handlers are in `docs/templates.md`, the rest of reactivity in
 })
 ```
 
+The effect does not run when the page starts: a page rendered with `open`
+already true also needs `on.Mount(func() { if open.Get() { dialog.ShowModal() } })`
+on the dialog (`docs/reactivity.md`, "Effects").
+
 `Ref(ctx)` returns an `ElementRef` of the render, and `{ r.Attr()... }` names
 the element it is spread on. Each method but `ScrollToChild` is one DOM
 method:
@@ -31,19 +35,24 @@ method:
 | Method | DOM |
 | --- | --- |
 | `Focus`, `Blur`, `Select`, `Click` | `focus()`, `blur()`, `select()`, `click()` |
-| `ScrollIntoView` | `scrollIntoView({ block: "nearest", inline: "nearest" })`: as little scrolling as needed |
+| `ScrollIntoView(options...)` | `scrollIntoView({ block: "nearest", inline: "nearest" })`: as little scrolling as needed; options below |
 | `ShowModal`, `Show`, `Close` | the `<dialog>` methods |
 | `ShowPopover`, `HidePopover` | the popover methods |
 | `Reset`, `RequestSubmit` | the `<form>` methods |
+| `RequestFullscreen` | `requestFullscreen()`; see "Fullscreen" |
 | `ScrollToChild(i)` | scrolls the element to its child element `i`; see below |
 
 Nothing else of the element is reachable. A method does nothing when the
 element is not in the page, has no such method, or refuses its state
 (`ShowPopover` without the `popover` attribute, `ShowModal` on an open
-dialog); the rest of the handler runs. Development mode logs the last two
+dialog, `RequestFullscreen` refused); the rest of the handler runs. Development mode logs the last two
 once per ref and method: `templstack: ref 2: <p> has no method showModal`,
 `templstack: ref 2: showModal failed: InvalidStateError`. In a shard rendered
-again the ref names the element of the new content. A ref names one element:
+again the ref names the element of the new content. A handler that goes on
+after its shard rendered again (`docs/shards.md`, Updated in place) acts on
+the element its own render bound while the update keeps it, and does
+nothing once it is gone, never on another row's element that now has the
+ref's identity. A ref names one element:
 a second `Attr()` in one render fails the render (`rx.Ref: ref 0 is already
 on an element; a ref names one element, so create one per element`), and the
 generator refuses (`internal/templgen/testdata/errors/refs`):
@@ -55,6 +64,82 @@ the Attr of an element reference can only be spread directly into an element, as
 using the element reference field except to call its methods is not supported in a reactive expression
 acting on an element outside a handler is not supported in a reactive expression
 ```
+
+## A dialog that confirms
+
+A seat is held while the dialog asks, booked on confirm, and let go when the
+dialog closes any other way: Cancel, or Escape, which closes a modal dialog:
+
+```templ
+{{ dlg := Ref(ctx) }}
+{{ booked := State(ctx, false) }}
+<button { on.Click(func() { booked.Set(false); hold.Call(seat); dlg.ShowModal() })... }>Book</button>
+<dialog { dlg.Attr()... } { on.Close(func() { if !booked.Get() { release.Call(seat) } })... }>
+	<p>Book this seat?</p>
+	<button { on.Click(func() { book.Call(seat); booked.Set(true); dlg.Close() })... } disabled?={ book.Pending() }>Confirm</button>
+	<button { on.Click(func() { dlg.Close() })... }>Cancel</button>
+</dialog>
+```
+
+`book.Call(seat)` then `dlg.Close()` in one handler is no race: `Call`
+waits for the answer (`docs/server.md`, "Calling"), so the dialog closes
+after the seat is booked, and `booked` is true by then. Every close, the
+confirm's included, fires `close` and runs `on.Close`: after a confirm it
+reads `booked` true and releases nothing; after Cancel or Escape it reads
+false and calls `release`. A failed `book` stops the handler at the call:
+the dialog stays open, and `book.Failed()` can say why.
+
+## Scrolling an element into view
+
+`ScrollIntoView` takes options of package `rx`, written in the call: one
+alignment, where the element ends up on the vertical axis, and `Smooth`:
+
+```templ
+<button { on.Click(func() { current.ScrollIntoView(AlignCenter, Smooth) })... }>Show</button>
+```
+
+| Option | `scrollIntoView` gets |
+| --- | --- |
+| none, `AlignNearest` | `block: "nearest"`: as little scrolling as needed |
+| `AlignCenter`, `AlignStart`, `AlignEnd` | `block: "center"`, `"start"`, `"end"` |
+| `Smooth` | `behavior: "smooth"`; without it the CSS `scroll-behavior` of the scrolled boxes decides |
+
+`inline` stays `"nearest"`. The call becomes
+`current.scrollIntoView("center", "smooth")`; without options it stays
+`scrollIntoView()`. The generator refuses an option held in a variable or a
+slice, two alignments and `Smooth` twice: `the options of ScrollIntoView are
+written in the call: one of AlignNearest, AlignCenter, AlignStart and
+AlignEnd, and Smooth, as r.ScrollIntoView(AlignCenter, Smooth)`,
+`ScrollIntoView takes one alignment, not AlignStart and AlignEnd`,
+`ScrollIntoView takes Smooth once`. `ScrollToChild` takes no options: it
+aligns start edges and follows the element's CSS `scroll-behavior`.
+
+## Fullscreen
+
+`RequestFullscreen()` shows the element in fullscreen; `ui.ExitFullscreen()`
+leaves it (`docs/browsercalls.md`). Browsers want a click or a key for it and
+refuse it otherwise, or in an iframe without `allow="fullscreen"`: then
+nothing happens, the handler goes on, and development mode logs
+`templstack: ref 2: requestFullscreen failed: NotAllowedError` once. No
+expression reads whether the page is in fullscreen: keep a signal and flip
+it in `on.FullscreenChange`, which fires on the element both ways and
+bubbles to the document (`examples/carousel`):
+
+```templ
+{{ stage := Ref(ctx) }}
+{{ full := State(ctx, false) }}
+<section { stage.Attr()... } { on.Document(on.FullscreenChange(func() { full.Set(!full.Get()) }))... }>
+	<button hidden?={ full.Get() } { on.Click(func() { stage.RequestFullscreen() })... }>Fullscreen</button>
+	<button hidden?={ !full.Get() } { on.Click(func() { ui.ExitFullscreen() })... }>Exit</button>
+</section>
+```
+
+The flip holds while one element enters and leaves fullscreen, with the
+buttons or Escape. A second `RequestFullscreen` of another element while
+one is in fullscreen fires the event again with the page still in
+fullscreen; a navigation in place keeps the document, and its fullscreen,
+while the new page's signal starts false. Avoid both, or leave fullscreen
+first.
 
 ## Scrolling a container to a child
 

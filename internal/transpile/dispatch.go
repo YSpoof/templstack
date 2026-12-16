@@ -12,8 +12,11 @@ import (
 // dispatchCall translates rx.Dispatch(name) and rx.Dispatch(name, detail)
 // to $.dispatch(EV, name, detail), or returns false for any other call. EV
 // is the handler's event view, which knows the element the handler is on;
-// a handler that declares no event parameter gets one (eventParam). It runs
-// only in a handler: an Effect function or a reactive value has no element.
+// a handler that declares no event parameter gets one (eventParam). In
+// another root literal without a result, the function of an Effect or of a
+// trigger with values (on.SizeChange), EV is the run, which the runtime
+// gives the element the Effect's marker stands in or the trigger's own. A
+// reactive value has no element.
 // The name is a constant that passes the application event name rule,
 // checked here, so a page never dispatches an event the browser would take
 // for its own.
@@ -30,7 +33,8 @@ func (t *translator) dispatchCall(c *ast.CallExpr, obj types.Object) (string, bo
 		t.fail(c.Pos(), "rx.Dispatch needs the event of an element; on.Flash and on.Failure have none")
 		return "", true
 	}
-	if root, ok := ast.Unparen(t.root).(*ast.FuncLit); !ok || !t.isHandler(root) {
+	root, ok := ast.Unparen(t.root).(*ast.FuncLit)
+	if !ok || t.typeOf(root).(*types.Signature).Results().Len() > 0 {
 		t.reject(c.Pos(), "dispatching outside a handler")
 		return "", true
 	}
@@ -46,6 +50,10 @@ func (t *translator) dispatchCall(c *ast.CallExpr, obj types.Object) (string, bo
 	if name := constant.StringVal(v); !render.ValidAppEvent(name) {
 		t.fail(c.Args[0].Pos(), "rx.Dispatch of "+strconv.Quote(name)+": "+render.AppEventRule)
 		return "", true
+	}
+	if !t.isHandler(root) {
+		t.run = true
+		return "$.dispatch(" + runParam + ", " + t.args(c.Args) + ")", true
 	}
 	return "$.dispatch(" + t.eventParam() + ", " + t.args(c.Args) + ")", true
 }
@@ -73,4 +81,14 @@ func (t *translator) eventParam() string {
 		t.event = t.fresh("e$")
 	}
 	return t.event
+}
+
+// targetMatches translates e.TargetMatches(selector), whose selector is a
+// constant string that is not empty, to the view's targetMatches.
+func (t *translator) targetMatches(c *ast.CallExpr, sel *ast.SelectorExpr) string {
+	if v := t.info.Types[c.Args[0]].Value; v == nil || v.Kind() != constant.String || constant.StringVal(v) == "" {
+		t.fail(c.Args[0].Pos(), `the selector of TargetMatches is a constant string that is not empty, as e.TargetMatches("button, a")`)
+		return ""
+	}
+	return t.eventReceiver(sel.X) + ".targetMatches(" + t.expr(c.Args[0]) + ")"
 }

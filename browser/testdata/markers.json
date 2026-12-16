@@ -167,6 +167,30 @@
    "valid": true
   },
   {
+   "value": "w prevent,keys:space,notEditable",
+   "valid": true
+  },
+  {
+   "value": "d notEditable",
+   "valid": true
+  },
+  {
+   "value": "e once,self,notEditable",
+   "valid": true
+  },
+  {
+   "value": "w notEditable,keys:space",
+   "valid": false
+  },
+  {
+   "value": "e notEditable:1",
+   "valid": false
+  },
+  {
+   "value": "e noteditable",
+   "valid": false
+  },
+  {
    "value": "e",
    "valid": false
   },

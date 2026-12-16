@@ -317,7 +317,17 @@ export const installHistory = (document, startPage, patterns) => {
     pages.cancelHover();
     await leave(route.url, undefined, replacing, null);
   };
-  navigateWith({ go, back: () => history.back(), reload: pages.reload, refresh: () => pages.refresh(go) });
+  // An entry the runtime made in place has an index above the one it came
+  // from; one before it may be another document's, which the runtime cannot
+  // see. On an entry of the application (its key starts with "app ") the
+  // index is the last runtime entry's, not its own: what is before it is
+  // unknown, so the destination is shown.
+  const backIfAny = () => {
+    if (currentKey.startsWith("app ") || shownIndex === 0) return false;
+    history.back();
+    return true;
+  };
+  navigateWith({ go, back: () => history.back(), backIfAny, reload: pages.reload, refresh: () => pages.refresh(go) });
 
   listen(document, "click", (event) => {
     const link = pages.linkOf(event.target);

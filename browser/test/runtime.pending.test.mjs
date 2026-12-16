@@ -144,7 +144,7 @@ test("disposal while an effect's apply awaits a call stops it without a report",
   assert.deepEqual(errors, []);
 });
 
-test("a shard replaced while its handler awaits a call stops that handler only", async (t) => {
+test("a shard replaced while its handler awaits a call does not stop the handler", async (t) => {
   const errors = captureErrors(t);
   const after = [];
   const t2 = {
@@ -165,13 +165,13 @@ test("a shard replaced while its handler awaits a call stops that handler only",
   signals.get("0").set("x"); // the shard renders again and drops its old content
   await settle();
   const calls = requests.filter((r) => r.url.startsWith(serverUrl("/_templstack/call/")));
-  // Both calls go on (their answers may name stale shards); only the handler
-  // whose part was replaced stops.
+  // Both calls go on, and so do both handlers: a handler's run belongs to
+  // its page (handler-runs-to-its-end).
   assert.deepEqual(calls.map((r) => r.aborted), [false, false]);
   calls[0].respond(...json(["b", true]));
   calls[1].respond(...json(["b", true]));
   await settle();
-  assert.deepEqual(after, ["outside"]);
+  assert.deepEqual(after, ["inside", "outside"]);
   assert.deepEqual(errors, []);
 });
 
@@ -221,12 +221,13 @@ test("disposal between two awaited calls stops before the second", async (t) => 
   assert.deepEqual(errors, []);
 });
 
-test("a handler whose part is replaced in the tick its answer lands runs its statements at most once; its next call is refused", async (t) => {
-  // Recorded as intended: see the comment at the refusal in wire.js.
+test("a handler whose part is replaced in the tick its answer lands runs its statements once; its next call is sent", async (t) => {
+  // A handler's run belongs to its page (handler-runs-to-its-end); the
+  // refusal in procedure.js run is left to the page's release.
   const errors = captureErrors(t);
   const steps = [];
   const t2 = {
-    d: [[(p) => async () => { await p.call(); steps.push("after"); await p.call(); steps.push("never"); }, "p"]],
+    d: [[(p) => async () => { await p.call(); steps.push("after"); await p.call(); steps.push("second"); }, "p"]],
   };
   const { fetch, requests } = fakeFetch();
   const doc = makeDocument(comment('ts# part 1 [[5,"t","a"]]'), h("button", attribute("e", "click", "d.0", ["save"])), comment("/ts#"));
@@ -241,8 +242,8 @@ test("a handler whose part is replaced in the tick its answer lands runs its sta
   shard.respond(200, "text/html", "again");
   call.respond(...json(["b", true]));
   await settle();
-  assert.ok(steps.length <= 1 && !steps.includes("never"), JSON.stringify(steps));
-  assert.equal(requests.filter((r) => r.url.startsWith(serverUrl("/_templstack/call/"))).length, 1, "the next call was refused");
+  assert.deepEqual(steps, ["after"]);
+  assert.equal(requests.filter((r) => r.url.startsWith(serverUrl("/_templstack/call/"))).length, 2, "the next call was sent");
   assert.deepEqual(errors, []);
 });
 

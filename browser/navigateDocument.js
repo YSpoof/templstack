@@ -7,14 +7,15 @@
 import { get } from "./dom.js";
 import { documentLoadStarted } from "./documentLoad.js";
 import { mayLeave, suspendGuard } from "./guard.js";
-import { checkDestination, movesWithinPage } from "./navigateRules.js";
+import { checkDestination, movesWithinPage, usesNavigationApi } from "./navigateRules.js";
 
 /**
  * documentNavigation returns the navigation of document for navigateWith:
  * go loads the destination as a document, the rules of the drivers' go
  * otherwise kept (the destination's form, the leave guard's question but
  * for a redirect, a move within the page that unloads nothing); back is the
- * browser's; refresh reloads.
+ * browser's; backIfAny goes back with the Navigation API where it says it
+ * can; refresh reloads.
  */
 export const documentNavigation = (document) => {
   const window = get(document, "defaultView");
@@ -33,6 +34,15 @@ export const documentNavigation = (document) => {
     if (!withinPage) documentLoadStarted(window);
   };
   // refresh reloads the page: without navigation in place what the visitor
-  // entered is lost. The browser's own leave guard asks.
-  return { go, back: () => window.history.back(), refresh: () => window.location.reload() };
+  // entered is lost. The browser's own leave guard asks. Only the
+  // Navigation API tells whether there is an entry to go back to, in this
+  // frame's own history, which its back steps; a refused back is no error.
+  const backIfAny = () => {
+    if (!usesNavigationApi(window) || window.navigation.canGoBack !== true) return false;
+    const { committed, finished } = window.navigation.back();
+    committed.catch(() => {});
+    finished.catch(() => {});
+    return true;
+  };
+  return { go, back: () => window.history.back(), backIfAny, refresh: () => window.location.reload() };
 };

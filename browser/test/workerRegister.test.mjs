@@ -2,12 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
-import { register, workerPath } from "../workerRegister.js";
+import { register } from "../workerRegister.js";
 import { boot } from "../runtime.js";
 import { runtimeUrl } from "../bind.js";
 import { serverUrl } from "../procedure.js";
 import { h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
 
+const worker = serverUrl("/_templstack/serviceWorker.js");
 const options = { type: "module", scope: serverUrl("/"), updateViaCache: "none" };
 
 // fakeView is a window whose service-worker container records
@@ -53,14 +54,14 @@ test("a loading page registers after load, with the module type, the site scope 
   assert.deepEqual(opts, { once: true });
   listener();
   await settle();
-  assert.deepEqual(view.registered, [[serverUrl(workerPath), options]]);
+  assert.deepEqual(view.registered, [[worker, options]]);
 });
 
 test("a loaded page registers at once", async () => {
   const view = fakeView();
   register(loadedDocument("complete"), view);
   await settle();
-  assert.deepEqual(view.registered, [[serverUrl(workerPath), options]]);
+  assert.deepEqual(view.registered, [[worker, options]]);
   assert.equal(view.listeners.length, 0);
 });
 
@@ -142,7 +143,7 @@ const bootPage = async (worker) => {
 test("boot registers the worker a page announces, once, also after a navigation in place", async () => {
   const { view, loaded, follow } = await bootPage(true);
   assert.ok(loaded.includes("workerRegister.js"));
-  assert.deepEqual(view.registered, [[serverUrl(workerPath), options]]);
+  assert.deepEqual(view.registered, [[worker, options]]);
   follow(h("body", {}), testToken);
   await settle();
   assert.equal(view.registered.length, 1);

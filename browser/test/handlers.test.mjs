@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { eventView, listenOwned } from "../handlers.js";
 import { h } from "./fakeDom.mjs";
+import { fakeTree } from "./fakeShadow.mjs";
 
 // countingOwner keeps its cleanups in a set, as createOwner does, and
 // returns the function that takes one back.
@@ -94,4 +95,81 @@ test("the event view reads the element's open property only when asked", () => {
   assert.equal(view.open(), true);
   view.open();
   assert.equal(reads, 1);
+});
+
+// e.ClientX() and the other pointer methods read the event once, at the
+// first call of any of them, rounded to an int; 0 for an event without a
+// position, and for a handler without an element too.
+test("the event view reads the pointer position once, when first asked", () => {
+  let reads = 0;
+  const values = { clientX: 120.4, clientY: 80.6, pageX: 120.4, pageY: 1580.6 };
+  const event = {};
+  for (const name of Object.keys(values)) {
+    Object.defineProperty(event, name, {
+      get() {
+        reads++;
+        return values[name];
+      },
+    });
+  }
+  const view = eventView(null, event);
+  assert.equal(reads, 0);
+  assert.equal(view.clientX(), 120n);
+  assert.equal(reads, 4);
+  values.clientX = 500;
+  assert.deepEqual([view.clientX(), view.clientY(), view.pageX(), view.pageY()], [120n, 81n, 120n, 1581n]);
+  assert.equal(reads, 4);
+  assert.equal(eventView(element({}), { key: "a" }).clientX(), 0n);
+  assert.equal(eventView(null, { clientY: "12" }).clientY(), 0n);
+});
+
+// Requirement "Where the event started": the event's target, a text node's
+// element, and its ancestors below the handler's element; for a window
+// handler, every ancestor.
+test("targetMatches looks from the event's target up to the handler's element", () => {
+  const { el, text } = fakeTree();
+  const list = el("list");
+  const button = el("button", list);
+  const span = el("span", button);
+  const word = text(span);
+  const at = (target, handlerEl = list) => eventView(handlerEl, { target });
+  assert.equal(at(word).targetMatches("button, a"), true);
+  assert.equal(at(span).targetMatches("a"), false);
+  assert.equal(at(span).targetMatches("list"), false, "the handler's element does not count");
+  assert.equal(at(list).targetMatches("list"), false);
+  assert.equal(at(span, null).targetMatches("list"), true, "a window handler has no boundary");
+  assert.equal(eventView(list, {}).targetMatches("button"), false);
+  assert.equal(eventView(null, { target: { closest: () => list } }).targetMatches("list"), false, "a target without the members");
+  assert.throws(() => at(span).targetMatches("["), SyntaxError);
+});
+
+// Scenario "Inside a custom element": a click inside an open shadow root
+// below the list reaches the list's handler with the host as its target
+// (the browser retargets it); the composed path starts inside the shadow
+// root, where closest cannot reach the host.
+test("targetMatches counts a click inside a custom element's shadow root as one on the element", () => {
+  const { el, shadow } = fakeTree();
+  const list = el("list");
+  const item = el("my-item", list);
+  const button = el("button", shadow(item));
+  const view = eventView(list, { target: item, composedPath: () => [button, button.parent, item, list] });
+  assert.equal(view.targetMatches("my-item"), true);
+  assert.equal(view.targetMatches("button"), false, "the shadow root's content is not the page's");
+});
+
+// A page element can hold a property of the name of a member: the
+// prototype's is read.
+test("targetMatches reads closest from the prototype", () => {
+  const { el } = fakeTree();
+  const list = el("list");
+  const span = el("span", list);
+  Object.defineProperty(span, "closest", { value: () => list });
+  assert.equal(eventView(list, { target: span }).targetMatches("button"), false);
+});
+
+// A position that is not finite (a script's event) reads as 0, as one that
+// is not a number does.
+test("the event view reads a position that is not finite as 0", () => {
+  const view = eventView(null, { clientX: Infinity, clientY: -Infinity, pageX: NaN, pageY: 2.5 });
+  assert.deepEqual([view.clientX(), view.clientY(), view.pageX(), view.pageY()], [0n, 0n, 0n, 3n]);
 });

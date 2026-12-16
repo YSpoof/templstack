@@ -117,8 +117,9 @@ var addTask = ui.NewProc1("todos.add", func(cx *ui.Cx, title string) string {
   ignored. A call that fails (a panic, `cx.Fail`) or redirects carries no header
   and refreshes nothing. A call goes on when the handler's part of the page is
   replaced meanwhile (a checkbox inside the list it refreshes): its answer
-  still refreshes the named shards; only the handler stops at the call. A
-  refresh is an ordinary shard request, so it passes the shard's middleware.
+  still refreshes the named shards, and the handler runs on after the call
+  (Updated in place). A refresh is an ordinary shard request, so it passes
+  the shard's middleware.
 - `x.Refresh()` is not awaited. Outside a handler or an `Effect` function the
   translator refuses it ("refreshing a shard outside a handler"); on the server
   it panics, naming `cx.Refresh`.
@@ -157,7 +158,10 @@ text. A search field can sit inside the shard that lists its results.
   and so is an element that hosts a shadow root, open or declared by a
   `<template shadowrootmode>` child. A closed shadow root that a script
   attached cannot be seen: give its host a key that changes when it must be
-  rebuilt.
+  rebuilt. An element whose inline handler (`onclick="..."`, such as
+  `templ.JSFuncCall`) the answer adds or changes is new too, so it loses
+  focus; one that only loses its handler is kept (writing a handler is a
+  Trusted Types sink, `docs/security.md`).
 - Rows of a list match by key: `data-templstack-key`, or the `id` when an
   element has none, compared among siblings only (two instances of a shard
   may repeat keys). A row added, removed or moved keeps every other row's
@@ -202,9 +206,33 @@ text. A search field can sit inside the shard that lists its results.
   new one (`on.Visible` with `on.Once` too); `on.Mount` runs once per
   element: with a unique `data-templstack-key` per row, a row the answer
   adds runs it and a kept row does not; without keys rows match by position
-  and the mount follows the node, not the item (`docs/triggers.md`). A handler of the shard that is awaiting a procedure when the
-  answer arrives is abandoned, as before: it does not continue, but the
-  call's flash, emitted events and failure are still announced to the page.
+  and the mount follows the node, not the item (`docs/triggers.md`).
+- A handler that is awaiting a procedure when the answer arrives runs on to
+  its end, as without the update: a signal is the same signal in the new
+  content, which shows what the handler writes, and further calls,
+  `ui.CopyText`, `ui.After` and `ui.Go` work as before. A second `ui.After`
+  from the same call site on a kept element restarts the first's delay. A
+  write to a signal the new content does not declare (its row left, or it
+  is declared with another type now) throws nothing and shows nowhere until
+  a later row takes that identity and type: the page keeps the value, and
+  that row gets it. A
+  reference and the handler's plain values (a row's id) stay the run's own:
+  the reference reaches its element while the update keeps it and does
+  nothing once it is gone; `Dispatch` from a removed element reaches no
+  listener. Signals do not: identities follow render order (The request on
+  the wire), with keys or without, so after rows were added, removed or
+  moved, a write to a `State` made per row lands on the row now at that
+  position. Keep a row's state in the list's signal, bound with `BindAt`
+  (`docs/forms.md`, "Rows"), and write it by the row's key. The same holds
+  for `on.Mount`, `on.Flash` and `on.Failure`.
+- What still stops at its wait: an `Effect` function and `on.Visible`,
+  `on.SizeChange` and `on.Interval`, which the new content runs again
+  (their call's flash, emitted events and failure are still announced), and
+  `on.Leave`; a debounced or throttled run that has not started yet is
+  dropped by the render. Leaving the page stops every handler at its next
+  wait, a call's or `ui.CopyText`'s: a navigation in place, and a refresh of
+  the page in place (`ui.RefreshPage()`, `cx.RefreshPage()`) too
+  (`examples/live`, `/plans`).
 - If the update fails, the content is replaced by the answer and one console
   error names the shard.
 

@@ -9,11 +9,16 @@ package rx
 //	<button { on.Click(func() { Dispatch("todo:saved", t.Title) })... }>Save</button>
 //	<ul { on.Event("todo:saved", func(e Event) { last.Set(e.Detail()) })... }>
 //
-// The listeners have run when the handler's next statement runs. name is a
-// constant that holds - : or . and is at most 64 bytes, so it is never a
-// standard event; `templstack generate` checks it. A detail over 256 bytes
-// makes the handler fail there. Dispatch works only in an event handler, in
-// the browser; on the server it panics.
+// In the function of an Effect it dispatches from the element the Effect
+// stands in, so a script of the page can follow a value as an event:
+//
+//	<main>@Effect(status.Get(), func(s string) { Dispatch("app:status", s) })</main>
+//
+// and in an on.SizeChange handler from that element. The listeners have
+// run when the next statement runs. name is a constant that holds - : or .
+// and is at most 64 bytes, so it is never a standard event; `templstack
+// generate` checks it. A detail over 256 bytes makes the handler fail there.
+// Dispatch works only in the browser; on the server it panics.
 func Dispatch(name string, detail ...string) {
-	panic("rx.Dispatch: events are dispatched in the browser only, from an event handler")
+	panic("rx.Dispatch: events are dispatched in the browser only, from an event handler or the function of an Effect")
 }

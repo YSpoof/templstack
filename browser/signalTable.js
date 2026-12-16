@@ -2,9 +2,10 @@
 // writes each signal, derived value and form that the render's markers
 // capture once, in the comment
 //
-//   <!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...]}-->
+//   <!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...]}-->
 //
-// and the markers refer to them, a signal or derived value as [id], a form
+// (m names the code modules the markers' expressions are in: code.js), and
+// the markers refer to them, a signal or derived value as [id], a form
 // by its name, an instance of a form with a key (ui.Form.At) as [NAME, KEY],
 // whose entry is [NAME, KEY, ERRORS]. A page holds its table before the body's end tag, a shard
 // answer at its end. Only a table with the render's token counts, the last
@@ -97,10 +98,17 @@ export const formParts = (e) => {
 };
 
 /**
- * parseTable reads the JSON of a table and checks it whole: members s and
- * f only, arrays; each signal or derived entry well formed, each identity
+ * isCodeName reports whether name can name a code module (code.js): code-,
+ * 24 lowercase hexadecimal digits, .js.
+ */
+export const isCodeName = (name) => typeof name === "string" && /^code-[0-9a-f]{24}\.js$/.test(name);
+
+/**
+ * parseTable reads the JSON of a table and checks it whole: members s, f
+ * and m only, arrays; each signal or derived entry well formed, each identity
  * once; each form entry [NAME, ERRORS] or [NAME, KEY, ERRORS], each name and
- * key once, keyed by instanceKey. It throws for a
+ * key once, keyed by instanceKey; each code module name well formed. It
+ * throws for a
  * table that fails any check. The values are checked when a reference
  * decodes them, against the type the expression expects.
  */
@@ -108,7 +116,7 @@ export const parseTable = (text) => {
   const table = JSON.parse(text);
   if (table === null || typeof table !== "object" || Array.isArray(table)) throw new Error("a signal table is an object");
   for (const member of Object.keys(table)) {
-    if (member !== "s" && member !== "f") throw new Error(`unknown member ${JSON.stringify(member)}`);
+    if (member !== "s" && member !== "f" && member !== "m") throw new Error(`unknown member ${JSON.stringify(member)}`);
     if (!Array.isArray(table[member])) throw new Error(`member ${member} is not an array`);
   }
   const signals = new Map();
@@ -127,7 +135,26 @@ export const parseTable = (text) => {
     if (forms.has(instance)) throw new Error(`form ${JSON.stringify(instance)} twice`);
     forms.set(instance, parts[2]);
   }
-  return { signals, forms };
+  const code = table.m ?? [];
+  for (const name of code) if (!isCodeName(name)) throw new Error(`malformed code module ${JSON.stringify(name)}`);
+  return { signals, forms, code };
+};
+
+/**
+ * codeNames returns the code modules that the signal table of a render
+ * under nodes names (member m), found as takeTable finds it, without taking
+ * it out; none without a token or a table, and none for a malformed table,
+ * which takeTable reports. Only a table whose text holds `"m":[` is parsed
+ * for it: the server writes the member so whenever it names a module.
+ */
+export const codeNames = (nodes, token) => {
+  const node = token === null ? null : lastTable(nodes, `ts= ${token} `);
+  if (node === null || !node.data.includes('"m":[')) return [];
+  try {
+    return parseTable(node.data.slice(token.length + 5)).code;
+  } catch {
+    return [];
+  }
 };
 
 /**

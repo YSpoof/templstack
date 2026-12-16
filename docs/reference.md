@@ -10,7 +10,7 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Page: BUILD` | response: a page the framework rendered, for `GET` and `HEAD`, with `Vary: X-Templstack-Navigate`; `docs/navigation.md`. Request: the build of the page on every request the runtime makes with `X-Templstack-Request: 1`; another build is answered 412 with the server's build, and the page reloads once; `docs/shards.md` |
 | `X-Templstack-Request: 1` | request: required on procedure calls and shard requests; `docs/server.md` |
 | `X-Templstack-Token` | response of a shard request: the token of that render; `docs/security.md` |
-| `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md` |
+| `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md`, `docs/redirects.md` |
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
 | `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, which no click may ever use; a server may leave it out of its page views, but must answer it as any page fetch; `docs/navigation.md` |
 | `X-Templstack-Refresh: NAME,NAME` | response of a successful procedure call: the shards `cx.Refresh` named, which the browser renders again; those of `ui.Refreshes` whose render the answer carries too; `docs/shards.md`, `docs/singleflight.md` |
@@ -27,7 +27,7 @@ explains them. Every entry was checked against the code.
 | Name | Meaning |
 | --- | --- |
 | `data-templstack-token` | on the script element: this render's token; `docs/security.md` |
-| `data-templstack` | on the `html` element: `ready` once the page reacts to input; `docs/navigation.md` |
+| `data-templstack` | on the `html` element: `ready` once the page reacts to input, when `templstack:ready` fires on the document; `docs/navigation.md`, `docs/files.md` |
 | `data-templstack-build` | on the script element: the build; `docs/navigation.md` |
 | `data-templstack-head` | on the script element: digest of the head; `docs/navigation.md` |
 | `data-templstack-dev` | on the script element with `TEMPLSTACK_DEV=1`: the start; `docs/dev.md` |
@@ -89,8 +89,9 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | Path | Meaning |
 | --- | --- |
 | `runtime-HASH/NAME` | the runtime directory, which `@ui.Scripts()` loads: HASH names the runtime's modules (24 hexadecimal digits, the same in every mode and in every build of one framework version); its modules are cached for a year (`Cache-Control: public, max-age=31536000, immutable`); `exprs.js` and `pages.js` there are those of the plain paths, revalidated; another HASH, a deeper path or an unknown name answers 404 with `Cache-Control: no-store` |
+| `runtime-HASH/code-ID.js` | `GET`: the code of the packages behind a directory's middleware (ID: 24 hexadecimal digits of the SHA-256 of the directory's import path), only through that directory's whole chain; `Cache-Control: private, no-cache` (a `no-store` the middleware set stays); a name of no module of the handler's tree answers 404 with `no-store`; `docs/middleware.md`, Code behind middleware |
 | `runtime.js` and the other modules | the browser runtime, from `browser/`, revalidated on every use |
-| `exprs.js` | the JavaScript of the reactive expressions the handler's route tree serves (`docs/trees.md`, "What a handler serves"); in a program without trees every one; `docs/security.md` |
+| `exprs.js` | the JavaScript of the reactive expressions the handler's route tree serves, but those behind middleware, which are in code modules (`docs/trees.md`, "What a handler serves"); in a program without trees every one; `docs/security.md` |
 | `pages.js` | the page list of the handler's route tree for navigation, with `!` entries for paths never a page; `docs/navigation.md` |
 | `call/NAME` | `POST`: procedure NAME; `docs/server.md` |
 | `shard/NAME` | `POST`: shard NAME renders again; `docs/shards.md` |
@@ -100,7 +101,7 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | `styles-HASH.css` | the built stylesheet, cached for a year; another `HASH` answers 404; `docs/styles.md` |
 | `styles.css` | the built stylesheet, revalidated; the link `@ui.Styles()` writes with `TEMPLSTACK_DEV=1`; `docs/styles.md` |
 | `serviceWorker.js` | the service worker, scope `/` (`Service-Worker-Allowed: /`): under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) the built-in one or `Worker.Source` after a line naming the build; without it a worker that deletes the site's caches and unregisters; `docs/serviceworker.md` |
-| `serviceWorkerBuild.js` | under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) only: `version`, `buildFiles`, `publicFiles`, `runtimeFiles` (the tree's own `exprs.js` and `pages.js`), `integrity`; `docs/serviceworker.md` |
+| `serviceWorkerBuild.js` | under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) only: `version`, `buildFiles`, `publicFiles`, `runtimeFiles` (the tree's own `exprs.js` and `pages.js`, never a code module), `integrity`; `docs/serviceworker.md` |
 
 A submission in place of a form declared with `ui.Refreshes` adds the pair
 `_shards` to its body, the requests of the shards' instances
@@ -116,7 +117,7 @@ mounted at its own path PATH (ending in `/`) answers `PATH + HASH/NAME`
 public, max-age=31536000, immutable`; another HASH answers 404 with
 `no-store`) and `PATH + NAME` (revalidated); `docs/files.md`.
 
-The modules, `exprs.js`, `pages.js` and the stylesheet are sent gzip-compressed,
+The modules, `exprs.js`, `pages.js`, the code modules and the stylesheet are sent gzip-compressed,
 with `Content-Encoding: gzip` and `Vary: Accept-Encoding`, to a browser whose
 `Accept-Encoding` accepts gzip, unless compressing would make the file longer;
 the compressed answer's ETag is the SHA-256 of the compressed bytes. The two
@@ -124,7 +125,8 @@ service worker files are sent as they are.
 
 A CDN or proxy rule that caches `runtime-HASH/` for long must leave
 `no-cache` on its `exprs.js` and `pages.js`, which change with every build,
-and must not cache its 404s. A framework upgrade behind a load balancer needs
+must never cache its `code-ID.js` modules (private, served per visitor through
+middleware), and must not cache its 404s. A framework upgrade behind a load balancer needs
 session affinity or a cut-over (`docs/serviceworker.md`, Updates and
 deploys).
 
@@ -156,7 +158,7 @@ Each stands in the comment block above a declaration (`docs/routing.md`).
 | `//templstack:handler` | `METHODS [open]`: upper-case methods, `open` last: `POST open` |
 | `//templstack:links` | none; above the package clause of a package without pages, which gets `links_templstack.go` |
 | `//templstack:slash` | none; above the package clause of a file of the root package, once per tree: the tree's page addresses end in `/`, the other form answers 308 (`docs/routing.md`, Trailing slash) |
-| `//templstack:middleware` | none; above `func(next http.Handler) http.Handler`, one per directory: runs before what the directory and those below serve |
+| `//templstack:middleware` | none; above `func(next http.Handler) http.Handler`, one per directory: runs before what the directory and those below serve, the code module of their packages included |
 
 ## Files the tools write
 
@@ -186,10 +188,12 @@ The `.gitignore` lines:
 `<link rel="modulepreload">` in the runtime directory for each module the
 runtime loads at start (its static imports, `exprs.js`, `pages.js` and the
 navigation module with its imports; not `dev.js` or the service worker's
-module), so the browser asks for all of them while it reads the page. The
+module), and after them one for each code module the page uses
+(`docs/middleware.md`, Code behind middleware), so the browser asks for all of
+them while it reads the page. The
 list is read from the modules' import statements. Each link costs every document load
-about 91 B, 35 B more with a 26-character nonce: 5.2 KB for the 57 links of
-today's runtime (7.2 KB with nonces), about 380 B when the application
+about 91 B, 35 B more with a 26-character nonce: 5.3 KB for the 58 links of
+today's runtime (7.3 KB with nonces), about 380 B when the application
 compresses its pages; the answer to a navigation in place leaves them out, and
 preload links do not count in the head digest. With a
 nonce in the render (`templ.WithNonce`), `@ui.Scripts()` writes it on the
@@ -245,9 +249,9 @@ digest.
   "Several instances").
   Files: `Files(path, fsys) *FileSet`, the application's own public files under
   one content hash, with `FileSet.URL(name)` (`docs/files.md`).
-  Browser navigation: `Go`, `Replace`, `Back`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
+  Browser navigation: `Go`, `Replace`, `Back`, `BackOr`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
   `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
-  Browser calls: `CopyText` (awaited, a `bool`), `After`, `Vibrate`, `PostToWorker` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
+  Browser calls: `CopyText` (awaited, a `bool`), `After`, `Vibrate`, `PostToWorker`, `ExitFullscreen` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
   Procedure options (`ProcOption`) of `NewProc0` to `NewProc3`: `Refreshes`
   (a `RefreshOption`, also a `FormOption`), the shards whose render the
   answer may carry (`docs/singleflight.md`), and the call policy, `CallPolicy`
@@ -303,9 +307,11 @@ digest.
   `BindField` (a field of a struct signal; `ref.BindFieldRef` and
   `ref.BindFieldContentRef` for Go helpers, `docs/templates.md`),
   `BindOption`, `Class`, `Computed`, `Debounce`, `Derived`, `Dispatch`,
-  `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `Open`, `ScrollLeft`, `ScrollTop`, `ScrollWidth`, `ScrollHeight`, `ClientWidth`, `ClientHeight`, `PreventDefault`), `Format`,
+  `Effect`, `ElementByID`, `ElementRef` (`docs/refs.md`), `Event` (`Value`, `Checked`, `Key`, `Detail`, `Open`, `ScrollLeft`, `ScrollTop`, `ScrollWidth`, `ScrollHeight`, `ClientWidth`, `ClientHeight`, `ClientX`, `ClientY`, `PageX`, `PageY`, `TargetMatches`, `PreventDefault`), `Format`,
   `If`, `Join` (attributes passed to a component, `docs/templates.md`), `Lazy`,
   `Ref`, `Signal`, `State`, `Style`, `Text`, `With`, `Without`;
+  `ScrollOption` with `AlignNearest`, `AlignCenter`, `AlignStart`, `AlignEnd`
+  and `Smooth`, the options of `ElementRef.ScrollIntoView` (`docs/refs.md`);
   `ConfirmLeave`, the leave guard (`docs/navigation.md`); `Query` and
   `QueryFlag`, URL state (`docs/urlstate.md`); `Snapshot`, state kept with the history entry
   (`docs/reactivity.md`); `LocalStorage` and `SessionStorage`, state kept in the
@@ -327,11 +333,11 @@ digest.
   `on.Document(h)` bind `h` to the window or the document, with the functions
   of their own events (`on.PopState`, `on.HashChange`, `on.Storage`,
   `on.Online`, `on.Offline`, `on.Message`, `on.PageShow`, `on.PageHide`,
-  `on.VisibilityChange`, ...; `docs/reactivity.md`). Handler options, of type
+  `on.VisibilityChange`, ...; `docs/reactivity.md`). Handler options (`docs/handleroptions.md`), of type
   `on.Option`: `on.Prevent`, `on.Stop`, `on.Once`, `on.Self`, `on.Capture`,
-  `on.Passive`, `on.Outside`, `on.Debounce(d)`, `on.Throttle(d)`,
+  `on.Passive`, `on.Outside`, `on.NotEditable`, `on.Debounce(d)`, `on.Throttle(d)`,
   `on.Keys(keys...)`, and `on.BeforeFetch`, of `on.Leave` only; a handler that prevents only sometimes calls
-  `e.PreventDefault()` instead of `on.Prevent` (`docs/reactivity.md`). Triggers (`docs/triggers.md`): `on.Visible`, `on.SizeChange`, `on.Interval`, `on.Leave`, `on.Mount`, `on.Flash`, `on.Failure` (with the values `on.FlashMessage` and `on.RequestFailure`).
+  `e.PreventDefault()` instead of `on.Prevent` (`docs/handleroptions.md`). Triggers (`docs/triggers.md`): `on.Visible`, `on.SizeChange`, `on.Interval`, `on.Leave`, `on.Mount`, `on.Flash`, `on.Failure` (with the values `on.FlashMessage` and `on.RequestFailure`).
 - `github.com/yspoof/templstack/rx/debug`: `Signals()`, the list of the page's
   signals in development mode (`docs/reactivity.md`).
 - `github.com/yspoof/templstack/rx/ref`: the forms only generated code uses; a Go helper imports it
@@ -461,6 +467,9 @@ scripts; they do not bubble and cannot be cancelled; only
 `templstack:beforeshard` and `templstack:leave` let a listener delay what
 follows (`examples/runtime_events`):
 
+- `templstack:ready` once per document load, when the runtime has bound the
+  page and set `data-templstack="ready"` on the `html` element; a navigation
+  in place fires none (`docs/files.md`).
 - `templstack:navigate` after each navigation in place, with
   `detail: { url, driver }`: `url` is absolute (`https://host/path`);
   `driver` is `api` (the Navigation API) or `history` (`docs/navigation.md`).

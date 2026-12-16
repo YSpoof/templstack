@@ -26,17 +26,20 @@ Experimental. What works, each with its guide and its example
   `shared_funcs`.
 - Derived values, effects, class and style toggles, structs and slices in
   state: `docs/reactivity.md`; `counter`, `effects`, `toggles`, `lists`.
-- Handler options, window and document events: `docs/reactivity.md`;
-  `handler_options`, `window_events`.
+- Handler options, window and document events: `docs/handleroptions.md`,
+  `docs/reactivity.md`; `handler_options`, `window_events`.
 - Element references, `ElementByID` for an element of another shard:
   `docs/refs.md`; `refs`.
 - Browser calls from a handler, the clipboard, a timer, vibration, a message
-  to the service worker (`ui.CopyText`, `ui.After`, `ui.Vibrate`,
-  `ui.PostToWorker`), and a carousel with `ScrollToChild`:
-  `docs/browsercalls.md`, `docs/refs.md`; `copy`, `carousel`.
+  to the service worker, fullscreen (`ui.CopyText`, `ui.After`, `ui.Vibrate`,
+  `ui.PostToWorker`, `ui.ExitFullscreen`), and a carousel with
+  `ScrollToChild`, a menu at the pointer (`e.ClientX()`), a centred smooth
+  `ScrollIntoView` and a space shortcut that leaves typing alone
+  (`on.NotEditable`): `docs/browsercalls.md`, `docs/refs.md`; `copy`,
+  `carousel`.
 - Triggers, a flash or failed request handled with no script (`on.Flash`,
   `on.Failure`): `docs/triggers.md`; `triggers`, `toasts`.
-- Conditional `e.PreventDefault()` in a handler: `docs/reactivity.md`;
+- Conditional `e.PreventDefault()` in a handler: `docs/handleroptions.md`;
   `handler_options`.
 - The development signal list: `docs/reactivity.md`, `docs/dev.md`;
   `dev_signals`.
@@ -57,7 +60,8 @@ Experimental. What works, each with its guide and its example
   `statuses`, `error_hook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
   typed links, a trailing slash by choice: `docs/routing.md`; path rules:
-  `docs/rules.md`; middleware: `docs/middleware.md`; `routing`, `layouts`,
+  `docs/rules.md`; middleware, which also guards its directory's code:
+  `docs/middleware.md`; `routing`, `layouts`,
   `params`, `endpoints`, `middleware`, `links`, `rules`, `slash`.
 - Route tree isolation: each `Handler()` serves only its own tree, packages
   attached with `//templstack:attach`, two trees on two listeners behind
@@ -186,7 +190,7 @@ examples, the browser pages and `internal/integration`, under its own cap.
   each handler serves; links followed in place; `templstack generate` and
   `templstack dev`.
 - `docs/middleware.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
-  a directory; redirects and headers by path; when a shard asks (debounce,
+  a directory, and its code served behind it; redirects and headers by path; when a shard asks (debounce,
   polling, lazy loading).
 - `docs/singleflight.md`: shards rendered inside a procedure's or a form's
   answer, one round trip (`ui.Refreshes`).
@@ -204,8 +208,11 @@ examples, the browser pages and `internal/integration`, under its own cap.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP
   and host names.
 - `docs/streams.md`: streams that stay open and start again.
-- `docs/browsercalls.md`: the clipboard, timers, vibration and messages to
-  the service worker from a handler.
+- `docs/browsercalls.md`: the clipboard, timers, vibration, messages to
+  the service worker and leaving fullscreen from a handler.
+- `docs/handleroptions.md`, `docs/redirects.md`: the options of handlers and
+  bindings, and preventing only sometimes; redirects followed in place, and
+  `ui.Go`, `ui.Replace`, `ui.Back`, `ui.BackOr`.
 - `docs/styles.md`: Tailwind CSS, and daisyUI on request, without Node.
 - `docs/serviceworker.md`: the built-in service worker, your own, the web
   manifest, removing it.

@@ -345,6 +345,8 @@ var Navs = []any{
 	func() string { ui.Replace("/a"); return "x" }() + s,      // want "navigating outside a handler"
 	func() bool { ui.RefreshPage(); return true }(),           // want "navigating outside a handler"
 	func() { ui.Go("//evil.example") },                        // want "ui.Go to \"//evil.example\""
+	func() { ui.BackOr("//evil.example") },                    // want "ui.BackOr to \"//evil.example\""
+	func() int { ui.BackOr("/a"); return 1 }(),                // want "navigating outside a handler"
 	func() { ui.Replace("javascript:alert(1)") },              // want "ui.Replace to \"javascript:alert(1)\""
 	func() { ui.Go("/a b") },                                  // want "\"/a b\""
 	func() { ui.Go("login") },                                 // want "\"login\""
@@ -354,11 +356,23 @@ var Navs = []any{
 // Refs lists uses of an element reference other than a method call in a
 // handler or an effect function.
 var Refs = []any{
-	func() bool { box.Focus(); return true }(), // want "acting on an element outside a handler"
-	func() { other := box; other.Focus() },     // want "using the element reference box"
-	func() { box.Attr() },                      // want "calling Attr of an element reference"
-	func() bool { return box == box },          // want "using the element reference box"
+	func() bool { box.Focus(); return true }(),                          // want "acting on an element outside a handler"
+	func() { other := box; other.Focus() },                              // want "using the element reference box"
+	func() { box.Attr() },                                               // want "calling Attr of an element reference"
+	func() bool { return box == box },                                   // want "using the element reference box"
+	func() { box.ScrollIntoView(centre) },                               // want "the options of ScrollIntoView are written in the call"
+	func() { box.ScrollIntoView(rx.AlignStart, rx.AlignEnd) },           // want "ScrollIntoView takes one alignment, not AlignStart and AlignEnd"
+	func() { box.ScrollIntoView(rx.Smooth, rx.Smooth) },                 // want "ScrollIntoView takes Smooth once"
+	func() { box.ScrollIntoView(scrollOptions...) },                     // want "the options of ScrollIntoView are written in the call"
+	func() { rx.ElementByID("list").ScrollIntoView(rx.ScrollOption{}) }, // want "the options of ScrollIntoView are written in the call"
 }
+
+// centre and scrollOptions hold options of ScrollIntoView, which are
+// written in the call.
+var (
+	centre        = rx.AlignCenter
+	scrollOptions = []rx.ScrollOption{rx.Smooth}
+)
 
 // ElementsByID lists uses of rx.ElementByID other than a method call with a
 // constant id in a handler or an effect function.

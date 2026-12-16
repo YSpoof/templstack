@@ -212,6 +212,21 @@ func RefreshPage() { browserOnly("ui.RefreshPage") }
 // of an Effect. It panics on the server.
 func Back() { browserOnly("ui.Back") }
 
+// BackOr goes one history entry back when the page's session has one to go
+// back to, and otherwise navigates to to, replacing the current entry, as
+// Replace does: a page opened by its address, from a bookmark or another
+// site, goes to its list instead of leaving the site:
+//
+//	<button { on.Click(func() { ui.BackOr("/orders") })... }>Back</button>
+//
+// With the Navigation API the browser tells (navigation.canGoBack: an
+// earlier entry of the same origin); without it, the runtime knows the
+// entries it made by navigation in place, so an earlier entry left by a
+// document load counts as none and to is shown. to follows the rules of Go.
+// It runs from an event handler or the function of an Effect, and panics on
+// the server.
+func BackOr(to string) { browserOnly("ui.BackOr") }
+
 func browserOnly(name string) {
 	panic(name + ": navigation runs in the browser only, from an event handler or the function of an Effect")
 }

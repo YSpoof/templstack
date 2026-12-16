@@ -1,0 +1,144 @@
+# Handler options
+
+What follows a handler's function, `on.Prevent`, `on.Keys`, `on.Outside`,
+`on.NotEditable`, `on.Debounce` and the others; the options of `Bind`; and
+`e.PreventDefault()` for a handler that prevents only sometimes. Handlers
+themselves are in `docs/templates.md` and `docs/expressions.md` ("Events"),
+window and document events in `docs/reactivity.md`.
+
+```templ
+<form { on.Submit(func() { n.Set(n.Get() + 1) }, on.Prevent)... }>
+	<input type="search" { Bind(q, Debounce(wait))... } { on.KeyDown(func(e Event) { q.Set(e.Key()) }, on.Keys("enter", "shift"), on.Prevent, on.Stop)... }/>
+</form>
+<div { on.Click(func() { open.Set(false) }, on.Once, (on.Outside), on.Throttle(time.Second))... }></div>
+<p { on.Window(on.KeyDown(func() { open.Set(false) }, on.Keys("escape"))) ... } { on.Document(on.Scroll(func() { n.Set(1) }, on.Passive, on.Debounce(100*time.Millisecond)))... }></p>
+```
+
+(`internal/templgen/testdata/golden/handleroptions`.) Options follow a
+handler's function, in any order, each at most once:
+
+| Option | Effect |
+| --- | --- |
+| `on.Prevent` | `preventDefault()`: a form's submit without the reload; every time (to decide in the handler, see Preventing only sometimes) |
+| `on.Stop` | `stopPropagation()` |
+| `on.Once` | removes the listener after the first event that passes the filters; a shard rendered again binds a kept element anew, so it listens once more after it (also `on.Visible` with `on.Once`; `on.Mount` runs once per element) |
+| `on.Self` | only an event whose target is the element itself (a backdrop) |
+| `on.Capture` | listens in the capture phase |
+| `on.Passive` | a passive listener, for `wheel` and `touchmove` |
+| `on.Outside` | an event of that type outside the element, while it is in the page and shown |
+| `on.Debounce(d)` | runs `d` after the last event, with that event |
+| `on.Throttle(d)` | runs at once, then at most once per `d`, with one more run with the latest event |
+| `on.Keys(keys...)` | one key with exactly the modifiers listed |
+| `on.NotEditable` | not an event from where the visitor types: a text field, a `<textarea>`, a `<select>`, editable content |
+
+When the event fires the filters come first, in this order: `Self`,
+`NotEditable`, `Outside`, `Keys`. An event that fails one has no other
+effect, so `on.Keys("enter"), on.Prevent` prevents Enter only. Then `Prevent` and `Stop` act at once, also on a
+debounced or throttled handler; `Once` removes the listener; the handler
+runs, at once or delayed. A pending run is dropped when the element's part
+of the page is released. `on.Outside` listens on the document in the capture
+phase; spread it on an element that holds both a dropdown and its toggle
+button, or the button's click closes the dropdown before reopening it.
+
+`on.NotEditable` is for shortcuts of the window or the document: without it,
+`on.Window(on.KeyDown(toggle, on.Keys("space"), on.Prevent))` also swallows
+a space typed in a search field. With it, an event whose target (the first
+node of `composedPath()`, so also a field inside an open shadow root) is an
+`<input>` of any type but checkbox, radio, button, submit, reset, range,
+color, file and image, a `<textarea>`, a `<select>` or inside
+`contenteditable` content runs nothing, and `on.Prevent` leaves it alone.
+A field inside a closed shadow root is not seen: the first node of the path
+is then the host, and the handler runs. An `<option>` of a list box, and an
+SVG element inside `contenteditable` content, are not typing either.
+
+Everything else runs the shortcut, and `on.Prevent` takes the space from
+it: a focused button, checkbox or `<summary>` is not pressed, and the page
+does not scroll from a focused link. Return early for them, with `e.PreventDefault()` in place
+of `on.Prevent` (`docs/expressions.md`, Events), or bind the shortcut to
+another key:
+
+```templ
+{ on.Window(on.KeyDown(func(e Event) {
+	if e.TargetMatches("button, a, input, summary") {
+		return
+	}
+	e.PreventDefault()
+	paused.Set(!paused.Get())
+}, on.Keys("space"), on.NotEditable))... }
+```
+
+A duration is a constant whole number of milliseconds, from 1ms to one hour.
+`on.Keys` takes lower-case names: the modifiers `ctrl`, `alt`, `shift`,
+`meta`, and one key among `enter`, `escape`, `tab`, `space`, `backspace`,
+`delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, the four arrows
+(`arrowup`, ...), `f1` to `f12`, `a` to `z` (either case) and `0` to `9`.
+`on.Keys("s")` does not run for ctrl+s, and with shift a digit gives another
+character, so `on.Keys("shift", "1")` never runs. The generator refuses
+(`testdata/errors/handleroptions`):
+
+```
+an option of a handler is written in the handler's call: a variable of package on such as on.Prevent, or on.Debounce, on.Throttle or on.Keys with constant arguments
+the duration of on.Debounce has to be a constant, such as 300*time.Millisecond
+a duration is a whole number of milliseconds from 1ms to 1h, not 1.5ms
+"return" is not a key name: a key is one of ctrl, alt, shift, meta, enter, escape, tab, space, ...
+on.Once is given twice
+on.Passive and on.Prevent cannot stand together: a passive listener cannot prevent the default action
+on.Debounce and on.Throttle cannot stand together: a handler is delayed one way
+on.Outside cannot stand with on.Stop, which would act on an event meant for another element
+on.Outside needs an element to be outside of, but a handler of on.Window listens on the window, which has none
+on.Keys filters keyboard events (keydown, keyup, keypress), not click
+```
+
+`Bind` takes one option: `Bind(q, Debounce(300*time.Millisecond))` writes the
+signal once the visitor stopped typing for 300 ms, and at once on `change`;
+`Bind(q, Lazy)` writes it on `change` only (leaving the field, Enter). The
+field shows the typing at once; only the signal waits. A pending write is
+made before a handler of the same element runs (an Enter handler reads what
+was typed), before any handler while the field has the focus (a ctrl+s
+shortcut on the window) and before the form's `submit` reaches any handler. When the
+element's part of the page is released (a shard rendered again), a pending
+write is made while the field is still in the page, so typed text is kept,
+and dropped once the field is gone. They apply to text and
+number inputs and textareas; a checkbox, radio button or select writes on
+one act, and is refused (`a select writes its signal on each choice; Lazy and
+Debounce apply to text and number fields`).
+
+## Preventing only sometimes
+
+`on.Prevent` prevents every event that passes the filters. When the handler
+decides, it calls `e.PreventDefault()` on its event instead: in a picker,
+Enter chooses the highlighted option while the list is open and submits the
+form when it is closed.
+
+```templ
+<input { on.KeyDown(func(e Event) {
+	if open.Get() {
+		e.PreventDefault()
+		picked.Set(highlighted.Get())
+		open.Set(false)
+	}
+}, on.Keys("enter"))... }/>
+```
+
+`on.Keys("enter")` rather than `e.Key() == "Enter"`: it skips the Enter that
+confirms an input method's composition, which belongs to the composition and
+must not be prevented.
+
+(`examples/handler_options`, `internal/templgen/testdata/golden/preventdefault`.)
+The browser handles the event once the handler first waits, so the call
+stands in the handler's own body, also inside its `if` and `for` blocks,
+before the first procedure `Call` or stream `Each` in source order, also
+when the wait is in another branch, and not in a loop that holds one; a nested function literal may run later, and is refused
+(`docs/expressions.md`, Events). The generator sees the call and registers
+the listener not passive (the marker's option `active`, which a template
+never writes), so it works for `wheel` and `touchmove` on the window too. It
+refuses the options that would keep the call from acting on the event
+(`testdata/errors/preventdefault`):
+
+```
+on.Prevent cannot stand with e.PreventDefault() in the handler: on.Prevent prevents every event already; keep one of them
+on.Passive cannot stand with e.PreventDefault() in the handler: a passive listener cannot prevent the default action
+on.Outside cannot stand with e.PreventDefault() in the handler: it would act on an event meant for another element
+on.Debounce cannot stand with e.PreventDefault() in the handler: the delayed handler would run after the event was handled
+on.Throttle cannot stand with e.PreventDefault() in the handler: the delayed handler would run after the event was handled
+```

@@ -50,16 +50,17 @@ Calls:
 | `Format(v)` | `string`, the text form of a scalar; see "Text form" |
 | `s.Get()`, `s.Set(v)` | read and write a `Signal` |
 | `s.SetOptimistic(v)` | show a guess for a `Signal`; a statement of the handler's or `Effect` function's own body (`docs/reactivity.md`) |
-| `e.Value()`, `e.Checked()`, `e.Key()`, `e.Detail()`, `e.Open()`, `e.ScrollLeft()` and the other scroll and size methods | read the handler's `Event`; see "Events" |
-| `ui.Go(to)`, `ui.Replace(to)`, `ui.Back()` | start a navigation in the browser, adding an entry, replacing the current one, or going back; only in a handler or the function of an `Effect`, elsewhere `navigating outside a handler` |
-| `Dispatch(name)`, `Dispatch(name, detail)` | dispatch an event of the application; only in a handler (`docs/reactivity.md`) |
-| `r.Focus()`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView()`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()`, `r.ScrollToChild(i)` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/refs.md`) |
+| `e.Value()`, `e.Checked()`, `e.Key()`, `e.Detail()`, `e.Open()`, `e.ScrollLeft()` and the other scroll and size methods, `e.ClientX()` and the other pointer methods | read the handler's `Event`; see "Events" |
+| `ui.Go(to)`, `ui.Replace(to)`, `ui.Back()`, `ui.BackOr(to)` | start a navigation in the browser, adding an entry, replacing the current one, going back, or back with `to` when there is no entry to go back to (`docs/redirects.md`); only in a handler or the function of an `Effect`, elsewhere `navigating outside a handler` |
+| `Dispatch(name)`, `Dispatch(name, detail)` | dispatch an event of the application; only in a handler or the function of an `Effect` (`docs/reactivity.md`) |
+| `r.Focus()`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView(options...)`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()`, `r.RequestFullscreen()`, `r.ScrollToChild(i)` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/refs.md`) |
 | `ElementByID("loadButton").Focus()`, and the other methods of a ref | act on the element with that id, found at the call; a constant id, the call written at once, only in a handler or the function of an `Effect` (`docs/refs.md`) |
 | `p.Call(args)` | call the procedure `p` and wait for its result; see "Procedure calls" |
 | `ui.CopyText(text)` | `bool`: copy text to the clipboard and wait for the browser; see `docs/browsercalls.md` |
 | `ui.After(d, func() { ... })` | run a function once after a constant delay; see `docs/browsercalls.md` |
 | `ui.Vibrate(d...)` | vibrate the device with constant durations; see `docs/browsercalls.md` |
 | `ui.PostToWorker(message)` | post a string to the page's service worker; see `docs/browsercalls.md` |
+| `ui.ExitFullscreen()` | leave fullscreen; see `docs/browsercalls.md` |
 | `s.Each(args..., func(v V) { ... })` | read the stream `s`, where `p.Call` may stand (`docs/reactivity.md`) |
 | `sh.Refresh()` | render the shard `sh` again; only in a handler or the function of an `Effect` (`docs/shards.md`) |
 | `p.Pending()`, `p.Failed()` | `bool` and `string`: state of the calls of a procedure or stream `p`, of the requests of a shard `p`, or of the submissions of a form `p`; allowed in any expression; see "Derived values and procedure state" |
@@ -375,15 +376,19 @@ parameter of type `Event`:
 | `e.ScrollLeft()`, `e.ScrollTop()` | `int`, how far that element is scrolled |
 | `e.ScrollWidth()`, `e.ScrollHeight()` | `int`, the size of its content |
 | `e.ClientWidth()`, `e.ClientHeight()` | `int`, the size of its visible area |
-| `e.PreventDefault()` | a statement: prevents the event's default action (`docs/reactivity.md`, Handler options) |
+| `e.ClientX()`, `e.ClientY()` | `int`, where the pointer was, from the top left of the window's visible area |
+| `e.PageX()`, `e.PageY()` | `int`, the same from the top left of the whole page |
+| `e.TargetMatches(selector)` | `bool`, whether the event started on or inside an element that matches the constant CSS selector, below the handler's element |
+| `e.PreventDefault()` | a statement: prevents the event's default action (`docs/handleroptions.md`) |
 
 The event is a snapshot taken when the event fires: later changes to the
 element do not change it, which matters when the handler waits for a procedure
 call. `Value()` and `Checked()` read the element the handler is attached to,
 not the element the event started on. Each result is empty or false when the
 element or event has none. In JavaScript the methods are `e.value()`,
-`e.checked()`, `e.key()`, `e.detail()`, `e.open()`, `e.scrollLeft()` and
-the other scroll and size methods by the same names, and `e.preventDefault()`.
+`e.checked()`, `e.key()`, `e.detail()`, `e.open()`, `e.scrollLeft()`,
+`e.clientX()` and the other scroll, size and pointer methods by the same
+names, `e.targetMatches(selector)` and `e.preventDefault()`.
 
 `e.Open()` reads the toggle event's new state: true when a popover was shown,
 a `<details>` opened or a `<dialog>` shown, false when it closed. In an engine
@@ -407,9 +412,42 @@ run. A carousel's dot follows a scroll by hand (`examples/carousel`):
 <div { on.ScrollEnd(func(e Event) { at.Set(slideAt(e.ScrollLeft(), e.ClientWidth())) })... }>
 ```
 
+The pointer methods read the event's `clientX`, `clientY`, `pageX` and
+`pageY`, rounded to an `int`, all four once, the first time the handler
+calls one of them; 0 for an event without them, as a key. A menu opens at
+the pointer (`examples/carousel`):
+
+```templ
+<div { on.ContextMenu(func(e Event) { x.Set(e.ClientX()); y.Set(e.ClientY()); menu.Set(true) }, on.Prevent)... }>
+<menu hidden?={ !menu.Get() } { Style("position: fixed", "left", Format(x.Get())+"px", "top", Format(y.Get())+"px")... }>
+```
+
+`e.TargetMatches("button, a")` tells a click on a button or a link of a list
+from a click on its empty space, with one handler on the list:
+
+```templ
+<ul { on.Click(func(e Event) { if e.TargetMatches("button, a") { picked.Set(true) } })... }>
+```
+
+It looks from the element the event started on, its target as the handler's
+element sees it, up through its ancestors, to the handler's element, which
+does not count: a list that matches the selector itself is no match. A click
+inside a custom element's shadow root counts as a click on the custom
+element (`e.TargetMatches("my-item")`); the shadow content (a `button` in
+it) is not matched. In a handler of
+`on.Window` or `on.Document` every ancestor counts. The browser matches
+(`closest`) when the handler calls it: call it before the handler waits.
+The selector is a constant string that is not empty (`the selector of
+TargetMatches is a constant string that is not empty, as
+e.TargetMatches("button, a")`); one the browser cannot parse makes the
+handler fail there, reported in the console. `on.NotEditable`
+(`docs/handleroptions.md`) is the fixed form for typing, which
+also keeps `on.Prevent` from acting.
+
 The methods that read the element (`Value`, `Checked`, `Open` and the scroll
 and size methods) are refused in a handler of `on.Window` or `on.Document`,
-which has no element.
+which has no element; the pointer methods read the event and stand there
+too.
 
 `e.PreventDefault()` acts on the live event, not on the snapshot, so it
 stands only where the event is still being handled: in the handler's own

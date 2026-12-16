@@ -18,9 +18,10 @@ var DeviceCases = map[string]any{
 			flag.Set(false)
 		}
 	},
-	"copyStatement": func() { ui.CopyText("x"); count.Set(1) },
-	"copyEffect":    func(v string) { ui.CopyText(v) },
-	"afterRevert":   func() { flag.Set(true); ui.After(2500*time.Millisecond, func() { flag.Set(false) }) },
+	"copyStatement":  func() { ui.CopyText("x"); count.Set(1) },
+	"exitFullscreen": func() { ui.ExitFullscreen() },
+	"copyEffect":     func(v string) { ui.CopyText(v) },
+	"afterRevert":    func() { flag.Set(true); ui.After(2500*time.Millisecond, func() { flag.Set(false) }) },
 	"afterTwo": func(e rx.Event) {
 		ui.After(time.Second, func() { count.Set(1) })
 		ui.After(time.Hour, func() { label.Set(e.Key()) })

@@ -3,7 +3,8 @@
 // place (leave, leave.js), once when it is first bound (mount), or for each
 // flash and failure the runtime announces (flash, failure, appEvents.js),
 // from the marker data-ts-REF="TOKEN t NAME[/OPTIONS] PAYLOAD". Each
-// observer and timer belongs to the element's part of the page.
+// observer and timer belongs to the element's part of the page; the runs of
+// mount, flash and failure, and their ui.After timers, to the page (bind.js).
 
 import { get, has, ownerDocument } from "./dom.js";
 import { check } from "./wire.js";
@@ -140,19 +141,21 @@ const triggers = { visible, size, interval, leave, mount, flash, failure };
 
 /**
  * bindTrigger binds the trigger field of el's marker ref to handler, owned
- * by owner.
+ * by owner; timers holds its runs' ui.After timers (device.js): bind.js
+ * gives mount, flash and failure the page's.
  */
-export const bindTrigger = (el, field, ref, handler, owner) => {
+export const bindTrigger = (el, field, ref, handler, owner, timers = timersOf(owner)) => {
   check(typeof handler === "function", "trigger expression did not give a function");
   const trigger = parseTrigger(field);
   // The run follows the arguments (add-optimistic). A trigger without any
   // passes, where a handler gets its event, a view of its element, which
   // rx.Dispatch dispatches from.
   // ui.After finds the binding's timers on the run.
-  const timers = timersOf(owner);
   const start = (...args) =>
     withRun((run) => {
       run.timers = timers;
+      // rx.Dispatch in a trigger with values (on.SizeChange) sends from el.
+      run.target = el;
       return reportFailure(ref, () => handler(...(args.length > 0 ? args : [eventView(el, {})]), run));
     });
   triggers[trigger.name](el, trigger, start, owner, ref);

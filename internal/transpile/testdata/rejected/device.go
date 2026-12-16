@@ -48,4 +48,5 @@ var deviceCases = []any{
 	func() int { ui.Vibrate(time.Millisecond); return 1 }(), // want "calling ui.Vibrate outside a handler"
 	func() int { ui.PostToWorker("x"); return 1 }(),         // want "calling ui.PostToWorker outside a handler"
 	func() bool { return post() },                           // want "calling ui.PostToWorker in a package function"
+	func() int { ui.ExitFullscreen(); return 1 }(),          // want "calling ui.ExitFullscreen outside a handler"
 }

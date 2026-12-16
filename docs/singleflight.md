@@ -70,9 +70,9 @@ declaration does not name works as before: the browser asks for it.
   the code after the awaited call runs first, also in a handler inside the
   shard it refreshes: its statements after the `Call`, up to the next `Call`
   or other wait, run before the shard's new content lands. Statements after
-  that second wait are abandoned when the shard has rendered again
-  meanwhile, as for any handler whose part of the page was replaced
-  ([shards.md](shards.md#rendering-again-on-request)). A statement after the
+  that second wait run when it ends, against the new content, as for any
+  handler whose part of the page was replaced
+  ([shards.md](shards.md#updated-in-place)). A statement after the
   call that writes a signal the shard takes as an argument makes it ask
   again: a second request, as before; its entry is then not shown.
 - Policies: `Drop` sends nothing, so nothing rides; `Latest` aborts the

@@ -8,14 +8,14 @@ import { runtimeUrl } from "../bind.js";
 import { comment, h, makeDocument, on, testToken, withToken } from "./fakeDom.mjs";
 
 // boot imports a fresh copy of runtime.js with a fake document and resolves
-// with the first console.error call.
+// with the console.error call that reports the start's failure.
 const boot = async (t, readyState, copy) => {
   const errors = [];
   const reported = Promise.withResolvers();
   const original = console.error;
   console.error = (...args) => {
     errors.push(args);
-    reported.resolve(args);
+    if (args[0] === "templstack: start failed") reported.resolve(args);
   };
   const doc = makeDocument();
   doc.readyState = readyState;
@@ -251,4 +251,24 @@ test("development mode is read from the runtime's own script element only", asyn
   // The runtime's own: its identity goes to the watcher.
   await bootWith(page(), load);
   assert.deepEqual(watched, ["one"]);
+});
+
+// Requirement "The ready event": templstack:ready on the document when the
+// attribute is set, once; a page bound after a navigation in place fires
+// none.
+test("templstack:ready fires on the document once, as the page becomes ready", async (t) => {
+  const doc = page();
+  const seen = [];
+  doc.addEventListener("templstack:ready", (e) => seen.push([e.type, e.bubbles, doc.documentElement.getAttribute("data-templstack")]));
+  let startPage = null;
+  await bootWith(doc, async (name) => {
+    if (name === "exprs.js") return exprs;
+    if (name === "pages.js") return { default: null };
+    if (name === "navigate.js") return { install: (_, start) => (startPage = start) };
+    return { install: () => {} };
+  });
+  assert.deepEqual(seen, [["templstack:ready", false, "ready"]]);
+  startPage(doc.body, testToken);
+  await settle();
+  assert.equal(seen.length, 1, "no second event after a navigation in place");
 });

@@ -107,6 +107,19 @@ const pages = {
     seen.keptNamedAfter = named();
     seen.noteFocused = document.activeElement === note && note.value === "typed";
   },
+  // Rows whose inline handlers change with every render: the rows are
+  // kept, their buttons replaced, and the field typed into stays.
+  "/handlers": async (seen) => {
+    const typed = one("#typed");
+    typed.focus();
+    typed.value = "typed";
+    const rows = one("#rows");
+    one("#again").click();
+    await until(() => text("#rowsStamp") === "2", "the rows rendered again");
+    seen.handlers = [...rows.querySelectorAll("button")].map((b) => b.getAttribute("onclick")).join(" ");
+    seen.sameRows = one("#rows") === rows;
+    seen.typedKept = one("#typed") === typed && typed.value === "typed" && document.activeElement === typed;
+  },
   // A count of renders no marker captures goes on over three refreshes.
   "/state": async (seen) => {
     seen.first = text("#count");

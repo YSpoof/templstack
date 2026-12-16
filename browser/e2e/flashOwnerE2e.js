@@ -1,5 +1,5 @@
-// End-to-end driver of a procedure call whose handler a render of its shard
-// released before the answer. flashowner_e2e_test.go serves the page; its
+// End-to-end driver of a procedure call whose handler's part of the page a
+// render of its shard released before the answer: the handler goes on. flashowner_e2e_test.go serves the page; its
 // procedure answers, with a flash and an emitted event, once the driver
 // posted /e2e/sampled. The driver calls, renders the shard again, then
 // records what the page got and posts it to /e2e/result.

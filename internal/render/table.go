@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"slices"
 	"strings"
 )
 
@@ -10,9 +11,11 @@ import (
 // derived value and form that the render's markers capture is written once,
 // in one comment the render places at its end,
 //
-//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...]}-->
+//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...]}-->
 //
-// and its markers refer to them: a signal or derived value as [id], a form
+// (m names the code modules whose expressions the markers use, which the
+// browser loads before it binds them: UseCode), and its markers refer to
+// them: a signal or derived value as [id], a form
 // by its name, an instance of a form with a key as [NAME, KEY], whose entry
 // is [NAME, KEY, ERRORS]. A signal entry is [id, TYPE, value] (with URL state's or a
 // snapshot's binding as a fourth member), a derived entry [id, "=", REF,
@@ -46,6 +49,32 @@ type table struct {
 	// entries written so, the last of signals.
 	held     []any
 	heldOnly int
+	// code holds the names of the code modules the render's markers use
+	// (UseCode), sorted.
+	code []string
+}
+
+// UseCode records that a marker of the render uses a table of the code
+// module name: the table names it (member m), and the browser loads it
+// before it binds. A render without a table, or a paused one, records
+// nothing.
+func (rc *Context) UseCode(name string) {
+	t := rc.recording()
+	if t == nil {
+		return
+	}
+	if i, found := slices.BinarySearch(t.code, name); !found {
+		t.code = slices.Insert(t.code, i, name)
+	}
+}
+
+// Code returns the names of the code modules the render's markers used,
+// sorted, or nil.
+func (rc *Context) Code() []string {
+	if rc == nil || rc.table == nil {
+		return nil
+	}
+	return rc.table.code
 }
 
 // KeepTable makes rc a render that writes its captures as references to
@@ -120,10 +149,15 @@ func (rc *Context) ShownTable() string {
 	return rc.tableComment(rc.table.signals[:len(rc.table.signals)-rc.table.heldOnly])
 }
 
-// tableComment writes the table comment of signals and the render's forms.
+// tableComment writes the table comment of signals, the render's forms and
+// the code modules it used.
 func (rc *Context) tableComment(signals []jsontext.Value) string {
 	forms := rc.table.formEntries
-	if len(signals)+len(forms) == 0 {
+	var code []jsontext.Value
+	for _, name := range rc.table.code {
+		code = append(code, jsontext.Value(`"`+name+`"`)) // code-HEX.js: nothing to escape
+	}
+	if len(signals)+len(forms)+len(code) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -133,19 +167,20 @@ func (rc *Context) tableComment(signals []jsontext.Value) string {
 	}
 	b.WriteString("{")
 	writeMember(&b, "s", signals)
-	if len(signals) > 0 && len(forms) > 0 {
-		b.WriteString(",")
-	}
 	writeMember(&b, "f", forms)
+	writeMember(&b, "m", code)
 	b.WriteString("}-->")
 	return b.String()
 }
 
 // writeMember writes "name":[entries], escaped, for entries that are not
-// empty.
+// empty, after a comma when a member was written before.
 func writeMember(b *strings.Builder, name string, entries []jsontext.Value) {
 	if len(entries) == 0 {
 		return
+	}
+	if !strings.HasSuffix(b.String(), "{") {
+		b.WriteString(",")
 	}
 	b.WriteString(`"` + name + `":[`)
 	for i, e := range entries {

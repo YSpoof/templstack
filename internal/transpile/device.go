@@ -17,10 +17,11 @@ var deviceCalls map[string]func(*translator, *ast.CallExpr) string
 
 func init() {
 	deviceCalls = map[string]func(*translator, *ast.CallExpr) string{
-		"CopyText":     (*translator).copyText,
-		"After":        (*translator).after,
-		"Vibrate":      (*translator).vibrate,
-		"PostToWorker": func(t *translator, c *ast.CallExpr) string { return "$.postToWorker(" + t.args(c.Args) + ")" },
+		"CopyText":       (*translator).copyText,
+		"After":          (*translator).after,
+		"Vibrate":        (*translator).vibrate,
+		"PostToWorker":   func(t *translator, c *ast.CallExpr) string { return "$.postToWorker(" + t.args(c.Args) + ")" },
+		"ExitFullscreen": func(*translator, *ast.CallExpr) string { return "$.exitFullscreen()" },
 	}
 }
 
@@ -37,16 +38,19 @@ func (t *translator) deviceCall(c *ast.CallExpr, obj types.Object) (string, bool
 	return deviceCalls[fn.Name()](t, c), true
 }
 
-// copyText translates ui.CopyText(text). The browser waits for the
-// clipboard, as for a procedure: the root literal becomes async, and a
-// nested literal cannot wait.
+// copyText translates ui.CopyText(text) to $.copyText(run$, text). The
+// browser waits for the clipboard, as for a procedure: the root literal
+// becomes async, and a nested literal cannot wait. The run stops the code
+// after the wait when its page was left meanwhile (browser/device.js
+// awaitRun).
 func (t *translator) copyText(c *ast.CallExpr) string {
 	if t.literals > 1 {
 		t.reject(c.Pos(), "calling ui.CopyText in a nested function literal")
 		return ""
 	}
 	t.async = true
-	return "(await $.copyText(" + t.args(c.Args) + "))"
+	t.run = true
+	return "(await $.copyText(" + runParam + ", " + t.args(c.Args) + "))"
 }
 
 // after translates ui.After(d, fn) to $.after(run$, SITE, MS, fn): the run

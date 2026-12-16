@@ -11,10 +11,11 @@ import (
 //
 //	<input { on.KeyDown(func() { save.Call(text.Get()) }, on.Keys("ctrl", "s"), on.Prevent)... }/>
 //
-// When the event fires, the filters come first (Self, Outside, Keys): an
-// event that fails one has no other effect. Then Prevent and Stop act on
-// the event at once, also for a debounced or throttled handler; Once
-// removes the listener; and the handler runs, at once or after its delay.
+// When the event fires, the filters come first, in this order: Self,
+// NotEditable, Outside, Keys. An event that fails one has no other effect.
+// Then Prevent and Stop act on the event at once, also for a debounced or
+// throttled handler; Once removes the listener; and the handler runs, at
+// once or after its delay.
 // Each option is written in the handler's call, each at most once: `templstack
 // generate` reads them there and refuses an option held in a variable, a
 // duration that is not a constant and the combinations that make no sense.
@@ -49,6 +50,22 @@ var (
 	// outside the element, while the element is in the page and shown: a
 	// dropdown or popover that closes on a click elsewhere.
 	Outside = Option{"outside"}
+	// NotEditable leaves typing alone: the handler does not run, and
+	// Prevent does not act, when the event comes from a text field, a
+	// <textarea>, a <select> or editable content (contenteditable). A
+	// window shortcut on the space key no longer swallows a space typed in a
+	// field:
+	//
+	//	{ on.Window(on.KeyDown(func() { paused.Set(!paused.Get()) }, on.Keys("space"), on.Prevent, on.NotEditable))... }
+	//
+	// A text field is an <input> of any type but checkbox, radio, button,
+	// submit, reset, range, color, file and image. The event's target is
+	// the first node of its composed path, so a field inside an open shadow
+	// root counts too; inside a closed one the host stands there, and the
+	// handler runs. A focused button, checkbox, link or <summary> is no
+	// typing: the shortcut runs there, and Prevent takes the key from it
+	// (docs/handleroptions.md).
+	NotEditable = Option{"notEditable"}
 	// BeforeFetch is an option of on.Leave only: a navigation in place that
 	// leaves the page waits for the handler (at most 2 seconds) before it
 	// fetches the destination, and does not use a copy fetched ahead, so

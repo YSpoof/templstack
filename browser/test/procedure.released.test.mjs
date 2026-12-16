@@ -1,8 +1,9 @@
-// A procedure call whose handler was released before the answer: a render
-// of the shard the handler is in (a live frame, a poll, a refresh) releases
-// its owner. The handler stops there, but the answer's flash, emitted events
-// and failure are the page's: announced while the page stays, never once
-// the page itself was released (a navigation in place).
+// A procedure call whose handler's part of the page was released before the
+// answer: a render of the shard the handler is in (a live frame, a poll, a
+// refresh) releases its owner. The handler goes on (handler-runs-to-its-end),
+// after the answer's flash and emitted events, which are the page's:
+// announced while the page stays, never once the page itself was released
+// (a navigation in place), which stops the handler too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { captureErrors, reactive, start } from "./testStart.mjs";
@@ -63,7 +64,7 @@ const callThenRender = async (p) => {
 
 const flashed = { "X-Templstack-Flash": "success%3ASaved", "X-Templstack-Emit": '[["app:toast","x"]]' };
 
-test("a call whose handler was released announces its flash and events, and the handler stays stopped", async (t) => {
+test("a call whose handler's part was released announces its flash and events, then the handler goes on", async (t) => {
   const p = page(t);
   const call = await callThenRender(p);
   call.respond(200, "application/json", JSON.stringify(["i", "5"]), "", flashed);
@@ -72,13 +73,14 @@ test("a call whose handler was released announces its flash and events, and the 
     ["templstack:flash", { kind: "success", text: "Saved" }],
     ["flash handler", { Kind: "success", Text: "Saved" }],
     ["app:toast", "x"],
+    ["resumed"],
   ]);
-  assert.equal(p.value.textContent, "0", "the handler's signal is not set");
+  assert.equal(p.value.textContent, "5", "the handler's signal is set");
   assert.equal(p.state.textContent, "false|", "the call no longer pends");
   assert.deepEqual(p.errors, []);
 });
 
-test("a failed call whose handler was released announces its failure", async (t) => {
+test("a failed call whose handler's part was released announces its failure, and the handler fails as any", async (t) => {
   const p = page(t);
   const call = await callThenRender(p);
   call.respond(500, "text/plain", "boom");
@@ -88,7 +90,8 @@ test("a failed call whose handler was released announces its failure", async (t)
     ["failure handler", { Kind: "procedure", Name: "app.save", Status: 500n, Reason: "status 500" }],
   ]);
   assert.equal(p.state.textContent, "false|status 500", "Failed() is the page's");
-  assert.deepEqual(p.errors, []);
+  assert.equal(p.errors.length, 1);
+  assert.equal(p.errors[0][0], "templstack: handler c.0 failed");
 });
 
 test("a call whose page was released announces nothing", async (t) => {

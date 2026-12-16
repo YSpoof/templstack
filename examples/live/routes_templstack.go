@@ -105,6 +105,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /inbox", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return Inbox()
 	}, nil))
+	templstackPage(templstackMux, "GET /plans", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return Plans()
+	}, nil))
 	templstackPage(templstackMux, "GET /stopped", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return Stopped()
 	}, nil))
@@ -255,6 +258,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Pages: []string{
 		"/",
 		"/inbox",
+		"/plans",
 		"/stopped",
 	},
 	Imports: []string{},

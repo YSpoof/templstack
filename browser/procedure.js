@@ -188,9 +188,11 @@ const callAnswer = async (fetch, name, text, signal, lasting) => {
 };
 
 /**
- * disposed is the error a call rejects with when the owner it was made
- * through is disposed while it is under way. It stops the awaiting handler
- * or effect there; it is not a failure, so nothing reports it.
+ * disposed is the error a call rejects with when its run's life is
+ * disposed while it is under way: the page for a handler's run, the part of
+ * the page for an Effect's or a stream's (run below). It stops the awaiting
+ * code there; it is not a failure, so nothing reports it. device.js
+ * awaitRun stops a browser call's wait with the same flag.
  */
 const disposed = (name) => Object.assign(new Error(`procedure ${name}: its page part was released`), { disposed: true });
 
@@ -254,9 +256,9 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
     policy,
     restart,
     shards,
-    call(args, owner) {
+    call(args, owner, life = owner) {
       const ride = shards.length === 0 ? null : (room) => rideShards(ctx, shards, room);
-      return shared.run("procedure", args, owner, (body, signal) => request(ctx.fetch, name, body, signal, lasting.has(owner), ride));
+      return shared.run("procedure", args, owner, (body, signal) => request(ctx.fetch, name, body, signal, lasting.has(owner), ride), life);
     },
     /**
      * each reads the stream name (stream.js), calling fn with each value.
@@ -270,11 +272,15 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
      * run sends one call or stream read, kind "procedure" or "stream":
      * send(body, signal, halted, own, opened) makes the request and returns
      * the answer, { value, refresh, events } or { redirect, events }; signal
-     * is the page's (and the policy's), own the handler's part's; a stream
-     * calls opened once its answer is a stream. A restarting stream sends
-     * again until it stops for good, within the same turn and pending state.
+     * is the page's (and the policy's), own aborts with life (below), the
+     * caller's part of the page for a stream; a stream calls opened once
+     * its answer is a stream. A restarting stream sends again until it
+     * stops for good, within the same turn and pending state.
+     * life is the owner whose release stops the awaiting code at the call:
+     * the page for a handler's run, which a render of its part does not
+     * stop (bind.js); owner itself for the others.
      */
-    async run(kind, args, owner, send) {
+    async run(kind, args, owner, send, life = owner) {
       const body = args.map((arg, i) => {
         try {
           return encodeArgument(arg);
@@ -282,18 +288,20 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
           throw failure(name, `argument ${i + 1}: ${error.message}`, "invalid argument");
         }
       });
-      // A call through a released owner is refused. Intended, and the only
-      // guard after a release: code after an awaited call may still run its
-      // synchronous statements once, when the answer and a replace of its
-      // part of the page land in the same tick (JavaScript resumes an await
-      // one microtask after the value is delivered, and the release may fall
-      // in it). Its next call then stops here.
-      const abort = abortSignalOf(owner);
+      // A call whose life was released is refused: an Effect's or a
+      // restarting trigger's whose part of the page rendered again (the new
+      // content runs it again), any once the page is left. The only guard
+      // after such a release: code after an awaited call may still run its
+      // synchronous statements once, when the answer and the release land in
+      // the same tick (JavaScript resumes an await one microtask after the
+      // value is delivered, and the release may fall in it). Its next call
+      // then stops here.
+      const abort = abortSignalOf(life);
       if (abort.aborted) throw disposed(name);
       // A dropped call throws here, before it counts as pending. The
-      // request belongs to the page: releasing the handler's part of it (a
+      // request belongs to the page: releasing the caller's part of it (a
       // render of the shard it is in) must not drop an answer that names
-      // stale shards; the handler still stops (halted).
+      // stale shards; an Effect still stops (halted).
       // A lasting call's request outlives the page: it gets a signal of its
       // own.
       const lasts = lasting.has(owner);
@@ -301,14 +309,14 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
       const turn = gate.begin(lasts ? new AbortController().signal : abortSignalOf(page));
       /**
        * halted returns the error of a call that is no longer wanted: its
-       * owner was released, or the policy dropped or replaced it.
+       * life was released, or the policy dropped or replaced it.
        */
       const halted = () => (abort.aborted ? disposed(name) : turn.stopped());
       /**
        * heard tells whether the page still takes the answer's own effects:
        * Failed(), the flash, the emitted events and the failure. They are
-       * the page's, not the handler's: a call whose owner alone was released
-       * (a render of the handler's part) still tells them while its page
+       * the page's, not the caller's: a call whose life alone was released
+       * (a render of an Effect's part) still tells them while its page
        * stays. A call its policy dropped or replaced tells nothing, nor one
        * whose page was released (a navigation in place). A stream's request
        * ends with its owner, so its release is no failure of the stream.
@@ -425,7 +433,8 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
 /**
  * procedure returns the object translated code uses for procedure name:
  * (await p.call(a, b)), p.pending() and p.failed(). The state is the page's;
- * the object is the owner's, so a call knows whose disposal aborts it.
+ * the object is the owner's and its run's life (ctx.life, bind.js), so a
+ * call knows whose disposal stops the code that awaits it.
  *
  * The name comes from the payload, unchecked against what the expression
  * expects. That is safe only because a payload cannot be forged: on a page
@@ -440,9 +449,12 @@ export const procedure = (entry, ctx) => {
   const shared = sharedProcedure(name, policy, restart, shards, ctx);
   if (!views.has(ctx.owner)) views.set(ctx.owner, new Map());
   const byName = views.get(ctx.owner);
-  if (!byName.has(name)) {
-    byName.set(name, {
-      call: (...args) => shared.call(args, ctx.owner),
+  // A handler's object and an Effect's of one owner differ by their life.
+  const life = ctx.life ?? ctx.owner;
+  const key = life === ctx.owner ? name : `${name} page`;
+  if (!byName.has(key)) {
+    byName.set(key, {
+      call: (...args) => shared.call(args, ctx.owner, life),
       /**
        * Each translates to each(args..., fn).
        */
@@ -451,5 +463,5 @@ export const procedure = (entry, ctx) => {
       failed: shared.failed,
     });
   }
-  return byName.get(name);
+  return byName.get(key);
 };

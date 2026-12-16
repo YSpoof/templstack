@@ -14,6 +14,7 @@ import { bindGuard } from "./guard.js";
 import { lastingOwner } from "./procedure.js";
 import { quietOwner } from "./appEvents.js";
 import { createOwner } from "./reactive.js";
+import { pageTimers } from "./device.js";
 
 // ---------------------------------------------------------------------------
 // URL attributes
@@ -420,6 +421,30 @@ const markerRanks = new Map([
   ["data-ts-form", 2],
 ]);
 
+/**
+ * triggerContext returns the context a trigger NAME binds in. A leave
+ * handler gets an owner of its own, whose procedure calls survive the
+ * release of the page (procedure.js); a flash or failure handler too, whose
+ * calls' flashes and failures call no such handler (appEvents.js), and
+ * whose refs are those its render bound (refs.js). The run of mount, flash
+ * and failure, which nothing starts again, belongs to the page (life): a
+ * render of its part does not stop it at a call (procedure.js). The new
+ * content runs visible, size and interval again.
+ */
+const triggerContext = (name, ctx) => {
+  switch (name) {
+    case "leave":
+      return { ...ctx, owner: lastingOwner(createOwner(ctx.signals, ctx.owner)) };
+    case "flash":
+    case "failure":
+      return { ...ctx, owner: quietOwner(createOwner(ctx.signals, ctx.owner)), refOwner: ctx.owner, life: ctx.page };
+    case "mount":
+      return { ...ctx, life: ctx.page };
+    default:
+      return ctx;
+  }
+};
+
 export const bindElement = (el, ctx) => {
   // Most elements carry no marker: their names tell, without a copy of
   // their attributes.
@@ -487,17 +512,16 @@ export const bindElement = (el, ctx) => {
     }
     const spec = `${ref} ${payload}`;
     if (kind === "t") {
-      // A leave handler gets an owner of its own, whose procedure calls
-      // survive the release of the page (procedure.js). target is
-      // NAME[/OPTIONS].
-      const name = target.split("/")[0];
-      let context = name === "leave" ? { ...ctx, owner: lastingOwner(createOwner(ctx.signals, ctx.owner)) } : ctx;
-      // A flash or failure handler too: its calls' flashes and failures
-      // call no such handler (appEvents.js).
-      if (name === "flash" || name === "failure") context = { ...ctx, owner: quietOwner(createOwner(ctx.signals, ctx.owner)) };
-      bind(spec, context, (ref, fn, captures) => bindTrigger(el, target, ref, fn(...captures), context.owner));
+      // target is NAME[/OPTIONS].
+      const context = triggerContext(target.split("/")[0], ctx);
+      // A run of the page keeps its ui.After timers per element (device.js).
+      bind(spec, context, (ref, fn, captures) => bindTrigger(el, target, ref, fn(...captures), context.owner, context.life && pageTimers(el, ref, ctx.page)));
     }
-    else if (Object.hasOwn(handlerTargets, kind)) bind(spec, ctx, (ref, fn, captures) => listen(el, kind, target, ref, fn(...captures), ctx.owner));
+    else if (Object.hasOwn(handlerTargets, kind)) {
+      // An event handler's run belongs to the page, as a mount's.
+      const run = { ...ctx, life: ctx.page };
+      bind(spec, run, (ref, fn, captures) => listen(el, kind, target, ref, fn(...captures), ctx.owner, pageTimers(el, ref, ctx.page)));
+    }
     else bindValue(el, target, spec, ctx, appliers[kind]);
   }
 };

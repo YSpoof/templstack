@@ -60,6 +60,9 @@ func contentHash[F any](files map[string]F, etag func(F) string) string {
 var registry struct {
 	sync.Mutex
 	sources map[string]string
+	// files names the template file of each table, for messages
+	// (tableFile).
+	files map[string]string
 	// exprs is exprs.js, built on first use and dropped when a table is
 	// added.
 	exprs *asset
@@ -73,8 +76,12 @@ func registerScript(key, source string) {
 	if !utf8.ValidString(key) {
 		panic(fmt.Sprintf("ui/gen: RegisterScript: key %q is not valid UTF-8", key))
 	}
-	pkgs, inits := callerOrigin() // the table's route tree (tree.go)
+	// The table's chain (middleware.go), as a procedure's, and its route
+	// tree (tree.go).
+	pkgs, inits, caller := callerOrigin()
+	guardItem(item{scriptKind, key}, pkgs)
 	trees.add(item{scriptKind, key}, pkgs, inits)
+	file := tableFile(caller)
 	registry.Lock()
 	defer registry.Unlock()
 	if old, ok := registry.sources[key]; ok {
@@ -88,7 +95,10 @@ func registerScript(key, source string) {
 	if registry.sources == nil {
 		registry.sources = map[string]string{}
 	}
-	registry.sources[key] = source
+	if registry.files == nil {
+		registry.files = map[string]string{}
+	}
+	registry.sources[key], registry.files[key] = source, file
 	registry.exprs = nil
 }
 
@@ -156,7 +166,11 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 // modules are served in the runtime directory, runtime-HASH/ with HASH
 // named by their content, cached for a year; exprs.js and pages.js there,
 // and every file at its plain path, are revalidated on every use, so a new
-// build is picked up at once, and an unchanged file costs a 304. Another
+// build is picked up at once, and an unchanged file costs a 304. The code
+// of the packages behind a directory's middleware is not in exprs.js: it is
+// that directory's module, code-ID.js in the runtime directory, served only
+// through the directory's whole middleware chain, private and revalidated
+// on every use. Another
 // HASH, an unknown name, or a name spelled with a percent-escape answers
 // 404 with Cache-Control: no-store. Files
 // go gzip-compressed to a browser that accepts it. In development mode it
@@ -218,6 +232,11 @@ func Assets() http.Handler {
 		inner, inDir := strings.CutPrefix(name, runtimeDir()+"/")
 		if inDir {
 			name = inner
+		}
+		// A section's code, behind its middleware (code.go).
+		if inDir && codeFile.MatchString(name) {
+			serveCode(rw, r, name)
+			return
 		}
 		var file *asset
 		cache := "no-cache"

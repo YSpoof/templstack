@@ -5,7 +5,7 @@
 // history.
 
 import { readBuild, readDev, readHead, readToken, readVisitor } from "./bind.js";
-import { withoutNoscript } from "./noscript.js";
+import { parseReady } from "./parsePage.js";
 import { clearMark, setMark, showing } from "./current.js";
 import { attributeList, call, firstChild, get, insertBefore, nextSibling, nodeType, parentNode, parseUrl, removeChild, getAttribute, has, hasAttribute, removeAttribute, set, setAttribute } from "./dom.js";
 import { createPrefetch, forgetPages, preloadOf } from "./prefetch.js";
@@ -73,9 +73,11 @@ export const pendingDelay = 200; // ms
  * and so removed, on purpose: runtime.js sets it again once the new page is
  * bound, in the same task. Bindings on the html element are not supported: the element stays
  * across navigations, so its markers (data-ts-...) are neither copied nor
- * removed.
+ * removed. Inline event handlers (on...) are not copied either: writing one
+ * is a Trusted Types sink; a page whose handlers differ loads as a document
+ * (parsePage.js).
  */
-export const copiesAttribute = (name) => name !== "data-templstack" && name !== pendingAttribute && name !== busyAttribute && name !== "data-templstack-live" && !name.startsWith("data-ts-");
+export const copiesAttribute = (name) => name !== "data-templstack" && name !== pendingAttribute && name !== busyAttribute && name !== "data-templstack-live" && !name.startsWith("data-ts-") && !name.startsWith("on");
 
 /**
  * headMarker is the kind of the comments around the head region the server
@@ -147,7 +149,7 @@ export const swapPage = (document, next, shownToken = null, nextToken = null, re
     if (copiesAttribute(name) && !hasAttribute(nextHtml, name)) removeAttribute(html, name);
   }
   for (const { name, value } of attributeList(nextHtml)) {
-    if (copiesAttribute(name)) setAttribute(html, name, value);
+    if (copiesAttribute(name) && getAttribute(html, name) !== value) setAttribute(html, name, value);
   }
   const old = get(document, "body");
   const body = call(document, "adoptNode", get(next, "body"));
@@ -429,36 +431,10 @@ export const createPages = (document, startPage, driver, patterns) => {
     const redirected = target.href !== new URL(url).href;
     const address = redirected ? target : new URL(url);
     try {
-      return { ...parsePage(page), address, redirected };
+      return { ...(await parseReady(document, page, shownHead)), address, redirected };
     } catch (error) {
       throw Object.assign(error, { target });
     }
-  };
-
-  /**
-   * parsePage parses a fetched page and checks that it can be shown in
-   * place.
-   */
-  const parsePage = (page) => {
-    // DOMParser parses with scripting off, so the content of noscript
-    // elements becomes elements and comments, while on a full load the same
-    // bytes are inert text. The head's go before parsing (see noscript.js):
-    // data placed there must not announce a token or carry markers, nor move
-    // head elements into the body. Any other noscript, in the body or where
-    // the head's scan stopped, makes the page a document load: an end tag in
-    // its content (</div>) can close an ancestor, and what follows would
-    // leave the noscript and run in the live document.
-    const text = withoutNoscript(page.text);
-    if (text === null) throw new Error(`${page.url} has an unclosed noscript in its head`);
-    if (/<noscript/i.test(text)) throw new Error(`${page.url} has a noscript outside its head`);
-    const next = new DOMParser().parseFromString(text, "text/html");
-    const head = readHead(next, { url: page.url });
-    if (shownHead === null || head === null || head !== shownHead) {
-      throw new Error(`${page.url} needs another head`);
-    }
-    // The destination announces its own render's token in its head, which
-    // is compared but not swapped: the new body is bound with that token.
-    return { next, url: page.url, head, token: readToken(next, { url: page.url }), visitor: readVisitor(next, { url: page.url }) };
   };
 
   // The pending marks of the navigation under way (design decision 3 of
@@ -624,12 +600,14 @@ export const createPages = (document, startPage, driver, patterns) => {
         await go(page.redirect, { replace: true, external: true, redirect: true });
         return;
       }
+      const parsed = await parseReady(document, page, shownHead);
+      own.signal.throwIfAborted();
       const view = noteView(document);
       body = get(document, "body");
       // A microtask later: the new page's mount handlers ran up to their
       // first awaited call (triggers.js); a dialog one of them opened by then
       // is left alone.
-      show({ ...parsePage(page), address }, { skip: true, refresh: true }, () =>
+      show({ ...parsed, address }, { skip: true, refresh: true }, () =>
         queueMicrotask(() =>
           whenFlushed(() => {
             restoreView(document, view);

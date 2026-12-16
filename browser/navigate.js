@@ -10,17 +10,11 @@
 import { get } from "./dom.js";
 import { installApi } from "./navigateApi.js";
 import { installHistory } from "./navigateHistory.js";
+import { usesNavigationApi } from "./navigateRules.js";
 
 export { copiesAttribute, swapPage } from "./navigatePage.js";
 export { fragmentId, followsInPlace, isPageList, matchesPage, prefetches, shouldHandle } from "./navigateRules.js";
 export { createCache, forgetPages } from "./prefetch.js";
-
-/**
- * usesNavigationApi reports whether window can intercept navigations
- * through the Navigation API.
- */
-const usesNavigationApi = (window) =>
-  typeof window.navigation?.addEventListener === "function" && typeof window.NavigateEvent?.prototype?.intercept === "function";
 
 /**
  * install follows links to pages in place in document with the driver the

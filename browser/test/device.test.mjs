@@ -19,38 +19,45 @@ const withNavigator = (t, fake) => {
   });
 };
 
+// live is the run of a handler whose page is shown.
+const live = () => ({ timers: { owner: { disposed: false } } });
+
 // Requirement "Copying text in the browser".
 test("copyText writes the text and resolves to true", async (t) => {
   const written = [];
   withNavigator(t, { clipboard: { writeText: async (text) => written.push(text) } });
-  assert.equal(await $.copyText("npm i nothing"), true);
+  assert.equal(await $.copyText(live(), "npm i nothing"), true);
   assert.deepEqual(written, ["npm i nothing"]);
 });
 
 // Scenario "Refused write".
 test("copyText resolves to false when the browser refuses the write", async (t) => {
   withNavigator(t, { clipboard: { writeText: () => Promise.reject(new DOMException("no activation", "NotAllowedError")) } });
-  assert.equal(await $.copyText("x"), false);
+  assert.equal(await $.copyText(live(), "x"), false);
 });
 
 // Scenario "No clipboard": a page that is not a secure context.
 test("copyText resolves to false without a clipboard", async (t) => {
   withNavigator(t, {});
-  assert.equal(await $.copyText("x"), false);
+  assert.equal(await $.copyText(live(), "x"), false);
   withNavigator(t, undefined);
-  assert.equal(await $.copyText("x"), false);
+  assert.equal(await $.copyText(live(), "x"), false);
 });
 
 // owner is a part of the page whose disposal runs what was registered.
 const owner = () => {
-  const stops = [];
+  const stops = new Set();
   return {
     disposed: false,
-    onDispose: (fn) => stops.push(fn),
+    onDispose: (fn) => {
+      stops.add(fn);
+      return () => stops.delete(fn);
+    },
     dispose() {
       this.disposed = true;
       for (const fn of stops) fn();
     },
+    held: () => stops.size,
   };
 };
 
@@ -71,6 +78,23 @@ test("after runs its function once after the delay", (t) => {
   assert.deepEqual(runs, ["ran"]);
   t.mock.timers.tick(10_000);
   assert.deepEqual(runs, ["ran"]);
+});
+
+// A handler's timers belong to the page, which lives long: it holds a
+// binding's timers only while one is pending.
+test("the owner holds a binding's timers only while one is pending", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const page = owner();
+  const timers = timersOf(page);
+  $.after(runOf(timers), 1, 100, () => {});
+  $.after(runOf(timers), 2, 200, () => {});
+  assert.equal(page.held(), 1);
+  t.mock.timers.tick(100);
+  assert.equal(page.held(), 1);
+  t.mock.timers.tick(100);
+  assert.equal(page.held(), 0);
+  $.after(runOf(timers), 1, 100, () => {});
+  assert.equal(page.held(), 1);
 });
 
 // Scenario "Released before the delay".
@@ -231,4 +255,42 @@ test("postToWorker does nothing where reading the service worker throws", (t) =>
     },
   });
   $.postToWorker("x");
+});
+
+// Scenario "Exit while not in fullscreen", and a refused exit: nothing is
+// thrown, and the rejection is handled.
+test("exitFullscreen leaves fullscreen only while an element is in it, and swallows a refusal", async (t) => {
+  const exits = [];
+  let refuse = false;
+  let full = null;
+  // The members are the prototype's, as a document's: a named element of
+  // the page cannot stand in for them.
+  const doc = Object.create({
+    get fullscreenElement() {
+      return full;
+    },
+    exitFullscreen() {
+      exits.push(1);
+      return refuse ? Promise.reject(new TypeError("refused")) : Promise.resolve();
+    },
+  });
+  Object.defineProperty(doc, "exitFullscreen", { value: () => exits.push("named element") });
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on("unhandledRejection", onUnhandled);
+  t.after(() => process.off("unhandledRejection", onUnhandled));
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "document");
+  t.after(() => (saved ? Object.defineProperty(globalThis, "document", saved) : delete globalThis.document));
+  Object.defineProperty(globalThis, "document", { value: doc, configurable: true, writable: true });
+  $.exitFullscreen();
+  assert.equal(exits.length, 0);
+  full = {};
+  $.exitFullscreen();
+  refuse = true;
+  $.exitFullscreen();
+  await settle();
+  assert.equal(exits.length, 2);
+  assert.deepEqual(unhandled, []);
+  delete globalThis.document;
+  $.exitFullscreen();
 });

@@ -1,0 +1,85 @@
+package main
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Plans is the page for /plans: the team's plan and members, a live shard
+// that every window renders again when one of them changes something. A
+// handler that waits for its call while that happens runs on to its end
+// against the new content (docs/shards.md, Updated in place).
+//
+//templstack:page
+templ Plans() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Plans</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<h1>Team</h1>
+			<div class="board">
+				@board.Component()
+			</div>
+		</body>
+	</html>
+}
+
+// Board is the live shard's content. A refused plan shows the reason and
+// checks the plan before again; Save shows "Saved" for a second; Remove
+// gives the focus back to its button, which does nothing once the row is
+// gone.
+templ Board() {
+	if stopping.Load() {
+		@ui.Redirect("/stopped")
+	} else {
+		{{ team := teamNow() }}
+		{{ current := team.plan }}
+		{{ choice := State(ctx, current) }}
+		{{ problem := State(ctx, "") }}
+		{{ saved := State(ctx, false) }}
+		<fieldset class="plans">
+			<legend>Plan</legend>
+			for _, plan := range plans {
+				<label>
+					<input type="radio" name="plan" class={ "plan-" + plan } { BindGroup(choice, plan)... } { on.Change(func() {
+						if msg := choose.Call(choice.Get()); msg != "" {
+							problem.Set(msg)
+							choice.Set(current)
+						} else {
+							problem.Set("")
+						}
+					})... }/>
+					{ plan }
+				</label>
+			}
+		</fieldset>
+		<p class="problem">{ problem.Get() }</p>
+		<button class="save" { on.Click(func() {
+			saved.Set(save.Call())
+			ui.After(1*time.Second, func() { saved.Set(false) })
+		})... }>Save</button>
+		<span class="saved" hidden?={ !saved.Get() }>Saved</span>
+		<p class="saves">Saved { strconv.Itoa(team.saves) } times</p>
+		<ul class="members">
+			for _, member := range team.members {
+				{{ button := Ref(ctx) }}
+				<li data-templstack-key={ member }>
+					{ member }
+					<button class={ "remove-" + member } { button.Attr()... } { on.Click(func() {
+						problem.Set(remove.Call(member))
+						button.Focus()
+					})... }>Remove</button>
+				</li>
+			}
+		</ul>
+	}
+}

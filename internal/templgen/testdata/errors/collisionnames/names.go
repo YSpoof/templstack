@@ -5,6 +5,8 @@ package collisionnames
 // declaration. TestCollisionNames keeps the list equal to rx's.
 
 type (
+	AlignCenter  struct{}
+	AlignEnd     struct{}
 	Append       struct{}
 	Attr         struct{}
 	Attrs        struct{}
@@ -29,11 +31,13 @@ func Format()       {}
 func If()           {}
 func Join()         {}
 func LocalStorage() {}
+func ScrollOption() {}
 
 var (
 	Keep, Lazy, ParseDecimal, ParseInt int
 	ParsedInt, Query, QueryFlag, Ref   int
-	SessionStorage                     int
+	SessionStorage, Smooth             int
+	AlignNearest, AlignStart           int
 )
 
 const (

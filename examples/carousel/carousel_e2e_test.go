@@ -24,7 +24,12 @@ var e2eDriver string
 // below the fold: Next, Previous and a dot scroll the track and not the
 // page, a scroll of the track by a script moves the current dot when it
 // ends, and autoplay, paused while the pointer is over the carousel, goes on
-// to the next slide once it leaves.
+// to the next slide once it leaves. A right click opens the menu at the
+// pointer, prevented; its item centres the carousel with ScrollIntoView's
+// options. A request for fullscreen without a user activation is refused by
+// the browser and leaves no unhandled rejection. A space typed in the note
+// field is left alone (not prevented, autoplay goes on); on the page it is
+// prevented and stops the autoplay.
 func TestCarouselInTheBrowser(t *testing.T) {
 	results := make(chan []byte, 1)
 	page := Handler()
@@ -59,7 +64,13 @@ func TestCarouselInTheBrowser(t *testing.T) {
 		"dot":      []any{4.0, 4.0, 0.0},
 		"scrolled": 2.0,
 		"autoplay": 3.0,
-		"errors":   []any{},
+		"menu":     []any{false, false, "50px", "61px"},
+		"centred": []any{true, true, []any{
+			[]any{"scrollIntoView", "carousel", map[string]any{"block": "center", "inline": "nearest", "behavior": "smooth"}},
+		}},
+		"fullscreen": []any{1.0, true, false},
+		"space":      []any{true, "Playing: press space to stop", false, "Stopped: press space to play"},
+		"errors":     []any{},
 	}
 	if !reflect.DeepEqual(seen, want) {
 		t.Errorf("saw %v\nwant %v", seen, want)

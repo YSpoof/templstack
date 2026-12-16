@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -35,6 +37,48 @@ func signedIn(t *testing.T) *uitest.Client {
 	c := uitest.New(t, Handler())
 	c.SetCookie("user", "ada")
 	return c
+}
+
+// moduleName returns the name of the code module of the directory whose
+// middleware is the package pkg's ("main" for the root).
+func moduleName(pkg string) string {
+	sum := sha256.Sum256([]byte(pkg))
+	return "code-" + hex.EncodeToString(sum[:12]) + ".js"
+}
+
+// codeModule returns the address of the code module of pkg, in the runtime
+// directory a page of c names.
+func codeModule(t *testing.T, c *uitest.Client, pkg string) string {
+	t.Helper()
+	_, rest, _ := strings.Cut(c.Get("/").Body, `<script type="module" src="`)
+	dir, _, found := strings.Cut(rest, "runtime.js")
+	if !found {
+		t.Fatal("no runtime script on the home page")
+	}
+	return dir + moduleName(pkg)
+}
+
+// The code of every page is behind middleware: the root's (LogRequests,
+// which lets anyone through) holds the home page's, and that of /admin
+// (RequireUser) the admin page's, which a visitor without the cookie never
+// receives: its address gets the middleware's redirect, and exprs.js holds
+// none of the example's code.
+func TestGuardedCode(t *testing.T) {
+	const homeCode, adminCode = "identify.call", "purge.pending"
+	out := uitest.New(t, Handler())
+	root, admin := codeModule(t, out, "main"), codeModule(t, out, "github.com/yspoof/templstack/examples/middleware/admin")
+	if body := out.Get("/_templstack/exprs.js").Body; strings.Contains(body, homeCode) || strings.Contains(body, adminCode) {
+		t.Errorf("exprs.js: %s", body)
+	}
+	if answer := out.Get(root); answer.Status != http.StatusOK || !strings.Contains(answer.Body, homeCode) || strings.Contains(answer.Body, adminCode) {
+		t.Errorf("root's code: %d %s", answer.Status, answer.Body)
+	}
+	if answer := out.Get(admin); answer.Status != http.StatusSeeOther || answer.Redirect() != "/" || strings.Contains(answer.Body, adminCode) {
+		t.Errorf("admin's code, signed out: %d %v %s", answer.Status, answer.Header, answer.Body)
+	}
+	if answer := signedIn(t).Get(admin); answer.Status != http.StatusOK || !strings.Contains(answer.Body, adminCode) || answer.Header.Get("Cache-Control") != "private, no-cache" {
+		t.Errorf("admin's code, signed in: %d %v %s", answer.Status, answer.Header, answer.Body)
+	}
 }
 
 func TestSignedOut(t *testing.T) {

@@ -30,7 +30,7 @@ Reading order for a newcomer:
 | --- | --- | --- |
 | [app_events](app_events) | events of the application: `cx.Emit` heard on the window, `Dispatch` to the elements around | `docs/server.md`, `docs/reactivity.md` |
 | [attributes](attributes) | reactive attributes, boolean and URL attributes, `If`, a details toggle, a `picture` | `docs/templates.md` |
-| [carousel](carousel) | a carousel with no script: `ScrollToChild` for Previous, Next and the dots, `on.ScrollEnd` with `e.ScrollLeft()` and `e.ClientWidth()` for the current dot, `on.Interval` autoplay paused by `on.PointerEnter` | `docs/refs.md`, `docs/expressions.md` |
+| [carousel](carousel) | a carousel with no script: `ScrollToChild` for Previous, Next and the dots, `on.ScrollEnd` with `e.ScrollLeft()` and `e.ClientWidth()` for the current dot, `on.Interval` autoplay paused by `on.PointerEnter`, a space shortcut with `on.NotEditable`, a menu at the pointer (`e.ClientX()`, `e.TargetMatches`), `ScrollIntoView(AlignCenter, Smooth)`, `RequestFullscreen` and `ui.ExitFullscreen` | `docs/refs.md`, `docs/expressions.md` |
 | [components](components) | components, children, one state per call of a component; a shared `Button` and `Dialog` that take handlers and a ref from their caller (`Join`) | `docs/templates.md` |
 | [cookies](cookies) | a preference kept in a cookie: `ui.SetCookie` in a procedure, `ui.Cookie` in a render | `docs/sessions.md` |
 | [copy](copy) | a copy button with no script: `ui.CopyText` for the clipboard, `ui.After` for a "Copied" check that goes away after 2.5 seconds | `docs/browsercalls.md` |
@@ -51,7 +51,7 @@ Reading order for a newcomer:
 | [form_rows](form_rows) | a form with rows: a service order whose items are `Items.0.Description`, `Form.Name`, `ui.Again` for "Add a row" and "Remove" without JavaScript, a shard over the rows' keys with it, totals that follow typing from the shard's state with no request, the field components in the row loop | `docs/forms.md` |
 | [forms](forms) | a form that works without JavaScript and in place: `ui.NewForm`, `ui.Invalid`, `Error`, `Values`, `Field` and `ErrorFor` (name, kept value, `aria-invalid`, `aria-describedby`), `ui.Sensitive` for a password never given back, `Pending`, `Failed`; a dialog that stays (`cx.Stay`, `Reset`), flash messages (`ui.Flash`, `ui.Flashed`, a toast filled by `on.Flash`); one form per row with `Form.At`, busy and failing per row | `docs/forms.md`, `docs/formfields.md`, `docs/sessions.md` |
 | [get_forms](get_forms) | a GET form followed in place, `data-templstack-replace` tabs, a `data-templstack-noscroll` pager | `docs/navigation.md` |
-| [handler_options](handler_options) | options of handlers and bindings: `on.Prevent`, `on.Stop`, `on.Once`, `on.Self`, `on.Capture`, `on.Keys`, `on.Debounce`, `on.Throttle`, `on.Outside`, `e.PreventDefault()` in a picker, `Bind` with `Debounce` or `Lazy` | `docs/reactivity.md`, `docs/templates.md` |
+| [handler_options](handler_options) | options of handlers and bindings: `on.Prevent`, `on.Stop`, `on.Once`, `on.Self`, `on.Capture`, `on.Keys`, `on.Debounce`, `on.Throttle`, `on.Outside`, `e.PreventDefault()` in a picker, `Bind` with `Debounce` or `Lazy` | `docs/handleroptions.md`, `docs/templates.md` |
 | [keep](keep) | `Keep()`: an element kept whole through a shard's render again, and a kept `class` | `docs/shards.md` |
 | [keep_nav](keep_nav) | `Keep()` across a navigation in place: a panel that stays the same node with its typed text, scroll and frame; a menu that keeps `open` | `docs/navigation.md` |
 | [language](language) | `cx.RefreshPage`: a language switch kept in a cookie, the page rendered again in place, what the visitor entered into bound controls with an id kept; a row removed on the server keeps the ticks on their own rows | `docs/refresh.md` |
@@ -61,12 +61,12 @@ Reading order for a newcomer:
 | [links](links) | typed links from `//templstack:links`: one function for each page | `docs/routing.md` |
 | [listeners](listeners) | two route trees on two listeners: each `Handler()` serves only its own tree, `//templstack:attach`, `ui.Hosts` and `ui.PlainHTTP` on plain HTTP | `docs/trees.md`, `docs/listeners.md`, `docs/security.md` |
 | [lists](lists) | structs and slices in state: `Append`, `With`, `Without` | `docs/reactivity.md` |
-| [live](live) | a local tool: a job's progress in every open window through a live shard (`ui.Live`, `ui.Invalidate` from the job's goroutine), and a stop button that sends every window to `/stopped` and shuts the server down; an inbox per account on `/inbox` (`ui.Audience`, `ui.InvalidateFor`) | `docs/liveshards.md` |
+| [live](live) | a local tool: a job's progress in every open window through a live shard (`ui.Live`, `ui.Invalidate` from the job's goroutine), and a stop button that sends every window to `/stopped` and shuts the server down; an inbox per account on `/inbox` (`ui.Audience`, `ui.InvalidateFor`); a team's board on `/plans` whose handlers run to their end while the board renders again mid-call | `docs/liveshards.md`, `docs/shards.md` |
 | [marks](marks) | the pending mark of a slow navigation and the current-page mark, shown by CSS | `docs/navigation.md` |
-| [middleware](middleware) | a `middleware.go` guarding a directory's pages, a procedure and a shard below it | `docs/server.md`, `docs/middleware.md` |
+| [middleware](middleware) | a `middleware.go` guarding a directory's pages, a procedure, a shard and the code below it, and a logger at the root | `docs/server.md`, `docs/middleware.md` |
 | [money](money) | package functions in reactive expressions: `1.234,56` read into cents with `strings.Split`, `strings.ReplaceAll` and `ParseInt`, a line total rounded half up, `R$ 1.851,84`, the same Go on the server and in the browser | `docs/functions.md`, `docs/expressions.md` |
 | [morph](morph) | a shard updated in place: focus and typed text kept, keyed rows with `data-templstack-key` | `docs/shards.md` |
-| [navigation](navigation) | links followed in place, `ui.Go`, `ui.Replace`, `ui.Back`, `data-templstack-reload` | `docs/navigation.md` |
+| [navigation](navigation) | links followed in place, `ui.Go`, `ui.Replace`, `ui.Back` (and `ui.BackOr`), `data-templstack-reload` | `docs/navigation.md`, `docs/redirects.md` |
 | [optimistic](optimistic) | `SetOptimistic`: the new state at once, the server's answer after it, the old state back after a failure | `docs/reactivity.md` |
 | [own_worker](own_worker) | the application's own service worker: `serviceWorker.js` as `Source`, importing `version`, `buildFiles`, `publicFiles` | `docs/serviceworker.md` |
 | [page_head](page_head) | `ui.Head`: a title and a description per page | `docs/templates.md`, `docs/navigation.md` |

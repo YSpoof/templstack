@@ -13,7 +13,11 @@ import (
 // Carousel is the page for /: a track of five slides, each as wide as the
 // track, that snaps to a slide. Previous, Next and the dots scroll it to a
 // slide; a scroll by hand moves the current dot when it ends; every 3.5
-// seconds it goes on to the next slide, except while the pointer is over it.
+// seconds it goes on to the next slide, except while the pointer is over it
+// or after the space key stopped it. A right click on the track opens a menu
+// at the pointer, whose items centre the carousel on the screen or go back
+// to the first slide; a click on an item closes it, one on its padding does
+// not. A button shows the carousel in fullscreen.
 //
 //templstack:page
 templ Carousel() {
@@ -21,6 +25,13 @@ templ Carousel() {
 	{{ at := State(ctx, 0) }}
 	{{ paused := State(ctx, false) }}
 	{{ n := len(slides) }}
+	{{ stage := Ref(ctx) }}
+	{{ stopped := State(ctx, false) }}
+	{{ full := State(ctx, false) }}
+	{{ menu := State(ctx, false) }}
+	{{ menuX := State(ctx, 0) }}
+	{{ menuY := State(ctx, 0) }}
+	{{ note := State(ctx, "") }}
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -31,24 +42,36 @@ templ Carousel() {
 				.track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; width: 20rem; }
 				.slide { flex: 0 0 100%; scroll-snap-align: start; margin: 0; height: 8rem; display: grid; place-items: center; background: #eee; }
 				.current { background: black; }
+				.carousel:fullscreen { background: white; display: grid; place-content: center; }
+				.menu { margin: 0; padding: 0.25rem; list-style: none; background: white; border: 1px solid #888; }
 				@media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
 			</style>
 			@ui.Scripts()
 		</head>
 		<body>
 			<h1>Carousel</h1>
+			<p class="state">{ If(stopped.Get(), "Stopped: press space to play", "Playing: press space to stop") }</p>
+			<label>Note <input class="note" { Bind(note)... }/></label>
 			<section
 				class="carousel"
+				{ stage.Attr()... }
 				{ on.PointerEnter(func() { paused.Set(true) })... }
 				{ on.PointerLeave(func() { paused.Set(false) })... }
+				{ on.Window(on.KeyDown(func() { stopped.Set(!stopped.Get()) }, on.Keys("space"), on.Prevent, on.NotEditable))... }
+				{ on.Document(on.FullscreenChange(func() { full.Set(!full.Get()) }))... }
 				{ on.Interval(3500*time.Millisecond, func() {
-					if !paused.Get() {
+					if !paused.Get() && !stopped.Get() {
 						at.Set(step(at.Get(), 1, n))
 						track.ScrollToChild(at.Get())
 					}
 				})... }
 			>
-				<div class="track" { track.Attr()... } { on.ScrollEnd(func(e Event) { at.Set(slideAt(e.ScrollLeft(), e.ClientWidth())) })... }>
+				<div
+					class="track"
+					{ track.Attr()... }
+					{ on.ScrollEnd(func(e Event) { at.Set(slideAt(e.ScrollLeft(), e.ClientWidth())) })... }
+					{ on.ContextMenu(func(e Event) { menuX.Set(e.ClientX()); menuY.Set(e.ClientY()); menu.Set(true) }, on.Prevent)... }
+				>
 					for _, slide := range slides {
 						<figure class="slide">{ slide }</figure>
 					}
@@ -58,7 +81,23 @@ templ Carousel() {
 					<button aria-label={ "Slide " + strconv.Itoa(i+1) } { Class("dot", "current", at.Get() == i)... } { on.Click(func() { at.Set(i); track.ScrollToChild(i) })... }>{ strconv.Itoa(i + 1) }</button>
 				}
 				<button class="next" { on.Click(func() { at.Set(step(at.Get(), 1, n)); track.ScrollToChild(at.Get()) })... }>Next</button>
+				<button class="fullscreen" hidden?={ full.Get() } { on.Click(func() { stage.RequestFullscreen() })... }>Fullscreen</button>
+				<button class="exit" hidden?={ !full.Get() } { on.Click(func() { ui.ExitFullscreen() })... }>Exit fullscreen</button>
 			</section>
+			<menu
+				class="menu"
+				hidden?={ !menu.Get() }
+				{ Style("position: fixed", "left", Format(menuX.Get())+"px", "top", Format(menuY.Get())+"px")... }
+				{ on.Click(func() { menu.Set(false) }, on.Outside)... }
+				{ on.Click(func(e Event) {
+					if e.TargetMatches("button") {
+						menu.Set(false)
+					}
+				})... }
+			>
+				<li><button class="centre" { on.Click(func() { stage.ScrollIntoView(AlignCenter, Smooth) })... }>Centre on the screen</button></li>
+				<li><button class="first" { on.Click(func() { at.Set(0); track.ScrollToChild(0) })... }>First slide</button></li>
+			</menu>
 		</body>
 	</html>
 }

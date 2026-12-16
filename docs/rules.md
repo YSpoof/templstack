@@ -65,7 +65,7 @@ spelling (`docs/routing.md`, Requests): `ui.Rules` panics at
 would be redirected back to the canonical one and around again.
 
 A redirect rule answers as a page that renders `@ui.Redirect` does
-(`docs/navigation.md`): a document load gets the status and `Location`; the
+(`docs/redirects.md`): a document load gets the status and `Location`; the
 runtime's navigation in place gets 204 with `X-Templstack-Redirect`, and
 follows it in place; another method, a form post included, gets the status and
 `Location`. The runtime fetches a link in place only when a page pattern covers

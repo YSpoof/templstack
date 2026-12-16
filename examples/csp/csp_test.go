@@ -41,7 +41,7 @@ func TestNonce(t *testing.T) {
 // TestPolicy: what the policy allows, and what it does not.
 func TestPolicy(t *testing.T) {
 	policy := uitest.New(t, app()).Get("/").Header.Get("Content-Security-Policy")
-	for _, want := range []string{"default-src 'none'", "script-src 'nonce-", "'strict-dynamic'", "connect-src 'self'", "frame-ancestors 'none'"} {
+	for _, want := range []string{"default-src 'none'", "script-src 'nonce-", "'strict-dynamic'", "connect-src 'self'", "frame-ancestors 'none'", "require-trusted-types-for 'script'", "trusted-types templstack"} {
 		if !strings.Contains(policy, want) {
 			t.Errorf("the policy lacks %s: %s", want, policy)
 		}

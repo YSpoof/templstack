@@ -61,7 +61,9 @@ func acceptsGzip(values []string) bool {
 // when r accepts gzip, asks for at most one range and that is shorter, as is
 // otherwise. The ETag is that of the bytes sent, so If-None-Match matches
 // only the representation being sent; http.ServeContent answers it with 304,
-// HEAD without a body and a range with the bytes sent.
+// HEAD without a body and a range with the bytes sent. An answer whose
+// cacheControl holds no-store, which no cache keeps, carries no ETag and is
+// sent whole whatever If-None-Match asks.
 func serveFile(rw http.ResponseWriter, r *http.Request, name string, file *asset, contentType, cacheControl string) {
 	header := rw.Header()
 	header.Set("Content-Type", contentType)
@@ -75,7 +77,12 @@ func serveFile(rw http.ResponseWriter, r *http.Request, name string, file *asset
 			sent, rw = gz, gzipWriter{rw}
 		}
 	}
-	header.Set("ETag", sent.etag)
+	if strings.Contains(strings.ToLower(cacheControl), "no-store") {
+		r = r.Clone(r.Context())
+		r.Header.Del("If-None-Match")
+	} else {
+		header.Set("ETag", sent.etag)
+	}
 	http.ServeContent(rw, r, name, time.Time{}, bytes.NewReader(sent.body))
 }
 

@@ -14,7 +14,7 @@ import { call, firstChild, get, insertBefore, isHtmlNoscript, listen, localName,
 import { morph } from "./morph.js";
 import { bindElement, readBuild, readDev, readToken, readWorker } from "./bind.js";
 import { bindEffect } from "./effectMarker.js";
-import { windowOf } from "./appEvents.js";
+import { announce, windowOf } from "./appEvents.js";
 import { markCurrent } from "./current.js";
 import { observeLink } from "./prefetch.js";
 import { readShardMarker } from "./shardMarker.js";
@@ -29,6 +29,7 @@ import { createOwner } from "./reactive.js";
 import { bind, check, holdScoped, own, readsKept, redeclaration } from "./wire.js";
 import { applyCarried, carriedValues } from "./carry.js";
 import { dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./signalTable.js";
+import { importCode, installCode, loadPageCode } from "./code.js";
 
 export { computed, effect, runLimit, signal } from "./reactive.js";
 export { safeUrl } from "./bind.js";
@@ -372,8 +373,9 @@ export const start = (root, table, options = {}) => {
 
 /**
  * boot makes document interactive. load(name) imports a module beside this
- * one; tests pass their own. The page's bindings start as soon as the
- * expressions are there; navigation and the development reload come after,
+ * one, a code module too; tests pass their own. The page's bindings start
+ * as soon as the expressions are there, exprs.js and the code modules the
+ * page names; navigation and the development reload come after,
  * each on its own, so a module that fails to load costs only its feature.
  * started marks a document a runtime is working on. A symbol, which the
  * page's elements cannot name, shared by every copy of this module.
@@ -392,7 +394,7 @@ const modules = {
   "workerRegister.js": () => import("./workerRegister.js"),
 };
 
-export const boot = async (document, load = (name) => modules[name]()) => {
+export const boot = async (document, load = (name) => (Object.hasOwn(modules, name) ? modules[name]() : importCode(name))) => {
   // A second copy of the runtime (this module under another URL) must not
   // start again: it finds no script of its own, and its navigation would
   // take the links a second time.
@@ -411,9 +413,14 @@ export const boot = async (document, load = (name) => modules[name]()) => {
     .then(() => load("pages.js"))
     .then((module) => module.default);
   patterns.catch(() => reloadForGone(document, reload));
-  let table;
+  // The code modules the page names load beside exprs.js, into one table
+  // (code.js).
+  const table = {};
+  installCode(document, table, load);
+  const token = readToken(document);
   try {
-    ({ default: table } = await load("exprs.js"));
+    const [{ default: exprs }] = await Promise.all([load("exprs.js"), loadPageCode(document, [document], token)]);
+    Object.assign(table, exprs);
   } catch (error) {
     // Without expressions nothing binds: reload, or fail as before.
     if (await reloadForGone(document, reload)) return null;
@@ -446,7 +453,7 @@ export const boot = async (document, load = (name) => modules[name]()) => {
   // a redirect answer or ui.Go loads its destination as a document: the
   // page reacts to input before that module has loaded.
   navigateWith(documentNavigation(document));
-  let page = start(document, table, { token: readToken(document), dev, fetch, loadFetch });
+  let page = start(document, table, { token, dev, fetch, loadFetch });
   // Storage signals were read while the page was bound (storageState.js):
   // styles may show what they hid until now. A navigation's swap copies the
   // html element's attributes from the new page, so each page marks it.
@@ -479,8 +486,10 @@ export const boot = async (document, load = (name) => modules[name]()) => {
     if (await reloadForGone(document, reload)) return null;
     console.error("templstack: navigation is not available", error);
   }
-  // Lets styles and tests tell that the page reacts to input now.
+  // Lets styles, tests and the page's own scripts tell that the page reacts
+  // to input now: the attribute, and templstack:ready once per document.
   if (root !== null) setAttribute(root, "data-templstack", "ready");
+  announce(document, "templstack:ready");
   // The service worker of ui.ServiceWorker: only a page that announces it
   // loads the module, which registers after the page's load event.
   if (readWorker(document) !== null) {

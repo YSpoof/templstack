@@ -33,6 +33,8 @@ const table = {
     [(v) => String(v.get()), "s"], // a.12
     // a.11 with waits for values already settled before log.Call()
     [(msg, done, toggle, log, after) => async () => { msg.set((await toggle.call())); done.set(true); for (let i = 0; i < 20; i++) await null; (await log.call()); after.set(true); }, "sspps"], // a.13
+    // func() { add.Call(); add.Call() }
+    [(add) => async () => { await add.call(); await add.call(); }, "p"], // a.14
   ],
 };
 
@@ -389,7 +391,8 @@ test("a released ride sends the instance's own pending request", async (t) => {
 
 // A handler inside the shard it refreshes: its statements after the Call,
 // up to the next wait, run before the shard's new content lands; those
-// after a second wait are abandoned, since the shard rendered again.
+// after a second wait run when it ends, against the new content
+// (handler-runs-to-its-end).
 test("a handler inside the refreshed shard runs up to its next wait before the content lands", async (t) => {
   captureErrors(t);
   const msg = [0, "t", ""];
@@ -398,8 +401,8 @@ test("a handler inside the refreshed shard runs up to its next wait before the c
   const toggle = ["todos.toggle", "overlap", ["todos.list"]];
   for (const [ref, payload, want] of [
     ["a.10", [msg, done, toggle], "ok|true|false"],
-    ["a.11", [msg, done, toggle, "todos.log", after], "ok|true|false"],
-    ["a.13", [msg, done, toggle, "todos.log", after], "ok|true|false"],
+    ["a.11", [msg, done, toggle, "todos.log", after], "ok|true|true"],
+    ["a.13", [msg, done, toggle, "todos.log", after], "ok|true|true"],
   ]) {
     const button = h("button", on("click", ref, payload));
     const texts = [...reactive("a.12", [msg], ""), "|", ...reactive("a.12", [done], "false"), "|", ...reactive("a.12", [after], "false")];
@@ -416,4 +419,109 @@ test("a handler inside the refreshed shard runs up to its next wait before the c
     assert.match(p.text(), /new 1$/, ref);
     assert.equal(ref !== "a.10", log !== undefined, `${ref}: the second call was sent`);
   }
+});
+
+// A released ride that took a debounced change, with a second change during
+// the call that started a new wait: the release sends one request, with the
+// latest value, and the new wait sends none of its own.
+test("a released ride's debounced work and a newer wait make one request", async (t) => {
+  captureErrors(t);
+  withTimers(t);
+  const n = [0, "i", "0"];
+  const endings = {
+    "no refresh": (r) => r.respond(...envelope(r, { refresh: "" })),
+    failure: (r) => r.respond(500, "text/plain", "500"),
+  };
+  for (const [reason, end] of Object.entries(endings)) {
+    const p = page(t, { nodes: shard("todos.list", "1", ["debounce=300"], [n], h("p", {}, "old")) });
+    p.owner.signals.get("0").set(1n); // waits 300 ms
+    await flush();
+    await p.click(); // the ride takes the waiting change
+    p.owner.signals.get("0").set(2n); // a new wait
+    await flush();
+    const call = p.requests.find(isCall);
+    end(call);
+    await flush();
+    await tick(1000);
+    const after = p.requests.slice(p.requests.indexOf(call) + 1).filter(isShard);
+    assert.deepEqual(after.map((r) => r.body.args), [[[0, "i", "2"]]], reason);
+  }
+});
+
+// The gap between a mutation's answer and its riders landing (a task of its
+// own): a request of the same instance started there is newer than the
+// mutation, so the ride is released and that request's answer shows.
+test("a shard request started in the gap replaces the ride's entry", async (t) => {
+  const errors = captureErrors(t);
+  const n = [0, "i", "0"];
+  const entryOf = ["todos.add", "overlap", ["todos.list"]];
+  const p = page(t, { handler: "a.1", payload: [entryOf, n], nodes: shard("todos.list", "1", [], [n], h("p", {}, "old")) });
+  await p.click();
+  const call = p.requests[0];
+  call.respond(...envelope(call)); // the handler then writes n
+  await flush();
+  const own = p.requests.filter(isShard);
+  assert.deepEqual(own.map((r) => r.body.args), [[[0, "i", "1"]]], "the newer request was sent");
+  assert.match(p.text(), /old$/, "the ride's entry did not land");
+  own[0].respond(200, "text/html; charset=utf-8", "<p>fresh</p>");
+  await flush();
+  assert.match(p.text(), /fresh$/);
+  assert.equal(p.requests.length, 2);
+  assert.deepEqual(errors, []);
+});
+
+// A second mutation of the same shard started in the gap takes the
+// instance's request over: no content is lost, the shard ends with that
+// mutation's entry, or its own request when the second mutation fails.
+test("a second mutation started in the gap ends the shard with its render or the instance's own request", async (t) => {
+  captureErrors(t);
+  for (const second of ["entry", "failure"]) {
+    const p = page(t, { handler: "a.14", nodes: shard("todos.list", "1", [], [], h("p", {}, "old")) });
+    await p.click();
+    const first = p.requests[0];
+    first.respond(...envelope(first)); // the handler then calls again
+    await flush();
+    const calls = p.requests.filter(isCall);
+    assert.equal(calls.length, 2, second);
+    assert.equal(calls[1].body.shards.length, 1, "the second call carries the instance");
+    assert.match(p.text(), /old$/, "the first entry did not land");
+    if (second === "entry") calls[1].respond(...envelope(calls[1], { pick: (r) => entry(r, { html: "<p>fresh</p>" }) }));
+    else calls[1].respond(500, "text/plain", "500");
+    await flush();
+    const own = p.requests.filter(isShard);
+    if (second === "failure") {
+      assert.equal(own.length, 1, "the owed request is sent");
+      own[0].respond(200, "text/html; charset=utf-8", "<p>fresh</p>");
+      await flush();
+    } else assert.equal(own.length, 0);
+    assert.match(p.text(), /fresh$/, second);
+  }
+});
+
+// A navigation in place in the gap: nothing lands and nothing is asked for
+// the page that was left.
+test("a page left in the gap gets nothing landed and asks nothing", async (t) => {
+  const errors = captureErrors(t);
+  let tasks = 0;
+  const Channel = globalThis.MessageChannel;
+  globalThis.MessageChannel = class extends Channel {
+    constructor() {
+      super();
+      tasks++;
+    }
+  };
+  t.after(() => {
+    globalThis.MessageChannel = Channel;
+  });
+  const p = page(t, { nodes: shard("todos.list", "1", [], [], h("p", {}, "old")) });
+  await p.click();
+  const call = p.requests[0];
+  call.respond(...envelope(call));
+  for (let i = 0; i < 50 && tasks === 0; i++) await null;
+  assert.equal(tasks, 1, "the answer was read and its riders wait for their task");
+  p.owner.dispose();
+  await flush();
+  assert.match(p.text(), /old$/);
+  assert.equal(p.requests.length, 1);
+  assert.deepEqual(errors, []);
 });

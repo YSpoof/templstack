@@ -246,3 +246,62 @@ test("application event names follow the shared table", () => {
     assert.equal(isAppEvent(c.value), c.valid, JSON.stringify(c.value));
   }
 });
+
+// Requirement "Dispatching from an Effect": the function of an Effect
+// dispatches from the element its marker stands in, with the run the
+// translated code passes; a handler of that element gets the detail.
+const effectTable = {
+  f: [
+    [(s) => s.get(), "s"],
+    [() => (v, run$) => { $.dispatch(run$, "app:status", v); }, ""],
+    [(n) => n.get(), "s"],
+    [() => (v, run$) => { $.dispatch(run$, "app:n"); }, ""],
+    [(n) => (e) => { n.set($.add(n.get(), 1n)); }, "s"],
+  ],
+};
+const effectMarker = (compute, apply, captures) => comment(`ts! ${compute} ${apply} ${JSON.stringify([captures, []])}`);
+
+test("rx.Dispatch in an Effect function dispatches from the effect's element", async (t) => {
+  const errors = captureErrors(t);
+  const main = h("main", {}, h("p"), effectMarker("f.0", "f.1", [[0, "t", ""]]));
+  const events = [];
+  main.addEventListener("app:status", (e) => events.push([e.detail, e.bubbles]));
+  const { signals } = start(makeDocument(main), effectTable);
+  await settle();
+  assert.deepEqual(events, [], "an Effect does not run at start");
+  signals.get("0").set("done");
+  await settle();
+  assert.deepEqual(events, [["done", true]]);
+  assert.deepEqual(errors, []);
+});
+
+// An Effect whose event leads a handler to change the value it watches
+// calls itself again: within one update the run limit stops it.
+test("an Effect that feeds itself through a dispatched event is stopped by the run limit", async (t) => {
+  const errors = captureErrors(t);
+  const n = [0, "i", "0"];
+  const main = h("main", { "data-ts-f.4": `e app:n ${JSON.stringify([n])}` }, effectMarker("f.2", "f.3", [n]));
+  const { signals } = start(makeDocument(main), effectTable);
+  signals.get("0").set(1n);
+  await settle();
+  assert.equal(signals.get("0").get(), 101n);
+  assert.equal(errors.length, 1);
+  assert.match(String(errors[0][0]), /ran 100 times in one update and was stopped/);
+});
+
+// A detail is measured in bytes of UTF-8, not in characters: 128 "é" are
+// 256 bytes and go; 129 are 258 and make the handler fail, reported in the
+// console with the event's name and the limit, and dispatch nothing.
+test("rx.Dispatch measures a non-ASCII detail in UTF-8 bytes, and reports one over the limit", async (t) => {
+  const errors = captureErrors(t);
+  const events = [];
+  const buttons = [128, 129].map((n) => h("button", { ...on("click", "c.3", [[4 + n, "t", "é".repeat(n)]]) }));
+  for (const button of buttons) button.addEventListener("todo:saved", (e) => events.push(e.detail.length));
+  start(makeDocument(...buttons), table);
+  for (const button of buttons) button.dispatch("click");
+  await settle();
+  assert.deepEqual(events, [128]);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0][0], "templstack: handler c.3 failed");
+  assert.equal(String(errors[0][1]), "Error: rx.Dispatch of todo:saved: a detail over 256 bytes");
+});

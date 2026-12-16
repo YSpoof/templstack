@@ -842,7 +842,7 @@ names again, as `Refresh()` does. A name the page has no instance of, or that
 is not a shard name, SHALL be ignored. A failed call or a redirect answer
 SHALL refresh nothing. A call SHALL go on when the part of the page of the
 handler that made it is released, and its answer's names SHALL still be
-applied; the handler stops at the call.
+applied; the handler goes on after the call.
 
 #### Scenario: Procedure refreshes the list
 - **WHEN** a handler calls `addTask` and the procedure calls `cx.Refresh(todoList)`
@@ -854,7 +854,7 @@ applied; the handler stops at the call.
 
 #### Scenario: Handler's part released during the call
 - **WHEN** a checkbox inside `todoList` calls `toggleTask`, whose procedure calls `cx.Refresh(todoList)`, and `todoList` renders again before the answer
-- **THEN** the call is not aborted, and after its answer `todoList` is rendered again
+- **THEN** the call is not aborted, the statements after it run, and after its answer `todoList` is rendered again
 
 #### Scenario: Failed call
 - **WHEN** the procedure panics after calling `cx.Refresh(todoList)`
@@ -1456,3 +1456,18 @@ marker captures it, as it could never keep its value.
 #### Scenario: Type that does not travel
 - **WHEN** a shard's component creates `State(ctx, map[string]int{})`, read by Go code only
 - **THEN** the page render fails with `rx.State: signal 1:0 of type map[string]int in shard instance 1: type map[string]int is not a value of the reactive vocabulary; a shard request sends this signal back and could not carry it`
+
+### Requirement: Elements whose inline handler changes
+An element whose response has an inline event handler attribute (a name
+starting with `on`, in no namespace) that the element lacks or holds with
+another value SHALL NOT be kept: writing a handler is a Trusted Types sink.
+An element that only loses a handler SHALL be kept, the attribute removed.
+A whole `Keep()` mark SHALL override this, as "Kept elements" says.
+
+#### Scenario: Changed inline handler
+- **WHEN** unkeyed rows hold `<button onclick="del(1)">` and the response, after a delete, renders `<button onclick="del(2)">` at that place, under `require-trusted-types-for 'script'; trusted-types templstack`
+- **THEN** the row is kept, the button from the response replaces the old one, no handler attribute is written, and a field typed into elsewhere in the shard keeps its text and focus
+
+#### Scenario: Handler removed
+- **WHEN** a kept position holds `<button onclick="x()">` and the response renders `<button>`
+- **THEN** the button is kept and its `onclick` removed

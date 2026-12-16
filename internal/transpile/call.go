@@ -55,6 +55,9 @@ func (t *translator) call(c *ast.CallExpr) string {
 		if t.method(sel, isEvent) == "PreventDefault" {
 			return t.preventDefault(c, sel)
 		}
+		if t.method(sel, isEvent) == "TargetMatches" {
+			return t.targetMatches(c, sel)
+		}
 		if method := t.eventMethod(sel); method != "" {
 			return t.eventReceiver(sel.X) + "." + method + "()"
 		}
@@ -198,6 +201,7 @@ var eventMethods = map[string]string{
 	"Value": "value", "Checked": "checked", "Key": "key", "Detail": "detail", "Open": "open",
 	"ScrollLeft": "scrollLeft", "ScrollTop": "scrollTop", "ScrollWidth": "scrollWidth", "ScrollHeight": "scrollHeight",
 	"ClientWidth": "clientWidth", "ClientHeight": "clientHeight",
+	"ClientX": "clientX", "ClientY": "clientY", "PageX": "pageX", "PageY": "pageY",
 }
 
 // eventMethod returns the JavaScript name of a call of one of eventMethods

@@ -57,6 +57,15 @@ const declaresShadow = (el) => {
 };
 
 /**
+ * newHandler reports whether next has an inline event handler attribute
+ * (onclick, in no namespace) that old lacks or holds with another value.
+ * Writing one is a Trusted Types sink (TrustedScript) that a policy for HTML
+ * does not cover: the element is replaced by the answer's, whose parser set
+ * it. Removing one is no sink: an element that only loses it is kept.
+ */
+export const newHandler = (old, next) => attributeList(next).some((a) => a.namespaceURI === null && a.name.startsWith("on") && getAttribute(old, a.name) !== a.value);
+
+/**
  * sameKind reports whether old may be kept for next: the same node type,
  * for an element the same name and namespace, for an input the same type. A
  * template is never kept: its content is a fragment, replaced whole. A
@@ -64,7 +73,8 @@ const declaresShadow = (el) => {
  * (another type, no text, no src) would run when it gained a type, a src or
  * text, and replacement never runs one. An element hosting a shadow root is
  * never kept: the morph does not reach shadow content, which would stay the
- * old render's.
+ * old render's. An element whose answer adds or changes an inline event
+ * handler (newHandler) is not kept either.
  */
 const sameKind = (old, next) => {
   const type = nodeType(old);
@@ -72,7 +82,7 @@ const sameKind = (old, next) => {
   if (type !== elementNode) return true;
   if (localName(old) !== localName(next) || get(old, "namespaceURI") !== get(next, "namespaceURI")) return false;
   const name = localName(old);
-  if (name === "script" || get(old, "shadowRoot") !== null || declaresShadow(next)) return false;
+  if (name === "script" || get(old, "shadowRoot") !== null || declaresShadow(next) || newHandler(old, next)) return false;
   if (!isHtml(old)) return true;
   if (name === "template") return false;
   if (name === "iframe") return frameAttributes.every((a) => getAttribute(old, a) === getAttribute(next, a));

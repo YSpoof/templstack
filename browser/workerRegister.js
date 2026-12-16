@@ -8,8 +8,7 @@
 
 import { get } from "./dom.js";
 import { serverUrl } from "./procedure.js";
-
-export const workerPath = "/_templstack/serviceWorker.js";
+import { workerUrl } from "./trusted.js";
 
 /**
  * register registers the worker once the document of view has loaded.
@@ -27,7 +26,7 @@ export const register = (document, view) => {
   // On the runtime's origin, not resolved against the document's base.
   const go = () =>
     Promise.resolve()
-      .then(() => container.register(serverUrl(workerPath), { type: "module", scope: serverUrl("/"), updateViaCache: "none" }))
+      .then(() => container.register(workerUrl(), { type: "module", scope: serverUrl("/"), updateViaCache: "none" }))
       .catch((error) => console.error("templstack: the service worker did not register", error));
   if (get(document, "readyState") === "complete") go();
   else view.addEventListener("load", go, { once: true });

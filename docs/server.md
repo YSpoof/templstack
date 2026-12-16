@@ -52,6 +52,11 @@ among them, are refused too, and the panic names the conversion to write.
 
 A handler calls `p.Call(args)` and waits for the result; the statements after
 it run when the result has arrived, and other handlers may run meanwhile.
+They run also when the handler's part of the page rendered again meanwhile (a
+refreshed or live shard, a poll), against the page as it is then
+(`docs/shards.md`, Updated in place); the handler stops at the call only when
+the call fails, redirects, is dropped or replaced by its policy, or the page
+is left.
 `examples/procedures/app.templ`:
 
 ```templ
@@ -103,10 +108,11 @@ var save = ui.NewProc1("app.save", saveFn, ui.Queue)        // edits arrive in o
 A call that is dropped, or replaced by a later one, stops its handler at the
 `Call` as a redirected call does: the statements after it do not run, and
 nothing is reported. In a queue a failed call does not stop the calls behind
-it, a redirect drops them, and a waiting call whose part of the page is
-released is not sent. The policy is kept per procedure and page, not per
-arguments: a delete button on each row of a list keeps `ui.Overlap`, or a
-click on one row is dropped while another row's delete is under way.
+it, a redirect drops them, and a waiting call whose page is left is not
+sent, nor one of an `Effect` whose part of the page is released. The policy
+is kept per procedure and page, not per arguments: a delete button on each
+row of a list keeps `ui.Overlap`, or a click on one row is dropped while
+another row's delete is under way.
 
 `ui.Refreshes(shards...)` beside a policy declares the shards whose new
 content the answer carries when the function names them with `cx.Refresh`:
@@ -399,7 +405,7 @@ var signInProc = ui.NewProc3("sessions.signIn", func(cx *ui.Cx, name, given, nex
 In the browser the call then rejects with an error named `redirected`: the
 handler stops at the call, nothing is reported and `Failed()` stays as it was;
 `Pending()` stays true until the destination is shown. The browser goes there
-adding a history entry (`docs/navigation.md`).
+adding a history entry (`docs/redirects.md`).
 
 The answers, by request:
 

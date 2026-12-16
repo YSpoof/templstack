@@ -51,6 +51,27 @@ try {
   seen.afterRestarted = one("#shown").textContent;
   await wait(2000);
   seen.afterReverted = one("#shown").textContent;
+
+  // e.TargetMatches: a click inside a custom element's shadow root reaches
+  // the list with the element as target; a click on a plain item does not
+  // match.
+  customElements.define(
+    "my-item",
+    class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open" }).innerHTML = "<button>inner</button>";
+      }
+    },
+  );
+  const item = document.createElement("my-item");
+  one("#items").append(item);
+  item.shadowRoot.querySelector("button").click();
+  await wait(50);
+  const afterInner = one("#matched").textContent;
+  one("#plain").click();
+  await wait(50);
+  seen.targetMatches = [afterInner, one("#matched").textContent];
 } catch (error) {
   seen.error = String(error);
 }

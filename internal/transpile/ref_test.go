@@ -33,3 +33,25 @@ func TestElementByID(t *testing.T) {
 		}
 	}
 }
+
+// Requirement "Translating the ScrollIntoView options": the options become
+// their words, the alignment first; RequestFullscreen is a method like
+// Focus.
+func TestScrollIntoViewOptions(t *testing.T) {
+	for key, want := range map[string]string{
+		"refScrollCenter":  `(field) => () => { field.scrollIntoView("center", "smooth"); }`,
+		"refScrollEnd":     `(field) => () => { field.scrollIntoView("end"); }`,
+		"byIDScrollSmooth": `() => () => { $.byID("list").scrollIntoView("nearest", "smooth"); }`,
+		"refFullscreen":    `(field, count) => () => { field.requestFullscreen(); count.set(1n); }`,
+		"refHandler":       "(field, count) => () => { field.focus(); field.scrollIntoView(); count.set(1n); }",
+	} {
+		js, err := apiCase(t, key)
+		if err != nil {
+			t.Errorf("%s: %v", key, err)
+			continue
+		}
+		if js.Source != want {
+			t.Errorf("%s:\n got %s\nwant %s", key, js.Source, want)
+		}
+	}
+}

@@ -16,6 +16,10 @@ import (
 // package: adding or removing one has to be a deliberate change of this
 // list. The forms that generated code writes are in package rx/ref.
 var exported = []string{
+	"AlignCenter",
+	"AlignEnd",
+	"AlignNearest",
+	"AlignStart",
 	"Append",
 	"Attr",
 	"Attrs",
@@ -46,8 +50,10 @@ var exported = []string{
 	"Query",
 	"QueryFlag",
 	"Ref",
+	"ScrollOption",
 	"SessionStorage",
 	"Signal",
+	"Smooth",
 	"Snapshot",
 	"State",
 	"Style",

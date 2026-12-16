@@ -1,7 +1,9 @@
 // Element references (add-refs): data-ts-ref="TOKEN ID" names an element, and
 // a capture of type r decodes to an object whose methods call one DOM method
-// on the element the identity names when the method runs. Nothing else of
-// the element is reachable from a handler. rx.ElementByID (add-element-by-id)
+// on the element of the identity when the method runs: the one the
+// decoding render bound, while it is in the page, for a handler that goes
+// on after a render (handler-runs-to-its-end); nothing once the page was
+// left. Nothing else of the element is reachable from a handler. rx.ElementByID (add-element-by-id)
 // gives the same methods on the element of an id, as $.byID(id).
 
 import { call, get, has, localName, ownerDocument } from "./dom.js";
@@ -34,15 +36,22 @@ const scrollToChild = (el, i) => {
 };
 
 /**
+ * scrollIntoView scrolls el into view with block, the alignment of its
+ * options, "nearest" without one, and behavior "smooth" with Smooth;
+ * without it, CSS scroll-behavior decides.
+ */
+const scrollIntoView = (el, block = "nearest", behavior) =>
+  call(el, "scrollIntoView", behavior === undefined ? { block, inline: "nearest" } : { block, inline: "nearest", behavior });
+
+/**
  * methods are the methods a ref offers: a DOM method with its constant
  * arguments, or a function of the element and the method's arguments.
- * scrollIntoView scrolls as little as needed.
  */
 const methods = {
   focus: [],
   blur: [],
   select: [],
-  scrollIntoView: [{ block: "nearest", inline: "nearest" }],
+  scrollIntoView,
   click: [],
   showModal: [],
   show: [],
@@ -51,6 +60,7 @@ const methods = {
   hidePopover: [],
   reset: [],
   requestSubmit: [],
+  requestFullscreen: [],
   scrollToChild,
 };
 
@@ -83,13 +93,15 @@ const methodsOf = (find, missing, say) => {
       return;
     }
     // A method may refuse the element's state: showPopover without the
-    // popover attribute, showModal on an open dialog. It then does nothing,
-    // and the handler goes on.
+    // popover attribute, showModal on an open dialog, requestFullscreen
+    // without a user activation, which rejects its promise. It then does
+    // nothing, and the handler goes on.
+    const failed = (error) => say(name, `${name} failed: ${error?.name ?? error}`);
     try {
-      if (typeof how === "function") how(el, ...args);
-      else call(el, name, ...how);
+      const result = typeof how === "function" ? how(el, ...args) : call(el, name, ...how);
+      if (typeof result?.then === "function") result.then(undefined, failed);
     } catch (error) {
-      say(name, `${name} failed: ${error?.name ?? error}`);
+      failed(error);
     }
   };
   return Object.fromEntries(Object.entries(methods).map(([name, how]) => [name, run(name, how)]));
@@ -107,6 +119,15 @@ const registry = (page) => {
 };
 
 /**
+ * bound holds, per owner, the element its render bound for each ref
+ * identity, kept after the owner's release: a handler of that render still
+ * running (handler-runs-to-its-end) reaches its own element while it is in
+ * the page, never another one the identity names now (identities follow
+ * render order). It goes with the owner, once nothing holds the owner.
+ */
+const bound = new WeakMap();
+
+/**
  * bindRef makes the ref id name el while ctx's owner lives. The latest
  * binding wins: a shard rendered again binds its new content before the old
  * content's owner is disposed, and disposing removes only its own entry.
@@ -116,6 +137,8 @@ export const bindRef = (el, id, ctx) => {
   const key = String(id);
   const entry = { el };
   refs.set(key, entry);
+  if (!bound.has(ctx.owner)) bound.set(ctx.owner, new Map());
+  bound.get(ctx.owner).set(key, el);
   ctx.owner.onDispose(() => {
     if (refs.get(key) === entry) refs.delete(key);
   });
@@ -124,13 +147,20 @@ export const bindRef = (el, id, ctx) => {
 /**
  * decodeRef returns the object translated code calls for the ref id, a
  * valid identity or null. A ref whose element is gone does nothing, silently.
+ * The element is the one ctx's render bound (ctx.refOwner, else ctx.owner:
+ * bind.js), or, for an identity that render did not bind, the one the
+ * identity names when a method runs; none once ctx's page was left.
  */
 export const decodeRef = (id, ctx) => {
   if (id === null) throw new Error("malformed element reference");
   const key = String(id);
   const { refs, logged } = registry(ctx.signals);
   const say = reporter({ logged, dev: ctx.dev }, `ref ${key}`);
-  return methodsOf(() => refs.get(key)?.el, () => {}, say);
+  const render = ctx.refOwner ?? ctx.owner;
+  // Nothing of a page left: an element it carried into the next page
+  // (data-templstack-keep) is still in the document.
+  const find = () => (ctx.page.disposed ? null : (bound.get(render)?.get(key) ?? refs.get(key)?.el));
+  return methodsOf(find, () => {}, say);
 };
 
 /**

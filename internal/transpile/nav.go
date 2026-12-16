@@ -9,8 +9,8 @@ import (
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// navCall translates ui.Go(to), ui.Replace(to), ui.Back() and
-// ui.RefreshPage() to calls of the helper module's go, back and
+// navCall translates ui.Go(to), ui.Replace(to), ui.Back(), ui.BackOr(to)
+// and ui.RefreshPage() to calls of the helper module's go, back, backOr and
 // refreshPage, or returns false for any other call.
 // They start a navigation in the browser and return, so they need no
 // capture and no await. They run only in a handler or the function of an
@@ -21,7 +21,7 @@ import (
 // a handler: a value computed in the browser has to be a path.
 func (t *translator) navCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 	fn, ok := obj.(*types.Func)
-	if !ok || fn.Signature().Recv() != nil || !(inPackage(fn, uiPath, "Go") || inPackage(fn, uiPath, "Replace") || inPackage(fn, uiPath, "Back") || inPackage(fn, uiPath, "RefreshPage")) {
+	if !ok || fn.Signature().Recv() != nil || !(inPackage(fn, uiPath, "Go") || inPackage(fn, uiPath, "Replace") || inPackage(fn, uiPath, "Back") || inPackage(fn, uiPath, "BackOr") || inPackage(fn, uiPath, "RefreshPage")) {
 		return "", false
 	}
 	if t.current() != nil {
@@ -51,6 +51,9 @@ func (t *translator) navCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 		case render.Absolute:
 			external = ", true"
 		}
+	}
+	if fn.Name() == "BackOr" {
+		return "$.backOr(" + t.expr(arg) + external + ")", true
 	}
 	return "$.go(" + t.expr(arg) + ", " + replace + external + ")", true
 }

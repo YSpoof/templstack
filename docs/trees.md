@@ -66,7 +66,12 @@ computes from the type checker's import graph of the root with its generated
 file: the packages outside the tree that register tables); never one of a
 package the root does not import, a third-party library or another module of
 the workspace included, and never one of another tree
-(`TestTablePackagesAcrossModules`, `TestExpressionCodeOfATree`).
+(`TestTablePackagesAcrossModules`, `TestExpressionCodeOfATree`). The tables of
+a package at or below a directory with middleware are not in it: each such
+directory's code is a module of the tree, `code-ID.js` in the runtime
+directory, served only behind that directory's middleware
+(`docs/middleware.md`, Code behind middleware); another tree's handler answers
+its name as an unknown file (`TestCodeModuleOfATree`).
 
 ## How a mistake fails
 
@@ -122,7 +127,7 @@ Entry points in a program with a route tree, and what each serves:
 | the tree's `Handler()` (`gen.Route`, `gen.RouteNotFound`, `gen.FormPost`, its `gen.Assets()`) | its tree only (`TestOtherTreesNamesAnswerAsUnknown`) |
 | `ui.Page` beside the handler | its page; no name, no reactive marker (500), warns once (`TestEntriesOutsideHandler`) |
 | `ui.Assets()` mounted by hand | the runtime files; no name, `pages.js` `null`, empty `exprs.js` (`TestEntriesOutsideHandler`) |
-| the tree's `ServiceWorker` | its two files, listing the tree's own `exprs.js` and `pages.js`; no name (`TestTreeServiceWorker`) |
+| the tree's `ServiceWorker` | its two files, listing the tree's own `exprs.js` and `pages.js`, never a code module; no name (`TestTreeServiceWorker`, `TestWorkerListsNoModule`) |
 | `ui.ServiceWorker` | panics (`TestTreeServiceWorker`) |
 | `ui.NewContext` renders | HTML only; no tree check, the middleware check of a placed shard applies; what its output calls reaches a handler that checks the name (`TestRendersWithoutARequest`) |
 

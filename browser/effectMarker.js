@@ -6,7 +6,7 @@
 // last saw. Calls never overlap: changes during an awaited call collapse into
 // one more call with the latest value.
 
-import { precedes } from "./dom.js";
+import { parentNode, precedes } from "./dom.js";
 import { reportFailure } from "./handlers.js";
 import { withRun } from "./optimistic.js";
 import { afterBindings, runLimit, sameValue, untracked } from "./reactive.js";
@@ -124,6 +124,8 @@ export const bindEffect = (anchor, spec, ctx) => {
       busy = true;
       const result = withRun((run) => {
         run.timers = timers;
+        // rx.Dispatch sends from the element the marker stands in.
+        run.target = parentNode(anchor);
         return reportFailure(applyRef, () => untracked(() => apply(value, run)));
       });
       if (result === undefined) {

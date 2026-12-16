@@ -27,5 +27,6 @@ templ Page() {
 	</div>
 	<p { on.Window(on.KeyDown(func() { open.Set(false) }, on.Keys("escape"))) ... } { on.Document(on.Scroll(func() { n.Set(1) }, on.Passive, on.Debounce(100*time.Millisecond)))... }></p>
 	<p { on.Document(on.Focus(func() { n.Set(4) }, on.Capture))... } { on.Window(on.Invalid(func() { n.Set(5) }, on.Capture))... } { on.Focus(func() { n.Set(6) }, on.Outside)... } { on.Document(on.Cancel(func() { n.Set(7) }))... }></p>
+	<p { on.Window(on.KeyDown(func() { open.Set(!open.Get()) }, on.NotEditable, on.Keys("space"), on.Prevent))... }></p>
 	<p { on.Event("app:ping", func() { n.Set(2) }, on.Once)... } { on.Wheel[func()](func() { n.Set(3) }, on.Passive)... }></p>
 }

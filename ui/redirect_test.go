@@ -257,6 +257,7 @@ func TestNavigationPanicsOnTheServer(t *testing.T) {
 	mustPanic(t, "Go", func() { Go("/x") }, "ui.Go", "browser")
 	mustPanic(t, "Replace", func() { Replace("/x") }, "ui.Replace")
 	mustPanic(t, "Back", Back, "ui.Back")
+	mustPanic(t, "BackOr", func() { BackOr("/a") }, "ui.BackOr")
 }
 
 // The redirect components need a render context, as every component that

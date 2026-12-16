@@ -40,6 +40,19 @@ any `fs.FS` whose files seek: `embed.FS` and `os.DirFS` files do.
 `os.DirFS` follows symbolic links; `os.OpenRoot(dir)` then `.FS()` refuses
 links that leave the directory.
 
+A module script beside the runtime runs before the runtime has bound the
+page's handlers, so an event it dispatches while it loads reaches no
+`on.Event` handler. Start it once the page reacts to input: the runtime then
+sets `data-templstack="ready"` on the `html` element and dispatches
+`templstack:ready` on `document`, once per document load (a navigation in
+place keeps the attribute and fires no second event):
+
+```js
+const start = () => { /* listen, dispatch */ };
+if (document.documentElement.dataset.templstack === "ready") start();
+else document.addEventListener("templstack:ready", start, { once: true });
+```
+
 ## Addresses and answers
 
 `URL("app.js")` is `/static/HASH/app.js`: HASH is 24 hexadecimal digits named
@@ -139,6 +152,8 @@ nothing more; with `default-src 'none'` add `img-src 'self'`, `font-src
 'self'`, `media-src 'self'` for what the set holds (`docs/security.md`).
 Under nonces with `'strict-dynamic'`, which ignores `'self'`, a module's
 `script` element carries the render's nonce (`templ.GetNonce(ctx)`).
+Under `require-trusted-types-for 'script'` add `trusted-types templstack`:
+the runtime registers the worker through that policy (`docs/security.md`).
 
 ## What it is not
 

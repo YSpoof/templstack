@@ -9,7 +9,8 @@ import (
 )
 
 // TestCarousel checks the page the server renders: five slides, the first
-// dot current, and the track named by a ref that its buttons scroll.
+// dot current, the track and the carousel named by refs, the menu and the
+// exit button hidden, and the space shortcut that leaves typing alone.
 func TestCarousel(t *testing.T) {
 	answer := uitest.New(t, Handler()).Get("/")
 	if answer.Status != http.StatusOK {
@@ -25,8 +26,21 @@ func TestCarousel(t *testing.T) {
 	if !strings.Contains(page, `aria-label="Slide 1" class="dot current"`) {
 		t.Errorf("the first dot is not the current one:\n%s", page)
 	}
-	if !strings.Contains(page, `data-ts-ref=`) {
-		t.Errorf("the track has no ref:\n%s", page)
+	if got := strings.Count(page, `data-ts-ref=`); got != 2 {
+		t.Errorf("%d refs, want 2 (the track and the carousel):\n%s", got, page)
+	}
+	for _, want := range []string{
+		`<menu class="menu" hidden`,
+		`<button class="exit" hidden`,
+		`Playing: press space to stop`,
+		`keydown/prevent,keys:space,notEditable`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page lacks %s:\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, `<button class="fullscreen" hidden`) {
+		t.Errorf("the fullscreen button is hidden:\n%s", page)
 	}
 }
 

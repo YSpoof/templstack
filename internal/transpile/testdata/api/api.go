@@ -178,6 +178,10 @@ var Cases = map[string]any{
 	},
 	"refScrollToChild":  func() { field.ScrollToChild(count.Get() + 1) },
 	"byIDScrollToChild": func() { rx.ElementByID("track").ScrollToChild(2) },
+	"refScrollCenter":   func() { field.ScrollIntoView(rx.AlignCenter, rx.Smooth) },
+	"refScrollEnd":      func() { field.ScrollIntoView(rx.AlignEnd) },
+	"byIDScrollSmooth":  func() { rx.ElementByID("list").ScrollIntoView(rx.Smooth) },
+	"refFullscreen":     func() { field.RequestFullscreen(); count.Set(1) },
 	"refHandler": func() {
 		field.Focus()
 		field.ScrollIntoView()
@@ -198,6 +202,9 @@ var Cases = map[string]any{
 	"navGo":        func() { ui.Go("/posts/" + label.Get()) },
 	"navReplace":   func() { ui.Replace("/a") },
 	"navBack":      func() { ui.Back() },
+	"navBackOr":    func() { ui.BackOr("/list") },
+	"navBackOrURL": func() { ui.BackOr("https://pay.example/") },
+	"navBackOrTo":  func() { ui.BackOr("/posts/" + label.Get()) },
 	"navExternal":  func() { ui.Replace("https://pay.example/checkout") },
 	"navConstant":  func() { ui.Go(home) },
 	"navThen":      func() { ui.Go("/a"); count.Set(1) },

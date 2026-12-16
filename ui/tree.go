@@ -37,18 +37,12 @@ type treeSet struct {
 	// version changes whenever an item is added or may have moved: what
 	// is built from the items is built again.
 	version uint64
-	// pages holds each tree's pages.js; exprs caches its exprs.js.
+	// pages holds each tree's pages.js; code caches its exprs.js and code
+	// modules (code.go).
 	pages map[*link.Tree]*asset
-	exprs map[*link.Tree]treeExprs
+	code  map[*link.Tree]treeCode
 
 	noTreeWarned, entryWarned, digestWarned, plainWarned sync.Once
-}
-
-// treeExprs is a tree's exprs.js with what it was built from.
-type treeExprs struct {
-	version uint64
-	sources int
-	file    *asset
 }
 
 // member is what created an item: the packages on the creating stack, those
@@ -108,7 +102,7 @@ func (s *treeSet) addTree(spec link.TreeSpec) *link.Tree {
 		}
 	}
 	if s.roots == nil {
-		s.roots, s.pages, s.exprs = map[string]*link.Tree{}, map[*link.Tree]*asset{}, map[*link.Tree]treeExprs{}
+		s.roots, s.pages, s.code = map[string]*link.Tree{}, map[*link.Tree]*asset{}, map[*link.Tree]treeCode{}
 	}
 	for _, key := range treeKeys(t) {
 		s.roots[key] = t

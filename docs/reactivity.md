@@ -151,6 +151,33 @@ last one calls nothing. `apply` may set signals and call procedures; while a
 call waits for the server the same effect is not called again, and changes
 meanwhile collapse into one more call afterwards. An effect renders nothing.
 
+An effect runs only when its value changes. A slider that follows a stream
+and lets the visitor seek: the thumb follows `pos`, which a stream sets,
+unless the visitor holds it; on release the handler asks to seek, then puts
+the thumb where the stream is, whatever the answer. A refused seek leaves
+`pos` unchanged, so the effect would not move the thumb back, and a value
+that came while the thumb was held was skipped: the last statement covers
+both.
+
+```templ
+{{ pos := State(ctx, 0) }}   // set by a stream: position.Each(func(p int) { pos.Set(p) })
+{{ thumb := State(ctx, 0) }}
+{{ held := State(ctx, false) }}
+@Effect(pos.Get(), func(p int) {
+	if !held.Get() {
+		thumb.Set(p)
+	}
+})
+<input type="range" min="0" max="300" { Bind(thumb)... }
+	{ on.PointerDown(func() { held.Set(true) })... }
+	{ on.Change(func() { seek.Call(thumb.Get()); held.Set(false); thumb.Set(pos.Get()) })... }/>
+```
+
+Because `apply` does not run at start, a dialog that an effect opens when a
+flag is set (`docs/refs.md`) stays closed when the page renders with the
+flag already set: open it then with `on.Mount` on the dialog,
+`on.Mount(func() { if open.Get() { dialog.ShowModal() } })`.
+
 An effect that a render makes (a page, a shard's answer) starts from the value
 that render shows and runs on later changes in the browser. It does not run
 because a shard rendered again with another value. To act when the server
@@ -329,7 +356,11 @@ writes the value under it, shown when the layers end.
   redirected (after the destination is shown), or was dropped or replaced by
   its policy: a dropped click's guess goes, the run whose call goes on keeps
   its own. A run that reads a stream ends when `Each` returns; values the
-  stream writes to the layered signal show only then.
+  stream writes to the layered signal show only then. A handler whose shard
+  renders again while its call waits goes on (`docs/shards.md`, Updated in
+  place): its layer ends after the answer it writes, so the page goes from
+  the guess to the answer; an `Effect` function's run stops at the call
+  there, and the value from before shows.
 - The shard requests of that moment include a debounced shard waiting for its
   delay; a lazy shard that has not loaded is never waited for, nor is a
   request queued after the run ended. The wait lasts at most 30 seconds: a
@@ -441,114 +472,10 @@ event "DOMContentLoaded" has no handler form: it fires once while the document l
 
 ## Handler options
 
-```templ
-<form { on.Submit(func() { n.Set(n.Get() + 1) }, on.Prevent)... }>
-	<input type="search" { Bind(q, Debounce(wait))... } { on.KeyDown(func(e Event) { q.Set(e.Key()) }, on.Keys("enter", "shift"), on.Prevent, on.Stop)... }/>
-</form>
-<div { on.Click(func() { open.Set(false) }, on.Once, (on.Outside), on.Throttle(time.Second))... }></div>
-<p { on.Window(on.KeyDown(func() { open.Set(false) }, on.Keys("escape"))) ... } { on.Document(on.Scroll(func() { n.Set(1) }, on.Passive, on.Debounce(100*time.Millisecond)))... }></p>
-```
-
-(`internal/templgen/testdata/golden/handleroptions`.) Options follow a
-handler's function, in any order, each at most once:
-
-| Option | Effect |
-| --- | --- |
-| `on.Prevent` | `preventDefault()`: a form's submit without the reload; every time (to decide in the handler, see Preventing only sometimes) |
-| `on.Stop` | `stopPropagation()` |
-| `on.Once` | removes the listener after the first event that passes the filters; a shard rendered again binds a kept element anew, so it listens once more after it (also `on.Visible` with `on.Once`; `on.Mount` runs once per element) |
-| `on.Self` | only an event whose target is the element itself (a backdrop) |
-| `on.Capture` | listens in the capture phase |
-| `on.Passive` | a passive listener, for `wheel` and `touchmove` |
-| `on.Outside` | an event of that type outside the element, while it is in the page and shown |
-| `on.Debounce(d)` | runs `d` after the last event, with that event |
-| `on.Throttle(d)` | runs at once, then at most once per `d`, with one more run with the latest event |
-| `on.Keys(keys...)` | one key with exactly the modifiers listed |
-
-When the event fires the filters come first (`Self`, `Outside`, `Keys`): an
-event that fails one has no other effect, so `on.Keys("enter"), on.Prevent`
-prevents Enter only. Then `Prevent` and `Stop` act at once, also on a
-debounced or throttled handler; `Once` removes the listener; the handler
-runs, at once or delayed. A pending run is dropped when the element's part
-of the page is released. `on.Outside` listens on the document in the capture
-phase; spread it on an element that holds both a dropdown and its toggle
-button, or the button's click closes the dropdown before reopening it.
-
-A duration is a constant whole number of milliseconds, from 1ms to one hour.
-`on.Keys` takes lower-case names: the modifiers `ctrl`, `alt`, `shift`,
-`meta`, and one key among `enter`, `escape`, `tab`, `space`, `backspace`,
-`delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, the four arrows
-(`arrowup`, ...), `f1` to `f12`, `a` to `z` (either case) and `0` to `9`.
-`on.Keys("s")` does not run for ctrl+s, and with shift a digit gives another
-character, so `on.Keys("shift", "1")` never runs. The generator refuses
-(`testdata/errors/handleroptions`):
-
-```
-an option of a handler is written in the handler's call: a variable of package on such as on.Prevent, or on.Debounce, on.Throttle or on.Keys with constant arguments
-the duration of on.Debounce has to be a constant, such as 300*time.Millisecond
-a duration is a whole number of milliseconds from 1ms to 1h, not 1.5ms
-"return" is not a key name: a key is one of ctrl, alt, shift, meta, enter, escape, tab, space, ...
-on.Once is given twice
-on.Passive and on.Prevent cannot stand together: a passive listener cannot prevent the default action
-on.Debounce and on.Throttle cannot stand together: a handler is delayed one way
-on.Outside cannot stand with on.Stop, which would act on an event meant for another element
-on.Outside needs an element to be outside of, but a handler of on.Window listens on the window, which has none
-on.Keys filters keyboard events (keydown, keyup, keypress), not click
-```
-
-`Bind` takes one option: `Bind(q, Debounce(300*time.Millisecond))` writes the
-signal once the visitor stopped typing for 300 ms, and at once on `change`;
-`Bind(q, Lazy)` writes it on `change` only (leaving the field, Enter). The
-field shows the typing at once; only the signal waits. A pending write is
-made before a handler of the same element runs (an Enter handler reads what
-was typed), before any handler while the field has the focus (a ctrl+s
-shortcut on the window) and before the form's `submit` reaches any handler. When the
-element's part of the page is released (a shard rendered again), a pending
-write is made while the field is still in the page, so typed text is kept,
-and dropped once the field is gone. They apply to text and
-number inputs and textareas; a checkbox, radio button or select writes on
-one act, and is refused (`a select writes its signal on each choice; Lazy and
-Debounce apply to text and number fields`).
-
-### Preventing only sometimes
-
-`on.Prevent` prevents every event that passes the filters. When the handler
-decides, it calls `e.PreventDefault()` on its event instead: in a picker,
-Enter chooses the highlighted option while the list is open and submits the
-form when it is closed.
-
-```templ
-<input { on.KeyDown(func(e Event) {
-	if open.Get() {
-		e.PreventDefault()
-		picked.Set(highlighted.Get())
-		open.Set(false)
-	}
-}, on.Keys("enter"))... }/>
-```
-
-`on.Keys("enter")` rather than `e.Key() == "Enter"`: it skips the Enter that
-confirms an input method's composition, which belongs to the composition and
-must not be prevented.
-
-(`examples/handler_options`, `internal/templgen/testdata/golden/preventdefault`.)
-The browser handles the event once the handler first waits, so the call
-stands in the handler's own body, also inside its `if` and `for` blocks,
-before the first procedure `Call` or stream `Each` in source order, also
-when the wait is in another branch, and not in a loop that holds one; a nested function literal may run later, and is refused
-(`docs/expressions.md`, Events). The generator sees the call and registers
-the listener not passive (the marker's option `active`, which a template
-never writes), so it works for `wheel` and `touchmove` on the window too. It
-refuses the options that would keep the call from acting on the event
-(`testdata/errors/preventdefault`):
-
-```
-on.Prevent cannot stand with e.PreventDefault() in the handler: on.Prevent prevents every event already; keep one of them
-on.Passive cannot stand with e.PreventDefault() in the handler: a passive listener cannot prevent the default action
-on.Outside cannot stand with e.PreventDefault() in the handler: it would act on an event meant for another element
-on.Debounce cannot stand with e.PreventDefault() in the handler: the delayed handler would run after the event was handled
-on.Throttle cannot stand with e.PreventDefault() in the handler: the delayed handler would run after the event was handled
-```
+Options after a handler's function (`on.Prevent`, `on.Keys`, `on.Outside`,
+`on.NotEditable`, `on.Debounce`, ...), the options of `Bind`, and
+`e.PreventDefault()` for a handler that prevents only sometimes:
+`docs/handleroptions.md`.
 
 ## Shared handler functions
 
@@ -682,10 +609,29 @@ handler, listens with `on.Event` and reads the detail with `e.Detail()`:
 The listeners have run when the handler's next statement runs. The name is a
 constant holding `-`, `:` or `.`, not starting with `templstack:`, checked by
 the generator; the detail is one
-text of at most 256 bytes (more makes the handler fail there). `Dispatch`
-works only in a handler: an `Effect` function has no element. In an
-`on.Visible`, `on.Interval` or `on.Mount` handler it dispatches from the
-trigger's element. A procedure sends events with `cx.Emit` (`docs/server.md`).
+text of at most 256 bytes (more makes the handler fail there, reported in
+the console: `templstack: handler REF failed Error: rx.Dispatch of NAME: a
+detail over 256 bytes`). In an `on.Visible`, `on.Interval`, `on.Mount` or
+`on.SizeChange` handler it dispatches from the trigger's element. In the
+function of an `Effect` it dispatches from the element the `@Effect` stands
+in, so a script of the page follows a value a stream sets without a
+`data-*` attribute and a `MutationObserver`:
+
+```templ
+<main>
+	@Effect(track.Get(), func(t string) { Dispatch("player:track", t) })
+</main>
+```
+
+A page script listens with `document.addEventListener("player:track", ...)`:
+the event bubbles to the document and the window. An effect whose event
+makes a handler change the value it watches calls itself again: within one
+update the run limit stops it after 100 runs with a console message. An
+effect that waits (a procedure call) before it dispatches is not bounded at
+all: each round comes in a later update, and the change is the handler's,
+not the effect's own, so the slowdown of an effect that changes its own
+value does not see it either. Two effects that wait and feed each other are
+the same case. Compare in the handler before it sets. A procedure sends events with `cx.Emit` (`docs/server.md`).
 
 `on.Event` takes the name as a literal, so components that listen to one name
 all react to it: five dialogs sharing `app:close` all close. Give each component

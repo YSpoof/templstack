@@ -149,22 +149,36 @@ level in the guarded package, or attach the package that creates them
 outside package initialization, belongs to no tree and no tree's handler
 serves it (next section).
 
-Risks: a middleware that decides by the path sees `/_templstack/call/NAME` or
-`/_templstack/shard/NAME` for a call or shard request, with `r.PathValue`
-empty: decide by the visitor's identity, and check access to a resource in the
-procedure from its arguments. A middleware that reads the body consumes the
-call's arguments. `pages.js` lists the URL patterns of guarded pages and
-`exprs.js` holds the JavaScript of their expressions: code and patterns, not
-data, and both are public. Every string constant inside the event handlers
-and expressions of a guarded page (a message, an internal path, a flag name)
-is in `exprs.js` and reaches every visitor, signed in or not: nothing secret
-belongs in template code. That holds for a package function an expression
-calls, of the page's package or of another package of the module, and for
-every function it reaches, unexported ones and those of third packages
-included (`docs/functions.md`, "Package functions" and "Functions of other
-packages"), though it stands in a
-`.go` file: its whole body is translated into `exprs.js`, with every
-constant it reads, of any package. A middleware that panics runs outside the page's recovery: `net/http`
+Risks: a middleware that decides by the path sees `/_templstack/call/NAME`,
+`/_templstack/shard/NAME` or `/_templstack/runtime-HASH/code-ID.js` for a call,
+a shard request or a section's code, with `r.PathValue` empty: decide by the
+visitor's identity, and check access to a resource in the procedure from its
+arguments. A middleware that reads the body consumes the call's arguments.
+
+Code that runs in the browser (event handlers, reactive expressions, the
+package functions they call, of any package, with every constant they read,
+unexported functions and those of third packages included: `docs/functions.md`,
+"Package functions" and "Functions of other packages") is served per
+middleware: the code of packages with no middleware above them is in
+`exprs.js`, public; the code of the packages behind a directory's middleware is
+one module served behind that middleware's whole chain, so a visitor it refuses
+never receives it (`docs/middleware.md`, Code behind middleware). A page may
+use a guarded package's interactive components only behind that package's
+middleware; elsewhere the render fails (500, logged); its static components
+render anywhere. Every visitor the middleware admits receives the code: nothing
+secret belongs in template code. Still public, or outside the chain: `pages.js`,
+the URL patterns of every page, guarded ones included; a module's name, a hash
+of a package path that a request can confirm a guess of; the program's
+stylesheet, built from the whole tree, guarded packages included; a guarded
+package's function that a public handler calls, whose body is copied into
+`exprs.js` (code follows the file that uses it); and the modules an
+application's own service worker stores when it caches `/_templstack/`. A gate
+that lets `/_templstack/` through by path serves the root's module to every
+anonymous visitor: decide by the visitor. The browser's HTTP cache keeps a
+module (`private, no-cache`), so a later visitor of the same browser profile
+can read it; a middleware that sets `Cache-Control: no-store` closes that, at
+the cost of sending the module on every document load. Rate limits, loggers
+and cookie-setting middleware run on code fetches too. A middleware that panics runs outside the page's recovery: `net/http`
 aborts the connection, as for a wrapper around `Handler()`. Middleware compare
 as functions when two chains are matched: the generated handler passes the
 declared functions of the directive.
@@ -499,11 +513,27 @@ generated one is the application's to check. Never set
   the runtime sets styles through the style
   object, and `script-src 'self'` is enough for scripts (style attributes: see
   the notes below). Under
-  `require-trusted-types-for 'script'` shards, navigation in place and the
-  service worker do not work: the runtime defines no Trusted Types policy,
-  sets HTML through `innerHTML` and `DOMParser`, and passes a plain string
-  to `navigator.serviceWorker.register` (a Trusted Types sink: the
-  registration is refused and reported in the console, not left unhandled). Verified in headless Chrome, with the policy
+  `require-trusted-types-for 'script'` send `trusted-types templstack` too
+  (`'allow-duplicates'` is not needed: the runtime creates its policy once
+  per document). The runtime's one Trusted Types policy, `templstack`
+  (`browser/trusted.js`), passes HTML unchanged, as a funnel, not a
+  sanitizer: the HTML of a shard's answer and of a page fetched for a
+  navigation in place, the server's own answers to the runtime's
+  same-origin requests. Any script that runs on the page can import that
+  module and get any string accepted as HTML, so for HTML sinks the
+  directive protects against injected markup reaching a sink, not against a
+  script already running. Script sinks stay closed: the policy has no
+  `createScript`, and the one script URL it accepts is the service worker's
+  address; `eval`, script text and `src`, and inline handler attributes get
+  nothing from it. An element with an inline handler (`onclick="..."`) is
+  replaced, not kept, when an update changes its handler
+  (`docs/shards.md`); a page whose `<html>` element's inline handlers
+  differ from those of the page on screen loads as a document. A script of yours that uses a Trusted Types sink needs
+  a policy of its own, its name added to `trusted-types`. A `trusted-types`
+  list without `templstack` refuses the policy: one console error names the
+  directive to add, shards fail to update, every navigation in place becomes
+  a document load after a wasted fetch, and the service worker does not
+  register; the rest of the page works. Verified in headless Chrome, with the policy
 `default-src 'none'; script-src 'nonce-N' 'strict-dynamic'; connect-src 'self'`
 (also `style-src 'self'` and others): the runtime starts and a shard loads
 (`TestRunsUnderThePolicy`, `examples/csp/csp_e2e_test.go`). A policy without a
@@ -513,7 +543,11 @@ success), navigation in place and back, a shard in view transitions and the
 service worker. Any `securitypolicyviolation` event or console error fails the
 test, and a control page shows the policy is enforced (its inline script and
 `style` attribute are reported and do not run): `browser/e2e/csp_e2e_test.go`.
-No test runs Trusted Types.
+The same pages and the service worker run with `require-trusted-types-for
+'script'; trusted-types templstack` added, with no violation
+(`TestRunsUnderTrustedTypes`), and a `trusted-types` list without
+`templstack` gives the one console error while the page binds and its
+handlers run (`TestTrustedTypesWithoutTheRuntimesPolicy`).
 
 ```
 default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'

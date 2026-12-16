@@ -3,6 +3,7 @@ package treetest_test
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -24,7 +25,9 @@ func TestExpressionCodeOfATree(t *testing.T) {
 		has, lack []string
 	}{
 		{"lan", lanH, []string{"1a1a", "c0c0"}, []string{"adad", "d0d0", "5a5a"}},
-		{"web", webH, []string{"adad", "c0c0", "d0d0", "5a5a"}, []string{"1a1a"}},
+		// adad, of web/admin behind RequireAdmin, is in that directory's
+		// code module (TestCodeModuleOfATree).
+		{"web", webH, []string{"c0c0", "d0d0", "5a5a"}, []string{"1a1a", "adad"}},
 	} {
 		body := get(c.h, "/_templstack/exprs.js").Body.String()
 		for _, key := range c.has {
@@ -37,6 +40,26 @@ func TestExpressionCodeOfATree(t *testing.T) {
 				t.Errorf("exprs.js of %s holds %s: %s", c.name, key, body)
 			}
 		}
+	}
+}
+
+// The code module of web/admin is web's only: lan answers its name as an
+// unknown one.
+func TestCodeModuleOfATree(t *testing.T) {
+	sum := sha256.Sum256([]byte(web.Path + "/admin"))
+	dir := runtimeDirOf(t, webH)
+	module := dir + "code-" + hex.EncodeToString(sum[:12]) + ".js"
+	admin := func(r *http.Request) { r.Header.Set("X-User", "admin") }
+	if rw := send(webH, http.MethodGet, module, "", "", admin); rw.Code != 200 || !strings.Contains(rw.Body.String(), `"adad"`) {
+		t.Errorf("web: %d %q", rw.Code, rw.Body)
+	}
+	if rw := get(webH, module); rw.Code != http.StatusForbidden || strings.Contains(rw.Body.String(), `"adad"`) {
+		t.Errorf("web, not an admin: %d %q", rw.Code, rw.Body)
+	}
+	unknown := send(lanH, http.MethodGet, dir+"code-000000000000000000000000.js", "", "", admin)
+	sameAnswer(t, "lan: web's code module", send(lanH, http.MethodGet, module, "", "", admin), unknown)
+	if unknown.Code != http.StatusNotFound {
+		t.Errorf("lan: unknown module %d", unknown.Code)
 	}
 }
 

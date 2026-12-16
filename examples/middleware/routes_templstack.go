@@ -106,9 +106,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /admin", true, templstackui.Behind(templstackM_admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackr_admin.Index()
 	}, nil)))
-	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	templstackPage(templstackMux, "GET /{$}", true, templstackui.Behind(templstackM, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return Home()
-	}, nil))
+	}, nil)))
 	return templstackMux
 })
 
@@ -242,7 +242,8 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM_admin = templstackui.Chain(nil, "github.com/yspoof/templstack/examples/middleware/admin", templstackr_admin.RequireUser)
+var templstackM = templstackui.Chain(nil, "main", LogRequests)
+var templstackM_admin = templstackui.Chain(templstackM, "github.com/yspoof/templstack/examples/middleware/admin", templstackr_admin.RequireUser)
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -253,7 +254,7 @@ func templstackMissing(templstackR *http.Request) http.Handler {
 	case len(templstackS) >= 1 && templstackS[0] == "admin":
 		return templstackui.Behind(templstackM_admin, templstackH)
 	}
-	return templstackH
+	return templstackui.Behind(templstackM, templstackH)
 }
 
 // templstackSegments returns the segments of r's path, each percent-decoded.

@@ -299,11 +299,7 @@ func Page() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.HandlerRef(ctx, "e", "app:ping", "995a97ce.11", templstackref.Options(on.Once), func() { n.Set(2) }, n))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.HandlerRef[func()](ctx, "e", "wheel", "995a97ce.12", templstackref.Options(on.Passive), func() { n.Set(3) }, n))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.HandlerRef(ctx, "w", "keydown", "995a97ce.11", templstackref.Options(on.NotEditable, on.Keys("space"), on.Prevent), func() { open.Set(!open.Get()) }, open))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -321,6 +317,36 @@ func Page() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<p")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.HandlerRef(ctx, "e", "app:ping", "995a97ce.12", templstackref.Options(on.Once), func() { n.Set(2) }, n))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.HandlerRef[func()](ctx, "e", "wheel", "995a97ce.13", templstackref.Options(on.Passive), func() { n.Set(3) }, n))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "></p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		return nil
 	})
 }
@@ -329,6 +355,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of options.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("995a97ce", "[[(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(q) => (e) => { q.set(e.key()); }, [\"st\"]], [(open) => () => { open.set(false); }, [\"sb\"]], [(n) => () => { n.set(0n); }, [\"si\"]], [(open) => () => { open.set(false); }, [\"sb\"]], [(open) => () => { open.set(false); }, [\"sb\"]], [(n) => () => { n.set(1n); }, [\"si\"]], [(n) => () => { n.set(4n); }, [\"si\"]], [(n) => () => { n.set(5n); }, [\"si\"]], [(n) => () => { n.set(6n); }, [\"si\"]], [(n) => () => { n.set(7n); }, [\"si\"]], [(n) => () => { n.set(2n); }, [\"si\"]], [(n) => () => { n.set(3n); }, [\"si\"]]]")
-	templstackref.RegisterCaptures("995a97ce", [][]string{{"si"}, {"st"}, {"sb"}, {"si"}, {"sb"}, {"sb"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}})
+	templstackui.RegisterScript("995a97ce", "[[(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(q) => (e) => { q.set(e.key()); }, [\"st\"]], [(open) => () => { open.set(false); }, [\"sb\"]], [(n) => () => { n.set(0n); }, [\"si\"]], [(open) => () => { open.set(false); }, [\"sb\"]], [(open) => () => { open.set(false); }, [\"sb\"]], [(n) => () => { n.set(1n); }, [\"si\"]], [(n) => () => { n.set(4n); }, [\"si\"]], [(n) => () => { n.set(5n); }, [\"si\"]], [(n) => () => { n.set(6n); }, [\"si\"]], [(n) => () => { n.set(7n); }, [\"si\"]], [(open) => () => { open.set((!open.get())); }, [\"sb\"]], [(n) => () => { n.set(2n); }, [\"si\"]], [(n) => () => { n.set(3n); }, [\"si\"]]]")
+	templstackref.RegisterCaptures("995a97ce", [][]string{{"si"}, {"st"}, {"sb"}, {"si"}, {"sb"}, {"sb"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"sb"}, {"si"}, {"si"}})
 }

@@ -85,8 +85,9 @@ func flightText(id, index, entry, fallback string) templ.Component {
 // TestHandlerInsideTheRefreshedShard: a handler inside the list calls a
 // procedure that refreshes the list in its own answer. The statements after
 // the call, up to the next call, run before the list's new content lands:
-// msg and done, outside the list, are set; the second call is sent; the
-// statement after it is abandoned, since the list rendered again.
+// msg and done, outside the list, are set; the second call is sent, and the
+// statement after it runs when it answers, though the list rendered again
+// (handler-runs-to-its-end).
 func TestHandlerInsideTheRefreshedShard(t *testing.T) {
 	gen.RegisterScript(flightKey, flightExpressions)
 	flightRenders.Store(0)
@@ -127,7 +128,7 @@ func TestHandlerInsideTheRefreshedShard(t *testing.T) {
 	}))
 	seen := realTimeResult(t, mux, "/")
 	want := map[string]any{
-		"ready": true, "stamp": "1", "rendered": true, "msg": "ok", "done": "true", "after": "false",
+		"ready": true, "stamp": "1", "rendered": true, "msg": "ok", "done": "true", "after": "true",
 		"calls": []any{"toggle", "log"}, "errors": []any{},
 	}
 	if !reflect.DeepEqual(seen, want) {

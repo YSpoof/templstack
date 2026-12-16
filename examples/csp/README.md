@@ -26,14 +26,18 @@ the console reports it blocked: it carries no nonce.
   request, what the policy allows and forbids, the header on the shard's
   answer and on the browser files too.
 - `csp_e2e_test.go` (build tag `e2e`, run by `scripts/e2e.sh`): headless
-  Chrome enforces the policy; the runtime started and the shard arrived. No
-  test script runs in the page.
+  Chrome enforces the policy; the runtime started and the shard arrived, its
+  HTML through the runtime's Trusted Types policy. No test script runs in the
+  page.
 
 No nonce is needed either: `script-src 'self'` is tested too, with the policy
 in `docs/security.md` (`browser/e2e/csp_e2e_test.go`).
 
 A page that uses `rx.Style` or daisyUI's `radial-progress` writes `style`
-attributes, which need `style-src-attr 'unsafe-inline'`. Under
-`require-trusted-types-for 'script'` shards and navigation in place do not
-work. Read `docs/security.md` (What is not there). After editing, regenerate:
+attributes, which need `style-src-attr 'unsafe-inline'`. The policy requires
+Trusted Types (`require-trusted-types-for 'script'`) and allows the runtime's
+one policy (`trusted-types templstack`), through which the HTML of shards and
+of navigation in place passes; a script of your own that writes HTML needs a
+policy of its own, named in `trusted-types` too. Read `docs/security.md` (What
+is not there). After editing, regenerate:
 `go run ./cmd/templstack generate examples/csp`.

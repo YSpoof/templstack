@@ -16,8 +16,9 @@ import (
 // TestRunsUnderThePolicy loads the page in headless Chrome, which enforces the
 // policy, and reads the document once it settled: the runtime started (the
 // script with the nonce ran, and the modules it imports under 'strict-dynamic')
-// and the deferred shard arrived (fetch under connect-src 'self'). No test
-// script runs in the page; Chrome prints the document as it is.
+// and the deferred shard arrived (fetch under connect-src 'self', its HTML
+// through the runtime's Trusted Types policy). No test script runs in the
+// page; Chrome prints the document as it is.
 func TestRunsUnderThePolicy(t *testing.T) {
 	server := httptest.NewServer(app())
 	defer server.Close()

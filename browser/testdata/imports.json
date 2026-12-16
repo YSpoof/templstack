@@ -19,7 +19,8 @@
       "guard.js",
       "procedure.js",
       "appEvents.js",
-      "reactive.js"
+      "reactive.js",
+      "device.js"
     ],
     "dynamic": [
       "debug.js"
@@ -50,6 +51,13 @@
     ],
     "dynamic": []
   },
+  "code.js": {
+    "static": [
+      "signalTable.js",
+      "shardRequest.js"
+    ],
+    "dynamic": []
+  },
   "current.js": {
     "static": [
       "dom.js"
@@ -75,7 +83,9 @@
     "dynamic": []
   },
   "device.js": {
-    "static": [],
+    "static": [
+      "dom.js"
+    ],
     "dynamic": []
   },
   "documentLoad.js": {
@@ -216,6 +226,7 @@
       "dom.js",
       "navigateApi.js",
       "navigateHistory.js",
+      "navigateRules.js",
       "navigatePage.js",
       "navigateRules.js",
       "prefetch.js"
@@ -252,7 +263,7 @@
   "navigatePage.js": {
     "static": [
       "bind.js",
-      "noscript.js",
+      "parsePage.js",
       "current.js",
       "dom.js",
       "prefetch.js",
@@ -293,6 +304,17 @@
   },
   "options.js": {
     "static": [],
+    "dynamic": []
+  },
+  "parsePage.js": {
+    "static": [
+      "bind.js",
+      "noscript.js",
+      "code.js",
+      "trusted.js",
+      "morph.js",
+      "dom.js"
+    ],
     "dynamic": []
   },
   "policy.js": {
@@ -358,6 +380,7 @@
       "wire.js",
       "carry.js",
       "signalTable.js",
+      "code.js",
       "reactive.js",
       "bind.js"
     ],
@@ -396,7 +419,8 @@
     "static": [
       "dom.js",
       "wire.js",
-      "storageState.js"
+      "storageState.js",
+      "trusted.js"
     ],
     "dynamic": []
   },
@@ -404,6 +428,7 @@
     "static": [
       "expr.js",
       "dom.js",
+      "code.js",
       "appEvents.js",
       "busy.js",
       "shardRequest.js",
@@ -491,6 +516,10 @@
     ],
     "dynamic": []
   },
+  "trusted.js": {
+    "static": [],
+    "dynamic": []
+  },
   "upload.js": {
     "static": [],
     "dynamic": []
@@ -524,7 +553,8 @@
   "workerRegister.js": {
     "static": [
       "dom.js",
-      "procedure.js"
+      "procedure.js",
+      "trusted.js"
     ],
     "dynamic": []
   },

@@ -5,7 +5,8 @@
 // shows new content; it is bindShard's.
 
 import { follow } from "./expr.js";
-import { precedes } from "./dom.js";
+import { ownerDocument, precedes } from "./dom.js";
+import { loadAnswerCode } from "./code.js";
 import { announce, announceFailure } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { currentEntry, mediaType, responseToken, scopedSignals } from "./shardRequest.js";
@@ -175,6 +176,12 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       if (controller !== mine || mine.signal.aborted) return;
       try {
         const token = responseToken(response, name, ctx.dev);
+        // The code modules the answer names load first (code.js).
+        const code = loadAnswerCode(ctx.document ?? ownerDocument(start), html, token);
+        if (code !== null) {
+          await code;
+          if (controller !== mine || mine.signal.aborted) return;
+        }
         // A listener of templstack:beforeshard may hold an answer that
         // changes the page (shardHold.js); without a hold it goes on in this
         // task. A held answer stays pending and is dropped as a superseded
@@ -275,7 +282,9 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
    */
   const ride = () => {
     // The work the ride takes over: a request queued, a debounced change
-    // waiting, a request under way. A release sends it after all.
+    // waiting, a request under way. A release sends it after all, as a
+    // refresh does: one request, which also ends a wait that a change
+    // during the mutation started.
     const owed = queued || waiting || controller !== null;
     if (ctx.owner.disposed || !timing.ride()) return null;
     const { promise, resolve } = Promise.withResolvers();
@@ -297,7 +306,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       land: (entry) => resolve(inlineResponse(entry)),
       release: () => {
         resolve(null);
-        if (owed && controller === mine && !mine.signal.aborted) queue();
+        if (owed && controller === mine && !mine.signal.aborted) timing.now();
       },
     };
   };

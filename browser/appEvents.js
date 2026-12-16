@@ -206,9 +206,10 @@ export const emitOn = (view, events) => {
 /**
  * dispatch is rx.Dispatch(name, detail) in a handler: a custom event that
  * bubbles from the handler's element (the window or the document for a
- * handler bound there), which the event view the handler received names.
- * The generator checked the name; a detail over the limit throws, so the
- * handler fails there.
+ * handler bound there), which the event view the handler received names;
+ * in the function of an Effect or a trigger with values, from the element
+ * the run names. The generator checked the name; a detail over the limit
+ * throws, so the handler fails there.
  */
 export const dispatch = (event, name, detail = "") => {
   if (!isAppEvent(name)) fail(`rx.Dispatch: ${JSON.stringify(name)} is not an application event name`);

@@ -19,12 +19,21 @@ account's open pages render it again (`accounts.go`). The sign-in form
 starts a session; its answer makes the page's live connection again, for
 the new account.
 
+The `/plans` page shows a team's plan, saves and members in a live shard,
+`board`, which each change renders again in every window, often before the
+call that made it has answered (`plans.go`). The handlers run to their end
+all the same (`docs/shards.md`, Updated in place): a refused plan shows the
+reason and checks the plan before again, Save shows "Saved" for a second,
+and Remove gives the focus back to its button, which does nothing once the
+row is gone.
+
     go run ./examples/live
 
 Open http://127.0.0.1:8080 in two windows, start a job, then stop the tool.
 For the inboxes, open http://127.0.0.1:8080/inbox in two browsers (or a
 private window), sign in as ann in one and bob in the other, and send to
-each.
+each. For the team, open http://127.0.0.1:8080/plans in two windows and
+change the plan in one.
 
 After editing, regenerate:
 `go run ./cmd/templstack generate examples/live`.

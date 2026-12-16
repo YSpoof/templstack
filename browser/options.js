@@ -5,9 +5,10 @@
 
 /**
  * active is written by the generator for a handler that calls
- * e.PreventDefault(): its listener is not passive.
+ * e.PreventDefault(): its listener is not passive. notEditable comes last,
+ * after the options older markers carry.
  */
-const handlerOptions = ["prevent", "stop", "once", "self", "capture", "passive", "active", "outside", "debounce", "throttle", "keys"];
+const handlerOptions = ["prevent", "stop", "once", "self", "capture", "passive", "active", "outside", "debounce", "throttle", "keys", "notEditable"];
 const modifiers = ["ctrl", "alt", "shift", "meta"];
 const namedKeys = new Set([
   "enter", "escape", "tab", "space", "backspace", "delete", "insert", "home", "end", "pageup", "pagedown",

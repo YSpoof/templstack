@@ -5,15 +5,16 @@ import "github.com/yspoof/templstack/rx"
 var eventName = "app:x"
 
 var eventCases = []any{
-	func(v int) { rx.Dispatch("app:x") },                   // want "dispatching outside a handler"
-	func() int { rx.Dispatch("app:x"); return 1 },          // want "dispatching outside a handler"
-	func() bool { rx.Dispatch("app:x"); return true }(),    // want "dispatching outside a handler"
-	func() { rx.Dispatch("click") },                        // want "rx.Dispatch of \"click\": an application event name"
-	func() { rx.Dispatch("toast") },                        // want "holds - : or ."
-	func() { rx.Dispatch("templstack:navigate") },          // want "does not start with templstack:"
-	func() { rx.Dispatch(eventName) },                      // want "the event name of rx.Dispatch must be a constant"
-	func() { rx.Dispatch("app:x", "a", "b") },              // want "at most one detail"
-	func() { rx.Dispatch("app:x", []string{"a", "b"}...) }, // want "at most one detail"
+	func() int { rx.Dispatch("app:x"); return 1 },               // want "dispatching outside a handler"
+	func() bool { rx.Dispatch("app:x"); return true }(),         // want "dispatching outside a handler"
+	func() { rx.Dispatch("click") },                             // want "rx.Dispatch of \"click\": an application event name"
+	func() { rx.Dispatch("toast") },                             // want "holds - : or ."
+	func() { rx.Dispatch("templstack:navigate") },               // want "does not start with templstack:"
+	func() { rx.Dispatch(eventName) },                           // want "the event name of rx.Dispatch must be a constant"
+	func() { rx.Dispatch("app:x", "a", "b") },                   // want "at most one detail"
+	func() { rx.Dispatch("app:x", []string{"a", "b"}...) },      // want "at most one detail"
+	func(e rx.Event) bool { return e.TargetMatches(eventName) }, // want "the selector of TargetMatches is a constant string that is not empty"
+	func(e rx.Event) bool { return e.TargetMatches("") },        // want "the selector of TargetMatches is a constant string that is not empty"
 }
 
 // preventCases call PreventDefault where it would run after the event was

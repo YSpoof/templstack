@@ -369,14 +369,34 @@ redirects" (shards) say.
 - **WHEN** the server answers a procedure request with 204 and `X-Templstack-Redirect: /account`
 - **THEN** the browser goes to `/account` and reports no failure
 
-### Requirement: Calls end with their page part
-When a part of the page is replaced or left by in-place navigation, procedure
-calls made from it that are still under way SHALL be abandoned: the code
-after the call SHALL NOT run, and no failure SHALL be reported for them.
+### Requirement: A handler's run ends with its page
+The run of an event handler, and of the triggers `mount`, `flash` and
+`failure`, SHALL belong to its page: when its part of the page is replaced
+while it waits for a procedure call, the statements after the call SHALL
+run, and its later calls SHALL be sent; its writes SHALL reach the signal
+of the same identity. When the page is left by in-place navigation, the
+code after a wait under way, a procedure call's or `ui.CopyText`'s, SHALL
+NOT run, and nothing SHALL be reported.
 
 #### Scenario: Shard replaced during a call
-- **WHEN** a handler inside a shard waits for a procedure and the shard's content is replaced before the result arrives
-- **THEN** the statements after the call do not run
+- **WHEN** a click handler inside a shard runs `msg.Set(save.Call(id))` and the shard's content is replaced before the result arrives
+- **THEN** `msg` is set when the result arrives and the new content shows it
+
+#### Scenario: Second call after the render
+- **WHEN** the same handler then calls another procedure and sets a signal after it
+- **THEN** the second call is sent with the page's token and the statement after it runs
+
+#### Scenario: Row removed during the call
+- **WHEN** the shard's new content no longer holds the handler's row
+- **THEN** the handler runs to its end, writes to signals the content still holds show, and nothing is reported
+
+#### Scenario: Page left during a call
+- **WHEN** a handler waits for a procedure and the page is left by in-place navigation before the result arrives
+- **THEN** the statements after the call do not run, nothing is reported and nothing of the answer is announced
+
+#### Scenario: Page left during a copy
+- **WHEN** a handler runs `ok := ui.CopyText(t); ui.Go("/next")` and the page is left by in-place navigation before the clipboard answers
+- **THEN** nothing navigates, dispatches, writes or acts on an element afterwards, and nothing is reported
 
 ### Requirement: Structs and slices compared by value
 Setting a signal to a struct or slice equal to its value SHALL change
@@ -571,7 +591,8 @@ With the policy `queue` a call SHALL be sent only after every earlier call of
 the procedure on the page has ended, in the order the calls were made. A
 failed call SHALL NOT stop the calls behind it; a call answered with a
 redirect SHALL drop every call waiting behind it; a waiting call whose page
-part is released SHALL NOT be sent.
+is left SHALL NOT be sent, nor one of an `Effect` function or a restarting
+trigger whose part of the page is released.
 
 #### Scenario: Queued saves
 - **WHEN** a handler calls `save`, declared with `ui.Queue`, three times in a row
@@ -584,6 +605,10 @@ part is released SHALL NOT be sent.
 #### Scenario: Redirect in a queue
 - **WHEN** the first of two queued calls is answered with a redirect
 - **THEN** the second is not sent and its handler stops
+
+#### Scenario: Handler's part rendered again while its call waits
+- **WHEN** a click handler inside a shard makes a queued call that waits behind another, and the shard renders again
+- **THEN** the waiting call is sent when the earlier one ends, and one of an `Effect` of that shard is not
 
 ### Requirement: Dropped and replaced calls stop the handler quietly
 A call that is dropped or replaced SHALL reject with an error that stops the
@@ -719,12 +744,12 @@ A stream answered with a redirect SHALL be followed as a call's redirect.
 
 ### Requirement: Handler options at dispatch
 When an event fires, the runtime SHALL first apply the filters of the
-handler's options (`self`: the target is the element; `outside`; `keys`); an
-event that fails one SHALL have no other effect. Then `prevent` SHALL call
-`preventDefault` and `stop` SHALL call `stopPropagation`, also for a
-debounced or throttled handler; `once` SHALL remove the listener; and the
-event's snapshot SHALL be taken. `capture` and `passive` SHALL be options of
-the listener.
+handler's options (`self`: the target is the element; `outside`; `keys`;
+`notEditable`); an event that fails one SHALL have no other effect. Then
+`prevent` SHALL call `preventDefault` and `stop` SHALL call
+`stopPropagation`, also for a debounced or throttled handler; `once` SHALL
+remove the listener; and the event's snapshot SHALL be taken. `capture` and
+`passive` SHALL be options of the listener.
 
 #### Scenario: Prevent only for the filtered key
 - **WHEN** an input has a `keydown` handler with `keys:enter` and `prevent`, and the visitor types `a` then Enter
@@ -1786,23 +1811,34 @@ answer, so that the scope's requests send them.
 
 ### Requirement: Timers of ui.After belong to their part of the page
 A timer that `ui.After` starts SHALL run its function once after the
-delay. It SHALL belong to the binding whose handler, trigger or `Effect`
-function started it, and SHALL be cancelled when that binding's part of
-the page is released, a page left included.
+delay. A timer started by an event handler or by the triggers `mount`,
+`flash` or `failure` SHALL belong to the page: a render of its part SHALL
+NOT cancel it, and leaving the page SHALL. A timer started by an `Effect`
+function or by the triggers `visible`, `size` or `interval` SHALL be
+cancelled when its part of the page is released, a page left included.
 
 #### Scenario: Fires once
 - **WHEN** a click handler calls `ui.After(2500*time.Millisecond, func() { copied.Set(false) })`
 - **THEN** `copied` is false 2.5 seconds later, and the function does not run again
 
 #### Scenario: Released before the delay
+- **WHEN** the page that holds the button is left by in-place navigation before the delay ends
+- **THEN** the function does not run
+
+#### Scenario: Shard rendered again before the delay
 - **WHEN** the shard that holds the button is rendered again before the delay ends
+- **THEN** the function runs after the delay
+
+#### Scenario: Effect's timer released before the delay
+- **WHEN** an `Effect` function inside a shard calls `ui.After` and the shard is rendered again before the delay ends
 - **THEN** the function does not run
 
 ### Requirement: A second timer from the same call site replaces the first
 A call of `ui.After` SHALL cancel the timer still pending from the same
 call site of the same binding before it starts its own; a call in a loop
-is one call site. Timers of other call sites, and of other bindings of the
-same code, SHALL not be affected.
+is one call site. The handler's binding on an element a render of its
+shard kept SHALL count as the same binding. Timers of other call sites,
+and of other bindings of the same code, SHALL not be affected.
 
 #### Scenario: Clicked twice
 - **WHEN** a button whose handler shows a check and calls `ui.After(2500*time.Millisecond, ...)` to hide it is clicked at 0 and at 2 seconds
@@ -1811,6 +1847,10 @@ same code, SHALL not be affected.
 #### Scenario: Two buttons of one loop
 - **WHEN** two buttons rendered from the same handler code are clicked one after the other
 - **THEN** each one's function runs after its own delay
+
+#### Scenario: Clicked again after a render
+- **WHEN** Save shows "Saved" and calls `ui.After(1*time.Second, ...)` to hide it, its shard renders again and keeps the button, and Save is clicked again half a second later
+- **THEN** "Saved" hides a second after the second click, not after the first
 
 ### Requirement: Copying text in the browser
 `ui.CopyText(text)` SHALL write `text` to the clipboard with
@@ -1848,3 +1888,116 @@ the worker controls the page, and do nothing, and throw nothing, without
 #### Scenario: No service worker
 - **WHEN** the page has no `navigator.serviceWorker`
 - **THEN** nothing happens and nothing is thrown
+
+### Requirement: Typing is left alone
+A handler with `notEditable` SHALL not run, and its `prevent` SHALL not
+act, when the event's target, the first node of its composed path (inside
+an open shadow root) or else its `target`, is an HTML `<input>` of a type
+other than checkbox, radio, button, submit, reset, range, color, file and
+image, a `<textarea>`, a `<select>`, or an element whose
+`isContentEditable` is true. The members SHALL be read from the
+prototypes, so an element named after one cannot change the answer.
+
+#### Scenario: Space typed in a field
+- **WHEN** the window has a `keydown` handler with `prevent,keys:space,notEditable` and the visitor types a space in a text input
+- **THEN** the handler does not run and the input gets the space
+
+#### Scenario: Space on the page
+- **WHEN** the visitor presses space with the focus on the body
+- **THEN** the handler runs and the page does not scroll
+
+#### Scenario: Checkbox
+- **WHEN** the visitor presses space on a focused checkbox
+- **THEN** the handler runs
+
+#### Scenario: Input of another namespace
+- **WHEN** the event's target is an `input` element inside `<math>`
+- **THEN** the handler runs and nothing is thrown
+
+### Requirement: The ready event
+When the runtime sets `data-templstack="ready"` on the `html` element, it
+SHALL dispatch `templstack:ready` on the document, once per document load,
+not bubbling and not cancelable. A navigation in place SHALL keep the
+attribute and dispatch no second event.
+
+#### Scenario: A script waits for the page
+- **WHEN** a module script of the page registers a listener of `templstack:ready` before the runtime has bound the page
+- **THEN** the listener runs once, after the handlers are bound
+
+#### Scenario: Navigation in place
+- **WHEN** the visitor follows a link in place
+- **THEN** no `templstack:ready` is dispatched and the attribute stays `ready`
+
+### Requirement: Runs the new content starts again stop at the call
+The run of an `Effect` function and of the triggers `visible`, `size` and
+`interval`, which the new content runs again, SHALL stop at a call under
+way when its part of the page is replaced, without a report; a stream read
+SHALL end with its part.
+
+#### Scenario: Effect replaced during a call
+- **WHEN** an `Effect` function inside a shard awaits a call and the shard's content is replaced before the result arrives
+- **THEN** the statements after the call do not run, and the new content's effect runs its own call when its value changes
+
+#### Scenario: Interval replaced during a call
+- **WHEN** an `on.Interval` handler inside a shard awaits a call and the shard's content is replaced before the result arrives
+- **THEN** the statements after the call do not run
+
+### Requirement: A run's reference reaches its own element
+A ref decoded by a render SHALL act on the element that render bound for its
+identity while that element is in the page, and SHALL do nothing, throwing
+nothing, once it is not, also when the identity names another element now,
+or once the ref's page was left. A ref whose identity that render did not
+bind SHALL act on the element the identity names when the method runs.
+
+#### Scenario: Element kept by the render
+- **WHEN** a handler awaiting a call calls `Focus` on a ref after its shard rendered again and the morph kept the element
+- **THEN** that element gets the focus
+
+#### Scenario: Identity moved to another element
+- **WHEN** a handler awaiting a call calls `Focus` on a ref after its shard rendered again, its element was removed and the identity now names another element
+- **THEN** neither element gets the focus and nothing is thrown
+
+#### Scenario: Keyed row moved
+- **WHEN** a handler of a keyed row awaiting a call calls `Focus` on its ref after the row moved, and the identity now names another row's element
+- **THEN** the row's own element gets the focus
+
+#### Scenario: Page left
+- **WHEN** a ref of a page left by in-place navigation is used, and its element was carried into the next page with `data-templstack-keep`
+- **THEN** nothing happens and nothing is thrown
+
+### Requirement: The runtime runs under Trusted Types
+Where the browser has Trusted Types, the runtime SHALL create one policy
+named `templstack` and SHALL pass through it every value it gives a sink
+that parses HTML or loads a script: the HTML of a shard's answer, the HTML
+of a page fetched for a navigation in place, and the service worker's
+address.
+
+#### Scenario: Strict Trusted Types policy
+- **WHEN** pages are served under `require-trusted-types-for 'script'; trusted-types templstack`
+- **THEN** a shard is rendered again, a form's validation error is shown in place, a navigation in place swaps the page without a document load, and the service worker registers, with no policy violation
+
+#### Scenario: Browser without Trusted Types
+- **WHEN** the browser has no `trustedTypes`
+- **THEN** the sinks receive plain strings, as before
+
+### Requirement: The runtime's policy vouches for its own values only
+The `templstack` policy SHALL return HTML unchanged, SHALL refuse every
+script URL but the service worker's address on the runtime's origin, and
+SHALL have no script rule.
+
+#### Scenario: Another script URL
+- **WHEN** the policy is asked for a script URL other than the worker's address, such as another origin, a query added, or a `data:` or `blob:` URL
+- **THEN** it throws
+
+#### Scenario: No script rule
+- **WHEN** the policy is created
+- **THEN** its rules hold no `createScript`
+
+### Requirement: A refused policy is reported once
+When the browser refuses the `templstack` policy, the runtime SHALL report
+it in one console error naming the directive `trusted-types templstack`, and
+SHALL keep working where no sink is involved.
+
+#### Scenario: Policy not allowed
+- **WHEN** the page is served under `require-trusted-types-for 'script'; trusted-types other`
+- **THEN** the console shows one error of the runtime naming `trusted-types templstack`, and the page binds and its handlers run

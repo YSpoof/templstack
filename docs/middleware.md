@@ -22,6 +22,13 @@ func RequireAdmin(next http.Handler) http.Handler {
 }
 ```
 
+A middleware that redirects writes a plain `http.Redirect(w, r, url,
+http.StatusSeeOther)`, as above, also for a navigation in place, a
+procedure call, a shard request or a form submission of the runtime: the
+framework turns the 3xx into the answer the runtime follows (a destination
+that is neither a local path nor an origin `ui.AllowRedirect` admitted is
+refused with a 500, logged), so nothing is written by hand.
+
 The directive takes no words and sits directly above the function. A
 directory holds at most one, exported below the root; compose two in Go,
 `return session(requireAdmin(next))`. The middleware of a request is that of
@@ -46,7 +53,8 @@ It covers, for its directory and those below:
 - a group's pages and endpoints: `staff`, a group with `StaffOnly`, guards
   `/dashboard`. An unknown path never selects a group's own level.
 
-Not covered: the redirect to the canonical path, the browser files under `/_templstack/`,
+Not covered: the redirect to the canonical path, the browser files under
+`/_templstack/` other than a directory's code module (Code behind middleware),
 `OPTIONS *`, the mux's 405 for another method on a page URL, and the checks
 of a form submission that need no application code (405 without `_form`,
 403, 404, 415): they run before it. A form submission's function runs
@@ -158,6 +166,118 @@ package; an obfuscator told to rewrite only some packages below the root is not
 detected: do not rewrite names. A test binary names a root package `main` by
 its import path; the chain registered as `main` covers it there too, so a test
 of the root package exercises its guards.
+
+### Code behind middleware
+
+The code a page runs in the browser (event handlers, reactive expressions and
+attributes, effects, derived values, the package functions they call and every
+constant they read) is served by middleware too. The code of the packages at or
+below a directory with middleware is not in the public `exprs.js`: the
+innermost such directory above a package (`admin` for `admin/users`) groups it,
+and each group's code is one module,
+`/_templstack/runtime-HASH/code-ID.js`, ID the first 24 hexadecimal digits of
+the SHA-256 of the directory's import path (`main` for a root package `main`).
+A program without route trees has no modules: all its code is in `exprs.js`,
+public, whatever chains it builds by hand. The handler serves a module only
+through the directory's whole chain, from the
+root's middleware to its own: a visitor the middleware refuses gets its answer
+(a redirect, a 403, a page), as written, never the code. `exprs.js` keeps the
+code of the packages with no middleware above them, those outside the tree
+included. The module is sent with `Cache-Control: private, no-cache` and an
+ETag, never listed by the framework's service worker, and the build value
+covers it. `private` keeps it out of shared caches and `no-cache` makes each
+document load revalidate it through the chain, but the browser's HTTP cache
+still stores the body: a page of the same origin can read it back without a
+request (`fetch(url, {cache: "force-cache"})`), also after its visitor signed
+out, so a later visitor of the same browser profile can read the code. A
+middleware that needs this closed sets `Cache-Control: no-store` on the answer
+before it calls `next` (`w.Header().Set("Cache-Control", "private,
+no-store")`): the framework keeps it, sends no ETag and answers every request
+with the whole module, at the cost of sending it on every document load.
+
+What a middleware sees for a code request: `GET` (`HEAD` too) of
+`/_templstack/runtime-HASH/code-ID.js`, with `r.PathValue` empty, sent by the
+browser's module loader, not by the runtime: none of the runtime's headers
+(`X-Templstack-Request`, `X-Templstack-Navigate`), and `Sec-Fetch-Dest:
+script` where a page load has `document`. A redirect is not translated, as it
+is for a call: the import fails, and the runtime then loads a document, which
+meets the middleware again. A gate that lets the framework's requests through
+by `strings.HasPrefix(r.URL.Path, "/_templstack/")` passes code requests too,
+so the pages it lets through (a sign-in or first-run page) bind; but it also
+serves the root group's module to every anonymous visitor. Its name is no
+secret: the sign-in page's own table names it, and it is one constant for every
+program whose root package is `main` (the hash of `main`). With middleware at
+the root that module holds all the tree's code that no deeper middleware
+guards. A gate that refuses framework paths refuses the code, by design, and
+the pages it lets through show but do not bind, as their procedure calls
+already fail. The remedies, when the root's code must stay closed: decide by
+the visitor in the middleware for the code path too (a gate that passes
+framework paths by path passes the code); keep what must stay private under a
+deeper directory with its own guard; and put the sign-in page's interactive
+parts in a package outside the guarded tree (attached, or of no tree), so the
+page needs none of the root's code. The middleware runs for every fetch and
+revalidation of a module: a logger logs it, a rate limit counts it, and a
+middleware that sets a cookie sets it on the code answer too.
+
+Using guarded code means writing a marker of one of those entries in a render:
+a component with an event handler, a reactive text or attribute, an effect, a
+derived value. A static component of a guarded package (an icon, markup without
+any of these) and a Go helper function are not: a page anywhere renders them,
+and they load nothing. A render for a request that did not pass the whole chain
+of the entry's directory fails, as a guarded shard or form does: 500, logged as
+`ui: the expressions of P/admin/badge.templ are behind the middleware of P/admin,
+which did not run for this request: move the component to a package outside that
+middleware, or render it only behind it`. A page that a middleware renders to
+refuse has passed the middleware before it, so it may use the code of those
+directories, not of its own. When an interactive component of a guarded package
+is needed elsewhere, there are two ways out: move it to a package outside the
+guarded directory (its code is then that package's, public or behind its own
+middleware), or put the page behind the guard's middleware.
+
+The page names the modules its render used in its signal table, and its head
+preloads them beside the runtime's modules (a `modulepreload` link does not
+count in the head digest, so pages of different sections still swap in place);
+the runtime loads them before it binds anything: at start-up together with
+`exprs.js`, before the swap of a navigation in place, before a shard's new
+content replaces the old. What it costs, per module a page uses: on a document
+load one request in parallel with `exprs.js`, a 200 the first time and a
+conditional request answered 304 afterwards, unless a middleware set
+`no-store` (then a full 200 on every document load); on a navigation in place, nothing
+for a module this document loaded already, else one request before the swap.
+With middleware at the root (a logger, a gate), every package is behind it:
+`exprs.js` holds none of the tree's code, and every document load of every page
+costs one conditional request more, for the root's module
+(`examples/middleware`, `guarded_e2e_test.go`, measures it). A module that fails
+to load (refused, network) reloads the page at start-up, loads the destination
+as a document in a navigation, and fails a shard's update (`Failed()` says
+`update failed`).
+
+Still public, or outside the chain:
+
+- `exprs.js`, `pages.js` (the URL patterns of every page, guarded ones
+  included), the runtime, and a module's name, the hash of a package path,
+  whose answer (the middleware's or a 404) can confirm a guess of that path.
+- The program's stylesheet, one public file built from the sources of the
+  whole tree, guarded packages included: their class names and any CSS they
+  bring (`docs/styles.md`).
+- A guarded package's function that a public handler calls: code follows the
+  file that uses it, so its body is copied into `exprs.js`
+  (`docs/functions.md`).
+- An application's own service worker that caches `/_templstack/` stores the
+  modules where the chain does not run; the framework's worker never lists
+  them.
+- Every visitor the middleware admits receives the code: nothing secret
+  belongs in template code.
+
+Moving from a version that served every expression in `exprs.js`: a page that
+renders an interactive component of a guarded package outside its middleware,
+which worked before, now answers 500 with the message above; move the component
+or the page. The middleware now runs for code requests (above): a logger
+counts them, a rate limit sees them, and a gate must let them through for the
+pages it admits to bind, which by path serves the root's code to anonymous
+visitors (above: decide by the visitor instead). A test that
+fetched `exprs.js` and looked for a guarded package's code finds it in the
+module instead. A program without middleware serves what it served before.
 
 ### Route trees and isolation
 

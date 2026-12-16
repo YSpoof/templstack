@@ -2,8 +2,10 @@
 // carousel below the fold, pauses its autoplay as a pointer over it does,
 // presses its buttons, scrolls its track as a visitor's swipe would and
 // lets autoplay go on. Each step records the slide the track shows, the
-// current dot and the page's own scroll. It posts what it saw to
-// /e2e/result.
+// current dot and the page's own scroll. Then it opens the menu with a
+// right click at a position, centres the carousel from it, asks for
+// fullscreen without a user activation, and presses space in the note field
+// and on the page. It posts what it saw to /e2e/result.
 
 const errors = [];
 const consoleError = console.error;
@@ -12,6 +14,18 @@ console.error = (...args) => {
   consoleError(...args);
 };
 addEventListener("error", (e) => errors.push(`uncaught: ${e.message}`));
+addEventListener("unhandledrejection", (e) => errors.push(`unhandled: ${e.reason}`));
+
+// The element methods the page calls record their arguments, before the
+// runtime first looks them up.
+const called = [];
+for (const name of ["scrollIntoView", "requestFullscreen"]) {
+  const native = Element.prototype[name];
+  Element.prototype[name] = function (...args) {
+    called.push([name, this.className, ...args]);
+    return native.apply(this, args);
+  };
+}
 
 const wait = (ms) => {
   const { promise, resolve } = Promise.withResolvers();
@@ -61,7 +75,7 @@ const step = async (button, want) => {
 const seen = {};
 try {
   seen.ready = await e2eReady();
-  one("body").style.paddingTop = "1500px";
+  one("body").style.padding = "1500px 0";
   one(".carousel").dispatchEvent(new PointerEvent("pointerenter"));
 
   seen.next = await step(one(".next"), 1);
@@ -75,6 +89,39 @@ try {
   one(".carousel").dispatchEvent(new PointerEvent("pointerleave"));
   await until(() => current() === 3, 6000);
   seen.autoplay = current();
+
+  // A right click at 50, 61 opens the menu there; its first item
+  // centres the carousel, smoothly.
+  const menu = one(".menu");
+  const opened = track.dispatchEvent(new MouseEvent("contextmenu", { clientX: 50, clientY: 61, bubbles: true, cancelable: true }));
+  await until(() => !menu.hidden, 1000);
+  menu.click(); // on the menu's own padding: no item, the menu stays
+  await wait(50);
+  seen.menu = [opened, menu.hidden, menu.style.left, menu.style.top];
+  const scrolled = Promise.withResolvers();
+  addEventListener("scrollend", scrolled.resolve, { once: true });
+  setTimeout(scrolled.resolve, 3000);
+  one(".centre").click();
+  await scrolled.promise;
+  const box = one(".carousel").getBoundingClientRect();
+  seen.centred = [menu.hidden, Math.abs(box.top + box.height / 2 - innerHeight / 2) < 2, called.filter(([name]) => name === "scrollIntoView")];
+
+  // Without a user activation the browser refuses fullscreen: the refusal
+  // is handled, the button stays; ui.ExitFullscreen does nothing.
+  one(".fullscreen").click();
+  await wait(300);
+  one(".exit").click();
+  await wait(100);
+  seen.fullscreen = [called.filter(([name]) => name === "requestFullscreen").length, document.fullscreenElement === null, one(".fullscreen").hidden];
+
+  // Space in the note field is typing; on the page it stops the autoplay.
+  const key = (target) => target.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+  const typed = key(one(".note"));
+  await wait(50);
+  const typedState = one(".state").textContent;
+  const pressed = key(document.body);
+  await until(() => one(".state").textContent.startsWith("Stopped"), 1000);
+  seen.space = [typed, typedState, pressed, one(".state").textContent];
 } catch (error) {
   seen.error = String(error);
 }

@@ -87,8 +87,9 @@ func flashOwnerPage() templ.Component {
 
 // TestFlashOfHandlerReleasedByRender: a button in a shard calls a slow
 // procedure that flashes and emits; the shard renders again before the
-// answer, which releases the handler. The handler does not resume, but the
-// page still gets templstack:flash and the emitted event.
+// answer, which releases the handler's part of the page. The page gets
+// templstack:flash and the emitted event, and the handler resumes after
+// them: its run belongs to the page (handler-runs-to-its-end).
 func TestFlashOfHandlerReleasedByRender(t *testing.T) {
 	gen.RegisterScript(flashOwnerKey, flashOwnerExpressions)
 	flashOwnerRenders.Store(0)
@@ -112,7 +113,7 @@ func TestFlashOfHandlerReleasedByRender(t *testing.T) {
 		"ready": true, "pending": true, "rendered": true,
 		"flashes": []any{map[string]any{"kind": "success", "text": "Saved"}},
 		"events":  []any{"1"},
-		"resumed": false, "pendingAfter": "false",
+		"resumed": true, "pendingAfter": "false",
 		"errors": []any{},
 	}
 	if !reflect.DeepEqual(seen, want) {

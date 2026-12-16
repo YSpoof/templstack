@@ -2,6 +2,7 @@ package refs
 
 import (
 	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
 
 	. "github.com/yspoof/templstack/rx"
 )
@@ -40,4 +41,25 @@ templ ByID() {
 			ElementByID("loadButton").Focus()
 		}
 	})
+}
+
+// Calls scrolls an item into view centred and smoothly, shows a stage in
+// fullscreen and leaves it, opens a menu at the pointer, tells a click on a
+// button of a list from one on its empty space, goes back or to the list,
+// and tells the page about a status from an effect function.
+templ Calls() {
+	{{ item := Ref(ctx) }}
+	{{ stage := Ref(ctx) }}
+	{{ x := State(ctx, 0) }}
+	{{ status := State(ctx, "") }}
+	<li { item.Attr()... }>Item</li>
+	<button { on.Click(func() { item.ScrollIntoView(AlignCenter, Smooth) })... }>Show</button>
+	<button { on.Click(func() { ElementByID("list").ScrollIntoView(Smooth) })... }>List</button>
+	<section { stage.Attr()... } { on.ContextMenu(func(e Event) { x.Set(e.ClientX() + e.PageY()) }, on.Prevent)... }>
+		<button { on.Click(func() { stage.RequestFullscreen() })... }>Fullscreen</button>
+		<button { on.Click(func() { ui.ExitFullscreen() })... }>Exit</button>
+	</section>
+	<ul { on.Click(func(e Event) { if e.TargetMatches("button, a") { x.Set(1) } })... }></ul>
+	<button { on.Click(func() { ui.BackOr("/list") })... }>Back</button>
+	@Effect(status.Get(), func(s string) { Dispatch("app:status", s) })
 }

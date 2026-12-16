@@ -1,0 +1,211 @@
+package ui
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"path"
+	"regexp"
+	"runtime"
+	"strings"
+	"sync/atomic"
+
+	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/ui/internal/link"
+)
+
+// The code of a route tree by middleware group (guard-translated-code). The
+// group of an expression table is the innermost directory with middleware
+// at or above its package (groupOf of its chain). The tables of no group
+// are exprs.js, public; those of each group are one code module,
+// runtime-HASH/code-ID.js, served only behind the group's whole chain, so a
+// visitor its middleware refuses never receives that code.
+
+// codeFile matches the name of a code module in the runtime directory.
+var codeFile = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
+
+// chainsVersion changes whenever a chain is registered (addChain): the
+// tables' groups may have changed, so what codeOf built is built again. An
+// atomic rather than treeSet.version: addChain runs holding guards, and
+// taking trees.mu there to bump the version would nest the two locks.
+var chainsVersion atomic.Uint64
+
+// codeName returns the name of the code module of the group whose
+// directory is the package pkg: code-, the first 12 bytes in hexadecimal of
+// the SHA-256 of pkg, .js. It names no package in clear and stays the same
+// across builds, so a browser revalidates it instead of fetching it again.
+func codeName(pkg string) string {
+	sum := sha256.Sum256([]byte(pkg))
+	return "code-" + hex.EncodeToString(sum[:12]) + ".js"
+}
+
+// codeModule is the code module of one group: the group's chain and the
+// file of its tables.
+type codeModule struct {
+	chain *link.Middleware
+	file  *asset
+}
+
+// treeCode is what a tree's handler serves of its expression tables: exprs.js
+// and the code modules by name, with what they were built from; hash names
+// the modules by their content for the build value, "" for none, which
+// leaves them out of it.
+type treeCode struct {
+	version, chains uint64
+	sources         int
+	exprs           *asset
+	modules         map[string]*codeModule
+	hash            string
+}
+
+// buildCode returns exprs.js of the tables of keys, in order, that belong
+// to no group, and a code module for each group of the others.
+func buildCode(keys []string) treeCode {
+	var public []string
+	groups := map[*link.Middleware][]string{}
+	for _, key := range keys {
+		if g := groupOf(chainOf(scriptKind, key)); g != nil {
+			groups[g] = append(groups[g], key)
+		} else {
+			public = append(public, key)
+		}
+	}
+	registry.Lock()
+	defer registry.Unlock()
+	code := treeCode{exprs: newAsset(exprsBody(public, registry.sources))}
+	for g, keys := range groups {
+		if code.modules == nil {
+			code.modules = map[string]*codeModule{}
+		}
+		code.modules[codeName(g.Package)] = &codeModule{chain: g, file: newAsset(exprsBody(keys, registry.sources))}
+	}
+	if len(code.modules) > 0 {
+		code.hash = contentHash(code.modules, func(m *codeModule) string { return m.file.etag })
+	}
+	return code
+}
+
+// serveCode answers the request for the code module name: the module of
+// the tree whose handler serves the request, through the whole chain of its
+// group, as the chain hands the request on. What the chain answers instead
+// (a refusal, a redirect, a page) is sent as written: the runtime imports
+// the module, and an import refuses all of them. The module is private, so
+// no shared cache keeps it, and revalidated, so a document load meets the
+// chain again; never immutable. The browser's HTTP cache still stores it:
+// a page of the same origin can read it back without a request (fetch with
+// cache "force-cache"), also once its visitor signed out. A chain that
+// needs that closed sets a Cache-Control with no-store, which stays: the
+// module then has no ETag and is sent whole on every use. A name of no
+// module of this tree answers as an unknown file.
+func serveCode(rw http.ResponseWriter, r *http.Request, name string) {
+	var module *codeModule
+	if t := treeOf(r.Context()); t != nil {
+		module = trees.codeOf(t).modules[name]
+	}
+	if module == nil {
+		notFound(rw, r)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		methodNotAllowed(rw, "GET, HEAD")
+		return
+	}
+	serveChain(rw, r, module.chain, func(rw http.ResponseWriter, r *http.Request) {
+		cache := "private, no-cache"
+		if set := strings.Join(rw.Header().Values("Cache-Control"), ", "); strings.Contains(strings.ToLower(set), "no-store") {
+			cache = set
+		}
+		serveFile(rw, r, name, module.file, "text/javascript; charset=utf-8", cache)
+	})
+}
+
+// useCode is the rule of guarded code, for a render for a request that
+// writes a marker of the table key, which the handler serves: a table of a
+// group may be used only on a request that passed the group's whole chain,
+// also partly, as a page that a later middleware renders to refuse
+// (passedKey); the render records the group's module, which its table names
+// for the browser to load. Elsewhere the browser could not load the code
+// for every visitor: the render fails, the same for each. A render outside
+// a tree's handler names no module.
+func useCode(ctx context.Context, key string) error {
+	group := groupOf(chainOf(scriptKind, key))
+	// Without a tree (a chain registered by hand) exprs.js holds every
+	// table and no module is served.
+	if group == nil || treeOf(ctx) == nil {
+		return nil
+	}
+	if !startsWith(passedOf(ctx), flatten(group)) {
+		registry.Lock()
+		file := cmp.Or(registry.files[key], "table "+key)
+		registry.Unlock()
+		return fmt.Errorf("ui: the expressions of %s are behind the middleware of %s, which did not run for this request: "+
+			"move the component to a package outside that middleware, or render it only behind it", file, group.Package)
+	}
+	render.From(ctx).UseCode(codeName(group.Package))
+	return nil
+}
+
+// codeLinksKey is the key of a page render's context that holds its
+// codeLinks.
+type codeLinksKey struct{}
+
+// codeLinks is where Scripts put, in a page render outside a navigation in
+// place, the preload links of the code modules the render uses, known once
+// it ended: mark is the placeholder it wrote, "" for none, nonce the links'
+// nonce attribute.
+type codeLinks struct{ mark, nonce string }
+
+// withCodeLinks returns ctx for a page render that fills in the code
+// modules' preload links.
+func withCodeLinks(ctx context.Context) (context.Context, *codeLinks) {
+	links := &codeLinks{}
+	return context.WithValue(ctx, codeLinksKey{}, links), links
+}
+
+// codeLinksMark returns, in a page render outside a navigation in place,
+// the placeholder of the code modules' preload links, which placeCodeLinks
+// replaces; elsewhere "". It is a modulepreload link, which the head digest
+// skips, to the render's token, which content cannot hold (never given to
+// page code, and in no marker in this form), and which finishHead removes
+// before it hashes the bytes of a head it cannot scan.
+func codeLinksMark(ctx context.Context, nonce string) string {
+	links, ok := ctx.Value(codeLinksKey{}).(*codeLinks)
+	rc := render.From(ctx)
+	if !ok || rc == nil || navigating(ctx) {
+		return ""
+	}
+	links.mark, links.nonce = `<link rel="modulepreload" href="`+rc.Token()+` code">`, nonce
+	return links.mark
+}
+
+// placeCodeLinks replaces the placeholder in html with a modulepreload link
+// per code module rc used, in order, or with nothing.
+func placeCodeLinks(html []byte, links *codeLinks, rc *render.Context) []byte {
+	if links.mark == "" {
+		return html
+	}
+	var b strings.Builder
+	for _, name := range rc.Code() {
+		b.WriteString(`<link rel="modulepreload" href="` + AssetsPath + runtimeDir() + "/" + name + `"` + links.nonce + `>`)
+	}
+	return bytes.ReplaceAll(html, []byte(links.mark), []byte(b.String()))
+}
+
+// tableFile names, for messages, the template file of caller, the
+// generated code that registers an expression table (callerOrigin): the
+// import path of its package and the file's name, a generated NAME_templ.go
+// as NAME.templ; "" for no caller.
+func tableFile(caller runtime.Frame) string {
+	if caller.Function == "" {
+		return ""
+	}
+	name := path.Base(caller.File)
+	if base, ok := strings.CutSuffix(name, "_templ.go"); ok {
+		name = base + ".templ"
+	}
+	return funcPackage(caller.Function) + "/" + name
+}

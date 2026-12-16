@@ -4,7 +4,7 @@
 
 export { dispatch } from "./appEvents.js";
 export { byID } from "./refs.js";
-export { after, copyText, postToWorker, vibrate } from "./device.js";
+export { after, copyText, exitFullscreen, postToWorker, vibrate } from "./device.js";
 import { documentLoadPending } from "./documentLoad.js";
 
 /**
@@ -155,9 +155,10 @@ let navigation = null;
  * external, redirect }), which returns a promise that resolves once the
  * destination is shown or its document load has started, to false when the
  * destination was refused, or the visitor kept the page at a leave guard's
- * question, back(), reload({ ask }), which reloads the page as a document
- * after the guard's question (none with ask false) and returns whether it
- * goes, and refresh(), which fetches the page on screen again and swaps it
+ * question, back(), backIfAny(), which goes back when the page's session
+ * has an earlier entry and reports whether it did, reload({ ask }), which
+ * reloads the page as a document after the guard's question (none with ask
+ * false) and returns whether it goes, and refresh(), which fetches the page on screen again and swaps it
  * in place keeping what the visitor entered (add-refresh-page). redirect is
  * true for every caller that follows a server's redirect answer (a
  * procedure, a shard, a form): such a navigation never asks the leave guard
@@ -220,6 +221,16 @@ export const refreshPage = () => {
 export const back = () => {
   if (navigation === null) unavailable();
   else navigation.back();
+};
+
+/**
+ * backOr is ui.BackOr(to): back when the navigation can tell there is an
+ * earlier entry of the page's session (backIfAny goes there and says so),
+ * else to to in place of the current entry, as ui.Replace.
+ */
+export const backOr = (to, external = false) => {
+  if (navigation === null) unavailable();
+  else if (navigation.backIfAny?.() !== true) go(to, true, external);
 };
 
 /**
