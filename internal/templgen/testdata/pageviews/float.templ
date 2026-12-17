@@ -1,0 +1,12 @@
+package pageviews
+
+import . "github.com/yspoof/templstack/rx"
+
+// Float multiplies floating-point values.
+//
+//templstack:page
+templ Float() {
+	{{ f := State(ctx, 1.5) }}
+	{{ square := f.Get() * f.Get() }}
+	<p>{ square }</p>
+}

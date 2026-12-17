@@ -1,0 +1,8 @@
+package share
+
+// Index is the page for /data/shares/{token}: the files of that share.
+//
+//templstack:page
+templ Index(token string) {
+	<p>{ Files.Get(ctx, token) }</p>
+}

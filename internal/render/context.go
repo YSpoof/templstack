@@ -52,6 +52,10 @@ type Context struct {
 	// does the frame digest leave out what the browser keeps current
 	// (Cutting), since only then does a change of visitor replace the body.
 	NamedVisitor bool
+	// RouteView is the key of the view of the route a page render answers
+	// (package ui, from its route tree), "" for none: the one view the
+	// render records (RecordView).
+	RouteView string
 	// sent holds the values a shard request sent for the signals of its
 	// scope, by identity text (see Restore).
 	sent map[string]Sent

@@ -11,6 +11,10 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Page is the page for /pages/{name}: the four destinations of the links of
 // the home page.
 //
@@ -32,6 +36,11 @@ func Page(name string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/prefetch/pages.Page", name); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"page\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -54,3 +63,8 @@ func Page(name string) templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of page.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/prefetch/pages.Page", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"page\\\">\";\no += b.esc(((name) => name)(c0));\no += \"</h1><a href=\\\"/\\\">Home</a>\";\nreturn o;\n}, [\"t\"]];\n})()")
+}

@@ -298,3 +298,11 @@ templ People() {
 		}
 	}
 }
+
+// A decision of the server's in a block.
+templ Decides() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@ui.Fail(404)
+	}
+}

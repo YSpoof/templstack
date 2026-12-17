@@ -1,0 +1,11 @@
+package pageviews
+
+import "github.com/yspoof/templstack/ui"
+
+// Fail decides in its template.
+//
+//templstack:page
+templ Fail() {
+	<p>Before</p>
+	@ui.Fail(404)
+}

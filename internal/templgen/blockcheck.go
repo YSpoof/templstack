@@ -43,6 +43,7 @@ const (
 	stopShard          = "places a shard"
 	stopFormSpread     = "spreads a form's attributes"
 	stopHead           = "calls ui.Head"
+	stopDecision       = "calls ui.%s: move the decision into a resource (cx.Fail, cx.Redirect)"
 	stopDerived        = "declares a derived value"
 	stopRef            = "declares an element reference"
 	stopRefAttr        = "places an element reference"
@@ -83,12 +84,14 @@ const (
 // builder asks for it (allow), and the cases of the coherence suite
 // (internal/coherence/blocks) that prove the browser writes it as the server
 // does; or one that stops the block, with its phrase. A construct without a
-// case is not allowed.
+// case is not allowed. A row marked page is allowed in a page's view only
+// (pagecheck.go), and its cases are those of internal/coherence/pages.
 type blockConstruct struct {
 	key   string
 	name  string
 	cases []string
 	stop  string
+	page  bool
 }
 
 // blockConstructs is the construct table; docs/structure.md lists it.
@@ -111,9 +114,14 @@ var blockConstructs = []blockConstruct{
 	{key: "toggles", name: "Class and Style", cases: []string{"Toggles"}},
 	{key: "bind", name: "Bind and BindGroup, on any field and on details", cases: []string{"Binds"}},
 	{key: "effectKeep", name: "@Effect and Keep", cases: []string{"Markers"}},
+	{key: "pageState", name: "{{ x := State(ctx, v) }} at page level", cases: []string{"PageState"}, page: true},
+	{key: "pageBlock", name: "a block in the page or in a component of the file it calls", cases: []string{"PageBlocks", "ComponentBlocks"}, page: true},
+	{key: "handle", name: "a resource or procedure, read in {{ }}, an expression or a handler", cases: []string{"PageResources", "PageProcedures"}, page: true},
+	{key: "pageParams", name: "the page's parameters of type string, int or []string", cases: []string{"PageParams"}, page: true},
 	{name: "a shard placed with Component, Defer or Lazy", stop: stopShard},
 	{name: "a form's Attrs, Field or ErrorFor", stop: stopFormSpread},
 	{name: "ui.Head, ui.Scripts, ui.Styles", stop: stopHead},
+	{name: "ui.Fail, ui.Redirect, ui.Moved, ui.NotFound", stop: stopDecision},
 	{name: "Derived", stop: stopDerived},
 	{name: "Ref", stop: stopRef},
 	{name: "an element reference's Attr", stop: stopRefAttr},
@@ -152,10 +160,11 @@ var blockConstructs = []blockConstruct{
 }
 
 // allow records that the builder writes the allowed construct key; one the
-// table does not allow is a defect of the generator.
+// table does not allow, or a page's construct outside a page, is a defect
+// of the generator.
 func (bb *blockBuilder) allow(key string) {
 	for _, c := range blockConstructs {
-		if c.key == key && len(c.cases) > 0 {
+		if c.key == key && len(c.cases) > 0 && (bb.page || !c.page) {
 			return
 		}
 	}
@@ -283,6 +292,7 @@ func (r *rewriter) blocks() []edit {
 					edits = append(edits, built...)
 					continue
 				}
+				r.pageBlocks[n] = &pageBlock{stop: stop}
 				r.warns = append(r.warns, Error{File: r.f.templPath, Line: int(c.at.Line) + 1, Column: int(c.at.Col) + 1,
 					Msg: c.head + fmt.Sprintf(blockStops, stop.what, stop.where) + c.tail})
 			}
@@ -364,6 +374,7 @@ func (r *rewriter) block(n parser.Node, c *candidate, next parser.Node, foreign 
 		}
 	}
 	ref, args := bb.finish()
+	r.pageBlocks[n] = &pageBlock{ref: ref, captures: bb.captures}
 	r.built = append(r.built, stmt)
 	r.warns = append(r.warns, bb.warns...)
 	r.reads = append(r.reads, r.blockReads(r.offset(stmt.Pos()), r.offset(stmt.End()))...)
@@ -377,9 +388,21 @@ func (r *rewriter) block(n parser.Node, c *candidate, next parser.Node, foreign 
 }
 
 // blockStatement returns templ's statement of the structure n in the
-// generated Go: the innermost if, for, range or switch statement whose
-// header holds n's header. It reports an internal error when there is none.
+// generated Go (statement). It reports an internal error when there is
+// none.
 func (r *rewriter) blockStatement(n parser.Node, c *candidate) ast.Stmt {
+	found := r.statement(n)
+	if found == nil {
+		r.errs = append(r.errs, Error{File: r.f.templPath, Line: int(c.at.Line) + 1, Column: int(c.at.Col) + 1,
+			Msg: "internal: block check and build disagree: templ's statement of this block is not in the generated Go"})
+	}
+	return found
+}
+
+// statement returns templ's statement of the structure n in the generated
+// Go: the innermost if, for, range or switch statement whose header holds
+// n's header, or nil.
+func (r *rewriter) statement(n parser.Node) ast.Stmt {
 	var header parser.Expression
 	switch n := n.(type) {
 	case *parser.IfExpression:
@@ -413,10 +436,6 @@ func (r *rewriter) blockStatement(n parser.Node, c *candidate) ast.Stmt {
 		}
 		return true
 	})
-	if found == nil {
-		r.errs = append(r.errs, Error{File: r.f.templPath, Line: int(c.at.Line) + 1, Column: int(c.at.Col) + 1,
-			Msg: "internal: block check and build disagree: templ's statement of this block is not in the generated Go"})
-	}
 	return found
 }
 

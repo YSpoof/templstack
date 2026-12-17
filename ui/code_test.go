@@ -117,8 +117,9 @@ func TestResolveCodeGroups(t *testing.T) {
 	}
 }
 
-// CodeRequest is true for a GET or HEAD of a code module's address, the
-// form Assets serves, a name of no module included, and false for every
+// CodeRequest is true for a GET or HEAD of a code module's or a page
+// view's address, the form Assets serves, a name of no module included,
+// and false for every
 // other request: the framework's other paths and files, other methods, and
 // the module's name in any form Assets does not serve as a module.
 func TestCodeRequest(t *testing.T) {
@@ -127,6 +128,7 @@ func TestCodeRequest(t *testing.T) {
 	for _, c := range []struct{ method, target string }{
 		{"GET", module}, {"HEAD", module}, {"GET", module + "?v=1"},
 		{"GET", dir + "code-000000000000000000000000.js"},
+		{"GET", dir + "view-000000000000000000000000.js"}, {"HEAD", dir + "view-000000000000000000000000.js"},
 	} {
 		if !CodeRequest(httptest.NewRequest(c.method, c.target, nil)) {
 			t.Errorf("%s %s: not a code request", c.method, c.target)
@@ -140,6 +142,7 @@ func TestCodeRequest(t *testing.T) {
 		{"GET", dir + "code-%30123456789abcdef01234567.js"},
 		{"GET", dir + "code-0123456789ABCDEF01234567.js"},
 		{"GET", dir + "sub/" + codeName("example.com/app/admin")},
+		{"POST", dir + "view-000000000000000000000000.js"}, {"GET", dir + "view-%30000000000000000000000.js"},
 		{"GET", callPath + "admin.purge"}, {"POST", callPath + "admin.purge"},
 		{"GET", shardPath + "admin.stats"}, {"POST", shardPath + "admin.stats"},
 		{"GET", streamPath + "admin.feed"}, {"GET", livePath}, {"GET", devEventsPath},

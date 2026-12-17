@@ -1,0 +1,32 @@
+package rows
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/gate/data"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Rows is the page for /rows/{n}: the rows of the resource data.List, a
+// counter above them and a keyed row each.
+//
+//templstack:page
+templ Rows(n int) {
+	<h1>Rows</h1>
+	<p class="count">{ strconv.Itoa(len(data.List.Get(ctx, n))) } rows</p>
+	<ul class="rows">
+		for _, r := range data.List.Get(ctx, n) {
+			<li data-templstack-key={ r.ID } id={ "row-" + r.ID } { Class("row", "flagged", r.Flag)... }>
+				<a class="title" href={ "/item/" + r.ID }>{ r.Title }</a>
+				<span class="author">{ r.Author }</span>
+				<time class="date">{ r.Date }</time>
+				<span class="count">{ strconv.Itoa(r.Count) }</span>
+				<span class="tag">{ r.TagA }</span>
+				<span class="tag">{ r.TagB }</span>
+				if r.Flag {
+					<strong class="flag">flagged</strong>
+				}
+			</li>
+		}
+	</ul>
+}

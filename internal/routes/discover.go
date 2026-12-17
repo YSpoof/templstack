@@ -125,6 +125,8 @@ type tree struct {
 	// page addresses in a slash, and slashWhere its file and line.
 	slash      token.Pos
 	slashWhere string
+	// routes are the checked routes the handler serves (Output.Pages).
+	routes []*route
 }
 
 func newTree(config Config, dirs []Dir) (*tree, error) {
@@ -295,6 +297,8 @@ func (t *tree) readFile(d *dir, f File) {
 				t.packageDirective(d, f, dv)
 			case dv.word == "attach":
 				t.attachDirective(d, f, dv)
+			case dv.word == "server":
+				t.serverDirective(f, dv, fd)
 			case dv.word == "notfound":
 				t.errorAt(c.Slash, "//templstack:notfound is replaced by //templstack:error: write //templstack:error above templ Name(status int), "+
 					"which renders for a path that names no page (status 404) and for a page that fails (status 500)")
@@ -393,6 +397,29 @@ func (t *tree) packageDirective(d *dir, f File, dv directive) {
 		d.group = true
 	case d.links == token.NoPos:
 		d.links, d.linksWhere = dv.pos, t.where(d, f.Name, dv.pos)
+	}
+}
+
+// serverDirective checks //templstack:server, which keeps a page rendered by
+// the server only: in the doc comment of a page, beside //templstack:page,
+// or above the package clause, for the pages of the package. The template
+// generator reads it (templgen's page check); fd is the function whose doc
+// comment holds it, or nil.
+func (t *tree) serverDirective(f File, dv directive, fd *ast.FuncDecl) {
+	page := false
+	if fd != nil {
+		for _, c := range fd.Doc.List {
+			if other, ok := parseDirective(c); ok && other.word == "page" {
+				page = true
+			}
+		}
+	}
+	switch {
+	case len(dv.args) > 0:
+		t.errorAt(dv.pos, "//templstack:server takes no arguments")
+	case dv.pos < f.Syntax.Package || page:
+	default:
+		t.errorAt(dv.pos, "//templstack:server marks a page: put it beside //templstack:page")
 	}
 }
 

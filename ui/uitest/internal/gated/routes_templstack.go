@@ -268,6 +268,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/framed/search",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/framed/search": "github.com/yspoof/templstack/ui/uitest/internal/gated/framed.Search",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

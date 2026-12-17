@@ -254,6 +254,10 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/favorites",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/favorites": "github.com/yspoof/templstack/examples/stored.Favorites",
+		"/{$}":       "github.com/yspoof/templstack/examples/stored.Products",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

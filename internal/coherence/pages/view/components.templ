@@ -1,0 +1,23 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// panel is a component of the file with a block of its own.
+templ panel(label string) {
+	{{ open := State(ctx, false) }}
+	<button type="button" { on.Click(func() { open.Set(!open.Get()) })... }>{ label }</button>
+	if open.Get() {
+		<p>{ label } open</p>
+	}
+}
+
+// ComponentBlocks calls a component of its file with a block, twice.
+//
+//templstack:page
+templ ComponentBlocks() {
+	@panel("one")
+	@panel(`two & "three"`)
+}

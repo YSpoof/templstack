@@ -120,6 +120,7 @@ var exported = []string{
 	"Scripts",
 	"Secret",
 	"Sensitive",
+	"ServerNavigation",
 	"ServiceWorker",
 	"Session",
 	"SetCookie",

@@ -2,10 +2,8 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -23,32 +21,7 @@ import (
 //
 //	scripts/capped.sh go run ./cmd/templstack generate internal/integration
 func TestCommittedCodeIsCurrent(t *testing.T) {
-	wd, err := filepath.EvalSymlinks(filepath.Join("..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if wd, err = filepath.Abs(wd); err != nil {
-		t.Fatal(err)
-	}
-	var stderr bytes.Buffer
-	c := &command{wd: wd, stderr: &stderr, gen: templgen.NewRun(), noStyles: true}
-	dirs := c.packageDirs([]string{"internal/integration", "examples"})
-	links, linkImports := c.treeLinks(dirs)
-	for dir := range links {
-		if !slices.Contains(dirs, dir) {
-			dirs = append(dirs, dir)
-		}
-	}
-	slices.Sort(dirs)
-	g, err := newGraph(dirs, linkImports)
-	if err != nil {
-		t.Fatal(err)
-	}
-	results, failed := c.generate(context.Background(), g, links)
-	if c.failed || len(failed) > 0 {
-		t.Fatalf("generation failed:\n%s", stderr.String())
-	}
-
+	c, dirs, results := repository(t)
 	for _, dir := range dirs {
 		for name, want := range results[dir] {
 			got, err := os.ReadFile(filepath.Join(dir, name))

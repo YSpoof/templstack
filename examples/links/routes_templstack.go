@@ -310,6 +310,18 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/tags/{}",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/colors/{hex}":    "github.com/yspoof/templstack/examples/links/colors.Color",
+		"/docs":            "github.com/yspoof/templstack/examples/links.Docs",
+		"/docs/{lang}":     "github.com/yspoof/templstack/examples/links.Docs",
+		"/files":           "github.com/yspoof/templstack/examples/links.Files",
+		"/files/{path...}": "github.com/yspoof/templstack/examples/links.Files",
+		"/posts":           "github.com/yspoof/templstack/examples/links/posts.Index",
+		"/posts/{id}":      "github.com/yspoof/templstack/examples/links/posts.Post",
+		"/tags/new":        "github.com/yspoof/templstack/examples/links/tags.New",
+		"/tags/{name}":     "github.com/yspoof/templstack/examples/links/tags.Tag",
+		"/{$}":             "github.com/yspoof/templstack/examples/links.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

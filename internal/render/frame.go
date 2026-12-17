@@ -98,7 +98,8 @@ func (c Cut) span(doc []byte, at int) (Span, bool) {
 // (one component placed twice over one live state) gives the span at each;
 // any other count, two cuts of one mark that differ in what they keep, or
 // a mark that is another cut's alternative (Or), gives none, and those
-// bytes count as they are: a copy that no note stands for is never cut.
+// bytes count as they are: a copy that no note stands for is never cut,
+// and a copy that cannot be cut (a span never closed) keeps every copy.
 // The occurrences of a mark and its alternative count together. Each mark
 // costs one scan of doc.
 func Spans(doc []byte, cuts []Cut, from, to int) (spans []Span) {
@@ -125,6 +126,7 @@ func Spans(doc []byte, cuts []Cut, from, to int) (spans []Span) {
 			alts[c.alt] = true
 		}
 	}
+marks:
 	for _, t := range marks {
 		if t.ambiguous || alts[t.cut.mark] || byMark[t.cut.alt] != nil {
 			continue
@@ -134,14 +136,19 @@ func Spans(doc []byte, cuts []Cut, from, to int) (spans []Span) {
 		if len(at)+len(in) != t.notes {
 			continue
 		}
+		// All of a mark's copies or none: one never closed keeps them all.
+		found := make([]Span, 0, t.notes)
 		for _, p := range at {
-			if span, ok := t.cut.span(doc, p); ok {
-				spans = append(spans, span)
+			span, ok := t.cut.span(doc, p)
+			if !ok {
+				continue marks
 			}
+			found = append(found, span)
 		}
 		for _, p := range in {
-			spans = append(spans, Span{Start: p, End: p + t.cut.altPart, With: t.cut.with})
+			found = append(found, Span{Start: p, End: p + t.cut.altPart, With: t.cut.with})
 		}
+		spans = append(spans, found...)
 	}
 	return spans
 }

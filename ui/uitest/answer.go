@@ -32,6 +32,9 @@ type Answer struct {
 	// item is the [TYPE, VALUE] of a resource's answer (Resource), which
 	// Value reads; nil for any other answer.
 	item []byte
+	// items are the items of a page data answer (PageData), which Item
+	// returns.
+	items []*Answer
 }
 
 // Event is an application event an answer carries: its name and its

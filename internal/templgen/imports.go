@@ -19,7 +19,7 @@ func (r *rewriter) ownImports() edit {
 	if !r.imports(refPath, refAlias) {
 		imports += "\n\nimport " + refAlias + " \"" + refPath + "\""
 	}
-	if len(r.table) > 0 {
+	if len(r.table) > 0 || len(r.views) > 0 {
 		imports += "\n\nimport templstackui \"github.com/yspoof/templstack/ui/gen\""
 	}
 	var last *ast.GenDecl

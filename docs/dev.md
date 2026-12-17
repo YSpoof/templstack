@@ -22,6 +22,9 @@ the development loop and the tests are exercised on Linux only.
 
 ## `templstack generate [directory...]`
 
+With `-explain` it also lists, per route tree, which pages have a view and
+why the others do not (`docs/reference.md`, `docs/pageviews.md`).
+
 It processes each directory given, and every directory below it that holds a
 `.templ` file, a generated file or a route handler; without arguments it starts
 at the current directory. Directories named `testdata`, `vendor` or
@@ -210,6 +213,31 @@ element has no `data-templstack-dev`, and the runtime opens no connection. Each 
 page holds one stream connection. Browsers allow about six per host over
 HTTP/1.1, so with more than five or six tabs of one application in development
 mode, requests stall.
+
+### The check of a page's view
+
+In development mode a page whose view exists (`docs/pageviews.md`;
+`templstack generate -explain` lists them) is checked on its first load: the
+runtime renders the page region with the page's view and compares it with
+the server's region, as a block's first run is compared. Its signal table
+carries member `v`, `[FILE, PAYLOAD, [[NAME, ARGS, TYPE, VALUE], ...]]`: the
+view's module in the runtime directory, its captures (parameters, then
+resource and procedure handles) and every resource read of the page region.
+The check renders into a detached parse, binds nothing and sends no request
+but the module's; navigations are not checked. Its reports go to the
+console, prefixed `templstack: page PATH:`:
+
+- `the browser renders it differently from the server: "…" on the server,
+  "…" in the browser`: the first place that differs, framework comments and
+  attributes left out;
+- `the browser reads resource NAME(ARGS), which the server's render of the
+  page did not read` (no comparison then), or `the server read resource
+  NAME(ARGS), which the browser's view does not read`;
+- `the view failed`, with the error.
+
+The module is served through the chain of its package's code, as a code
+module is: `ui.CodeRequest(r)` is true for it. Without `TEMPLSTACK_DEV=1` no
+page carries `v` and `view-X.js` answers 404.
 
 ### What is not there
 

@@ -1,0 +1,27 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageBlocks has blocks of its own: an if over page state with state in
+// its body, and a list of rows over a resource read.
+//
+//templstack:page
+templ PageBlocks() {
+	{{ open := State(ctx, true) }}
+	{{ size := State(ctx, 3) }}
+	if open.Get() {
+		{{ inner := State(ctx, 7) }}
+		<section>{ inner.Get() }</section>
+	} else {
+		<p>closed</p>
+	}
+	<ul>
+		for _, r := range Rows.Get(ctx, size.Get()) {
+			<li data-templstack-key={ r.ID }>{ r.Title } { strconv.Itoa(r.N) }</li>
+		}
+	</ul>
+}

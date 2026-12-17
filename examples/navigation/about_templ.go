@@ -35,6 +35,11 @@ func About() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/navigation.About"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>About</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -75,4 +80,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("45ef5a0a", "[[() => () => { $.back(); }, []]]")
 	templstackref.RegisterCaptures("45ef5a0a", [][]string{{}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/navigation.About", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>About</h1><button class=\\\"back\\\"\";\no += b.on(\"e\", \"click\", \"45ef5a0a.0\", []);\no += \">ui.Back</button> <a class=\\\"home\\\" href=\\\"/\\\">Home</a>\";\nreturn o;\n}, []];\n})()")
 }

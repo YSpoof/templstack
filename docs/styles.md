@@ -255,10 +255,13 @@ document timeline.
 
 ## Content security policy
 
-`style-src 'self'` covers the stylesheet. `rx.Style` writes `style` attributes,
-and daisyUI's `radial-progress` and `countdown` set CSS variables in `style`
-attributes (`style="--value:70"`); those need `style-src-attr 'unsafe-inline'`,
-or avoid the patterns. daisyUI's components need no script.
+`style-src 'self'` covers the stylesheet. A `rx.Style` with at least one
+reactive pair works under a strict policy through the style object
+(`docs/reactivity.md`, "Style under a strict policy"). A `rx.Style` with static
+declarations alone writes a plain `style` attribute, and daisyUI's
+`radial-progress` and `countdown` set CSS variables in `style` attributes
+(`style="--value:70"`); those need `style-src-attr 'unsafe-inline'`, or avoid
+the patterns. daisyUI's components need no script.
 
 ## Updating the pins
 

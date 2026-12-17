@@ -259,6 +259,21 @@
     ]
    },
    "data": "{\"s\":[[0,\"i\",\"2\"]],\"r\":[[\"posts.list\",[\"1\"],\"[{ID:i,Title:t}]\",[{\"ID\":\"21\",\"Title\":\"Hello\"}]],[\"posts.list\",[\"2\"],\"[{ID:i,Title:t}]\",[]],[\"shop.quote\",[{\"Items\":[{\"ID\":\"4\",\"Qty\":\"2\"}]}],\"{Total:f}\",{\"Total\":\"19.9\"}]]}"
+  },
+  {
+   "name": "page view: its module, the payload of its captures and the region's resource reads (development only)",
+   "table": {
+    "r": [["posts.list", ["3"], "[t]", ["a"]]],
+    "v": ["view-0123456789abcdef01234567.js", ["3", "posts.list", ["shop.price", "debounce=300"]], [["posts.list", ["3"], "[t]", ["a"]], ["shop.price", ["a"], "f", "1.5"]]]
+   },
+   "data": "{\"r\":[[\"posts.list\",[\"3\"],\"[t]\",[\"a\"]]],\"v\":[\"view-0123456789abcdef01234567.js\",[\"3\",\"posts.list\",[\"shop.price\",\"debounce=300\"]],[[\"posts.list\",[\"3\"],\"[t]\",[\"a\"]],[\"shop.price\",[\"a\"],\"f\",\"1.5\"]]]}"
+  },
+  {
+   "name": "page view without captures or reads",
+   "table": {
+    "v": ["view-0123456789abcdef01234567.js", [], []]
+   },
+   "data": "{\"v\":[\"view-0123456789abcdef01234567.js\",[],[]]}"
   }
  ],
  "refused": [
@@ -417,6 +432,46 @@
   {
    "name": "resource member not an array",
    "data": "{\"r\":{}}"
+  },
+  {
+   "name": "page view member not an array",
+   "data": "{\"v\":{}}"
+  },
+  {
+   "name": "page view of two",
+   "data": "{\"v\":[\"view-0123456789abcdef01234567.js\",[]]}"
+  },
+  {
+   "name": "page view of four",
+   "data": "{\"v\":[\"view-0123456789abcdef01234567.js\",[],[],[]]}"
+  },
+  {
+   "name": "page view module name malformed",
+   "data": "{\"v\":[\"view-0123.js\",[],[]]}"
+  },
+  {
+   "name": "page view module of another kind",
+   "data": "{\"v\":[\"code-0123456789abcdef01234567.js\",[],[]]}"
+  },
+  {
+   "name": "page view module not a string",
+   "data": "{\"v\":[1,[],[]]}"
+  },
+  {
+   "name": "page view payload not an array",
+   "data": "{\"v\":[\"view-0123456789abcdef01234567.js\",\"3\",[]]}"
+  },
+  {
+   "name": "page view reads not an array",
+   "data": "{\"v\":[\"view-0123456789abcdef01234567.js\",[],{}]}"
+  },
+  {
+   "name": "page view read of three",
+   "data": "{\"v\":[\"view-0123456789abcdef01234567.js\",[],[[\"posts.list\",[\"1\"],\"t\"]]]}"
+  },
+  {
+   "name": "page view read twice",
+   "data": "{\"v\":[\"view-0123456789abcdef01234567.js\",[],[[\"posts.list\",[\"1\"],\"t\",\"a\"],[\"posts.list\",[\"1\"],\"t\",\"b\"]]]}"
   }
  ],
  "comments": [

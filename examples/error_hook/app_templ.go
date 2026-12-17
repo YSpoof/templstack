@@ -87,6 +87,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/error_hook.Home", explode); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		exploded := State(ctx, false)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1>Error hook</h1><ul><li><a href=\"/broken\">/broken</a> fails (500, reported)</li><li><a href=\"/refused\">/refused</a> chooses 403 (not reported)</li><li><a href=\"/failures\">/failures</a> lists what the hook was told</li></ul>")
 		if templ_7745c5c3_Err != nil {
@@ -195,4 +200,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("ece6dab8", "[[(exploded, explode) => async () => { exploded.set((await explode.call())); }, [\"sb\", \"p\"]], [(explode) => explode.pending(), [\"p\"]], [(explode) => explode.failed(), [\"p\"]]]")
 	templstackref.RegisterCaptures("ece6dab8", [][]string{{"sb", "p"}, {"p"}, {"p"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/error_hook.Home", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_exploded = b.state(\"b\", (false));\no += \"<h1>Error hook</h1><ul><li><a href=\\\"/broken\\\">/broken</a> fails (500, reported)</li><li><a href=\\\"/refused\\\">/refused</a> chooses 403 (not reported)</li><li><a href=\\\"/failures\\\">/failures</a> lists what the hook was told</li></ul><button class=\\\"explode\\\"\";\no += b.on(\"e\", \"click\", \"ece6dab8.0\", [v_exploded, c0]);\no += b.attr(\"disabled\", false, \"ece6dab8.1\", [c0]);\no += \">Call a procedure that panics</button><p class=\\\"failed\\\">\";\no += b.text(\"ece6dab8.2\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()")
 }

@@ -54,7 +54,7 @@ type Config struct {
 	//
 	// and, with T and Worker types of its own:
 	//
-	//	type TreeSpec struct{ Name, Path, Package string; Pages, Imports []string }
+	//	type TreeSpec struct{ Name, Path, Package string; Pages, Imports []string; Views map[string]string }
 	//	func Tree(spec TreeSpec) *T
 	//	func InTree(r *http.Request, t *T) *http.Request
 	//	func TreeWorker(t *T, next http.Handler, w Worker) http.Handler
@@ -77,6 +77,10 @@ type Config struct {
 	// when there is no such package. It checks the paths of
 	// //templstack:attach. Nil knows none: every attachment is an error.
 	Package func(importPath string) (name string, ok bool)
+	// Views writes TreeSpec.Views, the pattern and component of each page
+	// with a page region, for the registry of page views (templgen's page
+	// check).
+	Views bool
 }
 
 // Dir is one directory of a route tree, which is one Go package.

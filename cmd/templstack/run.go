@@ -22,7 +22,7 @@ import (
 	"github.com/yspoof/templstack/internal/templgen"
 )
 
-const usage = "usage: templstack generate [directory...]\n       templstack dev [package] [-- args...]\n       templstack daisyui [directory]\nenvironment: TEMPLSTACK_TAILWIND, TEMPLSTACK_TAILWIND_SHA256 (see docs/styles.md)\n"
+const usage = "usage: templstack generate [-explain] [directory...]\n       templstack dev [package] [-- args...]\n       templstack daisyui [directory]\nenvironment: TEMPLSTACK_TAILWIND, TEMPLSTACK_TAILWIND_SHA256 (see docs/styles.md)\n"
 
 // run runs the command with args, the arguments after the program name, as
 // if started in the directory wd; ctx ends templstack dev and interrupts templstack
@@ -36,7 +36,7 @@ func run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 	}
 	switch args[0] {
 	case "generate":
-		return runGenerate(ctx, args[1:], wd, stderr)
+		return runGenerate(ctx, args[1:], wd, stdout, stderr)
 	case "dev":
 		return runDev(ctx, args[1:], wd, stdout, stderr)
 	case "daisyui":
@@ -46,10 +46,11 @@ func run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 	return 2
 }
 
-func runGenerate(ctx context.Context, args []string, wd string, stderr io.Writer) int {
+func runGenerate(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("generate", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprint(stderr, usage) }
+	explain := flags.Bool("explain", false, "")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
@@ -57,12 +58,76 @@ func runGenerate(ctx context.Context, args []string, wd string, stderr io.Writer
 	if len(roots) == 0 {
 		roots = []string{"."}
 	}
-	written, ok := generateAll(ctx, roots, wd, stderr)
+	c := newCommand(wd, stderr)
+	written, ok := c.generateAll(ctx, roots)
 	if !ok {
 		return 1
 	}
 	warnIgnored(ctx, written, stderr)
+	if *explain {
+		c.explain(stdout)
+	}
 	return 0
+}
+
+// explain prints, for each route tree generated, one line per page, sorted
+// by pattern: PATTERN  COMPONENT  view, for a page that has a view
+// (templgen's page check), or PATTERN  COMPONENT  server: WHAT, for a page
+// the server alone renders, and then how many pages have a view. A page
+// with a view gets a note line for each resource read its view evaluates
+// itself (Verdict.Notes).
+func (c *command) explain(w io.Writer) {
+	verdicts := c.gen.Verdicts()
+	for _, tree := range c.gen.Trees() {
+		fmt.Fprintf(w, "route tree %s\n", c.rel(tree.Root))
+		views := 0
+		for _, p := range tree.Pages {
+			verdict := pageVerdict(p, verdicts)
+			if verdict == "view" {
+				views++
+			}
+			fmt.Fprintf(w, "%s  %s  %s\n", p.Pattern, p.Component, verdict)
+			if verdict == "view" {
+				for _, note := range verdicts[p.Component].Notes {
+					fmt.Fprintf(w, "  note: the view reads %s, which the server alone reads today: when views navigate, its whole result and every branch that depends on it reach the browser\n", note)
+				}
+			}
+		}
+		fmt.Fprintf(w, "pages with a view: %d of %d (used by the development check only)\n", views, len(tree.Pages))
+	}
+}
+
+// pageVerdict returns "view" for the page p, or "server: " and what keeps
+// the server rendering it alone. A page without a verdict is no template:
+// the page check judges every page template of a package generated.
+func pageVerdict(p routes.Page, verdicts map[string]templgen.Verdict) string {
+	v, templ := verdicts[p.Component]
+	switch {
+	case !templ:
+		return "server: " + templgen.StopGoFunction
+	case v.Stop == templgen.StopServer:
+		return "server: " + v.Stop
+	case !p.Region:
+		return "server: " + templgen.StopNoRegion
+	case v.Stop != "":
+		return "server: " + v.Stop
+	}
+	return "view"
+}
+
+// generateAll is command.generateAll for a new command.
+func generateAll(ctx context.Context, roots []string, wd string, stderr io.Writer) (written []string, ok bool) {
+	return newCommand(wd, stderr).generateAll(ctx, roots)
+}
+
+// newCommand returns a command run as if started in the directory wd,
+// resolved like the roots, so messages relative to it stay short when it
+// is reached through a symbolic link.
+func newCommand(wd string, stderr io.Writer) *command {
+	if resolved, err := filepath.EvalSymlinks(wd); err == nil {
+		wd = resolved
+	}
+	return &command{wd: wd, stderr: stderr, gen: templgen.NewRun()}
 }
 
 // generateAll generates the templates and route handlers below roots, and
@@ -78,13 +143,7 @@ func runGenerate(ctx context.Context, args []string, wd string, stderr io.Writer
 // all, any other package when it succeeded and imports nothing left
 // unwritten. When ctx ends, generation stops between packages and nothing
 // more is written.
-func generateAll(ctx context.Context, roots []string, wd string, stderr io.Writer) (written []string, ok bool) {
-	// Resolved like the roots, so messages relative to it stay short when
-	// it is reached through a symbolic link.
-	if resolved, err := filepath.EvalSymlinks(wd); err == nil {
-		wd = resolved
-	}
-	c := &command{wd: wd, stderr: stderr, gen: templgen.NewRun()}
+func (c *command) generateAll(ctx context.Context, roots []string) (written []string, ok bool) {
 	dirs := c.packageDirs(roots)
 	links, linkImports := c.treeLinks(dirs)
 	for dir := range links {

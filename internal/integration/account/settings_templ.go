@@ -38,6 +38,11 @@ func Settings() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/integration/account.Settings"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"settings\"><h1>Settings</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -78,4 +83,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("d2f38435", "[[() => () => { $.back(); }, []]]")
 	templstackref.RegisterCaptures("d2f38435", [][]string{{}})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration/account.Settings", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<div id=\\\"settings\\\"><h1>Settings</h1><button class=\\\"back\\\"\";\no += b.on(\"e\", \"click\", \"d2f38435.0\", []);\no += \">Back</button></div>\";\nreturn o;\n}, []];\n})()")
 }

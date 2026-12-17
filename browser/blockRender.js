@@ -199,8 +199,24 @@ export const renderContext = (ctx, slots, flat = false) => {
     },
     /** keep writes KeepRef's attribute; names are joined by spaces. */
     keep: (names) => ` data-templstack-keep="${esc(marker(names).trimEnd())}"`,
-    /** component renders the component of the table entry ref. */
-    component: (ref, ...args) => fn(ref)()(b, ...args),
+    /**
+     * component renders the component of the table entry ref, or the
+     * component ref itself, a function: one a page view holds (blockPage.js).
+     */
+    component: (ref, ...args) => (typeof ref === "function" ? ref : fn(ref))()(b, ...args),
+    /**
+     * block writes a block of a page view (pageSlots) as the server writes
+     * it in the page region: BlockOpen's comment with a live payload, the
+     * block's markup, and BlockClose's comment with the identities of the
+     * State calls the block made, if any.
+     */
+    block(ref, captures) {
+      const at = slots.ids().length;
+      const open = `<!--ts% ${marker(`${ref} ${push({ ref, fn: fn(ref), captures })}`)}-->`;
+      const body = fn(ref)(...captures)(b);
+      const ids = slots.ids().slice(at);
+      return `${open}${body}<!--/ts% ${ids.length === 0 ? token : marker(JSON.stringify(ids))}-->`;
+    },
     /** state, enter and leave: the body's State (blockState). */
     state: (typeText, initial) => slots.state(typeText, initial),
     enter: (key) => slots.enter(key),
@@ -247,6 +263,40 @@ export const segment = (b) => {
 };
 
 /**
+ * makeState makes the signal of a State call of a body the browser renders,
+ * with identity id, under which ctx.signals holds it, or null for none.
+ */
+const makeState = (ctx, id, typeText, initial) => {
+  const type = parseValueType(typeText);
+  const s = signal(initial);
+  signalInfo.set(s, { id, type, typeText, initial: encodeValue(type, initial) });
+  if (id !== null) ctx.signals.set(JSON.stringify(id), s);
+  return s;
+};
+
+/**
+ * pageSlots keeps the state of a page view's render (blockPage.js): each
+ * State call, of the page, a block or a row, takes the next identity of
+ * the page region's scope in render order, "0:N" from 0, as the server's
+ * region numbers them (internal/render/scope.go), so a region the view
+ * renders binds as the server's does. enter and leave do nothing; ids
+ * returns the identities made so far.
+ */
+export const pageSlots = (ctx) => {
+  const ids = [];
+  return {
+    state(typeText, initial) {
+      const id = `0:${ids.length}`;
+      ids.push(id);
+      return makeState(ctx, id, typeText, initial);
+    },
+    enter() {},
+    leave() {},
+    ids: () => ids,
+  };
+};
+
+/**
  * blockState keeps the signals of the State calls of a block's body across
  * its renders. A slot is the path of the call, the key of each row and the
  * index of each branch around it, and its ordinal there. adopt holds the
@@ -261,13 +311,7 @@ export const blockState = (ctx) => {
   let path = [];
   let counts = new Map();
   let adopt = null;
-  const make = (id, typeText, initial) => {
-    const type = parseValueType(typeText);
-    const s = signal(initial);
-    signalInfo.set(s, { id, type, typeText, initial: encodeValue(type, initial) });
-    if (id !== null) ctx.signals.set(JSON.stringify(id), s);
-    return s;
-  };
+  const make = (id, typeText, initial) => makeState(ctx, id, typeText, initial);
   return {
     /** begin starts a run; ids are the identities to adopt, or null. */
     begin(ids) {

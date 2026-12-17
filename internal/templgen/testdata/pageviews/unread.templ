@@ -1,0 +1,15 @@
+package pageviews
+
+import . "github.com/yspoof/templstack/rx"
+
+// Unread has a block that stops: it would publish a field it never shows.
+//
+//templstack:page
+templ Unread() {
+	{{ show := State(ctx, true) }}
+	if show.Get() {
+		for _, p := range people {
+			<li>{ p.Name }</li>
+		}
+	}
+}

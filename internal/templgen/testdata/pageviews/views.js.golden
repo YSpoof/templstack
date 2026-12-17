@@ -1,0 +1,125 @@
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Counter
+(() => {
+const k0 = () => (b, v_label) => {
+let o = "";
+const v_open = b.state("b", (false));
+o += "<button type=\"button\"";
+o += b.on("e", "click", "bcafb01e.0", [v_open]);
+o += ">";
+o += b.esc(((label) => label)(v_label));
+o += "</button> ";
+o += b.block("bcafb01e.5", [v_open, v_label]);
+return o;
+};
+return [() => (b) => {
+let o = "";
+const v_n = b.state("i", (0n));
+const v_name = b.state("t", (""));
+o += "<input";
+o += b.bind("value", ((name) => name)(v_name), null, "");
+o += "> <button type=\"button\"";
+o += b.on("e", "click", "bcafb01e.1", [v_n]);
+o += ">Add</button><p>";
+o += b.text("bcafb01e.2", [v_n]);
+o += " clicks by ";
+o += b.text("bcafb01e.3", [v_name]);
+o += "</p>";
+o += b.block("bcafb01e.6", [v_n]);
+o += b.component(k0, ("first"));
+o += b.component(k0, ("second"));
+return o;
+}, []];
+})();
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Foreign
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<p>";
+o += b.text("00f3e9af.0", [c0]);
+o += " items</p>";
+return o;
+}, ["q"]];
+})();
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Home
+(() => {
+return [() => (b) => {
+let o = "";
+o += "<h1>Home</h1><p class=\"lead\">Text and <b>elements</b></p>";
+return o;
+}, []];
+})();
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Live
+(() => {
+return [() => (b) => {
+let o = "";
+const v_n = b.state("i", (1n));
+o += "<button type=\"button\"";
+o += b.on("e", "click", "e4b8b3ac.0", [v_n]);
+o += ">add</button><p>";
+o += b.text("e4b8b3ac.1", [v_n]);
+o += " clicks</p>";
+o += b.block("e4b8b3ac.2", [v_n]);
+return o;
+}, []];
+})();
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Posts
+(() => {
+return [(c0, c1, c2) => (b) => {
+let o = "";
+const v_query = b.state("t", (""));
+const v_added = b.state("t", (""));
+const v_count = ((countRows) => countRows.get())(c0);
+o += "<p>";
+o += b.esc(((count) => $.itoa(count))(v_count));
+o += " rows</p><input";
+o += b.bind("value", ((query) => query)(v_query), null, "");
+o += "><ul>";
+o += b.block("457ec1f5.2", [c1, v_query]);
+o += "</ul><button type=\"button\"";
+o += b.on("e", "click", "457ec1f5.0", [v_added, c2, v_query]);
+o += ">Add</button><p>";
+o += b.text("457ec1f5.1", [v_added]);
+o += "</p>";
+return o;
+}, ["q", "q", "p"]];
+})();
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews/items/item.Item
+(() => {
+return [(c0, c1) => (b) => {
+let o = "";
+o += "<h1>Item ";
+o += b.esc(String(((id) => id)(c0)));
+o += "</h1>";
+if (((id) => (id > 0n))(c0)) {
+o += "<p>Positive</p>";
+} else {
+o += "<p>Zero</p>";
+}
+{
+  const t1 = ((tags) => $.length(tags))(c1);
+  if (t1 === (0n)) {
+  o += "<i>no tags</i>";
+  } else {
+  o += "<i>tags</i>";
+  }
+}
+o += "<ul>";
+{
+  const s1 = ((tags) => tags)(c1);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_t = s1[i1];
+    o += "<li>";
+    o += b.esc(((t) => t)(v_t));
+  o += "</li>";
+  }
+}
+o += "</ul>";
+return o;
+}, ["i", "[t]"]];
+})();
+

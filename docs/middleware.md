@@ -85,6 +85,24 @@ rendered again and a stream are requests to `/_templstack/...`, where
 one. Declare those in a package whose middleware does not read the path value,
 or pass the token as an argument and check it in the function.
 
+A page's middleware also runs for its page data request (`docs/pageviews.md`),
+off by default (`ui.ServerNavigation(false)` turns it on): a `POST` to the
+page's URL with `X-Templstack-Data: 1` and `Content-Type: application/json`
+(`r.Method == http.MethodPost && r.Header.Get("X-Templstack-Data") == "1"`).
+It is read-only by contract: it
+runs only resources, which may not write (`docs/resources.md`), never a form
+or the page. An application's own CSRF-token or method filter keyed on `POST`
+refuses it unless it lets this form through, which is safe: before any
+middleware it passed the checks of a resource request (`checkPost`: 403
+without `X-Templstack-Request: 1`, which a cross-site form cannot send, for
+`Sec-Fetch-Site` of another site, or an `Origin` that `http.CrossOriginProtection`
+refuses; 412 another build; 415 not JSON). Each resource then runs behind
+its own middleware against the request its endpoint would get, built from
+the request as it arrived: nothing a page's middleware put in the context or
+the header reaches it. Middleware wrapped around `Handler()` instead sees it
+once, at the page's URL: one that decides by path must apply to it the rule
+it applies to `/_templstack/resource/` (`docs/pageviews.md`).
+
 The handler registers a chain for every directory with Go files at or below
 one with middleware, with its package's import path (`main` for a root
 package `main`), and imports each such package, blank when it holds no marked
@@ -226,7 +244,9 @@ in `ui/internal/codetest` pins it):
 
 `ui.CodeRequest(r)` reports whether r is a code request: true for `GET` and
 `HEAD` of a module's address, the router's own test (also a name no module
-has, which is answered 404 without running middleware); false for every other
+has, which is answered 404 without running middleware), and of a page's view
+(`runtime-HASH/view-X.js`, served through the same chain in development
+only, `docs/pageviews.md`); false for every other
 request, the framework's other files, calls, shards, streams and form posts
 included. It reads the method and the path alone, which anyone can send:
 use it to leave out side effects, never to decide access. It is true only

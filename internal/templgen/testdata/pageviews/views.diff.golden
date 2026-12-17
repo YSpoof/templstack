@@ -1,0 +1,58 @@
+=== pageviews/app_templ.go
++ import templstackref "github.com/yspoof/templstack/rx/ref"
++ 
++ import templstackui "github.com/yspoof/templstack/ui/gen"
++ 
++ 		if templstackref.Dev() {
++ 			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Home"); templ_7745c5c3_Err != nil {
++ 				return templ_7745c5c3_Err
++ 			}
++ 		}
++ // init registers the views of the pages of app.templ.
++ func init() {
++ 	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1><p class=\\\"lead\\\">Text and <b>elements</b></p>\";\nreturn o;\n}, []];\n})()")
++ }
++ 
+=== pageviews/counter_templ.go
++ 		if templstackref.Dev() {
++ 			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Counter"); templ_7745c5c3_Err != nil {
++ 				return templ_7745c5c3_Err
++ 			}
++ 		}
++ 	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Counter", "(() => {\nconst k0 = () => (b, v_label) => {\nlet o = \"\";\nconst v_open = b.state(\"b\", (false));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"bcafb01e.0\", [v_open]);\no += \">\";\no += b.esc(((label) => label)(v_label));\no += \"</button> \";\no += b.block(\"bcafb01e.5\", [v_open, v_label]);\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (0n));\nconst v_name = b.state(\"t\", (\"\"));\no += \"<input\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"bcafb01e.1\", [v_n]);\no += \">Add</button><p>\";\no += b.text(\"bcafb01e.2\", [v_n]);\no += \" clicks by \";\no += b.text(\"bcafb01e.3\", [v_name]);\no += \"</p>\";\no += b.block(\"bcafb01e.6\", [v_n]);\no += b.component(k0, (\"first\"));\no += b.component(k0, (\"second\"));\nreturn o;\n}, []];\n})()")
+=== pageviews/foreign_templ.go
++ 		if templstackref.Dev() {
++ 			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Foreign", shared.Items); templ_7745c5c3_Err != nil {
++ 				return templ_7745c5c3_Err
++ 			}
++ 		}
++ 	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Foreign", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"00f3e9af.0\", [c0]);\no += \" items</p>\";\nreturn o;\n}, [\"q\"]];\n})()")
+=== pageviews/live_templ.go
++ 		if templstackref.Dev() {
++ 			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Live"); templ_7745c5c3_Err != nil {
++ 				return templ_7745c5c3_Err
++ 			}
++ 		}
++ 	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Live", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (1n));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"e4b8b3ac.0\", [v_n]);\no += \">add</button><p>\";\no += b.text(\"e4b8b3ac.1\", [v_n]);\no += \" clicks</p>\";\no += b.block(\"e4b8b3ac.2\", [v_n]);\nreturn o;\n}, []];\n})()")
+=== pageviews/posts_templ.go
++ 		if templstackref.Dev() {
++ 			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Posts", countRows, listRows, addRow); templ_7745c5c3_Err != nil {
++ 				return templ_7745c5c3_Err
++ 			}
++ 		}
++ 	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Posts", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_query = b.state(\"t\", (\"\"));\nconst v_added = b.state(\"t\", (\"\"));\nconst v_count = ((countRows) => countRows.get())(c0);\no += \"<p>\";\no += b.esc(((count) => $.itoa(count))(v_count));\no += \" rows</p><input\";\no += b.bind(\"value\", ((query) => query)(v_query), null, \"\");\no += \"><ul>\";\no += b.block(\"457ec1f5.2\", [c1, v_query]);\no += \"</ul><button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"457ec1f5.0\", [v_added, c2, v_query]);\no += \">Add</button><p>\";\no += b.text(\"457ec1f5.1\", [v_added]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\", \"p\"]];\n})()")
+=== item/index_templ.go
++ import templstackref "github.com/yspoof/templstack/rx/ref"
++ 
++ import templstackui "github.com/yspoof/templstack/ui/gen"
++ 
++ 		if templstackref.Dev() {
++ 			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/pageviews/items/item.Item", id, tags); templ_7745c5c3_Err != nil {
++ 				return templ_7745c5c3_Err
++ 			}
++ 		}
++ // init registers the views of the pages of index.templ.
++ func init() {
++ 	templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/pageviews/items/item.Item", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<h1>Item \";\no += b.esc(String(((id) => id)(c0)));\no += \"</h1>\";\nif (((id) => (id > 0n))(c0)) {\no += \"<p>Positive</p>\";\n} else {\no += \"<p>Zero</p>\";\n}\n{\n  const t1 = ((tags) => $.length(tags))(c1);\n  if (t1 === (0n)) {\n  o += \"<i>no tags</i>\";\n  } else {\n  o += \"<i>tags</i>\";\n  }\n}\no += \"<ul>\";\n{\n  const s1 = ((tags) => tags)(c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_t = s1[i1];\n    o += \"<li>\";\n    o += b.esc(((t) => t)(v_t));\n  o += \"</li>\";\n  }\n}\no += \"</ul>\";\nreturn o;\n}, [\"i\", \"[t]\"]];\n})()")
++ }
++ 

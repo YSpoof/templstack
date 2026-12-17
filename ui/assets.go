@@ -176,7 +176,10 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 // unless that middleware is marked publiccode: it is that directory's
 // module, code-ID.js in the runtime directory, served only through the
 // directory's whole middleware chain, private and revalidated on every use
-// (CodeRequest tells such a request). Another
+// (CodeRequest tells such a request). In development mode the view of a
+// page that passed the page check is served the same way, at view-X.js, X
+// named by its content, as the code of its package; elsewhere that name
+// answers 404. Another
 // HASH, an unknown name, or a name spelled with a percent-escape answers
 // 404 with Cache-Control: no-store. Files
 // go gzip-compressed to a browser that accepts it. In development mode it
@@ -240,6 +243,11 @@ func Assets() http.Handler {
 		// A section's code, behind its middleware (code.go).
 		if name, ok := codeAddress(r.URL); ok {
 			serveCode(rw, r, name)
+			return
+		}
+		// A page view, in development mode only (view.go).
+		if name, ok := viewAddress(r.URL); ok {
+			serveView(rw, r, name)
 			return
 		}
 		name, mounted := strings.CutPrefix(r.URL.Path, AssetsPath)

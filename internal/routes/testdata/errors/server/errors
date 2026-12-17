@@ -1,0 +1,4 @@
+app.go:15:1: //templstack:server marks a page: put it beside //templstack:page
+app.go:18:1: //templstack:server takes no arguments
+b/b.go:9:1: //templstack:server takes no arguments
+b/b.go:12:1: //templstack:server marks a page: put it beside //templstack:page

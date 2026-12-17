@@ -1,0 +1,11 @@
+package pageviews
+
+import . "github.com/yspoof/templstack/rx"
+
+// QueryPage declares URL state.
+//
+//templstack:page
+templ QueryPage() {
+	{{ q := Query(ctx, "q", "") }}
+	<p>{ q.Get() }</p>
+}

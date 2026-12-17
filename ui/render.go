@@ -29,7 +29,10 @@ import (
 // X-Templstack-Navigate (see Scripts). Every answer carries
 // Cache-Control: private, no-cache, unless the application set a
 // Cache-Control before. A prefetch of the runtime that carries a flash
-// cookie is answered 204 No Content without running page (Flashed).
+// cookie is answered 204 No Content without running page (Flashed). Once
+// ServerNavigation(false) turned it on, a POST with X-Templstack-Data: 1
+// is a page data request: the answer holds the results of the resource
+// reads its body names, and the page does not render.
 func Page(page func(r *http.Request) templ.Component) http.Handler {
 	return servePage(page, nil)
 }
@@ -50,6 +53,12 @@ func servePage(page func(r *http.Request) templ.Component, errorPages link.Error
 			return
 		}
 		noteEntry(r)
+		// One that formPost passed as a data request is one here too, also
+		// when ServerNavigation changed in between.
+		if _, checked := r.Context().Value(dataKey{}).(*http.Request); checked || isData(r) {
+			serveData(rw, r) // pagedata.go
+			return
+		}
 		if r.Method == http.MethodPost {
 			// A form submission: answered, or the page rendered again for
 			// its failure, with r carrying the outcome.
@@ -176,7 +185,7 @@ func renderErrorPage(errorPages link.ErrorPages, r *http.Request, status int, bu
 func renderPage(page func(r *http.Request) templ.Component, r *http.Request, build, policy string) (out rendered, err error) {
 	defer dropCookies(r, &err)()
 	defer recoverPanic(&err)
-	rc := &render.Context{}
+	rc := &render.Context{RouteView: routeView(r)}
 	rc.KeepTable()
 	ctx, hs := withHead(withBuild(render.With(r.Context(), rc), build))
 	ctx, links := withCodeLinks(ctx)

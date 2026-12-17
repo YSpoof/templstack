@@ -9,6 +9,10 @@ package user
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Likes is the page for /users/{name}/likes.
 //
 //templstack:page
@@ -29,6 +33,11 @@ func Likes(name string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/params/users/user.Likes", name); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"likes\">Likes of ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -51,3 +60,8 @@ func Likes(name string) templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of likes.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/params/users/user.Likes", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"likes\\\">Likes of \";\no += b.esc(((name) => name)(c0));\no += \"</h1>\";\nreturn o;\n}, [\"t\"]];\n})()")
+}

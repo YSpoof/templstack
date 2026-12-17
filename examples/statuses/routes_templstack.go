@@ -277,6 +277,13 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/staff",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/broken":   "github.com/yspoof/templstack/examples/statuses.broken",
+		"/gone":     "github.com/yspoof/templstack/examples/statuses.Gone",
+		"/notfound": "github.com/yspoof/templstack/examples/statuses.NoSuch",
+		"/staff":    "github.com/yspoof/templstack/examples/statuses/staff.Index",
+		"/{$}":      "github.com/yspoof/templstack/examples/statuses.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

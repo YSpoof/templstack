@@ -90,14 +90,17 @@ type resourceResult struct {
 var codeModuleName = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
 
 // parseTable reads a table's JSON by the checks of the browser's
-// parseTable: an object of the members s, f, m and r only, arrays; each
+// parseTable: an object of the members s, f, m, r and v only, arrays; each
 // signal entry [id, TYPE, value] or with a binding, each derived entry
 // [id, "=", REF, PAYLOAD], each identity once; each form entry
 // [NAME, ERRORS] or [NAME, KEY, ERRORS] with a name, a key and string
 // messages, each name and key once; each code module's name well formed;
 // each resource entry [NAME, ARGS, TYPE, VALUE] with a name, an array and
 // a type, each name and arguments once, compared as the browser's keyOf
-// compares them. A repeated member counts last, as JSON.parse keeps it.
+// compares them; the page view of a development render, v, [FILE,
+// PAYLOAD, READS] with a view module's name, an array, and an array of
+// resource entries as r's. A repeated member counts last, as JSON.parse
+// keeps it.
 func parseTable(text string) (parsedTable, bool) {
 	var members map[string]jsontext.Value
 	if json.Unmarshal([]byte(text), &members, jsontext.AllowDuplicateNames(true)) != nil || members == nil {
@@ -106,7 +109,7 @@ func parseTable(text string) (parsedTable, bool) {
 	lists := map[string][]jsontext.Value{}
 	for name, v := range members {
 		var list []jsontext.Value
-		if (name != "s" && name != "f" && name != "m" && name != "r") || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
+		if (name != "s" && name != "f" && name != "m" && name != "r" && name != "v") || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
 			return parsedTable{}, false
 		}
 		lists[name] = list
@@ -133,17 +136,48 @@ func parseTable(text string) (parsedTable, bool) {
 		}
 		instances[instance] = true
 	}
+	var ok bool
+	if tbl.resources, ok = resourceEntries(lists["r"]); !ok {
+		return parsedTable{}, false
+	}
+	if view, has := lists["v"]; has && !viewMemberOK(view) {
+		return parsedTable{}, false
+	}
+	return tbl, true
+}
+
+// resourceEntries reads well-formed resource entries, each name and
+// arguments once.
+func resourceEntries(list []jsontext.Value) ([]resourceResult, bool) {
+	var out []resourceResult
 	sets := map[string]bool{}
-	for _, e := range lists["r"] {
+	for _, e := range list {
 		res, ok := resourceEntryOf(e)
 		key, canonical := canonicalArgs(res.args)
 		if !ok || !canonical || sets[resourceKey(res.name, key)] {
-			return parsedTable{}, false
+			return nil, false
 		}
 		sets[resourceKey(res.name, key)] = true
-		tbl.resources = append(tbl.resources, res)
+		out = append(out, res)
 	}
-	return tbl, true
+	return out, true
+}
+
+// ViewModuleName matches the name of a page view's module in the runtime
+// directory, which ui serves (isViewName in browser/signalTable.js).
+var ViewModuleName = regexp.MustCompile(`^view-[0-9a-f]{24}\.js$`)
+
+// viewMemberOK reports whether v, the entries of member v, is a page view
+// as RecordView writes it: [FILE, PAYLOAD, READS].
+func viewMemberOK(v []jsontext.Value) bool {
+	var file string
+	var reads []jsontext.Value
+	if len(v) != 3 || v[0].Kind() != '"' || json.Unmarshal(v[0], &file) != nil || !ViewModuleName.MatchString(file) ||
+		v[1].Kind() != '[' || v[2].Kind() != '[' || json.Unmarshal(v[2], &reads) != nil {
+		return false
+	}
+	_, ok := resourceEntries(reads)
+	return ok
 }
 
 // canonicalArgs returns the arguments of a resource entry as the browser

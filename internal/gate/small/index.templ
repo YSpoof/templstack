@@ -1,0 +1,12 @@
+package small
+
+import "github.com/yspoof/templstack/internal/gate/data"
+
+// Small is the page for /small: one resource value and static text.
+//
+//templstack:page
+templ Small() {
+	<h1>Small</h1>
+	<p>{ data.Greeting.Get(ctx).Greeting }</p>
+	<p>Static text that no data changes.</p>
+}

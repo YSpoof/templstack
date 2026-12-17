@@ -16,6 +16,10 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Layout wraps every page: a navigation with a typed link, which ends in a
 // slash, and a link to the same page written by hand without it.
 //
@@ -108,6 +112,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/browser/e2e/slashtree.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<h1>Home</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -117,3 +126,8 @@ func Home() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of app.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/browser/e2e/slashtree.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1>\";\nreturn o;\n}, []];\n})()")
+}

@@ -1,0 +1,33 @@
+package pageviews
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// counter is a component of the file with a block of its own.
+templ counter(label string) {
+	{{ open := State(ctx, false) }}
+	<button type="button" { on.Click(func() { open.Set(!open.Get()) })... }>{ label }</button>
+	if open.Get() {
+		<p>{ label } open</p>
+	}
+}
+
+// Counter has a view: page state, a binding, a handler, a block over state
+// with state of its own, and a component with a block, called twice.
+//
+//templstack:page
+templ Counter() {
+	{{ n := State(ctx, 0) }}
+	{{ name := State(ctx, "") }}
+	<input { Bind(name)... }/>
+	<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>Add</button>
+	<p>{ n.Get() } clicks by { name.Get() }</p>
+	if n.Get() > 2 {
+		{{ seen := State(ctx, true) }}
+		<p hidden?={ !seen.Get() }>Many</p>
+	}
+	@counter("first")
+	@counter("second")
+}

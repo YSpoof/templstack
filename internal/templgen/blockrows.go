@@ -17,11 +17,12 @@ import (
 // rowList reports whether the for loop n, which templ writes before next,
 // is a list of rows: in the block's own body, not in the function of a
 // component (whose Go other renders share) nor inside another for loop of
-// the block; its body one element, or one call without children of a
-// component of the file whose body is one element, after declarations
-// that write nothing; and no space written after each row.
+// the block, nor in a page's view, which is no block; its body one element,
+// or one call without children of a component of the file whose body is one
+// element, after declarations that write nothing; and no space written
+// after each row.
 func (bb *blockBuilder) rowList(n *parser.ForExpression, next parser.Node) bool {
-	if bb.component != "" || bb.loops > 0 {
+	if bb.component != "" || bb.loops > 0 || bb.page {
 		return false
 	}
 	row, ok := oneElement(stripEnds(n.Children))

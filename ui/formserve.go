@@ -51,10 +51,17 @@ type checkedKey struct{}
 func init() { link.FormPost = formPost }
 
 // formPost returns h behind checkForm, for the POST of a page of a route
-// tree: the checks run before the page's middleware, so it never sees a
-// forged submission.
+// tree, or behind checkData for a page data request (pagedata.go): the
+// checks run before the page's middleware, so it never sees a forged
+// submission or data request.
 func formPost(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if isData(r) {
+			if checkData(rw, r) {
+				h.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), dataKey{}, entered(r))))
+			}
+			return
+		}
 		f, ok := checkForm(rw, r)
 		if !ok {
 			return

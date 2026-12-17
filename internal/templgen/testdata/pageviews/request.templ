@@ -1,0 +1,10 @@
+package pageviews
+
+import "github.com/yspoof/templstack/ui"
+
+// Request reads the request.
+//
+//templstack:page
+templ Request() {
+	<p>{ ui.Request(ctx).URL.Path }</p>
+}

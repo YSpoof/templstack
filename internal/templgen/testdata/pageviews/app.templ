@@ -1,0 +1,26 @@
+package pageviews
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page but Bare.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home has a view: text and elements.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+	<p class="lead">Text and <b>elements</b></p>
+}

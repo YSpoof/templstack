@@ -1,0 +1,37 @@
+package pageparams
+
+// Slug is a string type without UnmarshalText.
+type Slug string
+
+// Plain takes the parameter types a view takes.
+//
+//templstack:page
+templ Plain(a string, b int, c []string) {
+	<p>{ a } { b } { len(c) }</p>
+}
+
+// Float takes a float64.
+//
+//templstack:page
+templ Float(x float64) {
+	<p>Float</p>
+}
+
+// Named takes a named string type.
+//
+//templstack:page
+templ Named(s Slug) {
+	<p>Named</p>
+}
+
+// Optional takes a pointer.
+//
+//templstack:page
+templ Optional(n *int) {
+	<p>Optional</p>
+}
+
+// notPage is a component: no verdict.
+templ notPage() {
+	<p>Component</p>
+}

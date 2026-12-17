@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/a-h/templ/parser/v2"
+
 	"github.com/yspoof/templstack/internal/gosrc"
 	"github.com/yspoof/templstack/internal/transpile"
 )
@@ -130,14 +132,21 @@ type rewriter struct {
 	// once the blocks are built; built are the statements of those blocks.
 	lateRows []transpile.LateWrite
 	built    []ast.Stmt
+	// pageBlocks are the candidates' blocks, built or stopped, for the
+	// pages' views (pageview.go); views are the views the file registers.
+	pageBlocks map[parser.Node]*pageBlock
+	views      []pageView
 }
 
 // rewrite returns the file's generated Go with every marker call in its
 // generated form and, when any expression was translated, the expression
 // table registered in an init function, and the warnings about markers that
-// stay as they are. A file without markers is returned unchanged.
-func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) string) (src []byte, errs, warns ErrorList) {
-	r := &rewriter{f: f, pkg: pkg, key: key, where: where}
+// stay as they are. A file without markers is returned unchanged. It
+// records the verdicts of the file's pages and their views in f.verdicts
+// and f.views; pkgPath is the package's import path.
+func (f *file) rewrite(pkg *gosrc.Package, pkgPath, key string, where func(token.Pos) string) (src []byte, errs, warns ErrorList) {
+	r := &rewriter{f: f, pkg: pkg, key: key, where: where, pageBlocks: map[parser.Node]*pageBlock{}}
+	f.verdicts, f.views = nil, nil
 	var err *Error
 	if r.ast, r.tf, err = f.syntax(pkg); err != nil {
 		return nil, ErrorList{*err}, nil
@@ -183,6 +192,11 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 	r.derivedWaits()
 	if len(r.errs) == 0 {
 		edits = append(edits, r.blocks()...)
+		f.verdicts, f.views = r.pageChecks(pkgPath)
+		if registerViews {
+			r.views = f.views
+			edits = append(edits, r.viewRecords()...)
+		}
 		// A read in a marker call of a block is in that call's text.
 		kept := outside(r.reads, append(slices.Clone(edits), forms...))
 		for _, e := range kept {
@@ -209,11 +223,14 @@ func (f *file) rewrite(pkg *gosrc.Package, key string, where func(token.Pos) str
 	edits = append(append(r.unusedImports(), edits...), r.ownImports())
 	out := apply(f.src, edits)
 	f.edits = edits
-	if len(r.table) > 0 {
+	switch {
+	case len(r.table) > 0:
 		source := "[" + strings.Join(r.table, ", ") + "]"
 		out = fmt.Appendf(out, "\n// init registers the JavaScript of the reactive expressions of %s, and the types of their captures.\n"+
-			"func init() {\n\ttemplstackui.RegisterScript(%q, %s)\n\t%s.RegisterCaptures(%q, [][]string{%s})\n}\n",
-			path.Base(f.templPath), key, strconv.Quote(source), refAlias, key, strings.Join(r.types, ", "))
+			"func init() {\n\ttemplstackui.RegisterScript(%q, %s)\n\t%s.RegisterCaptures(%q, [][]string{%s})\n%s}\n",
+			path.Base(f.templPath), key, strconv.Quote(source), refAlias, key, strings.Join(r.types, ", "), r.viewRegistrations())
+	case len(r.views) > 0:
+		out = fmt.Appendf(out, "\n// init registers the views of the pages of %s.\nfunc init() {\n%s}\n", path.Base(f.templPath), r.viewRegistrations())
 	}
 	return out, nil, r.warns
 }

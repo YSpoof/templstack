@@ -1,0 +1,38 @@
+package data
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps the pages of this directory and those below: they have a
+// page region, so a page whose body qualifies has a view.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Data</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Index is the page for /data: the rows of the first page of Posts.
+//
+//templstack:page
+templ Index() {
+	<ul>
+		for _, r := range Posts.Get(ctx, 1) {
+			<li>{ strconv.Itoa(r.ID) }: { r.Title }</li>
+		}
+	</ul>
+}

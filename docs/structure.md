@@ -196,6 +196,10 @@ made is not sent to the server, kept in a snapshot or carried by
 | `on.Mount`, `on.Visible`, `on.SizeChange`, `on.Interval`, `@Effect`, `Keep` | `Markers` |
 | `Class`, `Style` | `Toggles` |
 | `Bind`, `BindGroup`, on any field, on `details` and a contenteditable element | `Binds` |
+| a page's view only (`docs/pageviews.md`): `{{ x := State(ctx, v) }}` at page level | `PageState` in `internal/coherence/pages` |
+| a page's view only: a block in the page or in a component of the file it calls | `PageBlocks`, `ComponentBlocks` |
+| a page's view only: a resource or procedure, read in `{{ }}`, an expression or a handler | `PageResources`, `PageProcedures` |
+| a page's view only: the page's parameters of type string, int or []string | `PageParams` |
 
 The generator's construct table (`internal/templgen/blockcheck.go`) is this
 list: the builder asks it for every construct it writes, and a test fails
@@ -213,6 +217,7 @@ app.templ:12:3: warning: reads state but is rendered once on the server; the bro
 | a shard placed with `Component`, `Defer` or `Lazy` | places a shard |
 | a form's `Attrs`, `Field`, `ErrorFor` | spreads a form's attributes |
 | `ui.Head`, `ui.Scripts`, `ui.Styles` | calls ui.Head |
+| `ui.Fail`, `ui.Redirect`, `ui.Moved`, `ui.NotFound` | calls ui.Fail: move the decision into a resource (cx.Fail, cx.Redirect) |
 | `Derived`, `Ref`, `Query`, `LocalStorage`, `SessionStorage`, `Snapshot` declared inside | declares a derived value, an element reference, ... |
 | an element reference's `.Attr()` | places an element reference |
 | `State` inside a shard (also in a component the block calls), or in a row without a key | declares state inside a shard; ... in a row whose element has no data-templstack-key or id |

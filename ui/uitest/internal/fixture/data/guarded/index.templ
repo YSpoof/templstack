@@ -1,0 +1,8 @@
+package guarded
+
+// Index is the page for /data/guarded: the secret.
+//
+//templstack:page
+templ Index() {
+	<p>{ Secret.Get(ctx) }</p>
+}

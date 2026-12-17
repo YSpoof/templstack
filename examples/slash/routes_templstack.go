@@ -275,6 +275,12 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/posts/{}",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/about":      "github.com/yspoof/templstack/examples/slash.About",
+		"/posts":      "github.com/yspoof/templstack/examples/slash/posts.Index",
+		"/posts/{id}": "github.com/yspoof/templstack/examples/slash/posts.Post",
+		"/{$}":        "github.com/yspoof/templstack/examples/slash.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,9 +28,23 @@ func TestBlockConstructsCovered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A page's rows have their cases in the pages suite, its subdirectories
+	// included.
+	var pageCases []byte
+	err = filepath.WalkDir("../coherence/pages/view", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(name) != ".templ" {
+			return err
+		}
+		data, err := os.ReadFile(name)
+		pageCases = append(pageCases, data...)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	// The keys the builder asks for (allow) are exactly the allowed rows'.
 	var source []byte
-	for _, name := range []string{"blockjs.go", "blockmarkers.go", "blockcalls.go"} {
+	for _, name := range []string{"blockjs.go", "blockcapture.go", "blockmarkers.go", "blockcalls.go", "pageview.go"} {
 		data, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -48,8 +63,12 @@ func TestBlockConstructsCovered(t *testing.T) {
 			t.Errorf("%s: the builder never asks for %q", c.name, c.key)
 		}
 		delete(used, c.key)
+		suite := cases
+		if c.page {
+			suite = pageCases
+		}
 		for _, name := range c.cases {
-			if !regexp.MustCompile(`(?m)^templ ` + name + `\(`).Match(cases) {
+			if !regexp.MustCompile(`(?m)^templ ` + name + `\(`).Match(suite) {
 				t.Errorf("%s: the coherence suite has no case %s", c.name, name)
 			}
 		}

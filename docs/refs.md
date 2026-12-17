@@ -29,8 +29,8 @@ already true also needs `on.Mount(func() { if open.Get() { dialog.ShowModal() } 
 on the dialog (`docs/reactivity.md`, "Effects").
 
 `Ref(ctx)` returns an `ElementRef` of the render, and `{ r.Attr()... }` names
-the element it is spread on. Each method but `ScrollToChild` is one DOM
-method:
+the element it is spread on. Each method but `FocusFirst`, `FocusLast` and
+`ScrollToChild` is one DOM method:
 
 | Method | DOM |
 | --- | --- |

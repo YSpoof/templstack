@@ -1,0 +1,27 @@
+package pageviews
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Posts has a view: resources read in {{ }} and in a block, a procedure in
+// a handler.
+//
+//templstack:page
+templ Posts() {
+	{{ query := State(ctx, "") }}
+	{{ added := State(ctx, "") }}
+	{{ count := countRows.Get(ctx) }}
+	<p>{ strconv.Itoa(count) } rows</p>
+	<input { Bind(query)... }/>
+	<ul>
+		for _, r := range listRows.Get(ctx, query.Get()) {
+			<li data-templstack-key={ r.ID }>{ r.Title }</li>
+		}
+	</ul>
+	<button type="button" { on.Click(func() { added.Set(addRow.Call(query.Get())) })... }>Add</button>
+	<p>{ added.Get() }</p>
+}

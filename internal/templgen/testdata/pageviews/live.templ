@@ -1,0 +1,19 @@
+package pageviews
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Live has a view: live state is state to a page's view, its initial
+// value written and followed as State's.
+//
+//templstack:page
+templ Live() {
+	{{ n := LiveState(ctx, 1) }}
+	<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>add</button>
+	<p>{ n.Get() } clicks</p>
+	if n.Get() > 2 {
+		<p>many</p>
+	}
+}

@@ -12,6 +12,10 @@ import (
 
 	templstackc "github.com/a-h/templ"
 	templstackui "github.com/yspoof/templstack/ui/gen"
+	templstackr_data "github.com/yspoof/templstack/ui/uitest/internal/fixture/data"
+	templstackr_data__guarded "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded"
+	templstackr_data__guarded__login "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded/login"
+	templstackr_data__shares__share "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/shares/share"
 )
 
 // Handler serves every page of the route tree inside its layouts, its
@@ -60,7 +64,7 @@ func Handler() http.Handler {
 			return
 		}
 		if route == nil {
-			templstackui.RouteNotFound(templstackNotFound).ServeHTTP(w, r)
+			templstackMissing(r).ServeHTTP(w, r)
 			return
 		}
 		if served != escaped {
@@ -102,6 +106,30 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /data", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(templstackr_data.Layout(), templstackui.PageRegion(templstackr_data.Index()))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	}))
+	templstackPage(templstackMux, "GET /data/guarded", true, templstackui.Behind(templstackM_data__guarded, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(templstackr_data.Layout(), templstackui.PageRegion(templstackr_data__guarded.Index()))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackPage(templstackMux, "GET /data/guarded/login", true, templstackui.Behind(templstackM_data__guarded__login, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(templstackr_data.Layout(), templstackui.PageRegion(templstackr_data__guarded__login.Index()))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
+	templstackPage(templstackMux, "GET /data/shares/{token}", true, templstackui.Behind(templstackM_data__shares__share, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackString(templstackR.PathValue("token"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackui.Wrap(templstackr_data.Layout(), templstackui.PageRegion(templstackr_data__shares__share.Index(templstackP1)))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	})))
 	templstackPage(templstackMux, "GET /members", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return Members()
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
@@ -267,6 +295,27 @@ func templstackCanonical(p string) string {
 	return clean
 }
 
+// The middleware of each directory at or below one that declares some,
+// outermost first. Procedures and shards created by code of the directory's
+// package are served behind it too.
+var templstackM_data__guarded = templstackui.Chain(nil, "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded", templstackr_data__guarded.Guard)
+var templstackM_data__guarded__login = templstackui.Chain(templstackM_data__guarded, "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded/login")
+var templstackM_data__shares__share = templstackui.Chain(nil, "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/shares/share", templstackr_data__shares__share.RequireToken)
+
+// templstackMissing serves a path that names no page, behind the middleware
+// of the deepest directory, not a group, whose URL starts the path.
+func templstackMissing(templstackR *http.Request) http.Handler {
+	templstackH := templstackui.RouteNotFound(templstackNotFound)
+	templstackS := templstackSegments(templstackR)
+	switch {
+	case len(templstackS) >= 3 && templstackS[0] == "data" && templstackS[1] == "shares" && templstackS[2] != "":
+		return templstackui.Behind(templstackM_data__shares__share, templstackH)
+	case len(templstackS) >= 2 && templstackS[0] == "data" && templstackS[1] == "guarded":
+		return templstackui.Behind(templstackM_data__guarded, templstackH)
+	}
+	return templstackH
+}
+
 // templstackTree is this route tree: its handler serves its pages, the URL
 // patterns of the pages in pages.js, so that the browser runtime follows
 // links to them in place (after a !, the paths of endpoints that a page
@@ -280,6 +329,10 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Package: "fixture",
 	Pages: []string{
 		"/",
+		"/data",
+		"/data/guarded",
+		"/data/guarded/login",
+		"/data/shares/{}",
 		"/members",
 		"/signin",
 		"/signup",
@@ -288,6 +341,12 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/welcome",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/data":                "github.com/yspoof/templstack/ui/uitest/internal/fixture/data.Index",
+		"/data/guarded":        "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded.Index",
+		"/data/guarded/login":  "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded/login.Index",
+		"/data/shares/{token}": "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/shares/share.Index",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

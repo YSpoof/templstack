@@ -44,6 +44,17 @@ func RegisterPages(patterns ...string) { ui.RegisterPages(patterns...) }
 // panics.
 func RegisterScript(key, source string) { link.RegisterScript(key, source) }
 
+// RegisterView adds the view of the page component key, its qualified name
+// (import path, dot, name), which passed the generator's page check: the
+// page's body as one browser function. The file calls it from init. source
+// is a JavaScript table entry [FUNCTION, TYPES] whose function takes the
+// page's captures, its parameters then the resources and procedures it
+// reads, as PageView in rx/ref records them. In this stage a view serves
+// the development check only: it is served in development mode alone, and
+// changes nothing a page, exprs.js or pages.js holds. A key registered twice
+// with another source panics.
+func RegisterView(key, source string) { link.RegisterView(key, source) }
+
 // RegisterStyles sets the program's stylesheet, which ui.Styles links and
 // ui.Assets serves. styles_templstack.go, generated from styles/app.css of
 // a route tree, calls it from init with the built CSS. Another stylesheet

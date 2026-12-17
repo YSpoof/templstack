@@ -6,7 +6,8 @@
 //
 // (m names the code modules the markers' expressions are in: code.js; r
 // holds the results of the resources the render's browser reads, each
-// [NAME, ARGS, TYPE, VALUE]: resource.js), and
+// [NAME, ARGS, TYPE, VALUE]: resource.js; v, in development only, the
+// page's view: blockPage.js), and
 // the markers refer to them, a signal or derived value as [id], a form
 // by its name, an instance of a form with a key (ui.Form.At) as [NAME, KEY],
 // whose entry is [NAME, KEY, ERRORS]. A page holds its table before the body's end tag, a shard
@@ -108,6 +109,12 @@ export const formParts = (e) => {
 export const isCodeName = (name) => typeof name === "string" && /^code-[0-9a-f]{24}\.js$/.test(name);
 
 /**
+ * isViewName reports whether name can name a page's view module
+ * (blockPage.js): view-, 24 lowercase hexadecimal digits, .js.
+ */
+export const isViewName = (name) => typeof name === "string" && /^view-[0-9a-f]{24}\.js$/.test(name);
+
+/**
  * sorted returns an encoded value with the keys of every object in sorted
  * order: the server writes a struct's fields in declaration order, the
  * translated code builds objects in any.
@@ -135,20 +142,48 @@ export const keyOf = (args) => JSON.stringify(sorted(args));
 const isResourceEntry = (e) => Array.isArray(e) && e.length === 4 && isName(e[0]) && Array.isArray(e[1]) && typeof e[2] === "string";
 
 /**
+ * checkResources checks entries, resource results: each well formed, each
+ * name and arguments (keyOf) once. It returns entries.
+ */
+const checkResources = (entries) => {
+  const sets = new Set();
+  for (const entry of entries) {
+    if (!isResourceEntry(entry)) throw new Error(`malformed resource entry ${JSON.stringify(entry)}`);
+    const set = JSON.stringify([entry[0], keyOf(entry[1])]);
+    if (sets.has(set)) throw new Error(`resource set ${set} twice`);
+    sets.add(set);
+  }
+  return entries;
+};
+
+/**
+ * parseView reads member v, the page's view, which the server writes in
+ * development for a page that has one: [FILE, PAYLOAD, READS], the name of
+ * the view's module, the payload of its captures as a marker's, and the
+ * results of every resource read of the page region's render, as member r
+ * holds them. It returns { file, payload, reads }.
+ */
+const parseView = (v) => {
+  if (v.length !== 3 || !isViewName(v[0]) || !Array.isArray(v[1]) || !Array.isArray(v[2])) throw new Error(`malformed page view ${JSON.stringify(v)}`);
+  return { file: v[0], payload: v[1], reads: checkResources(v[2]) };
+};
+
+/**
  * parseTable reads the JSON of a table and checks it whole: members s, f,
- * m and r only, arrays; each signal or derived entry well formed, each identity
- * once; each form entry [NAME, ERRORS] or [NAME, KEY, ERRORS], each name and
- * key once, keyed by instanceKey; each code module name well formed; each
- * resource entry well formed, each name and arguments (keyOf) once. It
- * throws for a table that fails any check. The values are checked when a
- * reference decodes them, against the type the expression expects, and a
- * resource's when the cache is filled.
+ * m, r and v only, arrays; each signal or derived entry well formed, each
+ * identity once; each form entry [NAME, ERRORS] or [NAME, KEY, ERRORS], each
+ * name and key once, keyed by instanceKey; each code module name well
+ * formed; each resource entry well formed, each name and arguments (keyOf)
+ * once; the page's view (parseView), null without one. It throws for a
+ * table that fails any check. The values are checked when a reference
+ * decodes them, against the type the expression expects, and a resource's
+ * when the cache is filled.
  */
 export const parseTable = (text) => {
   const table = JSON.parse(text);
   if (table === null || typeof table !== "object" || Array.isArray(table)) throw new Error("a signal table is an object");
   for (const member of Object.keys(table)) {
-    if (member !== "s" && member !== "f" && member !== "m" && member !== "r") throw new Error(`unknown member ${JSON.stringify(member)}`);
+    if (!["s", "f", "m", "r", "v"].includes(member)) throw new Error(`unknown member ${JSON.stringify(member)}`);
     if (!Array.isArray(table[member])) throw new Error(`member ${member} is not an array`);
   }
   const signals = new Map();
@@ -169,15 +204,9 @@ export const parseTable = (text) => {
   }
   const code = table.m ?? [];
   for (const name of code) if (!isCodeName(name)) throw new Error(`malformed code module ${JSON.stringify(name)}`);
-  const resources = table.r ?? [];
-  const sets = new Set();
-  for (const entry of resources) {
-    if (!isResourceEntry(entry)) throw new Error(`malformed resource entry ${JSON.stringify(entry)}`);
-    const set = JSON.stringify([entry[0], keyOf(entry[1])]);
-    if (sets.has(set)) throw new Error(`resource set ${set} twice`);
-    sets.add(set);
-  }
-  return { signals, forms, code, resources };
+  const resources = checkResources(table.r ?? []);
+  const view = table.v === undefined ? null : parseView(table.v);
+  return { signals, forms, code, resources, view };
 };
 
 /**
@@ -219,7 +248,7 @@ export const dropTable = (nodes, token) => {
  * whole, reported once.
  */
 export const takeTable = (nodes, token) => {
-  const state = { signals: null, forms: null, resources: null, problem: "missing", reported: false };
+  const state = { signals: null, forms: null, resources: null, view: null, problem: "missing", reported: false };
   const [node, rest] = dropTable(nodes, token);
   if (node === null) return [state, rest];
   try {
@@ -259,6 +288,7 @@ export const releaseTable = (state) => {
   state.signals = null;
   state.forms = null;
   state.resources = null;
+  state.view = null;
   state.problem = "released";
 };
 

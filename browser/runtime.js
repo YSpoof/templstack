@@ -30,8 +30,8 @@ import { applyCarried, carriedValues } from "./carry.js";
 import { dropTable, pageTable, releaseTable, reportSkipped, takeTable } from "./signalTable.js";
 import { importCode, installCode, loadPageCode } from "./code.js";
 import { between, rerender } from "./rerender.js";
-import { bindBlock, blockStart } from "./block.js";
-import { bindRegion, keepShard, regionMarker, startRegion } from "./region.js";
+import { bindBlock, blockStart, checkView, markup, pageComments } from "./block.js";
+import { bindRegion, keepShard, regionMarker, regionOf, startRegion } from "./region.js";
 import { fillResources, resourceCache } from "./resource.js";
 import { bindRows } from "./blockRows.js";
 
@@ -366,6 +366,19 @@ const bindShard = (start, spec, ctx) => {
 };
 
 /**
+ * keepRegion keeps the markup of the page region that starts at start as
+ * the server wrote it, before the walk binds it, for the development check
+ * of the page's view (ctx.viewCheck, start); the first region only.
+ */
+const keepRegion = (start, ctx) => {
+  const check = ctx.viewCheck;
+  if (check === undefined || check.start !== null) return;
+  let end = nextSibling(start);
+  while (end !== null && !isEnd(end, `/${regionMarker}`, ctx)) end = nextSibling(end);
+  if (end !== null) Object.assign(check, { start, server: markup(between(start, end), pageComments) });
+};
+
+/**
  * The comment markers and what binds each; a binder returns the node the
  * walk continues after, or nothing for the next sibling.
  */
@@ -374,7 +387,13 @@ const commentKinds = [
   [effectStart, bindEffect],
   [shardStart, bindShard],
   [blockStart, (start, spec, ctx) => bindBlock(start, spec, ctx, walk)],
-  [`${regionMarker} `, (start, spec, ctx) => bindRegion(start, ctx, walk)],
+  [
+    `${regionMarker} `,
+    (start, spec, ctx) => {
+      keepRegion(start, ctx);
+      return bindRegion(start, ctx, walk);
+    },
+  ],
   ["ts%r ", (anchor, spec, ctx, pass) => bindRows(anchor, ctx, walk, pass)],
 ];
 
@@ -390,11 +409,16 @@ const commentKinds = [
  * template that parses a shard's new content (default: the shard comment's
  * document). The markers resolve their references in the signal table of
  * root (signalTable.js), which is taken out of the document before the walk
- * and dropped after it. Returns the owner of the bindings,
+ * and dropped after it; options.live is the list of live values the @N
+ * payloads name, of a root a page view rendered (blockRender.js), none for
+ * the server's markup. In development (options.dev), with options.importView,
+ * the import of a module beside the runtime, a page whose table names its
+ * view (member v) is checked against its region once bound (blockPage.js).
+ * Returns the owner of the bindings,
  * { signals, dispose() }.
  */
 export const start = (root, table, options = {}) => {
-  const { signals = new Map(), fetch = (...args) => globalThis.fetch(...args), loadFetch = fetch, document = null, token = null, dev = false } = options;
+  const { signals = new Map(), fetch = (...args) => globalThis.fetch(...args), loadFetch = fetch, document = null, token = null, dev = false, live, importView = null } = options;
   const owner = createOwner(signals);
   // procedures holds one procedure object per name for this page, shared by
   // its shards, so all expressions see the same pending and failed state.
@@ -407,13 +431,17 @@ export const start = (root, table, options = {}) => {
   // from the table before the walk; its requests change nothing on the
   // server, so they keep navigation's fetched pages, as a load does.
   const signalTable = pageTable(root, token);
-  const ctx = { table, signals, owner, page: owner, fetch, loadFetch, document, procedures: new Map(), shards: new Map(), forms: new Map(), resources: resourceCache(owner, root, loadFetch), token, dev, view: windowOf(root), root, signalTable };
+  // In development, the check of the page's view takes the region's markup
+  // as the walk meets it (keepRegion), and runs once the page is bound.
+  const viewCheck = dev && importView !== null && signalTable.view !== null ? { view: signalTable.view, start: null, server: null } : undefined;
+  const ctx = { table, signals, owner, page: owner, fetch, loadFetch, document, procedures: new Map(), shards: new Map(), forms: new Map(), resources: resourceCache(owner, root, loadFetch), token, dev, view: windowOf(root), root, signalTable, live, viewCheck };
   fillResources(ctx, signalTable);
   if (nodeType(root) === elementNode) bindElement(root, ctx);
   walk(firstChild(root), null, ctx);
   // The shards' state no marker referred to is held, and sent back.
   holdScoped(ctx, "");
   releaseTable(signalTable);
+  if (viewCheck !== undefined && regionOf(nodeType(root) === 9 ? root : ownerDocument(root))?.start === viewCheck.start) checkView(ctx, viewCheck, importView);
   return owner;
 };
 
@@ -533,7 +561,7 @@ export const boot = async (document, load = loader(document)) => {
   // a redirect answer or ui.Go loads its destination as a document: the
   // page reacts to input before that module has loaded.
   navigateWith(documentNavigation(document));
-  let page = start(document, table, { token, dev, fetch, loadFetch });
+  let page = start(document, table, { token, dev, fetch, loadFetch, importView: load });
   // Storage signals were read while the page was bound (storageState.js):
   // styles may show what they hid until now. A navigation's swap copies the
   // html element's attributes from the new page, so each page marks it.

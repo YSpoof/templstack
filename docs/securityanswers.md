@@ -81,6 +81,38 @@ visitor's page replaces the body: a page that names none compares every
 byte (`docs/layouts.md`, The rule). [`ui/snapshot.go` `namesVisitor`,
 `browser/region.js` `refreshKept`]
 
+## Page data requests
+
+A `POST` to a page's URL with `X-Templstack-Data: 1` (`docs/pageviews.md`)
+is off by default: until `ui.ServerNavigation(false)` the header is ignored
+and the `POST` is answered as without it. Middleware wrapped around
+`Handler()` sees it at the page's URL, never in the endpoint's form: one that
+decides by path must treat it as `/_templstack/resource/` before turning it
+on (`docs/pageviews.md`). No runtime sends it yet. It is a batch of
+resource endpoint calls, `[[NAME, ARGS],...]` (1 to 32), answered only by a
+route tree's page with a view (404 `no-store` otherwise; the page function
+never runs). Before the page's middleware it passes the checks of a
+resource request (403 without `X-Templstack-Request: 1`, cross-site or
+cross-origin; 412 another build; 415 not JSON; 413 over 1 MiB); behind it,
+400 for an empty body, a read twice, bad arguments or a resource the page
+may not read (unknown, of another tree, behind middleware the page's chain
+does not start with: one answer for all three). Then each resource named
+passes its own middleware once, run against the request its endpoint would
+get (`POST /_templstack/resource/NAME`: no path values, no query, the
+visitor's cookies and headers as they arrived, the context without what the
+page's middleware stored), and runs with that request: a middleware that
+decides by a path value, exempts the page's path or passes on a mark of its
+run for the page gives the data request nothing it refuses the endpoint, a
+value an admin section's middleware stores reaches no resource, and a
+refusal answers the whole
+request. Your job: the arguments are the visitor's, as at the endpoint;
+authorise them in the resource. A flash waiting in its cookie is answered
+204. There is no rate limit of its own, and a request naming N resources
+runs their middleware N times: a limiter there should count it as N calls.
+[`ui/pagedata.go`,
+`ui/uitest/pagedata_test.go` `TestPageDataNeverMoreThanTheEndpoint`,
+`ui/pagedata_test.go` `TestPageDataNeverThePageChainsState`]
+
 ## Messages and storage events
 
 `on.Window(on.Message(h))` runs for every `postMessage` sent to the window, from

@@ -9,6 +9,10 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Other is the page for /other: no guard.
 //
 //templstack:page
@@ -29,6 +33,11 @@ func Other() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/leave_guard.Other"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"other\">Another page</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -38,3 +47,8 @@ func Other() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of other.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave_guard.Other", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"other\\\">Another page</h1>\";\nreturn o;\n}, []];\n})()")
+}

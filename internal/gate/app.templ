@@ -1,0 +1,40 @@
+package gate
+
+import "github.com/yspoof/templstack/ui"
+
+// Package gate is the application of the page view gate measurement
+// (gate_test.go): pages written as a page that would show in the browser
+// from its data is written, everything the page region shows coming from
+// route parameters and resource results. /rows/{n} lists n rich rows,
+// /item/{id} shows one item and /small is a small page.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Gate</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav>
+				<a href="/">Home</a>
+				<a href="/rows/50">Rows</a>
+				<a href="/item/7">Item</a>
+				<a href="/small">Small</a>
+			</nav>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+}

@@ -60,6 +60,14 @@ such as a sign-in guard that renders `@ui.Redirect(...)`, comes after the
 function's eager work. Do the check in the function as well, or keep the work
 lazy, inside the component it returns (`docs/server.md`, Redirects).
 
+`//templstack:server` in a page's doc comment, beside `//templstack:page`,
+keeps the page rendered by the server only: it gets no view
+(`docs/pageviews.md`). Above a package clause it covers the pages of that
+directory, not those below. It takes no words: `//templstack:server takes no
+arguments`; in the doc comment of a function without a page directive,
+`templstack generate` reports `//templstack:server marks a page: put it beside
+//templstack:page`.
+
 ## Path parameters
 
 A parameter of a page is a path parameter. When no enclosing directory declares

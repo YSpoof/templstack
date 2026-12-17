@@ -29,7 +29,8 @@ Experimental. What works, each with its guide and its example
 - Handler options, window and document events: `docs/handleroptions.md`,
   `docs/reactivity.md`; `handler_options`, `window_events`.
 - Element references, `ElementByID` for an element of another shard:
-  `docs/refs.md`; `refs`.
+  `docs/refs.md`; `refs`. `FocusFirst` and `FocusLast`, for a menu that takes
+  the focus: `docs/refs.md`; no example.
 - Browser calls from a handler, the clipboard, a timer, vibration, a message
   to the service worker, fullscreen (`ui.CopyText`, `ui.After`, `ui.Vibrate`,
   `ui.PostToWorker`, `ui.ExitFullscreen`), and a carousel with
@@ -38,8 +39,8 @@ Experimental. What works, each with its guide and its example
   (`on.NotEditable`), a delegated list handler that reads the row's data
   (`e.TargetData`), a popover anchored to its button (`ShowPopoverAt`) and a
   line centred inside its panel only (`ScrollToChild(i, AlignCenter)`);
-  one timer for several handlers (`ui.AfterKeyed`): `docs/browsercalls.md`,
-  `docs/refs.md`; `copy`, `carousel`.
+  `docs/browsercalls.md`, `docs/refs.md`; `copy`, `carousel`. One timer for
+  several handlers (`ui.AfterKeyed`): `docs/browsercalls.md`; no example.
 - Triggers, a flash or failed request handled with no script (`on.Flash`,
   `on.Failure`): `docs/triggers.md`; `triggers`, `toasts`.
 - Conditional `e.PreventDefault()` in a handler: `docs/handleroptions.md`;
@@ -66,8 +67,9 @@ Experimental. What works, each with its guide and its example
   `statuses`, `error_hook`.
 - Routing from files (layouts, error pages, groups, parameters, endpoints),
   typed links, a trailing slash by choice: `docs/routing.md`; path rules:
-  `docs/rules.md`; middleware, which also guards its directory's code unless marked `publiccode`:
-  `docs/middleware.md`; `routing`, `layouts`,
+  `docs/rules.md`; middleware, which also guards its directory's code unless marked `publiccode`
+  (the code files load as `exprs-X.js` and `pages-X.js`, named by their
+  content): `docs/middleware.md`; `routing`, `layouts`,
   `params`, `endpoints`, `middleware`, `links`, `rules`, `slash`.
 - Route tree isolation: each `Handler()` serves only its own tree, packages
   attached with `//templstack:attach`, two trees on two listeners behind
@@ -94,11 +96,14 @@ Experimental. What works, each with its guide and its example
 - Refreshing the page in place (`ui.RefreshPage`, `cx.RefreshPage`), what the
   visitor entered and the open dialogs kept: `docs/refresh.md`; `language`.
 - Structure that follows state: `if`, `for` and `switch` whose header reads
-  state rendered again in the browser, with no request; `//templstack:static`:
-  `docs/structure.md`; `structure`, `lists`.
+  state rendered again in the browser, with no request, a list changing row by
+  row; `//templstack:static`: `docs/structure.md`; `structure`, `lists`.
 - Server data a template reads with `res.Get(ctx, args...)`, followed in the
   browser as its arguments change, refreshed after a mutation (resources):
   `docs/resources.md`; `resources`.
+- Page views (experimental): which pages the browser could render from data,
+  checked in development, and the page data request: `docs/pageviews.md`;
+  `resources`.
 - Shards, their state, refresh, updates in place with keyed rows:
   `docs/shards.md`; `shards`, `shard_state`, `refresh`, `morph`.
 - One round trip for a mutation that refreshes shards (`ui.Refreshes`): the
@@ -212,6 +217,11 @@ examples, the browser pages and `internal/integration`, under its own cap.
 - `docs/middleware.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
   a directory, and its code served behind it unless marked `publiccode`; redirects and headers by path; when a shard asks (debounce,
   polling, lazy loading).
+- `docs/layouts.md`, `docs/structure.md`, `docs/resources.md`,
+  `docs/pageviews.md`: layouts that stay on screen across navigations;
+  `if`, `for` and `switch` rendered again in the browser; server data followed
+  in the browser; which pages the browser could render from data
+  (experimental).
 - `docs/singleflight.md`: shards rendered inside a procedure's or a form's
   answer, one round trip (`ui.Refreshes`).
 - `docs/liveshards.md`, `docs/refresh.md`: shards the server renders again

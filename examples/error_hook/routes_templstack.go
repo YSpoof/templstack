@@ -270,6 +270,12 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/refused",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/broken":   "github.com/yspoof/templstack/examples/error_hook.broken",
+		"/failures": "github.com/yspoof/templstack/examples/error_hook.Failures",
+		"/refused":  "github.com/yspoof/templstack/examples/error_hook.Refused",
+		"/{$}":      "github.com/yspoof/templstack/examples/error_hook.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

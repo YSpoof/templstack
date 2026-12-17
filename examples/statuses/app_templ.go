@@ -87,6 +87,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/statuses.Home", join); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		name := State(ctx, "")
 		joined := State(ctx, false)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1>Statuses</h1><ul><li><a href=\"/staff\">/staff</a> asks who you are (401)</li><li><a href=\"/staff?as=ada\">/staff?as=ada</a> is not for ada (403)</li><li><a href=\"/staff?as=grace\">/staff?as=grace</a> is for grace (200)</li><li><a href=\"/gone\">/gone</a> is gone (410)</li><li><a href=\"/notfound\">/notfound</a> has no data (404, its own page)</li><li><a href=\"/broken\">/broken</a> fails (500)</li><li><a href=\"/nowhere\">/nowhere</a> names no page (404)</li></ul><p>The team is ada and grace. Join it as</p>")
@@ -278,4 +283,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("f1f61aaf", "[[(joined, join, name) => async () => { joined.set(false); joined.set((await join.call(name.get()))); }, [\"sb\", \"p\", \"st\"]], [(name, join) => ((name.get() === \"\") || join.pending()), [\"st\", \"p\"]], [(joined) => $.cond(joined.get(), \"Welcome aboard.\", \"\"), [\"sb\"]], [(join) => join.failed(), [\"p\"]]]")
 	templstackref.RegisterCaptures("f1f61aaf", [][]string{{"sb", "p", "st"}, {"st", "p"}, {"sb"}, {"p"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/statuses.Home", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_name = b.state(\"t\", (\"\"));\nconst v_joined = b.state(\"b\", (false));\no += \"<h1>Statuses</h1><ul><li><a href=\\\"/staff\\\">/staff</a> asks who you are (401)</li><li><a href=\\\"/staff?as=ada\\\">/staff?as=ada</a> is not for ada (403)</li><li><a href=\\\"/staff?as=grace\\\">/staff?as=grace</a> is for grace (200)</li><li><a href=\\\"/gone\\\">/gone</a> is gone (410)</li><li><a href=\\\"/notfound\\\">/notfound</a> has no data (404, its own page)</li><li><a href=\\\"/broken\\\">/broken</a> fails (500)</li><li><a href=\\\"/nowhere\\\">/nowhere</a> names no page (404)</li></ul><p>The team is ada and grace. Join it as</p><input type=\\\"text\\\" class=\\\"name\\\" placeholder=\\\"Your name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"> <button class=\\\"join\\\"\";\no += b.on(\"e\", \"click\", \"f1f61aaf.0\", [v_joined, c0, v_name]);\no += b.attr(\"disabled\", false, \"f1f61aaf.1\", [v_name, c0]);\no += \">Join</button><p class=\\\"joined\\\">\";\no += b.text(\"f1f61aaf.2\", [v_joined]);\no += \"</p><p class=\\\"failed\\\">\";\no += b.text(\"f1f61aaf.3\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()")
 }

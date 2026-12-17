@@ -11,6 +11,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/yspoof/templstack/ui"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Layout wraps every page of the tree. Endpoints get no layout.
 //
 //templstack:layout
@@ -77,6 +81,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/endpoints.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1>Endpoints</h1><img class=\"swatch\" src=\"/swatches/e8590c\" alt=\"orange\" width=\"64\" height=\"64\"><p><a href=\"/posts/1\">A post</a>, a page · <a href=\"/posts/feed\">the feed</a>, an endpoint</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -114,3 +123,8 @@ func Missing(status int) templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of app.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/endpoints.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Endpoints</h1><img class=\\\"swatch\\\" src=\\\"/swatches/e8590c\\\" alt=\\\"orange\\\" width=\\\"64\\\" height=\\\"64\\\"><p><a href=\\\"/posts/1\\\">A post</a>, a page \\u00b7 <a href=\\\"/posts/feed\\\">the feed</a>, an endpoint</p>\";\nreturn o;\n}, []];\n})()")
+}

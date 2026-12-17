@@ -665,9 +665,10 @@ export const bind = (spec, ctx, setup) => {
 
 /**
  * liveEntry returns the entry of the live payload "@N" of the marker ref:
- * entry N of ctx.live, the list of live values a block's render in the
- * browser made for its markers (blockRender.js). Only the walk of such a
- * render carries ctx.live; a page or a shard answer cannot name its entries.
+ * entry N of ctx.live, the list of live values a block's or a page view's
+ * render in the browser made for its markers (blockRender.js), a nested
+ * block's comment included. Only the walk of such a render carries
+ * ctx.live; a page or a shard answer cannot name its entries.
  */
 export const liveEntry = (ctx, ref, payload) => {
   check(ctx.live !== undefined, "a live payload outside a render in the browser");

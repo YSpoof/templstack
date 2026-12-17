@@ -53,11 +53,12 @@ Calls:
 | `e.Value()`, `e.Checked()`, `e.Key()`, `e.Detail()`, `e.Open()`, `e.ScrollLeft()` and the other scroll and size methods, `e.ClientX()` and the other pointer methods | read the handler's `Event`; see "Events" |
 | `ui.Go(to)`, `ui.Replace(to)`, `ui.Back()`, `ui.BackOr(to)` | start a navigation in the browser, adding an entry, replacing the current one, going back, or back with `to` when there is no entry to go back to (`docs/redirects.md`); only in a handler or the function of an `Effect`, elsewhere `navigating outside a handler` |
 | `Dispatch(name)`, `Dispatch(name, detail)` | dispatch an event of the application; only in a handler or the function of an `Effect` (`docs/reactivity.md`) |
-| `r.Focus()`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView(options...)`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()`, `r.RequestFullscreen()`, `r.ScrollToChild(i)` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/refs.md`) |
+| `r.Focus()`, `r.FocusFirst(selector)`, `r.FocusLast(selector)`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView(options...)`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.ShowPopoverAt(anchor)`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()`, `r.RequestFullscreen()`, `r.ScrollToChild(i, options...)` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/refs.md`) |
 | `ElementByID("loadButton").Focus()`, and the other methods of a ref | act on the element with that id, found at the call; a constant id, the call written at once, only in a handler or the function of an `Effect` (`docs/refs.md`) |
 | `p.Call(args)` | call the procedure `p` and wait for its result; see "Procedure calls" |
 | `ui.CopyText(text)` | `bool`: copy text to the clipboard and wait for the browser; see `docs/browsercalls.md` |
 | `ui.After(d, func() { ... })` | run a function once after a constant delay; see `docs/browsercalls.md` |
+| `ui.AfterKeyed(key, d, func() { ... })` | the same, with one pending timer per constant key; see `docs/browsercalls.md` |
 | `ui.Vibrate(d...)` | vibrate the device with constant durations; see `docs/browsercalls.md` |
 | `ui.PostToWorker(message)` | post a string to the page's service worker; see `docs/browsercalls.md` |
 | `ui.ExitFullscreen()` | leave fullscreen; see `docs/browsercalls.md` |
@@ -595,8 +596,9 @@ of its own body or inside an expression there. It is rejected:
 
 ## Browser calls
 
-`ui.CopyText`, `ui.After`, `ui.Vibrate` and `ui.PostToWorker` use an
-ability of the browser from a handler: `docs/browsercalls.md`.
+`ui.CopyText`, `ui.After`, `ui.AfterKeyed`, `ui.Vibrate`, `ui.PostToWorker`
+and `ui.ExitFullscreen` use an ability of the browser from a handler:
+`docs/browsercalls.md`.
 
 ## Package functions
 

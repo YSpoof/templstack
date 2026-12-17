@@ -1,0 +1,20 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageState declares state at page level: a counter, a bound text and a
+// class toggle over them.
+//
+//templstack:page
+templ PageState() {
+	{{ n := State(ctx, 2) }}
+	{{ label := State(ctx, "a&b") }}
+	{{ lit := State(ctx, true) }}
+	<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>+</button>
+	<p { Class("shown", "on", lit.Get())... }>{ n.Get() } and { label.Get() }</p>
+	<input { Bind(label)... }/>
+	<input type="checkbox" { Bind(lit)... }/>
+}

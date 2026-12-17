@@ -11,6 +11,10 @@ package tags
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Tag is the page for /tags/{name}; its link is TagsTag(name string). The
 // link escapes name, and the page receives it unchanged.
 //
@@ -32,6 +36,11 @@ func Tag(name string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/links/tags.Tag", name); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"tag\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -54,3 +63,8 @@ func Tag(name string) templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of tag.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/links/tags.Tag", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"tag\\\">\";\no += b.esc(((name) => name)(c0));\no += \"</h1>\";\nreturn o;\n}, [\"t\"]];\n})()")
+}

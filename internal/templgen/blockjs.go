@@ -56,20 +56,11 @@ type blockBuilder struct {
 	calls     []string
 	built     *map[string]*builtComponent
 	called    map[string]bool
-}
-
-// blockCapture is one capture of a block: the Go expression that passes it,
-// its type descriptor, its Go type and where the block first reads it.
-type blockCapture struct {
-	expr, typ string
-	goType    types.Type
-	at        token.Pos
-}
-
-// captureKey identifies a capture: its variable and field path.
-type captureKey struct {
-	root types.Object
-	path string
+	// page builds a page's view (pageview.go), or a component it calls;
+	// notes are then the resource reads the view evaluates itself, which
+	// the server alone reads today (Verdict.Notes).
+	page  bool
+	notes *[]string
 }
 
 // builtComponent is the function of a component a block calls.
@@ -93,33 +84,49 @@ func placeholder(name string) string { return "\x00" + name + "\x00" }
 // expressions of its captures.
 func (bb *blockBuilder) finish() (string, []string) {
 	r := bb.r
+	names := bb.builtNames()
+	refs := map[string]string{}
+	for i, name := range names {
+		ref := r.key + "." + strconv.Itoa(len(r.table)+i)
+		refs[placeholder(name)] = strconv.Quote(ref)
+		r.components[name] = ref
+	}
+	for _, name := range names {
+		r.addSource(resolve((*bb.built)[name].source, refs), nil)
+	}
+	source, exprs, types := bb.function(refs)
+	return r.addSource(source, types), exprs
+}
+
+// builtNames returns the components the builder built, in the order built.
+func (bb *blockBuilder) builtNames() []string {
 	names := make([]string, len(*bb.built))
 	for name, c := range *bb.built {
 		names[c.order] = name
 	}
-	refs := map[string]string{}
-	for i, name := range names {
-		refs[placeholder(name)] = r.key + "." + strconv.Itoa(len(r.table)+i)
+	return names
+}
+
+// resolve returns s with each placeholder of refs replaced by its
+// JavaScript.
+func resolve(s string, refs map[string]string) string {
+	for p, ref := range refs {
+		s = strings.ReplaceAll(s, p, ref)
 	}
-	resolve := func(s string) string {
-		for p, ref := range refs {
-			s = strings.ReplaceAll(s, p, strconv.Quote(ref))
-		}
-		return s
-	}
-	for _, name := range names {
-		r.addSource(resolve((*bb.built)[name].source), nil)
-		r.components[name] = refs[placeholder(name)]
-	}
+	return s
+}
+
+// function returns the builder's function, with the placeholders of refs
+// resolved, and the Go expressions and type descriptors of its captures.
+func (bb *blockBuilder) function(refs map[string]string) (source string, exprs, types []string) {
 	params := make([]string, len(bb.captures))
-	exprs := make([]string, len(bb.captures))
-	types := make([]string, len(bb.captures))
+	exprs = make([]string, len(bb.captures))
+	types = make([]string, len(bb.captures))
 	for i, c := range bb.captures {
 		params[i], exprs[i], types[i] = "c"+strconv.Itoa(i), c.expr, c.typ
 	}
 	bb.flush()
-	source := "(" + strings.Join(params, ", ") + ") => (b) => {\nlet o = \"\";\n" + resolve(bb.out.String()) + "return o;\n}"
-	return r.addSource(source, types), exprs
+	return "(" + strings.Join(params, ", ") + ") => (b) => {\nlet o = \"\";\n" + resolve(bb.out.String(), refs) + "return o;\n}", exprs, types
 }
 
 // addSource appends an entry to the table, with the type descriptors of its
@@ -231,6 +238,9 @@ func (bb *blockBuilder) js(expr ast.Expr, plain bool) (string, transpile.JS) {
 		return "", js
 	}
 	if plain {
+		if bb.pageProduct(js, expr.Pos()) {
+			return "", js
+		}
 		edits, ok := bb.r.productEdits(js)
 		if !ok {
 			bb.failGo(expr.Pos(), "multiplies floating-point values of a type the generated Go cannot name")
@@ -254,31 +264,6 @@ func (bb *blockBuilder) translate(expr ast.Expr) (transpile.JS, bool) {
 	return js, true
 }
 
-// apply returns the JavaScript that calls the translation js with its
-// captures, read at pos.
-func (bb *blockBuilder) apply(js transpile.JS, pos token.Pos) string {
-	if body, ok := strings.CutPrefix(js.Source, "() => "); ok && !strings.HasPrefix(body, "{") {
-		return "(" + body + ")" // nothing to apply
-	}
-	return "(" + js.Source + ")(" + bb.args(js, pos) + ")"
-}
-
-// captureList returns the JavaScript array of the captures of js, read at
-// pos, for a marker's live payload.
-func (bb *blockBuilder) captureList(js transpile.JS, pos token.Pos) string {
-	return "[" + bb.args(js, pos) + "]"
-}
-
-// args returns the JavaScript of the captures of js, read at pos, joined
-// by commas.
-func (bb *blockBuilder) args(js transpile.JS, pos token.Pos) string {
-	args := make([]string, len(js.Captures))
-	for i := range js.Captures {
-		args[i] = bb.capture(js, i, pos)
-	}
-	return strings.Join(args, ", ")
-}
-
 // translationStop stops the block with the translator's first message.
 func (bb *blockBuilder) translationStop(err error, pos token.Pos) {
 	e := errorsOf(err)[0]
@@ -292,49 +277,6 @@ func (bb *blockBuilder) translationStop(err error, pos token.Pos) {
 		}
 	}
 	bb.failGo(pos, "has an expression the browser cannot run: "+msg)
-}
-
-// capture returns the JavaScript of capture i of js, read at pos: a local
-// of the block with its field path, or a capture of the block.
-func (bb *blockBuilder) capture(js transpile.JS, i int, pos token.Pos) string {
-	var root types.Object = js.Captures[i]
-	text, path := js.CaptureExprs[i], ""
-	if dot := strings.IndexByte(text, '.'); dot > 0 && js.Captures[i].IsField() {
-		if scope := bb.r.pkg.Types.Scope().Innermost(pos); scope != nil {
-			if _, obj := scope.LookupParent(text[:dot], pos); obj != nil {
-				if _, isVar := obj.(*types.Var); isVar {
-					root, path = obj, text[dot:]
-				}
-			}
-		}
-	}
-	if name, ok := bb.locals[root]; ok {
-		return name + jsPath(path)
-	}
-	if bb.component != "" {
-		bb.failGo(pos, fmt.Sprintf(stopOutside, bb.component, text))
-		return "undefined"
-	}
-	key := captureKey{root, path}
-	n, ok := bb.byKey[key]
-	if !ok {
-		n = len(bb.captures)
-		bb.byKey[key] = n
-		bb.captures = append(bb.captures, blockCapture{text, js.Types[i], js.Captures[i].Type(), pos})
-	}
-	return "c" + strconv.Itoa(n)
-}
-
-// jsPath writes a field path .A.B in JavaScript.
-func jsPath(path string) string {
-	var b strings.Builder
-	for _, field := range strings.Split(strings.TrimPrefix(path, "."), ".") {
-		if field == "" {
-			continue
-		}
-		b.WriteString("[" + transpile.Quote(field) + "]")
-	}
-	return b.String()
 }
 
 // nodes writes a list of nodes as templ's writeNodes does: all drops every
@@ -411,6 +353,10 @@ func (bb *blockBuilder) node(n, next parser.Node) {
 			bb.write("b.esc(" + text + ")")
 		}
 	case *parser.IfExpression, *parser.ForExpression, *parser.SwitchExpression:
+		if bb.page && bb.r.f.candidates[n] != nil {
+			bb.pageBlock(n)
+			return
+		}
 		bb.structure(n, next)
 	case *parser.GoCode:
 		bb.declaration(n)
@@ -503,6 +449,9 @@ func (bb *blockBuilder) structure(n, next parser.Node) {
 
 // statementOf returns templ's statement of n in the generated Go.
 func (bb *blockBuilder) statementOf(n parser.Node) ast.Stmt {
+	if bb.page {
+		return bb.pageStatement(n)
+	}
 	stmt := bb.r.blockStatement(n, bb.c)
 	if stmt == nil {
 		bb.fail(bb.c.at, "has a structure the generator cannot find in templ's code")

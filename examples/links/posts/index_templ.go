@@ -13,6 +13,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/yspoof/templstack/examples/links/links"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Index is the page for /posts. The link of a page: PostsIndex, its
 // directory path in CamelCase and the page's name.
 //
@@ -34,6 +38,11 @@ func Index() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/links/posts.Index"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Posts</h1><p><a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -56,3 +65,8 @@ func Index() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of index.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/links/posts.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Posts</h1><p><a href=\\\"\";\no += b.esc((() => { const links$PostsPost = (id) => { return links$templstackURL((\"/posts/\" + links$templstackInt(\"PostsPost\", \"id\", id))); }; const links$templstackURL = (s) => { if ((s === \"\")) { return \"/\"; } return s; }; const links$templstackInt = (link, param, v) => { return $.itoa(v); }; return links$PostsPost(1n); })());\no += \"\\\">The first post</a></p>\";\nreturn o;\n}, []];\n})()")
+}

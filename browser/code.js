@@ -5,15 +5,17 @@
 // table of a page or shard answer names the modules its markers use (member
 // m, codeNames in signalTable.js), and nothing of the answer is bound
 // before they are loaded: at start-up beside exprs.js, before the swap of a
-// navigation in place, before a shard answer replaces content.
+// navigation in place, before a shard answer replaces content. In
+// development the same import loads a page's view (member v, blockPage.js).
 
 import { codeNames, isCodeName } from "./signalTable.js";
 import { parseHtml } from "./shardRequest.js";
 
 /**
  * importCode imports the module name the server writes beside this one: a
- * code module, or exprs.js or pages.js under their names by their content
- * (readContentName in bind.js), each checked against its form first.
+ * code module, exprs.js or pages.js under their names by their content
+ * (readContentName in bind.js), or in development a page's view
+ * (blockPage.js), each checked against its form first.
  */
 export const importCode = (name) => import(new URL(name, import.meta.url));
 

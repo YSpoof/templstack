@@ -1,0 +1,15 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageProcedures calls a procedure in a handler.
+//
+//templstack:page
+templ PageProcedures() {
+	{{ out := State(ctx, "") }}
+	<button type="button" { on.Click(func() { out.Set(Rename.Call("x")) })... }>go</button>
+	<p>{ out.Get() }</p>
+}

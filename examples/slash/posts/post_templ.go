@@ -11,6 +11,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "strconv"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Post is the page for /posts/{id}/: the final slash is the form of the
 // address, not part of the value.
 //
@@ -32,6 +36,11 @@ func Post(id int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/slash/posts.Post", id); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Post ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -54,3 +63,8 @@ func Post(id int) templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of post.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/slash/posts.Post", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Post \";\no += b.esc(((id) => $.itoa(id))(c0));\no += \"</h1>\";\nreturn o;\n}, [\"i\"]];\n})()")
+}

@@ -2,8 +2,10 @@ package render
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -12,14 +14,16 @@ import (
 // derived value and form that the render's markers capture is written once,
 // in one comment the render places at its end,
 //
-//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...]}-->
+//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...],"v":[FILE,PAYLOAD,[RESULT,...]]}-->
 //
 // (m names the code modules whose expressions the markers use, which the
 // browser loads before it binds them: UseCode), and its markers refer to
 // them: a signal or derived value as [id], a form
 // by its name, an instance of a form with a key as [NAME, KEY], whose entry
 // is [NAME, KEY, ERRORS]. The member r holds the results of the render's
-// consumer reads of resources (resourceresult.go). A signal entry is [id, TYPE, value] (with URL state's or a
+// consumer reads of resources (resourceresult.go); v, in development mode
+// only, the page view the page region recorded and the region's reads, for
+// the browser's development check (RecordView). A signal entry is [id, TYPE, value] (with URL state's or a
 // snapshot's binding as a fourth member), a derived entry [id, "=", REF,
 // PAYLOAD] whose payload refers to the entries it captures. Each entry holds
 // the value of the render's first capture, in order of first capture; after
@@ -64,6 +68,9 @@ type table struct {
 	// code holds the names of the code modules the render's markers use
 	// (UseCode), sorted.
 	code []string
+	// view is the page view the page region recorded (RecordView), nil
+	// for none.
+	view *viewRecord
 }
 
 // UseCode records that a marker of the render uses a table of the code
@@ -202,14 +209,14 @@ func (rc *Context) FrameTable() string {
 
 // tableComment writes the table comment of signals, the render's forms and
 // the code modules it used and the results of its consumer reads of
-// resources.
+// resources, and in development mode its page view (viewMember).
 func (rc *Context) tableComment(signals []jsontext.Value) string {
-	forms, resources := rc.table.formEntries, rc.resourceEntries(false)
+	forms, resources, view := rc.table.formEntries, rc.resourceEntries(false), rc.viewMember()
 	var code []jsontext.Value
 	for _, name := range rc.table.code {
 		code = append(code, jsontext.Value(`"`+name+`"`)) // code-HEX.js: nothing to escape
 	}
-	if len(signals)+len(forms)+len(code)+len(resources) == 0 {
+	if len(signals)+len(forms)+len(code)+len(resources)+len(view) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -223,8 +230,65 @@ func (rc *Context) tableComment(signals []jsontext.Value) string {
 	writeMember(&b, &sep, "f", forms)
 	writeMember(&b, &sep, "m", code)
 	writeMember(&b, &sep, "r", resources)
+	writeMember(&b, &sep, "v", view)
 	b.WriteString("}-->")
 	return b.String()
+}
+
+// viewRecord is a page view RecordView recorded: its key and the payload of
+// its captures.
+type viewRecord struct{ key, payload string }
+
+// RecordView records, for a page render that keeps a table, the page view
+// key with captures, its parameters and handles: the generated page calls
+// it in development mode (ref.PageView). Only the first record made in the
+// page region's own scope counts; one outside the region, in a shard, in a
+// render without a table or a paused one records nothing. A capture
+// Payload cannot write fails it. Only the view of the render's route
+// (RouteView) is recorded: a page the region calls as a component records
+// its own key, which is not the route's.
+func RecordView(ctx context.Context, key string, captures []any) error {
+	rc := From(ctx)
+	t := rc.recording()
+	if t == nil || t.view != nil || key != rc.RouteView || rc.regionDepth == 0 || rc.scopeIn(ctx).instance != RegionInstance {
+		return nil
+	}
+	payload, err := Payload(captures)
+	if err != nil {
+		return fmt.Errorf("page view %s: %w", key, err)
+	}
+	t.view = &viewRecord{key: key, payload: payload}
+	return nil
+}
+
+// viewMember returns the entries of member v, in development mode for a
+// recorded view of a registered key: FILE, the view's module (ViewFile);
+// PAYLOAD, its captures
+// as written inline; and the array of every read the page region made with
+// a value, consumer or not, [NAME, ARGS, TYPE, VALUE] as member r writes
+// one, in the order of the render's first reads. nil otherwise.
+func (rc *Context) viewMember() []jsontext.Value {
+	if !Dev || rc.table.view == nil {
+		return nil
+	}
+	// A key of no registered view has no module: the browser would refuse
+	// the whole table.
+	name := ViewFile(rc.table.view.key)
+	if name == "" {
+		return nil
+	}
+	file, _ := jsontext.AppendQuote(nil, name) // view-HEX.js: valid UTF-8
+	reads := jsontext.Value{'['}
+	for _, read := range rc.resources.reads {
+		if read.Stop != nil || !read.region {
+			continue
+		}
+		if len(reads) > 1 {
+			reads = append(reads, ',')
+		}
+		reads = append(reads, resourceEntry(read)...)
+	}
+	return []jsontext.Value{file, jsontext.Value(rc.table.view.payload), append(reads, ']')}
 }
 
 // writeMember writes "name":[entries], escaped, after *sep, for entries

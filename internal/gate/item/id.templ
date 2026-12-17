@@ -1,0 +1,41 @@
+package item
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/gate/data"
+)
+
+// Item is the page for /item/{id}: a dozen fields of the resource
+// data.Item and a paragraph of text.
+//
+//templstack:page
+templ Item(id int) {
+	<h1>{ data.Item.Get(ctx, id).Title }</h1>
+	<dl>
+		<dt>Id</dt>
+		<dd>{ data.Item.Get(ctx, id).ID }</dd>
+		<dt>Author</dt>
+		<dd>{ data.Item.Get(ctx, id).Author }</dd>
+		<dt>Editor</dt>
+		<dd>{ data.Item.Get(ctx, id).Editor }</dd>
+		<dt>Created</dt>
+		<dd>{ data.Item.Get(ctx, id).Created }</dd>
+		<dt>Updated</dt>
+		<dd>{ data.Item.Get(ctx, id).Updated }</dd>
+		<dt>Status</dt>
+		<dd class="status" data-status={ data.Item.Get(ctx, id).Status }>{ data.Item.Get(ctx, id).Status }</dd>
+		<dt>Count</dt>
+		<dd>{ strconv.Itoa(data.Item.Get(ctx, id).Count) }</dd>
+		<dt>Rating</dt>
+		<dd>{ strconv.Itoa(data.Item.Get(ctx, id).Rating) } / 5</dd>
+		<dt>Category</dt>
+		<dd>{ data.Item.Get(ctx, id).Category }</dd>
+		<dt>Flagged</dt>
+		if data.Item.Get(ctx, id).Flag {
+			<dd>yes</dd>
+		}
+	</dl>
+	<p class="summary">{ data.Item.Get(ctx, id).Summary }</p>
+	<p class="body">{ data.Item.Get(ctx, id).Body }</p>
+}

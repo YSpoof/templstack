@@ -45,8 +45,9 @@ const isComment = (node, data) => node !== undefined && node !== null && nodeTyp
 /**
  * rowsRecord returns an empty record for a walk to fill (bindRows). made are
  * the lists of the render whose markup the walk binds, whose rows' markers
- * name their live lists; null for the server's markup, whose markers carry
- * their captures. The walk meets the lists in the order of their start
+ * name their live lists; null for markup the block did not render: the
+ * server's, whose markers carry their captures, or a page view's, whose rows'
+ * markers name the view's list, the walk's (blockRender.js flat). The walk meets the lists in the order of their start
  * comments, as the render wrote them: none of them is inside an element the
  * walk does not enter (rowsInPlace). The rows' owners are children of
  * content; the bindings outside rows belong to outside, its child, which
@@ -86,7 +87,7 @@ export const bindRows = (anchor, ctx, walk, pass) => {
   }
   const rows = nodes.map((node, i) => {
     const owner = createOwner(ctx.signals, record.content);
-    walk(node, nextSibling(node), { ...ctx, owner, rows: undefined, live: made?.[i].live }, pass);
+    walk(node, nextSibling(node), { ...ctx, owner, rows: undefined, live: made?.[i].live ?? ctx.live }, pass);
     return { node, owner };
   });
   record.lists.push({ anchor, end, rows });

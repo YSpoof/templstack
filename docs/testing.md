@@ -388,6 +388,41 @@ func TestAddInOneTrip(t *testing.T) {
 answer carries, false for a read the browser does not follow:
 `docs/resources.md`, "Testing".
 
+`c.PageData(path, uitest.Read(res, args...)...)` sends the page data request
+of the page at path (`docs/pageviews.md`): a POST to the page's URL with
+`X-Templstack-Data: 1` and the reads as `[NAME, ARGS]` tuples. It is off by
+default: the test calls `ui.ServerNavigation(false)` first and restores it
+with `t.Cleanup(func() { ui.ServerNavigation(true) })`, never in parallel
+tests; off, the page answers as to a POST without the header. Only a route
+tree's page with a view answers it (404 otherwise). The page's middleware
+runs, then each resource's own, as for its endpoint; the page's function
+and render do not. `a.Item(i)` is read i's item: `Status` is the status the
+resource chose (`cx.Fail`), else 200 with the result `uitest.Value` reads.
+A redirect reads as `a.Redirect()`; a read the page may not make (unknown,
+of another tree, behind middleware the page's chain does not start with)
+answers 400, and one its resource's middleware refuses answers as that
+middleware does.
+
+```go
+func TestDataOfThePage(t *testing.T) {
+	ui.ServerNavigation(false) // the page data request is off by default
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	c := uitest.New(t, Handler())
+	if !c.HasView("/data") {
+		t.Fatal("/data has no view: templstack generate -explain says why")
+	}
+	rows := uitest.Value[[]data.Row](c.PageData("/data", uitest.Read(data.Posts, 1)).Item(0))
+	embedded, _ := uitest.Embedded[[]data.Row](c.Get("/data"), data.Posts, 1)
+	if !reflect.DeepEqual(rows, embedded) {
+		t.Errorf("data %v, embedded %v", rows, embedded)
+	}
+}
+```
+
+`c.HasView("/posts/{id}")` reports whether the page of that route pattern
+passed the page check (`templstack generate -explain` says why not); a
+pattern no route tree has fails the test.
+
 ## Forms
 
 ```go

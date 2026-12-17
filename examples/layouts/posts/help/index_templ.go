@@ -9,6 +9,10 @@ package help
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Index is the page for /posts/help.
 //
 //templstack:page
@@ -29,6 +33,11 @@ func Index() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/layouts/posts/help.Index"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h2>Help</h2><p>Inside the root layout and the help layout, not the posts layout.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -38,3 +47,8 @@ func Index() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of index.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/layouts/posts/help.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h2>Help</h2><p>Inside the root layout and the help layout, not the posts layout.</p>\";\nreturn o;\n}, []];\n})()")
+}

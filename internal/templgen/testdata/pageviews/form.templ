@@ -1,0 +1,8 @@
+package pageviews
+
+// FormHandle reads a form's state.
+//
+//templstack:page
+templ FormHandle() {
+	<p hidden?={ !signup.Pending() }>Sending</p>
+}

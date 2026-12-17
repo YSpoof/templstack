@@ -191,14 +191,25 @@ func declinePrefetch(rw http.ResponseWriter, r *http.Request) bool {
 		!navigates(r) || r.Header.Get(prefetchHeader) != "1" {
 		return false
 	}
+	if !flashWaiting(r) {
+		return false
+	}
+	rw.Header().Set("Cache-Control", "no-store")
+	rw.WriteHeader(http.StatusNoContent)
+	return true
+}
+
+// flashWaiting reports whether the flash cookie of r, which carries the
+// request record (install), holds a flash its tag vouches for; the cookie
+// is then left alone for the page that shows it: a prefetch
+// (declinePrefetch) and a page data request (serveData) decline it.
+func flashWaiting(r *http.Request) bool {
 	rec := render.RequestFrom(r.Context())
 	wire := wireName(rec.PlainCookies(), flashCookie)
 	if c, err := r.Cookie(wire); err != nil || openFlash(wire, c.Value) == nil {
 		return false
 	}
 	rec.Flash(func(f *render.FlashState, _ bool) { f.Carried = false })
-	rw.Header().Set("Cache-Control", "no-store")
-	rw.WriteHeader(http.StatusNoContent)
 	return true
 }
 

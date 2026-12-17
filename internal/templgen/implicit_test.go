@@ -107,7 +107,7 @@ func TestRewrittenErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, errs, _ := f.rewrite(pkg, "0000000a", nil)
+	out, errs, _ := f.rewrite(pkg, "example.com/p", "0000000a", nil)
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}

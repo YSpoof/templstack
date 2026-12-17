@@ -8,7 +8,8 @@ explains them. Every entry was checked against the code.
 | Name | Meaning |
 | --- | --- |
 | `X-Templstack-Page: BUILD` | response: a page the framework rendered, for `GET` and `HEAD`, with `Vary: X-Templstack-Navigate`; `docs/navigation.md`. Request: the build of the page on every request the runtime makes with `X-Templstack-Request: 1`; another build is answered 412 with the server's build, and the page reloads once; `docs/shards.md` |
-| `X-Templstack-Request: 1` | request: required on procedure calls, shard requests and resource requests; `docs/server.md` |
+| `X-Templstack-Request: 1` | request: required on procedure calls, shard requests, resource requests and page data requests; `docs/server.md` |
+| `X-Templstack-Data: 1` | request, on a `POST` to a page's URL, ignored unless `ui.ServerNavigation(false)`: the page data request, `[[NAME, ARGS],...]` (1 to 32 reads), answered by a route tree's page with a view (else 404) with the resource endpoint's items and nothing of the page: a batch of endpoint calls, behind the checks of a resource request, the page's middleware, then each resource's own run against its endpoint's request; `docs/pageviews.md` |
 | `X-Templstack-Token` | response of a shard request: the token of that render; `docs/security.md` |
 | `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md`, `docs/redirects.md` |
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
@@ -33,9 +34,11 @@ explains them. Every entry was checked against the code.
 | `data-templstack-build` | on the script element: the build; `docs/navigation.md` |
 | `data-templstack-head` | on the script element: digest of the head; `docs/navigation.md` |
 | `data-templstack-frame` | on the script element of a page with layouts: digest of everything outside its head and page region; equal on two pages, a navigation replaces the page region alone; `docs/layouts.md` |
+| `data-templstack-frameparts` | on the script element, in development only, beside `data-templstack-frame`: the frame's parts, by which the console names the first part that differs when a navigation replaces the body; `docs/layouts.md` |
+| `data-templstack-exprs`, `data-templstack-pages` | on the script element: the content names of the two code files, `exprs-X.js` and `pages-X.js`, that the runtime loads; `docs/middleware.md` |
 | `data-templstack-dev` | on the script element with `TEMPLSTACK_DEV=1`: the start; `docs/dev.md` |
 | `data-templstack-worker` | on the script element of a page under the tree's `ServiceWorker`: the runtime registers the service worker; `docs/serviceworker.md` |
-| `data-templstack-visitor` | on the script element of a page with a session (or a name `ui.SnapshotVisitor` gave): the visitor's tag, under which the runtime keeps snapshots and by which it decides that a layout stays on screen; `docs/security.md`, "Snapshots", `docs/layouts.md` |
+| `data-templstack-visitor` | on the script element of a page with a session (or a name `ui.SnapshotVisitor` gave): the visitor's tag, under which the runtime keeps snapshots and by which it decides that a layout stays on screen and whether the layout's live shards and `LiveState` values leave the frame comparison; `docs/security.md`, "Snapshots", `docs/layouts.md` |
 | `data-templstack-reload` | on a link or ancestor: always a normal load; `docs/navigation.md` |
 | `data-templstack-replace` | on a link, GET form or ancestor: the navigation in place replaces the current entry; `docs/navigation.md` |
 | `data-templstack-noscroll` | on a link, GET form or ancestor: the destination keeps the scroll position; `docs/navigation.md` |
@@ -58,7 +61,7 @@ write them by hand. The head region's comments, `<!--ts^ TOKEN-->` and
 `<!--/ts% TOKEN-->` (`<!--/ts% TOKEN STATES-->` when its body declares state),
 hold an `if`, `for` or `switch` the browser renders again (`docs/structure.md`);
 a list's, `<!--ts%r TOKEN -->` and `<!--/ts%r TOKEN-->`, the rows of one of its
-loops that it renders again one by one (`docs/navigation.md`); the page
+loops that it renders again one by one (`docs/structure.md`); the page
 region's, `<!--ts& TOKEN page-->` and `<!--/ts& TOKEN-->`, bound the page
 inside its layouts (`docs/layouts.md`). The fields of a shard's start comment and their order
 (`every=`, `live=`) are not an interface either: tests assert on content.
@@ -100,6 +103,7 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | `runtime-HASH/NAME` | the runtime directory, which `@ui.Scripts()` loads: HASH names the runtime's modules (24 hexadecimal digits, the same in every mode and in every build of one framework version); its modules are cached for a year (`Cache-Control: public, max-age=31536000, immutable`); `exprs.js` and `pages.js` there are those of the plain paths, revalidated; another HASH, a deeper path or an unknown name answers 404 with `Cache-Control: no-store` |
 | `runtime-HASH/exprs-X.js`, `runtime-HASH/pages-X.js` | the handler's `exprs.js` and `pages.js` under the names a page loads them by (X: the first 24 hexadecimal digits of the SHA-256 of the file, its ETag), cached for a year like the modules; an X of other content (an older build's, another tree's) answers 404 with `no-store`; a `ui.Page` mounted outside the tree's handler, in a program with trees, loads the plain names instead |
 | `runtime-HASH/code-ID.js` | `GET`: the code of the packages behind a directory's middleware, unless the middleware is marked `publiccode` (ID: 24 hexadecimal digits of the SHA-256 of the directory's import path), only through that directory's whole chain; `Cache-Control: private, no-cache` (a `no-store` the middleware set stays); `ui.CodeRequest(r)` tells such a request; a name of no module of the handler's tree answers 404 with `no-store`; `docs/middleware.md`, Code behind middleware |
+| `runtime-HASH/view-X.js` | with `TEMPLSTACK_DEV=1` only: the view of a page (X: 24 hexadecimal digits of the SHA-256 of the module), for the development check, through the chain of its package's code, `Cache-Control: private, no-cache`; otherwise 404 with `no-store`; `docs/pageviews.md` |
 | `runtime.js` and the other modules | the browser runtime, from `browser/`, revalidated on every use |
 | `exprs.js` | the JavaScript of the reactive expressions the handler's route tree serves, but those behind middleware not marked `publiccode`, which are in code modules (`docs/trees.md`, "What a handler serves"); in a program without trees every one; `docs/security.md` |
 | `pages.js` | the page list of the handler's route tree for navigation, with `!` entries for paths never a page; `docs/navigation.md` |
@@ -166,6 +170,7 @@ Each stands in the comment block above a declaration (`docs/routing.md`).
 | Directive | Words |
 | --- | --- |
 | `//templstack:page` | none, `root` or `bare` |
+| `//templstack:server` | none; beside `//templstack:page`, or above the package clause for that directory's pages: no view (`docs/pageviews.md`) |
 | `//templstack:layout` | none, `root` or `bare` |
 | `//templstack:error` | none; `func(status int)` |
 | `//templstack:param NAME TYPE` | a line of its own, in a file of the directory |
@@ -175,6 +180,24 @@ Each stands in the comment block above a declaration (`docs/routing.md`).
 | `//templstack:links` | none; above the package clause of a package without pages, which gets `links_templstack.go` |
 | `//templstack:slash` | none; above the package clause of a file of the root package, once per tree: the tree's page addresses end in `/`, the other form answers 308 (`docs/routing.md`, Trailing slash) |
 | `//templstack:middleware` | none, or `publiccode`; above `func(next http.Handler) http.Handler`, one per directory: runs before what the directory and those below serve, the code module of their packages included; `publiccode` leaves their code in the public `exprs.js` (no module) for a middleware that guards nothing, refused below a middleware that guards code (`docs/middleware.md`, Code behind middleware) |
+
+## `templstack generate -explain`
+
+After generating, prints for each route tree one line per page, sorted by
+pattern: `PATTERN  COMPONENT  view` for a page with a view
+(`docs/pageviews.md`), or `PATTERN  COMPONENT  server: WHAT (at FILE:L:C)`, the
+first thing that keeps it rendered by the server only; then `pages with a
+view: N of M (used by the development check only)`. Under a page with a view,
+one line per resource read its view evaluates itself: `note: the view reads R
+(at FILE:L:C), which the server alone reads today: ...`. The stops beyond a
+block's (`docs/structure.md`): `//templstack:server`; `a page function written
+in Go`; `no page region (the page has no layout)`; `parameter X has type T,
+whose UnmarshalText runs only on the server`; `parameter X is optional (*T):
+pointers do not travel`; `parameter X has type T; a view takes string, int or
+[]string`; `reads X, a package variable: the browser has no value for it; read
+it through a resource`; `uses X, a T, which a page view cannot hold yet`;
+`multiplies floating-point values: a page's view does not change the Go of the
+page`; `the view builder failed here (a defect: please report): ...`.
 
 ## Files the tools write
 
@@ -208,9 +231,9 @@ its imports; not `dev.js` or the service worker's module), then one for
 and after them one for each code module the page uses
 (`docs/middleware.md`, Code behind middleware), so the browser asks for all of
 them while it reads the page. The
-list is read from the modules' import statements. Each link costs every document load
-about 91 B, 35 B more with a 26-character nonce: 5.3 KB for the 58 links of
-today's runtime (7.3 KB with nonces), about 380 B when the application
+list is read from the modules' import statements. There is one link per module of the
+runtime's static graph, about 70 today; each costs every document load about
+91 B, 35 B more with a 26-character nonce, far less when the application
 compresses its pages; the answer to a navigation in place leaves them out, and
 preload links do not count in the head digest. With a
 nonce in the render (`templ.WithNonce`), `@ui.Scripts()` writes it on the
@@ -222,6 +245,8 @@ digest.
   `Cx`, `Head` (`docs/templates.md`), `NewContext`, `NewProc0` to `NewProc3`, `NewShard0` to `NewShard3`,
   `NewResource0` to `NewResource3` and `Resource0` to `Resource3` (`docs/resources.md`),
   `NotFound`, `Page`, `Proc0` to `Proc3`, `RegisterPages`, `Request`, `Script` (`docs/files.md`), `Scripts`,
+  `ServerNavigation(only bool)`, experimental, `true` by default; `false`
+  turns on the page data request (`docs/pageviews.md`),
   `ServiceWorker` and `Worker` (`docs/serviceworker.md`; in a program with
   route trees the tree's generated `ServiceWorker` instead),
   `Hosts(next, hosts...)`, the host allowlist of a plain HTTP listener;
@@ -296,7 +321,9 @@ digest.
   `EndSession`, on the `ctx` of a component or a `*ui.Cx`, which is a
   `context.Context` (`docs/sessions.md`); `SnapshotVisitor`, the visitor
   snapshots belong to under a session cookie of the application's own
-  (`docs/security.md`).
+  (`docs/security.md`); it also names the visitor for layouts that stay and
+  for live values, so the name must differ per visitor and change at every
+  sign-in and sign-out (`docs/layouts.md`).
   Forms: `NewForm` with `FormOption` and its values `Refreshes`
   (`docs/singleflight.md`), `UploadLimit`,
   `Sensitive` (fields never given back, `docs/forms.md`) and
@@ -396,6 +423,8 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Client.StreamFirst(n, stream, args...) *Answer` | a stream's first n values, its request cancelled after them |
 | `Client.Refresh(p, args...) *Answer` | a shard's placement rendered again, with its arguments or new ones; scoped signals sent empty |
 | `Client.Resource(resource, args...) *Answer` | one set of the declared resource read through its endpoint; `Value` reads the result, `Status` is the set's status for `[STATUS]` |
+| `Client.PageData(path, reads...) *Answer`, `Read(resource, args...)`, `Answer.Item(i)` | the page data request of the page at path with the reads, and its item i, read as `Resource`'s answer (`docs/pageviews.md`) |
+| `Client.HasView(pattern) bool` | whether the page of that route pattern (`/posts/{id}`, `/`) has a view; a pattern no tree has fails the test |
 | `Embedded[T](page, resource, args...) (T, bool)` | the result a page or shard answer carries for the resource and arguments, and whether it carries one (only for a read the browser follows) |
 | `Client.Submit(page, form, values, options...) *Answer` | a form submitted from `page`, without JavaScript or with `InPlace()` |
 | `Client.Do(r) *Answer` | any other request, made to the client's origin (HTTPS to `localhost` for `New`) |
@@ -461,6 +490,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | server events: a detail, frames queued per connection | 256 bytes, 64 (`liveQueued`; beyond, the connection ends as lost) (`docs/serverevents.md`) |
 | attached streams per connection, a detach, a value line | 32 (`liveStreams`), 32 ids and 1 KiB, the stream frame limit and 32 bytes (`docs/streams.md`) |
 | live frames: per shard, a line, ping, maximum age | one per 100 ms (`liveFrameMs`), the same per audience, 4 KiB (`liveLineBytes`), 15 s, 10 min plus up to a tenth |
+| updates of a live connection's names | one checked at a time, 409 beyond; the page waits 15 s for the answer (`docs/liveshards.md`, `namesWait` of `browser/live.js`) |
 | a live shard's audience, generations of its audiences | 256 bytes, 100 000 per shard (`docs/liveshards.md`, "Audiences") |
 | frame-caused shard requests under way per page | 4 (`liveRequests`) |
 | wait after a lost live connection | 1 s doubling to 30 s or `Reconnect`'s bound (1 s to 30 s); early attempts one per second |

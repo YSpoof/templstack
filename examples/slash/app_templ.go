@@ -16,6 +16,10 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Layout wraps every page of the tree: the document and a navigation of
 // typed links, which end in a slash. The link to the posts marks every
 // page below it as current.
@@ -135,6 +139,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/slash.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<h1>Home</h1><p>Every page address of this tree ends in a slash. Follow <a class=\"plain\" href=\"/about\">/about</a>, written without one: the server redirects it to <code>/about/</code>, and the browser follows the redirect in place.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -144,3 +153,8 @@ func Home() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of app.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/slash.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1><p>Every page address of this tree ends in a slash. Follow <a class=\\\"plain\\\" href=\\\"/about\\\">/about</a>, written without one: the server redirects it to <code>/about/</code>, and the browser follows the redirect in place.</p>\";\nreturn o;\n}, []];\n})()")
+}

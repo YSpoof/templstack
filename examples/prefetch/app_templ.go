@@ -11,6 +11,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/yspoof/templstack/ui"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Layout wraps every page of the tree.
 //
 //templstack:layout
@@ -77,6 +81,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/prefetch.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1>Prefetch</h1><p><a class=\"hover\" href=\"/pages/hover\" data-templstack-preload=\"hover\">hover</a>: fetched when the pointer rests on it for 80 ms, or when it has keyboard focus for 80 ms</p><section data-templstack-preload=\"visible\"><p><a class=\"visible\" href=\"/pages/visible\">visible</a>: fetched once it has been in the viewport for 200 ms, and on hover as well</p><p><a class=\"off\" href=\"/pages/off\" data-templstack-preload=\"off\">off</a>: inside the same section, and fetched never</p></section><p><a class=\"plain\" href=\"/pages/plain\">plain</a>: prefetch is off by default</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -86,3 +95,8 @@ func Home() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of app.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/prefetch.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Prefetch</h1><p><a class=\\\"hover\\\" href=\\\"/pages/hover\\\" data-templstack-preload=\\\"hover\\\">hover</a>: fetched when the pointer rests on it for 80 ms, or when it has keyboard focus for 80 ms</p><section data-templstack-preload=\\\"visible\\\"><p><a class=\\\"visible\\\" href=\\\"/pages/visible\\\">visible</a>: fetched once it has been in the viewport for 200 ms, and on hover as well</p><p><a class=\\\"off\\\" href=\\\"/pages/off\\\" data-templstack-preload=\\\"off\\\">off</a>: inside the same section, and fetched never</p></section><p><a class=\\\"plain\\\" href=\\\"/pages/plain\\\">plain</a>: prefetch is off by default</p>\";\nreturn o;\n}, []];\n})()")
+}

@@ -327,6 +327,17 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/users/{}/likes",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/colors/{hex}":       "github.com/yspoof/templstack/examples/params/colors.Color",
+		"/docs":               "github.com/yspoof/templstack/examples/params.Docs",
+		"/docs/{lang}":        "github.com/yspoof/templstack/examples/params.Docs",
+		"/files":              "github.com/yspoof/templstack/examples/params.Files",
+		"/files/{path...}":    "github.com/yspoof/templstack/examples/params.Files",
+		"/tags/{name}":        "github.com/yspoof/templstack/examples/params/tags.Tag",
+		"/users/{name}":       "github.com/yspoof/templstack/examples/params/users/user.Profile",
+		"/users/{name}/likes": "github.com/yspoof/templstack/examples/params/users/user.Likes",
+		"/{$}":                "github.com/yspoof/templstack/examples/params.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

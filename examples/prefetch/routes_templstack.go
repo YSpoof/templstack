@@ -259,6 +259,10 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/pages/{}",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/pages/{name}": "github.com/yspoof/templstack/examples/prefetch/pages.Page",
+		"/{$}":          "github.com/yspoof/templstack/examples/prefetch.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

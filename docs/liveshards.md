@@ -97,8 +97,9 @@ unless a draw matches, with a chance of about 2^-53. Missed frames are not
 replayed. A navigation that keeps the layouts (`docs/layouts.md`) compares
 too: a layout's live shard asks again only when the destination's start
 comment names another generation than the one it holds, or its last request
-failed, and then holds that one; the generation and the content are not
-part of the frame digest.
+failed, and then holds that one; on a page that names its visitor the
+generation and the content are not part of the frame digest (`docs/layouts.md`,
+"The rule"), on any other page they are.
 
 ## The connection on the wire
 

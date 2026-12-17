@@ -9,6 +9,10 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Files is the page for /files and everything below it: its last parameter,
 // a []string, takes the rest of the path, one element for each segment.
 //
@@ -30,6 +34,11 @@ func Files(path []string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/params.Files", path); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Files</h1><ol class=\"segments\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -75,3 +84,8 @@ func Files(path []string) templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of files.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/params.Files", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Files</h1><ol class=\\\"segments\\\">\";\n{\n  const s1 = ((path) => path)(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_segment = s1[i1];\n    o += \"<li>\";\n    o += b.esc(((segment) => segment)(v_segment));\n  o += \"</li>\";\n  }\n}\no += \"</ol><p class=\\\"count\\\">\";\no += b.esc(String(((path) => $.length(path))(c0)));\no += \" segments</p>\";\nreturn o;\n}, [\"[t]\"]];\n})()")
+}

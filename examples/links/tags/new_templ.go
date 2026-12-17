@@ -9,6 +9,10 @@ package tags
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // New is the page for /tags/new. A static page beats the parameter of Tag,
 // so TagsTag("new") would give this page's URL: the link panics instead.
 //
@@ -30,6 +34,11 @@ func New() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/links/tags.New"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"new\">A new tag</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -39,3 +48,8 @@ func New() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of new.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/links/tags.New", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"new\\\">A new tag</h1>\";\nreturn o;\n}, []];\n})()")
+}

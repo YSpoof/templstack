@@ -1,6 +1,7 @@
 package render
 
 import (
+	"cmp"
 	"os"
 	"regexp"
 	"testing"
@@ -66,8 +67,10 @@ func TestTableEveryMemberRead(t *testing.T) {
 	if len(written) < 4 {
 		t.Fatalf("found %d members written in table.go", len(written))
 	}
+	// The smallest member of each name the writer writes.
+	smallest := map[string]string{"v": `["view-000000000000000000000000.js",[],[]]`}
 	for _, m := range written {
-		if _, ok := parseTable(`{"` + m[1] + `":[]}`); !ok {
+		if _, ok := parseTable(`{"` + m[1] + `":` + cmp.Or(smallest[m[1]], "[]") + `}`); !ok {
 			t.Errorf("table.go writes member %q, which the reader (tableread.go) refuses", m[1])
 		}
 	}

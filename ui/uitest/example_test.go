@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/uitest"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture"
+	"github.com/yspoof/templstack/ui/uitest/internal/fixture/data"
 )
 
 // The tests below are the snippets of docs/testing.md, which
@@ -174,6 +176,20 @@ func TestAddInOneTrip(t *testing.T) {
 	answer := c.Showing(shown).Call(add, "milk")
 	if r := answer.Rendered(shown); r == nil || !strings.Contains(r.Clean(), "<li>milk</li>") {
 		t.Errorf("added: %d %q", answer.Status, answer.Body)
+	}
+}
+
+func TestDataOfThePage(t *testing.T) {
+	ui.ServerNavigation(false) // the page data request is off by default
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	c := uitest.New(t, Handler())
+	if !c.HasView("/data") {
+		t.Fatal("/data has no view: templstack generate -explain says why")
+	}
+	rows := uitest.Value[[]data.Row](c.PageData("/data", uitest.Read(data.Posts, 1)).Item(0))
+	embedded, _ := uitest.Embedded[[]data.Row](c.Get("/data"), data.Posts, 1)
+	if !reflect.DeepEqual(rows, embedded) {
+		t.Errorf("data %v, embedded %v", rows, embedded)
 	}
 }
 

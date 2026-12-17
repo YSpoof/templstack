@@ -1,0 +1,13 @@
+package pageviews
+
+// Later is a shard's component.
+templ Later() {
+	<p>Later</p>
+}
+
+// Shard places a shard.
+//
+//templstack:page
+templ Shard() {
+	@later.Component()
+}

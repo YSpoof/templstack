@@ -260,6 +260,11 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/signup",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/profile": "github.com/yspoof/templstack/examples/shared_funcs/profile.Index",
+		"/signup":  "github.com/yspoof/templstack/examples/shared_funcs/signup.Index",
+		"/{$}":     "github.com/yspoof/templstack/examples/shared_funcs.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

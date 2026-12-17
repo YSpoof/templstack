@@ -97,11 +97,17 @@ type Generator struct {
 	// extra holds Go files that Package type-checks with the package, such
 	// as the route handler of a root package (see RootPackage).
 	extra map[string][]byte
+	// verdicts are the page check's, by component (Verdicts); trees the
+	// pages of the route trees generated (Trees).
+	verdicts map[string]Verdict
+	trees    []Tree
+	// views are the sources of the pages' views, by key (pageview.go).
+	views map[string]string
 }
 
 // New returns a generator with an empty cache of imports.
 func New() *Generator {
-	return &Generator{loader: gosrc.NewLoader()}
+	return &Generator{loader: gosrc.NewLoader(), verdicts: map[string]Verdict{}, views: map[string]string{}}
 }
 
 // file is one template and what templ generated from it.
@@ -121,7 +127,11 @@ type file struct {
 	// candidates are the if, for and switch nodes whose header reads state,
 	// which the rewrite makes blocks (blockcheck.go).
 	candidates map[parser.Node]*candidate
-	errs       ErrorList
+	// verdicts are the page check's of the file's pages (pagecheck.go),
+	// views the views of those that have one.
+	verdicts []Verdict
+	views    []pageView
+	errs     ErrorList
 	// warns are the warnings of the template's tree, which the walk finds.
 	warns ErrorList
 	// aliased holds the paths the tree imports under the generator's alias.
@@ -230,7 +240,7 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	maps.Copy(rewritten.Files, g.extra)
 	where = places(pkg.Fset, dir, root, list)
 	for _, f := range list {
-		src, ferrs, fwarns := f.rewrite(pkg, scriptKey(importPath, filepath.Base(f.templPath)), where)
+		src, ferrs, fwarns := f.rewrite(pkg, importPath, scriptKey(importPath, filepath.Base(f.templPath)), where)
 		errs, warnings = append(errs, ferrs...), append(warnings, fwarns...)
 		rewritten.Files[f.goName] = src
 	}
@@ -255,8 +265,20 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	if len(errs) > 0 {
 		return nil, warnings, errs.sorted()
 	}
+	for _, f := range list {
+		for _, v := range f.verdicts {
+			g.verdicts[v.Component] = v
+		}
+		for _, v := range f.views {
+			g.views[v.key] = v.source
+		}
+	}
 	return files, warnings, nil
 }
+
+// Verdicts returns the verdict of the page check (pagecheck.go) of every
+// page template of the packages generated so far, by component.
+func (g *Generator) Verdicts() map[string]Verdict { return maps.Clone(g.verdicts) }
 
 // templName returns the name of the template at path, absolute, in templ's
 // run-time errors: as `templ generate` run at the root of the template's

@@ -11,6 +11,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "strings"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Files is the page for /files and everything below it; its link is
 // Files(path ...string), and none gives /files.
 //
@@ -32,6 +36,11 @@ func Files(path []string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/links.Files", path); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"files\">Files ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -54,3 +63,8 @@ func Files(path []string) templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of files.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/links.Files", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"files\\\">Files \";\no += b.esc(((path) => $.join(path, \" / \"))(c0));\no += \"</h1>\";\nreturn o;\n}, [\"[t]\"]];\n})()")
+}

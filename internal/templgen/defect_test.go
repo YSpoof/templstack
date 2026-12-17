@@ -17,7 +17,7 @@ func TestGeneratedGoNotChecked(t *testing.T) {
 	f := &file{templPath: "/app/page.templ", goName: "page_templ.go"}
 	pkg := &gosrc.Package{Fset: token.NewFileSet()}
 	_, ierrs, _ := f.implicit(pkg, nil, nil)
-	_, rerrs, _ := f.rewrite(pkg, "key", nil)
+	_, rerrs, _ := f.rewrite(pkg, "example.com/p", "key", nil)
 	for _, errs := range []ErrorList{ierrs, rerrs} {
 		if len(errs) != 1 || !strings.Contains(errs[0].Msg, "page_templ.go is not among the checked files") {
 			t.Errorf("errors %v, want one defect of templstack generate", errs)

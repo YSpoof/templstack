@@ -263,6 +263,12 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/slow",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/section":       "github.com/yspoof/templstack/examples/marks/section.Index",
+		"/section/inner": "github.com/yspoof/templstack/examples/marks/section.Inner",
+		"/slow":          "github.com/yspoof/templstack/examples/marks.Slow",
+		"/{$}":           "github.com/yspoof/templstack/examples/marks.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

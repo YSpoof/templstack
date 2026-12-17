@@ -30,12 +30,16 @@ type Middleware struct {
 // TreeSpec describes a route tree as its generated handler registers it:
 // Name is the root package as its functions are named at run time (main
 // for a package main, else Path), Path its import path, Package its
-// package name, Pages its page list (pages.js) and Imports the packages
+// package name, Pages its page list (pages.js), Imports the packages
 // outside the tree that register expression tables and that the root
-// package imports, directly or not, in any module.
+// package imports, directly or not, in any module, and Views the page
+// component of each page with a page region, by its route's pattern
+// without the method (/posts/{id}): its qualified name, the key its view
+// is registered under when it has one (RegisterView).
 type TreeSpec struct {
 	Name, Path, Package string
 	Pages, Imports      []string
+	Views               map[string]string
 }
 
 // Tree is a registered route tree. Its identity is its pointer.
@@ -49,6 +53,8 @@ var (
 	RegisterScript func(key, source string)
 	// RegisterStyles sets the program's stylesheet.
 	RegisterStyles func(css string)
+	// RegisterView adds the view of a page that passed the page check.
+	RegisterView func(key, source string)
 	// Route serves a page of a route tree, with its error pages.
 	Route func(page func(r *http.Request) templ.Component, errorPages ErrorPages) http.Handler
 	// RouteNotFound serves a path that names no page.
@@ -180,6 +186,9 @@ var (
 	// token, carries for the declared resource with args, as a value of
 	// type t, and whether it carries one.
 	ReadEmbedded func(body, token string, resource any, args []any, t reflect.Type) (v reflect.Value, ok bool, err error)
+	// HasView reports whether a route tree has a page of pattern, and
+	// whether that page has a registered view.
+	HasView func(pattern string) (page, has bool)
 	// ReadRefreshPage reports whether an answer refreshes the page.
 	ReadRefreshPage func(h http.Header) bool
 	// ReadEmits returns an answer's events as [name, detail] pairs.

@@ -38,6 +38,11 @@ func Styled() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/integration.Styled"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		framed := State(ctx, false)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section id=\"styled\" class=\"rounded-lg bg-sky-100 p-4 text-sky-900\"><h1 class=\"text-2xl font-bold\">Styled</h1>")
 		if templ_7745c5c3_Err != nil {
@@ -105,4 +110,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("9ca3dcb7", "[[(framed) => framed.get(), [\"sb\"]], [(framed) => () => { framed.set((!framed.get())); }, [\"sb\"]]]")
 	templstackref.RegisterCaptures("9ca3dcb7", [][]string{{"sb"}, {"sb"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration.Styled", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_framed = b.state(\"b\", (false));\no += \"<section id=\\\"styled\\\" class=\\\"rounded-lg bg-sky-100 p-4 text-sky-900\\\"><h1 class=\\\"text-2xl font-bold\\\">Styled</h1><p id=\\\"box\\\"\";\no += b.classes(\"mt-2 border-4 p-2\", [[\"border-[#e8590c]\", \"9ca3dcb7.0\", [v_framed]]]);\no += \">A box with a frame that follows a signal.</p><button id=\\\"frame\\\" class=\\\"mt-2 rounded bg-sky-700 px-3 py-1 text-white\\\"\";\no += b.on(\"e\", \"click\", \"9ca3dcb7.1\", [v_framed]);\no += \">frame</button></section>\";\nreturn o;\n}, []];\n})()")
 }

@@ -236,7 +236,10 @@ What still makes the frame differ, so the body is replaced:
 - A copy of such a marker that no place rendered: one attribute value made
   once and spread on two elements, or a reactive text written beside a
   block over the same live state and again in its body. The frame then
-  holds more copies than places, and counts them all.
+  holds more copies than places, and counts them all. Copies inside the
+  page region do not count as places: a layout's `LiveState` handed to the
+  page (through `ctx`) and bound there keeps the layout's own copy in the
+  comparison.
 - `State` and anything else the server renders differently: declare with
   `LiveState` only what the page keeps current. Live state that nothing
   sets shows the first render's value for as long as the layout stays.

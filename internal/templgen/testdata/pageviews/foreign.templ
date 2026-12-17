@@ -1,0 +1,10 @@
+package pageviews
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/pageviews/shared"
+
+// Foreign reads a resource of another package.
+//
+//templstack:page
+templ Foreign() {
+	<p>{ shared.Items.Get(ctx) } items</p>
+}

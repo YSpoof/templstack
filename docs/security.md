@@ -120,8 +120,8 @@ package is served by no handler in a program with route trees (404; attach its
 package, `docs/trees.md`), and is public in a program without trees; check the visitor inside its function, from cookies or headers
 (`cx.Request()` in a procedure, `ui.Request(ctx)` in a shard's component; the
 path there is the shard's, not the page's). A resource is such an endpoint too,
-`/_templstack/resource/NAME`: its arguments are input, its result travels whole,
-and there is no rate limit (`docs/resources.md`, "Security").
+`/_templstack/resource/NAME` and a page's data request: its arguments are
+input, its result travels whole, no rate limit (`docs/securityanswers.md`).
 
 ## Middleware
 
@@ -178,11 +178,11 @@ outside package initialization, belongs to no tree and no tree's handler
 serves it (next section).
 
 Risks: a middleware that decides by the path sees `/_templstack/call/NAME`,
-`/_templstack/shard/NAME`, `/_templstack/resource/NAME` or
-`/_templstack/runtime-HASH/code-ID.js` for a call, a shard or resource request
-or a section's code, and `/_templstack/shard/NAME` or `/_templstack/event/NAME`,
-empty body, per name a live connection (`live`) or an update of its names
-(`live/names`) checks, with `r.PathValue` empty: decide by the
+`/_templstack/shard/NAME`, `/_templstack/resource/NAME` (each read of a page's
+data request too) or `/_templstack/runtime-HASH/code-ID.js` for a call, shard,
+resource request or section's code, and `/_templstack/shard/NAME` or
+`/_templstack/event/NAME`, empty body, per name a live connection (`live`) or
+an update of its names (`live/names`) checks, `r.PathValue` empty: decide by the
 visitor's identity, and check access to a resource in the procedure from its
 arguments. A middleware that reads the body consumes the call's arguments.
 
@@ -389,8 +389,8 @@ every build; its cache directories are created `0700`, and refused when other
 users can write them. It is hashed, then run by path: a process of your own
 user could swap it in between. The built stylesheet is served
 from your own origin with `X-Content-Type-Options: nosniff`, so `style-src
-'self'` covers it; `rx.Style` and daisyUI's `radial-progress` and `countdown`
-write `style` attributes, which need `style-src-attr 'unsafe-inline'`.
+'self'` covers it; a `rx.Style` with no reactive pair and daisyUI's `radial-progress`
+and `countdown` write `style` attributes, which need `style-src-attr 'unsafe-inline'`.
 Building the stylesheet runs the project's own plugin code (`@plugin` in
 `styles/app.css` runs JavaScript inside the compiler with your privileges), so
 treat `templstack generate` on an untrusted clone like `go generate`.

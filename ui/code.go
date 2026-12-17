@@ -43,7 +43,8 @@ func codeAddress(u *url.URL) (string, bool) {
 // CodeRequest reports whether r asks for a code module of a route tree:
 // a GET or HEAD of the address at which the handler serves the code of a
 // directory behind middleware (docs/middleware.md, Code behind
-// middleware), also for a name that no module has, which the handler
+// middleware), or a page's view, served through the same chain in
+// development (view.go), also for a name that no module has, which the handler
 // answers with 404 without running middleware. It is false for every other
 // request, the framework's other files, procedure calls, shard requests,
 // streams and form submissions included. A middleware asks it to leave out
@@ -52,8 +53,9 @@ func codeAddress(u *url.URL) (string, bool) {
 // access: the answer reads the method and the path alone, which any client
 // can send.
 func CodeRequest(r *http.Request) bool {
-	_, ok := codeAddress(r.URL)
-	return ok && (r.Method == http.MethodGet || r.Method == http.MethodHead)
+	_, code := codeAddress(r.URL)
+	_, view := viewAddress(r.URL)
+	return (code || view) && (r.Method == http.MethodGet || r.Method == http.MethodHead)
 }
 
 // chainsVersion changes whenever a chain is registered (addChain): the

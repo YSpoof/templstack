@@ -9,6 +9,10 @@ package plain
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // More is the page for /plain/more.
 //
 //templstack:page
@@ -29,6 +33,11 @@ func More() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/live_layout/plain.More"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>More</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -38,3 +47,8 @@ func More() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of more.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/live_layout/plain.More", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>More</h1>\";\nreturn o;\n}, []];\n})()")
+}

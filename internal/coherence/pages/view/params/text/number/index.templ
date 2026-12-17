@@ -1,0 +1,22 @@
+package number
+
+import "strconv"
+
+// PageParams takes a string, an int and a list: text, a URL, a branch
+// and a loop over them.
+//
+//templstack:page
+templ PageParams(s string, n int, tags []string) {
+	<h1>{ s } { strconv.Itoa(n) }</h1>
+	<a href={ "/x/" + s }>link</a>
+	if n > 0 {
+		<p>positive</p>
+	} else {
+		<p>not positive</p>
+	}
+	<ul>
+		for _, t := range tags {
+			<li>{ t }</li>
+		}
+	</ul>
+}

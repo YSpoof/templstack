@@ -187,6 +187,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/layouts.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<h1>Layouts</h1><p>Each page shows which layouts wrap it: follow the links.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -242,4 +247,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("858cd0d3", "[[(seconds) => () => { seconds.set($.add(seconds.get(), 1n)); }, [\"si\"]], [(clicks) => () => { clicks.set($.add(clicks.get(), 1n)); }, [\"si\"]], [(clicks) => clicks.get(), [\"si\"]], [(seconds) => seconds.get(), [\"si\"]]]")
 	templstackref.RegisterCaptures("858cd0d3", [][]string{{"si"}, {"si"}, {"si"}, {"si"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/layouts.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Layouts</h1><p>Each page shows which layouts wrap it: follow the links.</p>\";\nreturn o;\n}, []];\n})()")
 }

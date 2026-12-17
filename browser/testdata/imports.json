@@ -38,6 +38,21 @@
       "signalTable.js",
       "blockRows.js"
     ],
+    "dynamic": [
+      "blockPage.js"
+    ]
+  },
+  "blockPage.js": {
+    "static": [
+      "reactive.js",
+      "wire.js",
+      "signalTable.js",
+      "resource.js",
+      "blockRender.js",
+      "block.js",
+      "shardRequest.js",
+      "dom.js"
+    ],
     "dynamic": []
   },
   "blockRender.js": {

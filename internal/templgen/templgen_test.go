@@ -388,6 +388,7 @@ func TestWarnings(t *testing.T) {
 			"stops.templ:273:6: reads state but is rendered once on the server" + stops("is inside <math>, whose markup the browser cannot render again there", "stops.templ:273:6") + hint,
 			"stops.templ:287:5: reads state but is rendered once on the server" + stops("calls scaled, which multiplies floating-point values: a block does not change the Go of a component", "stops.templ:288:4") + hint,
 			"stops.templ:295:5: reads state but is rendered once on the server" + stops("reads people, whose field person.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "stops.templ:296:21") + hint,
+			"stops.templ:305:5: reads state but is rendered once on the server" + stops("calls ui.Fail: move the decision into a resource (cx.Fail, cx.Redirect)", "stops.templ:306:4") + hint,
 		},
 		"statewarnings": { // 10, 13 and 16 are blocks
 			"state.templ:19:21: reads state but is rendered once on the server; write data-big?={ ... } for an attribute that follows it",

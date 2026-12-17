@@ -278,6 +278,12 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/rows/{}",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/fat/{n}":   "github.com/yspoof/templstack/internal/perf/fat.Fat",
+		"/plain/{n}": "github.com/yspoof/templstack/internal/perf/plain.Plain",
+		"/rows/{n}":  "github.com/yspoof/templstack/internal/perf/rows.Rows",
+		"/{$}":       "github.com/yspoof/templstack/internal/perf.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

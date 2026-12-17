@@ -254,6 +254,10 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/many",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/many": "github.com/yspoof/templstack/examples/structure.Many",
+		"/{$}":  "github.com/yspoof/templstack/examples/structure.Structure",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

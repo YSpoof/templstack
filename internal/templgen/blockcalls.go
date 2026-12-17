@@ -38,7 +38,11 @@ func (bb *blockBuilder) declaration(n *parser.GoCode) {
 			bb.fail(n.Expression.Range.From, stopShardState)
 			return
 		}
-		bb.allow("state")
+		if bb.page && bb.component == "" && bb.depth == 0 {
+			bb.allow("pageState")
+		} else {
+			bb.allow("state")
+		}
 		call := ast.Unparen(a.Rhs[0]).(*ast.CallExpr)
 		initial, _ := bb.js(call.Args[1], true)
 		typ := strings.TrimPrefix(transpile.Descriptor(bb.r.pkg.Info.TypeOf(call)), "s")
@@ -107,7 +111,12 @@ func (bb *blockBuilder) call(n *parser.TemplElementExpression) {
 			return
 		}
 		if fn, ok := info.Uses[f.Sel].(*types.Func); ok && fn.Pkg() != nil && fn.Pkg().Path() == uiPath {
-			bb.fail(at, stopHead)
+			switch fn.Name() {
+			case "Fail", "Redirect", "Moved", "NotFound":
+				bb.fail(at, fmt.Sprintf(stopDecision, fn.Name()))
+			default:
+				bb.fail(at, stopHead)
+			}
 			return
 		}
 		bb.fail(at, fmt.Sprintf(stopForeign, name))
@@ -136,7 +145,8 @@ func (bb *blockBuilder) callComponent(name string, call *ast.CallExpr, at parser
 	case name == bb.component || slices.Contains(bb.calls, name):
 		bb.fail(at, fmt.Sprintf(stopRecursive, name))
 		return
-	case bb.r.hasCandidate(h.Children):
+	case !bb.page && bb.r.hasCandidate(h.Children):
+		// A page's view writes the component's blocks by reference.
 		bb.fail(at, fmt.Sprintf(stopNested, name))
 		return
 	case bb.c.shard && bb.r.declaresState(h.Children):
@@ -186,18 +196,13 @@ func (bb *blockBuilder) componentFunc(fn string, h *parser.HTMLTemplate, at pars
 		return placeholder(fn)
 	}
 	name := templateName(h)
-	var fd *ast.FuncDecl
-	for _, d := range bb.r.ast.Decls {
-		if f, ok := d.(*ast.FuncDecl); ok && f.Recv == nil && f.Name.Name == name {
-			fd = f
-		}
-	}
+	fd := bb.r.templateDecl(h)
 	if fd == nil {
 		bb.fail(at, fmt.Sprintf(stopOtherFile, name))
 		return ""
 	}
 	cb := &blockBuilder{r: bb.r, c: bb.c, start: fd.Pos(), end: fd.End(), locals: map[types.Object]string{}, used: map[string]bool{},
-		byKey: map[captureKey]int{}, component: name, calls: append(append([]string{}, bb.calls...), bb.component), built: bb.built, called: bb.called}
+		byKey: map[captureKey]int{}, component: name, calls: append(append([]string{}, bb.calls...), bb.component), built: bb.built, called: bb.called, page: bb.page, notes: bb.notes}
 	params := []string{"b"}
 	for _, field := range fd.Type.Params.List {
 		for _, id := range field.Names {

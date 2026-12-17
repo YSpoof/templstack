@@ -1,0 +1,12 @@
+package pageviews
+
+import . "github.com/yspoof/templstack/rx"
+
+// DerivedPage declares a derived value.
+//
+//templstack:page
+templ DerivedPage() {
+	{{ n := State(ctx, 1) }}
+	{{ d := Derived(ctx, n.Get() + 1) }}
+	<p>{ d.Get() }</p>
+}

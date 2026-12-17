@@ -1,0 +1,19 @@
+package view
+
+import "strconv"
+
+// PageResources reads resources in {{ }}, in an expression and in a plain
+// for over a read's local.
+//
+//templstack:page
+templ PageResources() {
+	{{ count := Count.Get(ctx) }}
+	{{ rows := Rows.Get(ctx, 2) }}
+	<p>{ strconv.Itoa(count) } rows</p>
+	<ol>
+		for _, r := range rows {
+			<li id={ r.ID }>{ r.Title } { strconv.Itoa(r.N) }</li>
+		}
+	</ol>
+	<p>{ strconv.Itoa(len(Rows.Get(ctx, 5))) } more</p>
+}

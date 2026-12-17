@@ -204,7 +204,8 @@ carries shards only: a resource always costs the second request.
 
 In a render, `cx.Request()` is the page's request; on the wire it is the
 endpoint's, `POST /_templstack/resource/NAME`, with another URL and no path
-values. Pass what the function needs of the page's URL as arguments. The
+values; a page data request is such a request too. Pass what the function
+needs of the page's URL as arguments. The
 middleware is the resource's own, that of the package that created it; a
 render never runs a second chain, so a page reads a guarded resource only
 when its own request ran that middleware.
@@ -226,6 +227,24 @@ the endpoint refuses. The framework applies **no rate limit** of its own: put
 one in the resource's middleware. Do not call `ui.Invalidate` in a
 resource: a visitor could make every page of a live shard render again, 32
 times per request. `docs/security.md` lists the checks every endpoint has.
+
+A POST to a page's URL with `X-Templstack-Data: 1`, the page data request
+(`docs/pageviews.md`), off until `ui.ServerNavigation(false)` turns it on, is a
+batch of endpoint calls: a route tree's page with a view answers the results
+of the reads its body names. It passes the checks
+of a resource request (403 cross-site, cross-origin or without
+`X-Templstack-Request: 1`, 412 another build, 415 not JSON, 413 over 1 MiB,
+400 for an empty body, more than 32 reads, a read twice, bad arguments or a
+resource the page may not read), then the page's middleware, then each
+resource's own middleware, run against the request its endpoint would get,
+built from the request as it arrived (nothing the page's middleware stored
+reaches it), which a refusal there answers for the whole request. A data request naming
+N resources runs their middleware N times, as N endpoint calls do: a rate
+limiter there should count it as N calls (a header line those runs add
+alike, a session's `Set-Cookie`, goes out once). Its arguments are the
+visitor's, as at the endpoint: authorise them in the function. It publishes
+nothing the endpoint would not answer the same visitor. No page function,
+layout or render runs.
 
 ## Testing
 

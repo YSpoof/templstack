@@ -32,6 +32,16 @@ func TestMarkedSpan(t *testing.T) {
 	}
 }
 
+// A mark noted twice whose second copy is never closed cuts neither copy:
+// the rule is all of a mark's copies or none.
+func TestSpansAllOrNone(t *testing.T) {
+	cut := MarkedSpan("<!--ts# T a 1 live=5 []-->", "<!--ts# T a 1 []-->", "<!--ts# T ", "<!--/ts# T-->")
+	doc := "<!--ts# T a 1 live=5 []-->x<!--/ts# T--><p>y</p><!--ts# T a 1 live=5 []-->z"
+	if spans := spansOf(doc, cut, cut); spans != nil {
+		t.Errorf("spans %+v", spans)
+	}
+}
+
 // Scenarios "Placed twice" and "Counts differ": a mark is cut where the
 // page holds it exactly as many times as the render noted it, outside the
 // page region, each note the same cut; any other count, or notes of one

@@ -29,6 +29,12 @@ import (
 // options ("debounce=MS"), which package ui sets when it is initialized.
 var ResourceOf = func(c any) (name string, words []string, ok bool) { return "", nil, false }
 
+// ViewFile returns the name of the module of the page view key in the
+// runtime directory, "" for none, which package ui sets when it is
+// initialized: the file of member v of a development render's table
+// (RecordView).
+var ViewFile = func(key string) string { return "" }
+
 // ResourceRead is one read of a resource in a render: its name, its
 // arguments as EncodeArgs writes them, and its outcome: Value, what the
 // function returned, or Stop, what the read panicked with to stop the
@@ -40,8 +46,10 @@ type ResourceRead struct {
 	Stop  any
 	// consumed marks a read a consumer made while the table recorded
 	// (ConsumeResource); outside, one made in the frame (InFrame) at least
-	// once: a layout's, outside its live shards (FrameTable).
-	consumed, outside bool
+	// once: a layout's, outside its live shards (FrameTable); region, one
+	// the page region made at least once (KeepResource, LookupResource),
+	// which member v carries.
+	consumed, outside, region bool
 }
 
 // consumerKey is the key of a context that WithConsumer marked.
@@ -126,23 +134,28 @@ func validText(v reflect.Value) bool {
 }
 
 // LookupResource returns the read of resource name with args in the render,
-// and whether there is one.
+// and whether there is one; a read made again in the page region (InRegion)
+// is noted as one of the region's.
 func (rc *Context) LookupResource(name string, args jsontext.Value) (ResourceRead, bool) {
 	i, ok := rc.resources.at[resourceKey(name, args)]
 	if !ok {
 		return ResourceRead{}, false
 	}
-	return rc.resources.reads[i], true
+	read := &rc.resources.reads[i]
+	read.region = read.region || rc.regionDepth > 0
+	return *read, true
 }
 
 // KeepResource records read, the first of its name and arguments in the
-// render; a later one of the same key is ignored.
+// render, noted as the page region's when made in it (InRegion); a later
+// one of the same key is ignored.
 func (rc *Context) KeepResource(read ResourceRead) {
 	m := &rc.resources
 	key := resourceKey(read.Name, read.Args)
 	if _, ok := m.at[key]; ok {
 		return
 	}
+	read.region = rc.regionDepth > 0
 	if m.at == nil {
 		m.at = map[string]int{}
 	}

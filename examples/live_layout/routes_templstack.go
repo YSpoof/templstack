@@ -278,6 +278,12 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/queue",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/plain":      "github.com/yspoof/templstack/examples/live_layout/plain.Index",
+		"/plain/more": "github.com/yspoof/templstack/examples/live_layout/plain.More",
+		"/queue":      "github.com/yspoof/templstack/examples/live_layout.Queue",
+		"/{$}":        "github.com/yspoof/templstack/examples/live_layout.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

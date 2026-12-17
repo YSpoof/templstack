@@ -1,0 +1,25 @@
+package item
+
+// Item has a view: parameters of type int and []string, read by an if, a
+// switch and a for that are no blocks.
+//
+//templstack:page
+templ Item(id int, tags []string) {
+	<h1>Item { id }</h1>
+	if id > 0 {
+		<p>Positive</p>
+	} else {
+		<p>Zero</p>
+	}
+	switch len(tags) {
+		case 0:
+			<i>no tags</i>
+		default:
+			<i>tags</i>
+	}
+	<ul>
+		for _, t := range tags {
+			<li>{ t }</li>
+		}
+	</ul>
+}

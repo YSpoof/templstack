@@ -45,11 +45,22 @@ const blockEndOf = (start, ctx) => {
 };
 
 /**
+ * The framework's comments that markup leaves out: a block's check drops
+ * its markers' comments only, so a nested block's or its rows' comments
+ * missing on one side is a difference; a page view's check drops the blocks'
+ * and rows' comments too, whose payloads differ in a view's render
+ * (blockPage.js).
+ */
+const markerComments = /^\/?ts[$!] /;
+export const pageComments = /^\/?ts([$!]|%r?) /;
+
+/**
  * markup writes nodes for the development check without what the framework
  * owns, which differs between the server's markup and the browser's: marker
- * attributes and comments, and the framework's data-templstack attributes.
+ * attributes, the comments that comments matches, and the framework's
+ * data-templstack attributes.
  */
-const markup = (nodes) =>
+export const markup = (nodes, comments = markerComments) =>
   nodes
     .map((n) => {
       switch (nodeType(n)) {
@@ -60,12 +71,12 @@ const markup = (nodes) =>
           // An element of another namespace is another element.
           const namespace = get(n, "namespaceURI") ?? htmlNamespace;
           const name = namespace === htmlNamespace ? localName(n) : `${foreign[namespace] ?? namespace}:${localName(n)}`;
-          return `<${name}${attributes.join("")}>${markup(Array.from(get(n, "childNodes")))}</${name}>`;
+          return `<${name}${attributes.join("")}>${markup(Array.from(get(n, "childNodes")), comments)}</${name}>`;
         }
         case textNode:
           return n.data;
         case commentNode:
-          return /^\/?ts[$!] /.test(n.data) ? "" : `<!--${n.data}-->`;
+          return comments.test(n.data) ? "" : `<!--${n.data}-->`;
       }
       return "";
     })
@@ -75,16 +86,27 @@ const markup = (nodes) =>
  * difference reports, once per block, where the browser's markup for the
  * values the server rendered, parsed as nodes, differs from the server's: a
  * block the browser renders differently would change on its first render
- * again. It returns whether they differ.
+ * again; comments as for markup. It returns whether they differ.
  */
-const difference = (server, nodes, label) => {
-  const browser = markup(nodes);
+export const difference = (server, nodes, label, comments = markerComments) => {
+  const browser = markup(nodes, comments);
   if (browser === server) return false;
   let at = 0;
   while (server[at] === browser[at]) at++;
   console.error(`templstack: ${label}: the browser renders it differently from the server: ${JSON.stringify(server.slice(at, at + 80))} on the server, ${JSON.stringify(browser.slice(at, at + 80))} in the browser`);
   return true;
 };
+
+/**
+ * checkView runs the development check of the page's view (blockPage.js
+ * checkPage) once its module is loaded, on demand: a page in production
+ * never loads it. A module that fails to load is reported.
+ */
+export const checkView = (ctx, check, importView) =>
+  import("./blockPage.js").then(
+    ({ checkPage }) => checkPage(ctx, check, importView),
+    (error) => console.error("templstack: the development check of the page's view is not available", error),
+  );
 
 /**
  * bindBlock sets up the block that starts at the comment start; spec is its

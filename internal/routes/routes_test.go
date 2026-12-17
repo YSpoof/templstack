@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -646,5 +647,47 @@ func TestLinkCycleThroughRoot(t *testing.T) {
 		rootPath + "/shared imports " + rootPath + " imports " + rootPath + "/tags/kind imports " + rootPath + "/links)"
 	if err == nil || !strings.Contains(err.Error(), want) || strings.Count(err.Error(), "\n") != 0 {
 		t.Errorf("error %v, want one holding %q", err, want)
+	}
+}
+
+// With Config.Views, TreeSpec.Views maps the pattern of each page with a
+// page region to its component, for the registry of page views; without,
+// the handler is as before.
+func TestTreeSpecViews(t *testing.T) {
+	fset, dirs := loadTree(t, "testdata/golden/basic")
+	config := standIn
+	config.Fset, config.Views = fset, true
+	src, err := routes.Generate(config, dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`\tViews: map\[string\]string\{\n`,
+		`\t\t"/about": +"` + module + `testdata/golden/basic\.About",\n`,
+		`\t\t"/posts/\{id\}": +"` + module + `testdata/golden/basic/posts\.Post",\n`,
+	} {
+		if !regexp.MustCompile(want).Match(src) {
+			t.Errorf("no %s in\n%s", want, src)
+		}
+	}
+	if plain := generate(t, "testdata/golden/basic"); strings.Contains(string(plain), "Views:") {
+		t.Error("TreeSpec.Views written without Config.Views")
+	}
+}
+
+// A page with an optional or rest parameter is two routes, with its tail
+// and without: TreeSpec.Views names the view under both.
+func TestTreeSpecViewsTails(t *testing.T) {
+	fset, dirs := loadTree(t, "testdata/golden/tails")
+	config := standIn
+	config.Fset, config.Views = fset, true
+	src, err := routes.Generate(config, dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"/files": `, `"/files/{path...}": `, `"/docs": `, `"/docs/{lang}": `} {
+		if !strings.Contains(string(src), "\t\t"+want) {
+			t.Errorf("no %s in TreeSpec.Views", want)
+		}
 	}
 }

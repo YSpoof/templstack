@@ -79,6 +79,19 @@ const table = {
       },
       ["s[t]"],
     ],
+    // b.13: a list of rows, one keyed <li> per word.
+    [
+      (words) => (b) => {
+        let o = b.list();
+        for (const w of words) {
+          b.row(o.length, w);
+          o += `<li data-templstack-key="${b.esc(w)}">${b.esc(w)}</li>`;
+          b.rowEnd(o.length);
+        }
+        return o + b.listEnd();
+      },
+      ["[t]"],
+    ],
   ],
 };
 
@@ -244,6 +257,18 @@ test("in development, a block the browser renders differently from the server is
   start(doc, table, { dev: true });
   assert.equal(errors.length, 1);
   assert.match(String(errors[0][0]), /block b\.0: the browser renders it differently from the server: "APPLE/);
+});
+
+// The rows' comments are the block's own markup: a block check that left
+// them out would miss a block whose rows the server wrote without them.
+test("in development, a block whose server markup lacks its rows' comments is reported", (t) => {
+  const errors = captureErrors(t);
+  const ul = h("ul", {}, comment('ts% b.13 [["a"]]'), h("li", { "data-templstack-key": "a" }, "a"), comment("/ts%"));
+  const doc = makeDocument(ul);
+  parsing(doc);
+  start(doc, table, { dev: true });
+  assert.equal(errors.length, 1);
+  assert.match(String(errors[0][0]), /block b\.13: the browser renders it differently from the server: .* "!--ts%r /);
 });
 
 test("in development, a block the browser renders as the server did reports nothing", (t) => {
