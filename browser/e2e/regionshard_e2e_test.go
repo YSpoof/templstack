@@ -4,7 +4,6 @@ package e2e_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -58,7 +57,7 @@ func TestLayoutShardAfterSignOut(t *testing.T) {
 		w.Header().Set("X-Templstack-Page", "rs1")
 		w.Write([]byte(regionShardPage(r.PathValue("page"))))
 	})
-	server := httptest.NewServer(mux)
+	server := loggedServer(t, mux)
 	defer server.Close()
 	c, stop := openPageFor(t, server.URL+"/one", time.Minute)
 	defer stop()

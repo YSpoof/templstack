@@ -8,7 +8,6 @@ import (
 	"encoding/json/v2"
 	"image/png"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strconv"
 	"testing"
@@ -121,7 +120,7 @@ const paintedThreshold = 0.09
 // shows its native controls painted (Chrome leaves them blank after
 // moveBefore unless the runtime sets controls again, dom.js).
 func TestMediaControlsAfterKeptMoveInTheBrowser(t *testing.T) {
-	srv := httptest.NewServer(mediaServer())
+	srv := loggedServer(t, mediaServer())
 	defer srv.Close()
 	c, stop := openPage(t, srv.URL+"/media/one")
 	defer stop()

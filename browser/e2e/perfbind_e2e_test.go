@@ -200,7 +200,7 @@ func perfServer(t *testing.T, ref string) *httptest.Server {
 		w.Header().Set("X-Templstack-Page", "perf1")
 		w.Write([]byte(page))
 	})
-	s := httptest.NewServer(mux)
+	s := loggedServer(t, mux)
 	t.Cleanup(s.Close)
 	return s
 }
@@ -212,7 +212,7 @@ func perfOpen(t *testing.T, c *cdp, url string) {
 	time.Sleep(50 * time.Millisecond) // the old page may still say ready
 	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready" && location.href === `+strconv.Quote(url)) != "true"; {
 		if time.Since(start) > 20*time.Second {
-			t.Fatalf("%s: the runtime was not ready after 20 seconds: %s", url, c.evaluate(`[location.href, document.readyState, document.documentElement?.dataset.templstack, document.title]`))
+			t.Fatalf("%s: the runtime was not ready after 20 seconds: %s", url, c.notReady())
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

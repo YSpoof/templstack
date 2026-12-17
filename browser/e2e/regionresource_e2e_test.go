@@ -7,7 +7,6 @@ import (
 	"html"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -92,7 +91,7 @@ func TestRegionSwapResources(t *testing.T) {
 		return ui.Wrap(regionResourceLayout, ui.PageRegion(regionResourceText("page", r.PathValue("page"))))
 	})
 	mux.Handle("/{page}", page)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := loggedServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, ui.AssetsPath+"resource/"):
 			resources.Add(1)

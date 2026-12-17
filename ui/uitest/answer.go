@@ -45,8 +45,8 @@ type Event struct{ Name, Detail string }
 // and the data-ts- attributes that carry the token of the answer's render
 // (every one when it has no token), every attribute named data-templstack
 // or starting with data-templstack-, author written ones included, the
-// runtime's script element (in the runtime directory or at the plain path),
-// the preload links of ui.Scripts, whose URLs name the framework's version,
+// runtime's script element (in the runtime directory or at the plain path)
+// and recover.js's, the preload links of ui.Scripts, whose URLs name the framework's version,
 // and the stylesheet's link element. Nothing else changes, so an assertion
 // on exact markup depends on nothing of the framework, across upgrades too. A marker attribute without the
 // token, such as one in visitor data, stays, as the browser ignores it.

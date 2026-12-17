@@ -5,6 +5,7 @@
 // reload; on-demand modules never reload.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { setImmediate as settle } from "node:timers/promises";
 import { boot } from "../runtime.js";
 import { reloadForGone } from "../stale.js";
@@ -102,6 +103,27 @@ for (const failing of ["exprs.js", "pages.js", "navigate.js"]) {
       }
     }
     assert.equal(first.defaultView.reloads, 1, "no reload in a loop");
+  });
+}
+
+// The loop stop's table, shared with recover.js (recover.test.mjs).
+const goneTable = JSON.parse(readFileSync(new URL("../testdata/gonereloads.json", import.meta.url), "utf8"));
+for (const c of goneTable.cases) {
+  test(`the loop stop: ${c.why}`, async (t) => {
+    t.mock.method(Date, "now", () => c.now);
+    const stored = new Map(c.stored === null ? [] : [[goneTable.key, c.stored]]);
+    const doc = page({ getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, String(value)) });
+    if (c.storage === false) {
+      Object.defineProperty(doc.defaultView, "sessionStorage", {
+        get() {
+          throw new Error("SecurityError");
+        },
+      });
+    }
+    reloadForGone(doc, async () => (doc.defaultView.reloads++, true));
+    await settled();
+    assert.equal(doc.defaultView.reloads, c.reloads ? 1 : 0);
+    if (c.storage !== false) assert.equal(stored.get(goneTable.key) ?? null, c.after);
   });
 }
 

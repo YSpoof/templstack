@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"html"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -108,7 +107,7 @@ func firstServer() *http.ServeMux {
 // copy fetched before the save, so it shows the draft before it.
 func TestLeaveBeforeFetchInTheBrowser(t *testing.T) {
 	gen.RegisterScript(leaveKey, leaveExpressions)
-	srv := httptest.NewServer(firstServer())
+	srv := loggedServer(t, firstServer())
 	defer srv.Close()
 	for _, c := range []struct {
 		mode    string

@@ -4,7 +4,6 @@ package e2e_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +53,7 @@ func noscriptServer() http.Handler {
 // it: the image must not reach the live document, in place or after a
 // document load, and its handler must never run.
 func TestBodyNoscriptInTheBrowser(t *testing.T) {
-	srv := httptest.NewServer(anyBuild(noscriptServer()))
+	srv := loggedServer(t, anyBuild(noscriptServer()))
 	defer srv.Close()
 	c, stop := openPage(t, srv.URL+"/from")
 	defer stop()

@@ -67,8 +67,9 @@ func regionStreamPage(name, token, next, event string) string {
 // regionStreamServer serves the pages one and two, page one's region
 // listening to the server event events[0] and two's to events[1] ("" for
 // none), and /e2e/counts: the stream's starts, the live connections, the
-// attaches and the updates of a connection's names.
-func regionStreamServer(t *testing.T, events [2]string) *httptest.Server {
+// attaches and the updates of a connection's names; it returns the server
+// and its mux, where a test adds routes of its own.
+func regionStreamServer(t *testing.T, events [2]string) (*httptest.Server, *http.ServeMux) {
 	gen.RegisterScript(regionStreamKey, regionStreamExpressions)
 	regionStreamStarts.Store(0)
 	var connections, attaches, updates atomic.Int64
@@ -100,10 +101,10 @@ func regionStreamServer(t *testing.T, events [2]string) *httptest.Server {
 		w.Header().Set("X-Templstack-Page", "rst1")
 		w.Write([]byte(regionStreamPage(r.PathValue("page"), p[0], p[1], p[2])))
 	})
-	server := httptest.NewServer(mux)
+	server := loggedServer(t, mux)
 	t.Cleanup(server.Close)
 	t.Cleanup(server.CloseClientConnections)
-	return server
+	return server, mux
 }
 
 // TestLayoutStreamAcrossPageSwap: the layout's restarting stream keeps its
@@ -112,7 +113,7 @@ func regionStreamServer(t *testing.T, events [2]string) *httptest.Server {
 // value goes on rising, and the server sees no new start of the stream, no
 // new live connection, no new attach and no update of the names.
 func TestLayoutStreamAcrossPageSwap(t *testing.T) {
-	server := regionStreamServer(t, [2]string{})
+	server, _ := regionStreamServer(t, [2]string{})
 	c, stop := openPageFor(t, server.URL+"/one", time.Minute)
 	defer stop()
 	perfOpen(t, c, server.URL+"/one")
@@ -154,9 +155,9 @@ var (
 // open throughout; afterwards the new region hears its event, each once,
 // and the old region's event reaches no one.
 func TestLayoutStreamAcrossNamesSwap(t *testing.T) {
-	server := regionStreamServer(t, [2]string{"e2eRegion:one", "e2eRegion:two"})
+	server, mux := regionStreamServer(t, [2]string{"e2eRegion:one", "e2eRegion:two"})
 	var emitted atomic.Int64
-	server.Config.Handler.(*http.ServeMux).HandleFunc("/e2e/emit", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/e2e/emit", func(w http.ResponseWriter, r *http.Request) {
 		n := strconv.FormatInt(emitted.Add(1), 10)
 		ui.Emit(regionEventOne, "one "+n)
 		ui.Emit(regionEventTwo, "two "+n)

@@ -555,12 +555,14 @@ func (c *cdp) waitFor(condition string, limit ...time.Duration) {
 // browser does (browser/e2e/navigate_e2e_test.go), which this package cannot
 // reach: up to 20 seconds by elapsed time, for <html
 // data-templstack="ready">, which the runtime sets after its dynamic
-// imports load; on timeout it reports the scripts the page loaded.
+// imports load; on timeout it reports the scripts the page loaded, each
+// with its status when that is not 200: 0 for a network error (a module
+// whose body broke off has no entry at all).
 func (c *cdp) waitReady() {
 	c.t.Helper()
 	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready"`) != "true"; {
 		if time.Since(start) > 20*time.Second {
-			scripts := c.evaluate(`performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((p) => p.endsWith(".js")).join(" ")`)
+			scripts := c.evaluate(`performance.getEntriesByType("resource").filter((e) => new URL(e.name).pathname.endsWith(".js")).map((e) => new URL(e.name).pathname + (e.responseStatus === 200 ? "" : "(" + e.responseStatus + ")")).join(" ")`)
 			c.t.Fatalf("the runtime was not ready after 20 seconds; scripts loaded: %s", scripts)
 		}
 		time.Sleep(25 * time.Millisecond)

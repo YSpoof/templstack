@@ -4,7 +4,6 @@ package e2e_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -44,7 +43,7 @@ func TestKeyboardContextMenuInTheBrowser(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(contextMenuPage))
 	})
-	srv := httptest.NewServer(mux)
+	srv := loggedServer(t, mux)
 	defer srv.Close()
 	for _, key := range []struct {
 		name, key, code    string

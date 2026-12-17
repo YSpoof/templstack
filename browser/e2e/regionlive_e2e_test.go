@@ -6,7 +6,6 @@ import (
 	"context"
 	"html"
 	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -104,7 +103,7 @@ func TestLayoutLiveShardAcrossPageSwap(t *testing.T) {
 	}
 	mux.Handle("/one", page("one", "two"))
 	mux.Handle("/two", page("two", "one"))
-	server := httptest.NewServer(mux)
+	server := loggedServer(t, mux)
 	defer server.Close()
 	defer server.CloseClientConnections()
 	c, stop := openPageFor(t, server.URL+"/one", time.Minute)

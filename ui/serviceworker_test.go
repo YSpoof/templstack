@@ -165,7 +165,7 @@ func TestServiceWorkerBuildModule(t *testing.T) {
 	for _, url := range exports["runtimeFiles"].([]any) {
 		runtime[url.(string)] = true
 	}
-	for _, name := range []string{"runtime.js", "workerCache.js", "workerRemove.js"} {
+	for _, name := range []string{"runtime.js", "recover.js", "workerCache.js", "workerRemove.js"} {
 		if !runtime[dir+name] {
 			t.Errorf("runtimeFiles lacks %s", dir+name)
 		}
@@ -187,7 +187,7 @@ func TestServiceWorkerBuildModule(t *testing.T) {
 	if len(integrity) != len(runtime)+3 {
 		t.Errorf("integrity has %d entries, want %d", len(integrity), len(runtime)+3)
 	}
-	for _, url := range []string{dir + "runtime.js", exprs, pages, styles} {
+	for _, url := range []string{dir + "runtime.js", dir + "recover.js", exprs, pages, styles} {
 		served := workerGet(t, h, http.MethodGet, url, nil)
 		sum := sha256.Sum256(served.Body.Bytes())
 		if want := "sha256-" + base64.StdEncoding.EncodeToString(sum[:]); integrity[url] != want {

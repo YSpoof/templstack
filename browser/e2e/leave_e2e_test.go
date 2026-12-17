@@ -7,7 +7,6 @@ import (
 	"encoding/json/v2"
 	"html"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"sync"
@@ -175,7 +174,7 @@ func TestLeaveHookInTheBrowser(t *testing.T) {
 // and the leave runs once (review finding 2 of add-leave-hook).
 func TestLeaveOnceOnSecondClickInTheBrowser(t *testing.T) {
 	gen.RegisterScript(leaveKey, leaveExpressions)
-	srv := httptest.NewServer(leaveServer())
+	srv := loggedServer(t, leaveServer())
 	defer srv.Close()
 	c, stop := openPage(t, srv.URL+"/leave/click/one")
 	defer stop()

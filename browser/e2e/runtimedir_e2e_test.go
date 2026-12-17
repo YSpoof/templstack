@@ -130,8 +130,8 @@ func jsScript(body string) http.HandlerFunc {
 var preloadLinks = regexp.MustCompile(`<link rel="modulepreload"[^>]*>`)
 
 // TestRuntimeDirectoryInTheBrowser: scenario "Loaded equals preloaded": a
-// page served without its preload links loads at start exactly runtime.js
-// and the modules the links name, and so does a page with them; "Second
+// page served without its preload links loads at start exactly runtime.js,
+// recover.js and the modules the links name, and so does a page with them; "Second
 // visit": a page loaded again as a document gets every runtime module and
 // exprs.js and pages.js under their content names from the browser's
 // cache; a navigation in place asks for no module; "Strict policy": the
@@ -161,9 +161,10 @@ func TestRuntimeDirectoryInTheBrowser(t *testing.T) {
 	if !slices.Contains(preloaded, any(rdPagesName)) || slices.Contains(preloaded, any("exprs.js")) || slices.Contains(preloaded, any("pages.js")) {
 		t.Errorf("preloaded %v, want exprs.js and pages.js under their content names", preloaded)
 	}
-	want := slices.SortedFunc(slices.Values(append([]any{"runtime.js"}, preloaded...)), func(a, b any) int { return strings.Compare(a.(string), b.(string)) })
+	// recover.js, a classic script beside the runtime, is not preloaded.
+	want := slices.SortedFunc(slices.Values(append([]any{"runtime.js", "recover.js"}, preloaded...)), func(a, b any) int { return strings.Compare(a.(string), b.(string)) })
 	if len(preloaded) == 0 || !reflect.DeepEqual(seen["loaded"], want) || !reflect.DeepEqual(seen["secondLoaded"], want) {
-		t.Errorf("loaded at start without the links %v, with them %v; want runtime.js and the preloaded %v", seen["loaded"], seen["secondLoaded"], preloaded)
+		t.Errorf("loaded at start without the links %v, with them %v; want runtime.js, recover.js and the preloaded %v", seen["loaded"], seen["secondLoaded"], preloaded)
 	}
 }
 

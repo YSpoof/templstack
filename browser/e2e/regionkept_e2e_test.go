@@ -7,7 +7,6 @@ import (
 	"encoding/binary"
 	"encoding/json/v2"
 	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
@@ -107,6 +106,17 @@ Document.prototype.startViewTransition = function (...args) {
 // regionKeptOpen serves the three pages and opens /one in headless Chrome.
 func regionKeptOpen(t *testing.T, transition bool) *cdp {
 	t.Helper()
+	server := loggedServer(t, regionKeptServer(transition))
+	t.Cleanup(server.Close)
+	t.Cleanup(server.CloseClientConnections)
+	c, stop := openPageFor(t, server.URL+"/one", time.Minute)
+	t.Cleanup(stop)
+	perfOpen(t, c, server.URL+"/one")
+	return c
+}
+
+// regionKeptServer serves the three pages, the clip and the runtime.
+func regionKeptServer(transition bool) http.Handler {
 	gen.RegisterScript(regionKeptKey, regionKeptExpressions)
 	mux := http.NewServeMux()
 	mux.Handle(ui.AssetsPath+"pages.js", jsScript(`export default ["/one","/two","/out"];`))
@@ -124,13 +134,7 @@ func regionKeptOpen(t *testing.T, transition bool) *cdp {
 		w.Header().Set("X-Templstack-Page", "rk1")
 		w.Write([]byte(regionKeptPage(r.PathValue("page"), transition)))
 	})
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
-	t.Cleanup(server.CloseClientConnections)
-	c, stop := openPageFor(t, server.URL+"/one", time.Minute)
-	t.Cleanup(stop)
-	perfOpen(t, c, server.URL+"/one")
-	return c
+	return mux
 }
 
 // regionKeptHelpers opens every driver script: until polls a condition,
@@ -312,7 +316,7 @@ func regionScrollerOpen(t *testing.T, hide bool) (*cdp, string) {
 		w.Header().Set("X-Templstack-Page", "rk1")
 		w.Write([]byte(regionScrollerPage(r.PathValue("page"), hide)))
 	})
-	server := httptest.NewServer(mux)
+	server := loggedServer(t, mux)
 	t.Cleanup(server.Close)
 	t.Cleanup(server.CloseClientConnections)
 	c, stop := openPageFor(t, server.URL+"/s1", time.Minute)

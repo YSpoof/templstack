@@ -10,11 +10,11 @@ import (
 )
 
 // TestNoScriptOfItsOwn: the page carries the stack's triggers and no script
-// but the runtime's; the stack renders its slots hidden while empty.
+// but the framework's (the runtime's and recover.js); the stack renders its slots hidden while empty.
 func TestNoScriptOfItsOwn(t *testing.T) {
 	page := uitest.New(t, Handler()).Get("/")
 	clean := page.Clean()
-	if page.Status != http.StatusOK || strings.Contains(clean, "<script") || strings.Count(page.Body, "<script") != 1 {
+	if page.Status != http.StatusOK || strings.Contains(clean, "<script") || strings.Count(page.Body, "<script") != 2 {
 		t.Errorf("a script of the page's own:\n%s", page.Body)
 	}
 	for _, want := range []string{" t flash [", " t failure [", " t interval/every:1000 ["} {

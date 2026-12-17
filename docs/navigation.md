@@ -53,6 +53,12 @@ that the page names (`docs/middleware.md`, Code behind middleware) loads beside
 reload the page (`browser/test/runtime.gone.test.mjs`). A page that stays
 without them tells the visitor nothing, and the application gets no event
 to listen to: for the runtime the page is plain HTML.
+When a module of the runtime's own start-up graph fails to load (a network
+change while the page loads, a dropped connection), none of the runtime runs:
+`recover.js`, a deferred classic script `ui.Scripts()` writes before the
+runtime's, then reloads the page once, when it is shown, under the same limit
+of one reload a minute per tab. A page rendered for a POST (a form's
+submission) has no such script, so a reload never sends the form again.
 Avoid the case instead: roll a framework upgrade out with session affinity
 or cut over at once (`docs/server.md`, Deploying).
 

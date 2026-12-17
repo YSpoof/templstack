@@ -6,6 +6,13 @@
 # bus address, which capped.sh needed to create the scope: Chrome would
 # otherwise ask systemd over D-Bus for a scope of its own, outside the cap.
 #
+# They run in a network namespace of their own, with only the loopback
+# interface, in a user namespace where they are root (Chrome starts with
+# --no-sandbox). Chrome fails every request still waiting for a connection
+# with ERR_NETWORK_CHANGED when an interface of its network gains or loses
+# an address, as starting or stopping a Docker container does, also those
+# to 127.0.0.1: a page whose runtime was loading then stays without it.
+#
 #   scripts/e2e.sh [go test flags]
 set -eu
 cd "$(dirname "$0")/.."
@@ -13,5 +20,6 @@ cd "$(dirname "$0")/.."
 CAP_MEM=4G CAP_TIMEOUT=600 scripts/capped.sh nice -n 3 \
 	go test -p 4 -tags e2e -run '^$' ./examples/... ./browser/... ./internal/integration/... >/dev/null
 
-CAP_MEM=3G CAP_TASKS=1024 CAP_TIMEOUT="${CAP_TIMEOUT:-300}" scripts/capped.sh env -u DBUS_SESSION_BUS_ADDRESS nice -n 5 \
+CAP_MEM=3G CAP_TASKS=1024 CAP_TIMEOUT="${CAP_TIMEOUT:-300}" scripts/capped.sh env -u DBUS_SESSION_BUS_ADDRESS \
+	unshare --map-root-user --net sh -c 'ip link set lo up && exec nice -n 5 "$@"' sh \
 	go test -p 1 -tags e2e -count=1 "$@" ./examples/... ./browser/... ./internal/integration/...

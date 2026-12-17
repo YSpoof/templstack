@@ -28,7 +28,7 @@ func TestScriptsAttributes(t *testing.T) {
 		if err := Scripts().Render(ctx, &buf); err != nil {
 			t.Fatal(err)
 		}
-		want := preloadLinks("") + generatedLinks("exprs.js", "pages.js", "") + runtimeScriptStart() + ` data-templstack-token="` + render.From(ctx).Token() +
+		want := preloadLinks("") + generatedLinks("exprs.js", "pages.js", "") + recoverElement("") + runtimeScriptStart() + ` data-templstack-token="` + render.From(ctx).Token() +
 			`" data-templstack-build="` + currentBuild() + `"`
 		if dev {
 			want += ` data-templstack-dev="` + buildID + `"`
@@ -49,7 +49,7 @@ func TestScriptsNonce(t *testing.T) {
 	if err := Scripts().Render(ctx, &buf); err != nil {
 		t.Fatal(err)
 	}
-	want := preloadLinks(` nonce="a&#34;b&lt;c"`) + generatedLinks("exprs.js", "pages.js", ` nonce="a&#34;b&lt;c"`) + runtimeScriptStart() + ` nonce="a&#34;b&lt;c" data-templstack-token="` + render.From(ctx).Token() +
+	want := preloadLinks(` nonce="a&#34;b&lt;c"`) + generatedLinks("exprs.js", "pages.js", ` nonce="a&#34;b&lt;c"`) + recoverElement(` nonce="a&#34;b&lt;c"`) + runtimeScriptStart() + ` nonce="a&#34;b&lt;c" data-templstack-token="` + render.From(ctx).Token() +
 		`" data-templstack-build="` + currentBuild() + `"></script>`
 	if got := buf.String(); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
@@ -92,7 +92,7 @@ func TestScriptsPreloadLinks(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := buf.String()
-		script := strings.Index(out, "<script ")
+		script := strings.Index(out, runtimeScriptStart())
 		if script < 0 || !strings.HasPrefix(out[script:], runtimeScriptStart()+` nonce="N1"`) {
 			t.Fatalf("development %v: no script element after the links in %s", dev, out)
 		}

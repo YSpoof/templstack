@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"html"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"slices"
 	"strconv"
@@ -79,7 +78,7 @@ func TestPerfRegionInTheBrowser(t *testing.T) {
 		w.Header().Set("X-Templstack-Page", "perf1")
 		w.Write([]byte(perfRegionPage(layout, frame, parts[len(parts)-1])))
 	})
-	server := httptest.NewServer(mux)
+	server := loggedServer(t, mux)
 	defer server.Close()
 	c, stop := openPageFor(t, server.URL+"/same/one", time.Hour)
 	defer stop()

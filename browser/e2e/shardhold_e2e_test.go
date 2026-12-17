@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"strconv"
 	"sync/atomic"
@@ -77,7 +76,7 @@ func TestShardHoldInTheBrowser(t *testing.T) {
 	mux.Handle("/events.js", script(string(events)))
 	mux.Handle("/e2e/recorder.js", script(shardHoldRecorder))
 	mux.Handle("GET /{$}", ui.Page(func(r *http.Request) templ.Component { return page }))
-	srv := httptest.NewServer(mux)
+	srv := loggedServer(t, mux)
 	defer srv.Close()
 
 	c, stop := openPage(t, srv.URL+"/")

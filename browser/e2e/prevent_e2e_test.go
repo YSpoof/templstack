@@ -5,7 +5,6 @@ package e2e_test
 import (
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -81,7 +80,7 @@ func TestConditionalPreventInTheBrowser(t *testing.T) {
 	mux.HandleFunc("/{$}", page(preventPage))
 	mux.HandleFunc("/wheel/prevent", page(wheelPage(true)))
 	mux.HandleFunc("/wheel/plain", page(wheelPage(false)))
-	srv := httptest.NewServer(mux)
+	srv := loggedServer(t, mux)
 	defer srv.Close()
 
 	t.Run("enter", func(t *testing.T) {

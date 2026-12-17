@@ -23,6 +23,10 @@ const (
 	// runtime (ui.Scripts): the rest of the runtime directory's name,
 	// `/runtime.js"` and the attributes follow.
 	RuntimeScriptPrefix = `<script type="module" src="` + AssetsPath + `runtime-`
+	// RecoverScriptPrefix starts the element of recover.js (ui.Scripts), a
+	// classic script in the runtime directory: the rest of the directory's
+	// name, `/recover.js"` and the attributes follow.
+	RecoverScriptPrefix = `<script src="` + AssetsPath + `runtime-`
 	// PlainRuntimeScriptStart opens a script element that loads the runtime
 	// at its plain path, which a page may write itself; its attributes
 	// follow.
@@ -238,21 +242,21 @@ func ServerEvents(html, token string) []string {
 // token is ""), every attribute named data-templstack or starting with
 // data-templstack- (those of browser/testdata/protocol.json and any later
 // one), the runtime's script element (in the runtime directory or at the
-// plain path), the preload links of ui.Scripts and the stylesheet's link
-// element. Everything else stays as written: a marker of another token is
-// data.
+// plain path) and recover.js's, the preload links of ui.Scripts and the
+// stylesheet's link element. Everything else stays as written: a marker of
+// another token is data.
 func StripFramework(html, token string) string {
 	var b strings.Builder
 	skipScript := false
 	for seg := range segments(html) {
 		switch {
 		case skipScript:
-			// The runtime's script element up to its end tag.
+			// The framework's script element up to its end tag.
 			skipScript = !(seg.kind == endTagSegment && indexASCIIFold(seg.text, "</script") == 0)
 		case seg.kind == commentSegment && frameworkComment(seg.text, token):
 		case seg.kind == commentSegment:
 			b.WriteString(seg.raw)
-		case seg.kind == tagSegment && runtimeScript(seg.text):
+		case seg.kind == tagSegment && (runtimeScript(seg.text) || strings.HasPrefix(seg.text, RecoverScriptPrefix)):
 			skipScript = true
 		case seg.kind == tagSegment && (strings.HasPrefix(seg.text, StylesheetStart) || strings.HasPrefix(seg.text, ModulePreloadStart)):
 		case seg.kind == tagSegment:

@@ -139,6 +139,7 @@ func withPolicy(digest, policy string) string {
 //     security policy, a refresh), viewport, referrer, color-scheme,
 //     theme-color, charset;
 //   - link elements that load no stylesheet: see linkCounts;
+//   - the script element of recover.js (recoverScript);
 //   - the value of a nonce attribute on script, style and link, which
 //     differs per request: its presence counts. The head is never swapped,
 //     so the nonce of the document on screen is the one that holds.
@@ -439,6 +440,11 @@ func (t tag) counts() bool {
 		return t.linkCounts()
 	case "meta":
 		return t.metaCounts()
+	case "script":
+		// recover.js (recoverScript) acts only when a page loads as a
+		// document, and the answer to a form's submission leaves it out.
+		src, _ := t.get("src")
+		return src != AssetsPath+runtimeDir()+"/recover.js"
 	}
 	return true
 }

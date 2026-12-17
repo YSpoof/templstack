@@ -70,7 +70,7 @@ func openEvents(t *testing.T, url string) ([]string, func()) {
 
 func TestDevModeOn(t *testing.T) {
 	setDev(t, true)
-	if got := scriptsHTML(t); got != preloadLinks("")+generatedLinks("exprs.js", "pages.js", "")+runtimeScriptStart()+` data-templstack-dev="`+buildID+`"></script>` {
+	if got := scriptsHTML(t); got != preloadLinks("")+generatedLinks("exprs.js", "pages.js", "")+recoverElement("")+runtimeScriptStart()+` data-templstack-dev="`+buildID+`"></script>` {
 		t.Errorf("Scripts = %q", got)
 	}
 	ended := make(chan struct{}, 2)

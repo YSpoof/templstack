@@ -234,6 +234,7 @@ func TestStripFramework(t *testing.T) {
 		// which changes with every framework version.
 		ModulePreloadStart + `runtime-000000000000000000000000/dom.js">` +
 		ModulePreloadStart + `runtime-000000000000000000000000/exprs.js" nonce="N">` +
+		RecoverScriptPrefix + `000000000000000000000000/recover.js" defer nonce="N"></script>` +
 		runtimeScriptStart + TokenAttribute(ctx) + ` data-templstack-build="B"></script>` +
 		StylesheetStart + `styles-abc.css">` +
 		"<!--" + headMarker + " " + token + "--><title>T <!--ts$ x--></title><!--/" + headMarker + " " + token + "-->" +

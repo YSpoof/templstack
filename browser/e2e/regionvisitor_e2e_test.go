@@ -7,7 +7,6 @@ import (
 	"crypto/rand"
 	"html"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -102,7 +101,7 @@ func TestLayoutLiveShardOfAnotherVisitor(t *testing.T) {
 				ui.SetCookie(r.Context(), "sid", rand.Text(), time.Hour) // a new session at each sign-in
 				return ui.Redirect("/home")
 			}))
-			server := httptest.NewServer(mux)
+			server := loggedServer(t, mux)
 			defer server.Close()
 			defer server.CloseClientConnections()
 			c, stop := openPageFor(t, server.URL+"/switch?as=A", time.Minute)
@@ -149,7 +148,7 @@ func TestLayoutLiveShardRefreshedThenSignedOut(t *testing.T) {
 		ui.SetCookie(r.Context(), "user", r.URL.Query().Get("as"), time.Hour)
 		return ui.Redirect("/home")
 	}))
-	server := httptest.NewServer(mux)
+	server := loggedServer(t, mux)
 	defer server.Close()
 	defer server.CloseClientConnections()
 	c, stop := openPageFor(t, server.URL+"/home", time.Minute)

@@ -284,11 +284,14 @@ func Wrap(outer, inner templ.Component) templ.Component {
 // security policy with nonces:
 //
 //	<link rel="modulepreload" href="/_templstack/runtime-HASH/expr.js" nonce="N">...
+//	<script src="/_templstack/runtime-HASH/recover.js" defer nonce="N"></script>
 //	<script type="module" src="/_templstack/runtime-HASH/runtime.js" nonce="N" data-templstack-token="T" data-templstack-build="B" data-templstack-head="D" data-templstack-exprs="exprs-X.js" data-templstack-pages="pages-Y.js"></script>
 //
 // HASH names the runtime's modules (see Assets), the same in every mode.
-// The links are left out of the answer to a navigation in place (a request
-// with X-Templstack-Navigate: 1), whose runtime loaded the modules already;
+// recover.js reloads the page once when the runtime fails to load
+// (recoverScript). The links and it are left out of the answer to a
+// navigation in place (a request with X-Templstack-Navigate: 1), whose
+// runtime loaded the modules already;
 // the rest of the page, the head digest included, is the same.
 func Scripts() templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
@@ -313,7 +316,7 @@ func Scripts() templ.Component {
 		}
 		links := ""
 		if !navigating(ctx) {
-			links = preloadLinks(nonce) + generatedLinks(exprs, pages, nonce) + codeLinksMark(ctx, nonce)
+			links = preloadLinks(nonce) + generatedLinks(exprs, pages, nonce) + codeLinksMark(ctx, nonce) + recoverScript(ctx, nonce)
 		}
 		_, err := io.WriteString(w, links+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+names+`></script>`)
 		return err
@@ -340,6 +343,31 @@ func generatedNames(ctx context.Context) (exprs, pages string, named bool) {
 func generatedLinks(exprs, pages, nonce string) string {
 	dir := AssetsPath + runtimeDir() + "/"
 	return `<link rel="modulepreload" href="` + dir + exprs + `"` + nonce + `><link rel="modulepreload" href="` + dir + pages + `"` + nonce + `>`
+}
+
+// recoverScript returns the element of recover.js
+// (render.RecoverScriptPrefix), which Scripts writes right before the
+// runtime's: when a module of the runtime's static graph fails to fetch (a
+// network change while the page loads), the browser fires error on the
+// runtime's element and runs none of the runtime, and the script reloads
+// the page once (browser/recover.js). It is a file in the runtime
+// directory, content-named and immutable, with nonce, as an inline script
+// would need a nonce source or 'unsafe-inline'; it is not preloaded: one
+// small file, cached for a year. It is deferred, so it does not delay the
+// page: a module script is deferred too, and the browser runs both in
+// document order after parsing, firing the module's error in its turn,
+// after the listener is in place, also when the module failed while the
+// document was still parsed (checked in Chrome: browser/e2e,
+// TestRuntimeLoadRecovery). It is left out of the answer to a request that
+// is not GET or HEAD (a form's submission answered with a page), whose
+// reload would send the request again, and so the head digest leaves it
+// out (headDigest). The answer to a navigation in place leaves it out with
+// the preload links: its runtime started.
+func recoverScript(ctx context.Context, nonce string) string {
+	if rc := render.From(ctx); rc != nil && rc.Request != nil && rc.Request.Method != http.MethodGet && rc.Request.Method != http.MethodHead {
+		return ""
+	}
+	return `<script src="` + AssetsPath + runtimeDir() + `/recover.js" defer` + nonce + `></script>`
 }
 
 // navigating reports whether the render is for the runtime's navigation in

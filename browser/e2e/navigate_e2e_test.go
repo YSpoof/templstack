@@ -43,7 +43,9 @@ var driver string
 // reports as an error what tells why: the document's state and visibility
 // (a runtime whose start-up module failed waits for a hidden page to be
 // shown before it reloads), the loads that failed and the errors nothing
-// caught, and the scripts that finished loading.
+// caught, and the scripts that finished loading, each with its status when
+// that is not 200: 0 for a network error, such as ERR_NETWORK_CHANGED (a
+// module whose body broke off has no entry at all).
 const recorder = `globalThis.e2eErrors = [];
 for (const level of ["error", "warn"]) {
   const original = console[level];
@@ -59,7 +61,8 @@ globalThis.e2eReady = () => {
   const limit = 20000;
   const { promise, resolve } = Promise.withResolvers();
   const timer = setTimeout(() => {
-    const scripts = performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((p) => p.endsWith(".js"));
+    const scripts = performance.getEntriesByType("resource").filter((e) => new URL(e.name).pathname.endsWith(".js"))
+      .map((e) => new URL(e.name).pathname + (e.responseStatus === 200 ? "" : "(" + e.responseStatus + ")"));
     console.error("e2eReady: the runtime was not ready after " + limit + " ms; document " + document.readyState + " and " + document.visibilityState +
       "; failed or uncaught: " + (e2eUncaught.join(" | ") || "none") + "; scripts loaded: " + scripts.join(" "));
     resolve(false);

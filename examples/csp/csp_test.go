@@ -28,8 +28,9 @@ func TestNonce(t *testing.T) {
 		if response.Status != http.StatusOK || inHeader == nil || inScript == nil || inHeader[1] != inScript[1] {
 			t.Fatalf("policy %q, script %v in:\n%s", policy, inScript, page)
 		}
-		if strings.Count(page, "<script") != 1 {
-			t.Errorf("the page holds more than the framework's script:\n%s", page)
+		// The runtime's and recover.js's, both with the nonce.
+		if strings.Count(page, "<script") != 2 || !strings.Contains(page, `/recover.js" defer nonce="`+inHeader[1]+`"`) {
+			t.Errorf("the page holds other scripts than the framework's two:\n%s", page)
 		}
 		seen = append(seen, inHeader[1])
 	}

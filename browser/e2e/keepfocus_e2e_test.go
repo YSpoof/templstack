@@ -8,9 +8,9 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"net/http/httptest"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -28,10 +28,13 @@ type cdp struct {
 	out     *bufio.Reader
 	next    int
 	session string
+	// network holds Chrome's requests once watchNetwork turned them on.
+	network *networkLog
 }
 
 // call sends method with params, in the attached session when there is one,
-// and returns its result; events and other answers are skipped.
+// and returns its result; other answers are skipped, and so are events but
+// the Network events watchNetwork asked for.
 func (c *cdp) call(method string, params map[string]any) jsontext.Value {
 	c.t.Helper()
 	c.next++
@@ -57,9 +60,14 @@ func (c *cdp) call(method string, params map[string]any) jsontext.Value {
 			Error  *struct {
 				Message string `json:"message"`
 			} `json:"error"`
+			Method string         `json:"method"`
+			Params jsontext.Value `json:"params"`
 		}
 		if err := json.Unmarshal(bytes.TrimSuffix(line, []byte{0}), &answer); err != nil {
 			c.t.Fatalf("%s: %v", method, err)
+		}
+		if c.network != nil && strings.HasPrefix(answer.Method, "Network.") {
+			c.network.note(answer.Method, answer.Params)
 		}
 		if answer.ID != c.next {
 			continue
@@ -98,6 +106,23 @@ func openPage(t *testing.T, url string) (c *cdp, stop func()) {
 
 // openPageFor is openPage with Chrome ended after limit.
 func openPageFor(t *testing.T, url string, limit time.Duration) (c *cdp, stop func()) {
+	c, stop = loadPage(t, url, limit)
+	// The runtime is ready after its dynamic imports load, the same limit as
+	// the drivers' e2eReady, polled from here in real time: the page may
+	// still be about:blank. A timeout reports both sides of every request
+	// (notReady).
+	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready"`) != "true"; {
+		if time.Since(start) > 20*time.Second {
+			t.Fatalf("the runtime was not ready after 20 seconds: %s", c.notReady())
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	return c, stop
+}
+
+// loadPage starts headless Chrome, ended after limit, attached over the
+// DevTools Protocol, and has it load url, without waiting for the runtime.
+func loadPage(t *testing.T, url string, limit time.Duration) (c *cdp, stop func()) {
 	profile, err := os.MkdirTemp("../testdata", "tmp")
 	if err != nil {
 		t.Fatal(err)
@@ -116,8 +141,9 @@ func openPageFor(t *testing.T, url string, limit time.Duration) (c *cdp, stop fu
 	command := exec.CommandContext(ctx, chrome(t),
 		"--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", "--mute-audio",
 		"--disable-dev-shm-usage", "--no-sandbox", "--user-data-dir="+profile,
-		"--remote-debugging-pipe", "about:blank")
+		"--enable-logging=stderr", "--v=0", "--remote-debugging-pipe", "about:blank")
 	command.ExtraFiles = []*os.File{toChrome, fromChrome} // descriptors 3 and 4
+	command.Stderr = chromeLog(t)
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -151,19 +177,8 @@ func openPageFor(t *testing.T, url string, limit time.Duration) (c *cdp, stop fu
 	if c.session == "" {
 		t.Fatal("no page to attach to")
 	}
+	c.watchNetwork()
 	c.call("Page.navigate", map[string]any{"url": url})
-	// The runtime is ready after its dynamic imports load, the same limit as
-	// the drivers' e2eReady, polled from here in real time: the page may
-	// still be about:blank. A timeout reports what the recorder's e2eReady
-	// reports.
-	for start := time.Now(); c.evaluate(`document.documentElement?.dataset.templstack === "ready"`) != "true"; {
-		if time.Since(start) > 20*time.Second {
-			t.Fatalf("the runtime was not ready after 20 seconds: %s", c.evaluate(`[location.href, document.readyState, document.visibilityState,
-  "failed or uncaught: " + (globalThis.e2eUncaught?.join(" | ") || "none"),
-  "scripts loaded: " + performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((p) => p.endsWith(".js")).join(" ")]`))
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
 	return c, stop
 }
 
@@ -198,7 +213,7 @@ func tabFrom(t *testing.T, url string) string {
 // drivers (review finding 6 of add-keep-navigation).
 func TestTabAfterKeptFocusInTheBrowser(t *testing.T) {
 	gen.RegisterScript(keepnavKey, keepnavExpressions)
-	srv := httptest.NewServer(keepnavServer())
+	srv := loggedServer(t, keepnavServer())
 	defer srv.Close()
 	seen := map[string]string{}
 	for _, mode := range keepnavTabModes {

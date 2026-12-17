@@ -1,0 +1,16 @@
+{
+ "why": "The loop stop of a page whose runtime failed to load: stale.js's goneStop and recover.js keep one reload a minute per tab, under templstack.goneReloads in sessionStorage. stored is the value before (null: none), after the value once decided; storage false: sessionStorage throws.",
+ "key": "templstack.goneReloads",
+ "cases": [
+  {"why": "no reload yet", "stored": null, "now": 100000, "reloads": true, "after": "[100000]"},
+  {"why": "a reload 30 seconds ago", "stored": "[70000]", "now": 100000, "reloads": false, "after": "[70000]"},
+  {"why": "a reload just under a minute ago", "stored": "[40001]", "now": 100000, "reloads": false, "after": "[40001]"},
+  {"why": "a reload a minute ago", "stored": "[40000]", "now": 100000, "reloads": true, "after": "[100000]"},
+  {"why": "an old and a recent reload", "stored": "[1000,90000]", "now": 100000, "reloads": false, "after": "[1000,90000]"},
+  {"why": "a reload ahead of the clock, set back since", "stored": "[160000]", "now": 100000, "reloads": false, "after": "[160000]"},
+  {"why": "damaged", "stored": "[1,", "now": 100000, "reloads": true, "after": "[100000]"},
+  {"why": "not a list", "stored": "{\"t\":99000}", "now": 100000, "reloads": true, "after": "[100000]"},
+  {"why": "no numbers", "stored": "[\"99000\",null]", "now": 100000, "reloads": true, "after": "[100000]"},
+  {"why": "without sessionStorage", "storage": false, "stored": null, "now": 100000, "reloads": false, "after": null}
+ ]
+}
