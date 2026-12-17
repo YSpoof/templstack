@@ -126,5 +126,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of app.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/endpoints.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Endpoints</h1><img class=\\\"swatch\\\" src=\\\"/swatches/e8590c\\\" alt=\\\"orange\\\" width=\\\"64\\\" height=\\\"64\\\"><p><a href=\\\"/posts/1\\\">A post</a>, a page \\u00b7 <a href=\\\"/posts/feed\\\">the feed</a>, an endpoint</p>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/endpoints.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Endpoints</h1><img class=\\\"swatch\\\" src=\\\"/swatches/e8590c\\\" alt=\\\"orange\\\" width=\\\"64\\\" height=\\\"64\\\"><p><a href=\\\"/posts/1\\\">A post</a>, a page \\u00b7 <a href=\\\"/posts/feed\\\">the feed</a>, an endpoint</p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

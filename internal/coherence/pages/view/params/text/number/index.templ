@@ -3,12 +3,14 @@ package number
 import "strconv"
 
 // PageParams takes a string, an int and a list: text, a URL, a branch
-// and a loop over them.
+// and a loop over them, and a read of all three, which navigates in the
+// browser.
 //
 //templstack:page
 templ PageParams(s string, n int, tags []string) {
 	<h1>{ s } { strconv.Itoa(n) }</h1>
 	<a href={ "/x/" + s }>link</a>
+	<p>{ Joined.Get(ctx, s, n, tags) }</p>
 	if n > 0 {
 		<p>positive</p>
 	} else {

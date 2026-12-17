@@ -51,5 +51,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of about.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/transitions.About", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>About</h1><p>Go back, or follow the link to the search: the page slides in from the side it came from.</p>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/transitions.About", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>About</h1><p>Go back, or follow the link to the search: the page slides in from the side it came from.</p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

@@ -1,0 +1,14 @@
+package view
+
+import "strconv"
+
+// ReadsRow navigates through the server: a read in a row.
+//
+//templstack:page
+templ ReadsRow() {
+	<ul>
+		for _, r := range Rows.Get(ctx, 2) {
+			<li>{ r.Title } { strconv.Itoa(len(Rows.Get(ctx, r.N))) }</li>
+		}
+	</ul>
+}

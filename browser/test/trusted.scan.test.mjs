@@ -208,10 +208,11 @@ test("the block modules parse through parseRendered alone, and only they call it
   assert.deepEqual(problems, []);
   // One parse helper per block, for the development check, the render of
   // the whole region and its fresh parse, and the rows rendered alone; one
-  // parse of a page view's render for its development check.
+  // parse of a page view's render for its development check, and one for a
+  // navigation (design-views-navigate.md 2.4).
   assert.deepEqual(
     Object.fromEntries(blockModules.map((file) => [file, callsOf(tokensOf[file], "parseRendered").length])),
-    Object.fromEntries(blockModules.map((file) => [file, ["block.js", "blockPage.js"].includes(file) ? 1 : 0])),
+    Object.fromEntries(blockModules.map((file) => [file, ["block.js", "blockPage.js", "blockNavigate.js"].includes(file) ? 1 : 0])),
   );
   const lines = read("shardRequest.js").split("\n");
   assert.deepEqual(

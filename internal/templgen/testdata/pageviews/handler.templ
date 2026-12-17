@@ -1,0 +1,18 @@
+package pageviews
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// HandlerPage navigates in the browser: its handler reads countRows once
+// the page is bound, as on a page the server rendered.
+//
+//templstack:page
+templ HandlerPage() {
+	{{ msg := State(ctx, "") }}
+	<button type="button" { on.Click(func() { msg.Set(strconv.Itoa(countRows.Get(ctx))) })... }>count</button>
+	<p>{ msg.Get() }</p>
+}

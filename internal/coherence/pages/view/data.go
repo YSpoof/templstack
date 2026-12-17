@@ -30,3 +30,6 @@ var Count = ui.NewResource0("pages.count", func(cx *ui.Cx) (int, error) { return
 
 // Rename returns its argument renamed.
 var Rename = ui.NewProc1("pages.rename", func(cx *ui.Cx, s string) string { return "renamed " + s })
+
+// Echo writes its arguments back.
+var Echo = ui.NewResource2("pages.echo", func(cx *ui.Cx, s string, n int) (string, error) { return s + "/" + strconv.Itoa(n), nil })

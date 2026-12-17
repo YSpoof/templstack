@@ -60,5 +60,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("de1c77db", "[[(Files, token) => Files.get(token), [\"q\", \"t\"]]]")
 	templstackref.RegisterCaptures("de1c77db", [][]string{{"q", "t"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/fixture/data/shares/share.Index", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"de1c77db.0\", [c1, c0]);\no += \"</p>\";\nreturn o;\n}, [\"t\", \"q\"]];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/fixture/data/shares/share.Index", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"de1c77db.0\", [c1, c0]);\no += \"</p>\";\nreturn o;\n}, [\"t\", \"q\"]];\n})()", "(c0) => {\nreturn [[1, [((token) => token)(c0)]]];\n}", Files)
 }

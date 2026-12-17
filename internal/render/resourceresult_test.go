@@ -3,6 +3,7 @@ package render
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -131,6 +132,23 @@ func TestTableResources(t *testing.T) {
 	}
 	if _, _, ok := TableResult(want, "", "other", jsontext.Value(`[]`)); ok {
 		t.Error("TableResult other: carried")
+	}
+}
+
+// A read kept with its result already written (Typed, as TypedResult
+// writes it) is carried as those bytes, the same entry as its value's.
+func TestTableResourceTyped(t *testing.T) {
+	value := []resourcePoint{{1, "a"}}
+	typed := TypedResult(reflect.ValueOf(value))
+	read := ResourceRead{Name: "posts.list", Args: jsontext.Value(`["2"]`), Value: value}
+	want := string(resourceEntry(read))
+	read.Typed = append(jsontext.Value{}, typed...)
+	if got := string(resourceEntry(read)); got != want || got != `["posts.list",["2"],"[{X:i,Y:t}]",[{"X":"1","Y":"a"}]]` {
+		t.Errorf("entry %s, want %s", got, want)
+	}
+	read.Value = []resourcePoint{{2, "b"}} // the bytes win
+	if got := string(resourceEntry(read)); got != want {
+		t.Errorf("entry %s, want %s", got, want)
 	}
 }
 

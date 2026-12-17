@@ -395,6 +395,9 @@ const readEntry = (entry) => {
   return { name: entry[0], words: entry[1], debounce: ms };
 };
 
+/** resourceName returns the name of a captured resource's payload entry. */
+export const resourceName = (entry) => readEntry(entry).name;
+
 /**
  * resource returns the object translated code uses for the captured
  * resource entry captured, the same for every capture of its name on the

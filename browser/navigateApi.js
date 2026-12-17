@@ -47,12 +47,12 @@ const settled = ({ committed, finished }) => {
 /**
  * installApi follows links to pages in place in document. startPage(body)
  * binds the new body element after a navigation. patterns is a promise of
- * the page list.
+ * the page list; options are createPages'.
  */
-export const installApi = (document, startPage, patterns) => {
+export const installApi = (document, startPage, patterns, options) => {
   const window = get(document, "defaultView");
   const { history, location, navigation } = window;
-  const pages = createPages(document, startPage, "api", patterns);
+  const pages = createPages(document, startPage, "api", patterns, options);
   let shownUrl = pages.urlState.pageOf(location); // the page the body shows
 
   // Each history entry's key maps to the page (its URL without the

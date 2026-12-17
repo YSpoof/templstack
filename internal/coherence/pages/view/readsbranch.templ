@@ -1,0 +1,17 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ReadsBranch navigates through the server: a read in a branch.
+//
+//templstack:page
+templ ReadsBranch() {
+	{{ open := State(ctx, true) }}
+	if open.Get() {
+		<p>{ strconv.Itoa(Count.Get(ctx)) }</p>
+	}
+}

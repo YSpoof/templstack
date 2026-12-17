@@ -1,0 +1,10 @@
+package pageviews
+
+// Operand has a view that navigates through the server: a read in the
+// second operand of &&, which may not run.
+//
+//templstack:page
+templ Operand() {
+	{{ k := 1 }}
+	<p hidden?={ k > 2 && countRows.Get(ctx) > 0 }>operand</p>
+}

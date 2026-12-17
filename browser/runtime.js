@@ -456,8 +456,9 @@ export const start = (root, table, options = {}) => {
 export const startPageRegion = (document, region, token) =>
   startRegion(document, region, token, (first, stop, ctx) => {
     // The region's resource results come first: its bindings read them.
-    // Those refreshed since the page was fetched keep their refresh's.
-    fillResources(ctx, ctx.signalTable, region.stamp);
+    // Those refreshed since the page was fetched keep their refresh's. A
+    // region the browser rendered had them before its render.
+    if (region.view === undefined) fillResources(ctx, ctx.signalTable, region.stamp);
     walk(first, stop, ctx);
   });
 
@@ -517,10 +518,17 @@ export const boot = async (document, load = loader(document)) => {
   const reload = async () => reloadPage() ?? (view.location.reload(), true);
   // The page list loads alongside; navigation waits for it on its own and
   // reports a failure.
-  const patterns = Promise.resolve()
-    .then(() => load("pages.js"))
-    .then((module) => module.default);
+  const list = Promise.resolve().then(() => load("pages.js"));
+  const patterns = list.then((module) => module.default);
   patterns.catch(() => reloadForGone(document, reload));
+  // The pages whose views navigation renders in the browser (pages.js
+  // views): none under ui.ServerNavigation, and navigation then loads
+  // nothing for them (navigatePage.js). A page list that failed to load
+  // names none; its failure is the list's.
+  const views = list.then(
+    (module) => module.views ?? null,
+    () => null,
+  );
   // The code modules the page names load beside exprs.js, into one table
   // (code.js).
   const table = {};
@@ -589,6 +597,7 @@ export const boot = async (document, load = loader(document)) => {
         if (carried !== null) applyCarried(page, carried);
       },
       patterns,
+      { views, importView: load },
     );
   } catch (error) {
     // Links keep working: they load documents, and so do redirects, also

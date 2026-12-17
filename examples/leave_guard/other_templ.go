@@ -50,5 +50,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of other.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave_guard.Other", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"other\\\">Another page</h1>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave_guard.Other", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"other\\\">Another page</h1>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

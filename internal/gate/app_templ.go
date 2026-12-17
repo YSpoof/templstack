@@ -48,7 +48,7 @@ func Layout() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><nav><a href=\"/\">Home</a> <a href=\"/rows/50\">Rows</a> <a href=\"/item/7\">Item</a> <a href=\"/small\">Small</a></nav><main>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><nav><a href=\"/\">Home</a> <a id=\"rows50\" href=\"/rows/50\">Rows</a> <a id=\"rows51\" href=\"/rows/51\">Rows 51</a> <a id=\"rows500\" href=\"/rows/500\">Rows 500</a> <a id=\"rows501\" href=\"/rows/501\">Rows 501</a> <a id=\"item7\" href=\"/item/7\">Item</a> <a id=\"small\" href=\"/small\">Small</a></nav><main>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -101,5 +101,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of app.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/gate.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/gate.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

@@ -98,5 +98,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of app.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/rules.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Rules</h1><ul><li><a href=\\\"/posts/1\\\">A post</a>, a page</li><li><a class=\\\"old\\\" href=\\\"/blog/1\\\">The old path of that post</a>: no page covers it, so the browser loads it as a document and follows the 308</li><li><a class=\\\"latest\\\" href=\\\"/posts/latest\\\">The newest post</a>: a page pattern covers it, so the browser follows the redirect in place</li></ul>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/rules.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Rules</h1><ul><li><a href=\\\"/posts/1\\\">A post</a>, a page</li><li><a class=\\\"old\\\" href=\\\"/blog/1\\\">The old path of that post</a>: no page covers it, so the browser loads it as a document and follows the 308</li><li><a class=\\\"latest\\\" href=\\\"/posts/latest\\\">The newest post</a>: a page pattern covers it, so the browser follows the redirect in place</li></ul>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

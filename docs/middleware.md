@@ -245,8 +245,8 @@ in `ui/internal/codetest` pins it):
 `ui.CodeRequest(r)` reports whether r is a code request: true for `GET` and
 `HEAD` of a module's address, the router's own test (also a name no module
 has, which is answered 404 without running middleware), and of a page's view
-(`runtime-HASH/view-X.js`, served through the same chain in development
-only, `docs/pageviews.md`); false for every other
+(`runtime-HASH/view-X.js`, a guarded one served through the same chain,
+`docs/pageviews.md`); false for every other
 request, the framework's other files, calls, shards, streams and form posts
 included. It reads the method and the path alone, which anyone can send:
 use it to leave out side effects, never to decide access. It is true only

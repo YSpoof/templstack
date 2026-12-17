@@ -1,0 +1,17 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ReadsEffect navigates in the browser: its Effect's value reads Count
+// while rendering, its function reads Rows once the page is bound.
+//
+//templstack:page
+templ ReadsEffect() {
+	{{ out := State(ctx, "") }}
+	@Effect(Count.Get(ctx), func(n int) { out.Set(strconv.Itoa(n + len(Rows.Get(ctx, 3)))) })
+	<p>{ out.Get() }</p>
+}

@@ -88,8 +88,13 @@ export const markup = (nodes, comments = markerComments) =>
  * block the browser renders differently would change on its first render
  * again; comments as for markup. It returns whether they differ.
  */
-export const difference = (server, nodes, label, comments = markerComments) => {
-  const browser = markup(nodes, comments);
+export const difference = (server, nodes, label, comments = markerComments) => compareMarkup(server, markup(nodes, comments), label);
+
+/**
+ * compareMarkup reports, as difference does, where browser, the markup the
+ * browser rendered, differs from server's. It returns whether they differ.
+ */
+export const compareMarkup = (server, browser, label) => {
   if (browser === server) return false;
   let at = 0;
   while (server[at] === browser[at]) at++;

@@ -35,11 +35,15 @@ type Middleware struct {
 // package imports, directly or not, in any module, and Views the page
 // component of each page with a page region, by its route's pattern
 // without the method (/posts/{id}): its qualified name, the key its view
-// is registered under when it has one (RegisterView).
+// is registered under when it has one (RegisterView). Slash is set for a
+// tree whose page addresses end in a slash (//templstack:slash), whose
+// views pages.js never names: the browser cannot tell the address the
+// server answers.
 type TreeSpec struct {
 	Name, Path, Package string
 	Pages, Imports      []string
 	Views               map[string]string
+	Slash               bool
 }
 
 // Tree is a registered route tree. Its identity is its pointer.
@@ -53,8 +57,9 @@ var (
 	RegisterScript func(key, source string)
 	// RegisterStyles sets the program's stylesheet.
 	RegisterStyles func(css string)
-	// RegisterView adds the view of a page that passed the page check.
-	RegisterView func(key, source string)
+	// RegisterView adds the view of a page that passed the page check,
+	// with its reads and its handles.
+	RegisterView func(key, source, reads string, handles []any)
 	// Route serves a page of a route tree, with its error pages.
 	Route func(page func(r *http.Request) templ.Component, errorPages ErrorPages) http.Handler
 	// RouteNotFound serves a path that names no page.
@@ -189,6 +194,9 @@ var (
 	// HasView reports whether a route tree has a page of pattern, and
 	// whether that page has a registered view.
 	HasView func(pattern string) (page, has bool)
+	// RendersInBrowser reports whether a route tree has a page of
+	// pattern, and whether its pages.js names that page's view.
+	RendersInBrowser func(pattern string) (page, renders bool)
 	// ReadRefreshPage reports whether an answer refreshes the page.
 	ReadRefreshPage func(h http.Header) bool
 	// ReadEmits returns an answer's events as [name, detail] pairs.

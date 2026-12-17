@@ -203,7 +203,7 @@ func (f *file) rewrite(pkg *gosrc.Package, pkgPath, key string, where func(token
 			r.follow(e.start)
 		}
 		edits = append(edits, kept...)
-		r.publishedFields()
+		r.publishedFields(f.views)
 	}
 	r.rowWarnings()
 	r.liveReads()

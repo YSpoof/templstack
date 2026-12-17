@@ -89,15 +89,22 @@ func shareable(ctx context.Context) bool {
 // session read: the answer's headers stay as they were. The head digest
 // leaves the attribute out.
 func visitorAttribute(ctx context.Context) string {
-	tag := visitorTag(ctx)
-	if tag == "" {
+	attr := visitorTagAttribute(visitorTag(ctx))
+	if attr == "" {
 		return ""
 	}
-	attr := ` data-templstack-visitor="` + tag + `"`
 	if hs, ok := ctx.Value(headKey{}).(*headState); ok {
 		hs.visitor = attr // the head digest is the same for every visitor
 	}
 	return attr
+}
+
+// visitorTagAttribute returns the attribute of the visitor's tag, "" for none.
+func visitorTagAttribute(tag string) string {
+	if tag == "" {
+		return ""
+	}
+	return ` data-templstack-visitor="` + tag + `"`
 }
 
 // visitorTag returns the tag visitorAttribute writes, "" for none.

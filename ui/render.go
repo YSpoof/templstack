@@ -32,7 +32,10 @@ import (
 // cookie is answered 204 No Content without running page (Flashed). Once
 // ServerNavigation(false) turned it on, a POST with X-Templstack-Data: 1
 // is a page data request: the answer holds the results of the resource
-// reads its body names, and the page does not render.
+// reads its body names, and the page does not render; with
+// X-Templstack-Navigate and X-Templstack-Frame beside it, a view
+// navigation, answered with the page's layouts around an empty region, or
+// as the page's GET navigation (viewnav.go).
 func Page(page func(r *http.Request) templ.Component) http.Handler {
 	return servePage(page, nil)
 }
@@ -56,6 +59,10 @@ func servePage(page func(r *http.Request) templ.Component, errorPages link.Error
 		// One that formPost passed as a data request is one here too, also
 		// when ServerNavigation changed in between.
 		if _, checked := r.Context().Value(dataKey{}).(*http.Request); checked || isData(r) {
+			if viewNavigation(r) {
+				serveViewNavigation(rw, r, page, errorPages) // viewnav.go
+				return
+			}
 			serveData(rw, r) // pagedata.go
 			return
 		}
@@ -67,59 +74,74 @@ func servePage(page func(r *http.Request) templ.Component, errorPages link.Error
 				return
 			}
 		}
-		// One value for the header and the script element, also when a
-		// registration lands during the render.
-		build := currentBuild()
-		// Page code cannot reach the response, so its headers are the
-		// ones it is written with.
-		policy := responsePolicy(rw.Header())
-		r = withAnswerHeader(r, rw.Header()) // for the visitor's tag (snapshot.go)
-		out, err := renderPage(page, r, build, policy)
-		if err != nil {
-			status := http.StatusInternalServerError
-			chosen, failed := errors.AsType[failStatus](err)
-			switch {
-			case errors.Is(err, errNoPage):
-				status = http.StatusNotFound
-			case failed:
-				status = int(chosen)
-			default:
-				logFailure(r, Failure{Kind: "page", Status: status, Err: err}, "ui: page render failed",
-					"method", r.Method, "path", r.URL.Path, "error", err)
-			}
-			out, err = renderErrorPage(errorPages, r, status, build, policy)
-			if err != nil {
-				sessionCache(rw.Header(), r)
-				privateCache(rw.Header())
-				answerFailure(rw, status)
-				return
-			}
+		answerPage(rw, r, page, errorPages)
+	})
+}
+
+// answerPage renders page for r and answers it, as servePage describes:
+// the page, its redirect, or for a failure the first of errorPages that
+// renders, else the plain answer of the status.
+func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Request) templ.Component, errorPages link.ErrorPages) {
+	// One value for the header and the script element, also when a
+	// registration lands during the render.
+	build := currentBuild()
+	// Page code cannot reach the response, so its headers are the ones it
+	// is written with.
+	policy := responsePolicy(rw.Header())
+	r = withAnswerHeader(r, rw.Header()) // for the visitor's tag (snapshot.go)
+	out, err := renderPage(page, r, build, policy)
+	if err != nil {
+		status := http.StatusInternalServerError
+		chosen, failed := errors.AsType[failStatus](err)
+		switch {
+		case errors.Is(err, errNoPage):
+			status = http.StatusNotFound
+		case failed:
+			status = int(chosen)
+		default:
+			logFailure(r, Failure{Kind: "page", Status: status, Err: err}, "ui: page render failed",
+				"method", r.Method, "path", r.URL.Path, "error", err)
 		}
-		sessionCache(rw.Header(), r)
-		if out.redirected {
-			answerPageRedirect(rw, r, out.to, out.status, build)
+		out, err = renderErrorPage(errorPages, r, status, build, policy)
+		if err != nil {
+			sessionCache(rw.Header(), r)
+			privateCache(rw.Header())
+			answerFailure(rw, status)
 			return
 		}
-		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if r.Method == http.MethodGet || r.Method == http.MethodHead {
-			rw.Header().Set(pageHeader, build)
-			// Scripts varies by it.
-			rw.Header().Add("Vary", navigateHeader)
-		}
-		privateCache(rw.Header())
-		rw.WriteHeader(out.status)
-		_, _ = rw.Write(out.html) // the client went away; nothing to do
-	})
+	}
+	writePage(rw, r, out, build)
+}
+
+// writePage answers r with out, a page rendered for it that announces
+// build: its redirect, or its HTML with its status.
+func writePage(rw http.ResponseWriter, r *http.Request, out rendered, build string) {
+	sessionCache(rw.Header(), r)
+	if out.redirected {
+		answerPageRedirect(rw, r, out.to, out.status, build)
+		return
+	}
+	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		rw.Header().Set(pageHeader, build)
+		// Scripts varies by it.
+		rw.Header().Add("Vary", navigateHeader)
+	}
+	privateCache(rw.Header())
+	rw.WriteHeader(out.status)
+	_, _ = rw.Write(out.html) // the client went away; nothing to do
 }
 
 // rendered is a page that rendered: its HTML and status, or, when
 // redirected, the redirect to to its render recorded, with the redirect's
-// status.
+// status; frame is its frame digest, "" for none, and visitor the
+// attribute of the visitor's tag its script element wrote (visitorTagAttribute).
 type rendered struct {
-	html       []byte
-	status     int
-	redirected bool
-	to         string
+	html           []byte
+	status         int
+	redirected     bool
+	to             string
+	frame, visitor string
 }
 
 // privateCache sets Cache-Control: private, no-cache on a page response
@@ -236,7 +258,7 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	if err != nil {
 		return rendered{}, err
 	}
-	return rendered{html: placeCodeLinks(html, links, rc), status: cmp.Or(rc.Status, formStatus(ctx))}, nil
+	return rendered{html: placeCodeLinks(html, links, rc), status: cmp.Or(rc.Status, formStatus(ctx)), frame: hs.frame, visitor: hs.visitor}, nil
 }
 
 // NotFound returns a component that renders c and makes the page's response

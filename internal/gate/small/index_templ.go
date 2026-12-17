@@ -62,5 +62,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("12fd769a", "[[(Greeting) => Greeting.get().Greeting, [\"q\"]]]")
 	templstackref.RegisterCaptures("12fd769a", [][]string{{"q"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/gate/small.Small", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Small</h1><p>\";\no += b.text(\"12fd769a.0\", [c0]);\no += \"</p><p>Static text that no data changes.</p>\";\nreturn o;\n}, [\"q\"]];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/gate/small.Small", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Small</h1><p>\";\no += b.text(\"12fd769a.0\", [c0]);\no += \"</p><p>Static text that no data changes.</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "() => {\nreturn [[0, []]];\n}", data.Greeting)
 }

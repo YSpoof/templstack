@@ -73,18 +73,19 @@ func (q request) new() *http.Request {
 	return r
 }
 
-// requests are the four requests of a subject.
-type requests struct{ document, navigation, resource, data request }
+// requests are the five requests of a subject.
+type requests struct{ document, navigation, resource, data, view request }
 
 // requestsOf forms the requests of s: the document load and the runtime's
-// navigation in place of its page, the call of its resource and the page
-// data request with the one read the page makes, which it turns on
+// navigation in place of its page, the call of its resource, the page
+// data request with the one read the page makes, and the navigation the
+// browser renders (viewRequest), which it turns on
 // (ui.ServerNavigation(false)) until tb ends.
 func requestsOf(tb testing.TB, h http.Handler, s subject) requests {
 	tb.Helper()
 	ui.ServerNavigation(false)
 	tb.Cleanup(func() { ui.ServerNavigation(true) })
-	return requests{
+	q := requests{
 		document:   capture(tb, h, func(c *uitest.Client) { c.Get(s.path) }),
 		navigation: capture(tb, h, func(c *uitest.Client) { c.Navigate(s.path) }),
 		resource:   capture(tb, h, func(c *uitest.Client) { c.Resource(s.resource, s.args...) }),
@@ -94,6 +95,40 @@ func requestsOf(tb testing.TB, h http.Handler, s subject) requests {
 			}
 		}),
 	}
+	q.view = viewRequest(tb, h, q)
+	return q
+}
+
+// frameAttr is the frame digest on a page's script element.
+var frameAttr = regexp.MustCompile(` data-templstack-frame="([0-9a-f]{32})"`)
+
+// viewRequest forms the navigation the browser renders of the page of q:
+// its page data request with the headers the runtime adds
+// (browser/navigateView.js), from a page on screen of the frame its
+// navigation answer announces, without a visitor.
+func viewRequest(tb testing.TB, h http.Handler, q requests) request {
+	tb.Helper()
+	m := frameAttr.FindSubmatch(answerOf(tb, h, q.navigation))
+	if m == nil {
+		tb.Fatalf("%s: no frame digest", q.navigation.r.URL.Path)
+	}
+	r := q.data.r.Clone(context.Background())
+	r.Header.Set("X-Templstack-Navigate", "1")
+	r.Header.Set("X-Templstack-Frame", string(m[1]))
+	r.Header.Set("X-Templstack-Visitor", "")
+	return request{r, q.data.body}
+}
+
+// viewAnswerOf returns the body of the handler's answer to q, a view
+// navigation, which must be the frame document.
+func viewAnswerOf(tb testing.TB, h http.Handler, q request) []byte {
+	tb.Helper()
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, q.new())
+	if w.Code != http.StatusOK || w.Header().Get("X-Templstack-View") != "1" {
+		tb.Fatalf("%s: status %d, %v: no frame document", q.r.URL.RequestURI(), w.Code, w.Header())
+	}
+	return w.Body.Bytes()
 }
 
 // frameRequest forms the navigation in place of framePath.

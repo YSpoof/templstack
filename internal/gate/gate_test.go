@@ -10,6 +10,7 @@ package gate
 // The benchmarks run with -bench, as the perf package's.
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
 	"os"
@@ -50,6 +51,18 @@ func BenchmarkData(b *testing.B) {
 	}
 }
 
+// BenchmarkViewNavigate answers the navigation the browser renders of
+// each subject's page: the reads, then the layouts around an empty region
+// with the results, the frame digest compared (ui/viewnav.go).
+func BenchmarkViewNavigate(b *testing.B) {
+	h := Handler()
+	for _, s := range subjects {
+		q := requestsOf(b, h, s)
+		viewAnswerOf(b, h, q.view)
+		b.Run(s.name, serveBench(h, q.view))
+	}
+}
+
 // BenchmarkFrame answers the navigation in place of framePath: the layouts
 // around a region that is all but empty, the stand-in for what a frame check
 // would add to a data request.
@@ -79,6 +92,9 @@ func TestSmoke(t *testing.T) {
 		if !strings.HasPrefix(string(answerOf(t, h, q.data)), "[[") {
 			t.Errorf("%s: the data answer is not a list of items", s.name)
 		}
+		if v := split(t, viewAnswerOf(t, h, q.view)); !bytes.Equal(v.embedded, p.embedded) || v.frame != p.frame || v.head != p.head {
+			t.Errorf("%s: the view answer %+v, the navigation's %+v", s.name, v, p)
+		}
 	}
 }
 
@@ -96,9 +112,9 @@ func TestHasView(t *testing.T) {
 // measured is what the report knows of a subject.
 type measured struct {
 	subject
-	document, navigation, embedded, data size
-	parts                                parts
-	nav, res, dat                        cpu
+	document, navigation, embedded, data, view size
+	parts                                      parts
+	nav, res, dat, vnav                        cpu
 }
 
 // TestGateReport prints the table of the gate measurement.
@@ -119,9 +135,11 @@ func TestGateReport(t *testing.T) {
 		m.parts = split(t, nav)
 		m.embedded = sizeOf(m.parts.embedded)
 		m.data = sizeOf(answerOf(t, h, q.data))
+		m.view = sizeOf(viewAnswerOf(t, h, q.view))
 		m.nav = best(t, benchRuns, serveBench(h, q.navigation))
 		m.res = best(t, benchRuns, serveBench(h, q.resource))
 		m.dat = best(t, benchRuns, serveBench(h, q.data))
+		m.vnav = best(t, benchRuns, serveBench(h, q.view))
 		all = append(all, m)
 	}
 	frame := best(t, benchRuns, serveBench(h, frameRequest(t, h)))
@@ -162,18 +180,23 @@ func report(nav request, frame cpu, all []measured) string {
 	})
 	line("embedded data (table r)", func(m measured) string { return pair(m.embedded) })
 	line("data answer", func(m measured) string { return pair(m.data) })
+	line("view answer (frame document + results)", func(m measured) string { return pair(m.view) })
 	line("navigation gz : embedded data gz", func(m measured) string { return ratio(int64(m.navigation.gz), int64(m.embedded.gz)) })
 	line("navigation gz : data answer gz", func(m measured) string { return ratio(int64(m.navigation.gz), int64(m.data.gz)) })
+	line("navigation gz : view answer gz", func(m measured) string { return ratio(int64(m.navigation.gz), int64(m.view.gz)) })
 	line("navigation ns/op", func(m measured) string { return fmt.Sprint(m.nav.ns) })
 	line("resource endpoint ns/op", func(m measured) string { return fmt.Sprint(m.res.ns) })
 	line("data answer ns/op", func(m measured) string { return fmt.Sprint(m.dat.ns) })
 	line("data + frame check (estimate) ns/op", func(m measured) string { return fmt.Sprint(m.dat.ns + frame.ns) })
+	line("view answer ns/op", func(m measured) string { return fmt.Sprint(m.vnav.ns) })
 	line("navigation ns : resource ns", func(m measured) string { return ratio(m.nav.ns, m.res.ns) })
 	line("navigation ns : data answer ns", func(m measured) string { return ratio(m.nav.ns, m.dat.ns) })
 	line("navigation ns : data + frame check ns", func(m measured) string { return ratio(m.nav.ns, m.dat.ns+frame.ns) })
+	line("navigation ns : view answer ns", func(m measured) string { return ratio(m.nav.ns, m.vnav.ns) })
 	line("navigation allocs / bytes", func(m measured) string { return cell(int(m.nav.allocs), int(m.nav.bytes)) })
 	line("resource allocs / bytes", func(m measured) string { return cell(int(m.res.allocs), int(m.res.bytes)) })
 	line("data answer allocs / bytes", func(m measured) string { return cell(int(m.dat.allocs), int(m.dat.bytes)) })
+	line("view answer allocs / bytes", func(m measured) string { return cell(int(m.vnav.allocs), int(m.vnav.bytes)) })
 	tw.Flush()
 	fmt.Fprintf(&b, "frame check estimate: navigation in place of %s (layouts around a heading), %d ns/op, %d allocs, added to the data answer\n", framePath, frame.ns, frame.allocs)
 	return b.String()

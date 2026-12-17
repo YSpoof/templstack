@@ -84,6 +84,36 @@ test("a navigation module that fails to load costs only navigation", async (t) =
   );
 });
 
+test("navigation gets the views of pages.js and the loader of view modules", async () => {
+  const views = { "/rows/{}": "view-0123456789abcdef01234567.js" };
+  const doc = page();
+  const load = async (name) => {
+    if (name === "exprs.js") return exprs;
+    if (name === "pages.js") return { default: ["/", "/rows/{}"], views };
+    if (name === "navigate.js") return { install: (...args) => installed.resolve(args) };
+    return { install: () => {} };
+  };
+  const installed = Promise.withResolvers();
+  await bootWith(doc, load);
+  const [, , patterns, options] = await installed.promise;
+  assert.deepEqual(await patterns, ["/", "/rows/{}"]);
+  assert.equal(await options.views, views);
+  assert.equal(options.importView, load);
+});
+
+test("a page list without views gives navigation none", async () => {
+  const doc = page();
+  const installed = Promise.withResolvers();
+  await bootWith(doc, async (name) => {
+    if (name === "exprs.js") return exprs;
+    if (name === "pages.js") return { default: ["/"] };
+    if (name === "navigate.js") return { install: (...args) => installed.resolve(args) };
+    return { install: () => {} };
+  });
+  const [, , , options] = await installed.promise;
+  assert.equal(await options.views, null);
+});
+
 test("a development module that fails to load is reported; the page works", async (t) => {
   const errors = [];
   const original = console.error;

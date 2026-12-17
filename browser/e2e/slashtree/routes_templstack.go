@@ -258,6 +258,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/about": "github.com/yspoof/templstack/browser/e2e/slashtree.About",
 		"/{$}":   "github.com/yspoof/templstack/browser/e2e/slashtree.Home",
 	},
+	Slash: true,
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

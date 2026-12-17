@@ -101,13 +101,17 @@ type Generator struct {
 	// pages of the route trees generated (Trees).
 	verdicts map[string]Verdict
 	trees    []Tree
-	// views are the sources of the pages' views, by key (pageview.go).
-	views map[string]string
+	// views are the pages' views, by key (pageview.go).
+	views map[string]viewText
 }
+
+// viewText is a page's view as the generator registers it: its source and
+// its reads (pagereads.go).
+type viewText struct{ source, reads string }
 
 // New returns a generator with an empty cache of imports.
 func New() *Generator {
-	return &Generator{loader: gosrc.NewLoader(), verdicts: map[string]Verdict{}, views: map[string]string{}}
+	return &Generator{loader: gosrc.NewLoader(), verdicts: map[string]Verdict{}, views: map[string]viewText{}}
 }
 
 // file is one template and what templ generated from it.
@@ -270,7 +274,7 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 			g.verdicts[v.Component] = v
 		}
 		for _, v := range f.views {
-			g.views[v.key] = v.source
+			g.views[v.key] = viewText{v.source, v.reads}
 		}
 	}
 	return files, warnings, nil

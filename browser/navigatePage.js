@@ -16,17 +16,17 @@ import { keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, pendingAttribute, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
 import { regionOf } from "./region.js";
+import { createFetch, follow } from "./navigateFetch.js";
 import { createRegionScroll } from "./regionScroll.js";
-import { resourceStamp } from "./resource.js";
 import { aroundSwap } from "./transition.js";
 import { navigationMarked } from "./busy.js";
 import { createLeave } from "./leave.js";
 import { documentLoadStarted } from "./documentLoad.js";
-import { serverAnswered } from "./stale.js";
 import { within } from "./reactive.js";
 import { checkDestination, differsOnlyInFragment, followsInPlace, movesWithinPage, fragmentId, isPageList, matchesPage, prefetches, shouldHandle } from "./navigateRules.js";
 
 export { copiesAttribute, headMarker, pendingAttribute, swapPage } from "./navigateSwap.js";
+export { maxRedirects } from "./navigateFetch.js";
 
 export const reloadAttribute = "data-templstack-reload";
 /**
@@ -54,14 +54,6 @@ export const remember = (map, key, value) => {
   if (map.size > maxAppEntries) map.delete(map.keys().next().value);
 };
 /**
- * maxRedirects is how many redirect answers one navigation follows in
- * place; after that the last destination loads as a document, where the
- * browser's own limit applies.
- */
-export const maxRedirects = 10;
-const redirectHeader = "X-Templstack-Redirect";
-const prefetchHeader = "X-Templstack-Prefetch";
-/**
  * pendingDelay is how long a navigation in place lasts before the html
  * element gets the pending mark (pendingAttribute, navigateSwap.js).
  */
@@ -76,11 +68,14 @@ export const pendingDelay = 200; // ms
  * startPage(body, token, refresh, region) binds the new body element after a
  * swap, or the page region alone (body null) when region, what swapRegion
  * placed, is not null; refresh is true for a refresh of the page with the
- * values the visitor changed. patterns
- * is a promise of the page list
- * (pages.js); it loads once per document.
+ * values the visitor changed. patterns is a promise of the page list
+ * (pages.js); it loads once per document. views is a promise of the pages
+ * whose navigation renders them in the browser (pages.js views), null for
+ * none; importView(name) imports a view module beside the runtime. Only
+ * with both, and a page list that names views, the view navigation
+ * (navigateView.js) loads.
  */
-export const createPages = (document, startPage, driver, patterns) => {
+export const createPages = (document, startPage, driver, patterns, { views: viewList = null, importView = null } = {}) => {
   const window = get(document, "defaultView");
   const { location } = window;
   /**
@@ -179,11 +174,6 @@ export const createPages = (document, startPage, driver, patterns) => {
   const handles = (event, link) => shouldHandle(event, link, location, list);
 
   /**
-   * asDocument marks an error as an answer that loads as a document.
-   */
-  const asDocument = (error) => Object.assign(error, { loadsAsDocument: true });
-
-  /**
    * route says where a navigation to the destination to goes: null when
    * checkDestination refuses it; else its URL, and inPlace when it is a page
    * of this origin the runtime shows in place.
@@ -197,94 +187,33 @@ export const createPages = (document, startPage, driver, patterns) => {
   };
 
   /**
-   * fetchPage fetches url as a page. An HTTP redirect is not followed: its
-   * target is not known before it is requested (a fetch sees an opaque
-   * redirect), and it may be an endpoint that must run once (a path the
-   * page list names with "!"). A destination that answers with one loads as
-   * a document, and the browser follows the redirect once. The framework's
-   * own redirect answer, 204 with the destination in X-Templstack-Redirect
-   * and this build in X-Templstack-Page, is returned as { redirect }; it is
-   * followed by prepare. priority is given for a prefetch only: the
-   * request's ("low" for a visible prefetch, which browsers without it
-   * ignore), and the request says it is one in X-Templstack-Prefetch, which
-   * a server may use to leave it out of its page views but must not answer
-   * differently: the answer is shown as the page. The one exception is a
-   * 204 without a redirect, the server's "not fetched ahead" (a page that
-   * would show a flash): the error is marked declined, and the click
-   * fetches the page.
+   * fetchPage fetches a page as a navigation's request (navigateFetch.js).
    */
-  const fetchPage = async (url, signal, priority = null) => {
-    // The resources refreshed after this fetch keep their refresh's value
-    // over the results the page carries (region swap, resource.js).
-    const region = regionOf(document);
-    const stamp = region === null ? undefined : resourceStamp(region.parent);
-    const response = await fetch(url, {
-      headers: priority === null ? { "X-Templstack-Navigate": "1" } : { "X-Templstack-Navigate": "1", [prefetchHeader]: "1" },
-      credentials: "same-origin",
-      redirect: "manual",
-      signal,
-      priority: priority ?? "auto",
-    });
-    if (response.type === "opaqueredirect") {
-      throw asDocument(new Error(`${url.href} answers with a redirect`));
-    }
-    const type = (response.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
-    const final = new URL(response.url || url);
-    const page = response.headers.get("X-Templstack-Page");
-    const redirect = response.headers.get(redirectHeader);
-    if (build !== null && page === build) serverAnswered(window, response);
-    if (priority !== null && response.status === 204 && redirect === null) {
-      throw Object.assign(new Error(`${url.href} is not fetched ahead`), { declined: true });
-    }
-    if (redirect !== null && response.status === 204 && build !== null && page === build && final.origin === location.origin) {
-      return { redirect, url: final.href };
-    }
-    // Never compare two absent values as equal: without a build of its own
-    // the runtime shows nothing in place.
-    if (build === null || page !== build || type !== "text/html" || final.origin !== location.origin) {
-      // A download would go on otherwise. Cancelling may fail; the page is
-      // loaded normally anyway.
-      response.body?.cancel()?.catch(() => {});
-      const why = build !== null && page === build ? type || "no type" : "not a page of this build";
-      throw asDocument(new Error(`cannot show ${final.href} in place (${why})`));
-    }
-    return { url: final.href, text: await response.text(), stamp };
-  };
+  const { fetchPage, pageStamp, readAnswer } = createFetch(document, build);
+
+  // views is the view navigation (navigateView.js) once loaded, else null:
+  // every navigation goes through the server.
+  let views = null;
+  if (importView !== null) {
+    Promise.all([patterns, viewList])
+      .then(async ([pages, named]) => {
+        if (build === null || !Array.isArray(pages) || named === null || typeof named !== "object" || Object.keys(named).length === 0) return;
+        const { createViews } = await import("./navigateView.js");
+        const shown = () => ({ frame: shownFrame, visitor: shownVisitor, head: shownHead });
+        views = createViews(document, { list: pages, views: named, build, shown, pageStamp, readAnswer, regionSwap, prefetched, importView, dev });
+      })
+      .catch((error) => console.error("templstack: navigations render no page in the browser", error));
+  }
 
   /**
    * take returns the prefetched page of url, or fetches it.
    */
-  const { take, cancel: cancelHover, rearm, reset: resetPrefetch } = createPrefetch(document, {
+  const { take, prefetched, cancel: cancelHover, rearm, reset: resetPrefetch } = createPrefetch(document, {
     active: activated.promise,
     linkOf,
     prefetchable: (link) => prefetches(link, location, list) && !stateOnly(new URL(link.href)),
     fetchPage,
   });
-
-  /**
-   * follow takes or fetches url and follows the redirect answers it meets,
-   * at most maxRedirects of them, as long as each destination is a page
-   * shown in place. It returns the page and the URL it is for. A
-   * destination the form rule refuses ends the navigation: the error is
-   * marked refused, and nothing is loaded. Any other destination loads as a
-   * document: the error is marked loadsAsDocument with it as target.
-   */
-  const follow = async (url, signal) => {
-    let target = new URL(url);
-    let page = await take(target, signal);
-    for (let hops = 0; page.redirect !== undefined; hops++) {
-      signal?.throwIfAborted();
-      const next = route(page.redirect, { external: true });
-      if (next === null) throw Object.assign(new Error(`${target.href} redirects to a refused destination`), { refused: true });
-      if (!next.inPlace || hops === maxRedirects) {
-        const why = next.inPlace ? `more than ${maxRedirects} redirects` : "a destination not shown in place";
-        throw Object.assign(asDocument(new Error(`${target.href} redirects to ${next.url.href}: ${why}`)), { target: next.url });
-      }
-      target = next.url;
-      page = await take(target, signal);
-    }
-    return { page, target };
-  };
 
   /**
    * prepare fetches url, or takes its prefetched page, follows the redirect
@@ -392,12 +321,14 @@ export const createPages = (document, startPage, driver, patterns) => {
   };
 
   /**
-   * preparePage is prepare without the wait.
+   * preparePage is prepare without the wait: by the view navigation, once
+   * loaded, which falls back on the server's (navigateView.js prepare).
    */
-  const preparePage = async (url, signal) => {
+  const preparePage = (url, signal) => (views === null ? preparedPage(url, signal, false) : views.prepare((inBrowser) => preparedPage(url, signal, inBrowser), signal));
+  const preparedPage = async (url, signal, inBrowser) => {
     let found;
     try {
-      found = await follow(url, signal);
+      found = await follow((target, signal) => (inBrowser ? views?.fetch(target, signal) : null) ?? take(target, signal), route, url, signal);
     } catch (error) {
       error.target ??= new URL(url);
       throw error;
@@ -408,6 +339,7 @@ export const createPages = (document, startPage, driver, patterns) => {
     const address = redirected ? target : new URL(url);
     try {
       const parsed = await parseReady(document, page, shownHead);
+      if (page.view !== undefined) return { ...views.render(parsed, page, signal), address, redirected };
       return { ...parsed, region: regionSwap(parsed, page.stamp), address, redirected };
     } catch (error) {
       throw Object.assign(error, { target });
@@ -500,7 +432,7 @@ export const createPages = (document, startPage, driver, patterns) => {
    * ran when it returns, and nothing is returned. refresh binds the new page
    * with what the visitor entered into bound controls (carry.js).
    */
-  const show = ({ next, head, token, address, visitor = null, frame = null, region = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
+  const show = ({ next, head, token, address, visitor = null, frame = null, region = null, view = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
     storeShown(); // the page left keeps its snapshot values (add-snapshots), before anything is captured
     regionScroll.leave(shownEntry?.key ?? null, shownFrame, region !== null); // also by a body swap: a later traversal into it may be a page swap
     const report = keepReport(dev);
@@ -520,10 +452,14 @@ export const createPages = (document, startPage, driver, patterns) => {
         // links are marked for the new address. Or the body.
         if (region !== null) {
           keptFocus = focusOutside(document, region.live);
+          if (view !== null) view.shown = true;
           const placed = swapRegion(document, next, region, shownToken, token, report, pairs);
           if (driver === "history") leaveKept(document, placed);
           showing(document, address.href, () => {
-            startPage(null, token, refresh, placed);
+            // A region the browser rendered binds with its prepared
+            // context, and the table its render filled the cache from.
+            startPage(null, token, refresh, view === null ? placed : { ...placed, signalTable: view.prepared.signalTable, view });
+            if (view !== null) views.check(view, address);
             markLinks(document);
             // The address is the truth for URL state: the kept layouts'
             // signals take its values, as the server rendered the region's.
@@ -536,6 +472,7 @@ export const createPages = (document, startPage, driver, patterns) => {
         }
         shownToken = token;
         shownFrame = frame;
+        shownRender = view === null ? "server" : "browser";
         frameParts?.then((parts) => parts?.shown(next));
         after(region === null ? "body" : "page");
       } finally {
@@ -561,11 +498,14 @@ export const createPages = (document, startPage, driver, patterns) => {
   /**
    * announce dispatches templstack:navigate for the page shown at address,
    * with what was swapped (swap: "page" for the page region alone, "body",
-   * "none" for a change of URL state alone); a refresh of the page says so
-   * (refresh true).
+   * "none" for a change of URL state alone) and who rendered it (render:
+   * "browser" for a page its view rendered, "none" for a change of URL
+   * state alone, else "server"); a refresh of the page says so (refresh
+   * true).
    */
+  let shownRender = "server";
   const announce = (address, swap, refresh = false) =>
-    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, swap, ...(refresh ? { refresh } : {}) } }));
+    call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, swap, render: swap === "none" ? "none" : shownRender, ...(refresh ? { refresh } : {}) } }));
 
   const scrollToFragment = (url) => {
     const element = call(document, "getElementById", fragmentId(url.hash));

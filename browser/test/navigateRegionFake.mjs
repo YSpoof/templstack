@@ -14,7 +14,8 @@
 // count is the value the layout's counter (signal 0) starts from.
 // With parts, a function of the path, the pages are of development mode
 // and announce the frame's parts it gives, and the frame digest of their
-// JSON.
+// JSON; with dev alone, they are of development mode with the usual frame.
+// navigation is the options of install (navigateViewFake.mjs).
 import { setImmediate } from "node:timers/promises";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../bind.js";
@@ -60,7 +61,7 @@ const tokenOf = () => `TESTTOKENTESTTOKENTESTTO${String.fromCharCode(65 + (rende
  * frames gives each path its layout: /c/... another one, with another
  * frame digest. guard: the layout's guard is true.
  */
-export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null };
+export const layout = { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null, dev: false };
 
 /**
  * region returns the page region of path. With layout.tableRegion the
@@ -127,7 +128,8 @@ export const page = (path) => {
   const other = path.startsWith("/c");
   const parts = layout.parts?.(path) ?? null;
   const frame = parts !== null ? JSON.stringify(parts) : other ? "frame2" : "frame1";
-  const dev = parts === null ? {} : { "data-templstack-dev": "test", "data-templstack-frameparts": JSON.stringify(parts) };
+  const dev = parts === null && !layout.dev ? {} : { "data-templstack-dev": "test" };
+  if (parts !== null) dev["data-templstack-frameparts"] = JSON.stringify(parts);
   const doc = makeDocument(
     h(
       "html",
@@ -168,7 +170,7 @@ export const page = (path) => {
  */
 export const setup = async (t, options = {}) => {
   log.length = 0;
-  Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null }, options);
+  Object.assign(layout, { guard: false, menu: "in", deferMenu: false, liveMenu: false, liveGen: 0, menuArgs: [], scroller: null, visitor: null, head: "head1", tableRegion: false, holdShard: false, shardStatus: 200, menuInput: false, menuStyle: null, holdLeave: false, extra: null, holdCalls: false, nestedLive: false, count: "0", parts: null, dev: false }, options);
   const own = options.answer ?? (() => undefined);
   const window = withOverflow(fakeWindow("/a"));
   // The runtime finds a window's members on its prototype, as in browsers:
@@ -229,6 +231,7 @@ export const setup = async (t, options = {}) => {
       current.owner = startRuntime(body, table, { token });
     },
     Promise.resolve(["/", "/{}", "/{}/{}"]),
+    options.navigation,
   );
   await settle();
   const click = (id) => {

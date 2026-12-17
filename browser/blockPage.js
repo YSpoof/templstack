@@ -12,10 +12,10 @@
 // sends no request, and every failure is a report in the console.
 
 import { createOwner, isNotYet } from "./reactive.js";
-import { encodeArgument, lookup, resolve } from "./wire.js";
+import { lookup, resolve } from "./wire.js";
 import { keyOf } from "./signalTable.js";
 import { fillResources, resourceCache } from "./resource.js";
-import { pageSlots, renderContext } from "./blockRender.js";
+import { pageSlots, renderContext, watchReads } from "./blockRender.js";
 import { difference, pageComments } from "./block.js";
 import { parseRendered } from "./shardRequest.js";
 import { ownerDocument, parentNode } from "./dom.js";
@@ -64,16 +64,9 @@ export const checkPage = async (ctx, { view: { file, payload, reads }, start, se
     const embedded = new Map(reads.map(([name, args]) => [setOf(name, args), shown(name, args)]));
     const read = new Set();
     let missing = null;
-    const watched = captures.map((capture, i) => {
-      if (types[i].kind !== "resource") return capture;
-      const name = Array.isArray(payload[i]) ? payload[i][0] : payload[i];
-      const get = (...args) => {
-        const encoded = args.map(encodeArgument);
-        read.add(setOf(name, encoded));
-        if (!embedded.has(setOf(name, encoded))) missing ??= shown(name, encoded);
-        return capture.get(...args);
-      };
-      return { ...capture, get };
+    const watched = watchReads(captures, types, payload, (name, encoded) => {
+      read.add(setOf(name, encoded));
+      if (!embedded.has(setOf(name, encoded))) missing ??= shown(name, encoded);
     });
     let html;
     try {

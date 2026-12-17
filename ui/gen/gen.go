@@ -49,11 +49,20 @@ func RegisterScript(key, source string) { link.RegisterScript(key, source) }
 // page's body as one browser function. The file calls it from init. source
 // is a JavaScript table entry [FUNCTION, TYPES] whose function takes the
 // page's captures, its parameters then the resources and procedures it
-// reads, as PageView in rx/ref records them. In this stage a view serves
-// the development check only: it is served in development mode alone, and
-// changes nothing a page, exprs.js or pages.js holds. A key registered twice
-// with another source panics.
-func RegisterView(key, source string) { link.RegisterView(key, source) }
+// reads, as PageView in rx/ref records them; handles are the latter, the
+// captures after the parameters, which the view's module names for the
+// browser. reads is a JavaScript function of the page's parameters that
+// lists the reads of its first render, [[CAPTURE, [ARG, ...]], ...], or
+// null for a view that navigates through the server; pages.js names only
+// views whose reads are a function. A view serves the development check,
+// and, once ui.ServerNavigation(false) turned it on, navigations the
+// browser renders; with the default it is served in development mode
+// alone, and changes nothing a page, exprs.js or pages.js holds. A key
+// registered twice with another source or reads panics, and so does a
+// handle the wire format cannot write.
+func RegisterView(key, source, reads string, handles ...any) {
+	link.RegisterView(key, source, reads, handles)
+}
 
 // RegisterStyles sets the program's stylesheet, which ui.Styles links and
 // ui.Assets serves. styles_templstack.go, generated from styles/app.css of

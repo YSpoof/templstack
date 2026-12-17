@@ -1,11 +1,23 @@
 package item
 
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
 // Item has a view: parameters of type int and []string, read by an if, a
-// switch and a for that are no blocks.
+// switch and a for that are no blocks. It navigates in the browser: its
+// reads take a parameter, a page-level declaration and the initial of
+// page state.
 //
 //templstack:page
 templ Item(id int, tags []string) {
+	{{ next := id + 1 }}
+	{{ shown := State(ctx, id*2) }}
 	<h1>Item { id }</h1>
+	<p>{ strconv.Itoa(Tagged.Get(ctx, id, tags)) } tagged, { strconv.Itoa(Tagged.Get(ctx, next, []string{})) } next</p>
+	<p>{ strconv.Itoa(Tagged.Get(ctx, shown.Get(), []string{"a", strconv.Itoa(next)})) } shown</p>
 	if id > 0 {
 		<p>Positive</p>
 	} else {

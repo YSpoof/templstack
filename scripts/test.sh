@@ -10,7 +10,8 @@ set -eu
 cd "$(dirname "$0")/.."
 export PKGS="${PKGS:-./...}"
 
-unformatted=$(gofmt -l .)
+# .templstack is working space (a build's temporary files may be there).
+unformatted=$(find . \( -path ./.git -o -path ./.templstack \) -prune -o -name '*.go' -print0 | xargs -0 gofmt -l)
 if [ -n "$unformatted" ]; then
 	echo "not formatted with gofmt:"
 	echo "$unformatted"

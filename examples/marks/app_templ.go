@@ -98,5 +98,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of app.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/marks.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Marks</h1><p>Follow \\\"A slow page\\\": the link fades, and a bar runs at the top once the navigation has lasted 200 ms. The link to the page on screen is bold.</p>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/marks.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Marks</h1><p>Follow \\\"A slow page\\\": the link fades, and a bar runs at the top once the navigation has lasted 200 ms. The link to the page on screen is bold.</p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

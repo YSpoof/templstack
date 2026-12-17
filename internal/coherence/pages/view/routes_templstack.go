@@ -139,6 +139,27 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /procedures", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageProcedures()))
 	}, nil))
+	templstackPage(templstackMux, "GET /reads", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageReads()))
+	}, nil))
+	templstackPage(templstackMux, "GET /readsbranch", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(ReadsBranch()))
+	}, nil))
+	templstackPage(templstackMux, "GET /readsdependent", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(ReadsDependent()))
+	}, nil))
+	templstackPage(templstackMux, "GET /readseffect", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(ReadsEffect()))
+	}, nil))
+	templstackPage(templstackMux, "GET /readshandler", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(ReadsHandler()))
+	}, nil))
+	templstackPage(templstackMux, "GET /readsrow", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(ReadsRow()))
+	}, nil))
+	templstackPage(templstackMux, "GET /readsstate", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(ReadsState()))
+	}, nil))
 	templstackPage(templstackMux, "GET /resources", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageResources()))
 	}, nil))
@@ -295,6 +316,13 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/components",
 		"/params/{}/{}/{...}",
 		"/procedures",
+		"/reads",
+		"/readsbranch",
+		"/readsdependent",
+		"/readseffect",
+		"/readshandler",
+		"/readsrow",
+		"/readsstate",
 		"/resources",
 		"/state",
 	},
@@ -305,6 +333,13 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/params/{s}/{n}":           "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams",
 		"/params/{s}/{n}/{tags...}": "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams",
 		"/procedures":               "github.com/yspoof/templstack/internal/coherence/pages/view.PageProcedures",
+		"/reads":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageReads",
+		"/readsbranch":              "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsBranch",
+		"/readsdependent":           "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsDependent",
+		"/readseffect":              "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsEffect",
+		"/readshandler":             "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsHandler",
+		"/readsrow":                 "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsRow",
+		"/readsstate":               "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsState",
 		"/resources":                "github.com/yspoof/templstack/internal/coherence/pages/view.PageResources",
 		"/state":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageState",
 		"/{$}":                      "github.com/yspoof/templstack/internal/coherence/pages/view.Home",

@@ -112,3 +112,18 @@ func (c *Client) HasView(pattern string) bool {
 	}
 	return has
 }
+
+// RendersInBrowser reports whether a navigation to the page of pattern, as
+// its route tree lists the page (/posts/{id}), may be rendered in the
+// browser: its tree's pages.js names the page's view, which it does only
+// once ui.ServerNavigation(false) turned views on, for a page with a view
+// (HasView). It fails the test when no registered route tree has a page of
+// pattern.
+func (c *Client) RendersInBrowser(pattern string) bool {
+	c.t.Helper()
+	page, renders := link.RendersInBrowser(pattern)
+	if !page {
+		c.t.Fatalf("uitest.RendersInBrowser: no route tree has a page %q", pattern)
+	}
+	return renders
+}

@@ -63,5 +63,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of likes.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/params/users/user.Likes", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"likes\\\">Likes of \";\no += b.esc(((name) => name)(c0));\no += \"</h1>\";\nreturn o;\n}, [\"t\"]];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/params/users/user.Likes", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"likes\\\">Likes of \";\no += b.esc(((name) => name)(c0));\no += \"</h1>\";\nreturn o;\n}, [\"t\"]];\n})()", "(c0) => {\nreturn [];\n}")
 }

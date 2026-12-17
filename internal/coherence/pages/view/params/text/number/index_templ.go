@@ -16,7 +16,8 @@ import templstackref "github.com/yspoof/templstack/rx/ref"
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // PageParams takes a string, an int and a list: text, a URL, a branch
-// and a loop over them.
+// and a loop over them, and a read of all three, which navigates in the
+// browser.
 //
 //templstack:page
 func PageParams(s string, n int, tags []string) templ.Component {
@@ -37,7 +38,7 @@ func PageParams(s string, n int, tags []string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if templstackref.Dev() {
-			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams", s, n, tags); templ_7745c5c3_Err != nil {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams", s, n, tags, Joined); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
@@ -48,7 +49,7 @@ func PageParams(s string, n int, tags []string) templ.Component {
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(s)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/params/text/number/index.templ`, Line: 10, Col: 8}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/params/text/number/index.templ`, Line: 11, Col: 8}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -61,7 +62,7 @@ func PageParams(s string, n int, tags []string) templ.Component {
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(n))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/params/text/number/index.templ`, Line: 10, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/params/text/number/index.templ`, Line: 11, Col: 28}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
@@ -74,51 +75,59 @@ func PageParams(s string, n int, tags []string) templ.Component {
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/x/" + s).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/params/text/number/index.templ`, Line: 11, Col: 20}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/params/text/number/index.templ`, Line: 12, Col: 20}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\">link</a> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\">link</a><p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("955ac17f.0", Joined.Get(templstackref.Consumed(ctx), s, n, tags), Joined, s, n, tags).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if n > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<p>positive</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p>positive</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<p>not positive</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<p>not positive</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, t := range tags {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(t)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/params/text/number/index.templ`, Line: 19, Col: 10}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/params/text/number/index.templ`, Line: 21, Col: 10}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -128,7 +137,9 @@ func PageParams(s string, n int, tags []string) templ.Component {
 
 var _ = templruntime.GeneratedTemplate
 
-// init registers the views of the pages of index.templ.
+// init registers the JavaScript of the reactive expressions of index.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\no += \"<h1>\";\no += b.esc(((s) => s)(c0));\no += \" \";\no += b.esc(((n) => $.itoa(n))(c1));\no += \"</h1><a href=\\\"\";\no += b.esc(b.url(((s) => (\"/x/\" + s))(c0)));\no += \"\\\">link</a> \";\nif (((n) => (n > 0n))(c1)) {\no += \"<p>positive</p>\";\n} else {\no += \"<p>not positive</p>\";\n}\no += \"<ul>\";\n{\n  const s1 = ((tags) => tags)(c2);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_t = s1[i1];\n    o += \"<li>\";\n    o += b.esc(((t) => t)(v_t));\n  o += \"</li>\";\n  }\n}\no += \"</ul>\";\nreturn o;\n}, [\"t\", \"i\", \"[t]\"]];\n})()")
+	templstackui.RegisterScript("955ac17f", "[[(Joined, s, n, tags) => Joined.get(s, n, tags), [\"q\", \"t\", \"i\", \"[t]\"]]]")
+	templstackref.RegisterCaptures("955ac17f", [][]string{{"q", "t", "i", "[t]"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams", "(() => {\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\no += \"<h1>\";\no += b.esc(((s) => s)(c0));\no += \" \";\no += b.esc(((n) => $.itoa(n))(c1));\no += \"</h1><a href=\\\"\";\no += b.esc(b.url(((s) => (\"/x/\" + s))(c0)));\no += \"\\\">link</a><p>\";\no += b.text(\"955ac17f.0\", [c3, c0, c1, c2]);\no += \"</p>\";\nif (((n) => (n > 0n))(c1)) {\no += \"<p>positive</p>\";\n} else {\no += \"<p>not positive</p>\";\n}\no += \"<ul>\";\n{\n  const s1 = ((tags) => tags)(c2);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_t = s1[i1];\n    o += \"<li>\";\n    o += b.esc(((t) => t)(v_t));\n  o += \"</li>\";\n  }\n}\no += \"</ul>\";\nreturn o;\n}, [\"t\", \"i\", \"[t]\", \"q\"]];\n})()", "(c0, c1, c2) => {\nreturn [[3, [((s) => s)(c0), ((n) => n)(c1), ((tags) => tags)(c2)]]];\n}", Joined)
 }

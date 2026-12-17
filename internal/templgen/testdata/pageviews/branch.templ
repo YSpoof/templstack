@@ -1,0 +1,18 @@
+package pageviews
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Branch has a view that navigates through the server: a read in a
+// branch, which only rendering finds.
+//
+//templstack:page
+templ Branch() {
+	{{ open := State(ctx, true) }}
+	if open.Get() {
+		<p>{ strconv.Itoa(countRows.Get(ctx)) }</p>
+	}
+}

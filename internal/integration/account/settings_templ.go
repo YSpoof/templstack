@@ -83,5 +83,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("d2f38435", "[[() => () => { $.back(); }, []]]")
 	templstackref.RegisterCaptures("d2f38435", [][]string{{}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration/account.Settings", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<div id=\\\"settings\\\"><h1>Settings</h1><button class=\\\"back\\\"\";\no += b.on(\"e\", \"click\", \"d2f38435.0\", []);\no += \">Back</button></div>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration/account.Settings", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<div id=\\\"settings\\\"><h1>Settings</h1><button class=\\\"back\\\"\";\no += b.on(\"e\", \"click\", \"d2f38435.0\", []);\no += \">Back</button></div>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

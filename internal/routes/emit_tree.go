@@ -30,7 +30,7 @@ var templstackTree = %[1]s.Tree(%[1]s.TreeSpec{
 	Package: %[4]s,
 	Pages: %[5]s,
 	Imports: []string{},
-%[6]s})
+%[6]s%[7]s})
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:
 // ui.ServiceWorker for this tree, whose build module lists the tree's own
@@ -39,7 +39,7 @@ func ServiceWorker(next http.Handler, w %[1]s.Worker) http.Handler {
 	return %[1]s.TreeWorker(templstackTree, next, w)
 }
 
-`, e.support, strconv.Quote(name), strconv.Quote(root.ImportPath), strconv.Quote(root.Package), pageList(routes), e.views())
+`, e.support, strconv.Quote(name), strconv.Quote(root.ImportPath), strconv.Quote(root.Package), pageList(routes), e.views(), e.slashLine())
 	if len(e.t.attaches) == 0 {
 		return
 	}
@@ -108,6 +108,15 @@ func (e *emitter) views() string {
 		return ""
 	}
 	return "\tViews: map[string]string{\n" + strings.Join(lines, "") + "\t},\n"
+}
+
+// slashLine returns the line of TreeSpec.Slash for a tree in slash mode,
+// whose views the browser never renders, and "" for any other.
+func (e *emitter) slashLine() string {
+	if !e.t.slashMode() {
+		return ""
+	}
+	return "\tSlash: true,\n"
 }
 
 // quoteAll returns the strings quoted, separated by commas.

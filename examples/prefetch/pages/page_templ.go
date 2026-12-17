@@ -66,5 +66,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of page.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/prefetch/pages.Page", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"page\\\">\";\no += b.esc(((name) => name)(c0));\no += \"</h1><a href=\\\"/\\\">Home</a>\";\nreturn o;\n}, [\"t\"]];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/prefetch/pages.Page", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"page\\\">\";\no += b.esc(((name) => name)(c0));\no += \"</h1><a href=\\\"/\\\">Home</a>\";\nreturn o;\n}, [\"t\"]];\n})()", "(c0) => {\nreturn [];\n}")
 }

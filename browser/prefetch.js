@@ -138,7 +138,8 @@ export const observeLink = (el, owner) => {
  * returns the link an event happened in, or null; prefetchable(link) whether
  * it may be fetched ahead; fetchPage(url, signal, priority) fetches a page.
  * It returns take(url, signal), the prefetched page of url or else a fetch
- * of it; cancel(), for a navigation that starts: nothing waiting is fetched;
+ * of it; prefetched(url), whether take has a page of url fetched ahead,
+ * under way or fresh; cancel(), for a navigation that starts: nothing waiting is fetched;
  * rearm(), for one that ended with the page still on screen; and reset(),
  * for a new page on screen.
  */
@@ -357,5 +358,5 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, fetchPa
     });
   };
 
-  return { take, cancel, rearm, reset };
+  return { take, prefetched: (url) => cache.has(withoutHash(url)), cancel, rearm, reset };
 };

@@ -60,6 +60,11 @@ type Verdict struct {
 	// makes today, whose whole result a view would need when views
 	// navigate.
 	Notes []string
+	// Navigation is, for a page with a view, why it navigates through the
+	// server, as -explain writes it after "server navigation: ", with its
+	// place; "" for a page whose view navigates in the browser, the reads
+	// of its first render known before rendering (pagereads.go).
+	Navigation string
 }
 
 // pageChecks returns the verdict of every page template of the file, whose
@@ -82,7 +87,7 @@ func (r *rewriter) pageChecks(pkgPath string) (verdicts []Verdict, views []pageV
 		} else if view, stop := r.pageView(h, fd, v.Component); stop != nil {
 			v.Stop = stop.what + " (at " + stop.where + ")"
 		} else {
-			v.Notes = view.notes
+			v.Notes, v.Navigation = view.notes, view.navigation
 			views = append(views, view)
 		}
 		verdicts = append(verdicts, v)
@@ -116,7 +121,8 @@ func (r *rewriter) pageView(h *parser.HTMLTemplate, fd *ast.FuncDecl, key string
 		return pageView{}, stop
 	}
 	source, args := bb.view()
-	return pageView{key: key, source: source, args: args, fd: fd, notes: *bb.notes}, nil
+	reads, navigation := bb.pageReads(fd)
+	return pageView{key: key, source: source, args: args, fd: fd, notes: *bb.notes, reads: reads, navigation: navigation}, nil
 }
 
 // paramStop returns the stop of the page parameter name of type t, or "".

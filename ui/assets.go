@@ -245,7 +245,7 @@ func Assets() http.Handler {
 			serveCode(rw, r, name)
 			return
 		}
-		// A page view, in development mode only (view.go).
+		// A page view, in development mode or once views navigate (view.go).
 		if name, ok := viewAddress(r.URL); ok {
 			serveView(rw, r, name)
 			return

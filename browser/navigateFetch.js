@@ -1,0 +1,131 @@
+// Fetching a destination for a navigation in place (navigatePage.js): the
+// request of a page, the answer read as a page, a redirect or a document
+// load, and the redirect answers followed in place.
+
+import { regionOf } from "./region.js";
+import { resourceStamp } from "./resource.js";
+import { serverAnswered } from "./stale.js";
+import { get } from "./dom.js";
+
+/**
+ * maxRedirects is how many redirect answers one navigation follows in
+ * place; after that the last destination loads as a document, where the
+ * browser's own limit applies.
+ */
+export const maxRedirects = 10;
+const redirectHeader = "X-Templstack-Redirect";
+const prefetchHeader = "X-Templstack-Prefetch";
+
+/**
+ * asDocument marks an error as an answer that loads as a document.
+ */
+export const asDocument = (error) => Object.assign(error, { loadsAsDocument: true });
+
+/**
+ * navigateHeaders returns the headers of a navigation's request: a
+ * prefetch (priority not null) says it is one.
+ */
+export const navigateHeaders = (priority) => (priority === null ? { "X-Templstack-Navigate": "1" } : { "X-Templstack-Navigate": "1", [prefetchHeader]: "1" });
+
+/**
+ * createFetch returns what fetches pages for the navigation of document,
+ * whose program announces build (null for none):
+ *
+ * - fetchPage(url, signal, priority) fetches url as a page. An HTTP
+ *   redirect is not followed: its target is not known before it is
+ *   requested (a fetch sees an opaque redirect), and it may be an endpoint
+ *   that must run once (a path the page list names with "!"). A destination
+ *   that answers with one loads as a document, and the browser follows the
+ *   redirect once. The framework's own redirect answer, 204 with the
+ *   destination in X-Templstack-Redirect and this build in
+ *   X-Templstack-Page, is returned as { redirect }; it is followed by
+ *   follow. priority is given for a prefetch only: the request's ("low" for
+ *   a visible prefetch, which browsers without it ignore), and the request
+ *   says it is one in X-Templstack-Prefetch, which a server may use to
+ *   leave it out of its page views but must not answer differently: the
+ *   answer is shown as the page. The one exception is a 204 without a
+ *   redirect, the server's "not fetched ahead" (a page that would show a
+ *   flash): the error is marked declined, and the click fetches the page.
+ * - pageStamp() is the resource stamp a page's fetch takes when it is
+ *   sent: the resources refreshed after it keep their refresh's value over
+ *   the results the page carries (region swap, resource.js).
+ * - readAnswer(response, url, priority, stamp) is what fetchPage makes of
+ *   the response to its request of url: { url, text, stamp } for a page,
+ *   { redirect, url } for a redirect answer; it throws for anything else.
+ */
+export const createFetch = (document, build) => {
+  const window = get(document, "defaultView");
+  const { location } = window;
+
+  const pageStamp = () => {
+    const region = regionOf(document);
+    return region === null ? undefined : resourceStamp(region.parent);
+  };
+
+  const readAnswer = async (response, url, priority, stamp) => {
+    if (response.type === "opaqueredirect") {
+      throw asDocument(new Error(`${url.href} answers with a redirect`));
+    }
+    const type = (response.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+    const final = new URL(response.url || url);
+    const page = response.headers.get("X-Templstack-Page");
+    const redirect = response.headers.get(redirectHeader);
+    if (build !== null && page === build) serverAnswered(window, response);
+    if (priority !== null && response.status === 204 && redirect === null) {
+      throw Object.assign(new Error(`${url.href} is not fetched ahead`), { declined: true });
+    }
+    if (redirect !== null && response.status === 204 && build !== null && page === build && final.origin === location.origin) {
+      return { redirect, url: final.href };
+    }
+    // Never compare two absent values as equal: without a build of its own
+    // the runtime shows nothing in place.
+    if (build === null || page !== build || type !== "text/html" || final.origin !== location.origin) {
+      // A download would go on otherwise. Cancelling may fail; the page is
+      // loaded normally anyway.
+      response.body?.cancel()?.catch(() => {});
+      const why = build !== null && page === build ? type || "no type" : "not a page of this build";
+      throw asDocument(new Error(`cannot show ${final.href} in place (${why})`));
+    }
+    return { url: final.href, text: await response.text(), stamp };
+  };
+
+  const fetchPage = async (url, signal, priority = null) => {
+    const stamp = pageStamp();
+    const response = await fetch(url, {
+      headers: navigateHeaders(priority),
+      credentials: "same-origin",
+      redirect: "manual",
+      signal,
+      priority: priority ?? "auto",
+    });
+    return readAnswer(response, url, priority, stamp);
+  };
+
+  return { fetchPage, pageStamp, readAnswer };
+};
+
+/**
+ * follow takes or fetches url with take(url, signal) and follows the
+ * redirect answers it meets, at most maxRedirects of them, as long as each
+ * destination is a page shown in place (route, navigatePage.js). It
+ * returns the page and the URL it is for. A destination the form rule
+ * refuses ends the navigation: the error is marked refused, and nothing is
+ * loaded. Any other destination loads as a document: the error is marked
+ * loadsAsDocument with it as target.
+ */
+export const follow = async (take, route, url, signal) => {
+  let target = new URL(url);
+  let page = await take(target, signal);
+  for (let hops = 0; page.redirect !== undefined; hops++) {
+    signal?.throwIfAborted();
+    const next = route(page.redirect, { external: true });
+    if (next === null) throw Object.assign(new Error(`${target.href} redirects to a refused destination`), { refused: true });
+    if (!next.inPlace || hops === maxRedirects) {
+      const why = next.inPlace ? `more than ${maxRedirects} redirects` : "a destination not shown in place";
+      throw Object.assign(asDocument(new Error(`${target.href} redirects to ${next.url.href}: ${why}`)), { target: next.url });
+    }
+    target = next.url;
+    page = await take(target, signal);
+  }
+  return { page, target };
+};

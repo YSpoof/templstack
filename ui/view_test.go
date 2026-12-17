@@ -20,9 +20,10 @@ import (
 const (
 	viewIndex  = "uiViewTest.Index"
 	viewSource = `[(c0, c1) => (b) => "<p>" + b.esc(c0) + "</p>", ["t", "q"]]`
+	viewReads  = "(c0) => {\nreturn [[1, [c0]]];\n}"
 )
 
-func init() { registerView(viewIndex, viewSource) }
+func init() { registerView(viewIndex, viewSource, viewReads, []any{resourceRows, callNone}) }
 
 // getView serves a request for the view module name with method; edit
 // changes the request first.
@@ -45,11 +46,11 @@ func TestViewRegistry(t *testing.T) {
 		t.Fatalf("name %q", name)
 	}
 	v := viewNamed(name)
-	if v == nil || string(v.module().body) != "import * as $ from \"./expr.js\";\nexport default "+viewSource+";\n" {
+	if v == nil || !strings.HasPrefix(string(v.module().body), "import * as $ from \"./expr.js\";\nexport default "+viewSource+";\n") {
 		t.Fatalf("module %v", v)
 	}
-	registerView(viewIndex, viewSource)
-	wantPanic(t, "another source", func() { registerView(viewIndex, "[]") }, viewIndex, "registered twice")
+	registerView(viewIndex, viewSource, viewReads, []any{resourceRows, callNone})
+	wantPanic(t, "another source", func() { registerView(viewIndex, "[]", viewReads, nil) }, viewIndex, "registered twice")
 	if got := viewName("uiViewTest.none"); got != "" {
 		t.Errorf("unknown key: %q", got)
 	}
@@ -95,31 +96,11 @@ func TestViewServing(t *testing.T) {
 // its package, whose refusal is the answer.
 func TestViewBehindMiddleware(t *testing.T) {
 	setDev(t, true)
-	runs := 0
-	m := &link.Middleware{Package: "test views", Own: []func(http.Handler) http.Handler{func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-			runs++
-			if r.Header.Get("X-Test") == "refuse" {
-				http.Error(rw, "403 forbidden", http.StatusForbidden)
-				return
-			}
-			next.ServeHTTP(rw, r)
-		})
-	}}}
-	guards.Lock()
-	it := item{viewKind, viewIndex}
-	old := guards.items[it]
-	guards.items[it] = &origin{chain: m}
-	guards.Unlock()
-	t.Cleanup(func() {
-		guards.Lock()
-		defer guards.Unlock()
-		guards.items[it] = old
-	})
+	runs := withViewChain(t, viewIndex, false)
 	name := viewName(viewIndex)
 	local := func(r *http.Request) { r.Host = "localhost" }
-	if rw := getView(http.MethodGet, name, local); rw.Code != http.StatusOK || runs != 1 {
-		t.Errorf("handed on: %d, %d runs", rw.Code, runs)
+	if rw := getView(http.MethodGet, name, local); rw.Code != http.StatusOK || *runs != 1 {
+		t.Errorf("handed on: %d, %d runs", rw.Code, *runs)
 	}
 	refused := getView(http.MethodGet, name, func(r *http.Request) {
 		local(r)
@@ -211,9 +192,20 @@ func TestProductionUnchanged(t *testing.T) {
 		t.Errorf("production:\n%s\nwithout the record:\n%s", with.Body, without.Body)
 	}
 	exprs, pages, build := exprsAsset().body, pagesAsset().body, currentBuild()
-	registerView("uiViewTest.Late", `[() => (b) => "", []]`)
+	registerView("uiViewTest.Late", `[() => (b) => "", []]`, "() => []", nil)
 	if string(exprsAsset().body) != string(exprs) || string(pagesAsset().body) != string(pages) || currentBuild() != build {
 		t.Error("a registered view changed exprs.js, pages.js or the build")
+	}
+	// With the default (ServerNavigation(true)), a tree whose pages have
+	// views serves its page list alone, and no view's module.
+	var s treeSet
+	spec := treeSpec(webRoot)
+	spec.Pages, spec.Views = []string{"/"}, map[string]string{"/{$}": viewIndex}
+	if tree := s.addTree(spec); string(s.pagesOf(tree).body) != string(pageListAsset(spec.Pages).body) {
+		t.Errorf("a tree's pages.js: %s", s.pagesOf(tree).body)
+	}
+	if rw := getView(http.MethodGet, viewName(viewIndex), nil); rw.Code != http.StatusNotFound {
+		t.Errorf("the view's module: %d", rw.Code)
 	}
 
 	setDev(t, true)

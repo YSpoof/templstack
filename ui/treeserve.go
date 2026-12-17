@@ -238,18 +238,25 @@ var noExprs = sync.OnceValue(func() *asset { return newAsset(exprsBody(nil, nil)
 // trees.
 var nullPages = sync.OnceValue(func() *asset { return pageListAsset(nil) })
 
-// pagesOf returns the pages.js of t, or null for a tree s does not hold.
+// pagesOf returns the pages.js of t, or null for a tree s does not hold;
+// once ServerNavigation(false) turned views on, with the views of t's pages
+// (viewPages).
 func (s *treeSet) pagesOf(t *link.Tree) *asset {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if file := s.pages[t]; file != nil && s.registered(t) {
-		return file
+	file := s.pages[t]
+	known := file != nil && s.registered(t)
+	s.mu.RUnlock()
+	switch {
+	case !known:
+		return nullPages()
+	case dataServed.Load():
+		return s.viewPages(t, file)
 	}
-	return nullPages()
+	return file
 }
 
-// treeFiles lists every tree's exprs.js, pages.js and code modules, by
-// root path, for the build value.
+// treeFiles lists every tree's exprs.js, pages.js and code modules, with
+// its guarded views (guardedViews), by root path, for the build value.
 func (s *treeSet) treeFiles() []treeFile {
 	s.mu.RLock()
 	list := slices.Clone(s.list)
@@ -258,7 +265,7 @@ func (s *treeSet) treeFiles() []treeFile {
 	out := make([]treeFile, len(list))
 	for i, t := range list {
 		code := s.codeOf(t)
-		out[i] = treeFile{path: t.Spec.Path, exprs: code.exprs, pages: s.pagesOf(t), code: code.hash}
+		out[i] = treeFile{path: t.Spec.Path, exprs: code.exprs, pages: s.pagesOf(t), code: code.hash + guardedViews(t)}
 	}
 	return out
 }

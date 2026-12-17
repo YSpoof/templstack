@@ -1,0 +1,17 @@
+package pageviews
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// EffectPage navigates in the browser: its Effect's value reads countRows
+// while rendering, its function reads listRows once the page is bound.
+//
+//templstack:page
+templ EffectPage() {
+	{{ msg := State(ctx, "") }}
+	@Effect(countRows.Get(ctx), func(n int) { msg.Set(strconv.Itoa(n + len(listRows.Get(ctx, "x")))) })
+	<p>{ msg.Get() }</p>
+}

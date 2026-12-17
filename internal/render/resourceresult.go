@@ -38,12 +38,15 @@ var ViewFile = func(key string) string { return "" }
 // ResourceRead is one read of a resource in a render: its name, its
 // arguments as EncodeArgs writes them, and its outcome: Value, what the
 // function returned, or Stop, what the read panicked with to stop the
-// render, nil for none.
+// render, nil for none. Typed is Value as TypedResult writes it, when the
+// caller has it already (a read a view navigation ran, ui/viewnav.go):
+// the table entry is written with it, not from Value again.
 type ResourceRead struct {
 	Name  string
 	Args  jsontext.Value
 	Value any
 	Stop  any
+	Typed jsontext.Value
 	// consumed marks a read a consumer made while the table recorded
 	// (ConsumeResource); outside, one made in the frame (InFrame) at least
 	// once: a layout's, outside its live shards (FrameTable); region, one
@@ -208,11 +211,15 @@ func (rc *Context) resourceEntries(layouts bool) []jsontext.Value {
 	return out
 }
 
-// resourceEntry writes [NAME, ARGS, TYPE, VALUE] of read. Its value's type
-// passed Descriptor when the resource was declared.
+// resourceEntry writes [NAME, ARGS, TYPE, VALUE] of read, from read.Typed
+// when set. Its value's type passed Descriptor when the resource was
+// declared.
 func resourceEntry(read ResourceRead) jsontext.Value {
 	out, _ := jsontext.AppendQuote(jsontext.Value{'['}, read.Name) // names are ASCII
 	out = append(append(append(out, ','), read.Args...), ',')
+	if read.Typed != nil {
+		return append(out, read.Typed[1:]...) // TYPE,VALUE]
+	}
 	return append(appendTyped(out, reflect.ValueOf(read.Value)), ']')
 }
 

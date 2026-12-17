@@ -50,5 +50,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of inner.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/marks/section.Inner", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"inner\\\">A page in the section</h1>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/marks/section.Inner", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"inner\\\">A page in the section</h1>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

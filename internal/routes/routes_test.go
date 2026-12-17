@@ -675,6 +675,18 @@ func TestTreeSpecViews(t *testing.T) {
 	}
 }
 
+// A tree whose addresses end in a slash (//templstack:slash) says so in
+// TreeSpec.Slash, so pages.js names none of its views; any other tree
+// writes no such line.
+func TestTreeSpecSlash(t *testing.T) {
+	if src := generate(t, "testdata/golden/slash"); !regexp.MustCompile(`\n\tSlash: +true,\n}\)`).Match(src) {
+		t.Errorf("no Slash line in\n%s", src)
+	}
+	if src := generate(t, "testdata/golden/basic"); strings.Contains(string(src), "\tSlash:") {
+		t.Error("a Slash line in a tree without //templstack:slash")
+	}
+}
+
 // A page with an optional or rest parameter is two routes, with its tail
 // and without: TreeSpec.Views names the view under both.
 func TestTreeSpecViewsTails(t *testing.T) {

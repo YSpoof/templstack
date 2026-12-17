@@ -71,35 +71,46 @@ func runGenerate(ctx context.Context, args []string, wd string, stdout, stderr i
 }
 
 // explain prints, for each route tree generated, one line per page, sorted
-// by pattern: PATTERN  COMPONENT  view, for a page that has a view
-// (templgen's page check), or PATTERN  COMPONENT  server: WHAT, for a page
-// the server alone renders, and then how many pages have a view. A page
-// with a view gets a note line for each resource read its view evaluates
-// itself (Verdict.Notes).
+// by pattern, PATTERN  COMPONENT  VERDICT (pageVerdict), and then how many
+// pages have each verdict. A page whose view navigates in the browser gets
+// a note line for each resource read its view evaluates itself
+// (Verdict.Notes), whose whole result then reaches the browser.
 func (c *command) explain(w io.Writer) {
 	verdicts := c.gen.Verdicts()
 	for _, tree := range c.gen.Trees() {
 		fmt.Fprintf(w, "route tree %s\n", c.rel(tree.Root))
-		views := 0
+		navigable, views := 0, 0
 		for _, p := range tree.Pages {
 			verdict := pageVerdict(p, verdicts)
-			if verdict == "view" {
+			if strings.HasPrefix(verdict, "view") {
 				views++
 			}
+			if verdict == viewNavigable {
+				navigable++
+			}
 			fmt.Fprintf(w, "%s  %s  %s\n", p.Pattern, p.Component, verdict)
-			if verdict == "view" {
+			if verdict == viewNavigable {
 				for _, note := range verdicts[p.Component].Notes {
-					fmt.Fprintf(w, "  note: the view reads %s, which the server alone reads today: when views navigate, its whole result and every branch that depends on it reach the browser\n", note)
+					fmt.Fprintf(w, "  note: the view reads %s: its whole result and every branch that depends on it reach the browser on a navigation\n", note)
 				}
 			}
 		}
-		fmt.Fprintf(w, "pages with a view: %d of %d (used by the development check only)\n", views, len(tree.Pages))
+		fmt.Fprintf(w, "pages: %d; view, navigable: %d; view, server navigation: %d; server: %d (views navigate after ui.ServerNavigation(false) only)\n",
+			len(tree.Pages), navigable, views-navigable, len(tree.Pages)-views)
 	}
 }
 
-// pageVerdict returns "view" for the page p, or "server: " and what keeps
-// the server rendering it alone. A page without a verdict is no template:
-// the page check judges every page template of a package generated.
+// viewNavigable is the verdict of a page whose view navigates in the
+// browser.
+const viewNavigable = "view; navigable"
+
+// pageVerdict returns the verdict of the page p: "view; navigable" for a
+// page whose view navigates in the browser, its reads known before
+// rendering; "view; server navigation: " and why, for a page whose view
+// serves the development check while its navigations go through the
+// server; or "server: " and what keeps the server rendering it alone. A
+// page without a verdict is no template: the page check judges every page
+// template of a package generated.
 func pageVerdict(p routes.Page, verdicts map[string]templgen.Verdict) string {
 	v, templ := verdicts[p.Component]
 	switch {
@@ -111,8 +122,10 @@ func pageVerdict(p routes.Page, verdicts map[string]templgen.Verdict) string {
 		return "server: " + templgen.StopNoRegion
 	case v.Stop != "":
 		return "server: " + v.Stop
+	case v.Navigation != "":
+		return "view; server navigation: " + v.Navigation
 	}
-	return "view"
+	return viewNavigable
 }
 
 // generateAll is command.generateAll for a new command.

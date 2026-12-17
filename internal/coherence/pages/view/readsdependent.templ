@@ -1,0 +1,12 @@
+package view
+
+import "strconv"
+
+// ReadsDependent navigates through the server: a read whose argument is
+// another read's result.
+//
+//templstack:page
+templ ReadsDependent() {
+	{{ n := Count.Get(ctx) }}
+	<p>{ strconv.Itoa(len(Rows.Get(ctx, n%5))) }</p>
+}

@@ -23,13 +23,14 @@ export { createCache, forgetPages } from "./prefetch.js";
  * navigation; it is the caller's job to release the previous page's
  * bindings there, and for a refresh of the page (refresh true) to keep the
  * values the visitor changed (carry.js). patterns is a promise of the
- * page list, the default export of pages.js.
+ * page list, the default export of pages.js. options are createPages'
+ * (navigatePage.js): the view navigation's.
  */
-export const install = (document, startPage, patterns) => {
+export const install = (document, startPage, patterns, options) => {
   if (usesNavigationApi(get(document, "defaultView"))) {
-    installApi(document, startPage, patterns);
+    installApi(document, startPage, patterns, options);
     return "api";
   }
-  installHistory(document, startPage, patterns);
+  installHistory(document, startPage, patterns, options);
   return "history";
 };

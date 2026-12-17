@@ -1,0 +1,11 @@
+package pageviews
+
+import "strconv"
+
+// Called navigates through the server: it reads in a function literal
+// that rendering calls.
+//
+//templstack:page
+templ Called() {
+	<p>{ strconv.Itoa(func() int { return countRows.Get(ctx) }()) }</p>
+}

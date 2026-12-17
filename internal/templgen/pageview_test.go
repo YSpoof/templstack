@@ -13,8 +13,9 @@ import (
 var viewDirs = []string{"testdata/pageviews", "testdata/pageviews/items/item"}
 
 // The views of the pages of testdata/pageviews that have one, as the
-// generator writes them: testdata/pageviews/views.js.golden, a script that
-// node --check reads. UPDATE_GOLDEN=1 writes it.
+// generator writes them, each followed by its reads (pagereads.go):
+// testdata/pageviews/views.js.golden, a script that node --check reads.
+// UPDATE_GOLDEN=1 writes it.
 func TestPageViewSources(t *testing.T) {
 	g := New()
 	for _, dir := range viewDirs {
@@ -24,7 +25,7 @@ func TestPageViewSources(t *testing.T) {
 	}
 	var b strings.Builder
 	for _, key := range slices.Sorted(maps.Keys(g.views)) {
-		b.WriteString("// " + key + "\n" + g.views[key] + ";\n\n")
+		b.WriteString("// " + key + "\n" + g.views[key].source + ";\n(" + g.views[key].reads + ");\n\n")
 	}
 	golden(t, "testdata/pageviews/views.js.golden", b.String())
 }

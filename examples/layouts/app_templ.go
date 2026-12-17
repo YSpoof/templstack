@@ -247,5 +247,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("858cd0d3", "[[(seconds) => () => { seconds.set($.add(seconds.get(), 1n)); }, [\"si\"]], [(clicks) => () => { clicks.set($.add(clicks.get(), 1n)); }, [\"si\"]], [(clicks) => clicks.get(), [\"si\"]], [(seconds) => seconds.get(), [\"si\"]]]")
 	templstackref.RegisterCaptures("858cd0d3", [][]string{{"si"}, {"si"}, {"si"}, {"si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/layouts.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Layouts</h1><p>Each page shows which layouts wrap it: follow the links.</p>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/layouts.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Layouts</h1><p>Each page shows which layouts wrap it: follow the links.</p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

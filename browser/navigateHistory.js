@@ -12,12 +12,12 @@ import { submittedForm } from "./getForm.js";
  * installHistory follows links to pages in place in document. startPage(body)
  * binds the new body element after a navigation; it is the caller's job to
  * release the previous page's bindings there. patterns is a promise of the
- * page list.
+ * page list; options are createPages'.
  */
-export const installHistory = (document, startPage, patterns) => {
+export const installHistory = (document, startPage, patterns, options) => {
   const window = get(document, "defaultView");
   const { history, location } = window;
-  const pages = createPages(document, startPage, "history", patterns);
+  const pages = createPages(document, startPage, "history", patterns, options);
   let controller = null; // of the navigation in progress
 
   // The runtime's own entries carry its mark, the member templstack ({ key,

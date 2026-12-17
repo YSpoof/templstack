@@ -27,3 +27,8 @@ var later = ui.NewShard0("pageviews.later", Later)
 type person struct{ Name, Email string }
 
 var people = []person{{Name: "ann", Email: "ann@example.com"}}
+
+// Stats are counts of rows.
+type Stats struct{ Posts, Drafts int }
+
+var statsRes = ui.NewResource0("pageviews.stats", func(cx *ui.Cx) (Stats, error) { return Stats{Posts: 2, Drafts: 1}, nil })

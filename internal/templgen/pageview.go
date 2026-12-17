@@ -29,12 +29,17 @@ import (
 //	(() => { const k0 = () => (b, v_x) => { ... }; return [(c0, c1) => (b) => { ... }, ["t", "q"]]; })()
 //
 // the Go expressions of its captures, the page's parameters and then the
-// resources and procedures it reads; and the page's function.
+// resources and procedures it reads; the page's function; its reads, the
+// function of its parameters that lists the reads of its first render
+// (pagereads.go), or null with navigation, why the page navigates through
+// the server.
 type pageView struct {
 	key, source string
 	args        []string
 	fd          *ast.FuncDecl
 	notes       []string // the builder's notes (Verdict.Notes)
+	reads       string
+	navigation  string
 }
 
 // view returns the source of the view the builder built and the Go
@@ -89,11 +94,18 @@ func (r *rewriter) viewRecords() []edit {
 }
 
 // viewRegistrations returns the lines of the file's init that register
-// the views of r.views.
+// the views of r.views, each with its reads and its handles: the captures
+// after the page's parameters, package variables of resources and
+// procedures, initialized before init runs.
 func (r *rewriter) viewRegistrations() string {
 	var b strings.Builder
 	for _, v := range r.views {
-		b.WriteString("\ttemplstackui.RegisterView(" + strconv.Quote(v.key) + ", " + strconv.Quote(v.source) + ")\n")
+		params := 0
+		for _, field := range v.fd.Type.Params.List {
+			params += len(field.Names)
+		}
+		args := append([]string{strconv.Quote(v.key), strconv.Quote(v.source), strconv.Quote(v.reads)}, v.args[params:]...)
+		b.WriteString("\ttemplstackui.RegisterView(" + strings.Join(args, ", ") + ")\n")
 	}
 	return b.String()
 }

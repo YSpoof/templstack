@@ -191,6 +191,7 @@ func RootPackage(name, path string) {}
 type TreeSpec struct {
 	Name, Path, Package string
 	Pages, Imports      []string
+	Slash               bool
 }
 
 // RouteTree is a registered tree.

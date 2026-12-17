@@ -200,17 +200,25 @@ func declinePrefetch(rw http.ResponseWriter, r *http.Request) bool {
 }
 
 // flashWaiting reports whether the flash cookie of r, which carries the
-// request record (install), holds a flash its tag vouches for; the cookie
-// is then left alone for the page that shows it: a prefetch
-// (declinePrefetch) and a page data request (serveData) decline it.
+// request record (install), holds a flash its tag vouches for
+// (flashHeld); the cookie is then left alone for the page that shows it:
+// a prefetch (declinePrefetch) and a page data request (serveData) decline
+// it.
 func flashWaiting(r *http.Request) bool {
-	rec := render.RequestFrom(r.Context())
-	wire := wireName(rec.PlainCookies(), flashCookie)
-	if c, err := r.Cookie(wire); err != nil || openFlash(wire, c.Value) == nil {
+	if !flashHeld(r) {
 		return false
 	}
-	rec.Flash(func(f *render.FlashState, _ bool) { f.Carried = false })
+	render.RequestFrom(r.Context()).Flash(func(f *render.FlashState, _ bool) { f.Carried = false })
 	return true
+}
+
+// flashHeld reports whether the flash cookie of r, which carries the
+// request record (install), holds a flash its tag vouches for; a view
+// navigation then answers the page, which shows it (viewnav.go).
+func flashHeld(r *http.Request) bool {
+	wire := wireName(render.RequestFrom(r.Context()).PlainCookies(), flashCookie)
+	c, err := r.Cookie(wire)
+	return err == nil && openFlash(wire, c.Value) != nil
 }
 
 // redirectAnswer reports whether an answer of status and header h is a

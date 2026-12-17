@@ -97,5 +97,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of app.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/shared_funcs.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Shared functions</h1><p>Both pages mask a CPF and a phone with the functions of <code>internal/masks</code>.</p>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/shared_funcs.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Shared functions</h1><p>Both pages mask a CPF and a phone with the functions of <code>internal/masks</code>.</p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

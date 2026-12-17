@@ -1,0 +1,17 @@
+package pageviews
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Dependent has a view that navigates through the server: a read whose
+// argument is the initial of state that another read gives.
+//
+//templstack:page
+templ Dependent() {
+	{{ n := countRows.Get(ctx) }}
+	{{ q := State(ctx, strconv.Itoa(n)) }}
+	<p>{ strconv.Itoa(len(listRows.Get(ctx, q.Get()))) }</p>
+}

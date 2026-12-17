@@ -8,7 +8,8 @@
 import { text } from "./expr.js";
 import { isUrlAttribute, safeStyleValue, safeUrl } from "./bind.js";
 import { isNotYet, signal, untracked } from "./reactive.js";
-import { encodeValue, lookup, parseValueType, signalInfo } from "./wire.js";
+import { encodeArgument, encodeValue, lookup, parseValueType, signalInfo } from "./wire.js";
+import { resourceName } from "./resource.js";
 
 const escapes = { "&": "&amp;", "'": "&#39;", "<": "&lt;", ">": "&gt;", '"': "&#34;" };
 
@@ -350,3 +351,20 @@ export const blockState = (ctx) => {
     },
   };
 };
+
+/**
+ * watchReads returns captures, a page view's, with types their capture
+ * types and payload their payloads: each resource's wrapped so that its
+ * get calls onRead(name, encoded) first, with the resource's name and the
+ * arguments encoded as the resource cache keys them.
+ */
+export const watchReads = (captures, types, payload, onRead) =>
+  captures.map((capture, i) => {
+    if (types[i].kind !== "resource") return capture;
+    const name = resourceName(payload[i]);
+    const get = (...args) => {
+      onRead(name, args.map(encodeArgument));
+      return capture.get(...args);
+    };
+    return { ...capture, get };
+  });

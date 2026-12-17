@@ -152,5 +152,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("4da80936", "[[(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((Posts) => Posts.get(1n))(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li>\";\n    o += b.esc(((r_ID) => $.itoa(r_ID))(v_r[\"ID\"]));\n    o += \": \";\n    o += b.esc(((r_Title) => r_Title)(v_r[\"Title\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]]]")
 	templstackref.RegisterCaptures("4da80936", [][]string{{"q"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/fixture/data.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<ul>\";\no += b.block(\"4da80936.0\", [c0]);\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/fixture/data.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<ul>\";\no += b.block(\"4da80936.0\", [c0]);\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "() => {\nreturn [[0, [(1n)]]];\n}", Posts)
 }

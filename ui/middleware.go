@@ -417,8 +417,9 @@ func funcPackage(fn string) string {
 // behind returns h behind the middleware of m, outermost first, which
 // generated code calls as gen.Behind for pages and endpoints; nil m returns
 // h. Every route and unknown path behind m shares m's one composition. For
-// a page fetched for navigation in place, and for a form submission of the
-// runtime, a middleware's redirect becomes the redirect answer.
+// a page fetched for navigation in place, a view navigation included, and
+// for a form submission of the runtime, a middleware's redirect becomes
+// the redirect answer.
 func behind(m *link.Middleware, h http.Handler) http.Handler {
 	if m == nil {
 		return h
@@ -426,8 +427,10 @@ func behind(m *link.Middleware, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		r, report := collectFailures(r)
 		defer report()
+		_, data := r.Context().Value(dataKey{}).(*http.Request)
 		switch {
-		case (r.Method == http.MethodGet || r.Method == http.MethodHead) && navigates(r):
+		case (r.Method == http.MethodGet || r.Method == http.MethodHead || data && viewNavigation(r)) && navigates(r):
+			// A view navigation (viewnav.go), checked by formPost, is a page's.
 			rw = &redirectWriter{ResponseWriter: rw, r: r, page: true}
 		case r.Method == http.MethodPost && r.Header.Get(requestHeader) == "1": // a form submission of the runtime
 			rw = &redirectWriter{ResponseWriter: rw, r: r}

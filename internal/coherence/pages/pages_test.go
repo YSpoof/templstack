@@ -36,12 +36,28 @@ var paths = []string{
 	"/", "/state", "/blocks", "/components", "/resources", "/procedures",
 	"/params/plain/0", "/params/a%26b%3Cc%3E/7/x/y%26z", "/params/%C3%A9%F0%9F%98%80/-3/one",
 	"/params/javascript:alert(1)/9223372036854775807/a/b/c",
+	"/reads", "/readsbranch", "/readsrow", "/readshandler", "/readseffect", "/readsdependent", "/readsstate",
 }
+
+// serverNavigation are the case pages whose views navigate through the
+// server: their reads are null; every other page's reads list what the
+// server's render read.
+var serverNavigation = map[string]bool{
+	"/readsbranch": true, "/readsrow": true, "/readsdependent": true, "/readsstate": true,
+}
+
+// boundReads are the sets the server reads while rendering a case page
+// and its view only once the page is bound: an Effect's value, which the
+// view's render does not evaluate. Its reads export lists them, so that
+// a navigation's answer carries them.
+var boundReads = map[string][]string{"/readseffect": {"pages.count []"}}
 
 // page is a case page as the server answered it in development mode: its
 // render's token, the markup of its page region, member v of its table
-// (the view's module, its captures' payload, the region's reads) and the
-// region's state identities the table and the block comments name.
+// (the view's module, its captures' payload, the region's reads), the
+// region's state identities the table and the block comments name, and
+// the region's reads, "NAME ARGS", in the server's order (Order) and
+// sorted (Sets).
 type page struct {
 	Path    string         `json:"path"`
 	Token   string         `json:"token"`
@@ -50,6 +66,7 @@ type page struct {
 	Reads   jsontext.Value `json:"reads"`
 	Region  string         `json:"-"`
 	IDs     []string       `json:"-"`
+	Order   []string       `json:"-"`
 	Sets    []string       `json:"-"`
 }
 
@@ -75,20 +92,35 @@ func get(t *testing.T, h http.Handler, path string) string {
 }
 
 // moduleValue returns X of a module "import * as $ from "./expr.js";
-// export default X;", the form of exprs.js and of a view's module.
+// export default X;", the form of exprs.js and the start of a view's
+// module, whose other exports follow.
 func moduleValue(t *testing.T, text string) string {
 	t.Helper()
 	body, ok := strings.CutPrefix(text, "import * as $ from \"./expr.js\";\nexport default ")
 	if !ok {
 		t.Fatalf("not a module of the expected form: %.80q", text)
 	}
+	body, _, _ = strings.Cut(body, ";\nexport const handles = ")
 	return strings.TrimSuffix(body, ";\n")
 }
 
-// load answers every case page and reads what the comparison needs.
-func load(t *testing.T, h http.Handler) (pages []page, views map[string]string, exprs string) {
+// moduleReads returns R of a view's module, whose last export is
+// "export const reads = R;".
+func moduleReads(t *testing.T, text string) string {
 	t.Helper()
-	views = map[string]string{}
+	_, reads, ok := strings.Cut(text, ";\nexport const reads = ")
+	if !ok || !strings.HasSuffix(reads, ";\n") {
+		t.Fatalf("a view's module without reads: %q", text)
+	}
+	return strings.TrimSuffix(reads, ";\n")
+}
+
+// load answers every case page and reads what the comparison needs: the
+// pages, each view's default export and reads by module name, and the
+// expression tables.
+func load(t *testing.T, h http.Handler) (pages []page, views, readsOf map[string]string, exprs string) {
+	t.Helper()
+	views, readsOf = map[string]string{}, map[string]string{}
 	for _, path := range paths {
 		doc := get(t, h, path)
 		region := regionRe.FindStringSubmatch(doc)
@@ -118,19 +150,27 @@ func load(t *testing.T, h http.Handler) (pages []page, views map[string]string, 
 			t.Fatal(err)
 		}
 		for _, r := range reads {
+			// The arguments as JSON.stringify writes them: the server
+			// escapes what HTML would read.
 			var name string
-			if err := json.Unmarshal(r[0], &name); err != nil {
+			var args any
+			if err := json.Unmarshal(r[0], &name); err != nil || json.Unmarshal(r[1], &args) != nil {
+				t.Fatalf("%s: read %s", path, r)
+			}
+			text, err := json.Marshal(args)
+			if err != nil {
 				t.Fatal(err)
 			}
-			p.Sets = append(p.Sets, name+" "+string(r[1]))
+			p.Order = append(p.Order, name+" "+string(text))
 		}
-		slices.Sort(p.Sets)
+		p.Sets = slices.Sorted(slices.Values(p.Order))
 		if _, ok := views[p.File]; !ok {
-			views[p.File] = moduleValue(t, get(t, h, runtime.FindString(doc)+p.File))
+			module := get(t, h, runtime.FindString(doc)+p.File)
+			views[p.File], readsOf[p.File] = moduleValue(t, module), moduleReads(t, module)
 		}
 		pages = append(pages, p)
 	}
-	return pages, views, moduleValue(t, get(t, h, "/_templstack/exprs.js"))
+	return pages, views, readsOf, moduleValue(t, get(t, h, "/_templstack/exprs.js"))
 }
 
 // serverIDs returns the state identities of the page region the server
@@ -194,22 +234,28 @@ func normalized(html string) string {
 	return html
 }
 
+// result is a view's render in Node: its markup, state identities and
+// reads, sorted, and the sets its reads export listed, in order, each
+// once, or nil for a view whose reads are null.
 type result struct {
-	HTML  string   `json:"html"`
-	IDs   []string `json:"ids"`
-	Reads []string `json:"reads"`
-	Error string   `json:"error"`
+	HTML   string    `json:"html"`
+	IDs    []string  `json:"ids"`
+	Reads  []string  `json:"reads"`
+	Listed *[]string `json:"listed"`
+	Error  string    `json:"error"`
 }
 
 // TestPagesCoherence renders every case page on the server in development
 // mode and its view in Node with the captures and reads of member v, and
 // compares the page region byte for byte, payloads aside; then, apart, the
 // view's state identities with the region's and its reads with the
-// server's.
+// server's; and the reads its module lists before rendering with the
+// server's, in order, or null for a page that navigates through the
+// server.
 func TestPagesCoherence(t *testing.T) {
 	t.Cleanup(render.SwitchDev(true))
-	pages, views, exprs := load(t, view.Handler())
-	results := runNode(t, pages, views, exprs)
+	pages, views, reads, exprs := load(t, view.Handler())
+	results := runNode(t, pages, views, reads, exprs)
 	for i, p := range pages {
 		got := results[i]
 		switch {
@@ -222,8 +268,14 @@ func TestPagesCoherence(t *testing.T) {
 		if !slices.Equal(got.IDs, p.IDs) {
 			t.Errorf("%s: identities: view %v, server %v", p.Path, got.IDs, p.IDs)
 		}
-		if !slices.Equal(got.Reads, p.Sets) {
+		if rendered := slices.Sorted(slices.Values(append(got.Reads, boundReads[p.Path]...))); !slices.Equal(rendered, p.Sets) {
 			t.Errorf("%s: reads: view %v, server %v", p.Path, got.Reads, p.Sets)
+		}
+		switch {
+		case got.Listed == nil != serverNavigation[p.Path]:
+			t.Errorf("%s: reads export %v, server navigation %v", p.Path, got.Listed, serverNavigation[p.Path])
+		case got.Listed != nil && !slices.Equal(*got.Listed, p.Order):
+			t.Errorf("%s: reads export lists %v, server %v", p.Path, *got.Listed, p.Order)
 		}
 	}
 	t.Logf("%d pages compared", len(pages))
@@ -236,7 +288,8 @@ func TestPagesCasesCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"state_templ.go", "blocks_templ.go", "components_templ.go", "resources_templ.go", "procedures_templ.go", "routes_templstack.go"} {
+	for _, name := range []string{"state_templ.go", "blocks_templ.go", "components_templ.go", "resources_templ.go", "procedures_templ.go", "reads_templ.go",
+		"readsbranch_templ.go", "readsrow_templ.go", "readshandler_templ.go", "readseffect_templ.go", "readsdependent_templ.go", "readsstate_templ.go", "routes_templstack.go"} {
 		have, err := os.ReadFile(filepath.Join("view", name))
 		if err != nil || !bytes.Equal(have, files[name]) {
 			t.Errorf("view/%s is stale (%v): run templstack generate internal/coherence/pages/view", name, err)
@@ -253,7 +306,7 @@ func TestTemplVersion(t *testing.T) {
 }
 
 // runNode runs the driver for pages and returns one result per page.
-func runNode(t *testing.T, pages []page, views map[string]string, exprs string) []result {
+func runNode(t *testing.T, pages []page, views, reads map[string]string, exprs string) []result {
 	t.Helper()
 	urls := map[string]string{}
 	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "wire": "wire.js", "reactive": "reactive.js", "resource": "resource.js"} {
@@ -270,6 +323,11 @@ func runNode(t *testing.T, pages []page, views map[string]string, exprs string) 
 	for _, file := range slices.Sorted(maps.Keys(views)) {
 		quoted, _ := json.Marshal(file)
 		b.WriteString(string(quoted) + ": " + views[file] + ",\n")
+	}
+	b.WriteString("};\nconst readsOf = {\n")
+	for _, file := range slices.Sorted(maps.Keys(reads)) {
+		quoted, _ := json.Marshal(file)
+		b.WriteString(string(quoted) + ": " + reads[file] + ",\n")
 	}
 	b.WriteString("};\nconst plan = " + string(planJSON) + ";\n" + driver)
 	node, err := exec.LookPath("node")

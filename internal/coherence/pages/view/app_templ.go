@@ -98,5 +98,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of app.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1><p class=\\\"lead\\\">Text and <b>elements</b>, &amp; an entity.</p><p>Two lines</p>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1><p class=\\\"lead\\\">Text and <b>elements</b>, &amp; an entity.</p><p>Two lines</p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

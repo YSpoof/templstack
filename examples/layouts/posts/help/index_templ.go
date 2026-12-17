@@ -50,5 +50,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of index.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/layouts/posts/help.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h2>Help</h2><p>Inside the root layout and the help layout, not the posts layout.</p>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/layouts/posts/help.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h2>Help</h2><p>Inside the root layout and the help layout, not the posts layout.</p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

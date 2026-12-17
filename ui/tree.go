@@ -38,9 +38,10 @@ type treeSet struct {
 	// is built from the items is built again.
 	version uint64
 	// pages holds each tree's pages.js; code caches its exprs.js and code
-	// modules (code.go).
-	pages map[*link.Tree]*asset
-	code  map[*link.Tree]treeCode
+	// modules (code.go), withViews its pages.js with views (viewPages).
+	pages     map[*link.Tree]*asset
+	code      map[*link.Tree]treeCode
+	withViews map[*link.Tree]viewsFile
 
 	noTreeWarned, entryWarned, digestWarned, plainWarned sync.Once
 }

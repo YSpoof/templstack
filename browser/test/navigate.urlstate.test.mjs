@@ -188,17 +188,21 @@ for (const [driver, setup] of [["history", history], ["api", api]]) {
 }
 
 // templstack:navigate says swap "none" for a change of URL state alone, and
-// the right value again for the next real navigation.
+// render "none": nothing was fetched or rendered; and the right values
+// again for the next real navigation.
 for (const [driver, setup] of [["history", history], ["api", api]]) {
-  test(`${driver}: a change of URL state alone announces swap none; a navigation after it announces its own`, async (t) => {
+  test(`${driver}: a change of URL state alone announces swap and render none; a navigation after it announces its own`, async (t) => {
     const s = await setup(t);
     const swaps = [];
-    s.doc.addEventListener("templstack:navigate", (event) => swaps.push(event.detail.swap));
+    s.doc.addEventListener("templstack:navigate", (event) => swaps.push([event.detail.swap, event.detail.render]));
     await s.click("p2");
     await settle();
     await s.click("to/b");
     await settle();
-    assert.deepEqual(swaps, ["none", "body"]);
+    assert.deepEqual(swaps, [
+      ["none", "none"],
+      ["body", "server"],
+    ]);
   });
 }
 

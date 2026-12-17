@@ -1,0 +1,17 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ReadsState navigates through the server: a read whose argument is state
+// whose initial another read gives.
+//
+//templstack:page
+templ ReadsState() {
+	{{ c := Count.Get(ctx) }}
+	{{ s := State(ctx, c%3) }}
+	<p>{ strconv.Itoa(len(Rows.Get(ctx, s.Get()))) }</p>
+}

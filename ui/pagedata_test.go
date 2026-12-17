@@ -439,7 +439,8 @@ func TestPageDataNeverThePageChainsState(t *testing.T) {
 // (ServerNavigation(true), the default), X-Templstack-Data is ignored: a
 // POST that carries it is answered byte for byte as without it, by a
 // tree's page (405 without _form, the form's answer with one) and by a
-// page mounted by hand, and no resource runs.
+// page mounted by hand, also with the headers of a view navigation
+// (viewnav.go), and no resource runs.
 func TestPageDataOffByDefault(t *testing.T) {
 	tree := dataHandler(t, &link.Middleware{Package: "test data", Own: []func(http.Handler) http.Handler{countChain}})
 	ServerNavigation(true) // dataHandler turned it on
@@ -460,20 +461,34 @@ func TestPageDataOffByDefault(t *testing.T) {
 		}},
 		{"a page mounted by hand", func(edit func(r *http.Request)) *httptest.ResponseRecorder { return postData(hand, "/", reads, edit) }},
 	} {
-		with := c.send(func(r *http.Request) { r.Header.Set(dataHeader, "1") })
-		without := c.send(func(r *http.Request) { r.Header.Del(dataHeader) })
 		body := func(rw *httptest.ResponseRecorder) string {
 			return strings.ReplaceAll(rw.Body.String(), render.PageToken(rw.Body.String()), "TOKEN")
 		}
-		if with.Code != without.Code || !maps.EqualFunc(with.Header(), without.Header(), slices.Equal) || body(with) != body(without) {
-			t.Errorf("%s: %d %v %q, without the header %d %v %q", c.name, with.Code, with.Header(), with.Body, without.Code, without.Header(), without.Body)
+		for _, view := range []bool{false, true} {
+			headers := func(data bool) func(r *http.Request) {
+				return func(r *http.Request) {
+					r.Header.Del(dataHeader)
+					if data {
+						r.Header.Set(dataHeader, "1")
+					}
+					if view {
+						r.Header.Set(navigateHeader, "1")
+						r.Header.Set(frameHeader, "0123456789abcdef0123456789abcdef")
+						r.Header.Set(visitorHeader, "")
+					}
+				}
+			}
+			with, without := c.send(headers(true)), c.send(headers(false))
+			if with.Code != without.Code || !maps.EqualFunc(with.Header(), without.Header(), slices.Equal) || body(with) != body(without) {
+				t.Errorf("%s (view %v): %d %v %q, without the header %d %v %q", c.name, view, with.Code, with.Header(), with.Body, without.Code, without.Header(), without.Body)
+			}
 		}
 	}
 	if runs := resourceRuns.Load() - before; runs != 0 {
 		t.Errorf("%d runs", runs)
 	}
-	if formRuns.Load() != 2 {
-		t.Errorf("the form ran %d times, want 2", formRuns.Load())
+	if formRuns.Load() != 4 {
+		t.Errorf("the form ran %d times, want 4", formRuns.Load())
 	}
 	ServerNavigation(false)
 	if rw := postData(tree, "/posts/1", `[["uiResourceTest.rows",["1"]]]`, nil); rw.Code != http.StatusOK {

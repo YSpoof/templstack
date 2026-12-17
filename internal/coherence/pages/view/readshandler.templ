@@ -1,0 +1,18 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ReadsHandler navigates in the browser: its handler reads Count once the
+// page is bound, which no render reads.
+//
+//templstack:page
+templ ReadsHandler() {
+	{{ out := State(ctx, "") }}
+	<button type="button" { on.Click(func() { out.Set(strconv.Itoa(Count.Get(ctx))) })... }>count</button>
+	<p>{ out.Get() }</p>
+}

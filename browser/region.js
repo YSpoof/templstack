@@ -117,21 +117,36 @@ export const bindRegion = (start, ctx, walk) => {
 };
 
 /**
+ * prepareRegion returns the context of a page region a navigation renders
+ * in the browser (blockNavigate.js) before it replaces the region of
+ * document: the context startRegion would make, its owner made now, so the
+ * captures of the render belong to it, with signals of its own, a scratch
+ * registry the render's State calls declare the region's identities in
+ * while the region on screen keeps its own. token and signalTable are the
+ * answer's.
+ */
+export const prepareRegion = (document, token, signalTable) =>
+  regionContext(regionOf(document).parent, { token, signalTable, redeclaration: redeclaration(regionScope, {}, true), signals: new Map() });
+
+/**
  * startRegion binds the region between start and end, new on screen, of the
  * page next whose render announced token and whose signal table is
  * signalTable, in place of the region of document, which it releases first,
  * with the registry's identities of the region's scope: the new content
  * declares them anew. walk is bindRegion's. Then the layouts' shards whose
  * content changed since their frame was rendered catch up with next, whose
- * visitor tag is visitor (refreshKept). It returns the new region's owner.
+ * visitor tag is visitor (refreshKept). With view, { prepared, live }, the
+ * region was rendered in the browser (blockNavigate.js renderView): it binds
+ * with the prepared context, whose signals move into the registry, and the
+ * live values its markers name. It returns the new region's owner.
  */
-export const startRegion = (document, { start, end, next, signalTable, visitor }, token, walk) => {
+export const startRegion = (document, { start, end, next, signalTable, visitor, view = null }, token, walk) => {
   const old = regionOf(document);
   old.owner.dispose();
   dropScope(old.parent.signals, regionScope);
   // The region's bindings over a layout's signal whose browser value moved
   // since the destination was rendered write on their first run.
-  const inner = regionContext(old.parent, { token, signalTable, redeclaration: redeclaration(regionScope, {}, true) });
+  const inner = view === null ? regionContext(old.parent, { token, signalTable, redeclaration: redeclaration(regionScope, {}, true) }) : adopted(old.parent.signals, view);
   regions.set(document, { start, end, owner: inner.owner, parent: old.parent, top: old.top, count: 1 });
   walk(nextSibling(start), end, inner);
   // The region's shard state no marker referred to is held, and sent back.
@@ -139,6 +154,16 @@ export const startRegion = (document, { start, end, next, signalTable, visitor }
   refreshKept(document, next, token, signalTable, visitor);
   releaseTable(signalTable);
   return inner.owner;
+};
+
+/**
+ * adopted returns the context a region the browser rendered binds with:
+ * prepared's, with the signals its render declared moved into signals, the
+ * registry, and live, the values its markers name.
+ */
+const adopted = (signals, { prepared, live }) => {
+  for (const [key, s] of prepared.signals) signals.set(key, s);
+  return { ...prepared, signals, live };
 };
 
 // ---------------------------------------------------------------------------

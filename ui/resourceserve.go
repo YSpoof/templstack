@@ -107,9 +107,9 @@ func decodeSets(body io.Reader, p *proc, name string) ([]resourceRead, error) {
 }
 
 // decodeReads reads an array of reads, called many (one each), each read by
-// decode, at most maxResourceSets, none empty of reads and none twice:
-// the body of a resource request or of a page data request. It reads as it
-// goes and stops at the first read too many.
+// decode, at most maxResourceSets, none empty of reads (errNoReads) and
+// none twice: the body of a resource request or of a page data request.
+// It reads as it goes and stops at the first read too many.
 func decodeReads(body io.Reader, many, one string, decode func(dec *jsontext.Decoder) (resourceRead, error)) ([]resourceRead, error) {
 	dec := jsontext.NewDecoder(body)
 	if err := expect(dec, '[', "an array of "+many); err != nil {
@@ -142,10 +142,17 @@ func decodeReads(body io.Reader, many, one string, decode func(dec *jsontext.Dec
 		return nil, err
 	}
 	if len(reads) == 0 {
-		return nil, errors.New("the array of " + many + " is empty")
+		if err := bodyEnd(dec); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("the array of %s %w", many, errNoReads)
 	}
 	return reads, bodyEnd(dec)
 }
+
+// errNoReads is the error of decodeReads for an empty array, which only a
+// view navigation takes (viewnav.go).
+var errNoReads = errors.New("is empty")
 
 // setKey returns the key of a decoded set of arguments: its encoded form,
 // the one a render's memo keys it by.
@@ -161,17 +168,18 @@ func setKey(args []reflect.Value) (string, error) {
 // answerReads runs reads (readItems) and answers their items
 // (writeItems), or how the run ended.
 func answerReads(rw http.ResponseWriter, r *http.Request, reads []resourceRead) {
-	if items, ended := readItems(rw, r, reads); !ended {
+	if items, _, ended := readItems(rw, r, reads); !ended {
 		writeItems(rw, items)
 	}
 }
 
 // readItems runs each of reads in order, with the request the middleware
-// handed on, and returns their items: the loop of a resource request and
+// handed on, and returns their items, and the results of those that gave
+// one (the zero Value for the others): the loop of a resource request and
 // of each resource of a page data request (pagedata.go). A run that ends
 // the request answers rw itself and reports ended: a redirect, a deadline
 // that passed (503) or a client that went away (nothing).
-func readItems(rw http.ResponseWriter, r *http.Request, reads []resourceRead) (items [][]byte, ended bool) {
+func readItems(rw http.ResponseWriter, r *http.Request, reads []resourceRead) (items [][]byte, values []reflect.Value, ended bool) {
 	for _, read := range reads {
 		name := read.name
 		cx := resourceCx(r.Context(), r, name)
@@ -184,15 +192,19 @@ func readItems(rw http.ResponseWriter, r *http.Request, reads []resourceRead) (i
 			if errors.Is(ctxErr, context.DeadlineExceeded) {
 				http.Error(rw, "503 service unavailable", http.StatusServiceUnavailable)
 			}
-			return nil, true
+			return nil, nil, true
 		}
 		if err == nil && cx.redirected {
 			answerEndpointRedirect(rw, r, cx.redirect, resourceEndpoint, name)
-			return nil, true
+			return nil, nil, true
 		}
 		items = append(items, resourceItem(r, name, value, err))
+		if err != nil {
+			value = reflect.Value{}
+		}
+		values = append(values, value)
 	}
-	return items, false
+	return items, values, false
 }
 
 // writeItems answers items, a JSON array of them.

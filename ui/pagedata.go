@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -23,9 +24,10 @@ import (
 // behind its own chain, run against the endpoint's request, and with that
 // request, so a data request never answers a visitor what the endpoint
 // would refuse them. The answer is the endpoint's items, one per read
-// (serveData, from servePage). No page function, layout or render runs.
-// It is off by default: only ServerNavigation(false) (view.go) turns it
-// on; until then the header is ignored (isData).
+// (serveData, from servePage). No page function, layout or render runs;
+// a view navigation, the same request for a navigation, renders the
+// layouts (viewnav.go). It is off by default: only ServerNavigation(false)
+// (view.go) turns it on; until then the header is ignored (isData).
 
 // dataHeader, set to 1 on a POST to a page's URL, marks a page data
 // request.
@@ -97,26 +99,31 @@ func serveData(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rw.Header().Set(pageHeader, currentBuild())
-	answerBatch(rw, r, in, reads)
+	// Before any chain runs: one may send the answer when it returns
+	// (http.TimeoutHandler, a buffering writer), before the items.
+	itemsHeader(rw.Header())
+	answerBatch(rw, r, in, reads, func(items [][]byte, _ []reflect.Value) { writeItems(rw, items) })
 }
 
-// answerBatch answers reads of the request r, which entered the page as
-// in, as a batch of resource endpoint calls, one per resource named, in
-// order of first read: each served behind the resource's chain
+// answerBatch runs reads of the request r, which entered the page as in,
+// as a batch of resource endpoint calls, one per resource named, in order
+// of first read: each served behind the resource's chain
 // (serveResourceChain) with the request its endpoint would get
 // (endpointRequest), and run with the request that chain hands on
 // (readItems). A chain that answers itself (a refusal, a redirect) answers
-// the whole request, as a run that ends it does; otherwise the answer
-// holds every read's item, in the order of the body.
+// the whole request, as a run that ends it does; otherwise done answers
+// it, with every read's item and result (readItems), in the order of the
+// body: the data request's items (serveData), or a view navigation's page
+// (viewnav.go). The caller sets the answer's header before: a chain may
+// send the answer when it returns (http.TimeoutHandler, a buffering
+// writer).
 //
 // rw is the writer the page's chain handed on: a resource's chain writes
 // through the page's wrappers of it, as the page's own answer would; a
 // wrapper decides how the answer is sent, not what a resource tells.
-func answerBatch(rw http.ResponseWriter, r, in *http.Request, reads []resourceRead) {
-	// Before any chain runs: one may send the answer when it returns
-	// (http.TimeoutHandler, a buffering writer), before the items.
-	itemsHeader(rw.Header())
+func answerBatch(rw http.ResponseWriter, r, in *http.Request, reads []resourceRead, done func(items [][]byte, values []reflect.Value)) {
 	items := make([][]byte, len(reads))
+	values := make([]reflect.Value, len(reads))
 	for _, name := range namesOf(reads) {
 		var at []int
 		var sets []resourceRead
@@ -127,9 +134,9 @@ func answerBatch(rw http.ResponseWriter, r, in *http.Request, reads []resourceRe
 		}
 		ran := false
 		serveResourceChain(rw, endpointRequest(r, in, name, sets), name, func(rw http.ResponseWriter, r *http.Request) {
-			got, ended := readItems(rw, r, sets)
+			got, results, ended := readItems(rw, r, sets)
 			for j, item := range got {
-				items[at[j]] = item
+				items[at[j]], values[at[j]] = item, results[j]
 			}
 			ran = !ended
 		})
@@ -138,7 +145,7 @@ func answerBatch(rw http.ResponseWriter, r, in *http.Request, reads []resourceRe
 		}
 	}
 	linesOnce(rw.Header())
-	writeItems(rw, items)
+	done(items, values)
 }
 
 // linesOnce drops the repeats of each line of h, a name with a value it

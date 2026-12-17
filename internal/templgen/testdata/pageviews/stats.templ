@@ -1,0 +1,12 @@
+package pageviews
+
+import "strconv"
+
+// StatsPage navigates in the browser: its read's whole result reaches the
+// browser on a navigation, the field Stats.Drafts it never shows included.
+//
+//templstack:page
+templ StatsPage() {
+	{{ s := statsRes.Get(ctx) }}
+	<p>{ strconv.Itoa(s.Posts) } posts</p>
+}

@@ -1,0 +1,20 @@
+package pageviews
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// rowsOf reads the resource it is given.
+templ rowsOf(rows ui.Resource1[string, []Row]) {
+	<p>{ strconv.Itoa(len(rows.Get(ctx, "a"))) }</p>
+}
+
+// Component has no view: a resource passed to a component, which would
+// read it where the page's reads cannot list it.
+//
+//templstack:page
+templ Component() {
+	@rowsOf(listRows)
+}

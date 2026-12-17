@@ -51,7 +51,15 @@ func PageRegion(page templ.Component) templ.Component {
 		if _, err := io.WriteString(w, hs.regionStart); err != nil {
 			return err
 		}
-		if err := render.InRegion(ctx, func() error { return page.Render(inner, w) }); err != nil {
+		if err := render.InRegion(ctx, func() error {
+			// A view navigation's frame: the region stays empty, its
+			// reads' results in the table (viewnav.go).
+			if reads, ok := ctx.Value(viewSlotKey{}).([]render.ResourceRead); ok {
+				keepReads(render.From(ctx), reads)
+				return nil
+			}
+			return page.Render(inner, w)
+		}); err != nil {
 			return err
 		}
 		_, err = io.WriteString(w, hs.regionEnd)

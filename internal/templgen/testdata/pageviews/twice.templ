@@ -1,0 +1,22 @@
+package pageviews
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Twice navigates in the browser and reads listRows in {{ }} and in a
+// block, which the browser follows: one warning, the followed read's.
+//
+//templstack:page
+templ Twice() {
+	{{ query := State(ctx, "") }}
+	{{ n := len(listRows.Get(ctx, "b")) }}
+	<p>{ strconv.Itoa(n) }</p>
+	<ul>
+		for _, r := range listRows.Get(ctx, query.Get()) {
+			<li>{ r.Title }</li>
+		}
+	</ul>
+}

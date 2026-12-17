@@ -68,5 +68,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of index.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/links/posts.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Posts</h1><p><a href=\\\"\";\no += b.esc((() => { const links$PostsPost = (id) => { return links$templstackURL((\"/posts/\" + links$templstackInt(\"PostsPost\", \"id\", id))); }; const links$templstackURL = (s) => { if ((s === \"\")) { return \"/\"; } return s; }; const links$templstackInt = (link, param, v) => { return $.itoa(v); }; return links$PostsPost(1n); })());\no += \"\\\">The first post</a></p>\";\nreturn o;\n}, []];\n})()")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/links/posts.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Posts</h1><p><a href=\\\"\";\no += b.esc((() => { const links$PostsPost = (id) => { return links$templstackURL((\"/posts/\" + links$templstackInt(\"PostsPost\", \"id\", id))); }; const links$templstackURL = (s) => { if ((s === \"\")) { return \"/\"; } return s; }; const links$templstackInt = (link, param, v) => { return $.itoa(v); }; return links$PostsPost(1n); })());\no += \"\\\">The first post</a></p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
 }

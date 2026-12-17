@@ -1,0 +1,13 @@
+package pageviews
+
+import "strconv"
+
+// Row has a view that navigates through the server: a read in a row; the
+// read in the for's header is made on every render.
+//
+//templstack:page
+templ RowPage() {
+	for _, r := range listRows.Get(ctx, "a") {
+		<p>{ r.Title } { strconv.Itoa(countRows.Get(ctx)) }</p>
+	}
+}

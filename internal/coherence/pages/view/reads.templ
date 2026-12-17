@@ -1,0 +1,29 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageReads navigates in the browser: page-level reads whose arguments are
+// constants, a page-level declaration and the initials of page state, in
+// {{ }}, a text, an if's header and a block's range, one set read twice.
+//
+//templstack:page
+templ PageReads() {
+	{{ size := State(ctx, 1+1) }}
+	{{ label := "a&b" }}
+	{{ more := size.Get() * 2 }}
+	{{ echo := Echo.Get(ctx, label, size.Get()) }}
+	<p>{ echo } { strconv.Itoa(len(Rows.Get(ctx, more))) }</p>
+	if Count.Get(ctx) > 40 {
+		<p>many</p>
+	}
+	<ul>
+		for _, r := range Rows.Get(ctx, size.Get()) {
+			<li data-templstack-key={ r.ID }>{ r.Title }</li>
+		}
+	</ul>
+	<p>{ strconv.Itoa(len(Rows.Get(ctx, 2))) } again</p>
+}

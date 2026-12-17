@@ -29,7 +29,7 @@ func TestViewProductionUnchanged(t *testing.T) {
 	}
 	before := pages()
 	source := `[(c0) => (b) => "<p>" + b.esc(c0) + "</p>", ["t"]]`
-	gen.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/fixture.PostsBoth", source)
+	gen.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/fixture.PostsBoth", source, "(c0) => {\nreturn [];\n}")
 	for i, page := range pages() {
 		if page != before[i] {
 			t.Errorf("%s changed:\n%s\nbefore:\n%s", paths[i], page, before[i])

@@ -100,27 +100,32 @@ func TestExplain(t *testing.T) {
 	checkGolden(t, "testdata/explain.golden", out.Bytes())
 }
 
-// The pages of the examples that have a view, and how many of all: a page
-// that silently stops qualifying, or starts to, changes
-// testdata/examples_views.golden.
+// The pages of the examples that have a view, whether each navigates in
+// the browser or why not, and how many of all: a page that silently stops
+// qualifying, or starts to, changes testdata/examples_views.golden.
 func TestExamplesPageViews(t *testing.T) {
 	c, _, _ := repository(t)
 	verdicts := c.gen.Verdicts()
 	examples := filepath.Join(c.wd, "examples") + string(filepath.Separator)
 	var out bytes.Buffer
-	views, pages := 0, 0
+	views, navigable, pages := 0, 0, 0
 	for _, tree := range c.gen.Trees() {
 		if !strings.HasPrefix(tree.Root+string(filepath.Separator), examples) {
 			continue
 		}
 		for _, p := range tree.Pages {
 			pages++
-			if pageVerdict(p, verdicts) == "view" {
-				views++
-				out.WriteString(c.rel(tree.Root) + "  " + p.Pattern + "  " + p.Component + "\n")
+			verdict, ok := strings.CutPrefix(pageVerdict(p, verdicts), "view; ")
+			if !ok {
+				continue
 			}
+			views++
+			if verdict == "navigable" {
+				navigable++
+			}
+			out.WriteString(c.rel(tree.Root) + "  " + p.Pattern + "  " + p.Component + "  " + verdict + "\n")
 		}
 	}
-	fmt.Fprintf(&out, "pages with a view: %d of %d\n", views, pages)
+	fmt.Fprintf(&out, "pages with a view: %d of %d, navigable: %d\n", views, pages, navigable)
 	checkGolden(t, "testdata/examples_views.golden", out.Bytes())
 }

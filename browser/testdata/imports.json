@@ -42,6 +42,20 @@
       "blockPage.js"
     ]
   },
+  "blockNavigate.js": {
+    "static": [
+      "wire.js",
+      "resource.js",
+      "reactive.js",
+      "blockRender.js",
+      "shardRequest.js",
+      "signalTable.js",
+      "region.js",
+      "navigateSwap.js",
+      "dom.js"
+    ],
+    "dynamic": []
+  },
   "blockPage.js": {
     "static": [
       "reactive.js",
@@ -60,7 +74,8 @@
       "expr.js",
       "bind.js",
       "reactive.js",
-      "wire.js"
+      "wire.js",
+      "resource.js"
     ],
     "dynamic": []
   },
@@ -322,12 +337,33 @@
     ],
     "dynamic": []
   },
+  "navigateCheck.js": {
+    "static": [
+      "block.js",
+      "rerender.js",
+      "region.js",
+      "navigateSwap.js",
+      "navigateFetch.js",
+      "parsePage.js",
+      "dom.js"
+    ],
+    "dynamic": []
+  },
   "navigateDocument.js": {
     "static": [
       "dom.js",
       "documentLoad.js",
       "guard.js",
       "navigateRules.js"
+    ],
+    "dynamic": []
+  },
+  "navigateFetch.js": {
+    "static": [
+      "region.js",
+      "resource.js",
+      "stale.js",
+      "dom.js"
     ],
     "dynamic": []
   },
@@ -354,19 +390,20 @@
       "navigateSwap.js",
       "navigateRefresh.js",
       "region.js",
+      "navigateFetch.js",
       "regionScroll.js",
-      "resource.js",
       "transition.js",
       "busy.js",
       "leave.js",
       "documentLoad.js",
-      "stale.js",
       "reactive.js",
       "navigateRules.js",
-      "navigateSwap.js"
+      "navigateSwap.js",
+      "navigateFetch.js"
     ],
     "dynamic": [
-      "frameParts.js"
+      "frameParts.js",
+      "navigateView.js"
     ]
   },
   "navigateRefresh.js": {
@@ -398,6 +435,22 @@
       "signalTable.js"
     ],
     "dynamic": []
+  },
+  "navigateView.js": {
+    "static": [
+      "code.js",
+      "navigateRules.js",
+      "signalTable.js",
+      "region.js",
+      "wire.js",
+      "navigateFetch.js",
+      "blockNavigate.js",
+      "resource.js",
+      "block.js"
+    ],
+    "dynamic": [
+      "navigateCheck.js"
+    ]
   },
   "noscript.js": {
     "static": [],

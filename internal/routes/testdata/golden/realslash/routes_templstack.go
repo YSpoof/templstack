@@ -261,6 +261,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/about",
 	},
 	Imports: []string{},
+	Slash:   true,
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

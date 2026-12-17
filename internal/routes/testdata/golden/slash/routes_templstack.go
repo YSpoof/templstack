@@ -380,6 +380,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/tags/{}",
 	},
 	Imports: []string{},
+	Slash:   true,
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

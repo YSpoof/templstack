@@ -24,8 +24,9 @@ worth it.
   lists every page with `view` or the first construct that stops it
   (`docs/reference.md`).
 - **The view.** The page body as one browser function, written by the
-  block builder. Registered from the page's generated `init`; served only
-  in development, at `view-X.js` in the runtime directory.
+  block builder. Registered from the page's generated `init`; served in
+  development, and once views navigate (below), at `view-X.js` in the
+  runtime directory (`docs/reference.md`).
 - **The development check.** On the first load of a page with a view, the
   runtime renders the region with the view and reports the first
   difference in the console (`docs/dev.md`, "The check of a page's view").
@@ -38,7 +39,7 @@ worth it.
   not start with), each resource then behind its own middleware run
   against its endpoint's request, built from the request as it arrived,
   so it never answers a visitor what the endpoint would refuse them. It
-  is off by default, and no runtime sends it yet: until the application
+  is off by default, and the runtime sends it only to navigate: until the application
   calls `ui.ServerNavigation(false)` at start-up, for experiments and
   measurements, the header is ignored and such a `POST` is answered as
   without it (405 for a page without a form). `docs/securityanswers.md`
@@ -48,6 +49,19 @@ worth it.
 Of the examples' 140 pages, 40 have a view (`templstack generate -explain
 ./examples`); most others have no page region (58: single-page demos that
 write the document).
+
+## View navigation (experimental)
+
+`ui.ServerNavigation(false)` turns on, beyond the data request, navigations
+the browser renders. `pages.js` names the view module of each page whose
+reads are known before rendering (`views`); a navigation in place to such a
+page sends its data request with `X-Templstack-Navigate: 1` and the frame
+digest and visitor's tag on screen, and the server answers the page's
+layouts around an empty region with the reads' results (`X-Templstack-View:
+1`), which the view fills, or, for another frame or visitor, a failed read
+or a flash, the page as its `GET` navigation would. Anything the browser
+cannot do falls back on that `GET`. `templstack:navigate`'s `detail.render`
+says which one rendered: `browser`, `server` or `none` (`docs/reference.md`).
 
 ## What a view would publish
 
@@ -85,6 +99,24 @@ rule it applies to `/_templstack/resource/`, or guard with the tree's own
 middleware (`//templstack:middleware`), which the framework runs in the
 endpoint's form for every read.
 
+## Before views could navigate by default
+
+The points to settle before `ui.ServerNavigation` could default to
+`false`:
+
+- Method-sensitive middleware. Every view navigation is a `POST` to the
+  page's URL: rate limits on `POST`, CSRF filters, page-view counters and
+  access logs that tell reads from writes by method now see one per
+  navigation.
+- A resource chain's response headers. Each read's chain writes on the
+  frame answer: a `Content-Security-Policy` or `Set-Cookie` it sets lands
+  there, and a policy header can change the head digest: the frame no
+  longer matches and the page renders again on the server.
+- A guarded view's address. A view behind middleware that guards code is
+  named, as a code module is, by its directory and key, not its text, so
+  `pages.js` confirms no guess of its markup: its address stays when its
+  text changes, revalidated by its ETag, its text in the build value.
+
 ## Parameters
 
 A view takes an `int` parameter as a BigInt and `[]string` as a list. When
@@ -94,11 +126,8 @@ server.
 
 ## What a later stage would add
 
-Navigations that fetch only the data and render with the view; the view
-modules served in production; a navigation cache; a check that the
-layouts on screen are still current (the data request renders no layout:
-it would also render the layouts around an empty region and compare the
-frame digest); reads whose arguments come from another read.
+A navigation cache; navigations that skip the layouts' render when they
+cannot change; reads whose arguments come from another read.
 
 ## The gates
 

@@ -237,7 +237,8 @@ console, prefixed `templstack: page PATH:`:
 
 The module is served through the chain of its package's code, as a code
 module is: `ui.CodeRequest(r)` is true for it. Without `TEMPLSTACK_DEV=1` no
-page carries `v` and `view-X.js` answers 404.
+page carries `v`, and `view-X.js` answers 404 unless views navigate
+(`docs/pageviews.md`).
 
 ### What is not there
 

@@ -10,6 +10,8 @@ explains them. Every entry was checked against the code.
 | `X-Templstack-Page: BUILD` | response: a page the framework rendered, for `GET` and `HEAD`, with `Vary: X-Templstack-Navigate`; `docs/navigation.md`. Request: the build of the page on every request the runtime makes with `X-Templstack-Request: 1`; another build is answered 412 with the server's build, and the page reloads once; `docs/shards.md` |
 | `X-Templstack-Request: 1` | request: required on procedure calls, shard requests, resource requests and page data requests; `docs/server.md` |
 | `X-Templstack-Data: 1` | request, on a `POST` to a page's URL, ignored unless `ui.ServerNavigation(false)`: the page data request, `[[NAME, ARGS],...]` (1 to 32 reads), answered by a route tree's page with a view (else 404) with the resource endpoint's items and nothing of the page: a batch of endpoint calls, behind the checks of a resource request, the page's middleware, then each resource's own run against its endpoint's request; `docs/pageviews.md` |
+| `X-Templstack-Frame`, `X-Templstack-Visitor` | request, beside `X-Templstack-Data: 1` and `X-Templstack-Navigate: 1`: a view navigation, with the frame digest and the visitor's tag of the page on screen; answered for a page whose view `pages.js` names, else as the page data request; `docs/pageviews.md` |
+| `X-Templstack-View: 1` | response of a view navigation: the page's layouts around an empty page region and the reads' results, which the view fills; without it, the page as its `GET` navigation answers it; `docs/pageviews.md` |
 | `X-Templstack-Token` | response of a shard request: the token of that render; `docs/security.md` |
 | `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md`, `docs/redirects.md` |
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
@@ -103,7 +105,7 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | `runtime-HASH/NAME` | the runtime directory, which `@ui.Scripts()` loads: HASH names the runtime's modules (24 hexadecimal digits, the same in every mode and in every build of one framework version); its modules are cached for a year (`Cache-Control: public, max-age=31536000, immutable`); `exprs.js` and `pages.js` there are those of the plain paths, revalidated; another HASH, a deeper path or an unknown name answers 404 with `Cache-Control: no-store` |
 | `runtime-HASH/exprs-X.js`, `runtime-HASH/pages-X.js` | the handler's `exprs.js` and `pages.js` under the names a page loads them by (X: the first 24 hexadecimal digits of the SHA-256 of the file, its ETag), cached for a year like the modules; an X of other content (an older build's, another tree's) answers 404 with `no-store`; a `ui.Page` mounted outside the tree's handler, in a program with trees, loads the plain names instead |
 | `runtime-HASH/code-ID.js` | `GET`: the code of the packages behind a directory's middleware, unless the middleware is marked `publiccode` (ID: 24 hexadecimal digits of the SHA-256 of the directory's import path), only through that directory's whole chain; `Cache-Control: private, no-cache` (a `no-store` the middleware set stays); `ui.CodeRequest(r)` tells such a request; a name of no module of the handler's tree answers 404 with `no-store`; `docs/middleware.md`, Code behind middleware |
-| `runtime-HASH/view-X.js` | with `TEMPLSTACK_DEV=1` only: the view of a page (X: 24 hexadecimal digits of the SHA-256 of the module), for the development check, through the chain of its package's code, `Cache-Control: private, no-cache`; otherwise 404 with `no-store`; `docs/pageviews.md` |
+| `runtime-HASH/view-X.js` | the view of a page, with `TEMPLSTACK_DEV=1` or `ui.ServerNavigation(false)`, else 404 with `no-store`: of a package outside guarded middleware, public and immutable once views navigate (X: 24 hexadecimal digits of the SHA-256 of the module); of a guarded one, through that chain, `Cache-Control: private, no-cache`, revalidated by its ETag (X: of the directory and the view's key, as a code module's: no hash of its text); with `TEMPLSTACK_DEV=1` alone every view is served `private, no-cache`; `docs/pageviews.md` |
 | `runtime-HASH/recover.js` | a classic script, cached for a year like the modules, that `@ui.Scripts()` writes deferred before the runtime's element, but in the answer to a POST: it reloads the page once when the runtime fails to load; `docs/navigation.md` |
 | `runtime.js` and the other modules | the browser runtime, from `browser/`, revalidated on every use |
 | `exprs.js` | the JavaScript of the reactive expressions the handler's route tree serves, but those behind middleware not marked `publiccode`, which are in code modules (`docs/trees.md`, "What a handler serves"); in a program without trees every one; `docs/security.md` |
@@ -144,7 +146,7 @@ service worker files are sent as they are.
 A CDN or proxy rule may cache `runtime-HASH/` for long, `exprs-X.js` and
 `pages-X.js` there included, but must leave `no-cache` on its plain
 `exprs.js` and `pages.js`, which change with every build, must never cache
-its `code-ID.js` modules (private, served per visitor through middleware),
+its `code-ID.js` modules and guarded `view-X.js` (private, served per visitor through middleware),
 and must not cache its 404s. These files are served before the mux, so no
 directory middleware runs for them; a wrapper around `Handler()` that matched
 the path `.../exprs.js` no longer sees a page's request for it. Any deploy
@@ -540,12 +542,15 @@ follows (`examples/runtime_events`):
   page and set `data-templstack="ready"` on the `html` element; a navigation
   in place fires none (`docs/files.md`).
 - `templstack:navigate` after each navigation in place, with
-  `detail: { url, driver, swap }`: `url` is absolute (`https://host/path`);
+  `detail: { url, driver, swap, render }`: `url` is absolute (`https://host/path`);
   `driver` is `api` (the Navigation API) or `history` (`docs/navigation.md`);
   `swap` is `page` when the page region alone was replaced (the layouts
   stayed) and `body` when the body was (`docs/layouts.md`); `swap` is `none`
   when only URL state changed: nothing was fetched or replaced
-  (`docs/urlstate.md`).
+  (`docs/urlstate.md`). `render` is `browser` when the page's view rendered
+  the region in the browser (`ui.ServerNavigation(false)`,
+  `docs/pageviews.md`), `server` when the server did, `none` with `swap`
+  `none`.
   After a refresh of the page (`ui.RefreshPage`, `cx.RefreshPage`,
   `docs/refresh.md`) the detail has one more member, `refresh: true`.
 - `templstack:leave` before a navigation in place replaces the page, after
