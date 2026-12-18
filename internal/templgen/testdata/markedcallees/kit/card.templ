@@ -1,0 +1,16 @@
+package kit
+
+// Card has two stops: a style expression and an options struct built away
+// from its call.
+templ Card(o CardOptions) {
+	<h3 style={ "color: " + o.Title }>{ o.Title }</h3>
+	@Box(boxDefaults)
+	@o.Footer
+}
+
+// Box renders its body.
+templ Box(o BoxOptions) {
+	<div>
+		@o.Body
+	</div>
+}

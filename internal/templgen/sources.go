@@ -20,10 +20,23 @@ const frameworkPath = "github.com/yspoof/templstack"
 // module requires, not from the source beside it. So are the framework's
 // own packages (framework).
 func (g *Generator) sources(root string) func(*types.Package) (*types.Info, []*ast.File, error) {
+	module := g.moduleSources(root)
+	return func(pkg *types.Package) (*types.Info, []*ast.File, error) {
+		if framework(pkg.Path()) {
+			return nil, nil, nil
+		}
+		return module(pkg)
+	}
+}
+
+// moduleSources is sources with the framework's own packages: what the
+// generator reads in them is the declaration of a package variable
+// (declaring), never a function the translator would call.
+func (g *Generator) moduleSources(root string) func(*types.Package) (*types.Info, []*ast.File, error) {
 	module, _ := importPath(root)
 	return func(pkg *types.Package) (*types.Info, []*ast.File, error) {
 		path := pkg.Path()
-		if module == "" || path != module && !strings.HasPrefix(path, module+"/") || framework(path) {
+		if module == "" || path != module && !strings.HasPrefix(path, module+"/") {
 			return nil, nil, nil
 		}
 		if d := g.loader.Dir(pkg); d == "" || moduleRoot(d) != root {

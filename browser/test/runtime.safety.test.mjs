@@ -45,8 +45,8 @@ test("a refused style value leaves the style alone and is reported once, without
 
 test("style property names are checked when bound", (t) => {
   const errors = captureErrors(t);
-  for (const ok of ["color", "margin-top", "--accent", "--accent-2", "z-index"]) assert.equal(safeStyleProperty(ok), true, ok);
-  const refused = ["--Accent", "Color", "-webkit-x", "--", "1x", "a:b", "x;y"];
+  for (const ok of ["color", "margin-top", "--accent", "--accent-2", "--Accent", "--card_id", "z-index"]) assert.equal(safeStyleProperty(ok), true, ok);
+  const refused = ["--a'b", "Color", "-webkit-x", "--", "1x", "a:b", "x;y", "--a;b"];
   for (const name of refused) assert.equal(safeStyleProperty(name), false, name);
   const elements = refused.map((name) => h("p", marker("y", name, "a.0", [[0, "t", "red"]])));
   start(makeDocument(...elements), table);
@@ -55,6 +55,20 @@ test("style property names are checked when bound", (t) => {
     assert.equal(message, "templstack: binding a.0 skipped");
     assert.match(error.message, /is not an allowed style property/);
   }
+});
+
+test("custom properties keep their case: --cardId and --cardid are two", async () => {
+  const both = { a: [[(s) => s.get(), "s"]], b: [[(s) => s.get(), "s"]] };
+  const el = h("p", { style: "--cardId:a1;--cardid:b1;", ...marker("y", "--cardId", "a.0", [[0, "t", "a1"]]), ...marker("y", "--cardid", "b.0", [[1, "t", "b1"]]) });
+  const { signals } = start(makeDocument(el), both);
+  signals.get("0").set("a2");
+  await settle();
+  assert.equal(el.style.getPropertyValue("--cardId"), "a2");
+  assert.equal(el.style.getPropertyValue("--cardid"), "b1", "the other case keeps its own value");
+  signals.get("1").set("b2");
+  await settle();
+  assert.equal(el.style.getPropertyValue("--cardId"), "a2");
+  assert.equal(el.style.getPropertyValue("--cardid"), "b2");
 });
 
 // ---------------------------------------------------------------------------

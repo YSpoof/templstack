@@ -1,10 +1,14 @@
 package render
 
 import (
+	"bytes"
 	"context"
 	"net/http"
+	"runtime"
 	"slices"
+	"strconv"
 	"sync"
+	"sync/atomic"
 )
 
 // Request is the record of one HTTP request the framework serves: the
@@ -28,7 +32,7 @@ type Request struct {
 	cookies []*http.Cookie
 	// onceCookies are the cookies set while a function of Once ran that
 	// returned, in the order set: they belong to its kept value, so Reset
-	// keeps them.
+	// keeps them and a failed answer (Write) sends them.
 	onceCookies []*http.Cookie
 	// written is set once the answer's header is written: a cookie set
 	// after it would be lost.
@@ -53,6 +57,9 @@ type onceValue struct {
 	mu    sync.Mutex
 	done  bool
 	value any
+	// running is the id of the goroutine running fn, 0 when none: set
+	// and cleared while mu is held.
+	running atomic.Uint64
 }
 
 type requestKey struct{}
@@ -195,15 +202,20 @@ func (rec *Request) Reset(saved Saved) {
 }
 
 // set records c, replacing a cookie of its name. The caller holds mu.
-func (rec *Request) set(c *http.Cookie) {
-	rec.cookies = slices.DeleteFunc(rec.cookies, func(old *http.Cookie) bool { return old.Name == c.Name })
-	rec.cookies = append(rec.cookies, c)
+func (rec *Request) set(c *http.Cookie) { rec.cookies = withCookie(rec.cookies, c) }
+
+// withCookie returns cookies with c last, in place of a cookie of its name.
+func withCookie(cookies []*http.Cookie, c *http.Cookie) []*http.Cookie {
+	cookies = slices.DeleteFunc(cookies, func(old *http.Cookie) bool { return old.Name == c.Name })
+	return append(cookies, c)
 }
 
 // Write marks the answer's header as written and returns the cookies to
 // send with it, with the flash state: those set so far, or, when send is
-// false (a failed answer), only a deletion of the kept cookie and no flash.
-// Only the first call returns any.
+// false (a failed answer), no flash and only the cookies a function of
+// Once set, which belong to its kept value (no later call sets them
+// again), and a deletion of the kept cookie: never one set outside such a
+// function. Only the first call returns any.
 func (rec *Request) Write(send bool) ([]*http.Cookie, FlashState) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
@@ -214,10 +226,14 @@ func (rec *Request) Write(send bool) ([]*http.Cookie, FlashState) {
 	if send {
 		return slices.Clone(rec.cookies), rec.flash
 	}
-	if deletion := rec.keptDeletion(); deletion != nil {
-		return []*http.Cookie{deletion}, FlashState{}
+	var cookies []*http.Cookie
+	for _, c := range rec.onceCookies {
+		cookies = withCookie(cookies, c)
 	}
-	return nil, FlashState{}
+	if deletion := rec.keptDeletion(); deletion != nil {
+		cookies = withCookie(cookies, deletion)
+	}
+	return cookies, FlashState{}
 }
 
 // ReadSession records that code of the request read the session or a
@@ -248,8 +264,10 @@ func (rec *Request) SetVisitor(id string) {
 // ui checks its type). Calls for one key wait for each other; fn runs
 // outside the record's lock, so it may set cookies: those set while it
 // runs are kept with its value (Reset). When fn panics nothing is kept: a
-// later call calls fn again.
-func (rec *Request) Once(key any, fn func() any) any {
+// later call calls fn again. A call from the goroutine running fn for key
+// (fn calls Once for its own key, maybe through another key's fn) would
+// wait for itself: it returns false instead.
+func (rec *Request) Once(key any, fn func() any) (value any, ok bool) {
 	rec.mu.Lock()
 	v := rec.values[key]
 	if v == nil {
@@ -260,14 +278,35 @@ func (rec *Request) Once(key any, fn func() any) any {
 		rec.values[key] = v
 	}
 	rec.mu.Unlock()
-	v.mu.Lock()
+	if !v.mu.TryLock() { // held: when by this goroutine, inside fn, waiting never ends
+		if v.running.Load() == goroutineID() {
+			return nil, false
+		}
+		v.mu.Lock()
+	}
 	defer v.mu.Unlock()
 	if !v.done {
+		v.running.Store(goroutineID())
+		defer v.running.Store(0)
 		before := rec.current()
 		v.value, v.done = fn(), true
 		rec.keep(before)
 	}
-	return v.value
+	return v.value, true
+}
+
+// goroutineID returns the id of the calling goroutine, which Go shows only
+// in a stack trace: "goroutine 7 [running]:".
+func goroutineID() uint64 {
+	var buf [64]byte
+	line := buf[:runtime.Stack(buf[:], false)]
+	line = bytes.TrimPrefix(line, []byte("goroutine "))
+	id, _, _ := bytes.Cut(line, []byte(" "))
+	n, err := strconv.ParseUint(string(id), 10, 64)
+	if err != nil {
+		panic("render: no goroutine id in the stack trace " + string(line))
+	}
+	return n
 }
 
 // current returns the cookies set so far.

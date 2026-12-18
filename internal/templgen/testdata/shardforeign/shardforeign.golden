@@ -1,0 +1,75 @@
+== warnings
+
+== verdicts
+testdata/shardforeign.Built: stop=places the shard kit.Built, whose declaration the generator cannot read: declare it in its package as var Built = ui.NewShardN("name", Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with constant durations (at built.templ:10:3) navigation=
+testdata/shardforeign.GuardAlone: stop=places the shard secret.Secret of the package github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin/secret, which is behind the middleware of github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin, which does not guard the view of this page: the server places it only where that middleware ran; put the page behind that middleware, declare the shard in a package outside it, or mark the page //templstack:server REASON (at guardalone.templ:10:3) navigation=
+testdata/shardforeign.GuardRead: stop= navigation=
+testdata/shardforeign.GuardWait: stop=places the shard secret.Secret of the package github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin/secret, which is behind the middleware of github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin, which does not guard the view of this page: the server places it only where that middleware ran; put the page behind that middleware, declare the shard in a package outside it, or mark the page //templstack:server REASON (at guardwait.templ:10:3) navigation=
+testdata/shardforeign.Home: stop= navigation=
+testdata/shardforeign/admin.Inside: stop= navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/shardforeign.GuardRead
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<button";
+o += b.on("e", "click", "06dc65e4.0", [c0]);
+o += b.attr("aria-busy", false, "06dc65e4.1", [c0]);
+o += ">";
+o += b.text("06dc65e4.2", [c0]);
+o += "</button>";
+return o;
+}, ["h"]];
+})();
+(($q) => {
+return [];
+});
+// github.com/yspoof/templstack/internal/templgen/testdata/shardforeign.Home
+(() => {
+const k0 = () => (b) => {
+let o = "";
+o += "<p>loading</p>";
+return o;
+};
+return [(c0) => (b) => {
+let o = "";
+o += b.island("component", ["shardforeign.cards", "debounce=300", "live"], [("a")], null);
+o += b.island("defer", ["shardforeign.cards", "debounce=300", "live"], [("b")], (b) => {
+  let o = "";
+  o += b.component(k0);
+  return o;
+});
+o += b.island("lazy", "shardforeign.panel", [], null);
+o += "<p";
+o += b.attr("aria-busy", false, "97d97647.0", [c0]);
+o += ">cards</p>";
+return o;
+}, ["h"]];
+})();
+(($q) => {
+return [];
+});
+// github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin.Inside
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += b.island("component", "shardforeign.secret", [("i")], null);
+o += b.island("lazy", "shardforeign.secret", [("j")], null);
+o += "<p";
+o += b.attr("aria-busy", false, "e219db72.0", [c0]);
+o += ">inside</p>";
+return o;
+}, ["h"]];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/shardforeign.Home", kit.Cards); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/shardforeign.Home", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<p>loading</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\no += b.island(\"component\", [\"shardforeign.cards\", \"debounce=300\", \"live\"], [(\"a\")], null);\no += b.island(\"defer\", [\"shardforeign.cards\", \"debounce=300\", \"live\"], [(\"b\")], (b) => {\n  let o = \"\";\n  o += b.component(k0);\n  return o;\n});\no += b.island(\"lazy\", \"shardforeign.panel\", [], null);\no += \"<p\";\no += b.attr(\"aria-busy\", false, \"97d97647.0\", [c0]);\no += \">cards</p>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"kit.Cards"}, func() []any { return []any{kit.Cards} })
+== built_templ.go
+== guardalone_templ.go
+== guardwait_templ.go
+== guardread_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/shardforeign.GuardRead", secret.Secret); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/shardforeign.GuardRead", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<button\";\no += b.on(\"e\", \"click\", \"06dc65e4.0\", [c0]);\no += b.attr(\"aria-busy\", false, \"06dc65e4.1\", [c0]);\no += \">\";\no += b.text(\"06dc65e4.2\", [c0]);\no += \"</button>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"secret.Secret"}, func() []any { return []any{secret.Secret} })

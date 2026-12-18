@@ -221,7 +221,8 @@ page`; `the view builder failed here (a defect: please report): ...`.
 `-explain=all` lists, under each page, every stop instead of the first:
 `CLASS  WHAT (at FILE:L:C)`, with `in A > B` for a stop in the body of a
 component of another file or package of the module the page calls (each
-followed once; one of another module is not), then, per tree,
+followed once; one of another module is not; the arguments and children of
+a call that stops are followed too, marked pages as others), then, per tree,
 `pages with a view: N of N; marked: N (todo: N)` and on how many pages each
 class stands. `-explain=all -json` prints one JSON object per page instead:
 `tree`, `pattern`, `component`, `verdict`, `reason` (the words after the

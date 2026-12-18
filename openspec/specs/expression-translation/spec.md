@@ -1970,6 +1970,14 @@ value, and a struct literal that holds one.
 - **WHEN** an expression compares two optional strings with `==` or `!=`, writes `*lang = "x"`, dereferences a `*int`, takes `len` of `[]*string`, builds a struct that holds a `*string`, writes `rx.Signal[*string]{}` or takes `&s`
 - **THEN** each is rejected with its message above (`internal/transpile` `TestRejected`, `testdata/rejected/optional.go`)
 
+#### Scenario: A handler that captures one
+- **WHEN** a handler `func() { shown.Set(*lang) }` captures a signal and the optional string `lang`
+- **THEN** its source is `(shown, lang) => () => { shown.set($.deref(lang)); }`, its capture codes are `so` and its types `st` and `?t`, with and without the browser's locals (`internal/transpile` `TestOptionalStringCaptured`)
+
+#### Scenario: A function value that captures one
+- **WHEN** a function value returns `"/" + n` for a nil `lang` and `"/" + *lang + "/" + n` otherwise, and Node runs it with `null`, `"en"` and `""`
+- **THEN** its capture code is `o` and its type `?t`, and the results are `/2`, `/en/2` and `//2`, those of Go (`internal/transpile` `TestOptionalStringInFuncValue`)
+
 ### Requirement: Typed links of an optional string
 The link function the route generator writes for a page whose last parameter
 is an optional `*string` SHALL write it with `templstackOptionalString`, not

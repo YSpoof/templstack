@@ -3,6 +3,7 @@ package templgen
 import (
 	"go/ast"
 	"go/constant"
+	"go/token"
 	"go/types"
 	"strings"
 	"time"
@@ -16,6 +17,47 @@ import (
 // variable handed to a Refreshable of package ui (Refreshes, Invalidate,
 // cx.Refresh) is only read there, any other may assign it.
 
+// declSite is a package whose declarations the generator reads: its full
+// type information and its syntax.
+type declSite struct {
+	info  *types.Info
+	files []*ast.File
+}
+
+// declaring returns the site of the package of v, a package variable, and
+// v as that site's information names it: the file's own package, or
+// another package of the module, which the loader checks again with its
+// bodies (Generator.moduleSources), so its objects are its own; nil when
+// the generator cannot read the package.
+func (r *rewriter) declaring(v *types.Var) (declSite, *types.Var) {
+	if v.Pkg() == r.pkg.Types {
+		return declSite{r.pkg.Info, r.pkg.Files}, v
+	}
+	if r.f.declarations == nil {
+		return declSite{}, nil
+	}
+	info, files, err := r.f.declarations(v.Pkg())
+	if info == nil || err != nil {
+		return declSite{}, nil
+	}
+	for _, f := range files {
+		for _, d := range f.Decls {
+			gd, ok := d.(*ast.GenDecl)
+			if !ok || gd.Tok != token.VAR {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				for _, id := range spec.(*ast.ValueSpec).Names {
+					if w, ok := info.Defs[id].(*types.Var); ok && id.Name == v.Name() {
+						return declSite{info, files}, w
+					}
+				}
+			}
+		}
+	}
+	return declSite{}, nil
+}
+
 // declaredName returns the constant name that the declaration of v, a
 // variable of the file's package, gives it: the first of the arguments, at
 // least args, of the call of one of the functions names of package ui that
@@ -24,7 +66,7 @@ func (r *rewriter) declaredName(v *types.Var, args int, names ...string) (string
 	if v.Pkg() != r.pkg.Types || v.Parent() != r.pkg.Types.Scope() {
 		return "", false
 	}
-	call := r.declaredCall(v)
+	call := declSite{r.pkg.Info, r.pkg.Files}.declaredCall(v)
 	if call == nil || len(call.Args) < args || !isFuncCall(r.pkg.Info, call, uiPath, names...) {
 		return "", false
 	}
@@ -75,17 +117,17 @@ func refreshableArgs(info *types.Info, call *ast.CallExpr) []ast.Expr {
 // and its milliseconds: live for a call of ui.Live, debounce or every for
 // a call of ui.Debounce or ui.Every with a constant duration, rounded as
 // the server rounds it; "" for anything else.
-func (r *rewriter) shardOption(o ast.Expr) (string, int64) {
+func (s declSite) shardOption(o ast.Expr) (string, int64) {
 	opt, _ := ast.Unparen(o).(*ast.CallExpr)
 	switch {
 	case opt == nil:
 		return "", 0
-	case isFuncCall(r.pkg.Info, opt, uiPath, "Live"):
+	case isFuncCall(s.info, opt, uiPath, "Live"):
 		return "live", 0
-	case !isFuncCall(r.pkg.Info, opt, uiPath, "Debounce", "Every") || len(opt.Args) != 1:
+	case !isFuncCall(s.info, opt, uiPath, "Debounce", "Every") || len(opt.Args) != 1:
 		return "", 0
 	}
-	d := r.pkg.Info.Types[opt.Args[0]].Value
+	d := s.info.Types[opt.Args[0]].Value
 	if d == nil {
 		return "", 0
 	}
@@ -93,5 +135,5 @@ func (r *rewriter) shardOption(o ast.Expr) (string, int64) {
 	if !exact {
 		return "", 0
 	}
-	return strings.ToLower(funcOf(r.pkg.Info, opt).Name()), time.Duration(ns).Round(time.Millisecond).Milliseconds()
+	return strings.ToLower(funcOf(s.info, opt).Name()), time.Duration(ns).Round(time.Millisecond).Milliseconds()
 }

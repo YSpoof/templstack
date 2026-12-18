@@ -61,11 +61,14 @@ func treeOf(ctx context.Context) *link.Tree {
 // HTTP request without Hosts around the handler that may come through DNS
 // rebinding (plainUnguarded) logs once too. A request that the service
 // worker wrapper of another tree let through panics (wrongWorker). A
-// probe (link.Probe) learns t and ends the request here.
+// probe (link.Probe) learns t and ends as the OPTIONS * path of the handler
+// does, which the mux answers with 400 before any middleware or page runs.
 func inTree(r *http.Request, t *link.Tree) *http.Request {
 	if probe, ok := r.Context().Value(link.ProbeKey{}).(*link.Probe); ok {
 		probe.Tree = t
-		panic(probe)
+		end := r.WithContext(r.Context())
+		end.RequestURI = "*"
+		return end
 	}
 	checkWorkerTree(r.Context(), t)
 	trees.noTreeWarned.Do(func() {

@@ -28,6 +28,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/pages/view/kit.PlainRow":    "074d372e",
 		"github.com/yspoof/templstack/internal/coherence/pages/view/kit.Shout":       "51049442",
 		"github.com/yspoof/templstack/internal/coherence/pages/view/kit.URLPager":    "b4642c72",
+		"github.com/yspoof/templstack/internal/coherence/pages/view/kit.Upload":      "1b7298c8",
 		"github.com/yspoof/templstack/internal/coherence/pages/view/kit.cardFooter":  "a02a7e1f",
 		"github.com/yspoof/templstack/internal/coherence/pages/view/kit.cardFrame":   "ccb10d5e",
 	})

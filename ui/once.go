@@ -27,21 +27,33 @@ import (
 // Keys compare as context keys do: use a value of an unexported type of
 // the middleware's package. A nil or not comparable key panics, and so
 // does a call for a key already kept with another type T. Calls for one
-// key wait for each other; fn must not call OncePerRequest for its own
-// key. When fn panics nothing is kept, and a later call calls fn again.
+// key wait for each other, from any goroutine of the request; a call fn
+// makes for its own key, directly or through the fn of another key,
+// panics instead of waiting for itself (one from a goroutine fn starts
+// and waits for still waits). When fn panics nothing is kept, and a later
+// call calls fn again.
+//
 // Cookies fn sets with SetCookie go out once with the request's answer,
-// and they stay with the kept value: a run that fails after fn returned,
-// whose own cookies are dropped (a page render that fails, a live
-// connection's check that panics, whose audience fails or whose chain
-// answers 5xx), keeps them, since every later run returns the value
-// without setting them again. Header lines fn adds to a run's writer go
-// out with that run's answer only. A resource's function may call it: it keeps a value, and writes
-// nothing to the answer. ctx is as for Cookie.
+// whatever its status, and they stay with the kept value: a run that fails
+// after fn returned, whose own cookies are dropped (a live connection's
+// check that panics, whose audience fails or whose chain answers 5xx), and
+// an answer of 500 or above as a whole (a page render that fails, a
+// procedure that panics) send them, since every later run returns the
+// value without setting them again. So an answer of 5xx may carry
+// Set-Cookie, but only cookies a kept fn set: one set outside fn, by a
+// middleware or by the handler that failed, is dropped as before, but for
+// a deletion of the session's cookie. Header lines fn adds to a run's
+// writer go out with that run's answer only. A resource's function may
+// call it: it keeps a value, and writes nothing to the answer. ctx is as
+// for Cookie.
 func OncePerRequest[T any](ctx context.Context, key any, fn func() T) T {
 	if key == nil || !reflect.TypeOf(key).Comparable() {
 		panic(fmt.Sprintf("ui.OncePerRequest: the key %T is nil or not comparable: use a value of an unexported type, as for a context key", key))
 	}
-	v := record(ctx, "ui.OncePerRequest").Once(key, func() any { return keptOnce[T]{fn()} })
+	v, ok := record(ctx, "ui.OncePerRequest").Once(key, func() any { return keptOnce[T]{fn()} })
+	if !ok {
+		panic(fmt.Sprintf("ui.OncePerRequest: fn called OncePerRequest for its own key %T: it would wait for itself", key))
+	}
 	k, ok := v.(keptOnce[T])
 	if !ok {
 		panic(fmt.Sprintf("ui.OncePerRequest: the key %T keeps a value of type %v in this request, not %v", key, v.(keptAny).keptType(), reflect.TypeFor[T]()))

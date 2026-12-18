@@ -1,0 +1,15 @@
+package genericuploads
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/genericuploads/kit"
+
+// Kit uses kit.Upload, of another package, with the same two forms.
+//
+//templstack:page
+templ Kit() {
+	<form { photos.Attrs()... }>
+		@kit.Upload(photos, "photo")
+	</form>
+	<form { docs.Attrs()... }>
+		@kit.Upload(docs, "doc")
+	</form>
+}

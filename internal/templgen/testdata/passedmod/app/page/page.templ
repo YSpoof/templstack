@@ -1,0 +1,27 @@
+package page
+
+import (
+	"example.org/widgets"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+var item = ui.NewResource0("passedmod.item", func(cx *ui.Cx) (widgets.Item, error) { return widgets.Item{}, nil })
+
+// Card reads the title and hands the item whole to a component of another
+// module, which the generator cannot read.
+templ Card() {
+	{{ i := item.Get(ctx) }}
+	<p>{ item.Get(ctx).Title }</p>
+	@widgets.Card(i)
+}
+
+// Local is a view type this module's component hands to nobody.
+type Local struct{ Title, Body string }
+
+var local = ui.NewResource0("passedmod.local", func(cx *ui.Cx) (Local, error) { return Local{}, nil })
+
+// Control reads the title only: Body is read nowhere.
+templ Control() {
+	<p>{ local.Get(ctx).Title }</p>
+}

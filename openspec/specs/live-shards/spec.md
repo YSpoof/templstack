@@ -726,6 +726,10 @@ connection's own answer SHALL NOT make it again.
 - **WHEN** a chain ends a carried session while a page connects
 - **THEN** the connection's answer carries the header and the page does not connect again for it
 
+#### Scenario: A connect that starts a session
+- **WHEN** a connect's chain starts a session, ends a session its request carried, ends none, or only reads the session
+- **THEN** the first two answer with `X-Templstack-Live: reconnect` in the header before the open frame, the first with the session's cookie (`Max-Age=3600`), and the last two carry no such header (`ui` `TestLiveConnectSessionHeader`)
+
 ### Requirement: A connection bound to its session
 A connection SHALL record the id of the session its answer leaves the browser
 with: the one the cookie of its request carried when it arrived, unless a
@@ -852,3 +856,7 @@ session SHALL carry `X-Templstack-Live: reconnect`.
 #### Scenario: Update whose checks end a session
 - **WHEN** an update adds a name whose chain ends the session the connection carried
 - **THEN** the answer carries `X-Templstack-Live: reconnect` and the connection ends with `["reconnect"]` (`ui` `TestLiveNamesSessionEnded`)
+
+#### Scenario: Update whose checks end a session: the status
+- **WHEN** an update names an event whose chain ends the session the connection carried
+- **THEN** it is answered 409 with `X-Templstack-Live: reconnect`, and the connection writes `["reconnect"]` (`ui` `TestLiveNamesSessionEndedStatus`)

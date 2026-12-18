@@ -381,7 +381,9 @@ server and browser [`internal/render/css.go`, `rx/ref/toggle.go`,
   `\` and `<`, so Tailwind's names such as `[&>p]:mt-2` pass; names are
   constants of the template, written with attribute escaping and applied with
   `classList`, never in a selector;
-- a style property name is lower case, with `--` for a custom property;
+- a style property name is lower case; a custom property is `--` then ASCII
+  letters of either case, digits, `-` and `_` (case kept: `--cardId` and
+  `--cardid` are two), so no `;`, `:`, space or quote can end the declaration;
 - a style value is empty, or letters, digits, space and `. % # + _ -`, at most
   200 bytes: no parentheses (no `url(...)`), quotes, semicolons or slashes.
 

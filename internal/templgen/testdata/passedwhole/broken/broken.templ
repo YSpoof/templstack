@@ -1,0 +1,12 @@
+package broken
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+)
+
+// Show does not generate: the duration of on.Debounce is no constant.
+templ Show(v any, d time.Duration) {
+	<button type="button" { on.Click(func() {}, on.Debounce(d))... }>broken</button>
+}

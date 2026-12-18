@@ -28,3 +28,33 @@ templ PackageRows(names []string) {
 		</ol>
 	}
 }
+
+// Item is a row of LocalKeyRows.
+type Item struct {
+	ID   string
+	Name string
+}
+
+// LocalKeyRows lists rows of localKeyRow, whose key reads locals it
+// declares from its parameter, one through the other: the browser keys
+// each row by the server's text, and a row's state follows its key when
+// the rows are reordered.
+templ LocalKeyRows(items0 []Item, editing string) {
+	{{ items := State(ctx, items0) }}
+	<ul>
+		for _, it := range items.Get() {
+			@localKeyRow(it, editing)
+		}
+	</ul>
+}
+
+// localKeyRow is a row with state keyed by a local of its own.
+templ localKeyRow(it Item, editing string) {
+	{{ id := it.ID }}
+	{{ key := "row-" + id }}
+	<li data-templstack-key={ key }>
+		{{ on := State(ctx, id == editing) }}
+		<input type="checkbox" { Bind(on)... }/>
+		{ it.Name } { on.Get() }
+	</li>
+}

@@ -210,9 +210,14 @@ server does; the bind restores them. A shard placed with `Component`, `Defer`
 or `Lazy` outside blocks is an island: the view writes its comments and its
 fallback, and the runtime loads it with one shard request after the bind (a
 `Component`'s content shows after that request; `browser/blockIsland.js`).
-The shard must be declared in the page's package, `var x =
-ui.NewShardN("name", F, options)` or set once in `func init`, with constant
-options. Children of a placement are an error in any template: the shard's
+The shard is declared in the page's package or exported by another package
+of the module (`@kit.Cards.Component(…)`), `var x = ui.NewShardN("name", F,
+options)` or set once in that package's `func init`, with constant options.
+A shard of a package behind middleware that guards code stops the view of a
+page outside that middleware that places it (class `guardedCode`): ui places
+it only in a render that ran that middleware, so the server refuses such a
+page. Reading its handle (`Pending`, `Failed`, `Refresh`) builds, as the
+server answers those without a check. Children of a placement are an error in any template: the shard's
 request does not carry them. Inside a block, which renders again in the
 browser, each of these stops the block. The development check
 (`docs/dev.md`) compares the islands' comments too. `examples/page_modes`

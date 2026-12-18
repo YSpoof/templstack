@@ -3,7 +3,7 @@
 == verdicts
 testdata/genericforms.Home: stop= navigation=
 testdata/genericforms.Input: stop=spreads f.Field(name) of ui.Form[T], a form whose type holds a type parameter: the input's kind depends on the field's type, which a generic component does not know; spread the field in a component of the form's own type (at input.templ:15:23) navigation=
-testdata/genericforms.Values: stop=reads f of type ui.Form[T], which holds a type parameter: a generic component may only pass such values on to a component (at values.templ:13:10) navigation=
+testdata/genericforms.Values: stop=reads f of type ui.Form[T], which holds a type parameter: a generic component may only read Error, ErrorFor, Pending, Failed, Attrs, Progress, Sent and Total of such a form, call Reset and Cancel in a handler, and pass it on to a component (at values.templ:13:10) navigation=
 == views
 // github.com/yspoof/templstack/internal/templgen/testdata/genericforms.Home
 (() => {

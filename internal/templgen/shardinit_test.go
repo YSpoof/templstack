@@ -17,7 +17,7 @@ import (
 // declaration the generator cannot read. Class shardDecl.
 func TestShardInit(t *testing.T) {
 	stops, classes := gapStops(t, "testdata/shardinit")
-	const decl = "places the shard %[1]s, whose declaration the generator cannot read: declare it in the page's package as var %[1]s = ui.NewShardN(\"name\", Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with constant durations (at pages.templ:%[2]d:3)"
+	const decl = "places the shard %[1]s, whose declaration the generator cannot read: declare it in its package as var %[1]s = ui.NewShardN(\"name\", Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with constant durations (at pages.templ:%[2]d:3)"
 	want := map[string]string{
 		"Listed":   "",
 		"Board":    "",

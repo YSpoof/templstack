@@ -16,7 +16,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.Forward":         "9c44df5c",
 		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.Framed":          "27493f38",
 		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.IDCard":          "75b04bff",
-		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.LocalKey":        "aec17d66",
-		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.LocalKeyCounter": "43ef63f0",
+		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.LocalKey":        "d01e599c",
+		"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit.LocalKeyCounter": "87615dca",
 	})
 }

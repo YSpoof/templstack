@@ -66,9 +66,12 @@ const (
 type Tree struct{ Spec TreeSpec }
 
 // Probe, under ProbeKey in a request's context, asks the route handler the
-// request reaches for its tree: the handler sets Tree and panics with the
-// probe as it marks the request as its own, before anything of the tree
-// runs (uitest, for the helpers that answer by page pattern).
+// request reaches for its tree: the handler sets Tree as it marks the
+// request as its own, and ends the request there, answered 400 by its mux
+// before any middleware or page runs (uitest, for the helpers that answer by
+// page pattern). Only code of this module can put a probe in a context: it
+// is not a header, a query or any other part of a request from the network,
+// and it reveals the tree to the caller that made the request, nothing more.
 type Probe struct{ Tree *Tree }
 
 // ProbeKey is the context key of a Probe.

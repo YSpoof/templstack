@@ -105,7 +105,9 @@ a shard's content, an endpoint's own answer. They are dropped:
 - for any answer with a 5xx status: a failure sends no half-done change of the
   visitor's state.
 
-One exception: the deletion of the session's cookie (`EndSession`) is sent
+Those a kept `fn` of `ui.OncePerRequest` set are not dropped: they belong to a
+result no later run computes again, such as a refreshed token
+([middleware](middleware.md)). One more exception: the deletion of the session's cookie (`EndSession`) is sent
 with any answer, a 5xx or a failed render included, so a sign-out that fails
 after `EndSession` still signs out. Delete the session in the application's
 store first, then call `EndSession`. A session started in a failed request is
@@ -487,7 +489,8 @@ The security rules for cookies and sessions; all other rules are in
   vouches for an id: the application's store does.
 - Cookies set during a page render that fails, or on any 5xx answer, are not
   sent, but for the deletion of the session's cookie, which a failed sign-out
-  still sends. A page whose request read the session answers `Cache-Control: private,
+  still sends, and those a kept `fn` of `ui.OncePerRequest` set: never one a
+  failed handler set outside it. A page whose request read the session answers `Cache-Control: private,
   no-store`, whatever `Cache-Control` was set before, so no cache keeps a
   signed-in page. Any other answer whose request read the session (an
   endpoint's JSON, a middleware's own refusal) gets `private, no-store` when

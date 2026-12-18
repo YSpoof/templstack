@@ -1,0 +1,11 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/guardhandles/admin/kit"
+
+// Island places kit.Secret outside admin's middleware, where ui's
+// checkPlacement refuses the placement: the page has no view.
+//
+//templstack:page
+templ Island() {
+	@kit.Secret.Component("x")
+}

@@ -1,0 +1,29 @@
+package genericuploads
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Home uses Upload, of its own package, with two forms of different types.
+//
+//templstack:page
+templ Home() {
+	<form { photos.Attrs()... }>
+		<input type="file" { photos.Field("Image")... }/>
+		@Upload(photos)
+	</form>
+	<form { docs.Attrs()... }>
+		<input type="file" { docs.Field("Body")... }/>
+		@Upload(docs)
+	</form>
+}
+
+// Upload shows the progress of its form's upload and cancels it: none of
+// what it reads or calls depends on T.
+templ Upload[T any](f ui.Form[T]) {
+	<progress max="1" value={ f.Progress() } hidden?={ !f.Pending() }></progress>
+	<span>{ rx.Format(f.Sent()) } of { rx.Format(f.Total()) }</span>
+	<button type="button" disabled?={ !f.Pending() } { on.Click(func() { f.Cancel() })... }>Cancel</button>
+}

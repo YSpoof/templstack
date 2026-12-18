@@ -1,0 +1,38 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+)
+
+// PageGenericUploads uses upload widgets generic over their form's input,
+// uploadBar of this package and kit.Upload, with Photos and Docs, forms of
+// two input types: their progress, bytes and Cancel on the first render
+// and after a refused submission of either.
+//
+//templstack:page
+templ PageGenericUploads() {
+	<form { Photos.Attrs()... }>
+		<input type="text" { Photos.Field("Caption")... }/>
+		<input type="file" { Photos.Field("Image")... }/>
+		@uploadBar(Photos, "Caption")
+		@kit.Upload(Photos, "photo")
+	</form>
+	<form { Docs.Attrs()... }>
+		<input type="text" { Docs.Field("Title")... }/>
+		<input type="file" { Docs.Field("Body")... }/>
+		@uploadBar(Docs, "Title")
+		@kit.Upload(Docs, "doc & <b>")
+	</form>
+}
+
+templ uploadBar[T any](f ui.Form[T], path string) {
+	<progress max="1" value={ f.Progress() }></progress>
+	<span>{ Format(f.Sent()) } / { Format(f.Total()) }</span>
+	<button type="button" { on.Click(func() { f.Cancel() })... }>Cancel</button>
+	<b { f.ErrorFor(path)... }>{ f.Error(path) }</b>
+}

@@ -177,12 +177,33 @@ a call that is not a builtin.
 ### Requirement: State in a component of a row
 State declared in a component that a block's row calls SHALL be kept by the
 key of the element the component starts with; without such a key the block
-SHALL stop as a row with state and no key. A block in a shard SHALL stop at
-every call of a component that declares state.
+SHALL stop as a row with state and no key. The key MAY read the component's
+parameters and its locals declared by a `{{ x := EXPR }}` at its top level
+before that element, assigned nowhere else, whose EXPR reads only parameters,
+constants and such locals; a key that reads another local SHALL stop the
+block with `calls C, whose row's key reads X, a local the generator cannot
+express by the component's parameters: write the key from the parameter`. A
+block in a shard SHALL stop at every call of a component that declares state.
 
 #### Scenario: Reversed component rows
 - **WHEN** rows call `@counted(id)` whose `<li id>` declares `State` and the rows are reversed
 - **THEN** each row keeps its count
+
+#### Scenario: A key from the component's locals
+- **WHEN** rows call `@localKeyRow(it, editing)`, which declares `{{ id := it.ID }}`, `{{ key := "row-" + id }}` and keys its `<li>` by `key`, with `State` inside, and the rows are reversed
+- **THEN** the block builds and each row keeps its state (`internal/coherence/blocks` `TestSiblingSteps`, case `LocalKeyRows`)
+
+#### Scenario: A key from a local read through another
+- **WHEN** rows call `ChainKeyState(p)`, which declares `{{ id := p.ID }}` and `{{ k := "row-" + id }}` and keys its `<li>` by `k`
+- **THEN** the block builds (`internal/templgen` `TestRowKeys`)
+
+#### Scenario: A key from a local made from state
+- **WHEN** rows call `StateKeyState(p)`, which declares `{{ seed := State(ctx, p.ID) }}` and `{{ k := seed.Get() }}` and keys its `<li>` by `k`
+- **THEN** the block stops with `calls StateKeyState, whose row's key reads k, a local the generator cannot express by the component's parameters: write the key from the parameter` (`internal/templgen` `TestRowKeys`)
+
+#### Scenario: A key from a local assigned twice
+- **WHEN** rows call `TwiceKeyState(p)`, which declares `{{ k := p.ID }}`, assigns `{{ k = k + "!" }}` and keys its `<li>` by `k`
+- **THEN** the block stops with the same message naming `k` (`internal/templgen` `TestRowKeys`)
 
 ### Requirement: No block in SVG or MathML
 A block whose nearest enclosing element is `<svg>` or `<math>` or inside one,
@@ -759,14 +780,20 @@ descriptor, SHALL stop every call at the body (`reads v of type T, which
 holds a type parameter: a generic component may only pass such values on to a
 component`), for a component of another package with the call's text as
 written (`calls kit.Boxed[int], whose body reads ...`). A `ui.Form[T]` SHALL
-be the exception: a generic component SHALL read `Error`, `Pending` and
-`Failed` of it and spread `Attrs` and `ErrorFor`, since what the builder writes
-for them depends on the form's name and errors, not on `T`, so one form serves
-every `T`. `Values` of such a form yields a `T` and SHALL stop as any other use,
-and a spread of `Field` SHALL stop with `spreads f.Field(name) of ui.Form[T], a
-form whose type holds a type parameter: the input's kind depends on the field's
-type, which a generic component does not know; spread the field in a component
-of the form's own type`.
+be the exception: a generic component SHALL read `Error`, `Pending`,
+`Failed`, `Progress`, `Sent` and `Total` of it, spread `Attrs` and
+`ErrorFor`, and call `Reset` and `Cancel` in a handler, since what the
+builder and the translator write for them depends on the form's name, errors
+and submission, not on `T`, so one form serves every `T`. Any other use of
+such a form, `Values`, `At`, `Name` or a read of the form itself, yields a `T`
+or its type and SHALL stop with `reads f of type ui.Form[T], which holds a type
+parameter: a generic component may only read Error, ErrorFor, Pending,
+Failed, Attrs, Progress, Sent and Total of such a form, call Reset and
+Cancel in a handler, and pass it on to a component`, and a spread of `Field`
+SHALL stop with `spreads f.Field(name) of ui.Form[T], a form whose type holds
+a type parameter: the input's kind depends on the field's type, which a
+generic component does not know; spread the field in a component of the
+form's own type`.
 
 #### Scenario: Calls that build
 - **WHEN** a block calls `@tag("a", 1)`, `@tag[string]("b", "x")`, `@kit.Tag("c", 1)`, `@kit.Tag[string]("d", "x")` and a component that passes its value on
@@ -783,6 +810,26 @@ of the form's own type`.
 #### Scenario: Field and Values
 - **WHEN** `InputField[T]` spreads `f.Field(name)` and `ValuesField[T]` reads `f.Values(initial)`
 - **THEN** each page's view stops with the message above, `Values` with `reads f of type ui.Form[T], which holds a type parameter: ...` (`internal/templgen` `TestGenericForms`)
+
+#### Scenario: An upload widget over two form types
+- **WHEN** `Upload[T]` writes `<progress value={ f.Progress() }>`, `{ rx.Format(f.Sent()) }`, `{ rx.Format(f.Total()) }`, `hidden?={ !f.Pending() }` and a button whose handler calls `f.Cancel()`, in the page's package and in another, and a page uses it with the forms `photos` and `docs`, of two input types
+- **THEN** each page has a view with no stop (`internal/templgen` `TestGenericUploads`, pages `Home` and `Kit`)
+
+#### Scenario: A generic reset button
+- **WHEN** `ResetButton[T]` has a button whose handler calls `f.Reset()`
+- **THEN** its page has a view with no stop (`internal/templgen` `TestGenericUploads`, page `Reset`)
+
+#### Scenario: A generic component reads At
+- **WHEN** `AtError[T]` declares `{{ rf := f.At("one") }}` of its `ui.Form[T]`
+- **THEN** its page's view stops with the message that lists what a generic component may read and call (`internal/templgen` `TestGenericUploads`, page `At`)
+
+#### Scenario: Upload widgets render alike
+- **WHEN** a block and a page place the widgets of their package and of kit for two forms of different input types, shown at each address of the form cases and after a refused submission of each form
+- **THEN** the browser's markup equals the server's (`internal/coherence/blocks` `TestGenericUploadsCoherence`; `internal/coherence/pages` `TestPagesCoherence`, page `/genericuploads` and its two submissions)
+
+#### Scenario: A widget follows its own form
+- **WHEN** two forms of one page share the widget and one of them uploads, then `Cancel` runs in the widget of that form
+- **THEN** the progress and bytes follow that form's upload alone and the cancel stops it and not the other's (`browser/test/form.genericupload.test.mjs`)
 
 ### Requirement: The stops that name their rewrite
 A block SHALL stop at a type switch with `has a type switch: switch on a
@@ -1227,7 +1274,10 @@ A `switch` SHALL be a block whenever its tag OR ANY of its `case` expressions
 reads state: a `State`, a derived value, or a resource read the browser
 follows. A tagless `switch`, a `switch` on a tag that reads no state with a
 `case` that does, and a `switch` in the row of a list SHALL each be a block.
-The browser SHALL pick the first `case` that matches, in Go's order, and each
+A tag the translator cannot compare as Go does, a state itself or a slice against `nil`,
+SHALL stop the block with the translator's message, and an initializer, with
+the tag it declares or the explicit tag `true`, SHALL open a block of its own
+around the switch. The browser SHALL pick the first `case` that matches, in Go's order, and each
 case SHALL keep the state it declares, which starts again when the case
 returns.
 
@@ -1266,3 +1316,11 @@ returns.
 #### Scenario: A tag of type any
 - **WHEN** a template writes `switch x { case v.Get().Count: ... }` with `x` a parameter of type `any`
 - **THEN** generation warns `reads state but is rendered once on the server` with the stop `has an expression the browser cannot run: capturing x of type any is not supported in a reactive expression`, and the switch renders once (`internal/templgen` `TestWarnings`, `switchblocks`)
+
+#### Scenario: A tag that is a state, or a slice against nil
+- **WHEN** a block's `switch` has a state itself as its tag (`switch a { case b: }`), a state declared in a block as its tag, or a slice read from state as its tag with `case nil`
+- **THEN** generation warns `reads state but is rendered once on the server` with the stop `operator == on rx.Signal[int] is not supported in a reactive expression` for the first two and `nil is not supported in a reactive expression` for the third, each with the place of the tag, and the switch renders once (`internal/templgen` `TestSwitchForms`, pages `Nil`, `Signals`, `Local`)
+
+#### Scenario: An initializer
+- **WHEN** a `switch h := half(n.Get()); h` has cases `0` and `1, 2`, and a `switch h := half(n.Get()); true` has the cases `h < 0, h > 10`
+- **THEN** both are blocks: the initializer opens a block of its own around the switch, in which the variable is declared before the tag is read (`internal/templgen` `TestSwitchForms`, pages `Tagged`, `Explicit`)

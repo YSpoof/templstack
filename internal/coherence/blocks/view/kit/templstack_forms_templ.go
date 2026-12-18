@@ -32,6 +32,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Shout":         "52df8db7",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Slots":         "482bc168",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.URLPager":      "b4642c72",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Upload":        "76500dbc",
 	})
 	templstackui.RegisterHandles(map[string]any{
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.shout": &shout,

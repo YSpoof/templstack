@@ -2283,3 +2283,7 @@ string for any other.
 #### Scenario: The server's entry
 - **WHEN** a payload holds a nil `*string` and a `*string` of `café`
 - **THEN** it is `[null,"café"]` (`internal/render` `TestPayloadOptionalString`)
+
+#### Scenario: A handler's capture
+- **WHEN** a handler `shown.Set(*lang)` captures `lang` with the type `?t` and its payload holds a string, `null`, or something that is neither
+- **THEN** the string is the handler's `*lang`; `null` is a nil, the handler panics as Go does and sets nothing; anything else skips the binding (`browser` `wire.optionalHandler.test.mjs`: the three tests)

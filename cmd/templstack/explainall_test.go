@@ -70,6 +70,19 @@ func TestExplainAllFollowsComponents(t *testing.T) {
 	}
 }
 
+// A marked page lists every stop reachable through its calls, as a page
+// that is not marked does: the components of another package it calls,
+// also inside the children of a call that stops (a //templstack:server
+// component), and the two stops of the component they call in turn, one
+// of them an options struct built away from its call:
+// testdata/explainall_marked.golden.
+func TestExplainAllMarkedCallees(t *testing.T) {
+	c := collecting(t, "internal/templgen/testdata/markedcallees")
+	var out bytes.Buffer
+	c.explainAll(&out, false)
+	checkGolden(t, "testdata/explainall_marked.golden", out.Bytes())
+}
+
 // Every stop of each page of the examples: a construct that starts or
 // stops keeping pages from a view changes testdata/examples_explainall.golden.
 func TestExamplesExplainAll(t *testing.T) {

@@ -1,0 +1,24 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageForeignIslands places kit.Notes, an exported shard of another
+// package of the module, with Component, Defer and Lazy, and reads its
+// handle: the view reads the shard's name and option words from kit's
+// declaration, as the server writes them. The arguments are a signal's
+// value, the query's q and a constant.
+//
+//templstack:page
+templ PageForeignIslands() {
+	{{ q := Query(ctx, "q", "none") }}
+	{{ s := State(ctx, "a & <b>") }}
+	@kit.Notes.Component(s.Get())
+	<div>
+		@kit.Notes.Defer(q.Get(), kit.Note("waiting"))
+	</div>
+	@kit.Notes.Lazy("c", nil)
+	<p aria-busy?={ kit.Notes.Pending() }>notes { q.Get() }</p>
+}

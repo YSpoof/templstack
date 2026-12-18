@@ -87,7 +87,7 @@ var (
 		"a class name is printable ASCII without space, quotes, backtick, backslash and <"}
 	styleToggles = toggleKind{"Style", "style", "StyleRef", "Prop", "property name", "width", "color: red",
 		types.String, render.ValidProperty,
-		"a property name holds lower-case letters, digits and hyphens, starts with a letter, and may start with -- for a custom property"}
+		"a property name holds lower-case letters, digits and hyphens and starts with a letter; a custom property is -- then letters of either case, digits, hyphens and underscores"}
 )
 
 // toggles rewrites Class(static, name, cond, ...) to ClassRef(ctx, static,
@@ -117,7 +117,7 @@ func (r *rewriter) toggles(call *ast.CallExpr, k toggleKind) (string, bool) {
 			given[n] = true
 		}
 	} else if _, bad := render.StaticDeclarations(static); bad != "" {
-		r.errorAt(args[0].Pos(), "static declaration "+strconv.Quote(bad)+" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(")
+		r.errorAt(args[0].Pos(), "static declaration "+strconv.Quote(bad)+" is not name: value with a lower-case or custom (--) property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(")
 		return "", false
 	}
 	parts := []string{"ctx", r.text(args[0])}

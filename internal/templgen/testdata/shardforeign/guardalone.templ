@@ -1,0 +1,11 @@
+package shardforeign
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin/secret"
+
+// GuardAlone places secret.Secret outside admin's middleware, which the
+// server refuses: the view stops.
+//
+//templstack:page
+templ GuardAlone() {
+	@secret.Secret.Component("a")
+}

@@ -1,0 +1,35 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+)
+
+// GenericUploads shows, in a block, upload widgets generic over their
+// form's input, of this package and of kit, for Photos and Docs, forms of
+// two input types.
+templ GenericUploads(shown bool) {
+	{{ open := State(ctx, shown) }}
+	if open.Get() {
+		<form { Photos.Attrs()... }>
+			<input type="file" { Photos.Field("Image")... }/>
+			@uploadBar(Photos)
+			@kit.Upload(Photos, "photo")
+		</form>
+		<form { Docs.Attrs()... }>
+			<input type="file" { Docs.Field("Body")... }/>
+			@uploadBar(Docs)
+			@kit.Upload(Docs, "doc & <b>")
+		</form>
+	}
+}
+
+templ uploadBar[T any](f ui.Form[T]) {
+	<progress max="1" value={ f.Progress() }></progress>
+	<span>{ Format(f.Sent()) } / { Format(f.Total()) }</span>
+	<button type="button" { on.Click(func() { f.Cancel() })... }>Cancel</button>
+}

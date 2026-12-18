@@ -1,0 +1,19 @@
+package kit
+
+// Frame is rendered on the server only; its children are its caller's.
+//
+//templstack:server reads the session
+templ Frame() {
+	<main>{ children... }</main>
+}
+
+// Shell calls Card, of another file, with an options struct written at the
+// call.
+templ Shell(title string) {
+	@Card(CardOptions{Title: title, Footer: Foot()})
+}
+
+// Foot is a footer.
+templ Foot() {
+	<small>foot</small>
+}

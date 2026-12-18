@@ -13,11 +13,12 @@ import { attributeList, call, get, getAttribute } from "./dom.js";
  * serverForm is the style attribute as the server writes it (StyleRef in
  * rx/ref, render.StaticDeclarations): "name:value;" for each declaration,
  * no space around the colon, every one ended by a semicolon. A name is a
- * lower-case property or a custom one (--x); a value holds letters, digits,
- * space and . % # + _ - ( ) , only, never url(, its parentheses balanced
- * (render.StaticDeclarations), and may be empty.
+ * lower-case property or a custom one (--x, any case, safeStyleProperty);
+ * a value holds letters, digits, space and . % # + _ - ( ) , only, never
+ * url(, its parentheses balanced (render.StaticDeclarations), and may be
+ * empty.
  */
-const serverForm = /^(?:(?:--)?[a-z][a-z0-9-]*:[A-Za-z0-9 .%#+_(),-]*;)*$/;
+const serverForm = /^(?:(?:[a-z][a-z0-9-]*|--[A-Za-z0-9_-]+):[A-Za-z0-9 .%#+_(),-]*;)*$/;
 
 /**
  * parseStyle returns the declarations of text in the server's form, as

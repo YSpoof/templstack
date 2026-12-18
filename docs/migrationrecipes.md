@@ -168,7 +168,10 @@ translate: `strings.Split`, `strings.Index`, or build the value in the resource.
 
 A loop whose rows declare `State` stops the page when the row's element has no key: `<li>{{ open := State(ctx,
 false) }}…</li>` becomes `<li data-templstack-key={ r.ID }>…` (or an `id`), unique per row (3.5). When the row is a
-component call, the key is that of the element the component starts with. Rows with buttons or handlers rendered
+component call, the key is that of the element the component starts with; it may read the component's parameters
+and its own locals declared before that element from them (`{{ id := c.ID }}` then `data-templstack-key={ id }`). A
+local made from state or `ctx`, or assigned again, stops it (class `outsideVar`: `calls X, whose row's key reads id, a
+local the generator cannot express by the component's parameters: write the key from the parameter`). Rows with buttons or handlers rendered
 from resource data need the key too. The output then carries the key attribute and render markers: a test that
 asserts exact markup reads `Clean()` of the `uitest` answer, which drops every `data-templstack-*` attribute and the
 markers. A bare `{ res.Get(ctx).Name }` writes `ts$` markers around the text and a `{{ x := res.Get(ctx) }}` local
@@ -467,9 +470,12 @@ page navigates through the server (`reads status in a function literal, which re
 
 Markup only the server can make: a Go-written or other module's component, user HTML, scripts, a heavy HTML list. A
 live shard of that kind keeps `Live()`. Declare it in the page's package as `var comments =
-ui.NewShard1("posts.comments", Comments)` (options: `ui.Debounce`, `ui.Every`, `ui.Live` with constant durations;
-the generator reads the declaration), place it with `@comments.Component(post.ID)`, `@comments.Defer(args,
-fallback)` or `@comments.Lazy(args, fallback)`, and check its arguments inside the function. A shard whose own
+ui.NewShard1("posts.comments", Comments)`, or exported in another package of the module (`var CommentsShard = …`,
+placed as `@posts.CommentsShard.Component(post.ID)`; a shard of a package behind middleware that guards code is placed
+only by pages behind that middleware, as the server refuses it elsewhere: class `guardedCode`, `places the shard X of
+the package P, which is behind the middleware of M: …`; reading its handle is fine) (options: `ui.Debounce`,
+`ui.Every`, `ui.Live` with constant durations; the generator reads the declaration in its package), place it with `@comments.Component(post.ID)`,
+`@comments.Defer(args, fallback)` or `@comments.Lazy(args, fallback)`, and check its arguments inside the function. A shard whose own
 component refreshes it (a handler calls `list.Refresh()`, or a procedure declares `ui.Refreshes(&list)`) makes Go
 report an initialization cycle: declare `var list ui.Shard0` and assign it once in `func init() { list =
 ui.NewShard0("refresh.list", List) }`. The generator reads the name and the options from that one assignment when

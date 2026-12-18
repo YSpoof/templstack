@@ -41,7 +41,7 @@ func URLNames(s string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		u := State(ctx, s)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0b82ee7e.9", u, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0b82ee7e.11", u, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if u.Get() == s {
@@ -218,7 +218,7 @@ func StyleText(s string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		v := State(ctx, s)
-		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0b82ee7e.10", v, s); templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0b82ee7e.12", v, s); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if v.Get() == s {
@@ -282,10 +282,78 @@ func StyleText(s string) templ.Component {
 	})
 }
 
+// CustomProps writes two custom properties whose names differ by case
+// only, one following state and one the parameter: custom properties are
+// case-sensitive, so each keeps its name as given and its own value, also
+// when the block renders again.
+func CustomProps(a, b string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		v := State(ctx, a)
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "0b82ee7e.13", v, b); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if v.Get() != b {
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<p")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.StyleRef(ctx, "--Base: 1px", templstackref.Prop("--cardId", "0b82ee7e.9", v.Get(), v), templstackref.Prop("--cardid", "", b)))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, ">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templstackref.TextRef("0b82ee7e.10", v.Get(), v).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
 var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of cases_urlnames.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("0b82ee7e", "[[(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(v) => v.get(), [\"st\"]], [(v) => v.get(), [\"st\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((u, s) => (u.get() === s))(c0, c1)) {\n  o += \"<svg><a\";\n  o += b.attr(\"xlink:href\", true, \"0b82ee7e.0\", [c0]);\n  o += b.attrValue(\"data-src\", true, ((s) => s)(c1));\n  o += \"></a></svg><p\";\n  o += b.attr(\"data-uri\", true, \"0b82ee7e.1\", [c0]);\n  o += b.attr(\"data-my-url\", true, \"0b82ee7e.2\", [c0]);\n  o += b.attr(\"cite\", true, \"0b82ee7e.3\", [c0]);\n  o += b.attr(\"data-cite\", true, \"0b82ee7e.4\", [c0]);\n  o += b.attr(\"data-surly\", true, \"0b82ee7e.5\", [c0]);\n  o += \"></p><video\";\n  o += b.attr(\"poster\", true, \"0b82ee7e.6\", [c0]);\n  o += b.attrValue(\"data-source\", false, ((s) => s)(c1));\n  o += b.attrValue(\"DATA-HREF\", true, ((s) => s)(c1));\n  o += b.attrValue(\"xml:base\", false, ((s) => s)(c1));\n  o += b.attrValue(\"data-poster\", true, ((s) => s)(c1));\n  o += \"></video><q\";\n  o += b.attrValue(\"cite\", true, ((s) => s)(c1));\n  o += b.attrValue(\"data-imgSrc\", true, ((s) => s)(c1));\n  o += b.attrValue(\"data-label\", false, ((s) => s)(c1));\n  o += b.attrValue(\"xmlns:x\", true, ((s) => s)(c1));\no += \"></q>\";\n}\nreturn o;\n}, [\"st\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((v, s) => (v.get() === s))(c0, c1)) {\n  o += \"<p\";\n  o += b.styles(\"margin:calc(1px + 2px);\", [[\"color\", \"0b82ee7e.7\", [c0]], [\"--x\", null, ((s) => s)(c1)]]);\n  o += \">s</p><p\";\n  o += b.styles(\"\", [[\"width\", null, ((s) => s)(c1)], [\"background\", \"0b82ee7e.8\", [c0]]]);\no += \">s</p>\";\n}\nreturn o;\n}, [\"st\", \"t\"]]]")
-	templstackref.RegisterCaptures("0b82ee7e", [][]string{{"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st", "t"}, {"st", "t"}})
+	templstackui.RegisterScript("0b82ee7e", "[[(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(u) => u.get(), [\"st\"]], [(v) => v.get(), [\"st\"]], [(v) => v.get(), [\"st\"]], [(v) => v.get(), [\"st\"]], [(v) => v.get(), [\"st\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((u, s) => (u.get() === s))(c0, c1)) {\n  o += \"<svg><a\";\n  o += b.attr(\"xlink:href\", true, \"0b82ee7e.0\", [c0]);\n  o += b.attrValue(\"data-src\", true, ((s) => s)(c1));\n  o += \"></a></svg><p\";\n  o += b.attr(\"data-uri\", true, \"0b82ee7e.1\", [c0]);\n  o += b.attr(\"data-my-url\", true, \"0b82ee7e.2\", [c0]);\n  o += b.attr(\"cite\", true, \"0b82ee7e.3\", [c0]);\n  o += b.attr(\"data-cite\", true, \"0b82ee7e.4\", [c0]);\n  o += b.attr(\"data-surly\", true, \"0b82ee7e.5\", [c0]);\n  o += \"></p><video\";\n  o += b.attr(\"poster\", true, \"0b82ee7e.6\", [c0]);\n  o += b.attrValue(\"data-source\", false, ((s) => s)(c1));\n  o += b.attrValue(\"DATA-HREF\", true, ((s) => s)(c1));\n  o += b.attrValue(\"xml:base\", false, ((s) => s)(c1));\n  o += b.attrValue(\"data-poster\", true, ((s) => s)(c1));\n  o += \"></video><q\";\n  o += b.attrValue(\"cite\", true, ((s) => s)(c1));\n  o += b.attrValue(\"data-imgSrc\", true, ((s) => s)(c1));\n  o += b.attrValue(\"data-label\", false, ((s) => s)(c1));\n  o += b.attrValue(\"xmlns:x\", true, ((s) => s)(c1));\no += \"></q>\";\n}\nreturn o;\n}, [\"st\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((v, s) => (v.get() === s))(c0, c1)) {\n  o += \"<p\";\n  o += b.styles(\"margin:calc(1px + 2px);\", [[\"color\", \"0b82ee7e.7\", [c0]], [\"--x\", null, ((s) => s)(c1)]]);\n  o += \">s</p><p\";\n  o += b.styles(\"\", [[\"width\", null, ((s) => s)(c1)], [\"background\", \"0b82ee7e.8\", [c0]]]);\no += \">s</p>\";\n}\nreturn o;\n}, [\"st\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((v, b) => (v.get() !== b))(c0, c1)) {\n  o += \"<p\";\n  o += b.styles(\"--Base:1px;\", [[\"--cardId\", \"0b82ee7e.9\", [c0]], [\"--cardid\", null, ((b) => b)(c1)]]);\n  o += \">\";\n  o += b.text(\"0b82ee7e.10\", [c0]);\no += \"</p>\";\n}\nreturn o;\n}, [\"st\", \"t\"]]]")
+	templstackref.RegisterCaptures("0b82ee7e", [][]string{{"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st"}, {"st", "t"}, {"st", "t"}, {"st", "t"}})
 }

@@ -199,7 +199,8 @@ navigation through the server: WHY`, `CSR, ssr=false: …`, `SSR, csr=false: no 
 stop; `SSR: //templstack:server REASON` for a marked page); totals end `server: N (views navigate after
 ui.ServerNavigation(false) only); marked //templstack:server: N (todo: N); not universal: N` and `universal rule: X
 of Y pages universal; …`. `-explain=all` lists, per page, every stop with a class and a position, following into
-the components the page calls (`in A > B`; each followed once), then counts the pages each class stands on; with
+the components the page calls (`in A > B`; each followed once), for a marked page as for any, also the arguments
+and children of a call that stops (those of a `//templstack:server` component), then counts the pages each class stands on; with
 `-json` one object per page (`tree`, `pattern`, `component`, `verdict`, `reason`, `stops`; a stop has `class`,
 `text`, `file`, `line`, `col`, `calls`, `under`). A last section per package says which components render in the
 browser. Fix one component or page by class, rerun, commit. A stop of a callee is named at the call (class

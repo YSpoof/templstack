@@ -1,0 +1,10 @@
+package markedcallees
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit"
+
+// Plain is not marked and calls Shell directly.
+//
+//templstack:page
+templ Plain() {
+	@kit.Shell("b")
+}

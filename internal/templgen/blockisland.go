@@ -29,8 +29,8 @@ import (
 //
 // The handle is the shard's name, or its name and words as the server's
 // placedWords writes them (debounce, every, live), read from the shard's
-// declaration in the page's package: var x = ui.NewShardN("name", F,
-// options). Component's content is the server's alone: the view writes no
+// declaration in its package, the page's or another of the module: var x
+// = ui.NewShardN("name", F, options). Component's content is the server's alone: the view writes no
 // fallback for it and the runtime loads it as Defer's. Inside a block,
 // which renders again in the browser, a placement stops it. Children of a
 // placement are an error in any template: the shard's request does not
@@ -39,10 +39,11 @@ import (
 // The stops of a shard placement, after "its body".
 const (
 	stopShardBlock    = "places a shard inside a block, which renders again in the browser: place it at page level"
-	stopShardDecl     = "places the shard %s, whose declaration the generator cannot read: declare it in the page's package as var %s = ui.NewShardN(\"name\", Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with constant durations"
+	stopShardDecl     = "places the shard %s, whose declaration the generator cannot read: declare it in its package as var %s = ui.NewShardN(\"name\", Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with constant durations"
 	stopShardName     = "places the shard %s, whose name the generator cannot read: %s is not a constant; give ui.NewShardN a constant string"
 	stopShardOption   = "places the shard %s, whose option the generator cannot read: %s; each option a call of ui.Debounce, ui.Every or ui.Live with constant durations"
 	stopShardFallback = "places a shard whose fallback is not nil or a call of a component: write nil or @Component(args) there"
+	stopGuardedShard  = "places the shard %s of the package %s, which is behind the middleware of %s: the server places it only where that middleware ran; put the page behind that middleware, declare the shard in a package outside it, or mark the page //templstack:server REASON"
 )
 
 // islandChildren is the error of a placement with children.
@@ -81,6 +82,9 @@ func (bb *blockBuilder) islandCall(n *parser.TemplElementExpression, call *ast.C
 	}
 	at := n.Expression.Range.From
 	words, stop := bb.r.shardWords(handle)
+	if stop == "" {
+		stop = bb.r.guardedShard(handle)
+	}
 	if stop != "" {
 		bb.fail(at, stop)
 		return true
@@ -102,6 +106,25 @@ func (bb *blockBuilder) islandCall(n *parser.TemplElementExpression, call *ast.C
 	}
 	bb.writeWith(head, func() { bb.fallback(fallback, at) })
 	return true
+}
+
+// guardedShard returns the stop of a placement of the shard handle names
+// when it is a shard of another package whose code a middleware guards
+// that does not run for the template's package, by the rule of a call of
+// a component of that package (guardOf): ui places a shard only in a
+// render whose request ran the middleware of its package
+// (checkPlacement), so the server refuses the page that a view would
+// render; "" for any other. A handle only read (Pending, Failed, Refresh)
+// is no placement: the server answers Pending and Failed without a check.
+func (r *rewriter) guardedShard(handle ast.Expr) string {
+	v := handleOf(r.pkg.Info, handle)
+	if v == nil || v.Pkg() == r.pkg.Types {
+		return ""
+	}
+	if what := r.f.gen.guardOf(r.f.gen.loader.Dir(v.Pkg()), r.pkgPath, true, true); what != "" {
+		return fmt.Sprintf(stopGuardedShard, types.ExprString(handle), v.Pkg().Path(), what)
+	}
+	return ""
 }
 
 // isNil reports whether x is the identifier nil.
@@ -147,25 +170,31 @@ func (bb *blockBuilder) fallback(x ast.Expr, at parser.Position) {
 
 // shardWords returns the JavaScript of the handle of the shard that
 // handle names, its name or [NAME, ...WORDS], or the stop of a shard whose
-// declaration the generator cannot read.
+// declaration the generator cannot read. The shard is a package variable
+// of the file's package or of another package of the module, whose
+// declaration is read there (declaring).
 func (r *rewriter) shardWords(handle ast.Expr) (string, string) {
 	text := types.ExprString(handle)
-	stop := fmt.Sprintf(stopShardDecl, text, text)
-	v, ok := r.pkg.Info.Uses[identOf(handle)].(*types.Var)
-	if !ok || v.Pkg() != r.pkg.Types || v.Parent() != r.pkg.Types.Scope() {
+	v := handleOf(r.pkg.Info, handle)
+	if v == nil {
+		return "", fmt.Sprintf(stopShardDecl, text, text)
+	}
+	stop := fmt.Sprintf(stopShardDecl, text, v.Name())
+	site, v := r.declaring(v)
+	if v == nil {
 		return "", stop
 	}
-	call := r.declaredCall(v)
-	if call == nil || call.Ellipsis.IsValid() || len(call.Args) < 2 || !isFuncCall(r.pkg.Info, call, uiPath, "NewShard0", "NewShard1", "NewShard2", "NewShard3") {
+	call := site.declaredCall(v)
+	if call == nil || call.Ellipsis.IsValid() || len(call.Args) < 2 || !isFuncCall(site.info, call, uiPath, "NewShard0", "NewShard1", "NewShard2", "NewShard3") {
 		return "", stop
 	}
-	name := r.pkg.Info.Types[call.Args[0]].Value
+	name := site.info.Types[call.Args[0]].Value
 	if name == nil || name.Kind() != constant.String {
 		return "", fmt.Sprintf(stopShardName, text, types.ExprString(call.Args[0]))
 	}
 	byWord := map[string]string{}
 	for _, o := range call.Args[2:] {
-		word, ms := r.shardOption(o)
+		word, ms := site.shardOption(o)
 		switch word {
 		case "":
 			return "", fmt.Sprintf(stopShardOption, text, types.ExprString(o))
@@ -187,17 +216,18 @@ func (r *rewriter) shardWords(handle ast.Expr) (string, string) {
 	return "[" + strings.Join(list, ", ") + "]", ""
 }
 
-// declaredCall returns the call that sets the package variable v: the
-// one of its declaration, var v = CALL, or, for a declaration without a
-// value, of its one assignment, v = CALL, among the top-level statements
-// of a func init (a shard whose component places it, or a procedure's
-// options name, is set there to break the initialization cycle); nil when
-// anything else assigns v, or may: an assignment elsewhere, its address
-// handed to anything but a Refreshable of a function of package ui, which
-// only reads it (shardinit.go).
-func (r *rewriter) declaredCall(v *types.Var) *ast.CallExpr {
+// declaredCall returns the call that sets the package variable v of the
+// site's package: the one of its declaration, var v = CALL, or, for a
+// declaration without a value, of its one assignment, v = CALL, among the
+// top-level statements of a func init (a shard whose component places it,
+// or a procedure's options name, is set there to break the initialization
+// cycle); nil when anything else assigns v, or may: an assignment
+// elsewhere, its address handed to anything but a Refreshable of a
+// function of package ui or the registry of another package's generated
+// forms file (ui/gen.RegisterHandles), which only read it (shardinit.go).
+func (s declSite) declaredCall(v *types.Var) *ast.CallExpr {
 	var found []ast.Expr
-	for _, f := range r.pkg.Files {
+	for _, f := range s.files {
 		for _, d := range f.Decls {
 			top := initStatements(d)
 			read := map[ast.Expr]bool{} // addresses ui only reads
@@ -205,13 +235,13 @@ func (r *rewriter) declaredCall(v *types.Var) *ast.CallExpr {
 				switch n := n.(type) {
 				case *ast.ValueSpec:
 					for i, id := range n.Names {
-						if r.pkg.Info.Defs[id] == v && len(n.Values) == len(n.Names) {
+						if s.info.Defs[id] == v && len(n.Values) == len(n.Names) {
 							found = append(found, n.Values[i])
 						}
 					}
 				case *ast.AssignStmt:
 					for i, lhs := range n.Lhs {
-						if r.pkg.Info.Uses[identOf(lhs)] != v {
+						if s.info.Uses[identOf(lhs)] != v {
 							continue
 						}
 						if !top[n] || len(n.Lhs) != len(n.Rhs) || n.Tok != token.ASSIGN {
@@ -221,11 +251,14 @@ func (r *rewriter) declaredCall(v *types.Var) *ast.CallExpr {
 						found = append(found, n.Rhs[i])
 					}
 				case *ast.CallExpr:
-					for _, a := range refreshableArgs(r.pkg.Info, n) {
+					if isFuncCall(s.info, n, genPath, "RegisterHandles") {
+						return false // the generated registry only reads the addresses
+					}
+					for _, a := range refreshableArgs(s.info, n) {
 						read[a] = true
 					}
 				case *ast.UnaryExpr:
-					if n.Op == token.AND && r.pkg.Info.Uses[identOf(n.X)] == v && !read[n] {
+					if n.Op == token.AND && s.info.Uses[identOf(n.X)] == v && !read[n] {
 						found = append(found, nil, nil) // its address may assign it
 					}
 				}

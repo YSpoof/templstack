@@ -1,0 +1,16 @@
+package shardforeign
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin/secret"
+)
+
+// GuardRead only reads secret.Secret's handle outside admin's middleware:
+// the server answers Pending and Failed without a check and Refresh runs
+// in the browser, so the view builds.
+//
+//templstack:page
+templ GuardRead() {
+	<button { on.Click(func() { secret.Secret.Refresh() })... } aria-busy?={ secret.Secret.Pending() }>{ secret.Secret.Failed() }</button>
+}

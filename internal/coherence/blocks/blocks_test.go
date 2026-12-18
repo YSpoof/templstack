@@ -90,6 +90,7 @@ func cases() map[string][]templ.Component {
 		// (cases_urlnames.templ).
 		c["URLNames"] = append(c["URLNames"], view.URLNames(s))
 		c["StyleText"] = append(c["StyleText"], view.StyleText(s))
+		c["CustomProps"] = append(c["CustomProps"], view.CustomProps(s, s+"x"))
 	}
 	for i, n := range ints {
 		c["Branches"] = append(c["Branches"], view.Branches(n))

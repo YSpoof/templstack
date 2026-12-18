@@ -8,10 +8,10 @@ toggles.templ:16:22: this value has type toggles.flag; Class takes a bool
 toggles.templ:17:7: Class takes its static part, then pairs of a name and a value
 toggles.templ:18:21: <p> has a class attribute of its own next to Class, which renders the whole attribute; put its content in the static part of Class
 toggles.templ:19:39: <p> has a second Class; one Class takes every class toggle of an element
-toggles.templ:20:13: static declaration "background: url(x.png)" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(
-toggles.templ:21:17: "backgroundColor" is not a valid property name: a property name holds lower-case letters, digits and hyphens, starts with a letter, and may start with -- for a custom property
+toggles.templ:20:13: static declaration "background: url(x.png)" is not name: value with a lower-case or custom (--) property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(
+toggles.templ:21:17: "backgroundColor" is not a valid property name: a property name holds lower-case letters, digits and hyphens and starts with a letter; a custom property is -- then letters of either case, digits, hyphens and underscores
 toggles.templ:22:33: "width" is given twice in this Style
 toggles.templ:23:26: this value has type int; Style takes a string
 toggles.templ:24:26: <p> has a style attribute of its own next to Style, which renders the whole attribute; put its content in the static part of Style
 toggles.templ:25:12: attribute style: a reactive style is written with Style, which checks each value
-toggles.templ:26:13: static declaration "width: calc(1px" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(
+toggles.templ:26:13: static declaration "width: calc(1px" is not name: value with a lower-case or custom (--) property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(

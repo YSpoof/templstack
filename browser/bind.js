@@ -175,9 +175,11 @@ const className = /^[\x21-\x7E]+$/;
 export const safeClassName = (name) => className.test(name) && !/["'`\\<]/.test(name);
 
 /**
- * A style property: a lower-case CSS property or a custom property (--x).
+ * A style property: a lower-case CSS property, or a custom property (--x)
+ * of ASCII letters in either case, digits, hyphens and underscores, set
+ * with its case kept (--cardId and --cardid are two).
  */
-export const safeStyleProperty = (name) => /^(--)?[a-z][a-z0-9-]*$/.test(name);
+export const safeStyleProperty = (name) => /^(?:[a-z][a-z0-9-]*|--[A-Za-z0-9_-]+)$/.test(name);
 
 /**
  * A style value: plain words, numbers, units, colours and percentages, at

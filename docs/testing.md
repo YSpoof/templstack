@@ -513,7 +513,10 @@ func TestDataOfThePage(t *testing.T) {
 passed the page check (`templstack generate -explain` says why not), in the
 route tree the client's handler hands an address of that page to: with two
 trees that both have `/`, each tree's client answers for its own. A pattern
-that tree does not have fails the test. `c.RendersInBrowser(pattern)` reports
+that tree does not have fails the test. Both find the tree with one request
+the tree's handler ends at once with a 400, before any middleware or page
+runs and without a panic, so an application's recovering middleware never
+sees it. `c.RendersInBrowser(pattern)` reports
 whether a navigation to that page may be rendered in the browser: the tree's
 `pages.js` names the page's view, which it does only after
 `ui.ServerNavigation(false)`, for a page with a view.

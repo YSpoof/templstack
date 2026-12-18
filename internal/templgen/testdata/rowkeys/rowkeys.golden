@@ -1,7 +1,7 @@
 == warnings
 blocks.templ:109:5: reads state but is rendered once on the server; the browser cannot render it again because its body declares state in a row whose element has no data-templstack-key or id (at blocks.templ:111:8); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
-blocks.templ:134:5: reads state but is rendered once on the server; the browser cannot render it again because its body calls kit.LocalKeyCounter, whose body calls LocalKeyCounter, which reads k, a variable outside its parameters (at internal/templgen/testdata/rowkeys/kit/kit.templ:52:28); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
-blocks.templ:156:5: reads state but is rendered once on the server; the browser cannot render it again because its body calls LocalKeyState, which reads k, a variable outside its parameters (at blocks.templ:147:28); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+blocks.templ:208:5: reads state but is rendered once on the server; the browser cannot render it again because its body calls StateKeyState, whose row's key reads k, a local the generator cannot express by the component's parameters: write the key from the parameter (at blocks.templ:181:28); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+blocks.templ:215:5: reads state but is rendered once on the server; the browser cannot render it again because its body calls TwiceKeyState, whose row's key reads k, a local the generator cannot express by the component's parameters: write the key from the parameter (at blocks.templ:191:28); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
 views.templ:90:7: reads state but is rendered once on the server; the browser cannot render it again because its body declares state in a row whose element has no data-templstack-key or id (at views.templ:90:7); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
 == verdicts
 testdata/rowkeys/page.ViewForeignChildren: stop=
@@ -14,7 +14,7 @@ testdata/rowkeys/page.ViewForeignStateForward: stop=declares state in a row whos
 testdata/rowkeys/page.ViewSameForward: stop=
 testdata/rowkeys/page.ViewSameKeyed: stop=
 == blocks_templ.go Script ee3b60e4
-[[(n) => n.get(), ["si"]], [() => (b, v_p) => (((p_ID) => p_ID)(v_p["ID"])), []], [() => (b, v_p) => {
+[[(n) => n.get(), ["si"]], [(n) => n.get(), ["si"]], [(n) => n.get(), ["si"]], [(n) => n.get(), ["si"]], [() => (b, v_p) => (((p_ID) => p_ID)(v_p["ID"])), []], [() => (b, v_p) => {
 let o = "";
 o += "<li data-templstack-key=\"";
 o += b.esc(((p_ID) => p_ID)(v_p["ID"]));
@@ -31,8 +31,8 @@ if (((shown) => shown.get())(c0)) {
     const s2 = ((items) => items)(c1);
     for (let i2 = 0; i2 < s2.length; i2++) {
       const v_p = s2[i2];
-      b.row(o.length, b.component("ee3b60e4.1", ((p) => p)(v_p)));
-      o += b.component("ee3b60e4.2", ((p) => p)(v_p));
+      b.row(o.length, b.component("ee3b60e4.4", ((p) => p)(v_p)));
+      o += b.component("ee3b60e4.5", ((p) => p)(v_p));
       b.rowEnd(o.length);
     }
   }
@@ -42,7 +42,7 @@ o += "</ul>";
 return o;
 }, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
 let o = "";
-o += b.component("ee3b60e4.2", ((p) => p)(v_p));
+o += b.component("ee3b60e4.5", ((p) => p)(v_p));
 return o;
 }, []], [(c0, c1) => (b) => {
 let o = "";
@@ -52,7 +52,7 @@ if (((shown) => shown.get())(c0)) {
     const s2 = ((items) => items)(c1);
     for (let i2 = 0; i2 < s2.length; i2++) {
       const v_p = s2[i2];
-      o += b.component("ee3b60e4.4", ((p) => p)(v_p));
+      o += b.component("ee3b60e4.7", ((p) => p)(v_p));
     }
   }
 o += "</ul>";
@@ -74,7 +74,7 @@ if (((shown) => shown.get())(c0)) {
     const s2 = ((items) => items)(c1);
     for (let i2 = 0; i2 < s2.length; i2++) {
       const v_p = s2[i2];
-      o += b.component("ee3b60e4.6", ((p) => p)(v_p));
+      o += b.component("ee3b60e4.9", ((p) => p)(v_p));
     }
   }
 o += "</ul>";
@@ -96,7 +96,7 @@ if (((shown) => shown.get())(c0)) {
     const s2 = ((items) => items)(c1);
     for (let i2 = 0; i2 < s2.length; i2++) {
       const v_p = s2[i2];
-      o += b.component("ee3b60e4.8", ((p) => p)(v_p));
+      o += b.component("ee3b60e4.11", ((p) => p)(v_p));
     }
   }
 o += "</ul>";
@@ -104,7 +104,7 @@ o += "</ul>";
 return o;
 }, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
 let o = "";
-o += b.component("ee3b60e4.6", ((p) => p)(v_p));
+o += b.component("ee3b60e4.9", ((p) => p)(v_p));
 return o;
 }, []], [(c0, c1) => (b) => {
 let o = "";
@@ -114,7 +114,7 @@ if (((shown) => shown.get())(c0)) {
     const s2 = ((items) => items)(c1);
     for (let i2 = 0; i2 < s2.length; i2++) {
       const v_p = s2[i2];
-      o += b.component("ee3b60e4.10", ((p) => p)(v_p));
+      o += b.component("ee3b60e4.13", ((p) => p)(v_p));
     }
   }
 o += "</ul>";
@@ -140,9 +140,9 @@ if (((shown) => shown.get())(c0)) {
     const s2 = ((items) => items)(c1);
     for (let i2 = 0; i2 < s2.length; i2++) {
       const v_p = s2[i2];
-      b.enter("r" + b.component("ee3b60e4.12", ((p) => p)(v_p)));
+      b.enter("r" + b.component("ee3b60e4.15", ((p) => p)(v_p)));
       b.enter("c2");
-      o += b.component("ee3b60e4.13", ((p) => p)(v_p), (b) => {
+      o += b.component("ee3b60e4.16", ((p) => p)(v_p), (b) => {
         let o = "";
         o += "<b>";
         o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
@@ -182,9 +182,9 @@ if (((shown) => shown.get())(c0)) {
     const s2 = ((items) => items)(c1);
     for (let i2 = 0; i2 < s2.length; i2++) {
       const v_p = s2[i2];
-      b.enter("r" + b.component("ee3b60e4.15", ((p) => p)(v_p)));
+      b.enter("r" + b.component("ee3b60e4.18", ((p) => p)(v_p)));
       b.enter("c2");
-      o += b.component("ee3b60e4.16", ((p) => p)(v_p));
+      o += b.component("ee3b60e4.19", ((p) => p)(v_p));
       b.leave();
       b.leave();
     }
@@ -211,10 +211,130 @@ if (((shown) => shown.get())(c0)) {
     const s2 = ((items) => items)(c1);
     for (let i2 = 0; i2 < s2.length; i2++) {
       const v_p = s2[i2];
-      o += b.component("ee3b60e4.18", ((p) => p)(v_p));
+      o += b.component("ee3b60e4.21", ((p) => p)(v_p));
     }
   }
 o += "</ul>";
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
+const v_k = ((p_ID) => $.toUpper(p_ID))(v_p["ID"]);
+return (((k) => k)(v_k));
+}, []], [() => (b, v_p) => {
+let o = "";
+const v_k = ((p_ID) => $.toUpper(p_ID))(v_p["ID"]);
+o += "<li data-templstack-key=\"";
+o += b.esc(((k) => k)(v_k));
+o += "\">";
+const v_n = b.state("i", (0n));
+o += "<button type=\"button\"";
+o += b.on("e", "click", "d4582f3d.2", [v_n]);
+o += ">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += " ";
+o += b.text("d4582f3d.3", [v_n]);
+o += "</button></li>";
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  b.enter("i0b0");
+  o += "<ul>";
+  b.enter("l1");
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      b.enter("r" + b.component("ee3b60e4.23", ((p) => p)(v_p)));
+      b.enter("c2");
+      o += b.component("ee3b60e4.24", ((p) => p)(v_p));
+      b.leave();
+      b.leave();
+    }
+  }
+  b.leave();
+  o += "</ul>";
+  b.leave();
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
+const v_k = ((p_ID) => (p_ID + "!"))(v_p["ID"]);
+return (((k) => k)(v_k));
+}, []], [() => (b, v_p) => {
+let o = "";
+const v_k = ((p_ID) => (p_ID + "!"))(v_p["ID"]);
+o += "<li data-templstack-key=\"";
+o += b.esc(((k) => k)(v_k));
+o += "\">";
+const v_n = b.state("i", (0n));
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += " ";
+o += b.text("ee3b60e4.0", [v_n]);
+o += "</li>";
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  b.enter("i0b0");
+  o += "<ul>";
+  b.enter("l1");
+  o += b.list();
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      b.row(o.length, b.component("ee3b60e4.26", ((p) => p)(v_p)));
+      b.enter("c2");
+      o += b.component("ee3b60e4.27", ((p) => p)(v_p));
+      b.leave();
+      b.rowEnd(o.length);
+    }
+  }
+  o += b.listEnd();
+  b.leave();
+  o += "</ul>";
+  b.leave();
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
+const v_id = ((p_ID) => p_ID)(v_p["ID"]);
+const v_k = ((id) => ("row-" + id))(v_id);
+return (((k) => k)(v_k));
+}, []], [() => (b, v_p) => {
+let o = "";
+const v_id = ((p_ID) => p_ID)(v_p["ID"]);
+const v_k = ((id) => ("row-" + id))(v_id);
+o += "<li data-templstack-key=\"";
+o += b.esc(((k) => k)(v_k));
+o += "\">";
+const v_n = b.state("i", (0n));
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += " ";
+o += b.text("ee3b60e4.1", [v_n]);
+o += "</li>";
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  b.enter("i0b0");
+  o += "<ul>";
+  b.enter("l1");
+  o += b.list();
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      b.row(o.length, b.component("ee3b60e4.29", ((p) => p)(v_p)));
+      b.enter("c2");
+      o += b.component("ee3b60e4.30", ((p) => p)(v_p));
+      b.leave();
+      b.rowEnd(o.length);
+    }
+  }
+  o += b.listEnd();
+  b.leave();
+  o += "</ul>";
+  b.leave();
 }
 return o;
 }, ["sb", "[{ID:t,Name:t}]"]]]

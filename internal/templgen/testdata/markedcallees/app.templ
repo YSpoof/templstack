@@ -1,0 +1,15 @@
+package markedcallees
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit"
+
+// Home is marked: its stops are listed still, those of the components it
+// calls, of another package, among them, also inside the children of a
+// call that stops.
+//
+//templstack:server todo: frame
+//templstack:page
+templ Home() {
+	@kit.Frame() {
+		@kit.Shell("a")
+	}
+}

@@ -187,6 +187,10 @@ type file struct {
 	// sources gives its expressions the functions of other packages of the
 	// module (Generator.sources); nil gives none.
 	sources func(*types.Package) (*types.Info, []*ast.File, error)
+	// declarations gives the declarations of the package variables of the
+	// module's packages, the framework's included (Generator.moduleSources,
+	// declaring); nil gives none.
+	declarations func(*types.Package) (*types.Info, []*ast.File, error)
 	// gen is the generator of the run, for the components of other
 	// packages (foreign.go); table is the source of the file's table once
 	// assembled, "" for none.
@@ -254,9 +258,9 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 		return nil, nil, oldHandlers(remap(err, list))
 	}
 	root := moduleRoot(dir)
-	sources := g.sources(root)
+	sources, declarations := g.sources(root), g.moduleSources(root)
 	for _, f := range list {
-		f.sources, f.gen, f.collect = sources, g, g.collectAll
+		f.sources, f.declarations, f.gen, f.collect = sources, declarations, g, g.collectAll
 	}
 
 	// Plain templ expressions that read state become markers; the files

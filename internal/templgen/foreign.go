@@ -207,7 +207,7 @@ func (g *Generator) keepForms(rs []*rewriter, dir string) (names []string) {
 			for _, page := range []bool{false, true} {
 				g.forms[formKey{name, page}] = fromRoot(r.keptForm(formKey{name, page}, h, componentBody(r, h)), rel)
 				if key != nil {
-					g.forms[formKey{name + "#key", page}] = fromRoot(r.keptForm(formKey{name + "#key", page}, h, keyBody(key)), rel)
+					g.forms[formKey{name + "#key", page}] = fromRoot(r.keptForm(formKey{name + "#key", page}, h, keyBody(h, key)), rel)
 				}
 			}
 		}

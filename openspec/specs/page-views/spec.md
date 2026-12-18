@@ -426,7 +426,10 @@ page with its verdict as `-explain` does, and below it every stop of the page
 (`CLASS  TEXT (at FILE:L:C)`, files from the working directory), the stops of
 the body of each component of another file or package of the module that the
 page calls following the call that names it, once, each with `in A > B`
-naming the components that hold it; a component of another module SHALL not be
+naming the components that hold it, and the stops of the arguments and the
+children of a call that stops (those of a `//templstack:server` component
+too), for a page marked `//templstack:server` as for any other; a component of
+another module SHALL not be
 followed, a component written in Go SHALL be a stop of class `goComponent` and a
 package that does not generate one of class `unresolved`. A page marked
 `//templstack:server` SHALL list a stop of class `server` at its mark first,
@@ -454,6 +457,10 @@ print one object per page: `tree`, `pattern`, `component`, `verdict`, `reason`
 #### Scenario: Marked pages and reasons
 - **WHEN** `-explain=all` and `-explain=all -json` run over a tree with marked pages
 - **THEN** a marked page lists its `server` stop, the footer counts the marked pages, and each JSON object carries the page's `reason` (`cmd/templstack` `TestExplainUniversal`)
+
+#### Scenario: A marked page's callees and a stopped call's children
+- **WHEN** `-explain=all` runs over a page marked `//templstack:server` that calls `kit.Frame`, itself marked `//templstack:server`, with `@kit.Shell("a")` as its children, and over an unmarked page that calls `kit.Shell("b")`
+- **THEN** the marked page lists its `server` stop, the stop of the call of `kit.Frame`, and the stops inside `kit.Shell` and the `Card` it calls, as the unmarked page lists them (`cmd/templstack` `TestExplainAllMarkedCallees`, golden `explainall_marked.golden`)
 
 ### Requirement: Statements, loops and class in a view
 A page's view SHALL write the statements, initializers, loops and `class`
@@ -813,7 +820,11 @@ A page that places a shard at page level with `Component`, `Defer` or
 FALLBACK)`: KIND `component`, `defer` or `lazy`; HANDLE the shard's name
 alone, or `[NAME, WORDS…]` with the words of its declaration in the order
 `debounce=MS`, `every=MS`, `live`, read from `var x = ui.NewShardN("name",
-F, options…)` of the page's package, or from the one assignment of `x` in a
+F, options…)` of the page's package or of another package of the module
+(`@pkg.X.Component(…)`, X exported; a shard of a package behind middleware
+that guards code, placed where that middleware does not run for the page,
+SHALL stop the view with class `guardedCode`, as ui refuses the placement;
+reading its handle SHALL not), or from the one assignment of `x` in a
 `func init` for a shard whose component places it, each option a call of
 `ui.Live`, `ui.Debounce` or `ui.Every` with a constant duration; ARGS the
 placement's arguments; FALLBACK `null` for `nil` and for `Component`, which
@@ -1030,8 +1041,9 @@ message of a component's form.
 - **THEN** each page region, with the state identities, equals the server's (`internal/coherence/pages` `TestPagesCoherence`, page `/shardhandles`)
 
 ### Requirement: A shard declared in init is read among the init's statements
-A page's view SHALL read the name and the options of a shard of its package, and
-the name of a server event, from the declaration `var x = ui.NewShardN("name", F,
+A page's view SHALL read the name and the options of a shard it places, of its
+package or of another package of the module, and the name of a server event of
+its package, from the declaration `var x = ui.NewShardN("name", F,
 options...)`, or, for a declaration without a value, from the one assignment `x =
 CALL` among the top-level statements of a `func init`, whatever other statements
 the init holds. The name SHALL be a constant (a constant expression too), each
@@ -1039,12 +1051,13 @@ option a call of `ui.Live`, `ui.Debounce` or `ui.Every` with a constant duration
 in any order, and the view SHALL write the words in the order `debounce=MS`,
 `every=MS`, `live`. The address of the variable, `&x`, SHALL not make the
 declaration unreadable when it goes only to a parameter of type `ui.Refreshable`
-of a function of package `ui` (`ui.Refreshes(&x)`, `ui.Invalidate(&x)`),
-which only reads it. A shard whose declaration the generator cannot read SHALL
+of a function of package `ui` (`ui.Refreshes(&x)`, `ui.Invalidate(&x)`), or to
+the registry of a package's generated forms file (`gen.RegisterHandles`), which
+only read it. A shard whose declaration the generator cannot read SHALL
 stop the view, class `shardDecl`: an assignment inside a structure of the init
 (an `if`), by a function literal, an address handed to any other function, or
 more than one assignment SHALL stop it with `places the shard X, whose declaration the generator cannot
-read: declare it in the page's package as var X = ui.NewShardN("name",
+read: declare it in its package as var X = ui.NewShardN("name",
 Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with
 constant durations`; a name that is not a constant with `places the shard X,
 whose name the generator cannot read: EXPR is not a constant; give ui.NewShardN a
@@ -1064,6 +1077,10 @@ place of the placement.
 #### Scenario: An assignment the generator cannot count on
 - **WHEN** a page places a shard assigned inside an `if` of an `init`, one whose address `keep(&handed)` goes to a function of the package, and one assigned by a function literal held in a package variable
 - **THEN** each view stops, class `shardDecl`, with the message of an unreadable declaration (`internal/templgen` `TestShardInit`)
+
+#### Scenario: A shard of another package
+- **WHEN** a page places `kit.Cards.Component("a")` and `kit.Cards.Defer("b", kit.Loading())`, `kit.Cards` declared in package kit with `ui.Debounce(300*time.Millisecond), ui.Live()`, and `kit.Panel.Lazy(nil)`, `kit.Panel` assigned in kit's `init`; and another page places `kit.Built.Component()`, made by a function
+- **THEN** the first page has a view whose placements are `b.island("component", ["shardforeign.cards", "debounce=300", "live"], …)` and `b.island("lazy", "shardforeign.panel", [], null)`, and the second stops with `places the shard kit.Built, whose declaration the generator cannot read: declare it in its package as var Built = ui.NewShardN(…)` (`internal/templgen` `TestShardForeign`)
 
 ### Requirement: A page's reads include the components it renders at page level
 The `reads` of a page's view SHALL list, at its place in render order, the reads
@@ -1213,6 +1230,14 @@ a component's.
 - **WHEN** `Locals` passes the followed `local` whole to `label`, a component of its package that shows `Label`, and `Top` renders `topCard`, which passes the read of `top`, a `Card`, to `kit.ItemCard` (shows `Title`, and `Kind` through `Badge`)
 - **THEN** the warnings name `field Local.Note` as read nowhere by the page, and `fields Card.ID, Card.Extra` as read nowhere by that component, and name no field of `Card` that `kit.ItemCard` or `kit.Badge` reads (`internal/templgen` `TestPassedReadsCountTheCallee`, pages `Locals`, `Top`)
 
+#### Scenario: A struct handed whole to a callee the generator cannot read
+- **WHEN** a page hands a resource's result to a Go function of another package, to a component value and to a component of a package that does not generate, and a control page reads its title and hands it to nobody
+- **THEN** the first three warn of no unread field, and the control warns `field Control.Body is read nowhere in this file` (`internal/templgen` `TestPassedWholeToUnreadableCallees`)
+
+#### Scenario: A struct handed whole to a component of another module
+- **WHEN** a page hands `widgets.Item` whole to `widgets.Card`, a component written in Go of another module, and another page reads only the title of its own `Local`
+- **THEN** the first page warns of no field and the second warns `field Local.Body is read nowhere in this file` (`internal/templgen` `TestPassedWholeToAnotherModule`)
+
 ### Requirement: A failed read of a view navigation is told once
 A view navigation whose read fails (an error, a panic of the resource's
 function, a status the function chose) SHALL answer as the page's `GET`
@@ -1308,6 +1333,18 @@ parameter MAY be left out.
 #### Scenario: Server and view agree
 - **WHEN** the case page `Optional` renders at `/optional`, `/optional/en`, `/optional/a%3Cb%3E%26%22'%3F%23%25%2B%20`, `/optional/caf%C3%A9%F0%9F%98%80`, `/optional/javascript:alert(1)` and `/optional/...`
 - **THEN** the view writes the server's markup, identities and reads (`internal/coherence/pages` `TestPagesCoherence`)
+
+#### Scenario: A nil dereference falls back to the server
+- **WHEN** a view dereferences its nil optional string (`$.deref(null)`) while a navigation renders it, and again when the server's answer for the address is a 500
+- **THEN** `$.deref` panics with `runtime error: invalid memory address or nil pointer dereference` and gives a string as it is; the browser makes one server navigation of the same address, the route is marked (a later navigation is a `GET` with no data request), the page shows the server's answer, and for the 500 it loads the address as a document (`browser` `navigate.viewDeref.test.mjs`: all three tests)
+
+#### Scenario: A handler and a function value that capture it
+- **WHEN** a page whose parameter `lang` is a `*string` has a handler `func() { shown.Set(*lang) }` and passes a component a function value that reads `lang == nil` and `*lang`
+- **THEN** each page has a view; the handler is written with the capture type `?t` and `$.deref(lang)`, and the function value is the page's capture `c0` applied to the function (`internal/templgen` `TestOptionalStringCaptures`, pages `Greet` and `Links`; `TestOptionalStringFixtureTypeChecks`)
+
+#### Scenario: Nil to a keyed row
+- **WHEN** a block's rows call a keyed component `row(name, nil)` whose second parameter is a `*string`
+- **THEN** the page has a view, and the row and the function that gives its key both take `null` for the `nil` (`internal/templgen` `TestOptionalStringCaptures`, page `Rows`)
 
 ### Requirement: A redirect or a chosen status answers a view navigation
 A redirect of the page's directory chain (an HTTP redirect of 302, 303, 307 or

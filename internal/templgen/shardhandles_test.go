@@ -29,14 +29,30 @@ func TestShardHandles(t *testing.T) {
 // dir/BASE.golden, and dir's generated Go type-checks.
 func viewsGolden(t *testing.T, dir string, files ...string) {
 	t.Helper()
-	g := NewRun()
+	var before []string
 	if _, err := os.Stat(dir + "/kit"); err == nil {
-		kit, _ := generateIn(t, g, dir+"/kit")
-		for _, name := range slices.Sorted(maps.Keys(kit)) {
-			golden(t, dir+"/kit/"+name, string(kit[name]))
+		before = []string{"kit"}
+	}
+	viewsGoldenWith(t, dir, before, nil, files...)
+}
+
+// viewsGoldenWith is viewsGolden with the packages of dir generated before
+// it, their generated files kept on disk, and after it, both by their
+// directories under dir.
+func viewsGoldenWith(t *testing.T, dir string, before, after []string, files ...string) {
+	t.Helper()
+	g := NewRun()
+	for _, sub := range before {
+		pkg, _ := generateIn(t, g, dir+"/"+sub)
+		for _, name := range slices.Sorted(maps.Keys(pkg)) {
+			golden(t, dir+"/"+sub+"/"+name, string(pkg[name]))
 		}
 	}
 	root, warnings := generateIn(t, g, dir)
+	for _, sub := range after {
+		_, more := generateIn(t, g, dir+"/"+sub)
+		warnings = append(warnings, more...)
+	}
 	var b strings.Builder
 	b.WriteString("== warnings\n" + strings.Join(warnings, "\n") + "\n")
 	b.WriteString("== verdicts\n")

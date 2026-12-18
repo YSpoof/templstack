@@ -1,0 +1,11 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/guardhandles/admin/kit"
+
+// IslandWait places kit.Secret with kit.Plain as its fallback, code of
+// admin/kit: the page has no view.
+//
+//templstack:page
+templ IslandWait() {
+	@kit.Secret.Defer("x", kit.Plain("wait"))
+}

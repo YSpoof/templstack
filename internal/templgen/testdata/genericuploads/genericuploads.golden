@@ -1,0 +1,114 @@
+== warnings
+
+== verdicts
+testdata/genericuploads.At: stop=reads f of type ui.Form[T], which holds a type parameter: a generic component may only read Error, ErrorFor, Pending, Failed, Attrs, Progress, Sent and Total of such a form, call Reset and Cancel in a handler, and pass it on to a component (at at.templ:17:11) navigation=
+testdata/genericuploads.Home: stop= navigation=
+testdata/genericuploads.Kit: stop= navigation=
+testdata/genericuploads.Reset: stop= navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Home
+(() => {
+const k0 = () => (b, v_f) => {
+let o = "";
+o += "<progress max=\"1\"";
+o += b.attr("value", false, "2646d8b0.0", [v_f]);
+o += b.attr("hidden", false, "2646d8b0.1", [v_f]);
+o += "></progress> <span>";
+o += b.text("2646d8b0.2", [v_f]);
+o += " of ";
+o += b.text("2646d8b0.3", [v_f]);
+o += "</span> <button type=\"button\"";
+o += b.attr("disabled", false, "2646d8b0.4", [v_f]);
+o += b.on("e", "click", "2646d8b0.5", [v_f]);
+o += ">Cancel</button>";
+return o;
+};
+return [(c0, c1) => (b) => {
+let o = "";
+o += "<form";
+o += b.formAttrs(c0);
+o += "><input type=\"file\"";
+o += b.formField(c0, ("Image"), "", "");
+o += ">";
+o += b.component(k0, c0);
+o += "</form><form";
+o += b.formAttrs(c1);
+o += "><input type=\"file\"";
+o += b.formField(c1, ("Body"), "", "");
+o += ">";
+o += b.component(k0, c1);
+o += "</form>";
+return o;
+}, ["F", "F"]];
+})();
+(($q) => {
+return [];
+});
+// github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Kit
+(() => {
+const k0 = () => (b, v_f, v_class) => {
+let o = "";
+o += "<p";
+o += b.cls([[((class$) => class$)(v_class), true]]);
+o += "><progress max=\"1\"";
+o += b.attr("value", false, "1103fa4d.0", [v_f]);
+o += "></progress> ";
+if (((f) => (f.total() > 0n))(v_f)) {
+  o += "<span>";
+  o += b.text("1103fa4d.1", [v_f]);
+  o += " of ";
+  o += b.text("1103fa4d.2", [v_f]);
+o += " KiB</span> ";
+}
+o += "<button type=\"button\"";
+o += b.on("e", "click", "1103fa4d.3", [v_f]);
+o += ">Cancel</button> <i>";
+o += b.text("1103fa4d.4", [v_f]);
+o += "</i></p>";
+return o;
+};
+return [(c0, c1) => (b) => {
+let o = "";
+o += "<form";
+o += b.formAttrs(c0);
+o += ">";
+o += b.component(k0, c0, ("photo"));
+o += "</form><form";
+o += b.formAttrs(c1);
+o += ">";
+o += b.component(k0, c1, ("doc"));
+o += "</form>";
+return o;
+}, ["F", "F"]];
+})();
+(($q) => {
+return [];
+});
+// github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Reset
+(() => {
+const k0 = () => (b, v_f) => {
+let o = "";
+o += "<button type=\"button\"";
+o += b.on("e", "click", "5b0ae71a.0", [v_f]);
+o += ">Reset</button>";
+return o;
+};
+return [(c0) => (b) => {
+let o = "";
+o += b.component(k0, c0);
+return o;
+}, ["F"]];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Home", photos, docs); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Home", "(() => {\nconst k0 = () => (b, v_f) => {\nlet o = \"\";\no += \"<progress max=\\\"1\\\"\";\no += b.attr(\"value\", false, \"2646d8b0.0\", [v_f]);\no += b.attr(\"hidden\", false, \"2646d8b0.1\", [v_f]);\no += \"></progress> <span>\";\no += b.text(\"2646d8b0.2\", [v_f]);\no += \" of \";\no += b.text(\"2646d8b0.3\", [v_f]);\no += \"</span> <button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"2646d8b0.4\", [v_f]);\no += b.on(\"e\", \"click\", \"2646d8b0.5\", [v_f]);\no += \">Cancel</button>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \"><input type=\\\"file\\\"\";\no += b.formField(c0, (\"Image\"), \"\", \"\");\no += \">\";\no += b.component(k0, c0);\no += \"</form><form\";\no += b.formAttrs(c1);\no += \"><input type=\\\"file\\\"\";\no += b.formField(c1, (\"Body\"), \"\", \"\");\no += \">\";\no += b.component(k0, c1);\no += \"</form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"photos", "docs"}, func() []any { return []any{photos, docs} })
+== at_templ.go
+== kitpage_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Kit", photos, docs); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Kit", "(() => {\nconst k0 = () => (b, v_f, v_class) => {\nlet o = \"\";\no += \"<p\";\no += b.cls([[((class$) => class$)(v_class), true]]);\no += \"><progress max=\\\"1\\\"\";\no += b.attr(\"value\", false, \"1103fa4d.0\", [v_f]);\no += \"></progress> \";\nif (((f) => (f.total() > 0n))(v_f)) {\n  o += \"<span>\";\n  o += b.text(\"1103fa4d.1\", [v_f]);\n  o += \" of \";\n  o += b.text(\"1103fa4d.2\", [v_f]);\no += \" KiB</span> \";\n}\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"1103fa4d.3\", [v_f]);\no += \">Cancel</button> <i>\";\no += b.text(\"1103fa4d.4\", [v_f]);\no += \"</i></p>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \">\";\no += b.component(k0, c0, (\"photo\"));\no += \"</form><form\";\no += b.formAttrs(c1);\no += \">\";\no += b.component(k0, c1, (\"doc\"));\no += \"</form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"photos", "docs"}, func() []any { return []any{photos, docs} })
+== reset_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Reset", photos); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericuploads.Reset", "(() => {\nconst k0 = () => (b, v_f) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"5b0ae71a.0\", [v_f]);\no += \">Reset</button>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\no += b.component(k0, c0);\nreturn o;\n}, [\"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"photos"}, func() []any { return []any{photos} })

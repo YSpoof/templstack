@@ -19,7 +19,9 @@ import (
 // (render.Request) in the request's context and wraps the response writer,
 // which adds the cookies set so far as Set-Cookie when the answer's header
 // is written. An answer with a 5xx status carries none of them: a failure
-// sends no half-done change of the visitor's state.
+// sends no half-done change of the visitor's state; but for a deletion of
+// the session's cookie and those a kept function of OncePerRequest set,
+// which no later request sets again.
 
 const (
 	// hostPrefix starts the name of every cookie that is not plain
@@ -250,7 +252,8 @@ func decodeCookie(raw string) (string, bool) {
 // page. A request without TLS behind PlainHTTP is the exception: its
 // cookie is plain, as in development mode. value is any text; it is
 // percent-encoded. A cookie set during a page render that fails, or on an
-// answer with a 5xx status, is not sent.
+// answer with a 5xx status, is not sent, unless a kept fn of
+// OncePerRequest set it.
 //
 // SetCookie panics, naming the cookie, for a name that is not an HTTP
 // token, that starts with __Host- or __Secure- in any case, or that is

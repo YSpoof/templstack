@@ -39,25 +39,20 @@ var wildcard = regexp.MustCompile(`\{[^{}/]*\}`)
 
 // pageTree returns the route tree whose handler the client's handler hands
 // an address of the page of pattern to (each wildcard a segment x), or nil
-// when it reaches none: a request with a probe (link.Probe), which ends as
-// the tree's handler marks it as its own, before its middleware, browser
-// files and pages run. Nil asks every registered tree; a pattern that
+// when it reaches none: a request with a probe (link.Probe), which the
+// tree's handler ends, answered 400, as it marks it as its own, before its
+// middleware, browser files and pages run: no panic reaches the middleware
+// around the client's handler. Nil asks every registered tree; a pattern that
 // gives no address is one of no page, and no request is made of it.
-func (c *Client) pageTree(pattern string) (t *link.Tree) {
+func (c *Client) pageTree(pattern string) *link.Tree {
 	address := wildcard.ReplaceAllString(pattern, "x")
 	if !isPath(address) {
 		return nil
 	}
 	probe := &link.Probe{}
 	r := c.newRequest(context.WithValue(context.Background(), link.ProbeKey{}, probe), http.MethodGet, address, nil)
-	defer func() {
-		if v := recover(); v != nil && v != probe {
-			panic(v)
-		}
-		t = probe.Tree
-	}()
 	c.h.ServeHTTP(httptest.NewRecorder(), r)
-	return nil
+	return probe.Tree
 }
 
 // onePage fails the test for caller unless exactly one route tree has a

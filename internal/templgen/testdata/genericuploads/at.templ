@@ -1,0 +1,19 @@
+package genericuploads
+
+import "github.com/yspoof/templstack/ui"
+
+// At uses AtError, which reads At of its form, which a generic
+// component may not read: its view stops, listing what a generic component
+// may do with its form.
+//
+//templstack:page
+templ At() {
+	<form { photos.Attrs()... }>
+		@AtError(photos)
+	</form>
+}
+
+templ AtError[T any](f ui.Form[T]) {
+	{{ rf := f.At("one") }}
+	<p>{ rf.Error("") }</p>
+}

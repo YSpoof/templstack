@@ -149,7 +149,11 @@ func TestStyleInjection(t *testing.T) {
 	if got := attrs(t, ref.StyleRef(ctx, "", ref.Prop("width", "", strings.Repeat("9", 200)))); !strings.Contains(got, "width:") {
 		t.Errorf("200 bytes refused: %s", got)
 	}
-	for _, name := range []string{"", "wid th", "Width", "--Accent", "-webkit-x", "-", "--", "--1x", "1x", "a;b", "a_b"} {
+	// Custom properties are case-sensitive: the name is written as given.
+	if got, want := attrs(t, ref.StyleRef(ctx, "", ref.Prop("--cardId", "", "1"), ref.Prop("--cardid", "", "2"))), ` style="--cardId:1;--cardid:2;"`; got != want {
+		t.Errorf("custom properties: got %s, want %s", got, want)
+	}
+	for _, name := range []string{"", "wid th", "Width", "-webkit-x", "-", "--", "--a b", "--a;b", "--a:b", `--a"`, "--é", "1x", "a;b", "a_b"} {
 		if msg := mustPanic(t, func() { ref.StyleRef(ctx, "", ref.Prop(name, "", "1px")) }); !strings.Contains(msg, "not a CSS property name") {
 			t.Errorf("name %q: panic %q", name, msg)
 		}
@@ -351,12 +355,12 @@ func TestBindContentRef(t *testing.T) {
 // render, and refuses the others with a message that says what a name holds.
 func TestStylePropertyNames(t *testing.T) {
 	ctx := ui.NewContext(context.Background())
-	for _, name := range []string{"--accent-2", "margin-top", "grid-area-2", "--a1", "line-height2"} {
+	for _, name := range []string{"--accent-2", "margin-top", "grid-area-2", "--a1", "line-height2", "--2col", "--cardId", "--card_id"} {
 		if got := attrsIn(t, ctx, ref.StyleRef(ctx, "", ref.Prop(name, "", "1px"))); got != ` style="`+name+`:1px;"` {
 			t.Errorf("%s: got %s", name, got)
 		}
 	}
-	for _, name := range []string{"2col", "--2col", "Margin", "a_b"} {
+	for _, name := range []string{"2col", "--card id", "Margin", "a_b"} {
 		msg := mustPanic(t, func() { ref.StyleRef(ctx, "", ref.Prop(name, "", "1px")) })
 		if !strings.Contains(msg, "not a CSS property name") || !strings.Contains(msg, "letters, digits and hyphens") {
 			t.Errorf("%s: message %q", name, msg)

@@ -37,7 +37,8 @@ func (bb *blockBuilder) typeParamStop(expr ast.Expr) bool {
 	if found == nil {
 		return false
 	}
-	bb.failGo(found.Pos(), fmt.Sprintf(stopTypeParam, found.Name, types.TypeString(info.TypeOf(found), bb.r.qualifier)))
+	t := info.TypeOf(found)
+	bb.failGo(found.Pos(), fmt.Sprintf(typeParamPhrase(t), found.Name, types.TypeString(t, bb.r.qualifier)))
 	return true
 }
 

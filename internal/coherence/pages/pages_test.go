@@ -48,6 +48,14 @@ var paths = []string{
 	"/children", "/refs", "/spreads", "/streams",
 	"/query", "/query?q=go+lang&n=7&f=-0.25&on=true&all", "/query?q=%C3%A9t%C3%A9&n=9223372036854775807&f=1e400&on=1&all=",
 	"/query?q=a;b&n=1&n=2&f=NaN&on=TRUE", "/query?%EF%BB%BFq=x&q=%3Cb%3E%26%22&n=%ZZ&n=-3&all&all", "/storage", "/islands",
+	// Islands of a shard another package of the module exports, its
+	// name and option words read from that package, an argument a
+	// signal's value and one the query's q: absent, present, escaped
+	// (foreignislands.templ).
+	"/foreignislands", "/foreignislands?q=go", "/foreignislands?q=%3Cb%3E%26%22%C3%A9",
+	// A shard of a package behind guarded's middleware, placed from
+	// behind it (guarded/inside.templ).
+	"/guarded/inside",
 	"/forms", "/raw",
 	// Failed submissions: the page shown again with the errors and the
 	// texts sent, of the form, of an instance, and after ui.Again.
@@ -279,6 +287,7 @@ func moduleReads(t *testing.T, text string) string {
 func load(t *testing.T, h http.Handler) (pages []page, views, readsOf map[string]string, exprs string) {
 	t.Helper()
 	views, readsOf = map[string]string{}, map[string]string{}
+	codes := map[string]string{} // the code modules views import, by name
 	for _, path := range paths {
 		doc := get(t, h, path)
 		region := regionRe.FindStringSubmatch(doc)
@@ -333,11 +342,26 @@ func load(t *testing.T, h http.Handler) (pages []page, views, readsOf map[string
 		if _, ok := views[p.File]; !ok {
 			module := get(t, h, runtime.FindString(doc)+p.File)
 			views[p.File], readsOf[p.File] = moduleValue(t, module), moduleReads(t, module)
+			// The code module of a directory behind middleware that the
+			// view names, which the browser merges into the table before
+			// it renders (browser/code.js).
+			if m := codeExport.FindStringSubmatch(module); m != nil {
+				if _, ok := codes[m[1]]; !ok {
+					codes[m[1]] = moduleValue(t, get(t, h, runtime.FindString(doc)+m[1]))
+				}
+			}
 		}
 		pages = append(pages, p)
 	}
-	return pages, views, readsOf, moduleValue(t, get(t, h, "/_templstack/exprs.js"))
+	tables := []string{moduleValue(t, get(t, h, "/_templstack/exprs.js"))}
+	for _, name := range slices.Sorted(maps.Keys(codes)) {
+		tables = append(tables, codes[name])
+	}
+	return pages, views, readsOf, "Object.assign({}, " + strings.Join(tables, ", ") + ")"
 }
+
+// codeExport matches the code module a view's module names.
+var codeExport = regexp.MustCompile(`(?m)^export const code = "(code-[0-9a-f]+\.js)";$`)
 
 // serverIDs returns the State and Ref identities of the page region the
 // server wrote, each once, in call order: its table's state entries, its

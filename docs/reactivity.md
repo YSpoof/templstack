@@ -257,14 +257,16 @@ this value has type int; Style takes a string
 Class takes its static part, then pairs of a name and a value
 <p> has a class attribute of its own next to Class, which renders the whole attribute; put its content in the static part of Class
 <p> has a second Class; one Class takes every class toggle of an element
-static declaration "background: url(x.png)" is not name: value with a lower-case property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(
-"backgroundColor" is not a valid property name: a property name holds lower-case letters, digits and hyphens, starts with a letter, and may start with -- for a custom property
+static declaration "background: url(x.png)" is not name: value with a lower-case or custom (--) property name and a value of letters, digits, space and . % # + _ - ( ) , with balanced parentheses, without url(
+"backgroundColor" is not a valid property name: a property name holds lower-case letters, digits and hyphens and starts with a letter; a custom property is -- then letters of either case, digits, hyphens and underscores
 attribute style: a reactive style is written with Style, which checks each value
 ```
 
 (`internal/templgen/testdata/errors/toggles`; `Style` has the same messages for
 its own rules, such as `"width" is given twice in this Style`.) Class names are
-ASCII. Property names are lower case, with `--` for a custom property. A
+ASCII. Property names are lower case. A custom property is `--` then ASCII
+letters of either case, digits, `-` and `_`, written and set as given: custom
+properties are case-sensitive, so `--cardId` and `--cardid` are two. A
 vendor prefix with one hyphen (`-webkit-...`) is refused.
 
 `Class` and `Style` work only as a direct spread on an element, `<div { Class(...)... }>`.

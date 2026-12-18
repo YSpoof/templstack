@@ -10,11 +10,13 @@ import (
 // generator at generation. They are the same in browser/bind.js; a change
 // has to be made on both sides.
 var (
-	// propertyName is a CSS property name: lower-case letters, then
-	// lower-case letters, digits and hyphens, optionally after the two
-	// hyphens of a custom property. Upper case is refused: custom properties
-	// are case-sensitive, and templ lowercases names.
-	propertyName = regexp.MustCompile(`^(--)?[a-z][a-z0-9-]*$`)
+	// propertyName is a CSS property name: a lower-case letter, then
+	// lower-case letters, digits and hyphens; or a custom property, two
+	// hyphens then ASCII letters of either case, digits, hyphens and
+	// underscores. Custom properties are case-sensitive (--cardId and
+	// --cardid are two), so the name is written and set as given; nothing
+	// that could end the declaration (; : space, quotes) can appear.
+	propertyName = regexp.MustCompile(`^(?:[a-z][a-z0-9-]*|--[A-Za-z0-9_-]+)$`)
 
 	// styleValue is a reactive style value: letters, digits, space, dot,
 	// percent, hash, plus, underscore and hyphen, at most 200 bytes. Without

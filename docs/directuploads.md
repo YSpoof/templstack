@@ -82,6 +82,26 @@ func save(cx *ui.Cx, in Post) error { /* attach in.Cover.Ref, once */ }
   `UploadLimit` or a `*multipart.FileHeader` field, a nil `Begin`,
   `Complete` or `Abort`, a `StoredFile` in a row.
 
+A widget shared by the forms of several input types is a component
+generic over the input: one copy serves every form, its progress, bytes and
+Cancel follow the form it is given, and Cancel stops that form's upload
+only (`docs/formfields.md`).
+
+```templ
+templ Upload[T any](f ui.Form[T], class string) {
+	<p class={ class }>
+		<progress max="1" value={ f.Progress() } hidden?={ !f.Pending() }></progress>
+		if f.Total() > 0 {
+			<span>{ Format(f.Sent() / 1024) } of { Format(f.Total() / 1024) } KiB</span>
+		}
+		<button type="button" disabled?={ !f.Pending() } { on.Click(func() { f.Cancel() })... }>Cancel</button>
+		<i>{ f.Failed() }</i>
+	</p>
+}
+```
+
+Called as `@kit.Upload(post, "post")` inside `<form { post.Attrs()... }>`.
+
 ## What the runtime does
 
 At submit, not when a file is chosen:

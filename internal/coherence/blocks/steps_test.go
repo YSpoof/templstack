@@ -139,6 +139,21 @@ var stepCases = map[string][]step{
 		{do: []action{capture(0, `{"Phase":"x","Count":"5"}`)}, server: view.SwitchWhole(view.Listen{Phase: "x", Count: 5}, view.Listen{Phase: "a", Count: 1})},
 		{do: []action{capture(0, `{"Phase":"a","Count":"1"}`)}, server: view.SwitchWhole(view.Listen{Phase: "a", Count: 1}, view.Listen{Phase: "a", Count: 1})},
 	},
+	// Two custom properties whose names differ by case only
+	// (cases_urlnames.templ): each keeps its own value when the block
+	// renders again.
+	"CustomProps": {
+		{server: view.CustomProps("a1", "b1")},
+		{do: []action{capture(0, `"a2"`)}, server: view.CustomProps("a2", "b1")},
+	},
+	// Rows of a component keyed by locals it declares from its parameter
+	// (cases_rowkeys.templ): a row's state follows its key.
+	"LocalKeyRows": {
+		{server: view.LocalKeyRows(itemsAB, "")},
+		{do: []action{model(1, "true")}, server: view.LocalKeyRows(itemsAB, "b"), same: true},
+		{do: []action{capture(0, mustJSON(reversed(itemsAB)))}, server: view.LocalKeyRows(reversed(itemsAB), "b")},
+		{do: []action{capture(0, mustJSON(itemsAB[1:]))}, server: view.LocalKeyRows(itemsAB[1:], "b")},
+	},
 	// Keys that hold the path's separators, a slot's form and the names of
 	// scopes: no row takes another's state when a row leaves.
 	"SiblingKeys": {
@@ -167,6 +182,8 @@ var (
 	reordered     = slices.Concat(separatorKeys[:1], reversed(separatorKeys[1:]))
 )
 
+var itemsAB = []view.Item{{ID: "a", Name: "A"}, {ID: "b", Name: "B"}}
+
 func mustJSON(v any) string {
 	text, err := json.Marshal(v)
 	if err != nil {
@@ -175,7 +192,7 @@ func mustJSON(v any) string {
 	return string(text)
 }
 
-func reversed(s []string) []string {
+func reversed[T any](s []T) []T {
 	s = slices.Clone(s)
 	slices.Reverse(s)
 	return s

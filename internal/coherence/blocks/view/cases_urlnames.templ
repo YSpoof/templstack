@@ -30,3 +30,14 @@ templ StyleText(s string) {
 		<p { Style("", "width", s, "background", v.Get())... }>s</p>
 	}
 }
+
+// CustomProps writes two custom properties whose names differ by case
+// only, one following state and one the parameter: custom properties are
+// case-sensitive, so each keeps its name as given and its own value, also
+// when the block renders again.
+templ CustomProps(a, b string) {
+	{{ v := State(ctx, a) }}
+	if v.Get() != b {
+		<p { Style("--Base: 1px", "--cardId", v.Get(), "--cardid", b)... }>{ v.Get() }</p>
+	}
+}

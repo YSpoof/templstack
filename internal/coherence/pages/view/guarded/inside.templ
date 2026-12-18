@@ -1,0 +1,19 @@
+package guarded
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/guarded/secret"
+)
+
+// PageInside places secret.Secret, a shard of a package behind this
+// directory's middleware, from behind that middleware, where the server
+// places it: its view builds, the argument a signal's value.
+//
+//templstack:page
+templ PageInside() {
+	{{ s := State(ctx, "in & <b>") }}
+	@secret.Secret.Component(s.Get())
+	@secret.Secret.Lazy("later", nil)
+	<p aria-busy?={ secret.Secret.Pending() }>inside</p>
+}

@@ -1,0 +1,66 @@
+package switchforms
+
+import . "github.com/yspoof/templstack/rx"
+
+// Nil switches on a slice read from state: Go compares a slice with nil
+// only, which the translator's == cannot.
+templ Nil() {
+	{{ items := State(ctx, []string{}) }}
+	switch items.Get() {
+		case nil:
+			<p>none</p>
+		default:
+			<p>{ len(items.Get()) } items</p>
+	}
+}
+
+// Signals switches on a state itself: Go compares the two pointers, which
+// the translator's == cannot.
+templ Signals() {
+	{{ a := State(ctx, 0) }}
+	{{ b := State(ctx, 0) }}
+	switch a {
+		case b:
+			<p>same</p>
+		default:
+			<p>{ a.Get() }</p>
+	}
+}
+
+// Local switches on a state declared in a block, which is no capture.
+templ Local() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		{{ m := State(ctx, 0) }}
+		switch m {
+			case m:
+				<p>same</p>
+		}
+	}
+}
+
+// Tagged has an initializer that declares the tag's variable.
+templ Tagged() {
+	{{ n := State(ctx, 0) }}
+	switch h := half(n.Get()); h {
+		case 0:
+			<p>zero</p>
+		case 1, 2:
+			<p>{ h } few</p>
+		default:
+			<p>many</p>
+	}
+}
+
+// Explicit has an initializer and the explicit tag true, the form templ
+// accepts for a switch whose tag is a boolean: a tagless switch with an
+// initializer, switch h := f(); { }, it does not read.
+templ Explicit() {
+	{{ n := State(ctx, 0) }}
+	switch h := half(n.Get()); true {
+		case h < 0, h > 10:
+			<p>out</p>
+		default:
+			<p>{ h }</p>
+	}
+}

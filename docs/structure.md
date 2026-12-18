@@ -263,7 +263,9 @@ key names its rows by their index. Reordered rows keep their state, a row that
 leaves loses it, and coming back
 it starts from its initial value. A row with `State` needs a key: the row's
 element's, or, when the row is a component call, the key of the element the
-component starts with (the component's `State` is kept by it). A block
+component starts with (the component's `State` is kept by it), which may read
+the component's parameters and the locals it declares from them before that
+element (`{{ id := c.ID }}`), each assigned once. A block
 inside a shard may not declare `State` (a shard's request sends its state
 back by order, which rows the browser reorders would break). The first run
 adopts the signals the server's markers declared; state of a row the browser
@@ -293,7 +295,7 @@ made is not sent to the server, kept in a snapshot or carried by
 | `{{ r := Ref(ctx) }}`, `{ r.Attr()... }` or `r.Attr()` passed to a parameter of type `templ.Attributer`, its methods in handlers | `Refs`, `RefRows`, `RefInComponent` |
 | `{{ d := Derived(ctx, expr) }}` read by text, attributes and conditions | `DerivedValues` |
 | a `templ.Attributes` literal with constant keys: spread, passed on, declared | `Spreads` |
-| a generic component, its type argument inferred or explicit; a value of a type parameter's type only passed on; a `ui.Form[T]` read by `Error`, `Pending`, `Failed` and spread by `Attrs`, `ErrorFor` (never `Values`; `Field` only on an input whose kind needs no field type) | `Generics` (and `PageGenericForms` in `internal/coherence/pages`, with its 422 renders) |
+| a generic component, its type argument inferred or explicit; a value of a type parameter's type only passed on; a `ui.Form[T]` read by `Error`, `Pending`, `Failed`, `Progress`, `Sent`, `Total` and spread by `Attrs`, `ErrorFor` (never `Values`; `Field` only on an input whose kind needs no field type) | `Generics` (and `PageGenericForms` in `internal/coherence/pages`, with its 422 renders) |
 | reactive text, `Attr`, `Attrs`, reading state or not | `Markers`, `StaticAttrs` |
 | handlers of package `on` with constant options, `on.Window`, `on.Document`, `on.Event` | `Markers`, `Events` |
 | `on.Mount`, `on.Visible`, `on.SizeChange`, `on.Interval`, `@Effect`, `Keep` | `Markers` |
@@ -315,7 +317,7 @@ made is not sent to the server, kept in a snapshot or carried by
 | a page's view only: the page's parameters of type string, int, []string or *string | `PageParams` |
 | a page's view only: `Query` and `QueryFlag` at page level (the first render starts from the destination URL's query) | `PageQuery` |
 | a page's view only: `LocalStorage`, `SessionStorage` and `Snapshot` at page level (rendered with their initial, restored at the bind) | `PageStorage` |
-| a page's view only: a shard placed with `Component`, `Defer` or `Lazy` outside blocks, declared in the page's package with a constant name and options (`ui.Debounce`, `ui.Every`, `ui.Live`), its fallback `nil` or a component call | `PageIslands` |
+| a page's view only: a shard placed with `Component`, `Defer` or `Lazy` outside blocks, declared in the page's package or another of the module with a constant name and options (`ui.Debounce`, `ui.Every`, `ui.Live`), its fallback `nil` or a component call | `PageIslands`, `PageForeignIslands` |
 | a page's view only: `@ui.Head() { ... }` (here or in a component of any package of the module) with `title`, descriptive `meta` and `link` elements whose `name`/`property`/`itemprop`/`rel`/`as` are constants; `if`/`for`/`switch` that read no state among them | `PageHead`, `PageHeadTitle` |
 
 The generator's construct table (`internal/templgen/blockcheck.go`) is this
@@ -352,6 +354,7 @@ app.templ:12:3: warning: reads state but is rendered once on the server; the bro
 | a component written in Go, recursive, or with a block of its own; children of a component value, of a marker or of a function of `ui` | calls X, a component written in Go; calls X with children; ... |
 | a `templ.Component` from outside the block or the view, or one made in Go; a component value used other than spread, rendered or passed on | passes c, a templ.Component from outside the block or the view: make the component value inside it; renders X, a component written in Go: make it a template, or place it through a shard; uses v, a value the browser holds as markup, other than by spreading or rendering it, or passing it on |
 | in a generic component, a value of a type parameter's type read other than passed on | reads v of type T, which holds a type parameter: a generic component may only pass such values on to a component |
+| in a generic component, a `ui.Form[T]` read other than by `Error`, `ErrorFor`, `Pending`, `Failed`, `Attrs`, `Progress`, `Sent`, `Total`, or `Reset` and `Cancel` in a handler | reads f of type ui.Form[T], which holds a type parameter: a generic component may only read Error, ErrorFor, Pending, Failed, Attrs, Progress, Sent and Total of such a form, call Reset and Cancel in a handler, and pass it on to a component |
 | a component of another file or package whose own body stops | calls X, whose body CONSTRUCT (at PLACE): the callee's own stop, PLACE from the module's root |
 | a component whose float product would need a conversion in its Go | calls X, which multiplies floating-point values: a block does not change the Go of a component |
 | `SET.URL(name)` of a `ui.Files` set with a name that is not a constant (a constant name renders: docs/files.md) | has an expression the browser cannot run: assets.Static.URL(post.Image): the file's name is not a constant: return the URL from the resource (Static.URL(name) in the resource's function), or write the constant name |

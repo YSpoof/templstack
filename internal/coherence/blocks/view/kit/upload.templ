@@ -1,0 +1,22 @@
+package kit
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Upload is a shared upload widget, generic over its form's input: the
+// progress of the form's upload, its bytes once known, Cancel, and the
+// form's failure.
+templ Upload[T any](f ui.Form[T], class string) {
+	<p class={ class }>
+		<progress max="1" value={ f.Progress() } hidden?={ !f.Pending() }></progress>
+		if f.Total() > 0 {
+			<span>{ Format(f.Sent() / 1024) } of { Format(f.Total() / 1024) } KiB</span>
+		}
+		<button type="button" disabled?={ !f.Pending() } { on.Click(func() { f.Cancel() })... }>Cancel</button>
+		<i>{ f.Failed() }</i>
+	</p>
+}

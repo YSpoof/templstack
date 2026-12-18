@@ -1,0 +1,40 @@
+package page
+
+import (
+	"time"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/passedwhole/broken"
+	"github.com/yspoof/templstack/internal/templgen/testdata/passedwhole/kit"
+)
+
+// Control reads the title and hands the doc to nobody: Body is read
+// nowhere.
+templ ControlDoc() {
+	{{ d := control.Get(ctx) }}
+	<p>{ control.Get(ctx).Title }</p>
+	<p>{ d.Title }</p>
+}
+
+// ToGo hands the doc to a Go function of another package.
+templ ToGo() {
+	{{ d := goDoc.Get(ctx) }}
+	<p>{ goDoc.Get(ctx).Title }</p>
+	<p>{ kit.Describe(d) }</p>
+}
+
+// ToValue hands the doc to a component value.
+templ ToValue(render func(ValueDoc) templ.Component) {
+	{{ d := valueDoc.Get(ctx) }}
+	<p>{ valueDoc.Get(ctx).Title }</p>
+	@render(d)
+}
+
+// ToBroken hands the doc to a component of a package that does not
+// generate.
+templ ToBroken() {
+	{{ d := brokenDoc.Get(ctx) }}
+	<p>{ brokenDoc.Get(ctx).Title }</p>
+	@broken.Show(d, time.Second)
+}

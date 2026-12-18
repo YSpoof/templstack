@@ -12,6 +12,8 @@ import (
 	"sync"
 
 	templstackc "github.com/a-h/templ"
+	templstackr_guarded "github.com/yspoof/templstack/internal/coherence/pages/view/guarded"
+	_ "github.com/yspoof/templstack/internal/coherence/pages/view/guarded/secret"
 	templstackr_params__text__number "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number"
 	templstackui "github.com/yspoof/templstack/ui/gen"
 )
@@ -62,7 +64,7 @@ func Handler() http.Handler {
 			return
 		}
 		if route == nil {
-			templstackui.RouteNotFound(templstackNotFound).ServeHTTP(w, r)
+			templstackMissing(r).ServeHTTP(w, r)
 			return
 		}
 		if served != escaped {
@@ -143,6 +145,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /foreignhandles", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageForeignHandles()))
 	}, nil))
+	templstackPage(templstackMux, "GET /foreignislands", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageForeignIslands()))
+	}, nil))
 	templstackPage(templstackMux, "GET /formats", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageFormats()))
 	}, nil))
@@ -158,6 +163,12 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /genericforms", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageGenericForms()))
 	}, nil))
+	templstackPage(templstackMux, "GET /genericuploads", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageGenericUploads()))
+	}, nil))
+	templstackPage(templstackMux, "GET /guarded/inside", true, templstackui.Behind(templstackM_guarded, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_guarded.PageInside()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /head", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageHead()))
 	}, nil))
@@ -426,6 +437,39 @@ func templstackCanonical(p string) string {
 	return clean
 }
 
+// The middleware of each directory at or below one that declares some,
+// outermost first. Procedures and shards created by code of the directory's
+// package are served behind it too.
+var templstackM_guarded = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/coherence/pages/view/guarded", templstackr_guarded.Guard)
+var templstackM_guarded__secret = templstackui.Chain(templstackM_guarded, "github.com/yspoof/templstack/internal/coherence/pages/view/guarded/secret")
+
+// templstackMissing serves a path that names no page, behind the middleware
+// of the deepest directory, not a group, whose URL starts the path.
+func templstackMissing(templstackR *http.Request) http.Handler {
+	templstackH := templstackui.RouteNotFound(templstackNotFound)
+	templstackS := templstackSegments(templstackR)
+	switch {
+	case len(templstackS) >= 1 && templstackS[0] == "guarded":
+		return templstackui.Behind(templstackM_guarded, templstackH)
+	}
+	return templstackH
+}
+
+// templstackSegments returns the segments of r's path, each percent-decoded.
+func templstackSegments(r *http.Request) []string {
+	p := strings.TrimPrefix(r.URL.EscapedPath(), "/")
+	if p == "" {
+		return nil
+	}
+	s := strings.Split(p, "/")
+	for i, segment := range s {
+		if v, err := url.PathUnescape(segment); err == nil {
+			s[i] = v
+		}
+	}
+	return s
+}
+
 // templstackTree is this route tree: its handler serves its pages, the URL
 // patterns of the pages in pages.js, so that the browser runtime follows
 // links to them in place (after a !, the paths of endpoints that a page
@@ -452,11 +496,14 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/effectsreads",
 		"/files",
 		"/foreignhandles",
+		"/foreignislands",
 		"/formats",
 		"/formhandles",
 		"/forms",
 		"/funcargs",
 		"/genericforms",
+		"/genericuploads",
+		"/guarded/inside",
 		"/head",
 		"/headtitle",
 		"/islands",
@@ -509,11 +556,14 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/effectsreads":             "github.com/yspoof/templstack/internal/coherence/pages/view.EffectsReads",
 		"/files":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageFiles",
 		"/foreignhandles":           "github.com/yspoof/templstack/internal/coherence/pages/view.PageForeignHandles",
+		"/foreignislands":           "github.com/yspoof/templstack/internal/coherence/pages/view.PageForeignIslands",
 		"/formats":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageFormats",
 		"/formhandles":              "github.com/yspoof/templstack/internal/coherence/pages/view.PageFormHandles",
 		"/forms":                    "github.com/yspoof/templstack/internal/coherence/pages/view.FormsPage",
 		"/funcargs":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PageFuncArgs",
 		"/genericforms":             "github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericForms",
+		"/genericuploads":           "github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericUploads",
+		"/guarded/inside":           "github.com/yspoof/templstack/internal/coherence/pages/view/guarded.PageInside",
 		"/head":                     "github.com/yspoof/templstack/internal/coherence/pages/view.PageHead",
 		"/headtitle":                "github.com/yspoof/templstack/internal/coherence/pages/view.PageHeadTitle",
 		"/islands":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslands",

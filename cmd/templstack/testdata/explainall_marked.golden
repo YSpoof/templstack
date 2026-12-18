@@ -1,0 +1,19 @@
+route tree internal/templgen/testdata/markedcallees
+/plain  github.com/yspoof/templstack/internal/templgen/testdata/markedcallees.Plain  SSR: calls kit.Shell, whose body calls Card, whose body writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at internal/templgen/testdata/markedcallees/kit/card.templ:6:6)
+  callee  calls kit.Shell, whose body calls Card, whose body writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at internal/templgen/testdata/markedcallees/plain.templ:9:3)
+  callee  calls Card, whose body writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at internal/templgen/testdata/markedcallees/kit/frame.templ:13:3) in github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Shell
+  styleExpr  writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at internal/templgen/testdata/markedcallees/kit/card.templ:6:6) in github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Shell > github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Card
+  componentValue  passes boxDefaults, a struct holding components, which the browser builds only at the call: write the struct literal in the call, as BoxOptions{...} (at internal/templgen/testdata/markedcallees/kit/card.templ:7:7) in github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Shell > github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Card
+/{$}  github.com/yspoof/templstack/internal/templgen/testdata/markedcallees.Home  SSR: //templstack:server todo: frame
+  server  //templstack:server (at internal/templgen/testdata/markedcallees/app.templ:11:1)
+  serverComponent  calls kit.Frame, which is marked //templstack:server, so the browser cannot render it; place it as an island: declare it as a shard in package kit: var FrameShard = ui.NewShard0("kit.frame", Frame), and place it with @kit.FrameShard.Component(), or mark the page //templstack:server (at internal/templgen/testdata/markedcallees/app.templ:12:3)
+  callee  calls kit.Shell, whose body calls Card, whose body writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at internal/templgen/testdata/markedcallees/app.templ:13:4)
+  callee  calls Card, whose body writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at internal/templgen/testdata/markedcallees/kit/frame.templ:13:3) in github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Shell
+  styleExpr  writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at internal/templgen/testdata/markedcallees/kit/card.templ:6:6) in github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Shell > github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Card
+  componentValue  passes boxDefaults, a struct holding components, which the browser builds only at the call: write the struct literal in the call, as BoxOptions{...} (at internal/templgen/testdata/markedcallees/kit/card.templ:7:7) in github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Shell > github.com/yspoof/templstack/internal/templgen/testdata/markedcallees/kit.Card
+pages with a view: 0 of 2; marked: 1 (todo: 1)
+  callee  on 2 pages
+  componentValue  on 2 pages
+  server  on 1 pages
+  serverComponent  on 1 pages
+  styleExpr  on 2 pages

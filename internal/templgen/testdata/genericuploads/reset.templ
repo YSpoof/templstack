@@ -1,0 +1,18 @@
+package genericuploads
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Reset uses ResetButton, which calls Reset in a handler, as Cancel: it
+// clears its form's errors, which does not depend on T.
+//
+//templstack:page
+templ Reset() {
+	@ResetButton(photos)
+}
+
+templ ResetButton[T any](f ui.Form[T]) {
+	<button type="button" { on.Click(func() { f.Reset() })... }>Reset</button>
+}

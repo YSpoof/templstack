@@ -499,9 +499,9 @@ too: every check runs before its answer's header, which carries the cookies
 of every run, a refusing run's included, with the `Set-Cookie` lines the
 runs add to their writers, the last line of each cookie (its name, path and
 domain), before the record's own, so a name set both ways ends with
-`ui.SetCookie`'s value; a run that panics or answers 5xx sends none, as an
-endpoint's 5xx answer does; an item listed later comes in an update of the
-connection's names, an HTTP request of its own whose answer carries its
+`ui.SetCookie`'s value; a run that panics or answers 5xx sends none but
+those of `ui.OncePerRequest`, as an endpoint's 5xx answer does; an item
+listed later comes in an update of the connection's names, an HTTP request of its own whose answer carries its
 runs' cookies; when they start or end a session, that answer is a 409 and
 the page connects again. Nothing a run puts in the request's context reaches
 another run.
@@ -547,9 +547,14 @@ func Identity(next http.Handler) http.Handler {
 The key is a value of an unexported type, as a context key is; `fn` sets
 cookies with `ui.SetCookie`, which every run's answer carries, not with
 header lines of one run's writer. The cookies `fn` sets belong to the kept
-value: a run that fails after it (a page render that fails, a live
-connection's check that panics or answers 5xx) drops its own cookies but
-not those, since no later run sets them again. Keep only what every run would compute
+value: a run that fails after it (a live connection's check that panics or
+answers 5xx) drops its own cookies but not those, and an answer of 500 or
+above (a page render that fails, a procedure that panics) still carries
+them, since no later run sets them again. A cookie set outside `fn` is
+dropped from a failed answer as before. Calls for one key wait for
+each other, also from goroutines of one request; a call `fn` makes for its
+own key, directly or through another key's `fn`, panics instead of waiting
+for itself. Keep only what every run would compute
 alike from the request as it arrived, the middleware's own result: a value
 a run derived from the page's URL kept this way reaches the resources, which
 must answer as their endpoints do. A refresh at a live connection's checks

@@ -110,14 +110,14 @@ func Prop(name, ref string, value string, captures ...any) StyleProp {
 func StyleRef(ctx context.Context, static string, props ...StyleProp) templ.Attributer {
 	css, bad := render.StaticDeclarations(static)
 	if bad != "" {
-		panic(fmt.Sprintf("rx.Style: static declaration %q is not name: value with a lower-case property name and a value of letters, digits, space and . %% # + _ - ( ) , with balanced parentheses, without url(", bad))
+		panic(fmt.Sprintf("rx.Style: static declaration %q is not name: value with a lower-case or custom (--) property name and a value of letters, digits, space and . %% # + _ - ( ) , with balanced parentheses, without url(", bad))
 	}
 	var markers templ.OrderedAttributes
 	shown, live := css, false // shown: css without the values of live state
 	rc := render.From(ctx)
 	for _, p := range props {
 		if !render.ValidProperty(p.name) {
-			panic(fmt.Sprintf("rx.Style: %q is not a CSS property name; use lower-case letters, digits and hyphens, optionally after --", p.name))
+			panic(fmt.Sprintf("rx.Style: %q is not a CSS property name; use lower-case letters, digits and hyphens, or -- then letters of either case, digits, hyphens and underscores for a custom property", p.name))
 		}
 		switch {
 		case p.value == "":

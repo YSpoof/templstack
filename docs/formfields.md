@@ -122,6 +122,17 @@ prefers to carry `aria-invalid`, is the author's.
   packages, passes a constant, `f.Name` with constant parts or a struct
   literal's constant field: one the form's input lacks fails generation at
   the call, anything else stops the view or the block that makes it.
+- A generic helper, `templ Upload[T any](f ui.Form[T], ...)`, has one
+  form in the browser for every input type, so it may use of `f` only what
+  never yields a `T`: it reads `f.Error(path)`, `f.Pending()`,
+  `f.Failed()`, `f.Progress()`, `f.Sent()` and `f.Total()`, spreads
+  `f.Attrs()`, `f.ErrorFor(path)` and `f.Field(path)` of a kind that needs
+  no field type, calls `f.Reset()` and `f.Cancel()` in an event handler,
+  and passes `f` on to a component; each follows the form the call gives,
+  as in a component of the form's own type, and renders on the server as
+  there (`Progress`, `Sent` and `Total` 0). Anything else, `f.Values`,
+  `f.At` or `f.Name` in the helper's body included, stops the view or the
+  block, naming what is allowed.
 - An element's own `value` (a text-like input) or `checked` wins: `Field`
   writes none then. So do a binding spread on it (`Bind`, `BindAt`,
   `BindField`, with or without `Lazy` or `Debounce`, and `BindGroup`) and a

@@ -146,7 +146,7 @@ templ LocalKeyState(p kit.Item) {
 	{{ k := p.ID + "!" }}
 	<li data-templstack-key={ k }>
 		{{ n := State(ctx, 0) }}
-		{ n.Get() }
+		{ p.Name } { n.Get() }
 	</li>
 }
 
@@ -157,6 +157,65 @@ templ SameLocalKeyState(items []kit.Item) {
 		<ul>
 			for _, p := range items {
 				@LocalKeyState(p)
+			}
+		</ul>
+	}
+}
+
+// ChainKeyState is a row with state whose key reads a local computed from
+// another local of its parameter: both are declared before the key.
+templ ChainKeyState(p kit.Item) {
+	{{ id := p.ID }}
+	{{ k := "row-" + id }}
+	<li data-templstack-key={ k }>
+		{{ n := State(ctx, 0) }}
+		{ p.Name } { n.Get() }
+	</li>
+}
+
+// StateKeyState is a row whose key reads a local made from state: the
+// parameters do not compute it.
+templ StateKeyState(p kit.Item) {
+	{{ seed := State(ctx, p.ID) }}
+	{{ k := seed.Get() }}
+	<li data-templstack-key={ k }>
+		{{ n := State(ctx, 0) }}
+		{ n.Get() }
+	</li>
+}
+
+// TwiceKeyState is a row whose key reads a local assigned again.
+templ TwiceKeyState(p kit.Item) {
+	{{ k := p.ID }}
+	{{ k = k + "!" }}
+	<li data-templstack-key={ k }>
+		{{ n := State(ctx, 0) }}
+		{ n.Get() }
+	</li>
+}
+
+// LocalKeyStops: rows of ChainKeyState, which builds, and of
+// StateKeyState and TwiceKeyState, which stop the block.
+templ LocalKeyStops(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@ChainKeyState(p)
+			}
+		</ul>
+	}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@StateKeyState(p)
+			}
+		</ul>
+	}
+	if !shown.Get() {
+		<ul>
+			for _, p := range items {
+				@TwiceKeyState(p)
 			}
 		</ul>
 	}

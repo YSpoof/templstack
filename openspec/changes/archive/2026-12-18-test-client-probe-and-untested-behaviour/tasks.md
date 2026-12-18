@@ -1,0 +1,20 @@
+# Tasks
+
+- [x] 1.1 The tree is found by a request answered 400 before any middleware: no panic through a recovering middleware (`ui/uitest` `TestViewProbeEntersNoRecover`)
+- [x] 1.2 The probe runs no directory middleware or page (`ui/uitest` `TestViewProbeRunsNoMiddleware`)
+- [x] 2.1 A nil optional string dereferenced in a view falls back to the server (`browser/test/navigate.viewDeref.test.mjs`, three tests)
+- [x] 2.2 A handler's and a function value's capture of an optional string (`internal/transpile` `TestOptionalStringCaptured`, `TestOptionalStringInFuncValue`; `browser/test/wire.optionalHandler.test.mjs`, three tests; `internal/templgen` `TestOptionalStringCaptures`, `TestOptionalStringFixtureTypeChecks`)
+- [x] 2.3 `nil` to a `*string` in a keyed row (`internal/templgen` `TestOptionalStringCaptures`, page `Rows`)
+- [x] 3.1 A page's `GET` and `HEAD` whose render reads a resource, in the runs of a middleware (`ui` `TestMiddlewareRunsPageRenderReadsAResource`)
+- [x] 3.2 A live connect's runs per live shard and server event (`ui` `TestMiddlewareRunsLiveConnectShardAndEvent`)
+- [x] 3.3 A resource run's context value stays with its run (`ui` `TestMiddlewareRunsContextValueStaysWithItsRun`)
+- [x] 3.4 `OncePerRequest` for another key inside `fn`; a failed page render sends no cookie (`ui` `TestOncePerRequestOtherKeyInsideFn`, `TestMiddlewareRunsFailedRenderCookies`)
+- [x] 4.1 A flush after the read answered is dropped (`ui` `TestAnswerWriterFlush`, `TestResourceChainLateWritesDropped`)
+- [x] 4.2 A riding read that ends its request rides in no answer (`ui` `TestResourceRideDeadlineEndsTheRead`)
+- [x] 5.1 A connect that starts a session carries the reconnect header (`ui` `TestLiveConnectSessionHeader`)
+- [x] 5.2 A names update that ends the session is answered 409 with the header (`ui` `TestLiveNamesSessionEndedStatus`)
+- [x] 6.1 A switch's tag the translator cannot compare stops the block, a switch's initializer builds (`internal/templgen` `TestSwitchForms`)
+- [x] 6.2 A struct passed whole to a Go function, a component value, a component of another module, a package that does not generate (`internal/templgen` `TestPassedWholeToUnreadableCallees`, `TestPassedWholeToAnotherModule`)
+- [x] 7.1 `Client.Resources()` of a handler without a tree (`ui/uitest` `TestResourcesNoRouteTree`)
+- [x] 7.2 `ZeroArgs` and by-name reads of slice, struct, bool and float arguments (`ui/uitest` `TestResourcesOfOtherArgumentTypes`)
+- [x] 8 `docs/testing.md`

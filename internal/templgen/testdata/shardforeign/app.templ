@@ -1,0 +1,15 @@
+package shardforeign
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/kit"
+
+// Home places kit's exported shards with Component, Defer and Lazy and
+// reads a handle: the view reads each shard's name and option words from
+// kit's declaration, one of them assigned in kit's init.
+//
+//templstack:page
+templ Home() {
+	@kit.Cards.Component("a")
+	@kit.Cards.Defer("b", kit.Loading())
+	@kit.Panel.Lazy(nil)
+	<p aria-busy?={ kit.Cards.Pending() }>cards</p>
+}

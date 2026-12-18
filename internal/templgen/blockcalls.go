@@ -139,13 +139,15 @@ func (bb *blockBuilder) call(n *parser.TemplElementExpression) {
 	if call != nil && (bb.headCall(n, call) || bb.islandCall(n, call)) {
 		return
 	}
-	if len(n.Children) > 0 && !bb.r.templateCall(call) {
+	children := n.Children
+	if len(children) > 0 && !bb.r.templateCall(call) {
 		bb.fail(at, fmt.Sprintf(stopChildren, name))
 		if bb.all == nil {
 			return
 		}
 		// The children are the caller's, in its scope: their stops count.
-		bb.nodes(n.Children, nil, false)
+		bb.nodes(children, nil, false)
+		children = nil
 	}
 	if call == nil {
 		bb.renderValue(expr)
@@ -190,8 +192,14 @@ func (bb *blockBuilder) call(n *parser.TemplElementExpression) {
 		bb.fail(at, stop) // passwords.go, helperpaths.go
 		return
 	}
-	if ref, takes, ok := bb.callee(call, name, at); ok {
+	switch ref, takes, ok := bb.callee(call, name, at); {
+	case ok:
 		bb.writeCall(ref, call, n.Children, takes)
+	case bb.all != nil:
+		// The arguments and the children of a call that stops are the
+		// caller's, in its scope: their stops count, as the components
+		// they call.
+		bb.writeCall("", call, children, true)
 	}
 }
 
@@ -366,12 +374,7 @@ func componentBody(owner *rewriter, h *parser.HTMLTemplate) func(cb *blockBuilde
 // component of h, of the file of owner, starts with, for the component's
 // arguments.
 func (bb *blockBuilder) componentKeyRef(owner *rewriter, h *parser.HTMLTemplate, key parser.Attribute, at parser.Position) string {
-	return bb.componentFunc(owner.qualified(templateName(h))+"#key", owner, h, at, keyBody(key))
-}
-
-// keyBody builds the body of the function that gives the text of key.
-func keyBody(key parser.Attribute) func(cb *blockBuilder) string {
-	return func(cb *blockBuilder) string { return "(" + cb.keyText(key) + ")" }
+	return bb.componentFunc(owner.qualified(templateName(h))+"#key", owner, h, at, keyBody(h, key))
 }
 
 // rowKey returns a function that gives the JavaScript of the key of a row

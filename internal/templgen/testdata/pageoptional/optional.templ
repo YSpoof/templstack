@@ -1,0 +1,63 @@
+package pageoptional
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Greet has a handler that captures the optional parameter.
+//
+//templstack:page
+templ Greet(lang *string) {
+	{{ shown := State(ctx, "") }}
+	<button type="button" { on.Click(func() { shown.Set(*lang) })... }>show</button>
+	<p>{ shown.Get() }</p>
+}
+
+// Links passes a function value that captures the optional parameter.
+//
+//templstack:page
+templ Links(lang *string) {
+	@pager(3, func(p int) string {
+		if lang == nil {
+			return "/page/" + strconv.Itoa(p)
+		}
+		return "/" + *lang + "/page/" + strconv.Itoa(p)
+	})
+}
+
+// pager links count pages, each by link(page).
+templ pager(count int, link func(page int) string) {
+	<nav>
+		for p := 1; p <= count; p++ {
+			<a href={ templ.SafeURL(link(p)) }>{ strconv.Itoa(p) }</a>
+		}
+	</nav>
+}
+
+// Rows calls a keyed component of two parameters per row, nil for the
+// optional string.
+//
+//templstack:page
+templ Rows(names []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, name := range names {
+				@row(name, nil)
+			}
+		</ul>
+	}
+}
+
+// row is keyed by data-templstack-key.
+templ row(name string, lang *string) {
+	<li data-templstack-key={ name }>
+		if lang != nil {
+			{ *lang }
+		}
+		{ name }
+	</li>
+}

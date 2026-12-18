@@ -1,0 +1,18 @@
+package kit
+
+import "github.com/yspoof/templstack/on"
+
+// CardList is Cards' component.
+templ CardList(user string) {
+	<ul><li>{ user }</li></ul>
+}
+
+// PanelBody is the component of Panel and Built; it refreshes Panel.
+templ PanelBody() {
+	<button { on.Click(func() { Panel.Refresh() })... }>again</button>
+}
+
+// Loading is a fallback.
+templ Loading() {
+	<p>loading</p>
+}
