@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/yspoof/templstack/internal/render"
 )
 
 // Forms: f.Attrs(), f.Error(x), f.Values(v) and f.Field(x) of a ui.Form
@@ -141,22 +139,11 @@ func (r *rewriter) formField(call *ast.CallExpr, recv types.Type, method string)
 	if !ok || input == nil || field == "" && method == "Error" {
 		return true
 	}
-	rows := map[string][]string{}
-	if slices.Contains(fieldPaths(input, "", 0, rows), field) {
-		return true
+	if fault := pathFault(input, field, method); fault != "" {
+		r.errorAt(call.Args[0].Pos(), fault)
+		return false
 	}
-	if head, row, tail, ok := render.SplitFieldPath(field); ok && row >= 0 && slices.Contains(rows[head], tail) {
-		return true
-	}
-	hint := method + ` takes a field path such as "Email" or "Address.City"`
-	if method == "Error" {
-		hint = `Error takes "" for the form's own error or a field path such as "Email" or "Address.City"`
-	}
-	if i := strings.LastIndexByte(field, '.'); i > 0 && slices.Contains(rows[field[:i]], field[i+1:]) {
-		hint = "a row's field takes its index, as in " + strconv.Quote(field[:i]+".0."+field[i+1:])
-	}
-	r.errorAt(call.Args[0].Pos(), typeName(input)+" has no field "+strconv.Quote(field)+": "+hint)
-	return false
+	return true
 }
 
 // fieldSpread is what f.Field(path) writes on its element el, as

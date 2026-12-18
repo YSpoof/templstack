@@ -94,7 +94,12 @@ test("history: a destination not shown in place loads as a document", async (t) 
   }
 });
 
-// Scenario "Forged header".
+// Scenario "Forged header". No correct server sends such a destination:
+// every writer of X-Templstack-Redirect (ui/redirect.go, formserve.go,
+// middleware.go, slash.go) answers a refused one with a 500 or a 414, or
+// with a plain HTTP redirect, and cx.Redirect, ui.Redirect and a middleware's
+// redirect are checked there. This is the runtime's defence against a forged
+// header or a broken server.
 test("history: a refused destination is reported once and the page stays", async (t) => {
   for (const to of ["//evil.example", "javascript:alert(1)", "/\\evil.example", "login", "https://pay.example:99999/", "https://[:::]/"]) {
     const errors = quiet(t);
@@ -236,6 +241,8 @@ test("api: a link to a page that redirects shows the destination in the pending 
   }
 });
 
+// As the history driver's test above: only a forged header or a broken
+// server sends a refused destination.
 test("api: a refused destination is reported once and the page stays", async (t) => {
   for (const [precommit, to] of [[true, "//evil.example"], [false, "//evil.example"], [true, "https://pay.example:99999/"], [false, "https://[:::]/"]]) {
     const errors = quiet(t);

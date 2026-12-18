@@ -141,8 +141,9 @@ func (e *emitter) notFound() string {
 	return "templstackMissing(r)"
 }
 
-// middleware writes the chains of the tree's directories and
-// templstackMissing; nothing for a tree without middleware. The chains are
+// middleware writes the chains of the tree's directories, each with the
+// error pages that serve its directory, and templstackMissing; nothing for
+// a tree without middleware. The chains are
 // one declaration each, not a block, which gofmt would align on the longest
 // name.
 func (e *emitter) middleware() {
@@ -168,7 +169,9 @@ func (e *emitter) middleware() {
 				chain = "PublicCodeChain" // its middleware guards no code
 			}
 		}
-		fmt.Fprintf(b, "var %s = %s.%s(%s)\n", e.chains[d], e.support, chain, strings.Join(args, ", "))
+		// With the error pages that serve d, which ui.ErrorPage renders
+		// for its middleware.
+		fmt.Fprintf(b, "var %s = %s.ChainErrorPages(%s.%s(%s), %s)\n", e.chains[d], e.support, e.support, chain, strings.Join(args, ", "), e.errorPagesOf(d))
 	}
 	b.WriteString("\n")
 	if e.notFound() != "templstackMissing(r)" {

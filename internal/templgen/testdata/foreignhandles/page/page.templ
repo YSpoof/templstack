@@ -1,6 +1,8 @@
 package page
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/on"
 
 	"github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/kit"
@@ -13,5 +15,5 @@ templ Renamer(s string) {
 
 // Watcher reads kit.Feed's Pending.
 templ Watcher() {
-	<i aria-busy?={ kit.Feed.Pending() }>feed</i>
+	<i aria-busy={ strconv.FormatBool(kit.Feed.Pending()) }>feed</i>
 }

@@ -1,6 +1,8 @@
 package shardhandles
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
 	. "github.com/yspoof/templstack/rx"
@@ -39,7 +41,7 @@ templ Home() {
 }
 
 templ busy(s ui.Shard1[Signal[string]]) {
-	<i aria-busy?={ s.Pending() }>busy</i>
+	<i aria-busy={ strconv.FormatBool(s.Pending()) }>busy</i>
 }
 
 templ spinner() {

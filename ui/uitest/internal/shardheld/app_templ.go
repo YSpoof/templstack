@@ -60,5 +60,5 @@ func init() {
 	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/shardheld.Home", "(() => {\nconst k0 = () => (b, v_feed) => {\nlet o = \"\";\no += \"<p class=\\\"status\\\"\";\no += b.attr(\"aria-busy\", false, \"0dd5303c.0\", [v_feed]);\no += \">\";\no += b.text(\"0dd5303c.1\", [v_feed]);\no += \"</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>held</h1>\";\no += b.component(k0, c0);\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"kit.feed"}, func() []any {
 		return []any{templstackui.Handle("github.com/yspoof/templstack/ui/uitest/internal/shardheld/kit.feed")}
 	})
-	templstackui.RegisterUses("3985a952", map[int][]string{}, map[string]string{"0dd5303c": "9494bc44", "github.com/yspoof/templstack/ui/uitest/internal/shardheld/kit.Status": "43e1355b"})
+	templstackui.RegisterUses("3985a952", map[int][]string{}, map[string]string{"0dd5303c": "a29751e0", "github.com/yspoof/templstack/ui/uitest/internal/shardheld/kit.Status": "43e1355b"})
 }

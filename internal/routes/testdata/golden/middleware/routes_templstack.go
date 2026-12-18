@@ -302,14 +302,30 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware", logRequests)
-var templstackM_about = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/about")
-var templstackM_admin = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin", templstackr_admin.RequireAdmin)
-var templstackM_admin__jobs = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/jobs")
-var templstackM_admin__posts = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/posts")
-var templstackM_admin__users = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/users")
-var templstackM_staff = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/staff", templstackr_staff.StaffOnly)
-var templstackM_team = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/team", templstackr_team.Member)
+var templstackM = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware", logRequests), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_about = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/about"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_admin = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin", templstackr_admin.RequireAdmin), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_admin__jobs = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/jobs"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_admin__posts = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/posts"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_admin__users = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/admin/users"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_staff = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/staff", templstackr_staff.StaffOnly), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_team = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/middleware/team", templstackr_team.Member), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -356,6 +372,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/{}",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

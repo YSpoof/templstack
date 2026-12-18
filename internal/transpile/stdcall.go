@@ -26,6 +26,7 @@ var stdCalls = map[[2]string]string{
 	{"strings", "ToUpper"}:     "toUpper",
 	{"strings", "ToLower"}:     "toLower",
 	{"strconv", "Itoa"}:        "itoa",
+	{"strconv", "FormatBool"}:  "formatBool",
 	{"net/url", "QueryEscape"}: "queryEscape",
 	{"net/url", "PathEscape"}:  "pathEscape",
 	{templPath, "URL"}:         "url",

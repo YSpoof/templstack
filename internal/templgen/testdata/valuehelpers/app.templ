@@ -1,0 +1,27 @@
+package valuehelpers
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers/kit"
+)
+
+// Home calls Form, whose {{ }} declare plain values with the value helpers
+// of package rx, and kit.Submit, which declares one with If.
+//
+//templstack:page
+templ Home() {
+	@Form(true, 3)
+	@kit.Submit(false)
+}
+
+// Form's declarations are plain values: the browser computes them as the
+// server does.
+templ Form(edit bool, n int) {
+	{{ verb := If(edit, "Atualizar", "Criar") }}
+	{{ count := Format(n) }}
+	{{ items := Append([]int{1}, n) }}
+	{{ parsed := ParseInt("12") }}
+	<p>{ verb } { count } { len(items) } { parsed.Value }</p>
+	<p>{ If(edit, "a", "b") }</p>
+}

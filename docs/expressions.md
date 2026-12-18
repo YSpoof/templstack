@@ -78,7 +78,7 @@ Calls:
 | `f(args)` | call of a function value declared inside the expression |
 | `lineTotal(a, b)` | call of a function of the same package; see "Package functions" in `docs/functions.md` |
 | `masks.CPF(s)` | call of an exported function of another package of the same module, under the same rules; see "Functions of other packages" in `docs/functions.md` |
-| `strings.HasPrefix`, `HasSuffix`, `Contains`, `ContainsAny`, `Index`, `ReplaceAll`, `Split`, `TrimSpace`, `TrimPrefix`, `Join`, `strconv.Itoa` | Go's result; see "Strings and parsing" in `docs/functions.md` |
+| `strings.HasPrefix`, `HasSuffix`, `Contains`, `ContainsAny`, `Index`, `ReplaceAll`, `Split`, `TrimSpace`, `TrimPrefix`, `Join`, `strconv.Itoa`, `strconv.FormatBool` | Go's result; see "Strings and parsing" in `docs/functions.md` |
 | `format.Date`, `Number`, `Decimal`, `Money`, `Fixed`, `Plural`, `UpperFirst` | `string`, the same text on both sides, `""` for an argument out of the domain; see `docs/format.md` |
 | `strings.ToUpper`, `strings.ToLower`, `url.QueryEscape`, `url.PathEscape`, `templ.URL` | Go's result, from twins on Go's own tables (Go's Unicode case mapping, not JavaScript's); see `docs/format.md` |
 | `ParseInt(s)` | a `ParsedInt{Value int; OK bool}`; see "Strings and parsing" in `docs/functions.md` |

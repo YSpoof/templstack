@@ -1,6 +1,7 @@
 package render
 
 import (
+	"mime/multipart"
 	"net/http/httptest"
 	"reflect"
 	"strings"
@@ -8,7 +9,8 @@ import (
 )
 
 // outcomeInput is a form's input with a sensitive field and rows;
-// outcomeStored one with a stored file field, which does not travel.
+// outcomeStored one with a stored file field and a file field, which do not
+// travel.
 type (
 	outcomeInput struct {
 		Title    string
@@ -19,8 +21,9 @@ type (
 		Items    []struct{ Name string }
 	}
 	outcomeStored struct {
-		Title string
-		Cover StoredFile
+		Title  string
+		Cover  StoredFile
+		Avatar *multipart.FileHeader
 	}
 )
 
@@ -96,18 +99,18 @@ func TestOutcomeMemberLeavesSecretsOut(t *testing.T) {
 	}
 }
 
-// A stored file field never reaches member o: not as a text, and its input,
-// which does not travel, is null.
+// A stored file field and a file field never reach member o: not as a
+// text, and the input travels without them: the other fields come back.
 func TestOutcomeMemberLeavesStoredOut(t *testing.T) {
 	withOutcomeSpec[outcomeStored](t)
 	withFormsInBrowser(t, true, nil)
-	in := outcomeStored{Title: "t", Cover: StoredFile{Ref: "secret-ref", Name: "c.png"}}
-	o := &FormOutcome{Name: "f", Input: reflect.ValueOf(in), Texts: map[string][]string{"Title": {"t"}, "Cover": {"secret-ref"}}}
-	if got, want := outcomeTable(t, o), `<!--ts= {"o":[["f","",{"Title":["t"]},null]]}-->`; got != want {
+	in := outcomeStored{Title: "t", Cover: StoredFile{Ref: "secret-ref", Name: "c.png"}, Avatar: &multipart.FileHeader{Filename: "a.png"}}
+	o := &FormOutcome{Name: "f", Input: reflect.ValueOf(in), Texts: map[string][]string{"Title": {"t"}, "Cover": {"secret-ref"}, "Avatar": {"a.png"}}}
+	if got, want := outcomeTable(t, o), `<!--ts= {"o":[["f","",{"Title":["t"]},{"Title":"t"}]]}-->`; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 	fields, _ := FormSpec("f")
-	if got := Shown(o.Input, fields).Interface().(outcomeStored); got.Cover != (StoredFile{}) || got.Title != "t" {
+	if got := Shown(o.Input, fields).Interface().(outcomeStored); got.Cover != (StoredFile{}) || got.Avatar != nil || got.Title != "t" {
 		t.Errorf("input %+v", got)
 	}
 }

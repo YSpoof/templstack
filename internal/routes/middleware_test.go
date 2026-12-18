@@ -16,10 +16,10 @@ func TestMiddlewareScenarios(t *testing.T) {
 	src := string(generate(t, "testdata/golden/middleware"))
 	const pkg = `"` + module + `testdata/golden/middleware`
 	for scenario, want := range map[string]string{
-		"root middleware first":       `templstackM = templstackui.Chain(nil, ` + pkg + `", logRequests)`,
-		"directory inside the root":   `templstackM_admin = templstackui.Chain(templstackM, ` + pkg + `/admin", templstackr_admin.RequireAdmin)`,
-		"directory without its own":   `templstackM_admin__users = templstackui.Chain(templstackM_admin, ` + pkg + `/admin/users")`,
-		"package without a function":  `templstackM_admin__jobs = templstackui.Chain(templstackM_admin, ` + pkg + `/admin/jobs")`,
+		"root middleware first":       `templstackM = templstackui.ChainErrorPages(templstackui.Chain(nil, ` + pkg + `", logRequests), `,
+		"directory inside the root":   `templstackM_admin = templstackui.ChainErrorPages(templstackui.Chain(templstackM, ` + pkg + `/admin", templstackr_admin.RequireAdmin), `,
+		"directory without its own":   `templstackM_admin__users = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, ` + pkg + `/admin/users"), `,
+		"package without a function":  `templstackM_admin__jobs = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, ` + pkg + `/admin/jobs"), `,
 		"imported for its procedures": "\t_ " + pkg + `/admin/jobs"`,
 		"page behind its chain":       `templstackPage(templstackMux, "GET /admin", true, templstackui.Behind(templstackM_admin, templstackui.Route(`,
 		"bare page keeps middleware":  `templstackPage(templstackMux, "GET /admin/print", true, templstackui.Behind(templstackM_admin, templstackui.Route(`,
@@ -84,7 +84,7 @@ func TestMiddlewareMain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `templstackM = templstackui.Chain(nil, "main", logRequests)`; !strings.Contains(string(src), want) {
+	if want := `templstackM = templstackui.ChainErrorPages(templstackui.Chain(nil, "main", logRequests), nil)`; !strings.Contains(string(src), want) {
 		t.Errorf("no %s in the handler:\n%s", want, src)
 	}
 }

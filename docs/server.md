@@ -112,7 +112,15 @@ it, a redirect drops them, and a waiting call whose page is left is not
 sent, nor one of an `Effect` whose part of the page is released. The policy
 is kept per procedure and page, not per arguments: a delete button on each
 row of a list keeps `ui.Overlap`, or a click on one row is dropped while
-another row's delete is under way.
+another row's delete is under way. So `ui.Drop` on a procedure that takes an
+argument silently drops the second of two different calls made in a row (tab
+B, then tab C before B answers: the page stays on B); when the argument
+matters, choose `ui.Latest`, which keeps the last call:
+
+```go
+var openTab = ui.NewProc1("app.openTab", openTabFn, ui.Drop)   // B then C: C is dropped, B shows
+var openTab = ui.NewProc1("app.openTab", openTabFn, ui.Latest) // B then C: B is aborted, C shows
+```
 
 `ui.Refreshes(items...)` beside a policy declares the shards and resources
 whose new content the answer carries when the function names them with
@@ -442,7 +450,9 @@ number for a status Go has no text for (499). A redirect wins over a failure,
 and a failure over the status `ui.NotFound` set; among failures the last one
 wins, even when a parent swallowed the error; a panic stays a 500. A chosen
 status is not logged. Any other status (`ui.Fail(302)`, `ui.Fail(200)`) is a
-bug: the render fails with a 500, and the log names the status.
+bug: the render fails with a 500, and the log names the status. A middleware
+answers the same way, without running the page, with
+`ui.ErrorPage(w, r, status)` (`docs/middleware.md`).
 `ui.Fail(404)` is the same as a path that names no page; `ui.NotFound(c)`
 keeps its meaning, 404 with `c`'s own HTML. The staff room of `examples/statuses`
 (`staff/layout.templ`) is for the lead of the team:
@@ -671,7 +681,8 @@ Not told: a redirect, a chosen status (`ui.Fail(403)`, `cx.Fail(409)`),
 405, 413, 414, 415: a redirect destination refused for its length alone is a
 414), a client that went away (a render that returns the context's
 error once the request's context is done is logged at debug level, and no
-error page is tried for it; a stream's function that outlives its limit after
+error page is tried for it: nothing is answered, or 503 when a deadline
+passed, as for a resource; a stream's function that outlives its limit after
 the client left is logged at debug level too), a stream the server's
 shutdown ended (`["shutdown"]`, logged at debug level, also when its function
 outlives the grace), a panic in a middleware (net/http logs it).

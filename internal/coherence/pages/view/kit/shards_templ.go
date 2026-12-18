@@ -9,6 +9,10 @@ package kit
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import (
+	"strconv"
+)
+
 import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
@@ -66,7 +70,7 @@ func Feed() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.AttrRef(ctx, "aria-busy", "5e31e88b.0", feed.Pending(), feed))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.AttrRef(ctx, "aria-busy", "5e31e88b.0", strconv.FormatBool(feed.Pending()), feed))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -104,6 +108,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of shards.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("5e31e88b", "[[(feed) => feed.pending(), [\"h\"]], [(feed) => () => { feed.refresh(); }, [\"h\"]], [(feed) => feed.failed(), [\"h\"]]]")
+	templstackui.RegisterScript("5e31e88b", "[[(feed) => $.formatBool(feed.pending()), [\"h\"]], [(feed) => () => { feed.refresh(); }, [\"h\"]], [(feed) => feed.failed(), [\"h\"]]]")
 	templstackref.RegisterCaptures("5e31e88b", [][]string{{"h"}, {"h"}, {"h"}})
 }

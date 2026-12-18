@@ -1,9 +1,11 @@
 package kit
 
+import "strconv"
+
 templ Feed() {
 	<p>feed</p>
 }
 
 templ Status() {
-	<p aria-busy?={ feed.Pending() }>{ feed.Failed() }</p>
+	<p aria-busy={ strconv.FormatBool(feed.Pending()) }>{ feed.Failed() }</p>
 }

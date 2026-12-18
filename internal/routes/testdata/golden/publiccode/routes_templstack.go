@@ -251,11 +251,11 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM = templstackui.PublicCodeChain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode", resolveVisitor)
-var templstackM_kit = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode/kit")
-var templstackM_members = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode/members", templstackr_members.RequireMember)
-var templstackM_members__admin = templstackui.Chain(templstackM_members, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode/members/admin", templstackr_members__admin.RequireAdmin)
-var templstackM_news = templstackui.PublicCodeChain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode/news", templstackr_news.CountViews)
+var templstackM = templstackui.ChainErrorPages(templstackui.PublicCodeChain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode", resolveVisitor), nil)
+var templstackM_kit = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode/kit"), nil)
+var templstackM_members = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode/members", templstackr_members.RequireMember), nil)
+var templstackM_members__admin = templstackui.ChainErrorPages(templstackui.Chain(templstackM_members, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode/members/admin", templstackr_members__admin.RequireAdmin), nil)
+var templstackM_news = templstackui.ChainErrorPages(templstackui.PublicCodeChain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/publiccode/news", templstackr_news.CountViews), nil)
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.

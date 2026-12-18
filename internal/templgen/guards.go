@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"fmt"
 	"io/fs"
 	"maps"
 	"path/filepath"
@@ -33,12 +34,28 @@ type treeGuards struct {
 	err error
 }
 
-// guardStop returns why the tables that the form f of another package
-// refers to, or the handles of their own packages that it and the forms it
-// calls read (a read that is no marker is no entry of a table), keep a
-// block of the file, or a view when page, from rendering f in the browser:
-// the middleware and the reason, for stopGuarded; or "".
-func (r *rewriter) guardStop(f *componentForm, page bool) string {
+// guardWhy is why a package's code may not be rendered by a block or a
+// view: the middleware and the reason, or the root of a route tree that
+// does not generate, whose middleware cannot be read. The tree's own error
+// is no part of it: generating the tree reports that.
+type guardWhy struct{ guard, tree string }
+
+// stop returns the stop of a call or a placement of the package pkg: the
+// format, given name, pkg and the middleware, for a guard; the unread
+// format, given name, pkg and the tree, for a tree that does not generate.
+func (w guardWhy) stop(format, unread, name, pkg string) string {
+	if w.tree != "" {
+		return fmt.Sprintf(unread, name, pkg, w.tree)
+	}
+	return fmt.Sprintf(format, name, pkg, w.guard)
+}
+
+// guardStop returns the stop that the tables that the form f of another
+// package refers to, or the handles of their own packages that it and the
+// forms it calls read (a read that is no marker is no entry of a table),
+// put on a block of the file, or a view when page, that calls f as name:
+// stopGuarded or stopTreeUnread; or "".
+func (r *rewriter) guardStop(f *componentForm, name string, page bool) string {
 	here := filepath.Dir(r.f.templPath)
 	dirs := map[string]bool{}
 	for _, dir := range f.tables {
@@ -52,25 +69,29 @@ func (r *rewriter) guardStop(f *componentForm, page bool) string {
 		}
 	}
 	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
-		if why := r.f.gen.guardOf(dir, r.pkgPath, page, false); why != "" {
-			return why
+		why := r.f.gen.guardOf(dir, r.pkgPath, page, false)
+		switch {
+		case why.tree != "":
+			pkg, _ := importPath(dir)
+			return fmt.Sprintf(stopTreeUnread, name, pkg, why.tree)
+		case why.guard != "":
+			return fmt.Sprintf(stopGuarded, name, why.guard)
 		}
 	}
 	return ""
 }
 
 // guardOf returns why a block of the package caller, or a view when page,
-// may not render the code of the package in dir: the middleware and the
-// reason, for stopGuarded, or for stopGuardedCode when markup, the code a
-// component's markup is; or "". A block's package must be served at or
-// below the guard's directory. A view loads the tables of its own code
-// group only, which the guard must be; markup it holds itself, served
-// through its group's whole chain, which runs the guard when the guard's
-// directory is at or above its group's.
-func (g *Generator) guardOf(dir, caller string, page, markup bool) string {
+// may not render the code of the package in dir (stopGuardedCode when
+// markup, the code a component's markup is), or the zero value. A block's
+// package must be served at or below the guard's directory. A view loads
+// the tables of its own code group only, which the guard must be; markup
+// it holds itself, served through its group's whole chain, which runs the
+// guard when the guard's directory is at or above its group's.
+func (g *Generator) guardOf(dir, caller string, page, markup bool) guardWhy {
 	callee, err := importPath(dir)
 	if err != nil {
-		return "a package the generator cannot place: " + err.Error()
+		return guardWhy{guard: "a package the generator cannot place: " + err.Error()}
 	}
 	for _, root := range g.treesOf(dir) {
 		t := g.tree(root)
@@ -78,7 +99,7 @@ func (g *Generator) guardOf(dir, caller string, page, markup bool) string {
 		case t.err != nil && root != routeRoot(dir) && !g.attachedBy(root, callee):
 			continue // provably outside the tree: not below it, not attached
 		case t.err != nil:
-			return "the route tree " + root + ", which does not generate: " + firstLine(t.err)
+			return guardWhy{tree: root}
 		}
 		_, guard, in := t.out.CodeGuard(callee)
 		if !in || guard == "" {
@@ -87,14 +108,14 @@ func (g *Generator) guardOf(dir, caller string, page, markup bool) string {
 		served, own, ok := t.out.CodeGuard(caller)
 		switch {
 		case page && markup && !routes.Under(own, guard):
-			return guard + ", which does not guard the view of this page"
+			return guardWhy{guard: guard + ", which does not guard the view of this page"}
 		case page && !markup && own != guard:
-			return guard + ", which is not the code group of the page's view"
+			return guardWhy{guard: guard + ", which is not the code group of the page's view"}
 		case !ok || !routes.Under(served, guard):
-			return guard + ", which does not run for every page of this package"
+			return guardWhy{guard: guard + ", which does not run for every page of this package"}
 		}
 	}
-	return ""
+	return guardWhy{}
 }
 
 // treesOf returns the roots of the route trees the package in dir may

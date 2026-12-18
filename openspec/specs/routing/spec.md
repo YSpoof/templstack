@@ -1941,3 +1941,74 @@ that takes the parameter with the same type SHALL be accepted.
 #### Scenario: A type followed by a comment
 - **WHEN** `//templstack:param id int/**/` (or `int//x`) stands above a directory's package clause, or `string/**/`
 - **THEN** the handler reads the value with the `int` (or `string`) reader, the link writes it as an `int` (or `string`), and a page `Post(id int)` below is accepted (`internal/routes` `TestDirectoryParameterTypeAsParsed`)
+
+### Requirement: A middleware answers with the error page
+A directory's middleware SHALL be able to answer with `ui.ErrorPage(w, r,
+status)`, a status from 400 to 599, instead of handing the request on: the
+answer of a page of its directory failing with the status, the error page of
+that directory or the nearest above it inside the layouts above it, never a
+layout or error page of a directory whose middleware has not run. The status
+SHALL be neither logged nor told to the error hook.
+
+#### Scenario: A guard above the page's directory refuses
+- **WHEN** the root's middleware calls `ui.ErrorPage(w, r, 404)` for a page of `admin`, whose directory has its own middleware, layout and error page
+- **THEN** the answer is 404 with the root's error page in the root's layout, without the admin layout or error page, on a document load, a navigation in place and a view navigation (`ui` `TestErrorPageFromMiddleware`, `internal/routes/handlertest` `TestErrorPageOfTheGuard`)
+
+#### Scenario: The page's own guard refuses
+- **WHEN** admin's middleware calls `ui.ErrorPage(w, r, 404)` for a page of `admin/reports`, which has a layout and an error page and no middleware
+- **THEN** the answer is admin's error page inside the root's and admin's layouts, without that of reports, the same as a page of admin failing with 404
+
+#### Scenario: A view navigation
+- **WHEN** a view navigation's page chain answers with `ui.ErrorPage`
+- **THEN** no read of the page runs, and the runtime shows the error page in place with no further request and keeps the route's view (`browser` `navigate.viewErrorPage.test.mjs`)
+
+#### Scenario: A request that reads no page
+- **WHEN** the middleware calls it for a page data request without navigation, a form submission or a request of an endpoint's chain
+- **THEN** the answer is the plain status, as `http.Error` writes it (`ui` `TestErrorPageWhereNoPageIsRead`)
+
+#### Scenario: A cookie the guard set
+- **WHEN** the middleware sets a cookie, then calls `ui.ErrorPage`
+- **THEN** the answer carries the cookie (`ui` `TestErrorPageFromMiddleware`)
+
+#### Scenario: A handler generated before
+- **WHEN** a chain carries no error pages
+- **THEN** the answer is the plain status and the process logs once, at WARN, that the tree is to be generated again (`ui` `TestErrorPageOldChain`)
+
+### Requirement: A middleware names the request it serves
+`ui.IsDataRequest(r)` SHALL be true for a page data request, a `POST` to a
+page's URL with `X-Templstack-Data: 1`, and `ui.IsViewNavigation(r)` for such a
+request that is a view navigation, with `X-Templstack-Navigate: 1` and the
+frame digest of the page on screen, to a page whose view the browser renders.
+Both SHALL be false for a document load, a `GET` navigation, a form submission
+and a procedure call, and `IsViewNavigation` false for a page data request
+that carries no frame digest. In the chain of a resource run for one of its
+reads both SHALL be false: that request is the endpoint's. They read headers,
+which any client can send, so they SHALL NOT decide access.
+
+#### Scenario: Each kind of request
+- **WHEN** a middleware of the page's chain and one of a resource's record what the two functions say for a document load, a `GET` navigation, a page data request, a view navigation and a page data request with `X-Templstack-Navigate` and no frame
+- **THEN** the page's chain sees neither, neither, the first only, both, and the first only; the resource's chain sees neither in each (`ui` `TestIsDataRequestAndViewNavigation`)
+
+#### Scenario: A form submission and a procedure call
+- **WHEN** a form submission with `X-Templstack-Navigate: 1` and a procedure call are asked
+- **THEN** neither is a data request or a view navigation (`ui` `TestIsDataRequestAndViewNavigation`)
+
+### Requirement: A middleware has a view navigation answered with the page
+`ui.AnswerWithPage(ctx)`, called by a middleware of a page's chain with the
+request's context before it hands the request on, SHALL have the view
+navigation it serves answered with the whole page: the bytes of the page's
+`GET` navigation answer, with the headers and status the answer has when no
+frame is on screen, so that no read runs behind its resource's chain, the
+page function and each read run once, and the page's render reads with the
+context the page's chain handed on. On any other request it SHALL do nothing:
+a `GET` navigation, a page data request without navigation, a resource's
+endpoint, and a call from a resource's chain, which runs once the page's chain
+ran, SHALL be answered as without it.
+
+#### Scenario: The whole page
+- **WHEN** a page chain's middleware that stores a viewer `rotated` in the context calls `AnswerWithPage` for a view navigation whose resource's chain stores `arrived`
+- **THEN** the answer equals the `GET` navigation's, shows `rotated`, carries the build header and the fallback's `Content-Type` and `Cache-Control`, and the page function and the read run once each; without the call the answer is the frame document with `arrived` and no `rotated` (`ui` `TestAnswerWithPage`)
+
+#### Scenario: Any other request
+- **WHEN** the same middleware calls it on a `GET` navigation, a page data request, the resource's endpoint, and (as a resource's chain's middleware) on a view navigation
+- **THEN** the first shows `rotated` as always, the page data request and the endpoint answer as without the call, and the view navigation is answered with its frame document (`ui` `TestAnswerWithPageElsewhere`)

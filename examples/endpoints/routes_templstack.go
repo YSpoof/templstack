@@ -278,6 +278,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/posts/{}",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 	Views: map[string]string{
 		"/posts/{id}": "github.com/yspoof/templstack/examples/endpoints/posts.Post",
 		"/{$}":        "github.com/yspoof/templstack/examples/endpoints.Home",

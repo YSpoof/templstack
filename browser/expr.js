@@ -394,6 +394,11 @@ export const join = (parts, sep) => parts.join(sep);
 export const itoa = (n) => String(n);
 
 /**
+ * strconv.FormatBool: "true" or "false".
+ */
+export const formatBool = (b) => String(b);
+
+/**
  * rx.ParseInt: ASCII digits after an optional sign, in the 64-bit range.
  * The pattern comes first: BigInt also accepts spaces, prefixes and "".
  */

@@ -71,11 +71,18 @@ func save(cx *ui.Cx, in Post) error { /* attach in.Cover.Ref, once */ }
   crosses complete, a visitor replaying the request): do nothing unless the
   upload is still pending. It also runs once when the framework refuses
   `Begin`'s answer (too many parts, a bad URL or header) and its `Ref` is
-  valid: the upload may exist at the store.
+  valid: the upload may exist at the store. The browser's abort request is
+  answered `204` whatever `Abort` does, once it ran for each token: a
+  `cx.Fail` or `cx.Redirect` in it is ignored, not logged; a panic is
+  logged and the next token's `Abort` still runs. Only the checks of the
+  request answer otherwise, as for every hook, and `400` for no token or
+  too many. The runtime reads no answer of it: it may be sent as the page
+  leaves.
 - An error of `Begin`, `Sign` or `Complete` made of `ui.Invalid` fails the
   file, its message shown at once; any other is a 500, logged.
   `cx.Fail(status)` answers its status; a panic, or `cx.Redirect`,
-  `cx.Stay`, `cx.Emit` or `cx.Refresh` in a hook is a 500, logged.
+  `cx.Stay`, `cx.Emit` or `cx.Refresh` in one of those hooks is a 500,
+  logged (`Abort`: above).
   `ui.Flash` in a hook panics.
 - Panics at start, naming the form: `Direct` without a `StoredFile` field, a
   `StoredFile` field without `Direct`, `Direct` given twice, beside
@@ -136,6 +143,10 @@ chosen file is the field error `needs JavaScript to upload` (422, the
 function does not run); an empty input is a zero `StoredFile`. The same
 error answers a reference that comes twice in one submission: `Begin` must
 return a `Ref` of its own for each file.
+
+After a 422, `f.Values(...)` gives back every field the visitor sent but the
+stored file fields, on the server and in a view alike; a view cannot read
+a stored file field through it, so show the current file from a resource.
 
 ## The hooks on the wire
 

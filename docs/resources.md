@@ -61,7 +61,10 @@ answer then carries the result too.
 `func(cx *ui.Cx, a A, ...) (T, error)` and options. Declare them as
 package-level variables. Names are unique in a program across procedures,
 streams and resources; the arguments and the result have the types of
-procedures. `ui.Debounce(d)`, 1 ms to 10 s: the browser waits for a pause
+procedures. `templstack generate` reports two declarations that give one
+constant name among a package it generates and the packages of the module
+that package imports; the program panics at start for any other clash, such
+as a computed name. `ui.Debounce(d)`, 1 ms to 10 s: the browser waits for a pause
 of `d` in the changes of the arguments before it asks. `ui.Live(...)` makes
 the resource live (below). `ui.Every` belongs to shards and panics here.
 

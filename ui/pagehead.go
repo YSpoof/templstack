@@ -131,6 +131,8 @@ func readBlock(b []byte, token string) ([]headElement, error) {
 		case t.closing:
 			return nil, fmt.Errorf("ui.Head holds %s without its start tag; %s", t.describe(), allowedHead)
 		case t.name == "title", (t.name == "meta" || t.name == "link") && !t.counts():
+		case t.dataBlock() != "":
+			return nil, fmt.Errorf("ui.Head holds <script type=%q>, a data block; put it in the page's body: a head that differs from page to page makes every navigation a document load", t.dataBlock())
 		case headOnly[t.name]:
 			return nil, fmt.Errorf("ui.Head holds %s, which counts toward the head digest, so pages would load as documents; put it in the layout's head", t.describe())
 		default:
@@ -162,6 +164,18 @@ func (t tag) key() string {
 		return "link " + strings.Join(strings.Fields(rel), " ")
 	}
 	return t.name
+}
+
+// dataBlock returns the type of a script element that is a data block of
+// the types the framework knows, application/ld+json or application/json,
+// stripped of ASCII white space as the HTML standard compares it; else "".
+func (t tag) dataBlock() string {
+	typ, _ := t.get("type")
+	typ = strings.Trim(typ, " \t\n\f\r")
+	if t.name != "script" || t.closing || typ != "application/ld+json" && typ != "application/json" {
+		return ""
+	}
+	return typ
 }
 
 // describe returns the tag for an error message: its name and, for meta

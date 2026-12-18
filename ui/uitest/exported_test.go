@@ -46,6 +46,7 @@ var exported = []string{
 	"Client.Live func(page *Answer, resources ...LiveResource) *Live",
 	"Client.Navigate func(path string) *Answer",
 	"Client.PageData func(path string, reads ...PageRead) *Answer",
+	"Client.PastGuards func(stand func(http.Handler) http.Handler) *Client",
 	"Client.Refresh func(p Placement, args ...any) *Answer",
 	"Client.RendersInBrowser func(pattern string) bool",
 	"Client.Resource func(resource any, args ...any) *Answer",

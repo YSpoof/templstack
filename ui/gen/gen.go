@@ -180,6 +180,20 @@ func PublicCodeChain(parent *Middleware, pkg string, middleware ...func(http.Han
 	return link.PublicCodeChain(parent, pkg, middleware...)
 }
 
+// ChainErrorPages gives m, a directory's chain, the error pages that serve
+// the directory, its own and those of the directories above it, nearest
+// first, nil for none, and returns m: ui.ErrorPage, called by a middleware
+// of the directory, renders them. The route handler wraps each Chain and
+// PublicCodeChain in it; a chain without it is one of a handler generated
+// before ui.ErrorPage, whose call answers the plain status.
+func ChainErrorPages(m *Middleware, errorPages func(r *http.Request, status int) []func() templ.Component) *Middleware {
+	if errorPages == nil {
+		errorPages = func(*http.Request, int) []func() templ.Component { return nil }
+	}
+	m.ErrorPages = errorPages
+	return m
+}
+
 // Behind returns h behind the middleware of m, the outermost first; for a
 // nil m it returns h. The request carries the chain, so a shard placed in
 // the page renders only when its own chain ran. A redirect (3xx with

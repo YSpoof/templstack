@@ -579,8 +579,16 @@ middleware runs before the arguments are read, so zero values are as good as
 any. It does not prove the check inside the function: that runs after
 decoding, on zero values, and an answer other than 200 may come from the
 function failing for them (`cx.Fail(404)` for page 0) rather than from the rule.
-Test those resources with arguments of a real record, by handle.
+Test those resources with arguments of a real record, by handle, past the
+guards (Testing the check inside the function).
 `ResourceByName` fails the test for a name the handler does not serve.
+`Resources()`, and `ResourceByName` through it, finds the route tree with a
+probe request sent through the client's handler without the client's cookies
+or headers: a wrapper around `Handler()` that answers that request itself,
+such as one that refuses anonymous requests with 401, hides the tree, and the
+test fails with `uitest.Resources: the client's handler reaches no route tree
+at /`; list and read by name on a client of the bare `Handler()`, and send the
+requests through the full handler by handle (`c.Resource(handle, args...)`).
 
 ## Forms
 
@@ -640,6 +648,48 @@ func TestSignUp(t *testing.T) {
 - Bodies are written as a browser writes them: line breaks in names and
   values as CRLF, and in a part's name or file name a quote, CR and LF
   percent-encoded.
+
+## Testing the check inside the function
+
+A declaration behind a guarded directory checks twice: the directory's
+middleware, and the check inside its function, on the visitor's arguments.
+With the plain client the guard answers first for every visitor the
+function's check would refuse. `c.PastGuards(stand)` returns a copy of `c`
+whose requests run behind `stand` wherever they would run behind a directory's
+middleware: a stand-in the test writes, which puts in the context what the
+real guard puts there for the viewer under test, and refuses nobody. Every
+helper then reaches the function, and the answer is the function's own.
+
+```go
+func TestOwnerOnly(t *testing.T) {
+	as := func(name string) func(http.Handler) http.Handler {
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				next.ServeHTTP(w, r.WithContext(owned.WithViewer(r.Context(), name)))
+			})
+		}
+	}
+	c := uitest.New(t, owned.Handler())
+	if a := c.PastGuards(as("bob")).Call(owned.Rename, "new"); a.Status != http.StatusNotFound {
+		t.Errorf("bob renames: %d", a.Status) // the function's cx.Fail(404)
+	}
+	if a := c.PastGuards(as("ann")).Resource(owned.Note); a.Status != http.StatusOK {
+		t.Errorf("ann, the owner: %d", a.Status)
+	}
+}
+```
+
+The stand-in counts as the chain that ran, so a page past the guards places
+the shards and reads the resources of its directory. Everything else stays
+real: the origin and token checks (`From` of the copy is still refused 403),
+decoding, bounds, the endpoint's request. A client `With` or `From` makes of
+the copy is past the guards too; `c` is not. The stand-in travels in the
+context of the client's requests: no request from the network can carry it.
+
+A passing test proves that the function's own check refuses that viewer, or
+answers for it. It does not prove that the real guard and the function agree
+on who the viewer is: what `stand` puts in the context is the test's claim.
+Test the guard with the plain client.
 
 ## The differential test of page views
 

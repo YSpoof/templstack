@@ -25,7 +25,8 @@ import (
 // it, a string a string, a bool a boolean, a slice an array (a nil slice
 // too) and a struct an object holding exactly its fields under their Go
 // names. Numbers travel as strings because JSON numbers lose 64-bit
-// integers and cannot say NaN.
+// integers and cannot say NaN. A struct's file and stored file fields never
+// travel (leftOut): it travels without them, as if it had none.
 
 // maxValueDepth bounds how deeply structs and slices nest: at most this
 // many levels, an empty struct counting as one, as parseDescriptor and the
@@ -78,9 +79,12 @@ func descriptorAt(t reflect.Type, depth int) (string, error) {
 		elem, err := descriptorAt(t.Elem(), depth+1)
 		return "[" + elem + "]", err
 	case reflect.Struct:
-		fields := make([]string, t.NumField())
-		for i := range fields {
+		var fields []string
+		for i := range t.NumField() {
 			f := t.Field(i)
+			if leftOut(f.Type) {
+				continue
+			}
 			if !f.IsExported() || f.Anonymous || f.Tag != "" {
 				return "", fmt.Errorf("%s: field %s is unexported, embedded or tagged", t, f.Name)
 			}
@@ -88,11 +92,22 @@ func descriptorAt(t reflect.Type, depth int) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			fields[i] = f.Name + ":" + d
+			fields = append(fields, f.Name+":"+d)
 		}
 		return "{" + strings.Join(fields, ",") + "}", nil
 	}
 	return "", fmt.Errorf("type %s is not a value of the reactive vocabulary%s", t, convertClause(t))
+}
+
+// leftOut reports the type of a struct field that never travels: a file
+// field (*multipart.FileHeader) or a stored file field (StoredFile), one
+// file or a slice of them. The browser has no value for a file, and a form
+// never gives one back (Shown). transpile's leftOut is the twin.
+func leftOut(t reflect.Type) bool {
+	if t.Kind() == reflect.Slice {
+		t = t.Elem()
+	}
+	return t == fileType || t == storedType
 }
 
 // convertClause names what to write instead of a sized or unsigned integer
@@ -158,10 +173,15 @@ func appendEncoded(dst []byte, v reflect.Value) []byte {
 	// A struct.
 	t := v.Type()
 	dst = append(dst, '{')
+	first := true
 	for i := range v.NumField() {
-		if i > 0 {
+		if leftOut(t.Field(i).Type) {
+			continue
+		}
+		if !first {
 			dst = append(dst, ',')
 		}
+		first = false
 		dst, _ = jsontext.AppendQuote(dst, t.Field(i).Name)
 		dst = append(dst, ':')
 		dst = appendEncoded(dst, v.Field(i))
@@ -348,6 +368,17 @@ func (d *decoder) slice(out reflect.Value) error {
 	return err
 }
 
+// travelling returns the number of fields of the struct type t that travel.
+func travelling(t reflect.Type) int {
+	n := 0
+	for i := range t.NumField() {
+		if !leftOut(t.Field(i).Type) {
+			n++
+		}
+	}
+	return n
+}
+
 // object reads the fields of an object whose { was read. The decoder
 // refuses repeated names itself.
 func (d *decoder) object(out reflect.Value) error {
@@ -363,7 +394,7 @@ func (d *decoder) object(out reflect.Value) error {
 		}
 		name := tok.String()
 		f, ok := t.FieldByName(name)
-		if !ok || len(f.Index) != 1 {
+		if !ok || len(f.Index) != 1 || leftOut(f.Type) {
 			return fmt.Errorf("unknown field %.40q", name)
 		}
 		if err := d.value(out.Field(f.Index[0])); err != nil {
@@ -371,8 +402,8 @@ func (d *decoder) object(out reflect.Value) error {
 		}
 		found++
 	}
-	if found != out.NumField() {
-		return fmt.Errorf("%d of the %d fields of %s", found, out.NumField(), t)
+	if want := travelling(t); found != want {
+		return fmt.Errorf("%d of the %d fields of %s", found, want, t)
 	}
 	_, err := d.dec.ReadToken() // }
 	return err

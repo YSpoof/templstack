@@ -21,7 +21,7 @@ var fixtureRoots = []string{
 	"internal/perf", "internal/coherence", "internal/gate", "cmd/templstack/testdata/tree", "cmd/templstack/testdata/routetree",
 	"ui/uitest/internal/markform/plain", "ui/uitest/internal/markform/marked", "ui/uitest/internal/shardheld", "internal/differ/testdata/landing",
 	"internal/differ/testdata/drift", "internal/browsercases", "internal/routes/handlertest/testdata/csrlayout", "internal/templgen/pagetest",
-	"ui/uitest/internal/slashed", "ui/uitest/internal/args",
+	"ui/uitest/internal/slashed", "ui/uitest/internal/args", "ui/uitest/internal/owned", "ui/uitest/internal/slasherr", "ui/uitest/internal/ownedup",
 }
 
 // Every directory of the repository with committed generated code (each

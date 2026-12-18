@@ -10,6 +10,8 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
 )
 
@@ -91,7 +93,7 @@ func loudButton(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "aria-busy", "30a36d86.0", kit.Loud.Pending(), kit.Loud))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "aria-busy", "30a36d86.0", strconv.FormatBool(kit.Loud.Pending()), kit.Loud))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -116,7 +118,7 @@ func loudButton(s string) templ.Component {
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(s)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/foreignhandles.templ`, Line: 22, Col: 109}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/foreignhandles.templ`, Line: 24, Col: 128}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
@@ -134,7 +136,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of foreignhandles.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("30a36d86", "[[(Loud) => Loud.pending(), [\"p\"]], [(Loud, s) => async () => { (await Loud.call(s)); }, [\"p\", \"t\"]]]")
+	templstackui.RegisterScript("30a36d86", "[[(Loud) => $.formatBool(Loud.pending()), [\"p\"]], [(Loud, s) => async () => { (await Loud.call(s)); }, [\"p\", \"t\"]]]")
 	templstackref.RegisterCaptures("30a36d86", [][]string{{"p"}, {"p", "t"}})
 	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageForeignHandles", "(() => {\nconst k0 = () => (b, v_Loud, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"aria-busy\", false, \"30a36d86.0\", [v_Loud]);\no += b.on(\"e\", \"click\", \"30a36d86.1\", [v_Loud, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\no += b.component(k0, c0, (\"a & <b>\"));\no += \"<div>\";\no += b.component(k0, c0, (\"c\"));\no += \"</div>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"templstackh0.Loud"}, func() []any { return []any{templstackh0.Loud} })
 }

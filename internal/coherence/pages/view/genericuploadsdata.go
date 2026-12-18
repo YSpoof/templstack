@@ -1,6 +1,10 @@
 package view
 
-import "github.com/yspoof/templstack/ui"
+import (
+	"mime/multipart"
+
+	"github.com/yspoof/templstack/ui"
+)
 
 // Photo and Doc are the inputs of two forms with a file field, for a
 // generic upload widget; both upload straight to storage, so the suite's
@@ -23,6 +27,17 @@ var Photos = ui.NewForm("pages.photo", func(cx *ui.Cx, in Photo) error {
 var Docs = ui.NewForm("pages.doc", func(cx *ui.Cx, in Doc) error {
 	return ui.Invalid("Title", `<taken> & "gone"`)
 }, ui.Direct(direct))
+
+// Avatar is the input of a form with a file field, which takes multipart
+// submissions; it always fails, with an error on its text field.
+type Avatar struct {
+	Name    string
+	Picture *multipart.FileHeader
+}
+
+var Avatars = ui.NewForm("pages.avatar", func(cx *ui.Cx, in Avatar) error {
+	return ui.Invalid("Name", `<short> & "bad"`)
+})
 
 // direct is the hooks of both forms, never called.
 var direct = ui.DirectUpload{

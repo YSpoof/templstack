@@ -1,0 +1,68 @@
+== warnings
+
+== verdicts
+testdata/valuehelpers.Home: stop= navigation=
+testdata/valuehelpers.Over: stop= navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Home
+(() => {
+const k0 = () => (b, v_edit, v_n) => {
+let o = "";
+const v_verb = ((edit) => $.cond(edit, "Atualizar", "Criar"))(v_edit);
+const v_count = ((n) => $.text(n))(v_n);
+const v_items = ((n) => $.append([1n], [n]))(v_n);
+const v_parsed = ($.parseInteger("12"));
+o += "<p>";
+o += b.esc(((verb) => verb)(v_verb));
+o += " ";
+o += b.esc(((count) => count)(v_count));
+o += " ";
+o += b.esc(String(((items) => $.length(items))(v_items)));
+o += " ";
+o += b.esc(String(((parsed_Value) => parsed_Value)(v_parsed["Value"])));
+o += "</p><p>";
+o += b.esc(((edit) => $.cond(edit, "a", "b"))(v_edit));
+o += "</p>";
+return o;
+};
+const k1 = () => (b, v_edit) => {
+let o = "";
+const v_verb = ((edit) => $.cond(edit, "Atualizar", "Criar"))(v_edit);
+o += "<button type=\"submit\">";
+o += b.esc(((verb) => verb)(v_verb));
+o += "</button>";
+return o;
+};
+return [() => (b) => {
+let o = "";
+o += b.component(k0, (true), (3n));
+o += b.component(k1, (false));
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+// github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Over
+(() => {
+return [() => (b) => {
+let o = "";
+const v_open = b.state("b", (false));
+const v_label = ((open) => $.cond(open.get(), "open", "closed"))(v_open);
+o += "<p>";
+o += b.esc(((label) => label)(v_label));
+o += "</p><button";
+o += b.on("e", "click", "b8748197.0", [v_open]);
+o += ">toggle</button>";
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Home"); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Home", "(() => {\nconst k0 = () => (b, v_edit, v_n) => {\nlet o = \"\";\nconst v_verb = ((edit) => $.cond(edit, \"Atualizar\", \"Criar\"))(v_edit);\nconst v_count = ((n) => $.text(n))(v_n);\nconst v_items = ((n) => $.append([1n], [n]))(v_n);\nconst v_parsed = ($.parseInteger(\"12\"));\no += \"<p>\";\no += b.esc(((verb) => verb)(v_verb));\no += \" \";\no += b.esc(((count) => count)(v_count));\no += \" \";\no += b.esc(String(((items) => $.length(items))(v_items)));\no += \" \";\no += b.esc(String(((parsed_Value) => parsed_Value)(v_parsed[\"Value\"])));\no += \"</p><p>\";\no += b.esc(((edit) => $.cond(edit, \"a\", \"b\"))(v_edit));\no += \"</p>\";\nreturn o;\n};\nconst k1 = () => (b, v_edit) => {\nlet o = \"\";\nconst v_verb = ((edit) => $.cond(edit, \"Atualizar\", \"Criar\"))(v_edit);\no += \"<button type=\\\"submit\\\">\";\no += b.esc(((verb) => verb)(v_verb));\no += \"</button>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\no += b.component(k0, (true), (3n));\no += b.component(k1, (false));\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+== over_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Over"); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/valuehelpers.Over", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_open = b.state(\"b\", (false));\nconst v_label = ((open) => $.cond(open.get(), \"open\", \"closed\"))(v_open);\no += \"<p>\";\no += b.esc(((label) => label)(v_label));\no += \"</p><button\";\no += b.on(\"e\", \"click\", \"b8748197.0\", [v_open]);\no += \">toggle</button>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)

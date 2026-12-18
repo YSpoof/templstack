@@ -262,6 +262,7 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	for _, f := range list {
 		f.sources, f.declarations, f.gen, f.collect = sources, declarations, g, g.collectAll
 	}
+	errs = append(errs, nameClashes(pkg, sources, root)...)
 
 	// Plain templ expressions that read state become markers; the files
 	// that changed are generated and checked again.

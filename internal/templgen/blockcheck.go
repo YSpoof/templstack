@@ -52,6 +52,7 @@ const (
 	stopUnresolved     = "calls %s, whose package does not generate: %s"
 	stopGuarded        = "calls %s, whose expressions are behind the middleware of %s"
 	stopGuardedCode    = "calls %s of the package %s, whose code is behind the middleware of %s: its markup would be public; mark the page //templstack:server REASON to render it on the server only, move the component to a package outside that middleware, or put this package behind it"
+	stopTreeUnread     = "calls %s of the package %s, whose route tree %s does not generate (see its error): the generator cannot tell whether a middleware guards its code; fix that error, or mark the page //templstack:server REASON"
 	stopGoComponent    = "calls %s, a component written in Go"
 	stopCallee         = "calls %s, whose body %s"
 	stopChildren       = "calls %s with children"

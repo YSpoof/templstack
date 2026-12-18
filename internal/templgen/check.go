@@ -132,6 +132,7 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 			key, value, expr = a.Key, strings.TrimSpace(a.Expression.Value), &a.Expression
 		case *parser.BoolExpressionAttribute:
 			key, fixed = a.Key, false
+			f.ariaState(a.Key)
 		case *parser.SpreadAttributes:
 			pos := exprStart(a.Expression)
 			f.spreads[pos] = el

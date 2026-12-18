@@ -271,9 +271,15 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM_admin = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardbeside/admin", templstackr_admin.RequireAdmin)
-var templstackM_admin__user = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardbeside/admin/user")
-var templstackM_team__reports = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardbeside/team/reports", templstackr_team__reports.Count)
+var templstackM_admin = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardbeside/admin", templstackr_admin.RequireAdmin), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_admin, templstackE)
+})
+var templstackM_admin__user = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardbeside/admin/user"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_admin, templstackE)
+})
+var templstackM_team__reports = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardbeside/team/reports", templstackr_team__reports.Count), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -309,6 +315,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/{}/team",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

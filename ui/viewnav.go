@@ -62,7 +62,8 @@ type viewSlotKey struct{}
 // viewNavigation reports whether r, a page data request, is the one of a
 // navigation the browser renders: it carries X-Templstack-Navigate: 1 and
 // X-Templstack-Frame, to a page whose view pages.js names (navigable).
-// Any other is the page data request alone.
+// Any other is the page data request alone. IsViewNavigation exports both
+// checks.
 func viewNavigation(r *http.Request) bool {
 	return navigates(r) && r.Header.Values(frameHeader) != nil && navigable(viewOf(routeView(r)))
 }
@@ -70,8 +71,9 @@ func viewNavigation(r *http.Request) bool {
 // serveViewNavigation answers the view navigation r to the page of the
 // page function page, with its error pages: 404 unless it reached a route
 // tree's page that has a view through formPost, which checked it; the
-// page's GET navigation answer, nothing read, for an empty frame digest or
-// a flash waiting; the body (413, 400; [] for a view that reads nothing);
+// page's GET navigation answer, nothing read, for an empty frame digest, a
+// flash waiting or a middleware of the page's chain that called
+// AnswerWithPage; the body (413, 400; [] for a view that reads nothing);
 // then, behind the
 // page's chain, the reads in order as the data request runs them, whose
 // chain's answer or redirect answer is the answer; then the frame
@@ -86,8 +88,8 @@ func serveViewNavigation(rw http.ResponseWriter, r *http.Request, page func(r *h
 	}
 	get := asNavigation(r)
 	// No frame on screen, which the runtime never sends: nothing to compare,
-	// so nothing runs for it.
-	if flashHeld(r) || r.Header.Get(frameHeader) == "" {
+	// so nothing runs for it; nor when the page's chain asked for the page.
+	if flashHeld(r) || r.Header.Get(frameHeader) == "" || pageAsked(r.Context()).Load() {
 		answerPage(rw, get, page, errorPages)
 		return
 	}

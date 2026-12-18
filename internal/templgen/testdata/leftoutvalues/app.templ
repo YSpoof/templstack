@@ -1,0 +1,13 @@
+package leftoutvalues
+
+// Doc gives the visitor's title back after a refused submission, in its
+// view too: the stored file field does not travel, and Doc reads none.
+//
+//templstack:page
+templ Doc() {
+	<form { docForm.Attrs()... }>
+		<input { docForm.Field("Title")... }/>
+		<input type="file" { docForm.Field("Doc")... }/>
+		<p class="echo">{ docForm.Values(DocIn{Title: "start"}).Title }</p>
+	</form>
+}

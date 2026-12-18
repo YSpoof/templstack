@@ -1,6 +1,10 @@
 package kit
 
-import "github.com/yspoof/templstack/on"
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+)
 
 // Items is feed's component.
 templ Items() {
@@ -10,5 +14,5 @@ templ Items() {
 // Feed reads feed, a shard of this package no other package can name, in
 // an attribute, a text and a handler.
 templ Feed() {
-	<p aria-busy?={ feed.Pending() } { on.Click(func() { feed.Refresh() })... }>{ feed.Failed() }</p>
+	<p aria-busy={ strconv.FormatBool(feed.Pending()) } { on.Click(func() { feed.Refresh() })... }>{ feed.Failed() }</p>
 }

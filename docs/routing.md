@@ -250,7 +250,11 @@ page renders inside the layouts of its directory and above, with status 404. A
 page that fails (an error or a panic; the log has it, the page none) gets the
 nearest error page from its own directory, with status 500. A layout that cannot
 take a path's parameter is skipped with its error page: `/shop/abc/nothing` gets
-that of `shop`, not of `shop/item` (`golden/errorpages`).
+that of `shop`, not of `shop/item` (`golden/errorpages`). A middleware that
+refuses with `ui.ErrorPage(w, r, status)` gets the error page of its own
+directory or the nearest above, inside the layouts above it, never one of a
+directory below (`docs/middleware.md`, What a guard answers a navigation in
+place).
 
 Two directories that are not groups and give one URL (`my_admin` and `my-admin`
 are both `/my-admin`; also through a group, or parameters of other names) with

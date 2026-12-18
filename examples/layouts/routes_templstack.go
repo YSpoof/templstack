@@ -309,6 +309,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/print",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 	Views: map[string]string{
 		"/about":         "github.com/yspoof/templstack/examples/layouts/info.About",
 		"/admin":         "github.com/yspoof/templstack/examples/layouts/admin.Index",

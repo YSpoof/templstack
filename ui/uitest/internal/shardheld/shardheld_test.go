@@ -28,7 +28,7 @@ func TestHeldShardHandle(t *testing.T) {
 			a := c.Get("/")
 			body := strings.ReplaceAll(a.Body, render.PageToken(a.Body), "TOKEN")
 			for _, want := range []string{
-				`<p class="status" data-ts-0dd5303c.0="TOKEN b aria-busy [&#34;shardheld.feed&#34;]">`,
+				`<p class="status" aria-busy="false" data-ts-0dd5303c.0="TOKEN b aria-busy [&#34;shardheld.feed&#34;]">`,
 				`<!--ts$ TOKEN 0dd5303c.1 ["shardheld.feed"]-->`,
 			} {
 				if !strings.Contains(body, want) {

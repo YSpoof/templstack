@@ -1,6 +1,8 @@
 package shardforeign
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/on"
 
 	"github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin/secret"
@@ -12,5 +14,5 @@ import (
 //
 //templstack:page
 templ GuardRead() {
-	<button { on.Click(func() { secret.Secret.Refresh() })... } aria-busy?={ secret.Secret.Pending() }>{ secret.Secret.Failed() }</button>
+	<button { on.Click(func() { secret.Secret.Refresh() })... } aria-busy={ strconv.FormatBool(secret.Secret.Pending()) }>{ secret.Secret.Failed() }</button>
 }

@@ -10,6 +10,8 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/kit"
 )
 
@@ -68,7 +70,7 @@ func Renamer(s string) templ.Component {
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(s)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/foreignhandles/page/page.templ`, Line: 11, Col: 112}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/foreignhandles/page/page.templ`, Line: 13, Col: 112}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -108,7 +110,7 @@ func Watcher() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "i", templstackref.AttrRef(ctx, "aria-busy", "1f60106c.2", kit.Feed.Pending(), kit.Feed))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "i", templstackref.AttrRef(ctx, "aria-busy", "1f60106c.2", strconv.FormatBool(kit.Feed.Pending()), kit.Feed))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -134,6 +136,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of page.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("1f60106c", "[[(Rename) => Rename.pending(), [\"p\"]], [(Rename, s) => async () => { (await Rename.call(s)); }, [\"p\", \"t\"]], [(Feed) => Feed.pending(), [\"h\"]]]")
+	templstackui.RegisterScript("1f60106c", "[[(Rename) => Rename.pending(), [\"p\"]], [(Rename, s) => async () => { (await Rename.call(s)); }, [\"p\", \"t\"]], [(Feed) => $.formatBool(Feed.pending()), [\"h\"]]]")
 	templstackref.RegisterCaptures("1f60106c", [][]string{{"p"}, {"p", "t"}, {"h"}})
 }

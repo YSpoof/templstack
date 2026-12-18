@@ -59,9 +59,55 @@ const fieldPath = (form, method, path) => {
   if (typeof path !== "string" || path === "" || !isErrorKey(path)) throw new Panic(`ui: form ${JSON.stringify(form.name)}: ${method}: ${JSON.stringify(path)} is no field of the input`);
 };
 
-/** scriptElement matches the start tag of a script element in HTML. */
-const scriptElement = /<script[\s/>]/i;
+/** scriptStart matches the start of a script element's start tag in HTML. */
+const scriptStart = /<script(?=[\t\n\f\r />])/gi;
+/** tagAttribute reads the next attribute of a start tag (name and value), or its end (">"). */
+const tagAttribute = /[\t\n\f\r /]*(?:(>)|([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]*)))?)/y;
+/** scriptEnd matches what ends a data block's content. */
+const scriptEnd = /<\/script/gi;
+/**
+ * dataType matches the type of a data block the runtime knows: the HTML
+ * standard strips ASCII white space and compares ASCII case-insensitively;
+ * such a script element is never executed.
+ */
+const dataType = /^[\t\n\f\r ]*application\/(?:ld\+)?json[\t\n\f\r ]*$/i;
 let scriptReported = false;
+
+/**
+ * scriptType returns the value of the first type attribute of the start tag
+ * of a script element in s from at, undefined when it has none, with the
+ * index after the tag; null for a tag that does not end. A value written
+ * with character references is compared as written: such a script counts
+ * as executable.
+ */
+const scriptType = (s, at) => {
+  let type;
+  for (tagAttribute.lastIndex = at; ; ) {
+    const m = tagAttribute.exec(s);
+    if (!m) return null;
+    if (m[1]) return { type, end: tagAttribute.lastIndex };
+    if (type === undefined && m[2].toLowerCase() === "type") type = m[3] ?? m[4] ?? m[5] ?? "";
+  }
+};
+
+/**
+ * executableScript reports whether the HTML s holds a script element a
+ * document would execute: any but a data block of type application/ld+json
+ * or application/json, whose content runs up to the next "</script". In
+ * doubt (a tag that does not end), it does.
+ */
+export const executableScript = (s) => {
+  let after = 0;
+  for (const m of s.matchAll(scriptStart)) {
+    if (m.index < after) continue;
+    const tag = scriptType(s, m.index + m[0].length);
+    if (!tag || tag.type === undefined || !dataType.test(tag.type)) return true;
+    scriptEnd.lastIndex = tag.end;
+    if (!scriptEnd.exec(s)) return false;
+    after = scriptEnd.lastIndex;
+  }
+  return false;
+};
 
 /**
  * formMethods returns the methods of the builder b of a render with ctx that
@@ -126,10 +172,11 @@ export const formMethods = (ctx, esc) => {
     /**
      * raw writes @templ.Raw(s): s unescaped, as templ writes it. A script
      * element in it runs when the server's page loads, never after a render
-     * in the browser: in development that is reported, once.
+     * in the browser: in development that is reported, once. A data block
+     * (executableScript) never runs, and is not reported.
      */
     raw(s) {
-      if (ctx.dev && !scriptReported && scriptElement.test(s)) {
+      if (ctx.dev && !scriptReported && executableScript(s)) {
         scriptReported = true;
         console.error("templstack: templ.Raw writes a script element, which runs on a first load but never after a render in the browser");
       }

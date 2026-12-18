@@ -10,7 +10,7 @@ import (
 templ Pager(count, current int, link func(page int) string) {
 	<nav>
 		for p := 1; p <= count; p++ {
-			<a href={ templ.SafeURL(link(p)) } aria-current?={ p == current }>{ strconv.Itoa(p) }</a>
+			<a href={ templ.SafeURL(link(p)) } aria-current={ If(p == current, "page", "false") }>{ strconv.Itoa(p) }</a>
 		}
 	</nav>
 }

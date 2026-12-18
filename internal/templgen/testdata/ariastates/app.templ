@@ -1,0 +1,27 @@
+package ariastates
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Results() {
+	<p>results</p>
+}
+
+// Home writes its ARIA states with a value, and one with ?=, which is
+// reported.
+//
+//templstack:page
+templ Home() {
+	{{ current := State(ctx, 1) }}
+	for n := range 3 {
+		<a href="#" aria-current={ If(n == current.Get(), "page", "false") } { on.Click(func() { current.Set(n) })... }>{ strconv.Itoa(n) }</a>
+	}
+	<section aria-busy={ strconv.FormatBool(results.Pending()) }>
+		@results.Component()
+	</section>
+	<b aria-busy?={ results.Pending() }>old</b>
+}

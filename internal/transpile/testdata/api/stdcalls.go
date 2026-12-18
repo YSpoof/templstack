@@ -19,6 +19,7 @@ var StdCalls = map[string]any{
 	"stdStrings":    str.HasPrefix(s, "a") && str.HasSuffix(s, t) && str.Contains(s, "") && str.Index(s, ",") >= 0,
 	"stdReplace":    str.Join(str.Split(str.ReplaceAll(str.TrimSpace(s), ".", ""), ","), "|"),
 	"stdItoa":       strconv.Itoa(n),
+	"stdFormatBool": strconv.FormatBool(flag.Get()),
 	"parseValue":    rx.ParseInt(label.Get()).Value,
 	"parseOK":       rx.ParseInt(s).OK,
 	"parseDecimal":  rx.ParseDecimal(label.Get(), 2).Value,

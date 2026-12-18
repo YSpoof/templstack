@@ -288,6 +288,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/thing/{}",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 	Views: map[string]string{
 		"/broken":       "github.com/yspoof/templstack/examples/statuses.broken",
 		"/gone":         "github.com/yspoof/templstack/examples/statuses.Gone",

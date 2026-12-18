@@ -270,6 +270,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/books/{}",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 	Views: map[string]string{
 		"/books":      "github.com/yspoof/templstack/examples/routing/books.Index",
 		"/books/{id}": "github.com/yspoof/templstack/examples/routing/books.Book",

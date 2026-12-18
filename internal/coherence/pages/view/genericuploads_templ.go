@@ -24,7 +24,9 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 // PageGenericUploads uses upload widgets generic over their form's input,
 // uploadBar of this package and kit.Upload, with Photos and Docs, forms of
 // two input types: their progress, bytes and Cancel on the first render
-// and after a refused submission of either.
+// and after a refused submission of either. Each form, and Avatars, whose
+// input has a file field, gives the visitor's text back through f.Values,
+// Avatars' in a block: the file fields do not travel.
 //
 //templstack:page
 func PageGenericUploads() templ.Component {
@@ -45,7 +47,7 @@ func PageGenericUploads() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if templstackref.Dev() {
-			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericUploads", Photos, Docs); templ_7745c5c3_Err != nil {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericUploads", Photos, Docs, Avatars); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
@@ -135,7 +137,20 @@ func PageGenericUploads() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<p class=\"echo\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var2 string
+		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.FormValues(ctx, Photos, Photo{Caption: "start"}).Caption)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/genericuploads.templ`, Line: 26, Col: 66}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</p></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -143,7 +158,7 @@ func PageGenericUploads() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<form")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<form")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -161,7 +176,7 @@ func PageGenericUploads() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -169,7 +184,7 @@ func PageGenericUploads() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<input type=\"text\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<input type=\"text\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -187,7 +202,7 @@ func PageGenericUploads() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -195,7 +210,7 @@ func PageGenericUploads() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<input type=\"file\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<input type=\"file\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -213,7 +228,7 @@ func PageGenericUploads() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -225,7 +240,150 @@ func PageGenericUploads() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</form>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<p class=\"echo\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var3 string
+		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.FormValues(ctx, Docs, Doc{Title: "start"}).Title)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/genericuploads.templ`, Line: 33, Col: 58}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</p></form>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		shown := State(ctx, true)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<form")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "form", templstackref.FormRef(ctx, Avatars))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<input type=\"text\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, Avatars, "Name", "value", ""))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<input type=\"file\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, Avatars, "Picture", "", ""))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "aaaafc77.6", shown, Avatars); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if shown.Get() {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<p class=\"echo\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var4 string
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(templstackref.FormValues(ctx, Avatars, Avatar{Name: "start"}).Name)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/genericuploads.templ`, Line: 40, Col: 63}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<button type=\"button\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "aaaafc77.0", func() { shown.Set(!shown.Get()) }, shown))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, ">Toggle</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -254,53 +412,11 @@ func uploadBar[T any](f ui.Form[T], path string) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<progress max=\"1\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<progress max=\"1\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "progress", templstackref.AttrRef(ctx, "value", "aaaafc77.0", f.Progress(), f))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "></progress> <span>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templstackref.TextRef("aaaafc77.1", Format(f.Sent()), f).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, " / ")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templstackref.TextRef("aaaafc77.2", Format(f.Total()), f).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</span> ")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		{
-			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
-			templ_7745c5c3_Buffer := templ.GetBuffer()
-			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<button type=\"button\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "aaaafc77.3", func() { f.Cancel() }, f))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "progress", templstackref.AttrRef(ctx, "value", "aaaafc77.1", f.Progress(), f))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -314,7 +430,23 @@ func uploadBar[T any](f ui.Form[T], path string) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, ">Cancel</button> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "></progress> <span>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("aaaafc77.2", Format(f.Sent()), f).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, " / ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("aaaafc77.3", Format(f.Total()), f).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "</span> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -322,7 +454,33 @@ func uploadBar[T any](f ui.Form[T], path string) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<b")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<button type=\"button\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "aaaafc77.4", func() { f.Cancel() }, f))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, ">Cancel</button> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<b")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -340,15 +498,15 @@ func uploadBar[T any](f ui.Form[T], path string) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("aaaafc77.4", templstackref.FormError(ctx, f, path), f, path).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("aaaafc77.5", templstackref.FormError(ctx, f, path), f, path).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</b>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</b>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -360,8 +518,8 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of genericuploads.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("aaaafc77", "[[(f) => f.progress(), [\"F\"]], [(f) => $.text(f.sent()), [\"F\"]], [(f) => $.text(f.total()), [\"F\"]], [(f) => () => { f.cancel(); }, [\"F\"]], [(f, path) => f.error(path), [\"F\", \"t\"]]]")
-	templstackref.RegisterCaptures("aaaafc77", [][]string{{"F"}, {"F"}, {"F"}, {"F"}, {"F", "t"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericUploads", "(() => {\nconst k0 = () => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<progress max=\\\"1\\\"\";\no += b.attr(\"value\", false, \"aaaafc77.0\", [v_f]);\no += \"></progress> <span>\";\no += b.text(\"aaaafc77.1\", [v_f]);\no += \" / \";\no += b.text(\"aaaafc77.2\", [v_f]);\no += \"</span> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"aaaafc77.3\", [v_f]);\no += \">Cancel</button> <b\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"aaaafc77.4\", [v_f, v_path]);\no += \"</b>\";\nreturn o;\n};\nconst k1 = () => (b, v_f, v_class) => {\nlet o = \"\";\no += \"<p\";\no += b.cls([[((class$) => class$)(v_class), true]]);\no += \"><progress max=\\\"1\\\"\";\no += b.attr(\"value\", false, \"6442e135.0\", [v_f]);\no += b.attr(\"hidden\", false, \"6442e135.1\", [v_f]);\no += \"></progress> \";\nif (((f) => (f.total() > 0n))(v_f)) {\n  o += \"<span>\";\n  o += b.text(\"6442e135.2\", [v_f]);\n  o += \" of \";\n  o += b.text(\"6442e135.3\", [v_f]);\no += \" KiB</span> \";\n}\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"6442e135.4\", [v_f]);\no += b.on(\"e\", \"click\", \"6442e135.5\", [v_f]);\no += \">Cancel</button> <i>\";\no += b.text(\"6442e135.6\", [v_f]);\no += \"</i></p>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c0, (\"Caption\"), \"value\", \"\");\no += \"> <input type=\\\"file\\\"\";\no += b.formField(c0, (\"Image\"), \"\", \"\");\no += \">\";\no += b.component(k0, c0, (\"Caption\"));\no += b.component(k1, c0, (\"photo\"));\no += \"</form><form\";\no += b.formAttrs(c1);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c1, (\"Title\"), \"value\", \"\");\no += \"> <input type=\\\"file\\\"\";\no += b.formField(c1, (\"Body\"), \"\", \"\");\no += \">\";\no += b.component(k0, c1, (\"Title\"));\no += b.component(k1, c1, (\"doc & <b>\"));\no += \"</form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Photos", "Docs"}, func() []any { return []any{Photos, Docs} })
+	templstackui.RegisterScript("aaaafc77", "[[(shown) => () => { shown.set((!shown.get())); }, [\"sb\"]], [(f) => f.progress(), [\"F\"]], [(f) => $.text(f.sent()), [\"F\"]], [(f) => $.text(f.total()), [\"F\"]], [(f) => () => { f.cancel(); }, [\"F\"]], [(f, path) => f.error(path), [\"F\", \"t\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<p class=\\\"echo\\\">\";\n  o += b.esc(((Avatars) => $.formValues(Avatars, ({Name: \"start\"}), \"{Name:t}\").Name)(c1));\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"F\"]]]")
+	templstackref.RegisterCaptures("aaaafc77", [][]string{{"sb"}, {"F"}, {"F"}, {"F"}, {"F"}, {"F", "t"}, {"sb", "F"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericUploads", "(() => {\nconst k0 = () => (b, v_f, v_path) => {\nlet o = \"\";\no += \"<progress max=\\\"1\\\"\";\no += b.attr(\"value\", false, \"aaaafc77.1\", [v_f]);\no += \"></progress> <span>\";\no += b.text(\"aaaafc77.2\", [v_f]);\no += \" / \";\no += b.text(\"aaaafc77.3\", [v_f]);\no += \"</span> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"aaaafc77.4\", [v_f]);\no += \">Cancel</button> <b\";\no += b.errorFor(v_f, ((path) => path)(v_path), false);\no += \">\";\no += b.text(\"aaaafc77.5\", [v_f, v_path]);\no += \"</b>\";\nreturn o;\n};\nconst k1 = () => (b, v_f, v_class) => {\nlet o = \"\";\no += \"<p\";\no += b.cls([[((class$) => class$)(v_class), true]]);\no += \"><progress max=\\\"1\\\"\";\no += b.attr(\"value\", false, \"6442e135.0\", [v_f]);\no += b.attr(\"hidden\", false, \"6442e135.1\", [v_f]);\no += \"></progress> \";\nif (((f) => (f.total() > 0n))(v_f)) {\n  o += \"<span>\";\n  o += b.text(\"6442e135.2\", [v_f]);\n  o += \" of \";\n  o += b.text(\"6442e135.3\", [v_f]);\no += \" KiB</span> \";\n}\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"6442e135.4\", [v_f]);\no += b.on(\"e\", \"click\", \"6442e135.5\", [v_f]);\no += \">Cancel</button> <i>\";\no += b.text(\"6442e135.6\", [v_f]);\no += \"</i></p>\";\nreturn o;\n};\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c0, (\"Caption\"), \"value\", \"\");\no += \"> <input type=\\\"file\\\"\";\no += b.formField(c0, (\"Image\"), \"\", \"\");\no += \">\";\nb.enter(\"c0\");\no += b.component(k0, c0, (\"Caption\"));\nb.leave();\nb.enter(\"c1\");\no += b.component(k1, c0, (\"photo\"));\nb.leave();\no += \"<p class=\\\"echo\\\">\";\no += b.esc(((Photos) => $.formValues(Photos, ({Caption: \"start\"}), \"{Caption:t}\").Caption)(c0));\no += \"</p></form><form\";\no += b.formAttrs(c1);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c1, (\"Title\"), \"value\", \"\");\no += \"> <input type=\\\"file\\\"\";\no += b.formField(c1, (\"Body\"), \"\", \"\");\no += \">\";\nb.enter(\"c2\");\no += b.component(k0, c1, (\"Title\"));\nb.leave();\nb.enter(\"c3\");\no += b.component(k1, c1, (\"doc & <b>\"));\nb.leave();\no += \"<p class=\\\"echo\\\">\";\no += b.esc(((Docs) => $.formValues(Docs, ({Title: \"start\"}), \"{Title:t}\").Title)(c1));\no += \"</p></form>\";\nconst v_shown = b.state(\"b\", (true));\no += \"<form\";\no += b.formAttrs(c2);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c2, (\"Name\"), \"value\", \"\");\no += \"> <input type=\\\"file\\\"\";\no += b.formField(c2, (\"Picture\"), \"\", \"\");\no += \"> \";\no += b.block(\"aaaafc77.6\", [v_shown, c2]);\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"aaaafc77.0\", [v_shown]);\no += \">Toggle</button></form>\";\nreturn o;\n}, [\"F\", \"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Photos", "Docs", "Avatars"}, func() []any { return []any{Photos, Docs, Avatars} })
 	templstackui.RegisterUses("aaaafc77", map[int][]string{}, map[string]string{"6442e135": "906f1510", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.Upload": "1b7298c8"})
 }

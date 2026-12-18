@@ -327,6 +327,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/users/{}/likes",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 	Views: map[string]string{
 		"/colors/{hex}":       "github.com/yspoof/templstack/examples/params/colors.Color",
 		"/docs":               "github.com/yspoof/templstack/examples/params.Docs",

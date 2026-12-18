@@ -1,6 +1,7 @@
 package transpile
 
 import (
+	"go/ast"
 	"go/types"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 // dot import or an import under another name changes nothing.
 const (
 	rxPath     = "github.com/yspoof/templstack/rx"
+	renderPath = "github.com/yspoof/templstack/internal/render"
 	uiPath     = "github.com/yspoof/templstack/ui"
 	formatPath = "github.com/yspoof/templstack/format"
 	templPath  = "github.com/a-h/templ"
@@ -119,6 +121,9 @@ func kindAt(t types.Type, depth int) kind {
 func blockingField(u *types.Struct, depth int) int {
 	for i := range u.NumFields() {
 		f := u.Field(i)
+		if leftOut(f.Type()) {
+			continue
+		}
 		if !f.Exported() || f.Embedded() || u.Tag(i) != "" || !kindAt(f.Type(), depth+1).value() {
 			return i
 		}
@@ -127,12 +132,16 @@ func blockingField(u *types.Struct, depth int) int {
 }
 
 // comparable reports a value type that == accepts: no slice anywhere
-// inside.
+// inside, and no field left out (leftOut), which Go compares and the
+// browser does not hold.
 func comparable(t types.Type) bool {
 	switch kindOf(t) {
 	case sliceKind:
 		return false
 	case structKind:
+		if slices.ContainsFunc(slices.Collect(t.Underlying().(*types.Struct).Fields()), func(f *types.Var) bool { return leftOut(f.Type()) }) {
+			return false
+		}
 		for _, f := range fields(t) {
 			if !comparable(f.Type()) {
 				return false
@@ -142,9 +151,48 @@ func comparable(t types.Type) bool {
 	return true
 }
 
-// fields lists the fields of a struct type, which kindOf has accepted.
+// fields lists the fields of a struct type, which kindOf has accepted,
+// that travel: every one but those left out (leftOut).
 func fields(t types.Type) []*types.Var {
-	return slices.Collect(t.Underlying().(*types.Struct).Fields())
+	var out []*types.Var
+	for f := range t.Underlying().(*types.Struct).Fields() {
+		if !leftOut(f.Type()) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// leftOutKind names the type of a struct field that never travels, as
+// render's leftOut finds it: "file field" for a *multipart.FileHeader,
+// "stored file field" for a ui.StoredFile, one or a slice of them; "" for
+// any other. A struct travels without such fields.
+func leftOutKind(t types.Type) string {
+	if s, ok := types.Unalias(t).(*types.Slice); ok {
+		t = s.Elem()
+	}
+	if p, ok := types.Unalias(t).(*types.Pointer); ok && isNamed(p.Elem(), "mime/multipart", "FileHeader") {
+		return "file field"
+	}
+	if isNamed(t, renderPath, "StoredFile") {
+		return "stored file field"
+	}
+	return ""
+}
+
+// leftOut reports the type of a struct field that never travels
+// (leftOutKind).
+func leftOut(t types.Type) bool { return leftOutKind(t) != "" }
+
+// leftOutRead fails the read of the field sel selects, field, when it never
+// travels (leftOutKind), and reports whether it did.
+func (t *translator) leftOutRead(sel *ast.SelectorExpr, field types.Object) bool {
+	kind := leftOutKind(field.Type())
+	if kind == "" {
+		return false
+	}
+	t.fail(sel.Pos(), "reads "+sel.Sel.Name+" of "+types.ExprString(sel.X)+", a "+kind+", which does not reach the browser: show it from a resource")
+	return true
 }
 
 func elem(t types.Type) types.Type { return t.Underlying().(*types.Slice).Elem() }
@@ -176,7 +224,7 @@ func whyNotAt(t types.Type, depth int) (string, string) {
 	case *types.Struct:
 		i := blockingField(u, depth)
 		if i < 0 {
-			i = slices.IndexFunc(slices.Collect(u.Fields()), func(f *types.Var) bool { return holdsSized(f.Type()) })
+			i = slices.IndexFunc(slices.Collect(u.Fields()), func(f *types.Var) bool { return !leftOut(f.Type()) && holdsSized(f.Type()) })
 		}
 		if i < 0 {
 			return "", ""

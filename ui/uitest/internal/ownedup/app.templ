@@ -1,0 +1,31 @@
+package ownedup
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps the pages of the tree.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Owned uploads</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /: the form Upload.
+//
+//templstack:page
+templ Home() {
+	<form { Upload.Attrs()... }>
+		<input type="file" name="Cover"/>
+	</form>
+}

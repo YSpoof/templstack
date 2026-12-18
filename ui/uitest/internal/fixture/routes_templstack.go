@@ -298,9 +298,15 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM_data__guarded = templstackui.Chain(nil, "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded", templstackr_data__guarded.Guard)
-var templstackM_data__guarded__login = templstackui.Chain(templstackM_data__guarded, "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded/login")
-var templstackM_data__shares__share = templstackui.Chain(nil, "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/shares/share", templstackr_data__shares__share.RequireToken)
+var templstackM_data__guarded = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded", templstackr_data__guarded.Guard), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_data__guarded__login = templstackui.ChainErrorPages(templstackui.Chain(templstackM_data__guarded, "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded/login"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_data__shares__share = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/shares/share", templstackr_data__shares__share.RequireToken), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -341,6 +347,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/welcome",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 	Views: map[string]string{
 		"/data":                "github.com/yspoof/templstack/ui/uitest/internal/fixture/data.Index",
 		"/data/guarded":        "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded.Index",

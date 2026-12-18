@@ -370,7 +370,9 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM_admin = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/integration/admin", templstackr_admin.RequireAdmin)
+var templstackM_admin = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/internal/integration/admin", templstackr_admin.RequireAdmin), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -422,6 +424,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/upload",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 	Views: map[string]string{
 		"/account":          "github.com/yspoof/templstack/internal/integration/account.Index",
 		"/account/settings": "github.com/yspoof/templstack/internal/integration/account.Settings",

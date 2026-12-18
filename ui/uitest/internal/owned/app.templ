@@ -1,0 +1,42 @@
+package owned
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps the pages of the tree: they have a page region, so a page
+// whose body qualifies has a view.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Owned</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /: the shard Card and the form Edit.
+//
+//templstack:page
+templ Home() {
+	@Card.Component()
+	<form { Edit.Attrs()... }>
+		<input name="Title"/>
+	</form>
+}
+
+// card shows the owner's card, and fails with 404 for any other viewer.
+templ card() {
+	if Owns(ctx) {
+		<p class="card">the owner's card</p>
+	} else {
+		@ui.Fail(404)
+	}
+}

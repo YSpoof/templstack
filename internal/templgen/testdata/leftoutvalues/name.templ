@@ -1,0 +1,9 @@
+package leftoutvalues
+
+// Name reads the stored file field through f.Values, which the browser
+// does not have: its view stops.
+//
+//templstack:page
+templ Name() {
+	<p class="name">{ docForm.Values(DocIn{}).Doc.Name }</p>
+}

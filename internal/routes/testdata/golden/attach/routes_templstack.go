@@ -244,7 +244,7 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM_admin = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/attach/admin", templstackr_admin.RequireAdmin)
+var templstackM_admin = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/attach/admin", templstackr_admin.RequireAdmin), nil)
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.

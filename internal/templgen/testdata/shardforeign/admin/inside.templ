@@ -1,6 +1,10 @@
 package admin
 
-import "github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin/secret"
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/admin/secret"
+)
 
 // Inside places and reads secret.Secret behind admin's middleware: its
 // view builds.
@@ -9,5 +13,5 @@ import "github.com/yspoof/templstack/internal/templgen/testdata/shardforeign/adm
 templ Inside() {
 	@secret.Secret.Component("i")
 	@secret.Secret.Lazy("j", nil)
-	<p aria-busy?={ secret.Secret.Pending() }>inside</p>
+	<p aria-busy={ strconv.FormatBool(secret.Secret.Pending()) }>inside</p>
 }

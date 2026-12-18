@@ -1,0 +1,9 @@
+package owned
+
+// NotePage is the page for /note: the owner's note, which its view reads
+// with a page data request.
+//
+//templstack:page
+templ NotePage() {
+	<p class="note">{ Note.Get(ctx) }</p>
+}

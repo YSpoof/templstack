@@ -25,13 +25,13 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Label":         "4b486fb6",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Labelled":      "ba0566d1",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Name":          "e2cb8843",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Pager":         "904add57",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Pager":         "f1ea28e0",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Panel":         "e9584aba",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.PathError":     "7437e628",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.PlainRow":      "074d372e",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Shout":         "52df8db7",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Slots":         "482bc168",
-		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.URLPager":      "b4642c72",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.URLPager":      "d1801b64",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view/kit.Upload":        "76500dbc",
 	})
 	templstackui.RegisterHandles(map[string]any{

@@ -1,0 +1,17 @@
+package valuehelpers
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Over declares a value with If over state, as {{ x := open.Get() }}
+// would: a plain value of the first render.
+//
+//templstack:page
+templ Over() {
+	{{ open := State(ctx, false) }}
+	{{ label := If(open.Get(), "open", "closed") }}
+	<p>{ label }</p>
+	<button { on.Click(func() { open.Set(!open.Get()) })... }>toggle</button>
+}

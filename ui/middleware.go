@@ -439,26 +439,26 @@ func behind(m *link.Middleware, h http.Handler) http.Handler {
 		case r.Method == http.MethodPost && r.Header.Get(requestHeader) == "1": // a form submission of the runtime
 			rw = &redirectWriter{ResponseWriter: rw, r: r}
 		}
-		serveChain(rw, r, m, h.ServeHTTP)
+		runChain(rw, r, &target{serve: h.ServeHTTP, chain: m, route: true})
 	})
 }
 
-// compose returns serveTarget inside the middleware of m, the outermost
-// first. The innermost handler records m in the request's context, so the
-// chain counts as run only once every middleware handed the request on: a
-// page that a middleware renders to refuse does not place m's shards. The
-// middleware passed so far is recorded too (passedKey), before each
-// middleware runs, and the whole list in the innermost handler: such a page
-// may use the code of the middleware before (code.go). Each middleware runs
-// inside removeParsed.
-func compose(m *link.Middleware) http.Handler {
+// compose returns serveTarget inside run, the middleware of m or a test's
+// stand-in for it (serveChain), the outermost first. The innermost handler
+// records m in the request's context, so the chain counts as run only once
+// every middleware handed the request on: a page that a middleware renders
+// to refuse does not place m's shards. The middleware passed so far is
+// recorded too (passedKey), before each middleware runs, and m's whole
+// list in the innermost handler: such a page may use the code of the
+// middleware before (code.go). Each middleware runs inside removeParsed.
+func compose(m *link.Middleware, run []func(http.Handler) http.Handler) http.Handler {
 	list := flatten(m)
 	inner := http.Handler(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), chainKey{}, m)
 		serveTarget(rw, r.WithContext(context.WithValue(ctx, passedKey{}, list)))
 	}))
-	for i, mw := range slices.Backward(list) {
-		inner = passing(list[:i:i], removeParsed(mw(inner)))
+	for i, mw := range slices.Backward(run) {
+		inner = passing(run[:i:i], removeParsed(mw(inner)))
 	}
 	return inner
 }
@@ -496,16 +496,33 @@ func serveBehind(rw http.ResponseWriter, r *http.Request, m *link.Middleware, se
 // serveChain serves r through m's composition, built on first use and
 // shared by every route, call and shard request behind m, so a middleware
 // is constructed once per chain; the innermost handler serves serve, which
-// the request's context carries.
+// the request's context carries. A request of a test client past the
+// guards (link.StandInKey) runs behind its stand-in instead, constructed
+// for the request, and counts as having run m.
 func serveChain(rw http.ResponseWriter, r *http.Request, m *link.Middleware, serve http.HandlerFunc) {
-	composed := compositionOf(m)() // outside guards: a constructor may create a procedure, or panic
-	composed.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), targetKey{}, &target{serve: serve})))
+	runChain(rw, r, &target{serve: serve, chain: m})
+}
+
+// runChain serves r through the composition of t's chain, with t in the
+// request's context; a request past the guards runs behind its stand-in.
+func runChain(rw http.ResponseWriter, r *http.Request, t *target) {
+	var composed http.Handler
+	if stand, ok := r.Context().Value(link.StandInKey{}).(func(http.Handler) http.Handler); ok {
+		composed = compose(t.chain, []func(http.Handler) http.Handler{stand})
+	} else {
+		composed = compositionOf(t.chain)() // outside guards: a constructor may create a procedure, or panic
+	}
+	composed.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), targetKey{}, t)))
 }
 
 // target is what a request behind a chain serves once the chain handed it
-// on; used is set by the first run.
+// on: serve, behind chain; route is set for a route's handler (behind), a
+// page, an endpoint or an unknown path, where ErrorPage renders a page.
+// used is set by the first run.
 type target struct {
 	serve http.HandlerFunc
+	chain *link.Middleware
+	route bool
 	used  atomic.Bool
 }
 
@@ -517,7 +534,7 @@ func compositionOf(m *link.Middleware) func() http.Handler {
 	defer guards.Unlock()
 	f := guards.composed[m]
 	if f == nil {
-		f = sync.OnceValue(func() http.Handler { return compose(m) })
+		f = sync.OnceValue(func() http.Handler { return compose(m, flatten(m)) })
 		if guards.composed == nil {
 			guards.composed = map[*link.Middleware]func() http.Handler{}
 		}

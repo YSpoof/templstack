@@ -165,6 +165,7 @@ type TreeSpec struct {
 	Pages, Imports      []string
 	Modes               map[string]PageMode
 	Slash               bool
+	ErrorPages          func(*http.Request, int) []func() templ.Component
 }
 
 // PageMode is a page's mode, as the real one is.
@@ -228,6 +229,12 @@ func Chain(parent *Middleware, pkg string, middleware ...func(http.Handler) http
 // browser code: the stand-in serves no code, so it is Chain.
 func PublicCodeChain(parent *Middleware, pkg string, middleware ...func(http.Handler) http.Handler) *Middleware {
 	return Chain(parent, pkg, middleware...)
+}
+
+// ChainErrorPages returns m: the stand-in renders no error page for its
+// middleware.
+func ChainErrorPages(m *Middleware, _ func(*http.Request, int) []func() templ.Component) *Middleware {
+	return m
 }
 
 // Behind returns h behind m's middleware, outermost first; for nil m, h.

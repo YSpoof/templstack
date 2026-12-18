@@ -135,6 +135,24 @@ read `pages.js`, too) is that `GET` and loads the module, so every later one
 is the browser's. `templstack:navigate`'s `detail.render`
 says which one rendered: `browser`, `server` or `none` (`docs/reference.md`).
 
+A view navigation is a `POST` to the page's URL: a middleware tells it from
+a form submission by `ui.IsViewNavigation(r)` (`ui.IsDataRequest(r)` for any
+data request), never by `r.Method` alone. The page's chain runs first, then
+each read behind its resource's chain with the request as it arrived, so
+what the page's chain hands on in the context does not reach the reads. A
+middleware of the page's chain that changes the visitor for the rest of the
+request (a rotated session token) calls `ui.AnswerWithPage(r.Context())`
+before `next`: the navigation is answered with the page, as its `GET`
+navigation, whose render reads with that context, at the cost of one server
+render (`docs/middleware.md`, How often a middleware runs).
+
+A guard of the page's chain that refuses a view navigation with a plain
+answer (`http.NotFound`, a 401 or 403) gives the runtime no page of its
+build: it turns that page's view off for the document, sends the `GET`
+navigation, and loads the document when that is refused too. A redirect is
+followed in place; a page that fails with `ui.Fail` shows its error page in
+place (`docs/middleware.md`, What a guard answers a navigation in place).
+
 A derived value's expression runs on the server where the `Derived` is
 declared, so a resource it reads at page level is among the page's reads,
 sent with the navigation's request, even when only a closed block shows the
@@ -427,7 +445,10 @@ would let a data request to an exempt page reach resources that
 such a wrapper must apply to a `POST` carrying `X-Templstack-Data: 1` the
 rule it applies to `/_templstack/resource/`, or guard with the tree's own
 middleware (`//templstack:middleware`), which the framework runs in the
-endpoint's form for every read.
+endpoint's form for every read. Such a wrapper does not know the page's
+route yet: `ui.IsViewNavigation(r)` is false there, and `ui.IsDataRequest(r)`
+true only while `ui.ServerNavigation(false)` is set; the tree's middleware
+gets both right.
 
 ## Before views could navigate by default
 

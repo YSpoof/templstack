@@ -12,7 +12,9 @@ import (
 // PageGenericUploads uses upload widgets generic over their form's input,
 // uploadBar of this package and kit.Upload, with Photos and Docs, forms of
 // two input types: their progress, bytes and Cancel on the first render
-// and after a refused submission of either.
+// and after a refused submission of either. Each form, and Avatars, whose
+// input has a file field, gives the visitor's text back through f.Values,
+// Avatars' in a block: the file fields do not travel.
 //
 //templstack:page
 templ PageGenericUploads() {
@@ -21,12 +23,23 @@ templ PageGenericUploads() {
 		<input type="file" { Photos.Field("Image")... }/>
 		@uploadBar(Photos, "Caption")
 		@kit.Upload(Photos, "photo")
+		<p class="echo">{ Photos.Values(Photo{Caption: "start"}).Caption }</p>
 	</form>
 	<form { Docs.Attrs()... }>
 		<input type="text" { Docs.Field("Title")... }/>
 		<input type="file" { Docs.Field("Body")... }/>
 		@uploadBar(Docs, "Title")
 		@kit.Upload(Docs, "doc & <b>")
+		<p class="echo">{ Docs.Values(Doc{Title: "start"}).Title }</p>
+	</form>
+	{{ shown := State(ctx, true) }}
+	<form { Avatars.Attrs()... }>
+		<input type="text" { Avatars.Field("Name")... }/>
+		<input type="file" { Avatars.Field("Picture")... }/>
+		if shown.Get() {
+			<p class="echo">{ Avatars.Values(Avatar{Name: "start"}).Name }</p>
+		}
+		<button type="button" { on.Click(func() { shown.Set(!shown.Get()) })... }>Toggle</button>
 	</form>
 }
 

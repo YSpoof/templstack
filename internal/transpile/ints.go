@@ -77,7 +77,7 @@ func holdsSizedAt(t types.Type, depth int) bool {
 		return holdsSizedAt(u.Elem(), depth+1)
 	case *types.Struct:
 		for f := range u.Fields() {
-			if holdsSizedAt(f.Type(), depth+1) {
+			if !leftOut(f.Type()) && holdsSizedAt(f.Type(), depth+1) {
 				return true
 			}
 		}

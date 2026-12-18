@@ -118,9 +118,8 @@ for i, key := range keys.Get() {
 }
 ```
 
-- Write `aria-invalid` with its value, `"true"` or `"false"`: a bare
-  `aria-invalid?={ ... }` has the empty value, which WAI-ARIA reads as false,
-  so a screen reader never hears the error.
+- Write `aria-invalid` with its value, `"true"` or `"false"`, so a screen
+  reader hears the error ("ARIA states take a value" below).
 - `aria-describedby` names the error element, which is always there, hidden
   while it is empty.
 - The id defaults to the field's name. A page that renders one name twice,
@@ -277,6 +276,16 @@ the value is true. A plain `name={ boolExpr }` is templ's and writes the text
 `true` or `false`; the generator warns when it reads state. Any other value is
 written as its text form, escaped. For `value`, `checked` and `selected` the
 browser also sets the live state, keeping the cursor of an input.
+
+ARIA states take a value. An `aria-*` attribute is no boolean HTML attribute:
+WAI-ARIA reads an empty value as the default, false or undefined, so
+`aria-disabled?={ true }` announces a usable control and
+`aria-busy?={ x.Pending() }` never tells that work is under way. Write the
+value: `aria-busy={ strconv.FormatBool(x.Pending()) }` for `"true"` or
+`"false"`, `aria-current={ If(n == current, "page", "false") }` for a token.
+Both follow state in the browser as on the server; the generator warns about
+`aria-NAME?={ ... }`. In a `templ.Attributes` spread write the string too,
+`"aria-modal": "true"`: a `bool` there writes the bare name.
 
 templ escapes `&`, `<`, `>`, `'` and `"` in text and attribute values but
 writes a carriage return as it is, and an HTML parser reads it, alone or in a
@@ -677,8 +686,12 @@ white space and comments between them, which are dropped. Anything else fails
 the render, which gives 500 and the error page, with a message that names it:
 a stylesheet, a script, a `base` or a behavior `meta` (`http-equiv`,
 `viewport`) counts toward the head digest and belongs in the layout's head;
-another element, text, or an unclosed tag or comment is not allowed; a
-reactive value is refused, since the head does not update it. `ui.Head` inside
+a data block (`<script type="application/ld+json">` or `application/json`,
+structured data) belongs in the page's body, since a head that differs from
+page to page makes every navigation a document load
+(`docs/migrationrecipes.md`, 3.21 "Structured data (JSON-LD)"); another
+element, text, or an unclosed tag or comment is not allowed; a reactive value
+is refused, since the head does not update it. `ui.Head` inside
 a shard, inside another `ui.Head`, or in a document without a head element, or
 with a head the server cannot read (an unclosed comment, text in the head),
 fails the render too (`ui/pagehead_test.go`). Outside a page render, as in a

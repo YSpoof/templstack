@@ -23,6 +23,9 @@ import (
 // only what every run would compute alike from the request as it arrived,
 // the middleware's own result (the refreshed identity), never something a
 // resource may not see, such as what a run derived from the page's URL.
+// A value later runs update is kept as a pointer to a small struct, which
+// every run gets: the runs are sequential today, but guard it with a mutex
+// if one may outlive its chain (http.TimeoutHandler).
 //
 // Keys compare as context keys do: use a value of an unexported type of
 // the middleware's package. A nil or not comparable key panics, and so

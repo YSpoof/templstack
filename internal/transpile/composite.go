@@ -39,6 +39,8 @@ func (t *translator) fieldRead(sel *ast.SelectorExpr) (string, bool) {
 		return "", false
 	}
 	switch recv := s.Recv(); {
+	case t.leftOutRead(sel, s.Obj()):
+		return "", true
 	case kindOf(recv) == structKind:
 	case !s.Obj().Exported():
 		t.reject(sel.Pos(), "reading a field of "+typeName(recv)+" with the unexported field "+sel.Sel.Name+" of "+typeName(recv))
@@ -123,14 +125,18 @@ func (t *translator) structLit(e *ast.CompositeLit, typ types.Type) string {
 			}
 			name, value = id.Name, kv.Value
 		} else {
-			name = all[i].Name()
+			name = typ.Underlying().(*types.Struct).Field(i).Name()
 		}
 		given[name] = true
 		var want types.Type
-		for _, f := range all {
+		for f := range typ.Underlying().(*types.Struct).Fields() {
 			if f.Name() == name {
 				want = f.Type()
 			}
+		}
+		if kind := leftOutKind(want); kind != "" {
+			t.fail(elt.Pos(), "sets "+name+" of "+typeName(typ)+", a "+kind+", which does not reach the browser: leave it out of the literal")
+			return ""
 		}
 		parts = append(parts, key(name)+": "+t.valueAs(value, want))
 	}

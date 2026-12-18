@@ -1,6 +1,8 @@
 package view
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/on"
 
 	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
@@ -29,7 +31,7 @@ templ PageFormHandles() {
 }
 
 templ renameFrame(s string) {
-	<section aria-busy?={ Rename.Pending() } title={ s }>{ children... }</section>
+	<section aria-busy={ strconv.FormatBool(Rename.Pending()) } title={ s }>{ children... }</section>
 }
 
 templ profileOwn() {

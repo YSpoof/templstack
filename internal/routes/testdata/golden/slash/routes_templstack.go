@@ -342,12 +342,24 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash", record)
-var templstackM_a = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/a")
-var templstackM_api = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/api")
-var templstackM_links = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/links")
-var templstackM_posts = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/posts")
-var templstackM_tags = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/tags")
+var templstackM = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash", record), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_a = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/a"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_api = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/api"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_links = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/links"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_posts = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/posts"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
+var templstackM_tags = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/slash/tags"), func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+	return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+})
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -380,7 +392,10 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/tags/{}",
 	},
 	Imports: []string{},
-	Slash:   true,
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
+	Slash: true,
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

@@ -10,6 +10,8 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
 )
 
@@ -128,7 +130,7 @@ func renameFrame(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "section", templstackref.AttrRef(ctx, "aria-busy", "546a3eef.0", Rename.Pending(), Rename))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "section", templstackref.AttrRef(ctx, "aria-busy", "546a3eef.0", strconv.FormatBool(Rename.Pending()), Rename))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -139,7 +141,7 @@ func renameFrame(s string) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(s).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/formhandles.templ`, Line: 32, Col: 51}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/formhandles.templ`, Line: 34, Col: 70}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 			if templ_7745c5c3_Err != nil {
@@ -391,7 +393,7 @@ func renameButton(s string) templ.Component {
 		var templ_7745c5c3_Var8 string
 		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(s)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/formhandles.templ`, Line: 50, Col: 104}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/formhandles.templ`, Line: 52, Col: 104}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 		if templ_7745c5c3_Err != nil {
@@ -409,10 +411,10 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of formhandles.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("546a3eef", "[[(Rename) => Rename.pending(), [\"p\"]], [(Profiles) => Profiles.error(\"Name\"), [\"F\"]], [(Rename) => Rename.pending(), [\"p\"]], [(Rename) => Rename.pending(), [\"p\"]], [(Rename, s) => async () => { (await Rename.call(s)); }, [\"p\", \"t\"]]]")
+	templstackui.RegisterScript("546a3eef", "[[(Rename) => $.formatBool(Rename.pending()), [\"p\"]], [(Profiles) => Profiles.error(\"Name\"), [\"F\"]], [(Rename) => Rename.pending(), [\"p\"]], [(Rename) => Rename.pending(), [\"p\"]], [(Rename, s) => async () => { (await Rename.call(s)); }, [\"p\", \"t\"]]]")
 	templstackref.RegisterCaptures("546a3eef", [][]string{{"p"}, {"F"}, {"p"}, {"p"}, {"p", "t"}})
 	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageFormHandles", "(() => {\nconst k0 = () => (b, v_Rename, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"546a3eef.3\", [v_Rename]);\no += b.on(\"e\", \"click\", \"546a3eef.4\", [v_Rename, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n};\nconst k1 = () => (b, v_Rename, v_s) => {\nlet o = \"\";\no += \"<div>\";\no += b.component(k0, v_Rename, ((s) => s)(v_s));\no += \"</div>\";\nreturn o;\n};\nconst k2 = () => (b, v_shout, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"aria-busy\", false, \"d7a1242b.0\", [v_shout]);\no += b.on(\"e\", \"click\", \"d7a1242b.1\", [v_shout, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"!</button>\";\nreturn o;\n};\nconst k3 = () => (b, v_Rename, v_s, ch) => {\nlet o = \"\";\no += \"<section\";\no += b.attr(\"aria-busy\", false, \"546a3eef.0\", [v_Rename]);\no += \" title=\\\"\";\no += b.esc(((s) => s)(v_s));\no += \"\\\">\";\nb.enter(\"c0\");\no += ch(b);\nb.leave();\no += \"</section>\";\nreturn o;\n};\nconst k4 = () => (b, v_Profiles, v_Rename) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(v_Profiles);\no += \"><input type=\\\"text\\\"\";\no += b.formField(v_Profiles, (\"Name\"), \"value\", \"\");\no += \"><p\";\no += b.errorFor(v_Profiles, (\"Name\"), false);\no += \">\";\no += b.text(\"546a3eef.1\", [v_Profiles]);\no += \"</p><button\";\no += b.attr(\"disabled\", false, \"546a3eef.2\", [v_Rename]);\no += \">save</button></form>\";\nreturn o;\n};\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\no += b.component(k1, c0, (\"a\"));\no += b.component(k0, c0, (\"b & \\\"c\\\"\"));\no += b.component(k2, c1, (\"d\"));\no += b.component(k3, c0, (\"e\"), (b) => {\n  let o = \"\";\n  o += \"<i>child</i>\";\n  o += b.component(k0, c0, (\"f\"));\n  o += b.component(k4, c2, c0);\n  return o;\n});\no += b.island(\"lazy\", \"pages.later\", [], (b) => {\n  let o = \"\";\n  o += b.component(k0, c0, (\"fallback\"));\n  return o;\n});\no += b.component(k4, c2, c0);\nreturn o;\n}, [\"p\", \"p\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Rename", "kit.shout", "Profiles"}, func() []any {
 		return []any{Rename, templstackui.Handle("github.com/yspoof/templstack/internal/coherence/pages/view/kit.shout"), Profiles}
 	})
-	templstackui.RegisterUses("546a3eef", map[int][]string{}, map[string]string{"d7a1242b": "a2c85a43", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.Shout": "51049442"})
+	templstackui.RegisterUses("546a3eef", map[int][]string{}, map[string]string{"d7a1242b": "b2abd123", "github.com/yspoof/templstack/internal/coherence/pages/view/kit.Shout": "51049442"})
 }

@@ -120,7 +120,7 @@ arguments; the pager takes numbers and a link function:
 templ Pager(count, current int, link func(page int) string) {
 	<nav>
 		for n := 1; n <= count; n++ {
-			<a href={ templ.URL(link(n)) } aria-current?={ n == current }>{ strconv.Itoa(n) }</a>
+			<a href={ templ.URL(link(n)) } aria-current={ If(n == current, "page", "false") }>{ strconv.Itoa(n) }</a>
 		}
 	</nav>
 }
@@ -235,7 +235,7 @@ component, not to a function: call its methods in the template, or pass the valu
 component holds a shard handle with `Pending`, `Failed` and `Refresh` as for any handle (3.16):
 
 ```templ
-<button { on.Click(func() { results.Refresh() })... } aria-busy?={ results.Pending() }>again</button>
+<button { on.Click(func() { results.Refresh() })... } aria-busy={ strconv.FormatBool(results.Pending()) }>again</button>
 <p class="failed">{ results.Failed() }</p>
 ```
 
@@ -267,7 +267,7 @@ Nothing to change for the forms below; they render in the browser.
   type: `string(x)`. A `map[string]bool`: one `templ.KV` per class. A `css` template: a stylesheet class.
 - A `templ.Attributes` spread works for a literal with constant keys (values `string`, `int`, `float64`, `bool`,
   `templ.SafeURL`, `templ.KV`), a local made from one, or a parameter that callers pass so: `@Dialog(false,
-  templ.Attributes{"aria-modal": true})`. Handlers and triggers of package `on`, `Class(...)`, `Bind`, a ref's
+  templ.Attributes{"aria-modal": "true"})`. Handlers and triggers of package `on`, `Class(...)`, `Bind`, a ref's
   `Attr()` and `Join` pass as `templ.Attributer` or `templ.Attributes` parameters too (the handler runs in the
   caller's scope). A map from a resource or a helper (`{ DocumentLink()... }`, class `attrsSpread`) stops: a map never
   travels. Write `{ templ.Attributes{"target": "_blank", "rel": "noopener"}... }` at each call site, or a component with
@@ -566,3 +566,31 @@ navigation in the browser (each prints `SSR+CSR` alone):
   resource returns the rows, read in the loop's header, and each card takes its row's values:
   `for _, it := range items.Get(ctx) { @card(it.Label) }`, `templ card(label string) { <p>{ label }</p> }`. The
   header is followed, so the rows change with the resource.
+
+### 3.21 Structured data (JSON-LD)
+
+The page's resource returns the whole data block as a string; the page writes it in its body with
+`@templ.Raw(p.LD)`, universal as any `templ.Raw` of a string the browser computes (3.13). Encode the data with
+`encoding/json/v2` and `jsontext.EscapeForHTML(true)`: `<`, `>` and `&` become `\u003c`, `\u003e` and `\u0026`,
+so the data can neither end the element nor open a comment in it:
+
+```go
+func jsonLD(data any) (string, error) {
+	b, err := json.Marshal(data, jsontext.EscapeForHTML(true))
+	if err != nil {
+		return "", err
+	}
+	return `<script type="application/ld+json">` + string(b) + `</script>`, nil
+}
+```
+
+A data block (`type="application/ld+json"` or `application/json`) is never executed, so the development check of
+`templ.Raw` does not report it. The coherence page `/structureddata` (`internal/coherence/pages`) proves the recipe
+with hostile data. What does not work:
+
+- `<script type="application/ld+json">{ p.Data }</script>`: templ reads a script of a type that is not JavaScript as
+  raw text, so `{ p.Data }` is written as those characters; the generator stops it (`writes a <script> element`).
+- `@templ.JSONScript("ld", data)`: a component value made in Go, which the browser cannot render (`passes a
+  templ.Component`).
+- A data block inside `ui.Head`: refused, since a head that differs from page to page makes every navigation a
+  document load; search engines read JSON-LD in the body.

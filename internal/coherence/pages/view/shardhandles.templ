@@ -1,6 +1,8 @@
 package view
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
 	. "github.com/yspoof/templstack/rx"
@@ -27,13 +29,13 @@ templ PageShardHandles() {
 	@shardBusy(echoes, "busy & <b>")
 	@shardSpinner()
 	if n.Get() > 0 {
-		<i aria-busy?={ later.Pending() }>{ later.Failed() }</i>
+		<i aria-busy={ strconv.FormatBool(later.Pending()) }>{ later.Failed() }</i>
 	}
 	@kit.Feed()
 }
 
 templ shardBusy(s ui.Shard2[Signal[string], int], label string) {
-	<b aria-busy?={ s.Pending() }>{ label } { s.Failed() }</b>
+	<b aria-busy={ strconv.FormatBool(s.Pending()) }>{ label } { s.Failed() }</b>
 }
 
 templ shardSpinner() {

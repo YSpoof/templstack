@@ -135,14 +135,15 @@ func TestErrorInBody(t *testing.T) {
 // name, strconv, rx.ParseInt and rx.ParseDecimal.
 func TestStdSources(t *testing.T) {
 	for key, want := range map[string]string{
-		"stdStrings":   `(s, t) => ((($.hasPrefix(s, "a") && $.hasSuffix(s, t)) && $.contains(s, "")) && ($.index8(s, ",") >= 0n))`,
-		"stdReplace":   `(s) => $.join($.split($.replaceAll($.trimSpace(s), ".", ""), ","), "|")`,
-		"stdItoa":      "(n) => $.itoa(n)",
-		"parseValue":   "(label) => $.parseInteger(label.get()).Value",
-		"parseOK":      "(s) => $.parseInteger(s).OK",
-		"parseDecimal": "(label) => $.parseDecimal(label.get(), 2n).Value",
-		"decimalValue": "(s) => $.parseDecimal(s, 2n).Value",
-		"decimalOK":    "(s, n) => $.parseDecimal(s, n).OK",
+		"stdStrings":    `(s, t) => ((($.hasPrefix(s, "a") && $.hasSuffix(s, t)) && $.contains(s, "")) && ($.index8(s, ",") >= 0n))`,
+		"stdReplace":    `(s) => $.join($.split($.replaceAll($.trimSpace(s), ".", ""), ","), "|")`,
+		"stdItoa":       "(n) => $.itoa(n)",
+		"stdFormatBool": "(flag) => $.formatBool(flag.get())",
+		"parseValue":    "(label) => $.parseInteger(label.get()).Value",
+		"parseOK":       "(s) => $.parseInteger(s).OK",
+		"parseDecimal":  "(label) => $.parseDecimal(label.get(), 2n).Value",
+		"decimalValue":  "(s) => $.parseDecimal(s, 2n).Value",
+		"decimalOK":     "(s, n) => $.parseDecimal(s, n).OK",
 	} {
 		js, err := apiCase(t, key)
 		if err != nil {

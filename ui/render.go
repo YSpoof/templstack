@@ -103,6 +103,13 @@ func answerPage(rw http.ResponseWriter, r *http.Request, page func(r *http.Reque
 			logFailure(r, Failure{Kind: "page", Status: status, Err: err}, "ui: page render failed",
 				"method", r.Method, "path", r.URL.Path, "error", err)
 		}
+		// A render that ended with its context done failed because of it:
+		// answered as a resource's read is (answerContextDone), with no
+		// error page, which nobody would read.
+		if ctxErr := r.Context().Err(); ctxErr != nil {
+			answerContextDone(rw, ctxErr)
+			return
+		}
 		out, err = renderErrorPage(errorPages, r, status, build, policy)
 		if err != nil {
 			sessionCache(rw.Header(), r)

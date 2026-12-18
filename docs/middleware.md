@@ -212,6 +212,70 @@ detected: do not rewrite names. A test binary names a root package `main` by
 its import path; the chain registered as `main` covers it there too, so a test
 of the root package exercises its guards.
 
+### What a guard answers a navigation in place
+
+A page's chain runs for a document load (`GET`), for a navigation in place
+(`GET` with `X-Templstack-Navigate: 1`) and, with `ui.ServerNavigation(false)`,
+for a view navigation (a `POST` to the page's URL, `ui.IsViewNavigation(r)`,
+`docs/pageviews.md`). The runtime shows an answer in place only when it is a
+page of its build: `X-Templstack-Page`, which only the framework's render and
+its redirect answer carry. What the visitor gets for what a guard writes:
+
+| The guard writes | Document load | Navigation in place | View navigation |
+| --- | --- | --- | --- |
+| `ui.ErrorPage(w, r, http.StatusNotFound)` | the error page, 404 | the error page in place, 404 | the error page in place, 404, no read run |
+| `http.NotFound`, `http.Error(w, …, 401/403/404)` | the plain text | not a page: the runtime loads the document, one more request, and shows the plain text | refused: the runtime turns that page's view off for this document, sends the `GET` navigation, then loads the document: two more requests |
+| `http.Redirect` | the browser follows it | the redirect answer (204, `X-Templstack-Redirect`), followed in place | the same |
+| a value in the context that a layout answers with `@ui.Fail(404)` | the error page, 404 | the error page in place, 404 | the page's answer: the error page in place, 404 |
+
+For "not found for this visitor", or any refusal the site's error page should
+show, answer with `ui.ErrorPage(w, r, status)` instead of calling `next`: the
+site's error page, in place on every kind of navigation.
+
+```go
+//templstack:middleware
+func RequireMember(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ui.Session(r.Context()) == "" {
+			ui.ErrorPage(w, r, http.StatusNotFound)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+```
+
+It answers as a page of the guard's directory that fails with the status
+(`@ui.Fail`, `docs/server.md`, Failing with a status): the error page of that
+directory, or of the nearest directory above it that has one, inside the
+layouts above it. A directory below the guard's is never shown, neither its
+error page nor its layout, as its middleware has not run: a root guard that
+refuses `/admin/users` shows the root's error page in the root's layout, not
+the admin layout (`TestErrorPageOfTheGuard`, `golden/realerrorpage`, with a
+group and a directory without middleware). The status is from 400 to 599 (any
+other panics); it is the guard's choice, not logged and not told to the error
+hook, a 5xx neither; cookies the guard set before the call go out with it. A
+view navigation gets the page, as its `GET` navigation would, without running
+its reads, and the runtime shows it in place and keeps the route's view: only
+an answer that is no page turns the view off (`navigate.viewErrorPage.test.mjs`).
+A request that reads no page gets the plain status, as `http.Error` writes it:
+a page data request without navigation, a form submission, and every request
+of a procedure, resource, shard or stream's chain. Called by a handler behind
+no chain inside the tree's `Handler()`, it renders the root's error page; with
+no request the framework serves (a middleware wrapped around `Handler()`), it
+panics. A handler generated before `ui.ErrorPage` existed gives its chains no
+error pages: the answer is the plain status and the first call logs, at WARN,
+that the tree is to be generated again (`templstack generate`).
+
+The indirect form still works: hand a value on in the context and let a layout
+of the guarded directory read it and render `@ui.Fail(http.StatusNotFound)`:
+the nearest error page that renders answers, the one of a directory above that
+layout when the layout also wraps its own directory's error page, as on every
+path, and the runtime shows it in place. Call `ui.AnswerWithPage(r.Context())`
+too, so that a view navigation renders that page at once instead of first
+running its reads (`TestErrorPageIndirectForm`). A plain `http.NotFound` is
+correct too, but costs a request or two and a page's view.
+
 ### Code behind middleware
 
 The code a page runs in the browser (event handlers, reactive expressions and
@@ -559,3 +623,38 @@ alike from the request as it arrived, the middleware's own result: a value
 a run derived from the page's URL kept this way reaches the resources, which
 must answer as their endpoints do. A refresh at a live connection's checks
 goes out with the connection's answer, as on every other path.
+
+A value a middleware updates for the later runs of the request (a counter,
+the latest of a rotating token) is kept as a pointer to a small struct:
+every run gets the same pointer and changes what it points to. The runs of
+one request are sequential today, each chain after the one before; guard the
+struct with a `sync.Mutex` all the same if a run may outlive its chain (a
+chain behind `http.TimeoutHandler`, whose handler keeps running past its
+deadline).
+
+```go
+type rateKey struct{}
+
+type rate struct {
+	mu    sync.Mutex
+	reads int
+}
+
+counter := ui.OncePerRequest(r.Context(), rateKey{}, func() *rate { return &rate{} })
+counter.mu.Lock()
+counter.reads++
+counter.mu.Unlock()
+```
+
+A middleware that changes the visitor for the rest of a page's request
+(it rotates a session's tokens and hands the new viewer on in the context)
+does not reach the reads of a view navigation: each runs behind its
+resource's chain, with the request as it arrived. Such a middleware calls
+`ui.AnswerWithPage(r.Context())` in the page's chain before `next`: the
+view navigation is answered with the whole page, as its GET navigation
+(`docs/pageviews.md`), whose render reads with the context the page's chain
+handed on. It costs one server render instead of the data answer, and does
+nothing on any other request, nor from a resource's chain, which runs after
+the page's. `ui.IsDataRequest(r)` and `ui.IsViewNavigation(r)` tell those
+POSTs to a page's URL from a form submission; decide by them, never by
+`r.Method` alone.

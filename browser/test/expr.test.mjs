@@ -60,6 +60,11 @@ test("itoa", () => {
   assert.equal($.itoa(0n), "0");
 });
 
+test("formatBool", () => {
+  assert.equal($.formatBool(true), "true");
+  assert.equal($.formatBool(false), "false");
+});
+
 test("parseInteger", () => {
   assert.deepEqual($.parseInteger("-007"), { Value: -7n, OK: true });
   assert.deepEqual($.parseInteger("+5"), { Value: 5n, OK: true });

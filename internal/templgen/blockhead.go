@@ -49,6 +49,7 @@ const (
 	stopHeadReactive = "calls ui.Head with a reactive value, which the head does not update; pass a plain value"
 	stopHeadText     = "calls ui.Head with text; it may hold only title, meta and link elements"
 	stopHeadChild    = "calls ui.Head with %s among its children; write the head elements themselves"
+	stopHeadData     = "calls ui.Head with <script type=%q>, a data block; put it in the page's body: a head that differs from page to page makes every navigation a document load"
 )
 
 // headKeyAttrs are the attributes that decide a head element's key or
@@ -124,6 +125,12 @@ func (bb *blockBuilder) headNode(n parser.Node) bool {
 			break
 		}
 		bb.fail(n.Expression.Range.From, fmt.Sprintf(stopHeadChild, "@"+calledName(n)))
+	case *parser.ScriptElement:
+		typ, ok := dataBlockType(n.Attributes)
+		if !ok {
+			return false
+		}
+		bb.fail(n.Range.From, fmt.Sprintf(stopHeadData, typ))
 	case *parser.IfExpression, *parser.ForExpression, *parser.SwitchExpression:
 		c := bb.r.f.candidates[n]
 		if c == nil {
@@ -161,6 +168,20 @@ func (bb *blockBuilder) headElement(el *parser.Element) {
 	bb.line("hd.push([" + transpile.Quote(key) + ", o]);")
 	bb.depth--
 	bb.line("}")
+}
+
+// dataBlockType returns the type of a script element with attrs, stripped
+// of ASCII white space and in lower case, and whether it is a data block of
+// the types the framework knows, application/ld+json or application/json,
+// as the server's tag.dataBlock decides: its first constant type attribute.
+func dataBlockType(attrs []parser.Attribute) (string, bool) {
+	for _, a := range attrs {
+		if c, ok := a.(*parser.ConstantAttribute); ok && lowerASCII(c.Key.String()) == "type" {
+			typ := lowerASCII(strings.Trim(c.Value, " \t\n\f\r"))
+			return typ, typ == "application/ld+json" || typ == "application/json"
+		}
+	}
+	return "", false
 }
 
 // headAttr is an attribute of a head element with a constant value, its

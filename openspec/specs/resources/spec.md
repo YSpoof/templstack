@@ -632,8 +632,9 @@ page's `GET` or `HEAD`, whatever its render reads; once for a resource endpoint'
 its reads; once for the page plus once per resource in a page data request or a
 view navigation; once for the procedure plus once per resource in a procedure's
 answer that carries resources; once for the page plus once per resource in a
-form's answer in place that carries resources; and, for a live connection,
-once per live shard, live resource and server event it lists, each at its own endpoint path, with none of its own. Two reads of one
+form's answer in place that carries resources; and, for a live connection and
+for each update of its names, once per live shard, live resource and server
+event it lists, each at its own endpoint path, with none of its own. Two reads of one
 resource SHALL be one run, and two resources of one directory two. Every run
 SHALL get the request as it arrived: its cookies unchanged, the method `POST`
 and, for the run of an item, the path of its endpoint
@@ -662,6 +663,10 @@ and, for the run of an item, the path of its endpoint
 #### Scenario: A live connection with shards and events
 - **WHEN** a live connection lists two live shards, a live resource and a server event
 - **THEN** the root middleware runs once for each, at its own endpoint path (`/_templstack/shard/NAME`, `/_templstack/resource/NAME`, `/_templstack/event/NAME`), and not for the connection itself (`ui` `TestMiddlewareRunsLiveConnectShardAndEvent`)
+
+#### Scenario: An update of a live connection's names
+- **WHEN** a live connection that listed one live shard updates its names to two live shards, a live resource and a server event
+- **THEN** the root middleware runs once for each, at its own endpoint path, and not for the update itself (`ui` `TestMiddlewareRunsLiveNamesUpdate`)
 
 ### Requirement: What a later run of a request's middleware sees
 The runs of one HTTP request SHALL share its record: a cookie an earlier run set
@@ -702,10 +707,11 @@ stale frame. The wrapper's deadline SHALL be the deadline of every read's
 context and of the audience function's, and the context SHALL end with the
 request. A read that waits on its context SHALL return when the client's
 context is cancelled and when the deadline passed: for a cancelled client the
-endpoint, a page data request and a view navigation SHALL answer nothing, an
-inline read SHALL fail the render with 500, and a rider SHALL not run, its
-mutation's answer standing; for a deadline that passed they SHALL answer 503,
-500 inline and as for a cancelled client for a rider. Neither SHALL be told to the error hook.
+endpoint, a page data request, a view navigation and a page whose inline read
+fails its render SHALL answer nothing (no error page is tried), and a rider
+SHALL not run, its mutation's answer standing; for a deadline that passed they
+SHALL answer 503, and as for a cancelled client for a rider. Neither SHALL be
+told to the error hook.
 
 #### Scenario: The wrapper's value
 - **WHEN** a wrapper puts a value in the context, and a resource is read on each path

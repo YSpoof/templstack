@@ -333,6 +333,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/users/{}/settings",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

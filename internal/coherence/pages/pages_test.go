@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -57,6 +58,9 @@ var paths = []string{
 	// behind it (guarded/inside.templ).
 	"/guarded/inside",
 	"/forms", "/raw",
+	// Structured data: a data block a resource returns whole, with hostile
+	// data (structureddata.templ).
+	"/structureddata",
 	// Failed submissions: the page shown again with the errors and the
 	// texts sent, of the form, of an instance, and after ui.Again.
 	"POST /forms?_form=pages.profile Name=&Age=x&Agree=true&Tags=a&Tags=b%26c&Role=boss&Secret=hunter2&Items.0.Title=%3Cb%3E&Items.1.Title=two",
@@ -214,7 +218,8 @@ func frameHead(t *testing.T, h http.Handler, path, doc string, reads [][]jsontex
 }
 
 // get answers path from h in development mode, from localhost; a path
-// "POST TARGET BODY" posts the form BODY to TARGET, a failed submission
+// "POST TARGET BODY" posts the form BODY to TARGET, URL-encoded, or as
+// multipart/form-data when BODY starts with "multipart ", a failed submission
 // whose page comes back with 422, never with the password hunter2 that
 // BODY sends, in the page or in its table; and "404 PATH" wants that
 // status.
@@ -227,9 +232,13 @@ func get(t *testing.T, h http.Handler, path string) string {
 	} else if rest, ok := strings.CutPrefix(path, "404 "); ok {
 		path, want = rest, http.StatusNotFound
 	}
+	contentType := "application/x-www-form-urlencoded"
+	if rest, ok := strings.CutPrefix(body, "multipart "); ok {
+		body, contentType = multipartBody(t, rest)
+	}
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	if method == http.MethodPost {
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Content-Type", contentType)
 	}
 	r.Host = "localhost"
 	w := httptest.NewRecorder()
@@ -241,6 +250,29 @@ func get(t *testing.T, h http.Handler, path string) string {
 		t.Errorf("%s: the page gives the password back: %s", path, w.Body)
 	}
 	return w.Body.String()
+}
+
+// multipartBody returns the URL-encoded values of query as a
+// multipart/form-data body, without files, and its content type.
+func multipartBody(t *testing.T, query string) (body, contentType string) {
+	t.Helper()
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	w := multipart.NewWriter(&b)
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		for _, v := range values[name] {
+			if err := w.WriteField(name, v); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.String(), w.FormDataContentType()
 }
 
 // target returns the address of path as get requests it.

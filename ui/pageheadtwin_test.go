@@ -14,6 +14,7 @@ import (
 func TestPageHeadDigestTwin(t *testing.T) {
 	const token = "TOKENTOKENTOKENTOKENTOKEN2"
 	const counts = "which counts toward the head digest"
+	const dataBlock = "a data block; put it in the page's body: a head that differs from page to page makes every navigation a document load"
 	for _, test := range []struct{ name, block, want string }{
 		{"PreloadStyle", `<link rel="preload" as="style" href="/a.css">`, `<link rel="preload" as="style" ...>, ` + counts},
 		{"PreloadStyleSpaced", `<link rel="preload" as=" STYLE " href="/a.css">`, `<link rel="preload" as=" style " ...>, ` + counts},
@@ -28,6 +29,9 @@ func TestPageHeadDigestTwin(t *testing.T) {
 		{"MetaDescribedTwice", `<meta name="Description " property="og:title" content="x">`, ""},
 		{"HeadEntity", `<meta name="d&#101;scription" content="x">`, ""},
 		{"HeadEntityContent", `<meta name="description" content="a &amp; b">`, ""},
+		{"HeadDataBlock", `<script type="application/ld+json">{"@type":"Thing"}</script>`, `ui.Head holds <script type="application/ld+json">, ` + dataBlock},
+		{"HeadDataBlockSpaced", `<script type=" Application/JSON ">{}</script>`, `ui.Head holds <script type="application/json">, ` + dataBlock},
+		{"HeadScript", `<script src="/x.js"></script>`, "ui.Head holds <script>, " + counts},
 	} {
 		_, err := readBlock([]byte(test.block), token)
 		switch {

@@ -20,12 +20,16 @@ import (
 // middleware, Own, outermost first. Package is the import path of the
 // directory's package, or main for a root package named main. PublicCode
 // is set for a directory whose own middleware does not guard code: the
-// code of its packages is grouped as if it had none.
+// code of its packages is grouped as if it had none. ErrorPages lists the
+// error pages that serve the directory, its own and those above it, which
+// ui.ErrorPage renders; nil for a chain built by a handler generated before
+// it.
 type Middleware struct {
 	Parent     *Middleware
 	Package    string
 	Own        []func(http.Handler) http.Handler
 	PublicCode bool
+	ErrorPages ErrorPages
 }
 
 // TreeSpec describes a route tree as its generated handler registers it:
@@ -41,12 +45,15 @@ type Middleware struct {
 // pages.js tells the browser beside the views it names, so that a
 // navigation goes to the address the server answers. Modes gives the page
 // mode of each route that has one, by the same pattern as Views.
+// ErrorPages lists the error pages of the root directory, nil for none,
+// which ui.ErrorPage renders for a request that ran no chain.
 type TreeSpec struct {
 	Name, Path, Package string
 	Pages, Imports      []string
 	Views               map[string]string
 	Slash               bool
 	Modes               map[string]PageMode
+	ErrorPages          ErrorPages
 }
 
 // PageMode is a page's mode, written on its directive: the default, SSR
@@ -76,6 +83,14 @@ type Probe struct{ Tree *Tree }
 
 // ProbeKey is the context key of a Probe.
 type ProbeKey struct{}
+
+// StandInKey is the context key of a stand-in for the middleware chains of a
+// route tree, a func(http.Handler) http.Handler (uitest.Client.PastGuards):
+// wherever its request would run behind a directory's chain, it runs behind
+// the stand-in instead, which counts as that chain having run. As for a
+// Probe, only code of this module can put one in a context: no part of a
+// request from the network sets it.
+type StandInKey struct{}
 
 // ErrorPages lists the error pages of a route for a status, nearest first.
 type ErrorPages = func(r *http.Request, status int) []func() templ.Component

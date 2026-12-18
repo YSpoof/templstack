@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -70,4 +71,14 @@ func failure(caller string, status int) error {
 // number when net/http has none.
 func answerFailure(rw http.ResponseWriter, status int) {
 	http.Error(rw, cmp.Or(http.StatusText(status), strconv.Itoa(status)), status)
+}
+
+// answerContextDone ends a request whose context ended with ctxErr: a
+// deadline that passed, a server's timeout with the client still there, is
+// answered 503, as http.TimeoutHandler does; a client that went away is
+// answered nothing.
+func answerContextDone(rw http.ResponseWriter, ctxErr error) {
+	if errors.Is(ctxErr, context.DeadlineExceeded) {
+		http.Error(rw, "503 service unavailable", http.StatusServiceUnavailable)
+	}
 }

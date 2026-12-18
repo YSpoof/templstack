@@ -1,0 +1,12 @@
+package leftoutvalues
+
+// Up gives the title back as Doc does; its file field does not travel.
+//
+//templstack:page
+templ Up() {
+	<form { upForm.Attrs()... }>
+		<input { upForm.Field("Title")... }/>
+		<input type="file" { upForm.Field("Avatar")... }/>
+		<p class="echo">{ upForm.Values(UpIn{Title: "start"}).Title }</p>
+	</form>
+}

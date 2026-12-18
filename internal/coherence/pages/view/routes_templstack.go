@@ -298,6 +298,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /structs", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageStructComponents()))
 	}, nil))
+	templstackPage(templstackMux, "GET /structureddata", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(StructuredDataCase()))
+	}, nil))
 	templstackPage(templstackMux, "GET /switches", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageSwitches()))
 	}, nil))
@@ -440,8 +443,8 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM_guarded = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/coherence/pages/view/guarded", templstackr_guarded.Guard)
-var templstackM_guarded__secret = templstackui.Chain(templstackM_guarded, "github.com/yspoof/templstack/internal/coherence/pages/view/guarded/secret")
+var templstackM_guarded = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/internal/coherence/pages/view/guarded", templstackr_guarded.Guard), nil)
+var templstackM_guarded__secret = templstackui.ChainErrorPages(templstackui.Chain(templstackM_guarded, "github.com/yspoof/templstack/internal/coherence/pages/view/guarded/secret"), nil)
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.
@@ -538,6 +541,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/storage",
 		"/streams",
 		"/structs",
+		"/structureddata",
 		"/switches",
 		"/urlpager",
 	},
@@ -599,6 +603,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/storage":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageStorage",
 		"/streams":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageStreams",
 		"/structs":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageStructComponents",
+		"/structureddata":           "github.com/yspoof/templstack/internal/coherence/pages/view.StructuredDataCase",
 		"/switches":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PageSwitches",
 		"/urlpager":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PageURLPager",
 		"/{$}":                      "github.com/yspoof/templstack/internal/coherence/pages/view.Home",

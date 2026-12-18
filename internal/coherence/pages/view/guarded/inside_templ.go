@@ -10,6 +10,8 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	"strconv"
+
 	. "github.com/yspoof/templstack/rx"
 
 	"github.com/yspoof/templstack/internal/coherence/pages/view/guarded/secret"
@@ -63,7 +65,7 @@ func PageInside() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.AttrRef(ctx, "aria-busy", "479b2179.0", secret.Secret.Pending(), secret.Secret))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.AttrRef(ctx, "aria-busy", "479b2179.0", strconv.FormatBool(secret.Secret.Pending()), secret.Secret))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -89,7 +91,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of inside.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("479b2179", "[[(Secret) => Secret.pending(), [\"h\"]]]")
+	templstackui.RegisterScript("479b2179", "[[(Secret) => $.formatBool(Secret.pending()), [\"h\"]]]")
 	templstackref.RegisterCaptures("479b2179", [][]string{{"h"}})
 	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view/guarded.PageInside", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_s = b.state(\"t\", (\"in & <b>\"));\no += b.island(\"component\", \"pages.secret\", [((s) => s.get())(v_s)], null);\no += b.island(\"lazy\", \"pages.secret\", [(\"later\")], null);\no += \"<p\";\no += b.attr(\"aria-busy\", false, \"479b2179.0\", [c0]);\no += \">inside</p>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"secret.Secret"}, func() []any { return []any{secret.Secret} })
 }

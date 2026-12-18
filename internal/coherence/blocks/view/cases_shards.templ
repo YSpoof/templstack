@@ -1,6 +1,8 @@
 package view
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/on"
 	"github.com/yspoof/templstack/ui"
 	. "github.com/yspoof/templstack/rx"
@@ -18,7 +20,7 @@ templ ShardPanel() {
 templ ShardHandles(s string) {
 	{{ shown := State(ctx, true) }}
 	if shown.Get() {
-		<p aria-busy?={ panelShard.Pending() } title={ s }>{ panelShard.Failed() }</p>
+		<p aria-busy={ strconv.FormatBool(panelShard.Pending()) } title={ s }>{ panelShard.Failed() }</p>
 		<button type="button" { on.Click(func() { panelShard.Refresh(); laterShard.Refresh() })... }>{ s }</button>
 		@shardBusy(panelShard, s)
 		@shardSpinner()
@@ -26,7 +28,7 @@ templ ShardHandles(s string) {
 }
 
 templ shardBusy(sh ui.Shard0, s string) {
-	<b aria-busy?={ sh.Pending() }>{ s } { sh.Failed() }</b>
+	<b aria-busy={ strconv.FormatBool(sh.Pending()) }>{ s } { sh.Failed() }</b>
 }
 
 templ shardSpinner() {

@@ -231,8 +231,9 @@ func (r *rewriter) litField(lit *ast.CompositeLit, name string) ast.Expr {
 	return nil
 }
 
-// pathFault returns why path is no field of input that method, Field or
-// ErrorFor, takes, as formField writes it; "" for one that is.
+// pathFault returns why path is no field of input that method, Error,
+// Field or ErrorFor, takes; "" for one that is. formField and the checks
+// of helpers write it.
 func pathFault(input types.Type, path, method string) string {
 	rows := map[string][]string{}
 	if slices.Contains(fieldPaths(input, "", 0, rows), path) {
@@ -242,6 +243,9 @@ func pathFault(input types.Type, path, method string) string {
 		return ""
 	}
 	hint := method + ` takes a field path such as "Email" or "Address.City"`
+	if method == "Error" {
+		hint = `Error takes "" for the form's own error or a field path such as "Email" or "Address.City"`
+	}
 	if i := strings.LastIndexByte(path, '.'); i > 0 && slices.Contains(rows[path[:i]], path[i+1:]) {
 		hint = "a row's field takes its index, as in " + strconv.Quote(path[:i]+".0."+path[i+1:])
 	}

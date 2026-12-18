@@ -25,7 +25,7 @@ var templstackTree = %[1]s.Tree(%[1]s.TreeSpec{
 	Package: %[4]s,
 	Pages: %[5]s,
 	Imports: []string{},
-%[6]s%[7]s%[8]s})
+%[9]s%[6]s%[7]s%[8]s})
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:
 // ui.ServiceWorker for this tree, whose build module lists the tree's own
@@ -34,7 +34,7 @@ func ServiceWorker(next http.Handler, w %[1]s.Worker) http.Handler {
 	return %[1]s.TreeWorker(templstackTree, next, w)
 }
 
-`, e.support, strconv.Quote(root.runtimePath()), strconv.Quote(root.ImportPath), strconv.Quote(root.Package), pageList(routes), e.views(routes), e.modesLine(routes), e.slashLine())
+`, e.support, strconv.Quote(root.runtimePath()), strconv.Quote(root.ImportPath), strconv.Quote(root.Package), pageList(routes), e.views(routes), e.modesLine(routes), e.slashLine(), e.rootErrorPagesLine())
 	if len(e.t.attaches) == 0 {
 		return
 	}

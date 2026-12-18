@@ -19,7 +19,9 @@ import (
 // declaration writes {{ x := expr }}, or {{ x := F(...) }} of a function
 // of package rx that declares: State, LiveState, Derived, Ref, and in a
 // page's view Query, QueryFlag, LocalStorage, SessionStorage and Snapshot.
-// Any other {{ }} is statements (blockstmts.go).
+// A function of package rx that computes a value (valueHelpers) declares
+// nothing: its x is a plain value, as any expression's. Any other {{ }} is
+// statements (blockstmts.go).
 func (bb *blockBuilder) declaration(n *parser.GoCode) {
 	list := bb.r.goStatements(n)
 	if bb.all != nil {
@@ -40,7 +42,11 @@ func (bb *blockBuilder) declaration(n *parser.GoCode) {
 		return
 	}
 	obj := bb.r.pkg.Info.Defs[identOf(a.Lhs[0])]
-	switch name := rxCall(bb.r.pkg.Info, a.Rhs[0]); name {
+	name := rxCall(bb.r.pkg.Info, a.Rhs[0])
+	if slices.Contains(valueHelpers, name) {
+		name = ""
+	}
+	switch name {
 	case "":
 		bb.allow("declaration")
 		if t := obj.Type(); bb.r.isComponent(t) || isAttributes(t) {
@@ -81,6 +87,11 @@ func (bb *blockBuilder) declaration(n *parser.GoCode) {
 		bb.fail(n.Expression.Range.From, fmt.Sprintf(stopDeclared, name))
 	}
 }
+
+// valueHelpers are the functions of package rx that compute a value from
+// their arguments, which the browser computes as the server does: a {{ }}
+// that calls one declares a plain value.
+var valueHelpers = []string{"If", "Format", "Append", "With", "Without", "ParseInt", "ParseDecimal"}
 
 // declared declares each variable s defines that the builder has not.
 func (bb *blockBuilder) declared(s ast.Stmt) {

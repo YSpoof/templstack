@@ -9,6 +9,10 @@ package kit
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import (
+	"strconv"
+)
+
 import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
@@ -40,7 +44,7 @@ func Shout(s string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "aria-busy", "9ed4a95b.0", shout.Pending(), shout))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "aria-busy", "9ed4a95b.0", strconv.FormatBool(shout.Pending()), shout))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -65,7 +69,7 @@ func Shout(s string) templ.Component {
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(s)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/kit/handles.templ`, Line: 8, Col: 103}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/blocks/view/kit/handles.templ`, Line: 12, Col: 122}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -83,6 +87,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of handles.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("9ed4a95b", "[[(shout) => shout.pending(), [\"p\"]], [(shout, s) => async () => { (await shout.call(s)); }, [\"p\", \"t\"]]]")
+	templstackui.RegisterScript("9ed4a95b", "[[(shout) => $.formatBool(shout.pending()), [\"p\"]], [(shout, s) => async () => { (await shout.call(s)); }, [\"p\", \"t\"]]]")
 	templstackref.RegisterCaptures("9ed4a95b", [][]string{{"p"}, {"p", "t"}})
 }

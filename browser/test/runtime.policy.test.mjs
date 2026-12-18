@@ -75,6 +75,28 @@ test("drop: a call while one is under way is not sent and stops quietly", async 
   assert.equal(requests.length, 2);
 });
 
+// The policy is per procedure, not per argument: two tabs clicked in a row
+// call one procedure with two arguments. Drop sends only the first, so the
+// page ends on the first tab; latest ends on the last (docs/server.md).
+test("drop sends the first of two calls with different arguments, latest the last", async (t) => {
+  for (const [policy, sent, shown] of [["drop", [2n], 2n], ["latest", [2n, 3n], 3n]]) {
+    const errors = captureErrors(t);
+    const { fetch, requests } = fakeFetch();
+    const entry = ["p", policy];
+    const tabs = { c: [[(n, p) => async () => { n.set(await p.call(2n)); }, "sp"], [(n, p) => async () => { n.set(await p.call(3n)); }, "sp"]] };
+    const doc = makeDocument(h("button", { ...on("click", "c.0", [[0, "i", "0"], entry]) }), h("button", { ...on("click", "c.1", [[0, "i", "0"], entry]) }));
+    const n = start(doc, tabs, { fetch }).signals.get("0");
+    doc.childNodes[0].dispatch("click");
+    doc.childNodes[1].dispatch("click");
+    await settle();
+    assert.deepEqual(requests.map((r) => BigInt(r.body.at(-1).at(-1))), sent, policy);
+    requests.at(-1).respond(...json(["i", String(sent.at(-1))]));
+    await settle();
+    assert.equal(n.get(), shown, policy);
+    assert.deepEqual(errors, []);
+  }
+});
+
 // Scenarios "Replaced search" and "Pending across a replacement".
 test("latest: a new call aborts the one under way, whose handler stops quietly", async (t) => {
   const { errors, requests, n, done, click, pending, failed } = page(t, ["p", "latest"]);

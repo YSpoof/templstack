@@ -11,7 +11,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 func init() {
 	templstackui.RegisterForms(map[string]string{
 		"github.com/yspoof/templstack/internal/templgen/testdata/funcargs/kit.Framed":  "929ba65c",
-		"github.com/yspoof/templstack/internal/templgen/testdata/funcargs/kit.Pager":   "6daaf63a",
+		"github.com/yspoof/templstack/internal/templgen/testdata/funcargs/kit.Pager":   "5dd54919",
 		"github.com/yspoof/templstack/internal/templgen/testdata/funcargs/kit.Toggled": "6899d4d9",
 	})
 }

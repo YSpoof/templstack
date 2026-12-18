@@ -322,9 +322,10 @@ var ctxEnds = map[string]ctxEnded{
 	"endpoint":          {http.StatusOK, http.StatusServiceUnavailable, 1, ""},
 	"page data request": {http.StatusOK, http.StatusServiceUnavailable, 1, ""},
 	"view navigation":   {http.StatusOK, http.StatusServiceUnavailable, 1, ""},
-	// An inline read that ends with its context fails the render: 500, not
-	// 503, logged at debug level and not told to the error hook.
-	"inline render": {http.StatusInternalServerError, http.StatusInternalServerError, 1, "Internal Server Error\n"},
+	// An inline read that ends with its context fails the render, which
+	// answers as the endpoint does: nothing to a client gone, 503 for a
+	// deadline, no error page tried, and not told to the error hook.
+	"inline render": {http.StatusOK, http.StatusServiceUnavailable, 1, ""},
 	// The mutation's answer stands without the rider, which does not run:
 	// the browser asks for the read (X-Templstack-Resources).
 	"procedure's answer": {http.StatusOK, http.StatusOK, 0, `["t",""]`},

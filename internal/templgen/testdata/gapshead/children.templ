@@ -78,3 +78,31 @@ templ HeadEntityContent() {
 		<meta name="description" content="a &amp; b"/>
 	}
 }
+
+// HeadDataBlock writes structured data, a data block, in ui.Head.
+//
+//templstack:page
+templ HeadDataBlock() {
+	@ui.Head() {
+		<script type="application/ld+json">{"@type":"Thing"}</script>
+	}
+}
+
+// HeadDataBlockSpaced writes a data block's type in capitals between
+// spaces, which the HTML parser reads as application/json.
+//
+//templstack:page
+templ HeadDataBlockSpaced() {
+	@ui.Head() {
+		<script type=" Application/JSON ">{}</script>
+	}
+}
+
+// HeadScript writes an executable script in ui.Head.
+//
+//templstack:page
+templ HeadScript() {
+	@ui.Head() {
+		<script src="/x.js"></script>
+	}
+}

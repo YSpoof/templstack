@@ -1,0 +1,52 @@
+== warnings
+
+== verdicts
+testdata/leftoutvalues.Doc: stop= navigation=
+testdata/leftoutvalues.Name: stop=has an expression the browser cannot run: reads Doc of docForm.Values(DocIn{}), a stored file field, which does not reach the browser: show it from a resource (at name.templ:8:20) navigation=
+testdata/leftoutvalues.Up: stop= navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/leftoutvalues.Doc
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<form";
+o += b.formAttrs(c0);
+o += "><input";
+o += b.formField(c0, ("Title"), "value", "");
+o += "> <input type=\"file\"";
+o += b.formField(c0, ("Doc"), "", "");
+o += "><p class=\"echo\">";
+o += b.esc(((docForm) => $.formValues(docForm, ({Title: "start"}), "{Title:t}").Title)(c0));
+o += "</p></form>";
+return o;
+}, ["F"]];
+})();
+(($q) => {
+return [];
+});
+// github.com/yspoof/templstack/internal/templgen/testdata/leftoutvalues.Up
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<form";
+o += b.formAttrs(c0);
+o += "><input";
+o += b.formField(c0, ("Title"), "value", "");
+o += "> <input type=\"file\"";
+o += b.formField(c0, ("Avatar"), "", "");
+o += "><p class=\"echo\">";
+o += b.esc(((upForm) => $.formValues(upForm, ({Title: "start"}), "{Title:t}").Title)(c0));
+o += "</p></form>";
+return o;
+}, ["F"]];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/leftoutvalues.Doc", docForm); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/leftoutvalues.Doc", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \"><input\";\no += b.formField(c0, (\"Title\"), \"value\", \"\");\no += \"> <input type=\\\"file\\\"\";\no += b.formField(c0, (\"Doc\"), \"\", \"\");\no += \"><p class=\\\"echo\\\">\";\no += b.esc(((docForm) => $.formValues(docForm, ({Title: \"start\"}), \"{Title:t}\").Title)(c0));\no += \"</p></form>\";\nreturn o;\n}, [\"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"docForm"}, func() []any { return []any{docForm} })
+== up_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/leftoutvalues.Up", upForm); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/leftoutvalues.Up", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \"><input\";\no += b.formField(c0, (\"Title\"), \"value\", \"\");\no += \"> <input type=\\\"file\\\"\";\no += b.formField(c0, (\"Avatar\"), \"\", \"\");\no += \"><p class=\\\"echo\\\">\";\no += b.esc(((upForm) => $.formValues(upForm, ({Title: \"start\"}), \"{Title:t}\").Title)(c0));\no += \"</p></form>\";\nreturn o;\n}, [\"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"upForm"}, func() []any { return []any{upForm} })
+== name_templ.go

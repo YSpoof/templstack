@@ -1,0 +1,118 @@
+package ui
+
+import (
+	"fmt"
+	"log/slog"
+	"net/http"
+	"sync/atomic"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/ui/internal/link"
+)
+
+// ErrorPage, called by a directory's middleware instead of handing the
+// request on, answers r with the error page the route tree shows for
+// status, from 400 to 599, at the middleware's directory: the error page of
+// the innermost directory that has one at or above it, inside the layouts
+// of the directories above that one, never a layout or error page of a
+// directory below, whose middleware has not run. The answer is the one of
+// a page there that fails with status (Fail): the whole document for a
+// document load, the page shown in place for a navigation in place and for
+// a view navigation (IsViewNavigation), which runs none of the page's
+// reads; the plain answer of status, as http.Error writes it, when no
+// error page renders. A request that expects no page, a page data request
+// without navigation, a form submission, and every request of a
+// resource, procedure, shard or stream's chain, gets the plain answer of
+// status too: no HTML where the client reads data. Cookies set before the
+// call go out with the answer; the error hook is not told, as for Fail.
+//
+// Called from a handler behind no chain (a route's handler with no
+// middleware above it, or a middleware wrapped around Handler() inside
+// another handler that serves the request), the root directory's error page
+// renders; a request the framework does not serve panics. A chain built by
+// a handler generated before ErrorPage existed has no error pages: the
+// answer is the plain status, and the first such call of the process logs
+// that the tree is to be generated again. A status outside 400 to 599
+// panics.
+//
+// ErrorPage is the middleware's whole answer: call it once, before the
+// middleware writes a header or a body, and return. As with http.Error, what
+// was written before stays, and a second call writes a second page.
+func ErrorPage(w http.ResponseWriter, r *http.Request, status int) {
+	if status < 400 || status > 599 {
+		panic(fmt.Sprintf("ui.ErrorPage: status %d is not from 400 to 599", status))
+	}
+	record(r.Context(), "ui.ErrorPage")
+	errorPages, page := callerErrorPages(r)
+	if !page || !answersPage(r) {
+		answerFailure(w, status)
+		return
+	}
+	AnswerWithPage(r.Context()) // a view navigation: the page, no read
+	servePage(func(*http.Request) templ.Component { return Fail(status) }, errorPages).ServeHTTP(w, r)
+}
+
+// answersPage reports whether r is answered with a page, as servePage
+// tells: a view navigation, or a GET or HEAD that is no page data request.
+func answersPage(r *http.Request) bool {
+	if IsDataRequest(r) {
+		return viewNavigation(r)
+	}
+	return r.Method == http.MethodGet || r.Method == http.MethodHead
+}
+
+// callerErrorPages returns the error pages of the directory whose
+// middleware is running for r (callingLink), and whether r is a route's
+// request, answered with a page: behind a route's chain, or behind none in
+// a route tree, which gets the root's error pages. The stand-in of a test
+// client past the guards (link.StandInKey) runs for the whole chain: the
+// innermost directory with middleware is the calling one. A chain whose
+// links carry none, of an old generated handler, gives none and logs once.
+func callerErrorPages(r *http.Request) (link.ErrorPages, bool) {
+	t, ok := r.Context().Value(targetKey{}).(*target)
+	if !ok {
+		tree := treeOf(r.Context())
+		if tree == nil {
+			return nil, false
+		}
+		return tree.Spec.ErrorPages, true
+	}
+	if !t.route {
+		return nil, false
+	}
+	passed := len(passedOf(r.Context()))
+	if r.Context().Value(link.StandInKey{}) != nil {
+		passed = len(flatten(t.chain)) - 1 // a test client's stand-in stands for the chain's last middleware
+	}
+	for l := callingLink(t.chain, passed); l != nil; l = l.Parent {
+		if l.ErrorPages != nil {
+			return l.ErrorPages, true
+		}
+	}
+	if !oldChainTold.Swap(true) {
+		slog.WarnContext(r.Context(), "ui.ErrorPage: the route tree's handler was generated before ui.ErrorPage, so its middleware answer the plain status: run templstack generate again",
+			"path", r.URL.Path)
+	}
+	return nil, false
+}
+
+// oldChainTold is set once ErrorPage logged a chain of an old generated
+// handler.
+var oldChainTold atomic.Bool
+
+// callingLink returns the link of m whose own middleware is the one that
+// runs after passed of m's middleware, outermost first: the directory of
+// the middleware that runs; m itself once all of them ran.
+func callingLink(m *link.Middleware, passed int) *link.Middleware {
+	var links []*link.Middleware
+	for l := m; l != nil; l = l.Parent {
+		links = append([]*link.Middleware{l}, links...)
+	}
+	for _, l := range links {
+		if passed -= len(l.Own); passed < 0 {
+			return l
+		}
+	}
+	return m
+}

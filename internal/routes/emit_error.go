@@ -19,6 +19,16 @@ func (e *emitter) errorPagesOf(d *dir) string {
 		reqName, e.comp, reqName, chain)
 }
 
+// rootErrorPagesLine returns the line of TreeSpec.ErrorPages, the error
+// pages of the root directory, which ui.ErrorPage renders for a request
+// behind no chain; "" when the root has none.
+func (e *emitter) rootErrorPagesLine() string {
+	if pages := e.errorPagesOf(e.t.dirs[0]); pages != "nil" {
+		return "\tErrorPages: " + pages + ",\n"
+	}
+	return ""
+}
+
 // chain lists the functions of the error pages that serve d, nearest
 // first.
 func (e *emitter) chain(d *dir) string {

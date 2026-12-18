@@ -1,6 +1,8 @@
 package view
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/on"
 	. "github.com/yspoof/templstack/rx"
 
@@ -39,7 +41,7 @@ templ HandleChildren(p Profile) {
 	if profile.Get().Age >= 0 {
 		@renameFrame(p.Name) {
 			<input { BindField(profile, "Name")... }/>
-			<b aria-busy?={ Rename.Pending() }>{ profile.Get().Name }</b>
+			<b aria-busy={ strconv.FormatBool(Rename.Pending()) }>{ profile.Get().Name }</b>
 			@kit.Shout(p.Name)
 		}
 	}
@@ -47,7 +49,7 @@ templ HandleChildren(p Profile) {
 
 // renameFrame reads Rename and renders its children.
 templ renameFrame(s string) {
-	<section aria-busy?={ Rename.Pending() } title={ s }>{ children... }</section>
+	<section aria-busy={ strconv.FormatBool(Rename.Pending()) } title={ s }>{ children... }</section>
 }
 
 // HandleForms calls signupOwn, which reads the form Signups and the

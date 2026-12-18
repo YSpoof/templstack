@@ -394,7 +394,8 @@ digest.
   `NoLimit` (a `StreamLimits` field's value) and `Restart` (an option), for
   streams that stay open (`docs/streams.md`).
   Failures with a status from 400 to 599: `Fail`, `Cx.Fail` (`docs/server.md`,
-  `docs/routing.md`).
+  `docs/routing.md`); `ErrorPage(w, r, status)`, a middleware's answer with
+  its directory's error page (`docs/middleware.md`).
   Cookies and sessions: `Cookie`, `SetCookie`, `StartSession`, `Session`,
   `EndSession`, on the `ctx` of a component or a `*ui.Cx`, which is a
   `context.Context` (`docs/sessions.md`); `SnapshotVisitor`, the visitor
@@ -599,6 +600,7 @@ The numbers of the rows for the request body and for elements, nesting, signals 
 | a handler or trigger option that holds a comma | refused, in a block at generation and elsewhere by a panic of `rx/ref` naming the event: `option "a,b" is not one option`; joined, it would stand as two options (`internal/render/options.go`) |
 | a trigger name that is none | refused the same way: `unknown trigger "name"` (`internal/render/options.go`) |
 | a component of another package whose code middleware guards (a static one too) called by a block or a page's view whose requests that middleware does not guard | the block stays on the server, the page has no view (class `guardedCode`): `calls X of the package P, whose code is behind the middleware of M, ...: its markup would be public; mark the page //templstack:server REASON to render it on the server only, move the component to a package outside that middleware, or put this package behind it` (`internal/templgen/guards.go`); the server renders it anywhere |
+| `<script>` in a block or a page's view (any type; inside `ui.Head`, a data block of type `application/ld+json` or `application/json` has its own message) | the block or the page's view stops at generation (class `script`): `writes a <script> element`; `ui.Head` with a data block: `calls ui.Head with <script type="application/ld+json">, a data block; put it in the page's body: ...`, and the same refusal at render. Structured data: the resource returns the whole element, the page writes `@templ.Raw(p.LD)` in its body (`docs/migrationrecipes.md`, 3.21 "Structured data (JSON-LD)") |
 | `<input type="password" { f.Field(path)... }>` whose path or form's input type the generator cannot follow (a path that is no constant and no parameter, an input type without a name of its package) | the block or the page's view stops at generation: `writes a password input with ..., whose path the generator cannot follow to keep it from ever being given back` (`internal/templgen/passwords.go`); the server renders it, and keeps a password it renders out of the page's table |
 
 ## For contributors

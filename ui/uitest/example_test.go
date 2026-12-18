@@ -16,6 +16,7 @@ import (
 	"github.com/yspoof/templstack/ui/uitest"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture/data"
+	"github.com/yspoof/templstack/ui/uitest/internal/owned"
 )
 
 // The tests below are the snippets of docs/testing.md, which
@@ -252,6 +253,23 @@ func TestResourcesRefuseAnonymous(t *testing.T) {
 		if !open[r.Name] && a.Status == http.StatusOK {
 			t.Errorf("%s (%v) answers an anonymous visitor", r.Name, r.Args)
 		}
+	}
+}
+
+func TestOwnerOnly(t *testing.T) {
+	as := func(name string) func(http.Handler) http.Handler {
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				next.ServeHTTP(w, r.WithContext(owned.WithViewer(r.Context(), name)))
+			})
+		}
+	}
+	c := uitest.New(t, owned.Handler())
+	if a := c.PastGuards(as("bob")).Call(owned.Rename, "new"); a.Status != http.StatusNotFound {
+		t.Errorf("bob renames: %d", a.Status) // the function's cx.Fail(404)
+	}
+	if a := c.PastGuards(as("ann")).Resource(owned.Note); a.Status != http.StatusOK {
+		t.Errorf("ann, the owner: %d", a.Status)
 	}
 }
 

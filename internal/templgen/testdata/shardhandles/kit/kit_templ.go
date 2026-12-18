@@ -9,6 +9,8 @@ package kit
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import "strconv"
+
 import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
@@ -63,7 +65,7 @@ func Status() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.AttrRef(ctx, "aria-busy", "6efbcd69.0", feed.Pending(), feed))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "p", templstackref.AttrRef(ctx, "aria-busy", "6efbcd69.0", strconv.FormatBool(feed.Pending()), feed))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -97,6 +99,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of kit.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("6efbcd69", "[[(feed) => feed.pending(), [\"h\"]], [(feed) => feed.failed(), [\"h\"]]]")
+	templstackui.RegisterScript("6efbcd69", "[[(feed) => $.formatBool(feed.pending()), [\"h\"]], [(feed) => feed.failed(), [\"h\"]]]")
 	templstackref.RegisterCaptures("6efbcd69", [][]string{{"h"}, {"h"}})
 }

@@ -1,9 +1,13 @@
 package kit
 
-import "github.com/yspoof/templstack/on"
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+)
 
 // Shout reads shout, a procedure of this package no other package can
 // name, in its handler and in an attribute.
 templ Shout(s string) {
-	<button type="button" aria-busy?={ shout.Pending() } { on.Click(func() { _ = shout.Call(s) })... }>{ s }!</button>
+	<button type="button" aria-busy={ strconv.FormatBool(shout.Pending()) } { on.Click(func() { _ = shout.Call(s) })... }>{ s }!</button>
 }

@@ -58,6 +58,9 @@ type Client struct {
 	// from is the origin of the page of From the requests come from, ""
 	// for the client's own; site the Sec-Fetch-Site they carry then.
 	from, site string
+	// stand is the stand-in for the tree's middleware chains of
+	// PastGuards, nil for the real ones.
+	stand func(http.Handler) http.Handler
 }
 
 // New returns a client of h that reports to t.
@@ -128,7 +131,7 @@ func (c *Client) With(t testing.TB) *Client {
 	if header == nil {
 		header = http.Header{}
 	}
-	return &Client{Header: header, t: t, h: c.h, jar: c.jar, origin: c.origin, from: c.from, site: c.site}
+	return &Client{Header: header, t: t, h: c.h, jar: c.jar, origin: c.origin, from: c.from, site: c.site, stand: c.stand}
 }
 
 // copied returns a copy of c whose Header and lists of Showing and
@@ -292,8 +295,12 @@ func (c *Client) request(method, target string, kind link.RequestKind, contentTy
 
 // newRequest returns a request for target, a path with an optional query,
 // as a server hands it to its handler: target in origin form as the
-// request line and the URL, the client's host in Host, TLS for New.
+// request line and the URL, the client's host in Host, TLS for New; past
+// the guards, with the stand-in in its context.
 func (c *Client) newRequest(ctx context.Context, method, target string, body io.Reader) *http.Request {
+	if c.stand != nil {
+		ctx = context.WithValue(ctx, link.StandInKey{}, c.stand)
+	}
 	r := httptest.NewRequestWithContext(ctx, method, c.origin.String()+target, body)
 	r.RequestURI, r.URL.Scheme, r.URL.Host = target, "", ""
 	return r

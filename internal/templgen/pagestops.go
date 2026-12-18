@@ -117,6 +117,8 @@ var stopClasses = []struct{ class, format string }{
 	{"guarded", stopGuarded},
 	{"guardedCode", stopGuardedCode},
 	{"guardedCode", stopGuardedShard},
+	{"guardedCode", stopTreeUnread},
+	{"guardedCode", stopTreeUnreadShard},
 	{"goComponent", stopGoComponent},
 	{"children", stopChildren},
 	{"children", stopChildrenExpr},

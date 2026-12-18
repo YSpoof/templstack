@@ -32,7 +32,7 @@ func TestUnreadableTreeStopsItsOwnCallees(t *testing.T) {
 	g := NewRun()
 	generateIn(t, g, dir+"/kit", dir+"/shared")
 	_, warnings := generateIn(t, g, dir+"/page")
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "calls shared.Mark of the package example.com/fifo/shared, whose code is behind the middleware of the route tree "+dir+"/broken, which does not generate") {
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "calls shared.Mark of the package example.com/fifo/shared, whose route tree "+dir+"/broken does not generate (see its error)") {
 		t.Errorf("warnings, want shared's block stopped by broken alone:\n%s", strings.Join(warnings, "\n"))
 	}
 	attaches := attachRoots(dir)

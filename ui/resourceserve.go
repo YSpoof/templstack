@@ -214,9 +214,7 @@ func readItems(rw http.ResponseWriter, r *http.Request, reads []resourceRead) (i
 			if _, chosen := errors.AsType[failStatus](err); err != nil && !chosen {
 				resourceEndpoint.logFailed(r, name, err)
 			}
-			if errors.Is(ctxErr, context.DeadlineExceeded) {
-				http.Error(rw, "503 service unavailable", http.StatusServiceUnavailable)
-			}
+			answerContextDone(rw, ctxErr)
 			return nil, nil, true
 		}
 		if err == nil && cx.redirected {

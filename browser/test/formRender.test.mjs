@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { esc } from "../blockRender.js";
-import { formAt, formMethods, formValues, markerEntry } from "../formRender.js";
+import { executableScript, formAt, formMethods, formValues, markerEntry } from "../formRender.js";
 import { Panic } from "../expr.js";
 import { formDescriptor, takeTable } from "../signalTable.js";
 import { signal } from "../reactive.js";
@@ -93,7 +93,9 @@ test("templ.Raw goes in unescaped; a script element is reported once in developm
     assert.equal(errors.length, 0, "production says nothing");
     const dev = formMethods(at("/", { dev: true }), esc);
     assert.equal(dev.raw(`<svg><path d="M0"/></svg>`), `<svg><path d="M0"/></svg>`);
-    assert.equal(errors.length, 0);
+    const data = `<script type="application/ld+json">{"name":"\\u003c/script\\u003e"}</script>`;
+    assert.equal(dev.raw(data), data);
+    assert.equal(errors.length, 0, "a data block is never executed");
     dev.raw(`<p>a</p><SCRIPT\nsrc="x"></SCRIPT>`);
     dev.raw(`<script>y()</script>`);
     assert.equal(errors.length, 1);
@@ -101,6 +103,44 @@ test("templ.Raw goes in unescaped; a script element is reported once in developm
   } finally {
     console.error = original;
   }
+});
+
+test("an executable script element is one whose type is no data block's, as the HTML parser decides", () => {
+  const executable = [
+    `<script>x()</script>`,
+    `<p>a</p><SCRIPT\nsrc="x"></SCRIPT>`,
+    `<script type="">x()</script>`,
+    `<script type="module">x()</script>`,
+    `<script type="text/javascript">x()</script>`,
+    `<script type="text/plain">x</script>`,
+    `<script type="application/json+x">{}</script>`,
+    `<script type="\vapplication/json">{}</script>`,
+    `<script type="application/json\u00a0">{}</script>`,
+    `<script type="application/&#106;son">{}</script>`,
+    `<script data-type="application/json">{}</script>`,
+    `<script type="module" type="application/json">x()</script>`,
+    `<script type="application/json">{}</script><script>x()</script>`,
+    `<script type="application/json">{}</script><p></p><script type=module>x()</script>`,
+    `<script type="application/json">{"a":"</script><script>x()</script>"}</script>`,
+    `<script type="application/json"`,
+  ];
+  for (const s of executable) assert.equal(executableScript(s), true, s);
+  const inert = [
+    ``,
+    `<p>script</p><scripty></scripty>`,
+    `<script type="application/ld+json">{"a":1}</script>`,
+    `<script type="application/json">{}</script>`,
+    `<SCRIPT TYPE=" Application/LD+JSON\n\t">{}</SCRIPT>`,
+    `<script type='application/json'>{}</script>`,
+    `<script type=application/json>{}</script>`,
+    `<script/type="application/json" id="d">{}</script>`,
+    `<script id = "d" type = "application/json" >{}</script>`,
+    `<script type="application/json" type="text/javascript">{}</script>`,
+    `<script type="application/json">{"a":"<script>"}</script>`,
+    `<script type="application/json">{}</script><script type="application/ld+json">{}</script>`,
+    `<script type="application/json">{}`,
+  ];
+  for (const s of inert) assert.equal(executableScript(s), false, s);
 });
 
 test("on a page that shows a failed submission, the controls give back what was sent", () => {

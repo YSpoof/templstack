@@ -1,0 +1,13 @@
+package view
+
+import "github.com/a-h/templ"
+
+// StructuredDataCase writes a product's structured data, a data block its
+// resource returns whole, with templ.Raw in the page's body.
+//
+//templstack:page
+templ StructuredDataCase() {
+	{{ p := Products.Get(ctx) }}
+	<h1>{ p.Name }</h1>
+	@templ.Raw(p.LD)
+}

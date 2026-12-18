@@ -73,13 +73,13 @@ func (bb *blockBuilder) callForeign(name string, fn *types.Func, call *ast.CallE
 	case bb.all != nil && f.stop != nil:
 		bb.failCall(at, fmt.Sprintf(stopCallee, name, f.stop.what), fn)
 	}
-	if what := bb.r.guardStop(f, bb.page); what != "" {
-		bb.fail(at, fmt.Sprintf(stopGuarded, name, what))
+	if stop := bb.r.guardStop(f, name, bb.page); stop != "" {
+		bb.fail(at, stop)
 		return "", false, false
 	}
 	dir := bb.r.f.gen.loader.Dir(fn.Pkg())
-	if what := bb.r.f.gen.guardOf(dir, bb.r.pkgPath, bb.page, true); what != "" {
-		bb.fail(at, fmt.Sprintf(stopGuardedCode, name, fn.Pkg().Path(), what))
+	if why := bb.r.f.gen.guardOf(dir, bb.r.pkgPath, bb.page, true); why != (guardWhy{}) {
+		bb.fail(at, why.stop(stopGuardedCode, stopTreeUnread, name, fn.Pkg().Path()))
 		return "", false, false
 	}
 	ref := ""

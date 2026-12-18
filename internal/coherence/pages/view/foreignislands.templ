@@ -1,6 +1,8 @@
 package view
 
 import (
+	"strconv"
+
 	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
 	. "github.com/yspoof/templstack/rx"
 )
@@ -20,5 +22,5 @@ templ PageForeignIslands() {
 		@kit.Notes.Defer(q.Get(), kit.Note("waiting"))
 	</div>
 	@kit.Notes.Lazy("c", nil)
-	<p aria-busy?={ kit.Notes.Pending() }>notes { q.Get() }</p>
+	<p aria-busy={ strconv.FormatBool(kit.Notes.Pending()) }>notes { q.Get() }</p>
 }

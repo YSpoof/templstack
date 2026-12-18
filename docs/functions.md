@@ -335,6 +335,7 @@ imported under another name works too:
 | `strings.TrimPrefix(s, p)` | `s` without `p` once, when it starts with it |
 | `strings.Join(parts, sep)` | `""` for no parts |
 | `strconv.Itoa(n)` | decimal, `-9223372036854775808` for the smallest `int` |
+| `strconv.FormatBool(b)` | `"true"` or `"false"`: the value of an ARIA state (`docs/templates.md`) |
 
 They neither panic nor change state. A string whose result would not fit in
 memory (`ReplaceAll` of a huge text) panics in Go and fails otherwise in the

@@ -64,6 +64,9 @@ func (t *translator) path(e ast.Expr) (p *fieldPath, ok bool) {
 		if s == nil || s.Kind() != types.FieldVal || !s.Obj().Exported() {
 			return nil, false
 		}
+		if t.leftOutRead(sel, s.Obj()) {
+			return nil, true
+		}
 		indirect = indirect || s.Indirect()
 		fields = append([]string{sel.Sel.Name}, fields...)
 		switch x := ast.Unparen(sel.X).(type) {

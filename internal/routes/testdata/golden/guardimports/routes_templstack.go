@@ -243,14 +243,14 @@ func templstackCanonical(p string) string {
 // The middleware of each directory at or below one that declares some,
 // outermost first. Procedures and shards created by code of the directory's
 // package are served behind it too.
-var templstackM = templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports", logRequests)
-var templstackM_admin = templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin", templstackr_admin.RequireAdmin)
-var templstackM_admin__hook = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/hook")
-var templstackM_admin__internal__store = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/internal/store")
-var templstackM_admin__jobs = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/jobs")
-var templstackM_admin__relay = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/relay")
-var templstackM_admin__tagged = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/tagged")
-var templstackM_admin__tool = templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/tool")
+var templstackM = templstackui.ChainErrorPages(templstackui.Chain(nil, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports", logRequests), nil)
+var templstackM_admin = templstackui.ChainErrorPages(templstackui.Chain(templstackM, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin", templstackr_admin.RequireAdmin), nil)
+var templstackM_admin__hook = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/hook"), nil)
+var templstackM_admin__internal__store = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/internal/store"), nil)
+var templstackM_admin__jobs = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/jobs"), nil)
+var templstackM_admin__relay = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/relay"), nil)
+var templstackM_admin__tagged = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/tagged"), nil)
+var templstackM_admin__tool = templstackui.ChainErrorPages(templstackui.Chain(templstackM_admin, "github.com/yspoof/templstack/internal/routes/testdata/golden/guardimports/admin/tool"), nil)
 
 // templstackMissing serves a path that names no page, behind the middleware
 // of the deepest directory, not a group, whose URL starts the path.

@@ -102,8 +102,11 @@ templ Page() {
   `Items.0.Price`, or with `f.Name` ("Rows").
 - `f.Values(initial)` is the input of a failed submission of `f` that the page
   shows, else `initial`: an edit form passes the stored record. A view the
-  browser renders runs it too (`docs/pageviews.md`), for an input that
-  travels: not one with a file or stored file field.
+  browser renders runs it too (`docs/pageviews.md`), with the input's file
+  and stored file fields left out, since they never reach the browser: it
+  may read every other field, and a read of one of those stops at
+  generation (`reads Doc of f.Values(...), a stored file field, which does
+  not reach the browser: show it from a resource`).
 - `ui.Sensitive(paths...)`, an option of `ui.NewForm`, names fields never
   given back, a password: `f.Values` gives them zeroed after a failure, an
   `ui.Again` input's too, `Field` writes no value for them, and the runtime

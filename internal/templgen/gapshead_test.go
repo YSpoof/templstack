@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"cmp"
 	"strings"
 	"testing"
 )
@@ -36,6 +37,7 @@ func gapStops(t *testing.T, dir string) (stops map[string]string, classes map[st
 func TestHeadDigestAgrees(t *testing.T) {
 	stops, classes := gapStops(t, "testdata/gapshead")
 	const counts = ", which counts toward the head digest, so pages would load as documents; put it in the layout's head"
+	const dataBlock = ", a data block; put it in the page's body: a head that differs from page to page makes every navigation a document load"
 	want := map[string]string{
 		"PreloadStyle":       `calls ui.Head with <link rel="preload">` + counts + " (at head.templ:10:3)",
 		"PreloadStyleSpaced": `calls ui.Head with <link rel="preload">` + counts + " (at head.templ:19:3)",
@@ -56,7 +58,13 @@ func TestHeadDigestAgrees(t *testing.T) {
 		"HeadSpread":      "calls ui.Head with a spread of attributes among its children; write the head elements themselves (at children.templ:44:3)",
 		"HeadConditional": "calls ui.Head with a conditional attribute among its children; write the head elements themselves (at children.templ:54:3)",
 		"HeadEntity":      "calls ui.Head with <meta name> whose name holds a character reference: write the character itself (at children.templ:68:3)",
+		// A data block, structured data, belongs in the page's body; any
+		// other script keeps the stop of a script element.
+		"HeadDataBlock":       `calls ui.Head with <script type="application/ld+json">` + dataBlock + " (at children.templ:87:3)",
+		"HeadDataBlockSpaced": `calls ui.Head with <script type="application/json">` + dataBlock + " (at children.templ:97:3)",
+		"HeadScript":          "writes a <script> element (at children.templ:106:3)",
 	}
+	wantClass := map[string]string{"HeadScript": "script"}
 	if len(stops) != len(want) {
 		t.Errorf("%d pages, want %d", len(stops), len(want))
 	}
@@ -69,8 +77,8 @@ func TestHeadDigestAgrees(t *testing.T) {
 			t.Errorf("%s: stop %q\nwant %q", name, got, stop)
 		case stop == "" && len(classes[name]) != 0:
 			t.Errorf("%s: stops %v", name, classes[name])
-		case stop != "" && (len(classes[name]) != 1 || classes[name][0] != "headChild"):
-			t.Errorf("%s: classes %v, want [headChild]", name, classes[name])
+		case stop != "" && (len(classes[name]) != 1 || classes[name][0] != cmp.Or(wantClass[name], "headChild")):
+			t.Errorf("%s: classes %v, want [%s]", name, classes[name], cmp.Or(wantClass[name], "headChild"))
 		}
 	}
 }

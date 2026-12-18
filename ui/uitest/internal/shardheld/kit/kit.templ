@@ -1,5 +1,7 @@
 package kit
 
+import "strconv"
+
 // Feed is the shard's component.
 templ Feed() {
 	<p>feed</p>
@@ -7,5 +9,5 @@ templ Feed() {
 
 // Status reads the shard's state: a view that calls it holds the shard.
 templ Status() {
-	<p class="status" aria-busy?={ feed.Pending() }>{ feed.Failed() }</p>
+	<p class="status" aria-busy={ strconv.FormatBool(feed.Pending()) }>{ feed.Failed() }</p>
 }

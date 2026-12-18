@@ -1303,8 +1303,9 @@ While the browser renders views, the page of a failed submission SHALL carry
 member `o`, `[NAME, KEY, TEXTS, INPUT]`: the texts sent for the fields the
 form declares (a field or row that is not declared, and a row beyond the ones
 the input holds, left out), as the controls show them, and the input with the
-sensitive fields blank; a stored file field SHALL be in neither (its input
-`null`). After `ui.Again` the texts SHALL be the input's values as `Format`
+sensitive fields blank; a stored file field and a file field SHALL be in
+neither: the input SHALL travel without them, as every struct does
+(`typed-values`), with its other fields. After `ui.Again` the texts SHALL be the input's values as `Format`
 writes them. The sensitive fields' values SHALL appear nowhere in the page.
 Under the default setting no page SHALL carry `o`.
 
@@ -1317,8 +1318,8 @@ Under the default setting no page SHALL carry `o`.
 - **THEN** the texts are the input's values formatted
 
 #### Scenario: A stored file
-- **WHEN** the form has a stored file field
-- **THEN** its reference is in no text, and the input is `null`
+- **WHEN** the form has a stored file field and a file field, and fails with `Title` `t`
+- **THEN** the texts and the input hold `Title` alone, the reference and the file name are in no text, and the input is not `null`: `"o":[["f","",{"Title":["t"]},{"Title":"t"}]]` (`internal/render` `TestOutcomeMemberLeavesStoredOut`; `browser/testdata/signaltable.json`, `failed submission of a form with a stored file field: the input without it`)
 
 #### Scenario: A 422 page
 - **WHEN** a sign-in form fails with the email `a@b` and the password `hunter2`, with the default and with views on
@@ -1476,3 +1477,25 @@ field of one SHALL stop its own.
 #### Scenario: A path the generator cannot follow
 - **WHEN** a view passes `computed()` to a helper, passes its own path parameter on to a helper of a concrete form, or calls a helper that assigns its path parameter
 - **THEN** the view stops, with `spreads errorOf(signUp, computed()) with a path the generator cannot follow`, `spreads errorOf(f, path) with a path the generator cannot follow` and `writes parameter path` (`internal/templgen` `TestHelperPaths`: the verdicts of `Computed`, `Concrete`, `Assigned`)
+
+### Requirement: Only an executable script in templ.Raw is reported
+The development check of the text `templ.Raw` writes in the browser SHALL
+report a script element only when the HTML parser would run it, and SHALL
+NOT report a data block: a script whose first `type` attribute, stripped of
+ASCII white space and compared without case, is `application/ld+json` or
+`application/json`. Every other script SHALL be reported: no `type`, an empty
+one, `module`, `text/javascript`, `text/plain`, a type with a suffix or with a
+character other than ASCII white space around it (a vertical tab, a no-break
+space), a type written with a character reference, a `data-type` attribute, a
+data block that is not the first `type`, and a tag that does not end. Text
+that holds a data block followed by an executable script SHALL be
+reported, also when the data block's own text holds `</script><script>`.
+Nothing SHALL be reported in production, and the markup SHALL be written as it is.
+
+#### Scenario: A data block is written and not reported
+- **WHEN** `templ.Raw` writes `<script type="application/ld+json">{"name":"</script>"}</script>` in development
+- **THEN** the text is written as it is and nothing is reported (`browser` `formRender.test.mjs`: `templ.Raw goes in unescaped; a script element is reported once in development`)
+
+#### Scenario: What is executable and what is inert
+- **WHEN** `executableScript` reads the sixteen texts of executable scripts (among them `<script>x()</script>`, `<script type="module">`, `<script type="\vapplication/json">`, a no-break space after the type, `application/&#106;son`, a data block followed by `<script>x()</script>`) and the thirteen of data blocks (among them `<SCRIPT TYPE=" Application/LD+JSON\n\t">`, single-quoted and unquoted types, `<script/type="application/json" id="d">`, an unterminated data block, a data block holding `<script>`)
+- **THEN** it is true for each of the first and false for each of the second (`browser` `formRender.test.mjs`: `an executable script element is one whose type is no data block's, as the HTML parser decides`)

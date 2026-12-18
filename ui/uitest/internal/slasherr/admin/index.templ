@@ -1,0 +1,25 @@
+package admin
+
+import "strconv"
+
+// Layout wraps the pages below admin.
+//
+//templstack:layout
+templ Layout() {
+	<div>admin layout</div>
+	{ children... }
+}
+
+// Index is the page for /admin/.
+//
+//templstack:page
+templ Index() {
+	<h1>admin page</h1>
+}
+
+// Oops is admin's error page.
+//
+//templstack:error
+templ Oops(status int) {
+	<p>admin error { strconv.Itoa(status) }</p>
+}

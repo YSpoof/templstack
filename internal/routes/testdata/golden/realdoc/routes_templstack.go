@@ -264,6 +264,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/shell",
 	},
 	Imports: []string{},
+	ErrorPages: func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	},
 	Modes: map[string]templstackui.PageMode{
 		"/print": templstackui.CSROff,
 	},
