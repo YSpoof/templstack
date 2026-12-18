@@ -61,6 +61,7 @@ var exported = []string{
 	"Invalidate",
 	"InvalidateFor",
 	"IsDataRequest",
+	"IsNavigation",
 	"IsViewNavigation",
 	"KeepValues",
 	"Lang",

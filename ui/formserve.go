@@ -76,76 +76,124 @@ func formPost(h http.Handler) http.Handler {
 }
 
 // checkForm answers a POST that is no acceptable form submission and
-// reports whether r passed: 405 without _form, the development host check,
-// 403 for a request from another site or origin (as procedures: no token
-// and no custom header needed, so a form without JavaScript passes), 404
-// when _form names no form, 412 for a submission of the runtime from a page
-// of another build (refuseStale), 400 for a _key that is empty, repeated or
-// no key of an instance, 415 for a body that is not URL-encoded UTF-8, or
-// not multipart/form-data for a form with a file field. A submission that
-// passes has its body bounded by the form's limit. A hook request of
-// direct uploads (_upload) gets checkUpload's checks instead of the last
-// two.
+// reports whether r passed: 405 without _form, 403 for a request from
+// another site or origin (as procedures: no token and no custom header
+// needed, so a form without JavaScript passes), 412 for a submission of the
+// runtime from a page of another build (refuseStale), 400 for a _key that
+// is empty, repeated or no key of an instance, 415 for a body neither
+// URL-encoded UTF-8 nor multipart/form-data; only then 404 when _form names
+// no form, so the checks before it tell no name. A submission that passes
+// has its body bounded by the form's limit, or FormBodyBytes for a body of
+// a type the form does not take, which serveForm answers 415 after the
+// page's middleware (formBodyType). A hook request of direct uploads
+// (_upload) gets checkUpload's checks instead of the body type's, and 404
+// for a form without Direct.
 func checkForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
-	name := r.URL.Query().Get(formQuery)
+	if !checkFormRequest(rw, r) {
+		return nil, false
+	}
+	return findForm(rw, r)
+}
+
+// checkFormRequest is the part of checkForm that reads no declaration, so
+// it tells no name, and reports whether r passed.
+func checkFormRequest(rw http.ResponseWriter, r *http.Request) bool {
+	query := r.URL.Query()
+	name := query.Get(formQuery)
 	if name == "" {
 		methodNotAllowed(rw, "GET, HEAD")
-		return nil, false
+		return false
 	}
 	rw.Header().Set("Cache-Control", "no-store")
 	if crossSite(r) {
 		refuse(rw, r, formEndpoint, name, "cross-site request")
-		return nil, false
+		return false
 	}
 	if err := crossOrigin.Check(r); err != nil {
 		refuse(rw, r, formEndpoint, name, "cross-origin request: "+err.Error())
-		return nil, false
+		return false
 	}
 	// A submission of the runtime carries its page's build: another build
 	// is 412, before anything is read or run (add-build-check). A document
 	// submission carries none and is served as it is.
 	if r.Header.Get(requestHeader) == "1" && refuseStale(rw, r) {
-		return nil, false
+		return false
 	}
+	if keys, ok := query[formKeyQuery]; ok && (len(keys) != 1 || !render.ValidFormKey(keys[0])) {
+		badRequest(rw)
+		return false
+	}
+	// A hook of direct uploads (formdirecthooks.go).
+	_, hook := query[uploadQuery]
+	_, multipart := multipartBoundary(r)
+	switch {
+	case hook:
+		if !checkUpload(rw, r, name) {
+			return false
+		}
+	case !multipart && !urlEncoded(r):
+		http.Error(rw, "415 unsupported media type: application/x-www-form-urlencoded or multipart/form-data is required", http.StatusUnsupportedMediaType)
+		return false
+	}
+	return true
+}
+
+// findForm is the part of checkForm after checkFormRequest: the form _form
+// names, or 404, and the body's bound.
+func findForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
+	query := r.URL.Query()
+	name := query.Get(formQuery)
+	_, hook := query[uploadQuery]
+	_, multipart := multipartBoundary(r)
 	f := lookupForm(name)
-	if f == nil || !servedHere(r.Context(), formEndpoint.key, name) {
+	if f == nil || !servedHere(r.Context(), formEndpoint.key, name) || hook && f.direct == nil {
 		http.NotFound(rw, r)
 		return nil, false
 	}
-	if keys, ok := r.URL.Query()[formKeyQuery]; ok && (len(keys) != 1 || !render.ValidFormKey(keys[0])) {
-		badRequest(rw)
-		return nil, false
-	}
-	// A hook of direct uploads (formdirecthooks.go).
-	if _, ok := r.URL.Query()[uploadQuery]; ok {
-		return f, checkUpload(rw, r, f, name)
-	}
-	limit := int64(render.FormBodyBytes)
-	if f.limit > 0 {
-		if _, ok := multipartBoundary(r); !ok {
-			http.Error(rw, "415 unsupported media type: multipart/form-data is required", http.StatusUnsupportedMediaType)
-			return nil, false
-		}
-		limit = f.limit
-	} else {
-		media, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		charset, hasCharset := params["charset"]
-		if err != nil || media != "application/x-www-form-urlencoded" || len(params) > 1 || len(params) == 1 && (!hasCharset || !strings.EqualFold(charset, "utf-8")) {
-			http.Error(rw, "415 unsupported media type: application/x-www-form-urlencoded is required", http.StatusUnsupportedMediaType)
-			return nil, false
-		}
+	if hook {
+		return f, true
 	}
 	// The body is bounded from here: the page's middleware, which runs
-	// next, may read it too (r.FormValue, r.ParseMultipartForm).
+	// next, may read it too (r.FormValue, r.ParseMultipartForm). The form's
+	// own body type is answered after it (formBodyType), so a guard answers
+	// first; a body of another type gets the smaller bound.
+	limit := int64(render.FormBodyBytes)
+	if f.limit > 0 && multipart {
+		limit = f.limit
+	}
 	r.Body = http.MaxBytesReader(rw, r.Body, limit)
 	return f, true
+}
+
+// formBodyType answers 415 to the submission r to f whose body is not of
+// the type f takes, multipart/form-data for a form with a file field and
+// URL-encoded UTF-8 for another, and reports whether it is.
+func formBodyType(rw http.ResponseWriter, r *http.Request, f *form) bool {
+	_, multipart := multipartBoundary(r)
+	switch {
+	case f.limit > 0 && !multipart:
+		http.Error(rw, "415 unsupported media type: multipart/form-data is required", http.StatusUnsupportedMediaType)
+		return false
+	case f.limit == 0 && !urlEncoded(r):
+		http.Error(rw, "415 unsupported media type: application/x-www-form-urlencoded is required", http.StatusUnsupportedMediaType)
+		return false
+	}
+	return true
+}
+
+// urlEncoded reports whether the body of r is URL-encoded UTF-8:
+// application/x-www-form-urlencoded with no parameter but charset=utf-8.
+func urlEncoded(r *http.Request) bool {
+	media, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	charset, hasCharset := params["charset"]
+	return err == nil && media == "application/x-www-form-urlencoded" && (len(params) == 0 || len(params) == 1 && hasCharset && strings.EqualFold(charset, "utf-8"))
 }
 
 var formEndpoint = endpoint{refused: "ui: form submission refused", key: "form"}
 
 // serveForm serves the submission r to a page whose function is page: the
 // checks, unless formPost ran them, the page function (404 for a path that
-// names no page), the body (413, 400), the form's function and the answer.
+// names no page), the body's type (415), the body (413, 400), the form's function and the answer.
 // For a failure of a document submission it answers nothing and returns
 // the request to render the page again with, which carries the outcome:
 // the page then renders with status 422.
@@ -156,11 +204,18 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		// Not a page of a route tree, whose POST formPost checked: a
 		// POST without _form, or to a path that names no page (the
 		// not-found handler), renders as before forms, the latter with
-		// its error page.
-		if r.URL.Query().Get(formQuery) == "" || !namesPage(r, page) {
+		// its error page. The checks that read no declaration come before
+		// the page function, which namesPage runs.
+		if r.URL.Query().Get(formQuery) == "" {
 			return r, false
 		}
-		if f, checked = checkForm(rw, r); !checked {
+		if !checkFormRequest(rw, r) {
+			return nil, true
+		}
+		if !namesPage(r, page) {
+			return r, false
+		}
+		if f, checked = findForm(rw, r); !checked {
 			return nil, true
 		}
 		named = true
@@ -186,6 +241,9 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	}
 	if _, ok := r.URL.Query()[uploadQuery]; ok {
 		serveDirect(rw, r, f, name)
+		return nil, true
+	}
+	if !formBodyType(rw, r, f) {
 		return nil, true
 	}
 	// The default destination, the page's own URL, is the visitor's: one no

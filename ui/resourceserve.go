@@ -41,8 +41,8 @@ func newResourceHandlerWith(protection *http.CrossOriginProtection) http.Handler
 //
 //	[["2"],["3"]]
 //
-// in the order of a procedure call: the name (404, also one the handler
-// does not serve), then checkPost (405, 403, 412, 415), the resource's
+// in the order of a procedure call: checkPost (405, 403, 412, 415), then
+// the name (404, also one the handler does not serve), the resource's
 // chain (serveResourceChain), then the body (413, 400), all before any
 // run. Each set
 // runs in order, with a Cx of its own, and the answer is 200 with one item
@@ -56,16 +56,17 @@ func serveResource(rw http.ResponseWriter, r *http.Request, protection *http.Cro
 	// A result belongs to one visitor; no cache may answer another with it.
 	rw.Header().Set("Cache-Control", "no-store")
 	name, _ := strings.CutPrefix(r.URL.Path, resourcePath)
+	if !checkPost(rw, r, protection, resourceEndpoint, name) {
+		return
+	}
 	p := servedResource(r.Context(), name)
 	if p == nil {
 		http.NotFound(rw, r)
 		return
 	}
-	if !checkPost(rw, r, protection, resourceEndpoint, name) {
-		return
-	}
+	r.Body = http.MaxBytesReader(rw, r.Body, maxBody) // the chain may read it too
 	serveResourceChain(rw, r, name, func(rw http.ResponseWriter, r *http.Request) bool {
-		reads, err := decodeSets(http.MaxBytesReader(rw, r.Body, maxBody), p, name)
+		reads, err := decodeSets(r.Body, p, name)
 		if err != nil {
 			refuseBody(rw, err)
 			return false

@@ -1,0 +1,65 @@
+package staledeclnested
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/kit"
+)
+
+// Nested gives a value declared from state to kit.RelaySeed, a component of
+// another package of the module that passes it on to kit.Seed, of its own
+// package, which only seeds a signal with it: nothing is stale.
+//
+//templstack:page
+templ Nested() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ far := count.Get() }}
+	if open.Get() {
+		@kit.RelaySeed(far)
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}
+
+// Deep gives it to kit.RelayDeep, three components away from the seed:
+// nothing is stale.
+//
+//templstack:page
+templ Deep() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ deep := count.Get() }}
+	if open.Get() {
+		@kit.RelayDeep(deep)
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}
+
+// Across gives it to kit.RelayBase, which passes it on to base.Seed, of a
+// third package: nothing is stale.
+//
+//templstack:page
+templ Across() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ across := count.Get() }}
+	if open.Get() {
+		@kit.RelayBase(across)
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}
+
+// Shown gives it to kit.RelayShow, which passes it on to kit.Show, which
+// shows it: shown is stale.
+//
+//templstack:page
+templ Shown() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ shown := count.Get() }}
+	if open.Get() {
+		@kit.RelayShow(shown)
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}

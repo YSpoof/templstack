@@ -131,7 +131,7 @@ func multipartBoundary(r *http.Request) (string, bool) {
 }
 
 // decodeBody reads the body of the submission r to f, which checkForm
-// bounded by the form's limit, as its content type, which checkForm
+// bounded by the form's limit, as its content type, which formBodyType
 // checked, says. A multipart body a middleware parsed already
 // (r.MultipartForm) is decoded from that parse, by the same rules; serveForm
 // removes its files. cleanup removes what the decoding stored.

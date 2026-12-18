@@ -18,7 +18,10 @@ import (
 // for one of its reads it is false: that request is the endpoint's; in
 // middleware wrapped around a tree's Handler(), which does not know the
 // route yet, it is true only while ServerNavigation(false) is set. It
-// reads headers, which any client can send: it never decides access.
+// reads headers, which any client can send: it never decides access. The
+// runtime's GET navigation is IsNavigation, never a data request; a
+// document load is none of IsDataRequest, IsViewNavigation and
+// IsNavigation.
 func IsDataRequest(r *http.Request) bool {
 	_, checked := r.Context().Value(dataKey{}).(*http.Request)
 	return checked || isData(r)
@@ -34,8 +37,26 @@ func IsDataRequest(r *http.Request) bool {
 // what it does for a navigation, never r.Method alone, which is POST; its
 // URL is the page's. AnswerWithPage asks for the whole page. It is false
 // in a resource's chain and in middleware wrapped around a tree's
-// Handler(), which does not know the route yet.
+// Handler(), which does not know the route yet. A view navigation is never
+// a navigation (IsNavigation): ask both for every navigation in place.
 func IsViewNavigation(r *http.Request) bool { return IsDataRequest(r) && viewNavigation(r) }
+
+// IsNavigation reports whether r is a navigation in place the server
+// answers with the page: the GET (or HEAD) the runtime sends with
+// X-Templstack-Navigate: 1, its prefetch included, which the page's
+// handler answers without the runtime's script links, as the document load
+// it stands for. A middleware asks it to treat that request as the
+// document load: one that answers a document load with Clear-Site-Data
+// withholds it here, where clearing would end the page on screen. A view
+// navigation, rendered by the browser, is IsViewNavigation and never
+// IsNavigation; a page data request is IsDataRequest alone; a document
+// load is none of the three. It reads the method and a header, so it
+// answers alike in a page's chain and in middleware wrapped around a
+// tree's Handler(); any client can send the header: it proves nothing
+// about where the request came from and never decides access.
+func IsNavigation(r *http.Request) bool {
+	return (r.Method == http.MethodGet || r.Method == http.MethodHead) && navigates(r)
+}
 
 // AnswerWithPage, called by a middleware of a page's chain before it hands
 // the request on, has the view navigation it serves (IsViewNavigation)

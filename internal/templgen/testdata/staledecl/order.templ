@@ -1,0 +1,28 @@
+package staledecl
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Order declares values from state read before or after a plain value, as
+// one argument of several, in parentheses and under a unary operator, and
+// reads each in a block: each declaration warns once and names the state.
+//
+//templstack:page
+templ Order() {
+	{{ count := State(ctx, 0) }}
+	{{ k := 2 }}
+	{{ first := count.Get() + k }}
+	{{ last := k + count.Get() }}
+	{{ args := sum(count.Get(), k, 1) }}
+	{{ paren := (count.Get()) + k }}
+	{{ unary := -count.Get() + k }}
+	if count.Get() > 0 {
+		<p>{ first } { last } { args } { paren } { unary }</p>
+	}
+	<button { on.Click(func() { count.Set(count.Get() + 1) })... }>go</button>
+}
+
+// sum adds three numbers: a package function a view may call.
+func sum(a, b, c int) int { return a + b + c }

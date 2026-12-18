@@ -89,6 +89,9 @@ func (p *implicitPass) declaration(n *parser.GoCode) {
 func (p *implicitPass) stateRead(x ast.Expr) string {
 	read := ""
 	ast.Inspect(x, func(n ast.Node) bool {
+		if read != "" { // found: siblings of the read are not visited
+			return false
+		}
 		switch n := n.(type) {
 		case *ast.FuncLit:
 			return false
@@ -126,7 +129,7 @@ func (p *implicitPass) readAgain(x ast.Node, block parser.Node) {
 			}
 			if isModuleComponentCall(p.info, n) {
 				for i, arg := range n.Args {
-					if !p.seedArg(p.info, n, i, map[*types.Func]bool{}) {
+					if !p.seedArg(p.info, n, i, map[string]bool{}) {
 						p.readAgain(arg, block)
 					}
 				}
@@ -203,22 +206,27 @@ func (r *rewriter) warnStale() {
 	}
 }
 
-// seedArg reports whether argument i of call, a call of a component of the
-// module, only seeds signals: the component reads its parameter nowhere
-// but in the initial value of a signal it makes (State, LiveState, Query,
-// LocalStorage, SessionStorage, Snapshot) or in an argument of a component
-// it calls that seeds the same way. A component the generator cannot read
-// (of another module, a method, a variadic parameter, a package without
-// sources) reads it, as passedFields counts every field of a struct handed
-// to one: the warning stays. seen holds the components being read, which
-// a cycle reads.
-func (p *implicitPass) seedArg(info *types.Info, call *ast.CallExpr, i int, seen map[*types.Func]bool) bool {
+// seedArg reports whether argument i of call, a call of a function
+// component (isModuleComponentCall), only seeds signals: the component
+// reads its parameter nowhere but in the initial value of a signal it makes
+// (State, LiveState, Query, LocalStorage, SessionStorage, Snapshot) or in an
+// argument of a component it calls that seeds the same way. A component
+// whose body the generator cannot read (a variadic parameter, a package
+// without sources) reads it, as passedFields counts every field of a struct
+// handed to one: the warning stays. A component of another module, or a
+// method, stops the block that calls it, which renders on the server alone:
+// nothing is stale there (warnStale). seen holds the components being read,
+// by qualified name, which a cycle reads: the body of a component of
+// another package is read in that package's own check, whose objects are
+// not the importer's.
+func (p *implicitPass) seedArg(info *types.Info, call *ast.CallExpr, i int, seen map[string]bool) bool {
 	fn := funcOf(info, call)
-	if fn == nil || seen[fn] || !isModuleComponentCall(info, call) {
+	key := fn.FullName()
+	if seen[key] {
 		return false
 	}
 	sig := fn.Type().(*types.Signature)
-	if sig.Recv() != nil || i >= sig.Params().Len() || sig.Variadic() && i == sig.Params().Len()-1 {
+	if i >= sig.Params().Len() || sig.Variadic() && i == sig.Params().Len()-1 {
 		return false
 	}
 	finfo, fd := p.funcSyntax(fn)
@@ -234,8 +242,8 @@ func (p *implicitPass) seedArg(info *types.Info, call *ast.CallExpr, i int, seen
 			i--
 		}
 	}
-	seen[fn] = true
-	defer delete(seen, fn)
+	seen[key] = true
+	defer delete(seen, key)
 	seeds := param != nil
 	var walk func(n ast.Node) bool
 	walk = func(n ast.Node) bool {

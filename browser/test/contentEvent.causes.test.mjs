@@ -83,6 +83,24 @@ test("shard: templstack:content of cause shard follows templstack:shard with the
   assert.deepEqual(log[1][2], log[0][2]);
 });
 
+test("shard: templstack:content of cause shard names the shard and its instance, as templstack:shard does", async () => {
+  const { fetch, requests } = fakeFetch(null);
+  const doc = makeDocument(h("section", {}, shard("search", "1", [], [[0, "t", ""]], "old")));
+  doc.fragments.set("<new>", () => [h("p", {}, "new")]);
+  const details = [];
+  for (const type of ["templstack:shard", "templstack:content"]) doc.addEventListener(type, (e) => details.push(e.detail));
+  const owner = start(doc, {}, { fetch });
+  owner.signals.get("0").set("go");
+  await flush();
+  requests[0].respond(200, "text/html; charset=utf-8", "<new>");
+  await flush();
+  assert.equal(details.length, 2);
+  assert.equal(details[1].cause, "shard");
+  assert.deepEqual([details[1].name, details[1].instance], [details[0].name, details[0].instance]);
+  assert.equal(details[1].name, "search");
+  assert.deepEqual(Object.keys(details[1]).sort(), ["cause", "elements", "instance", "name"]);
+});
+
 test("navigate: a region swap lists the region's top-level elements, after templstack:navigate", async (t) => {
   const s = await regionSetup(t);
   const log = heard(s.doc, ["templstack:navigate", "templstack:content"]);

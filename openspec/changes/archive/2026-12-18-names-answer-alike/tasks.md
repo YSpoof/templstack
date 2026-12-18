@@ -1,0 +1,8 @@
+# Tasks
+
+- [x] 1.1 A name of a hidden directory refused by its guard with `ui.ErrorPage(w, r, 404)` or `http.NotFound`, and one whose function fails with 404, get the status, body and every header of a name nothing declares, for procedures, resources, shards, streams, form posts, upload hooks, page data requests, view navigations, document loads and navigations in place (`ui` `TestRefusedNameAnswersAsUnknown`)
+- [x] 1.2 The plain answer of 404 is byte for byte `http.NotFound`'s; other statuses keep their text (`ui` `TestAnswerFailureNotFound`)
+- [x] 2.1 For each endpoint kind and each malformed request it refuses before the function runs (method, cross-site, foreign `Origin`, missing header, another build, body type, a form's `_key`, an upload hook's `_upload`, malformed and oversized bodies, a bad upload token), a name whose guard answers 404 answers byte for byte as a name nothing declares, a guard that answers 401 answers 401 there, and a visitor the guard lets through gets the declaration's own refusals; the well-formed request reaches each function (`ui` `TestDeclaredNameAnswersBadRequestsAsUnknown`)
+- [x] 2.2 A resource request of several sets still answers one item per set (`ui` `TestResourceSetsAnswerPerItem`)
+- [x] 2.3 The refusals themselves are unchanged (`ui` `TestEveryEndpointRefusesAlike`), and another tree's names still answer as unknown ones (`ui/internal/treetest` `TestOtherTreesNamesAnswerAsUnknown`)
+- [x] 3.1 `ui.IsNavigation` is true for a `GET` or `HEAD` with `X-Templstack-Navigate: 1` alone, in a page's chain (`ui` `TestIsDataRequestAndViewNavigation`)

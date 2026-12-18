@@ -66,8 +66,11 @@ Not covered: the redirect to the canonical path, the browser files under
 `/_templstack/` other than a directory's code module (Code behind middleware),
 `OPTIONS *`, the mux's 405 for another method on a page URL, and the checks
 of a form submission that need no application code (405 without `_form`,
-403, 404, 415): they run before it. A form submission's function runs
-behind the page's chain. For logging,
+400, 403, 404, 412, 415 for a body neither URL-encoded nor multipart): they
+run before it. A directory's middleware runs before the form's own checks, so
+it may see a body the form will refuse; it is bounded at `FormBodyBytes`; a
+middleware that parses the body handles its error as for any request. A form
+submission's function runs behind the page's chain. For logging,
 compression or headers of the whole site, wrap the handler instead:
 `Handler: logging(Handler())` in the `http.Server` (`docs/deploying.md`).
 
@@ -223,7 +226,7 @@ its redirect answer carry. What the visitor gets for what a guard writes:
 
 | The guard writes | Document load | Navigation in place | View navigation |
 | --- | --- | --- | --- |
-| `ui.ErrorPage(w, r, http.StatusNotFound)` | the error page, 404 | the error page in place, 404 | the error page in place, 404, no read run |
+| `ui.ErrorPage(w, r, http.StatusNotFound)` (where no page is read: the answer of a name nothing declares, byte for byte and header for header) | the error page, 404 | the error page in place, 404 | the error page in place, 404, no read run |
 | `http.NotFound`, `http.Error(w, …, 401/403/404)` | the plain text | not a page: the runtime loads the document, one more request, and shows the plain text | refused: the runtime turns that page's view off for this document, sends the `GET` navigation, then loads the document: two more requests |
 | `http.Redirect` | the browser follows it | the redirect answer (204, `X-Templstack-Redirect`), followed in place | the same |
 | a value in the context that a layout answers with `@ui.Fail(404)` | the error page, 404 | the error page in place, 404 | the page's answer: the error page in place, 404 |
@@ -258,9 +261,14 @@ hook, a 5xx neither; cookies the guard set before the call go out with it. A
 view navigation gets the page, as its `GET` navigation would, without running
 its reads, and the runtime shows it in place and keeps the route's view: only
 an answer that is no page turns the view off (`navigate.viewErrorPage.test.mjs`).
-A request that reads no page gets the plain status, as `http.Error` writes it:
-a page data request without navigation, a form submission, and every request
-of a procedure, resource, shard or stream's chain. Called by a handler behind
+A request that reads no page gets the plain status, as `http.Error` writes it,
+with `Cache-Control: no-store` unless a middleware set one: a page data request
+without navigation, a form submission, and every request of a procedure,
+resource, shard or stream's chain. A 404 there is what a name nothing declares
+gets, `http.NotFound`'s `404 page not found`, so a refused procedure, resource,
+shard, stream, form or upload hook answers as an unknown one
+(`docs/security.md`, A refused name and an unknown name answer alike;
+`TestRefusedNameAnswersAsUnknown`). Called by a handler behind
 no chain inside the tree's `Handler()`, it renders the root's error page; with
 no request the framework serves (a middleware wrapped around `Handler()`), it
 panics. A handler generated before `ui.ErrorPage` existed gives its chains no
@@ -658,3 +666,36 @@ nothing on any other request, nor from a resource's chain, which runs after
 the page's. `ui.IsDataRequest(r)` and `ui.IsViewNavigation(r)` tell those
 POSTs to a page's URL from a form submission; decide by them, never by
 `r.Method` alone.
+
+`ui.IsNavigation(r)` tells the runtime's navigation in place that the server
+answers with the page: the `GET` (or `HEAD`, a prefetch too) with
+`X-Templstack-Navigate: 1`. It stands for a document load, so a middleware
+that treats a document load in a way a page on screen must not see (it answers
+`Clear-Site-Data`, which would end the page the runtime keeps) asks it to tell
+the two apart. The three predicates give each of the runtime's page requests
+its own answer:
+
+| Request | `IsDataRequest` | `IsViewNavigation` | `IsNavigation` |
+| --- | --- | --- | --- |
+| document load (`GET`) | false | false | false |
+| navigation in place (`GET`, `X-Templstack-Navigate: 1`) | false | false | true |
+| page data request (`POST`, `X-Templstack-Data: 1`) | true | false | false |
+| view navigation (that `POST` with `X-Templstack-Navigate` and `X-Templstack-Frame`) | true | true | false |
+
+Every navigation in place is `ui.IsNavigation(r) || ui.IsViewNavigation(r)`.
+`ui.IsNavigation` reads the method and a header alone, so it answers the same
+in a page's chain and in a wrapper around `Handler()`; any client sends the
+header: it tells what the runtime asks for, never who sent it, and decides no
+access (`TestIsDataRequestAndViewNavigation`).
+
+In a wrapper around a tree's `Handler()`, which does not know the route yet,
+`ui.IsDataRequest(r)` depends on the process-wide navigation setting: true
+for a `POST` with `X-Templstack-Data: 1` only while `ui.ServerNavigation(false)`
+is set. A test binary that does not apply the application's settings sees
+another answer than production: apply the same settings in the test, or have
+such a wrapper compare the header itself
+(`r.Method == http.MethodPost && r.Header.Get("X-Templstack-Data") == "1"`).
+`ui.IsViewNavigation(r)` and `ui.ErrorPage(w, r, status)` need a request the
+tree is serving: for a request built by hand outside a route tree,
+`ui.IsViewNavigation` is false and `ui.ErrorPage` panics. Test such
+middleware through the tree, with `ui/uitest` (`docs/testing.md`).

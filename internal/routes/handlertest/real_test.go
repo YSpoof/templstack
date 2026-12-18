@@ -211,7 +211,7 @@ func TestRealPlainAnswers(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/nothing", 404, "Not Found\n"},
+		{"/nothing", 404, "404 page not found\n"},
 		{"/fail", 500, "Internal Server Error\n"},
 	} {
 		rec := request(h, "GET", c.path)

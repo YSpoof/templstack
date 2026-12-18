@@ -150,7 +150,7 @@ func TestChosenStatuses(t *testing.T) {
 		body   string
 	}{
 		{"/denied", 403, "Forbidden\n"},
-		{"/nothing", 404, "Not Found\n"},
+		{"/nothing", 404, "404 page not found\n"},
 	} {
 		rec := request(statusesplain.Handler(), "GET", c.path)
 		_, header := rec.Header()["X-Templstack-Page"]

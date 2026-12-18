@@ -57,6 +57,33 @@ func TestSource(t *testing.T) {
 	}
 }
 
+// The package Source checked is the imported one for Dir and Source: a
+// function its syntax calls, of its own package, is found as one the
+// importer's package names; Provide drops it as the imported one.
+func TestSourceOwnPackage(t *testing.T) {
+	loader, lib := importedBy(t, "lib")
+	info, files, err := loader.Source(lib)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := info.Defs[files[0].Decls[1].(*ast.FuncDecl).Name].Pkg()
+	if checked == lib {
+		t.Fatal("Source gave the imported package; the test needs the one it checked")
+	}
+	if dir := loader.Dir(checked); dir == "" || dir != loader.Dir(lib) {
+		t.Errorf("Dir gave %q, want the imported package's %q", dir, loader.Dir(lib))
+	}
+	if again, _, err := loader.Source(checked); err != nil || again != info {
+		t.Errorf("Source of the checked package gave %v, %v; want what Source gave for the imported one", again, err)
+	}
+	if err := loader.Provide("testdata/source/lib", gosrc.Overlay{}); err != nil {
+		t.Fatal(err)
+	}
+	if dir := loader.Dir(checked); dir != "" {
+		t.Errorf("Dir after Provide gave %q, want none", dir)
+	}
+}
+
 // Provide drops what Source kept: the package imported again is checked
 // again with the files Provide gave.
 func TestSourceAfterProvide(t *testing.T) {

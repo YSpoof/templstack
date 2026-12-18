@@ -343,7 +343,7 @@ const bindShard = (start, spec, ctx) => {
     show(nodes, signalTable, {}, token, again);
     const shown = elements();
     announce(start, "templstack:shard", { name, instance, elements: shown });
-    announceContent(start, "shard", shown);
+    announceContent(start, "shard", shown, { name, instance });
   };
 
   let first = true;

@@ -771,9 +771,10 @@ again at each render, `if open.Get() { {{ n := count.Get() }} <p>{ n }</p> }`.
 A signal or a derived value declared outside (`{{ d := Derived(ctx,
 count.Get()*2) }}`) is state itself and follows wherever it is read. Nothing
 warns where the value only seeds a signal, `{{ s := State(ctx, n) }}`, also
-through a component of the module that does nothing else with the parameter
-(a component of another module counts as reading it), nor in a block that
-stops, which renders on the server alone.
+through a component of the module that does nothing else with the parameter,
+nor in a block that stops, which renders on the server alone: a block that
+calls a component of another module, or a method, stops, so nothing is stale
+there.
 
 What a block keeps of what a script of yours set when it renders again
 (`Keep`), and the event that tells a script that content appeared or changed

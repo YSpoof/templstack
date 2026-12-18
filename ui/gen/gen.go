@@ -280,9 +280,11 @@ func Install(w http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http
 
 // FormPost returns h, a page's handler, behind the checks of a form
 // submission, for the POST the route handler registers on every page URL:
-// 405 without a _form query parameter, 403 from another site or origin, 404
-// when _form names no form, 415 for a body that is not URL-encoded. They
-// run before the page's middleware, which h holds.
+// 405 without a _form query parameter, 403 from another site or origin, 415
+// for a body neither URL-encoded nor multipart, then 404 when _form names no
+// form. They run before the page's middleware, which h holds; Behind
+// answers 404 too, before that middleware, for a form whose directory's
+// middleware the page's does not include.
 func FormPost(h http.Handler) http.Handler { return link.FormPost(h) }
 
 // Document is ui.Document, the framework's default document, which the

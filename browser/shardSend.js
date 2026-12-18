@@ -268,7 +268,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       if (replaced && !ctx.owner.disposed) {
         const shown = elements();
         announce(start, "templstack:shard", { name, instance, elements: shown });
-        announceContent(start, "shard", shown);
+        announceContent(start, "shard", shown, { name, instance });
       }
       if (failed !== null) announceFailure(start, "shard", name, status, failed);
     }

@@ -62,8 +62,10 @@ type Loader struct {
 	sourced  map[string]sourced // Source's results, by directory
 }
 
-// sourced is a result of Source.
+// sourced is a result of Source: pkg is the package it checked, whose
+// objects its info and files name.
 type sourced struct {
+	pkg   *types.Package
 	info  *types.Info
 	files []*ast.File
 	err   error
@@ -147,8 +149,9 @@ func (l *Loader) Load(dir string, overlay Overlay) (*Package, error) {
 // transpile.Sources takes them: its directory is parsed again, with the
 // files Provide gave, and checked with the loader's importer, so every type
 // it imports is the one the importing package sees. The result is kept
-// until Provide drops the package. Errors are reported as Load reports
-// them.
+// until Provide drops the package; pkg may also be the package that check
+// made, which its own syntax names (Dir). Errors are reported as Load
+// reports them.
 func (l *Loader) Source(pkg *types.Package) (*types.Info, []*ast.File, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -161,7 +164,7 @@ func (l *Loader) Source(pkg *types.Package) (*types.Info, []*ast.File, error) {
 		p, err := l.check(dir, pkg.Path(), l.provided[dir])
 		s = sourced{err: err}
 		if err == nil {
-			s.info, s.files = p.Info, p.Files
+			s.pkg, s.info, s.files = p.Types, p.Info, p.Files
 		}
 		l.sourced[dir] = s
 	}
@@ -448,17 +451,25 @@ func (f importerFunc) ImportFrom(path, dir string, _ types.ImportMode) (*types.P
 }
 
 // Dir returns the directory of pkg, a package the loader imported and has
-// not dropped, or "".
+// not dropped, or "". The package Source checked again counts as the
+// imported one: a function of its own package that its syntax calls is of
+// that package, not of the imported one.
 func (l *Loader) Dir(pkg *types.Package) string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.dirOf(pkg)
 }
 
-// dirOf returns the directory of an imported package.
+// dirOf returns the directory of an imported package, or of one Source
+// checked.
 func (l *Loader) dirOf(pkg *types.Package) string {
 	for dir, p := range l.packages {
 		if p == pkg {
+			return dir
+		}
+	}
+	for dir, s := range l.sourced {
+		if s.pkg != nil && s.pkg == pkg {
 			return dir
 		}
 	}

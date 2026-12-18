@@ -141,17 +141,46 @@ renders shows the current value from its first paint: the view renders
 `initial`, as the server does, and the bind writes the current value in the
 swap's task; so does a page that the server answers in place. A document load
 starts from `initial`, so nothing flashes and `data-templstack-stored` needs
-no style for it. A page that declares the key with another type reads its own
-`initial`. A shard takes it as an argument only when placed with `Defer` or
-`Lazy`, as the storage signals (Shards). Without JavaScript it shows
+no style for it. The value belongs to the document, not to the page: one
+that only a page declares is still there when the visitor navigates away
+and back within the document. A shard takes it as an argument only when placed with `Defer`
+or `Lazy`, as the storage signals (Shards). Without JavaScript it shows
 `initial`; a page marked `csr=false` cannot declare it.
+
+One key has one type and one initial value across the pages of a document.
+The server checks the declarations of one render only, so a page and another
+page are not compared: declare the key and its initial value as constants in
+one place, beside the layout that holds the state, and write every
+declaration with them:
+
+```go
+// The track that plays, shared by the layout and every page:
+// Memory(ctx, playingKey, noTrack).
+const (
+	playingKey = "playing"
+	noTrack    = ""
+)
+```
+
+Where two pages still disagree, the browser keeps them apart by type: the
+value carries the type of the declaration that set it, a page that declares
+another type reads its own `initial`, and its first `Set` replaces the value.
+Of two initial values the current value wins once set: it is kept also when
+it equals the setting page's `initial`, so the other page shows it, not its
+own `initial`.
+
+The document keeps every key set until it loads again, with no cap, as a cap
+would drop state silently: a computed key (`"lead:sent:" + id`) adds one entry
+for each value set, so keep computed keys for sets that stay small, and a
+bigger one in one key (a slice).
 
 ## Writing
 
 A change is written at once. Only the browser writes: `Set` on the server,
 during a render, panics; set the signal in an event handler or an `Effect`. A
 value equal to `initial` (by its encoded text) removes the key, so "absent"
-and "stored empty" are one state; an unchanged
+and "stored empty" are one state (`Memory` keeps it: State a layout and its
+pages share); an unchanged
 value writes nothing; an optimistic value (`SetOptimistic`) is never written,
 only the signal's value. A `storage` event, which the browser sends to every
 other tab of the origin when one writes `localStorage`, sets the signal
@@ -200,7 +229,8 @@ struct therefore resets every stored value to `initial`.
 
 - 65 536 characters of JSON text per key: longer text reads as `initial`, a
   longer value is not written (reported once) and stays in the signal; an
-  `initial` that long fails the render.
+  `initial` that long fails the render. The two storage areas only: `Memory`
+  keeps a value of any length, as any signal's.
 - When it reaches the server, the request limits apply: 1 MiB per body,
   100 000 elements per value, 8 levels, 64 fields per struct.
 - Storage that the browser blocks (a privacy setting, an opaque origin) or

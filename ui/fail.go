@@ -38,8 +38,9 @@ func Fail(status int) templ.Component {
 }
 
 // Fail makes the call answer with status, from 400 to 599, instead of the
-// procedure's result, which is ignored: the body is the status text alone
-// (403 Forbidden gives "Forbidden"), never anything the application wrote.
+// procedure's result, which is ignored: the body is the plain answer of the
+// status (answerFailure: 403 gives "Forbidden", 404 "404 page not found",
+// an unknown name's), never anything the application wrote.
 // In the browser the handler stops at the call and Failed() is "status N". A
 // later call replaces the status; a Redirect wins over it; a panic is still
 // a 500. A chosen status is not logged; one outside 400 to 599 makes the
@@ -68,8 +69,15 @@ func failure(caller string, status int) error {
 }
 
 // answerFailure writes the plain answer of status: its status text, or the
-// number when net/http has none.
+// number when net/http has none. A 404 is http.NotFound's, which answers
+// a name nothing declares at every endpoint and a path a ServeMux does not
+// serve: a name refused or failed with 404 answers as an unknown one
+// (docs/security.md).
 func answerFailure(rw http.ResponseWriter, status int) {
+	if status == http.StatusNotFound {
+		http.NotFound(rw, nil) // it reads no request
+		return
+	}
 	http.Error(rw, cmp.Or(http.StatusText(status), strconv.Itoa(status)), status)
 }
 

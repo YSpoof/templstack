@@ -10,8 +10,9 @@ import (
 )
 
 // predicatesSeen returns middleware that records, for the page's chain and
-// each resource's, what IsDataRequest and IsViewNavigation said, in the
-// order the chains ran: "page dv", "resource --", d and v for true.
+// each resource's, what IsDataRequest, IsViewNavigation and IsNavigation
+// said, in the order the chains ran: "page dv-", "resource ---", d, v and
+// n for true.
 func predicatesSeen(seen *[]string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -25,19 +26,20 @@ func predicatesSeen(seen *[]string) func(http.Handler) http.Handler {
 				}
 				return "-"
 			}
-			*seen = append(*seen, chain+" "+mark(IsDataRequest(r), "d")+mark(IsViewNavigation(r), "v"))
+			*seen = append(*seen, chain+" "+mark(IsDataRequest(r), "d")+mark(IsViewNavigation(r), "v")+mark(IsNavigation(r), "n"))
 			next.ServeHTTP(rw, r)
 		})
 	}
 }
 
 // Every request of the runtime to a page, as the page's chain and a
-// resource's see it: the document load and the GET navigation are neither;
-// the page data request is a data request, and with the frame on screen
-// (X-Templstack-Navigate and X-Templstack-Frame) a view navigation too;
-// with X-Templstack-Navigate alone it is the data request alone. The
-// endpoint request a read runs with behind its resource's chain is
-// neither, as its endpoint's.
+// resource's see it, each with its own answer of the three predicates: the
+// document load none; the GET navigation (X-Templstack-Navigate: 1) a
+// navigation, its HEAD too; the page data request a data request, and with
+// the frame on screen (X-Templstack-Navigate and X-Templstack-Frame) a view
+// navigation too, never a navigation; with X-Templstack-Navigate alone it
+// is the data request alone. The endpoint request a read runs with behind
+// its resource's chain is none, as its endpoint's.
 func TestIsDataRequestAndViewNavigation(t *testing.T) {
 	var seen []string
 	vh := viewNavHandler(t, withResourceChain(t, "uiResourceTest.how", predicatesSeen(&seen)))
@@ -48,13 +50,19 @@ func TestIsDataRequestAndViewNavigation(t *testing.T) {
 		send func() *httptest.ResponseRecorder
 		want string
 	}{
-		{"document load", func() *httptest.ResponseRecorder { return getPage(vh, "/posts/3", nil) }, "[page --]"},
-		{"GET navigation", func() *httptest.ResponseRecorder { rw, _ := navigation(vh, "/posts/3", nil); return rw }, "[page --]"},
-		{"page data request", func() *httptest.ResponseRecorder { return postData(vh, "/posts/3", reads, nil) }, "[page d- resource --]"},
-		{"view navigation", func() *httptest.ResponseRecorder { return postView(vh, "/posts/3", reads, frame, "", nil) }, "[page dv resource --]"},
+		{"document load", func() *httptest.ResponseRecorder { return getPage(vh, "/posts/3", nil) }, "[page ---]"},
+		{"GET navigation", func() *httptest.ResponseRecorder { rw, _ := navigation(vh, "/posts/3", nil); return rw }, "[page --n]"},
+		{"HEAD navigation", func() *httptest.ResponseRecorder {
+			return getPage(vh, "/posts/3", func(r *http.Request) { r.Method = http.MethodHead; r.Header.Set(navigateHeader, "1") })
+		}, "[page --n]"},
+		{"navigation header 0", func() *httptest.ResponseRecorder {
+			return getPage(vh, "/posts/3", func(r *http.Request) { r.Header.Set(navigateHeader, "0") })
+		}, "[page ---]"},
+		{"page data request", func() *httptest.ResponseRecorder { return postData(vh, "/posts/3", reads, nil) }, "[page d-- resource ---]"},
+		{"view navigation", func() *httptest.ResponseRecorder { return postView(vh, "/posts/3", reads, frame, "", nil) }, "[page dv- resource ---]"},
 		{"navigation without a frame", func() *httptest.ResponseRecorder {
 			return postData(vh, "/posts/3", reads, func(r *http.Request) { r.Header.Set(navigateHeader, "1") })
-		}, "[page d- resource --]"},
+		}, "[page d-- resource ---]"},
 	} {
 		seen = nil
 		if rw := c.send(); rw.Code != http.StatusOK {
@@ -74,8 +82,8 @@ func TestIsDataRequestAndViewNavigation(t *testing.T) {
 	call.Header.Set("Content-Type", "application/json")
 	call.Header.Set(requestHeader, "1")
 	for name, r := range map[string]*http.Request{"form submission": form, "procedure call": call} {
-		if IsDataRequest(r) || IsViewNavigation(r) {
-			t.Errorf("%s: a data request %t, a view navigation %t", name, IsDataRequest(r), IsViewNavigation(r))
+		if IsDataRequest(r) || IsViewNavigation(r) || IsNavigation(r) {
+			t.Errorf("%s: a data request %t, a view navigation %t, a navigation %t", name, IsDataRequest(r), IsViewNavigation(r), IsNavigation(r))
 		}
 	}
 }

@@ -423,12 +423,17 @@ func funcPackage(fn string) string {
 // h. Every route and unknown path behind m shares m's one composition. For
 // a page fetched for navigation in place, a view navigation included, and
 // for a form submission of the runtime, a middleware's redirect becomes
-// the redirect answer.
+// the redirect answer. A form submission whose form m does not guard
+// (formElsewhere) answers as an unknown name before any middleware.
 func behind(m *link.Middleware, h http.Handler) http.Handler {
 	if m == nil {
 		return h
 	}
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if formElsewhere(r, m) {
+			http.NotFound(rw, r)
+			return
+		}
 		r, report := collectFailures(r)
 		defer report()
 		_, data := r.Context().Value(dataKey{}).(*http.Request)
@@ -441,6 +446,19 @@ func behind(m *link.Middleware, h http.Handler) http.Handler {
 		}
 		runChain(rw, r, &target{serve: h.ServeHTTP, chain: m, route: true})
 	})
+}
+
+// formElsewhere reports whether r is a form submission or upload hook,
+// checked by formPost, posted at a page behind m whose chain does not
+// start with the chain of the form's directory: the form's guard would not
+// run, so the page's middleware may not either, which would tell the form
+// from a name nothing declares (formPlaced refuses it after the chain).
+func formElsewhere(r *http.Request, m *link.Middleware) bool {
+	if _, form := r.Context().Value(checkedKey{}).(*form); !form {
+		return false
+	}
+	need := chainOf(formEndpoint.key, r.URL.Query().Get(formQuery))
+	return need != nil && !startsWith(flatten(m), flatten(need))
 }
 
 // compose returns serveTarget inside run, the middleware of m or a test's

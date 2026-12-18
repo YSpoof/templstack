@@ -697,6 +697,40 @@ answers for it. It does not prove that the real guard and the function agree
 on who the viewer is: what `stand` puts in the context is the test's claim.
 Test the guard with the plain client.
 
+## Testing one middleware
+
+`c.PastGuards(mw)` runs one directory's middleware alone, in place of every
+chain, on a real request of each kind to a page of its directory, where the
+`ui` helpers of a served request work. A closure around `next` records what it
+handed on; here `membership` (example_test.go) refuses an anonymous visitor
+with `ui.ErrorPage(w, r, 404)` and answers a view navigation with the page.
+
+```go
+func TestMembership(t *testing.T) {
+	ui.ServerNavigation(false) // view navigations are off by default
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	var handed *http.Request // the request membership handed on
+	c := uitest.New(t, owned.Handler()).PastGuards(func(next http.Handler) http.Handler {
+		return membership(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handed = r; next.ServeHTTP(w, r) }))
+	})
+	if a := c.Get("/note"); a.Status != http.StatusNotFound || handed != nil {
+		t.Errorf("anonymous: %d", a.Status)
+	}
+	c.SetCookie("user", "ann")
+	if a := c.Get("/"); a.Status != http.StatusOK || handed == nil || owned.Viewer(handed.Context()) != "ann" {
+		t.Errorf("a document load: %d", a.Status)
+	}
+	if a := c.ViewNavigate(c.Get("/"), "/note", uitest.Read(owned.Note)); a.Viewed() {
+		t.Error("a view navigation got the frame document, not the whole page")
+	}
+}
+```
+
+This proves what the middleware answers and hands on; its `ui.ErrorPage` is
+the innermost guarded directory's page. It does not prove its place in the real
+chain, which it replaces whole: stand `first(mw(next))` for an outer one's
+context values. A client none of whose requests runs behind a chain fails.
+
 ## The differential test of page views
 
 `internal/differ` runs, for each page of an example tree whose view navigates

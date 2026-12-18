@@ -1,0 +1,41 @@
+package kit
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/staledeclnested/base"
+)
+
+// Seed seeds a signal with start and shows only the signal.
+templ Seed(start int) {
+	{{ s := State(ctx, start) }}
+	<i>{ s.Get() }</i>
+}
+
+// RelaySeed passes start on to Seed, which only seeds: so does it.
+templ RelaySeed(start int) {
+	@Seed(start)
+}
+
+// RelayDeep passes start on to RelaySeed, two components of its package
+// away from the seed: it only seeds too.
+templ RelayDeep(start int) {
+	@RelaySeed(start)
+}
+
+// RelayBase passes start on to base.Seed, of a third package, which only
+// seeds: so does it.
+templ RelayBase(start int) {
+	@base.Seed(start)
+}
+
+// Show seeds a signal with start and shows start too.
+templ Show(start int) {
+	{{ s := State(ctx, start) }}
+	<i>{ s.Get() } { start }</i>
+}
+
+// RelayShow passes start on to Show, which shows it: it reads start.
+templ RelayShow(start int) {
+	@Show(start)
+}

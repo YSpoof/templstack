@@ -723,16 +723,16 @@ follows (`examples/runtime_events`):
   event a script listens to for setting up what it adds to elements
   (`docs/scripts.md`, Running a script when content appears or changes).
   `detail: { cause, elements }`, `elements` the elements to set up, in
-  document order. `cause` is `ready` right after `templstack:ready`
+  document order; no listed element is inside another. `cause` is `ready` right after `templstack:ready`
   (`elements`: the body); `navigate` right after a `templstack:navigate`
   that swapped something, whichever side rendered the page (the page
   region's top-level elements for `swap` `page`, the body for `body`; none
   for `none`); `shard` right after `templstack:shard`, with the same
   elements in a list of its own, less those its listeners removed from the
-  page; `block` when blocks rendered again in the
-  browser (`docs/structure.md`): the rows of a loop added or changed, and,
+  page, and the shard's `name` and `instance`; `block` when blocks rendered again in the
+  browser (`docs/structure.md`): the rows of a loop added or changed, or,
   when the markup outside rows or the whole block was rendered, the
-  block's top-level elements; an untouched row, a removed row and an
+  block's top-level elements alone; an untouched row, a removed row and an
   element no longer in the page are not listed. One `block` event per
   update of the page's state, once every binding of the update ran, for
   every block it rendered: writes in one task make one event, three live

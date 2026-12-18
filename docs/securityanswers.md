@@ -223,8 +223,9 @@ page function too, or keep its work lazy.
 `ui.Fail(status)` and `cx.Fail(status)` (`docs/server.md`) send the status
 and nothing the application wrote: a page gets its error page, which renders
 only from the status and the request, or the plain status text (`Forbidden`);
-a procedure call and a shard request get the status text alone (or the
-number, for a status Go has no text for), with
+a procedure call and a shard request get the plain answer of the status: its
+text alone (`Forbidden`, or the number, for a status Go has no text for), and
+for a 404 `404 page not found`, the answer of a name nothing declares, with
 `Cache-Control: no-store`. There is no message argument on purpose: text next
 to a failure is where server details leak (a database error, why a check
 refused, who else is on a list), and every caller of a procedure reads it. A

@@ -14,7 +14,10 @@ import "net/http"
 // its own directory. So each helper reaches the declaration's function,
 // and the answer is the function's own: its cx.Fail, its 404, its value.
 // What a declaration behind no middleware serves runs as before, without
-// stand. Everything else stays real: the origin and token checks, the
+// stand; but when no request of the client ran behind a directory's
+// middleware, though one was answered with a success, the test fails at
+// its end: stand never ran, so the test proved nothing of it, as for a
+// tree without middleware. Everything else stays real: the origin and token checks, the
 // decoding and bounds of the arguments, the rule of reads that write, the
 // request in the endpoint's shape.
 //
@@ -33,6 +36,7 @@ func (c *Client) PastGuards(stand func(http.Handler) http.Handler) *Client {
 		c.t.Fatalf("uitest.PastGuards: the stand-in is nil")
 	}
 	past := c.copied()
-	past.stand = stand
+	past.stand, past.use = stand, &standUse{}
+	c.t.Cleanup(func() { past.use.check(c.t) })
 	return past
 }

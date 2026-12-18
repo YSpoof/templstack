@@ -906,6 +906,23 @@ the guards as it is without them, the guard's own answer aside: with the 404
 error page of the deepest directory the path is under, or the plain 404 where
 the tree has none. A stand-in that answers with `ui.ErrorPage` SHALL be
 answered as `routing` says.
+The stand-in MAY be one middleware under test, run alone on a routed request
+of the kind the test sends: `ui.IsDataRequest` and `ui.IsViewNavigation` SHALL
+tell that kind inside it, `ui.AnswerWithPage`, `ui.ErrorPage`, `ui.SetCookie`
+and `ui.OncePerRequest` SHALL work in it, what it hands on SHALL carry the
+context it set, and its cookie SHALL be in the answer. A client none of whose
+requests ran behind a directory's middleware chain, though one was answered
+with a success, SHALL fail the test at its end, naming `uitest.PastGuards`,
+that the stand-in never ran, and that request: a path outside the directory
+whose middleware the stand-in stands for, or a tree without middleware, runs
+no chain. A client whose requests were all refused before any chain, or one
+request of which ran behind a chain, SHALL NOT fail; each `PastGuards` call
+SHALL be checked alone, the `With` copies of its client with it. The check is
+made for the client, not for each request: a client that sends a request of no
+chain, answered with a success, and another behind a chain, in either order,
+SHALL NOT fail, and the first is not named. A client that made no request, or
+was used only for a live connection, SHALL NOT fail: a live connection is no
+request the check counts.
 
 #### Scenario: The function's own check answers
 - **WHEN** a resource, a procedure, a form, a shard, a page data read, a page and a navigation, each behind a guard that answers 401 without a visitor, are reached anonymously, as a visitor the guard refuses, past the guards as a viewer who is not the owner, and past the guards as the owner
@@ -967,6 +984,42 @@ answered as `routing` says.
 - **WHEN** the stand-in answers every request with `ui.ErrorPage(w, r, 404)`
 - **THEN** the answers are those of the scenarios of `ui.ErrorPage` in `routing` (`ui/uitest` `TestPastGuardsStandInErrorPage`, `TestPastGuardsStandInErrorPageOfItsDirectory`, `TestPastGuardsSkipsTheGuardsErrorPage`)
 
+#### Scenario: One middleware, every kind of request
+- **WHEN** a middleware that tells `ui.IsDataRequest` and `ui.IsViewNavigation`, runs `ui.OncePerRequest`, refuses a visitor without the cookie `user` with `ui.ErrorPage`, and for a member sets the cookie `seen` and hands on with the viewer in the context, is the stand-in of a client with that cookie, and the client sends a document load, a navigation, a view navigation, a page data request, a form, a resource and a call
+- **THEN** each answers as the function does for the owner (200, a form's 204), `IsDataRequest` is true for the view navigation and the page data request alone and `IsViewNavigation` for the view navigation alone, the function sees the viewer handed on, and the cookie `seen` is in each answer (`ui/uitest` `TestOneMiddlewareEveryKind`)
+
+#### Scenario: A view navigation answered with the whole page, and once per request
+- **WHEN** the middleware calls `ui.AnswerWithPage` for a view navigation, and a page data request runs it for the page and again for its read behind the resource's chain
+- **THEN** the view navigation's answer is the whole page, not a frame document; the stand-in is built twice for the page data request and the function of `OncePerRequest` runs once (`ui/uitest` `TestOneMiddlewareViewNavigationAndOnce`)
+
+#### Scenario: A visitor the middleware refuses with the error page
+- **WHEN** the middleware calls `ui.ErrorPage(w, r, 404)` for an anonymous visitor in a tree whose root and `admin` directories have error pages
+- **THEN** a document load and a navigation of `/` answer 404 with `root error 404`, of `/admin/` with `admin error 404`; a resource answers the plain 404 without markup; and nothing is handed on (`ui/uitest` `TestOneMiddlewareErrorPage`)
+
+#### Scenario: A stand-in that never ran
+- **WHEN** a client past the guards sends a document load, a navigation, a page data request, or a resource read of a path whose directory has no middleware, and it is answered 200
+- **THEN** the test fails at its end with a message holding `the stand-in never ran`, and for the first three ` /data was answered` (`ui/uitest` `TestPastGuardsBehindNoChain`)
+
+#### Scenario: A stand-in that ran, or could not
+- **WHEN** a client past the guards sends a request refused by the origin check alone, or a request to a path with no chain and another to a guarded path
+- **THEN** the test does not fail for it (`TestPastGuardsBehindNoChain`)
+
+#### Scenario: Two calls checked alone
+- **WHEN** one client makes two clients past the guards, the first sends a request to a guarded path and the second to a path with no chain
+- **THEN** one failure is reported, for the second (`TestPastGuardsBehindNoChain`)
+
+#### Scenario: A public request and a guarded one
+- **WHEN** a client past the guards sends a request to a path with no chain, answered 200, and another to a guarded path, in either order
+- **THEN** the test does not fail and the stand-in ran once, for the guarded path alone (`ui/uitest` `TestPastGuardsEndChecksTheClientNotEachRequest`)
+
+#### Scenario: A client without requests
+- **WHEN** a client past the guards makes no request
+- **THEN** the test does not fail and the stand-in never ran (`ui/uitest` `TestPastGuardsEndWithoutRequests`)
+
+#### Scenario: A client used only for a live connection
+- **WHEN** three clients past the guards each do one thing: get a guarded page, open and close a live connection to a live resource behind a chain, and open and close one to a live resource of no chain
+- **THEN** the test does not fail; the stand-ins ran once, once and not at all (`ui/uitest` `TestPastGuardsEndWithOnlyALiveConnection`)
+
 ### Requirement: The resources are listed through a recovering middleware
 `Client.Resources()` and `ResourceByName` SHALL find the route tree through
 the tree's probe request, which the tree's handler ends at once, so that a
@@ -986,6 +1039,14 @@ and by the hook for a client past the guards, so that a test asserts what a
 hook answers for a viewer it refuses, which `Direct` does not (it fails the
 test on a refusal). Any other hook, a page the client cannot reach and a form
 that is none SHALL fail the test, naming `uitest.DirectHook`.
+The body SHALL be a map, a struct or a pointer to a struct, sent as JSON with
+`Content-Type: application/json`, the same text for the same fields; a body
+that cannot be encoded SHALL fail the test, naming `uitest.DirectHook: the
+body:`, before any request is sent. Where the answer is what a refusal is, it
+SHALL NOT fail the test: a page that does not exist is the tree's own 404 and
+a form that is no direct upload is the form's own 404. A client `With` or
+`From` makes SHALL send its own headers and the cookies of the shared jar, and
+the hook of a request from another origin SHALL be refused with 403.
 
 #### Scenario: Each hook, for each viewer
 - **WHEN** `begin`, `sign`, `complete` and `abort` are sent to the owned upload of the `ownedup` fixture by the plain client, by a client past the guards as another viewer, and as the owner
@@ -994,3 +1055,19 @@ that is none SHALL fail the test, naming `uitest.DirectHook`.
 #### Scenario: A hook, a page or a form that is none
 - **WHEN** the hook is `put`, the page is another site's address, or the form is no form of the page
 - **THEN** the test fails, naming `uitest.DirectHook`, and for the hook `"put"` (`ui/uitest` `TestDirectHookMisuse`)
+
+#### Scenario: A map, a struct and a pointer
+- **WHEN** one hook is sent three times with the same fields as a map, a struct and a pointer to it
+- **THEN** each answers 200 and the three bodies hold the same JSON, with `Content-Type: application/json` (`ui/uitest` `TestDirectHookBodyEncoding`)
+
+#### Scenario: A body that cannot be encoded
+- **WHEN** the body is a channel
+- **THEN** the test fails, naming `uitest.DirectHook: the body:` and `chan`, and no request was sent (`ui/uitest` `TestDirectHookBodyUnencodable`)
+
+#### Scenario: A page that is none and a form that is no upload
+- **WHEN** a hook is sent to a page that does not exist, or to a form of a page that is not a direct upload
+- **THEN** the answers are the page's own 404 `Not Found` and the form's own 404 `404 page not found`, and the test does not fail (`ui/uitest` `TestDirectHookOtherTargets`)
+
+#### Scenario: Copies
+- **WHEN** a hook is sent by the client before it holds the cookie, by a `With` copy with the header `X-Probe`, by the original, by a `From` copy of another origin, and after a cookie is set through a copy
+- **THEN** the first is 401; the `With` copy's request carries `X-Probe` and the member's cookie `__Host-user`, and the original's does not carry the header; the `From` copy's is 403 with its `Origin` and the cookie; the original sends the cookie set through the copy (`ui/uitest` `TestDirectHookCopies`)

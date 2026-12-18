@@ -66,7 +66,7 @@ func TestErrorPageViewNavigationToNoPageInASlashTree(t *testing.T) {
 	for _, guard := range []string{"root", "admin"} {
 		c := base.With(t)
 		c.Header.Set("X-Refuse", guard)
-		if a := c.ViewNavigate(from, "/admin/nothing/"); a.Status != http.StatusNotFound || a.Body != "Not Found\n" || a.Viewed() {
+		if a := c.ViewNavigate(from, "/admin/nothing/"); a.Status != http.StatusNotFound || a.Body != "404 page not found\n" || a.Viewed() {
 			t.Errorf("%s: %d %q", guard, a.Status, a.Body)
 		}
 	}

@@ -1,0 +1,24 @@
+package kit
+
+import . "github.com/yspoof/templstack/rx"
+
+// Tags takes its names as a variadic parameter.
+templ Tags(names ...int) {
+	<ul>
+		for _, n := range names {
+			<li>{ n }</li>
+		}
+	</ul>
+}
+
+// Show seeds a signal with start and shows start too.
+templ Show(start int) {
+	{{ s := State(ctx, start) }}
+	<i>{ s.Get() } { start }</i>
+}
+
+// Relay passes start on to Show, which shows it: not a component that only
+// seeds, at depth two.
+templ Relay(start int) {
+	@Show(start)
+}

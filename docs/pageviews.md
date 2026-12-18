@@ -431,8 +431,21 @@ limit, the paths of its sensitive and direct fields and the names it
 refreshes. It carries it also for a form in a branch the server did not
 render, but only for a form placed for the request: a form of a guarded
 package whose middleware did not run for the page is left out, on a full
-page as on a view navigation; an error page carries none. Member `o` of a 422 page
-leaves out file fields, stored file fields, the fields named in
+page as on a view navigation; an error page carries none.
+
+That is the whole entry of a form the page does not render for this visitor
+(`if admin { @form }`): its name, whether it uploads, the upload limit, and
+the paths of its direct and sensitive fields and what it refreshes, such as
+`["admin.invite",false,0,null,["Token"],null,null]`
+(`TestViewNavigationFormDescriptors`). It holds no value, no initial input
+and no token. A form's name and shape are public to every visitor of a page
+whose view can reach it; its values are not. A form whose existence must stay
+private belongs to a package behind guarded middleware: a page outside that
+middleware gets neither its descriptor (`TestViewFormDescriptorNeedsPlacement`)
+nor a view that uses its code (class `guardedCode`, `docs/middleware.md`;
+a guard written in a layout does not cover the view module, `docs/layouts.md`).
+
+Member `o` of a 422 page leaves out file fields, stored file fields, the fields named in
 `ui.Sensitive` and those written as password inputs (`docs/formfields.md`).
 
 ## Middleware around the handler

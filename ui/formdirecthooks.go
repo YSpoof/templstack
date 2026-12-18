@@ -40,19 +40,15 @@ const (
 	maxSafeInt      = 1<<53 - 1
 )
 
-// checkUpload is the part of checkForm for a hook request of the form f
-// named name, and reports whether r passed: 400 for _upload given more
-// than once or not one of the four hooks, 404 for a form without Direct,
-// 403 without X-Templstack-Request: 1, 415 for a body that is not JSON. A
+// checkUpload is the part of checkForm for a hook request to the form
+// named name, before the name is looked up, and reports whether r passed:
+// 400 for _upload given more than once or not one of the four hooks, 403
+// without X-Templstack-Request: 1, 415 for a body that is not JSON. A
 // request that passes has its body bounded at FormBodyBytes.
-func checkUpload(rw http.ResponseWriter, r *http.Request, f *form, name string) bool {
+func checkUpload(rw http.ResponseWriter, r *http.Request, name string) bool {
 	words := r.URL.Query()[uploadQuery]
 	if len(words) != 1 || !slices.Contains([]string{"begin", "sign", "complete", "abort"}, words[0]) {
 		badRequest(rw)
-		return false
-	}
-	if f.direct == nil {
-		http.NotFound(rw, r)
 		return false
 	}
 	if !fromRuntime(rw, r, formEndpoint, name) || !jsonBody(rw, r) {

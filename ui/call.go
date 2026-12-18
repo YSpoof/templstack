@@ -36,6 +36,10 @@ func serveCall(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	// A result belongs to one call; no cache may answer another call with it.
 	rw.Header().Set("Cache-Control", "no-store")
 	name, _ := strings.CutPrefix(r.URL.Path, callPath)
+	// The checks before the name, so a malformed request tells no name.
+	if !checkPost(rw, r, protection, procEndpoint, name) {
+		return
+	}
 	p := lookupProc(name)
 	if p == nil || !servedHere(r.Context(), procEndpoint.key, name) {
 		http.NotFound(rw, r)
@@ -48,7 +52,7 @@ func serveCall(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	if d.resources != nil {
 		in = entered(r)
 	}
-	serveChecked(rw, r, protection, procEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
+	serveChecked(rw, r, procEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
 		args, riders, reads, err := decodeCall(body, p.params, d)
 		return func(rw http.ResponseWriter, r *http.Request) { runCall(rw, r, in, p, name, args, riders, reads) }, err
 	})

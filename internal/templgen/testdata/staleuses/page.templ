@@ -1,0 +1,60 @@
+package staleuses
+
+import (
+	"fmt"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Many reads a value declared from state three times, in two blocks and a
+// binding: one warning, at the declaration.
+//
+//templstack:page
+templ Many() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ n := count.Get() }}
+	if open.Get() {
+		<p>{ n }</p>
+		<p>{ n + 1 }</p>
+	}
+	for range count.Get() {
+		<i>{ n }</i>
+	}
+	<p>{ n + count.Get() }</p>
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}
+
+// Chain declares a value from state and two more from it: only the last is
+// read in a block, so only it warns.
+//
+//templstack:page
+templ Chain() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ a := count.Get() }}
+	{{ b := a + 1 }}
+	{{ c := fmt.Sprint(b) }}
+	if open.Get() {
+		<p>{ c }</p>
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}
+
+// ChainMiddle reads the first two of a chain in blocks, not the last.
+//
+//templstack:page
+templ ChainMiddle() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ a := count.Get() }}
+	{{ b := a + 1 }}
+	{{ c := fmt.Sprint(b) }}
+	if open.Get() {
+		<p>{ a }</p>
+		<p>{ b }</p>
+	}
+	<p>{ len(c) }</p>
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}

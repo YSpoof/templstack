@@ -303,3 +303,39 @@ func TestDocsSnippets(t *testing.T) {
 		}
 	}
 }
+
+func TestMembership(t *testing.T) {
+	ui.ServerNavigation(false) // view navigations are off by default
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	var handed *http.Request // the request membership handed on
+	c := uitest.New(t, owned.Handler()).PastGuards(func(next http.Handler) http.Handler {
+		return membership(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handed = r; next.ServeHTTP(w, r) }))
+	})
+	if a := c.Get("/note"); a.Status != http.StatusNotFound || handed != nil {
+		t.Errorf("anonymous: %d", a.Status)
+	}
+	c.SetCookie("user", "ann")
+	if a := c.Get("/"); a.Status != http.StatusOK || handed == nil || owned.Viewer(handed.Context()) != "ann" {
+		t.Errorf("a document load: %d", a.Status)
+	}
+	if a := c.ViewNavigate(c.Get("/"), "/note", uitest.Read(owned.Note)); a.Viewed() {
+		t.Error("a view navigation got the frame document, not the whole page")
+	}
+}
+
+// membership is the middleware TestMembership tests: an anonymous visitor
+// gets the error page 404, a view navigation the whole page, and the rest
+// is handed on with the visitor as the viewer.
+func membership(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := ui.Cookie(r.Context(), "user")
+		if name == "" {
+			ui.ErrorPage(w, r, http.StatusNotFound)
+			return
+		}
+		if ui.IsViewNavigation(r) {
+			ui.AnswerWithPage(r.Context())
+		}
+		next.ServeHTTP(w, r.WithContext(owned.WithViewer(r.Context(), name)))
+	})
+}

@@ -146,6 +146,27 @@ templ Page() {
   argument of a component call, but not in one of `@Text` or `@Effect`, which
   follow the form: `@Effect(f.Pending(), func(v bool) { ... })`.
 
+## What a refused form writes back
+
+After a 422 in place or on a page of its own, the page shows the submission
+again (`f.Values`, `Field`, and member `o` of the table while the browser
+renders views). The same rule serves the no-JavaScript path, which has no
+other.
+
+- Written back: every field the visitor sent that is none of the next list,
+  as the text sent (`Field`, member `o`) and as the input (`f.Values`). That
+  includes a hidden field and a challenge token not marked `ui.Sensitive`.
+- Never written back: a field named in `ui.Sensitive`; a field written as
+  `<input type="password">` with `Field` (also sensitive); a file field; a
+  stored file field. `f.Values` gives them zeroed (`""`, `0`, `nil`, an
+  empty slice), in every row of a rows field, and member `o` and `Field`
+  leave them out.
+- After `ui.Again` the input is the function's, not what was sent, with the
+  same fields zeroed.
+
+A challenge token or a one-time code is a field to mark with `ui.Sensitive`
+(`docs/formfields.md`).
+
 ## Where a form posts
 
 The action is the page's own path and query with `_form=NAME` set (an
@@ -166,15 +187,24 @@ to the old path with its own status, `_form` kept in the query: with 307 or
 served; with 301, 302 or 303 it asks for the destination with GET, which
 shows the page.
 
-The checks, in order: 405 without `_form`, the cross-site check (403), 404
-for an unknown form, the content type (415); they run before the page's
-middleware; then the middleware; then the page function (404 for a path that
-names no page), the body (413, 400), decoding, the function. From the
-checks on, the body is bounded by the form's limit (1 MiB, or the upload
-limit of a form with a file field), also for a middleware that reads it
-(`r.FormValue`, `r.ParseMultipartForm`); a multipart body a middleware
-parsed is decoded from its parse, and the files that parse stored are
-removed with the answer.
+The checks, in order: 405 without `_form`, the cross-site check (403), the
+build of a submission in place (412), a malformed `_key` (400), a body neither
+URL-encoded nor multipart (415), all for any name; 404 for an unknown form,
+or for one whose directory's middleware the page's does not include, as for
+an unknown one;
+they run before the page's middleware; then the middleware; then the page
+function (404 for a path that names no page), the form's own body type (415:
+multipart for a form with a file field, URL-encoded for another), the body
+(413, 400), decoding, the function. A directory's middleware runs before the
+form's own checks, so it may see a body the form will refuse; it is bounded
+at `FormBodyBytes`; a middleware that parses the body handles its error as
+for any request. From the checks on, the body is bounded by the form's limit
+(1 MiB, or the upload limit of a form with a file field for a multipart
+body; 1 MiB for a body of a type the form does not take), also for a
+middleware that reads it (`r.FormValue`, `r.ParseMultipartForm`); a
+multipart body a middleware parsed is decoded from its parse, and the files
+that parse stored are removed with the answer
+(`TestFormWrongBodyTypeAfterTheChain`).
 
 ## Answers
 
@@ -234,7 +264,7 @@ var upload = ui.NewForm("uploads.upload", func(cx *ui.Cx, in Upload) error {
 
 - A form with a file field is a multipart form: `Attrs` writes
   `enctype="multipart/form-data"`, and the server takes only
-  `multipart/form-data` for it (415 otherwise). Which encoding a form takes
+  `multipart/form-data` for it (415 otherwise, after the page's middleware). Which encoding a form takes
   depends on its input type alone; generate the templates again after adding
   a file field.
 - `Size` is the bytes the server received; `Filename` and the part's
@@ -290,7 +320,7 @@ var upload = ui.NewForm("uploads.upload", func(cx *ui.Cx, in Upload) error {
   from another origin, so an uploaded HTML or SVG file never runs as a page
   of this site.
 - The body is bounded from the checks on, before the page's middleware, by
-  the form's limit (413). Of it, `mime/multipart` keeps 1 MiB of file content
+  the form's limit (413), or by 1 MiB when it is not multipart. Of it, `mime/multipart` keeps 1 MiB of file content
   in memory and writes the rest to temporary files `multipart-*` in
   `os.TempDir()`, removed on every path that answers, a middleware's own
   refusal after it parsed the body included, not after a crash of the

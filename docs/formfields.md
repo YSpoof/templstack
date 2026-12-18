@@ -84,8 +84,19 @@ password input (also one a show-password toggle made a text input: it goes
 by the type the control had when it was bound), that still holds what was
 submitted. One written again while the request was in
 flight, by the visitor or by a script (a challenge widget renewing its
-token), is left, and so is one added since. A field a script fills that is
-no secret, such as a challenge token, needs no `ui.Sensitive`.
+token), is left, and so is one added since. Mark a field a script fills that the
+server should not echo, such as a challenge token (a CAPTCHA or Turnstile
+response) or a one-time code, with `ui.Sensitive`. Unmarked, the field is
+given back like any other: `Field` writes the text sent as its `value`, and
+while the browser renders views the 422 page's table holds it, in the texts
+and in the input, in member `o` (`docs/pageviews.md`), so it sits in the
+page's markup, in a cached or logged copy of the response, and in the form's
+own retry. The visitor who sent it gets it back, and a provider takes a
+token once. Marked, the field is zeroed in the outcome, in `f.Values` and in
+`Field`, and the runtime empties its control: the visitor solves the
+challenge again, as a single-use token requires anyway. The list of what a
+refused form writes back is in `docs/forms.md`, "What a refused form writes
+back".
 
 While the field has an error, it also writes `aria-invalid="true"` and
 `aria-describedby` naming the id of `{ f.ErrorFor(path)... }`; while it has

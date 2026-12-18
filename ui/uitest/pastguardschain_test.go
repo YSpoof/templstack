@@ -70,7 +70,7 @@ func TestPastGuardsStandInErrorPage(t *testing.T) {
 		"call":     o.Call(owned.Rename, "x"),
 		"resource": o.Resource(owned.Note),
 	} {
-		if a.Status != http.StatusNotFound || a.Body != "Not Found\n" || a.Header.Get("Content-Type") != "text/plain; charset=utf-8" {
+		if a.Status != http.StatusNotFound || a.Body != "404 page not found\n" || a.Header.Get("Content-Type") != "text/plain; charset=utf-8" {
 			t.Errorf("%s: %d %v %q", name, a.Status, a.Header, a.Body)
 		}
 	}
@@ -121,7 +121,7 @@ func TestPastGuardsUnknownPath(t *testing.T) {
 	if a := o.Get("/nothing"); a.Status != http.StatusUnauthorized {
 		t.Errorf("a guard's tree, plain client: %d %q", a.Status, a.Body)
 	}
-	if a := o.PastGuards(as(owned.Owner)).Get("/nothing"); a.Status != http.StatusNotFound || a.Body != "Not Found\n" {
+	if a := o.PastGuards(as(owned.Owner)).Get("/nothing"); a.Status != http.StatusNotFound || a.Body != "404 page not found\n" {
 		t.Errorf("a guard's tree, past the guards: %d %q", a.Status, a.Body)
 	}
 }

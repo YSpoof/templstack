@@ -1,0 +1,4 @@
+page.templ:17:5: n is declared from count.Get(), which is state: where the browser renders n again it keeps the first render's value and does not follow count.Get(); read count.Get() where n is used, or declare n inside the block that uses it
+page.templ:38:5: c is declared from count.Get(), which is state: where the browser renders c again it keeps the first render's value and does not follow count.Get(); read count.Get() where c is used, or declare c inside the block that uses it
+page.templ:51:5: a is declared from count.Get(), which is state: where the browser renders a again it keeps the first render's value and does not follow count.Get(); read count.Get() where a is used, or declare a inside the block that uses it
+page.templ:52:5: b is declared from count.Get(), which is state: where the browser renders b again it keeps the first render's value and does not follow count.Get(); read count.Get() where b is used, or declare b inside the block that uses it

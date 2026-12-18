@@ -86,19 +86,22 @@ func newStreamHandlerWith(protection *http.CrossOriginProtection) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { serveStream(rw, r, protection) })
 }
 
-// serveStream serves a stream request: the checks and the arguments of a
-// procedure call (serveChecked), then the frames, in its own answer or, for
+// serveStream serves a stream request: the checks, the name and the
+// arguments of a procedure call (serveChecked), then the frames, in its own answer or, for
 // a request with X-Templstack-Attach, on the page's live connection
 // (streamattach.go).
 func serveStream(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection) {
 	rw.Header().Set("Cache-Control", "no-store")
 	name, _ := strings.CutPrefix(r.URL.Path, streamPath)
+	if !checkPost(rw, r, protection, streamEndpoint, name) {
+		return
+	}
 	p := lookupEntry(name)
 	if p == nil || p.stream == nil || !servedHere(r.Context(), streamEndpoint.key, name) {
 		http.NotFound(rw, r)
 		return
 	}
-	serveChecked(rw, r, protection, streamEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
+	serveChecked(rw, r, streamEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
 		args, _, _, err := decodeCall(body, p.params, declared{})
 		return func(rw http.ResponseWriter, r *http.Request) {
 			if _, attach := r.Header[attachHeader]; attach {

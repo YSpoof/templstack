@@ -1,0 +1,34 @@
+package staledeclcallees
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/staledeclcallees/hand"
+	"github.com/yspoof/templstack/internal/templgen/testdata/staledeclcallees/kit"
+)
+
+// Callees gives a value declared from state, each in a block of its own, to
+// components the generator reads in other ways: one with a variadic
+// parameter, one written by hand in Go in a package of the module with no
+// .templ source, and one that passes the value on to a second that shows
+// it, which warns; the first two stop their blocks.
+//
+//templstack:page
+templ Callees() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ variadic := count.Get() }}
+	{{ handmade := count.Get() }}
+	{{ relayed := count.Get() }}
+	if open.Get() {
+		@kit.Tags(variadic)
+	}
+	if open.Get() {
+		@hand.Hand(handmade)
+	}
+	if open.Get() {
+		@kit.Relay(relayed)
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}

@@ -1,0 +1,26 @@
+package nestedcallee
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/kit"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Items passes the item to kit.Relay, which passes it on to kit.ShowNote
+// and base.Show: Note and Title are read, Extra is read nowhere.
+//
+//templstack:page
+templ Items() {
+	{{ it := items.Get(ctx) }}
+	@kit.Relay(it)
+}
+
+// Spots passes n to kit.RelayPlace, which passes it on to kit.Place, which
+// places base.Spot: the view places it.
+//
+//templstack:page
+templ Spots() {
+	{{ n := State(ctx, "a") }}
+	<button { on.Click(func() { n.Set(n.Get() + "a") })... }>more</button>
+	@kit.RelayPlace(n.Get())
+}

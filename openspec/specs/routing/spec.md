@@ -2028,6 +2028,10 @@ a real guard's call SHALL NOT be reached there.
 - **WHEN** a real guard of the root, of admin or of the directory `tools` (`/admin/stats`) refuses with `ui.ErrorPage`, and the page is asked by a plain client and by a client past the guards
 - **THEN** the plain client gets 404 with the guard's error page, and the client past the guards gets 200 with the page itself, the guard's call never reached (`ui/uitest` `TestPastGuardsSkipsTheGuardsErrorPage`)
 
+#### Scenario: Two middleware of one chain
+- **WHEN** the inner middleware of a chain answers with `ui.ErrorPage(w, r, 404)` and the outer one calls `ui.ErrorPage(w, r, 503)` after `next` returned
+- **THEN** on a document load, a navigation in place and a view navigation the answer is 404 with the inner one's page shown once and no `503`, one `<html`, and one warning at WARN for the request, again for a second request of each kind, and for 24 requests at once, each answered and warned of alone (`ui` `TestErrorPageCalledByTwoMiddleware`)
+
 ### Requirement: A middleware names the request it serves
 `ui.IsDataRequest(r)` SHALL be true for a page data request, a `POST` to a
 page's URL with `X-Templstack-Data: 1`, and `ui.IsViewNavigation(r)` for such a
@@ -2082,3 +2086,76 @@ ran, SHALL be answered as without it.
 #### Scenario: Any other request
 - **WHEN** the same middleware calls it on a `GET` navigation, a page data request, the resource's endpoint, and (as a resource's chain's middleware) on a view navigation
 - **THEN** the first shows `rotated` as always, the page data request and the endpoint answer as without the call, and the view navigation is answered with its frame document (`ui` `TestAnswerWithPageElsewhere`)
+
+### Requirement: A refused name answers as an unknown name
+A plain 404 the framework answers SHALL be `http.NotFound`'s, status, body
+(`404 page not found`) and headers: for a name nothing declares, a name a
+guard refuses with `ui.ErrorPage(w, r, 404)` where no page is read, a
+procedure, shard, stream or form that fails with `cx.Fail(404)` or
+`@ui.Fail(404)` at its endpoint, and a page data request or form post refused
+on a path that names no page. A resource is excepted.
+
+#### Scenario: A guard hides a directory's names
+- **WHEN** the guard of a directory answers `ui.ErrorPage(w, r, 404)` to a procedure call, resource, shard or stream request, form post or upload hook of a declaration of that directory
+- **THEN** the answer has the status, body and every header of the same request to a name nothing declares (`ui` `TestRefusedNameAnswersAsUnknown`)
+
+#### Scenario: A function fails with 404
+- **WHEN** a procedure fails with `cx.Fail(404)` or a shard renders `@ui.Fail(404)`
+- **THEN** the answer is byte for byte `http.NotFound`'s (`ui` `TestRefusedNameAnswersAsUnknown`, `TestAnswerFailureNotFound`)
+
+#### Scenario: A resource fails with 404
+- **WHEN** a resource's function fails with `cx.Fail(404)` for one set
+- **THEN** the request answers 200 with `[404]` for that set, which only a visitor its guard let through sees (`docs/security.md`)
+
+### Requirement: A malformed request tells no name
+Every endpoint that addresses a declaration by name SHALL check, in order:
+what reads no declaration, for any name; then the name, the plain 404, also
+for a form posted at a page whose chain does not include the form's; then the
+chain, the body bounded before it; last what depends on the declaration.
+Nothing that reads the declaration SHALL answer before the chain.
+
+#### Scenario: A cross-site request to an unknown name
+- **WHEN** a cross-site `POST` reaches `/_templstack/call/nothing.here`
+- **THEN** the answer is 403, as for a declared procedure (`ui` `TestDeclaredNameAnswersBadRequestsAsUnknown`)
+
+#### Scenario: A malformed body to a guarded name
+- **WHEN** a visitor the guard refuses with `ui.ErrorPage(w, r, 404)` sends a malformed or oversized body, a body of a type the form does not take, or an upload hook a bad token, to a declaration of that directory
+- **THEN** the answer is byte for byte that of a name nothing declares; a guard that answers 401 answers 401; a visitor the guard lets through gets 400, 413 or 415 (`ui` `TestDeclaredNameAnswersBadRequestsAsUnknown`)
+
+#### Scenario: A hidden form posted at another page
+- **WHEN** a form of a directory whose guard answers 404 is posted at a page whose chain does not include that guard, such as a page behind a sign-in redirect
+- **THEN** the answer is byte for byte that of a name nothing declares, and no middleware of that page runs (`ui` `TestFormNameBehindAnotherPage`)
+
+#### Scenario: A middleware reads the body
+- **WHEN** a middleware of a procedure, shard, stream or resource reads an oversized body
+- **THEN** its read ends at 1 MiB with `*http.MaxBytesError` and the answer is 413 (`ui` `TestEndpointBodyBoundedBeforeTheChain`)
+
+#### Scenario: A page mounted by hand
+- **WHEN** a cross-site form post reaches a page mounted with `ui.Page` outside a route tree
+- **THEN** the answer is 403 and the page function does not run (`ui` `TestHandMountedFormChecksFirst`)
+
+### Requirement: A form's own body type after its middleware
+A form's own body type, multipart for a form with a file field and URL-encoded
+for another, SHALL be answered 415 after the page's chain, for a request the
+chain handed on. Before the chain a body of a type the form does not take
+SHALL be bounded at `FormBodyBytes`, whatever the form's upload limit, and
+not consumed by the framework, so the page's middleware may see it.
+
+#### Scenario: A form in the other encoding
+- **WHEN** a URL-encoded body is posted to a guarded form with a file field, or a multipart body to a guarded form without one
+- **THEN** the guard answers, as for a name nothing declares; a visitor it lets through gets 415, with and without JavaScript (`ui` `TestDeclaredNameAnswersBadRequestsAsUnknown`)
+
+#### Scenario: The middleware reads the body
+- **WHEN** the page's middleware reads a body over `FormBodyBytes` of a type the form does not take
+- **THEN** the read ends at `FormBodyBytes` with `*http.MaxBytesError`, and the submission is answered 415 (`ui` `TestFormWrongBodyTypeAfterTheChain`)
+
+### Requirement: A middleware tells a navigation in place
+`ui.IsNavigation(r)` SHALL be true for the runtime's navigation in place, a
+`GET` or `HEAD` with `X-Templstack-Navigate: 1`, and false for a document
+load, a page data request, a view navigation, a form submission and a
+procedure call. It reads the method and a header, which any client sends, so
+it SHALL NOT decide access.
+
+#### Scenario: Each kind of page request
+- **WHEN** a middleware of the page's chain records it for a document load, a `GET` and a `HEAD` navigation, a page data request and a view navigation
+- **THEN** it is true for the two navigations alone (`ui` `TestIsDataRequestAndViewNavigation`)

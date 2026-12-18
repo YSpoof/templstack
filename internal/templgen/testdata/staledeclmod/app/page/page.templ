@@ -1,0 +1,59 @@
+package page
+
+import (
+	"example.org/staledeclwidgets"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Passed gives values declared from state to components called in a block
+// that the generator cannot read, though each only seeds a signal with its
+// parameter: a component of another module, a method of a type of another
+// module and a method of a type of this one. Each block that calls one
+// stops, so no value there is stale; Seed, of this module, seeds the same
+// way and builds; shown is read in a block that builds, and warns.
+//
+//templstack:page
+templ Passed() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ far := count.Get() }}
+	{{ farMethod := count.Get() }}
+	{{ ownMethod := count.Get() }}
+	{{ own := count.Get() }}
+	{{ shown := count.Get() }}
+	{{ widgetPanel := widgets.Panel{} }}
+	{{ localPanel := Panel{} }}
+	if open.Get() {
+		@widgets.Seed(far)
+	}
+	if open.Get() {
+		@widgetPanel.Seed(farMethod)
+	}
+	if open.Get() {
+		@localPanel.Seed(ownMethod)
+	}
+	if open.Get() {
+		@Seed(own)
+	}
+	if open.Get() {
+		<p>{ shown }</p>
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}
+
+// Seed seeds a signal with start and shows only the signal.
+templ Seed(start int) {
+	{{ s := State(ctx, start) }}
+	<i>{ s.Get() }</i>
+}
+
+// Panel is a type whose method component seeds a signal.
+type Panel struct{}
+
+// Seed seeds a signal with start and shows only the signal.
+templ (Panel) Seed(start int) {
+	{{ s := State(ctx, start) }}
+	<i>{ s.Get() }</i>
+}

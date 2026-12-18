@@ -305,7 +305,7 @@ func TestErrorPageOldChain(t *testing.T) {
 		behind(old, servePage(func(*http.Request) templ.Component { return text("page") }, errPages("root"))).ServeHTTP(rw, r)
 	})
 	for range 2 {
-		if rw := getPage(h, "/x", errHeaders("X-Refuse", "old")); rw.Code != http.StatusNotFound || rw.Body.String() != "Not Found\n" {
+		if rw := getPage(h, "/x", errHeaders("X-Refuse", "old")); rw.Code != http.StatusNotFound || rw.Body.String() != "404 page not found\n" {
 			t.Errorf("%d\n%s", rw.Code, rw.Body)
 		}
 	}

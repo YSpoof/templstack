@@ -263,9 +263,13 @@ options.
 ### Scripts and shards
 
 A hand-written script that sets up elements (a date picker, a chart) does so
-again when a shard's markup changes: it listens to `templstack:shard` on
-`document`, fired after each update with `detail: { name, instance,
-elements }`, and to `templstack:navigate` for a page shown in place
+again when a shard's markup changes. One listener of `templstack:content`
+covers that, navigations, the first load and the blocks the browser renders
+again (`docs/scripts.md`, Running a script when content appears or changes);
+for a shard its `detail` is `{ cause: "shard", elements, name, instance }`.
+The event of the shard alone is `templstack:shard` on `document`, fired after
+each update with `detail: { name, instance, elements }`; `templstack:navigate`
+tells of a page shown in place, with its `swap` and `refresh`
 (`docs/reference.md`, `examples/runtime_events`). `elements` holds the
 shard's top-level elements on the page, after the update (a shard has no
 element of its own around its content): set up inside them instead of
@@ -288,18 +292,12 @@ const setUp = (root) => {
     drawChart(el);
   }
 };
-setUp(document);
-document.addEventListener("templstack:shard", (e) => e.detail.elements.forEach(setUp));
-document.addEventListener("templstack:navigate", () => setUp(document));
+document.addEventListener("templstack:content", (e) => e.detail.elements.forEach(setUp));
 ```
 
 `data-ready` itself is an attribute the script wrote: an update that keeps the
 element removes it, and the next `setUp` runs on the element again. Keep it
 with `Keep("data-ready")` when setting up twice does harm.
-
-`templstack:content` covers shards, navigations, the first load and the
-blocks the browser renders again with one listener
-(`docs/scripts.md`, Running a script when content appears or changes).
 
 ## Deferred shards
 
@@ -721,8 +719,9 @@ request a later one superseded is ignored (`docs/navigation.md`).
 ## Failing with a status
 
 A shard that renders `@ui.Fail(status)` on a render again, or whose function
-returns it, answers that status with its text as the only body,
-`Cache-Control: no-store` and no token; it is not logged. The browser keeps the
+returns it, answers that status with its plain answer as the only body (its
+text, and for a 404 `404 page not found`, the answer of a name nothing
+declares), `Cache-Control: no-store` and no token; it is not logged. The browser keeps the
 shard's content and reports the failure in the console, as for any failed
 render again; the next change tries again. A redirect recorded in the same
 render wins. In the page's first render a shard is part of the page, so a

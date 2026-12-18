@@ -118,8 +118,8 @@ A tree's `Handler()` serves only its own tree [`ui/tree.go`,
   and a tree the program did not register serves nothing
   (`TestWrappedHandlers`, `TestForgedTree`, `TestTreeServed`).
 - Probing names: another tree's name gets, byte for byte, the status, body and
-  headers of an unknown name at the same step, before the content type check
-  (`TestOtherTreesNamesAnswerAsUnknown`).
+  headers of an unknown name at the same step, after the checks that read no
+  declaration and before any that does (`TestOtherTreesNamesAnswerAsUnknown`).
 - A refresh header names only shards the answering handler serves
   (`TestRefreshNamesOfOtherTreesDropped`).
 

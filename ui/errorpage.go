@@ -51,6 +51,12 @@ func ErrorPage(w http.ResponseWriter, r *http.Request, status int) {
 	}
 	errorPages, page := callerErrorPages(r)
 	if !page || !answersPage(r) {
+		// As every plain answer of an endpoint, a form post or a page data
+		// request, also for a path that names no page, which no check ran
+		// before: one never kept, the same for a name hidden and unknown.
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		answerFailure(w, status)
 		return
 	}

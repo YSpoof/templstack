@@ -66,6 +66,43 @@ lets such a capture have any integer type (`transpile.BrowserLocals`).
 
 `uintptr` and `float32` are refused everywhere (`use int`, `use float64`).
 
+## The wire form of values
+
+A value that crosses between the server and the browser is a JSON text read
+by its type, not by its shape: a procedure call's body is an array of
+arguments, one per parameter, each read as its parameter's type
+(`internal/render/values.go`, `DecodeValue`; `browser/wire.js`,
+`encodeArgument`). The vocabulary is `int`, `float64`, `string`, `bool`,
+slices and structs of these, and `*string` as a page parameter.
+
+| Go | JSON | Notes |
+| --- | --- | --- |
+| `int` | a string: `"21"`, `"-9223372036854775808"` | digits with an optional `-`, no leading zeros, `"-0"` and `"+1"` refused; 64 bits |
+| `float64` | a string: `"1.5"`, `"-0"`, `"NaN"`, `"Infinity"` | as JavaScript's `String(n)` writes it: `"1e+21"`, never `"1.50"` or `"1e5"` |
+| `string` | a string | invalid UTF-8 becomes U+FFFD |
+| `bool` | `true`, `false` | the one scalar that is a JSON value |
+| slice | an array: `["1","2"]`, `[]` | a nil slice is `[]`, so is an empty one; the decoder gives an empty, non-nil slice |
+| struct | an object: `{"Name":"Ann","Age":"30"}` | exactly its exported fields under their Go names, any order; a missing, unknown or repeated field is refused; file fields never travel |
+| `*string` | `null` or a string | a capture only (a page parameter), never in a value |
+| `time.Time`, `int64`, `uint`, `float32`, maps, pointers | none | no wire form: a procedure, shard or signal of that type panics at start (`type time.Time is not a value of the reactive vocabulary`); send `int(t.Unix())` or a string and convert |
+
+Numbers are strings because a JSON number is a double: it loses an integer
+beyond 2^53 and cannot say `NaN`, `Infinity` or `-0`. A client that sends
+`21`, `"021"`, `"1e3"` for an int or `1.5` for a float64 gets a 400 naming
+the argument (`argument 1: ...`): the decoder is strict, as the browser's is,
+and `null` is no value but a `*string`'s. A negative number is the same
+string with its minus sign. Inside the page's signal table, an HTML
+comment, `-`, `<`, `>` and `&` are written as the escapes `\u002d`, `\u003c`,
+`\u003e` and `\u0026`: JSON reads them as the characters, so a hand-written
+reader that parses the table as JSON needs no special case.
+
+A hand-written test or client sends `["21","a",true]` for `(int, string,
+bool)`, not `[21,"a",true]`. The forms are pinned by `TestBrowserExamples`,
+`TestCanonicalNumbers` and `TestDecodeIsStrict` (`internal/render`) and
+`browser/test/runtime.types.test.mjs`, `wire.optional.test.mjs`. The wire
+format is not a compatibility promise (`docs/testing.md`, "What is
+promised"): prefer the test client's helpers to a hand-built body.
+
 ## Floats
 
 `float64` is a JavaScript number. `+ - * /` round as Go's do; Go may fuse a

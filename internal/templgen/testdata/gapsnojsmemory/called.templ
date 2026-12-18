@@ -1,0 +1,28 @@
+package gapsnojsmemory
+
+import . "github.com/yspoof/templstack/rx"
+
+// Calling calls a component that declares Memory: the declaration needs the
+// runtime.
+//
+//templstack:page csr=false
+templ Calling() {
+	@declaring()
+}
+
+templ declaring() {
+	{{ m := Memory(ctx, "m", "") }}
+	<p>{ m.Get() }</p>
+}
+
+// CallingLocal is Calling over LocalStorage.
+//
+//templstack:page csr=false
+templ CallingLocal() {
+	@declaringLocal()
+}
+
+templ declaringLocal() {
+	{{ m := LocalStorage(ctx, "m", "") }}
+	<p>{ m.Get() }</p>
+}

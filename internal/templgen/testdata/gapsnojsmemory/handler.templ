@@ -1,0 +1,22 @@
+package gapsnojsmemory
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Playing declares Memory and sets it in a handler.
+//
+//templstack:page csr=false
+templ Playing() {
+	{{ m := Memory(ctx, "m", "") }}
+	<button { on.Click(func() { m.Set("a") })... }>{ m.Get() }</button>
+}
+
+// PlayingLocal is Playing over SessionStorage.
+//
+//templstack:page csr=false
+templ PlayingLocal() {
+	{{ m := SessionStorage(ctx, "m", "") }}
+	<button { on.Click(func() { m.Set("a") })... }>{ m.Get() }</button>
+}

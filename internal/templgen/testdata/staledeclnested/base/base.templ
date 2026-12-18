@@ -1,0 +1,9 @@
+package base
+
+import . "github.com/yspoof/templstack/rx"
+
+// Seed seeds a signal with start and shows only the signal.
+templ Seed(start int) {
+	{{ s := State(ctx, start) }}
+	<i>{ s.Get() }</i>
+}

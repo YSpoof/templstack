@@ -59,8 +59,10 @@ type Client struct {
 	// for the client's own; site the Sec-Fetch-Site they carry then.
 	from, site string
 	// stand is the stand-in for the tree's middleware chains of
-	// PastGuards, nil for the real ones.
+	// PastGuards, nil for the real ones; use what the clients of that
+	// call share.
 	stand func(http.Handler) http.Handler
+	use   *standUse
 }
 
 // New returns a client of h that reports to t.
@@ -131,7 +133,7 @@ func (c *Client) With(t testing.TB) *Client {
 	if header == nil {
 		header = http.Header{}
 	}
-	return &Client{Header: header, t: t, h: c.h, jar: c.jar, origin: c.origin, from: c.from, site: c.site, stand: c.stand}
+	return &Client{Header: header, t: t, h: c.h, jar: c.jar, origin: c.origin, from: c.from, site: c.site, stand: c.stand, use: c.use}
 }
 
 // copied returns a copy of c whose Header and lists of Showing and
@@ -299,7 +301,7 @@ func (c *Client) request(method, target string, kind link.RequestKind, contentTy
 // the guards, with the stand-in in its context.
 func (c *Client) newRequest(ctx context.Context, method, target string, body io.Reader) *http.Request {
 	if c.stand != nil {
-		ctx = context.WithValue(ctx, link.StandInKey{}, c.stand)
+		ctx = c.withStand(ctx)
 	}
 	r := httptest.NewRequestWithContext(ctx, method, c.origin.String()+target, body)
 	r.RequestURI, r.URL.Scheme, r.URL.Host = target, "", ""
@@ -377,6 +379,7 @@ func (c *Client) serveTo(rec *httptest.ResponseRecorder, rw http.ResponseWriter,
 		kept = append(kept, otherForms(kept)...)
 	}
 	c.jar.SetCookies(c.pageURL(r.URL.Path), kept)
+	c.noteAnswer(r, result.StatusCode)
 	return &Answer{Status: result.StatusCode, Header: result.Header, Body: rec.Body.String(), t: c.t, plain: c.plain(), local: c.local()}
 }
 

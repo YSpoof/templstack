@@ -113,13 +113,14 @@ export const checkView = (ctx, check, importView) =>
 /**
  * shownElements returns the elements a render of the block between start
  * and end showed anew, for templstack:content (appEvents.js blockShown):
- * the rows it added or changed, and the region's top-level elements when
- * the markup outside rows, or the whole region, was rendered. An untouched
- * row is not listed: its element, and what a script did to it, stay. The
- * other choice would be the region's top-level elements on every render: a
- * script's setUp(root) would then run over every row each time.
+ * the rows it added or changed, or the region's top-level elements alone
+ * when the markup outside rows, or the whole region, was rendered: every
+ * row is one of them or inside one. An untouched row is not listed: its
+ * element, and what a script did to it, stay. The other choice would be the
+ * region's top-level elements on every render: a script's setUp(root) would
+ * then run over every row each time.
  */
-const shownElements = (start, end, { outside, rows }) => [...(outside ? (between(start, end) ?? []).filter((n) => nodeType(n) === elementNode) : []), ...rows];
+const shownElements = (start, end, { outside, rows }) => (outside ? (between(start, end) ?? []).filter((n) => nodeType(n) === elementNode) : rows);
 
 /**
  * bindBlock sets up the block that starts at the comment start; spec is its

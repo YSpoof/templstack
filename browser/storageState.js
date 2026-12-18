@@ -18,8 +18,8 @@ import { signal, storedState } from "./reactive.js";
 import { reportOnce } from "./urlState.js";
 
 /**
- * storedBytes is the longest JSON text kept under a key, in UTF-16 code
- * units (testdata/limits.json).
+ * storedBytes is the longest JSON text kept under a key of a storage area,
+ * in UTF-16 code units (testdata/limits.json); memory has no limit.
  */
 export const storedBytes = 65536;
 
@@ -50,10 +50,12 @@ export const storedOf = new WeakMap();
 
 /**
  * memories holds per window, for each area, the keys the browser refused to
- * store (blocked storage, a full quota), and for m every key: key -> text,
- * null for removed. They outlive the page, so a navigation in place, also
- * one that swaps the body, keeps them; a document load starts without.
- * reported holds the failures reported once.
+ * store (blocked storage, a full quota): key -> text, null for removed; and
+ * for m every key set: key -> { typeText, text }, with the type of the
+ * declaration that set it. They outlive the page, so a navigation in place,
+ * also one that swaps the body, keeps them; a document load starts without.
+ * reported holds the failures reported once. m never drops a key: a key may
+ * be computed, so it grows with the keys set (docs/storedstate.md).
  */
 const memories = new WeakMap();
 const noWindow = {};
@@ -77,11 +79,16 @@ const areaOf = (view, area) => {
 };
 
 /**
- * readText returns the text under key in area, or null.
+ * readText returns the text under entry's key in its area, or null: in
+ * memory also for text set by a declaration of another type.
  */
-const readText = (view, area, key) => {
+const readText = (view, { area, key, typeText }) => {
   const memory = memoryOf(view);
-  if (area === "m" || memory[area].has(key)) return memory[area].get(key) ?? null;
+  if (area === "m") {
+    const kept = memory.m.get(key);
+    return kept?.typeText === typeText ? kept.text : null;
+  }
+  if (memory[area].has(key)) return memory[area].get(key);
   try {
     return view[areaNames[area]].getItem(key);
   } catch (error) {
@@ -91,12 +98,13 @@ const readText = (view, area, key) => {
 };
 
 /**
- * writeText stores text under key in area, or removes the key for null.
+ * writeText stores text under entry's key in its area, or removes the key
+ * for null; memory keeps the entry's type with it.
  */
-const writeText = (view, area, key, text) => {
+const writeText = (view, { area, key, typeText }, text) => {
   const memory = memoryOf(view);
   if (area === "m") {
-    memory.m.set(key, text);
+    memory.m.set(key, { typeText, text });
     return;
   }
   try {
@@ -141,12 +149,12 @@ const storedNumbers = (type, v) => {
 
 /**
  * apply sets entry's signal from text read from storage (null: none): the
- * decoded value, or the initial value for text that is missing, too long,
- * not JSON or not of the type. Nothing is written back.
+ * decoded value, or the initial value for text that is missing, too long
+ * (in a storage area), not JSON or not of the type. Nothing is written back.
  */
 const apply = (entry, text) => {
   let value = entry.initial;
-  if (text !== null && text.length <= storedBytes) {
+  if (text !== null && (text.length <= storedBytes || entry.area === "m")) {
     try {
       value = decodeValue(entry.type, storedNumbers(entry.type, JSON.parse(text)));
     } catch {
@@ -160,20 +168,25 @@ const apply = (entry, text) => {
 };
 
 /**
- * write stores entry's value: its initial value removes the key, text over
- * storedBytes is not written (reported once), the text storage holds
- * already writes nothing.
+ * write stores entry's value: in a storage area its initial value removes
+ * the key and text over storedBytes is not written (reported once); memory
+ * keeps every value, of any length; the text storage holds already writes
+ * nothing.
  */
 const write = (view, registry, entry, value) => {
   if (value === entry.held) return;
   entry.held = value;
   const text = JSON.stringify(encodeValue(entry.type, value));
   if (text === entry.lastText) return;
-  if (text.length > storedBytes) {
+  // Memory is the window's own, as any signal's value: no quota to protect.
+  // It keeps the current value once set: another page of the document may
+  // declare the key with another initial value.
+  const inMemory = entry.area === "m";
+  if (!inMemory && text.length > storedBytes) {
     reportOnce(registry.reported, `storage ${JSON.stringify(entry.key)} not written: its text is longer than ${storedBytes} characters`);
     return;
   }
-  writeText(view, entry.area, entry.key, text === entry.initialText ? null : text);
+  writeText(view, entry, text === entry.initialText && !inMemory ? null : text);
   entry.lastText = text;
 };
 
@@ -212,7 +225,7 @@ const registryOf = (ctx) => {
     },
     pageshow: (e) => {
       if (!e.persisted) return;
-      for (const entry of registry.entries.values()) apply(entry, readText(view, entry.area, entry.key));
+      for (const entry of registry.entries.values()) apply(entry, readText(view, entry));
     },
   };
   for (const [type, listener] of Object.entries(listeners)) {
@@ -243,7 +256,7 @@ export const bindStorage = (s, binding, ctx) => {
     if (entry === undefined) {
       const view = ctx.view ?? noWindow;
       entry = { area, key, type: info.type, typeText: info.typeText, initial: decodeValue(info.type, info.initial), initialText };
-      entry.signal = storedState(signal(apply(entry, readText(view, area, key))));
+      entry.signal = storedState(signal(apply(entry, readText(view, entry))));
       signalInfo.set(entry.signal, { ...info });
       registry.entries.set(name, entry);
       // The real value, never a guess (an optimistic layer); the first run

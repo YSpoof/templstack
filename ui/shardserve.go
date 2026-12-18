@@ -343,17 +343,19 @@ func serveShard(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 	// The content belongs to one request's values; no cache may reuse it.
 	rw.Header().Set("Cache-Control", "no-store")
 	name, _ := strings.CutPrefix(r.URL.Path, shardPath)
+	// As for calls: the checks, the name, the middleware, the body, bounded
+	// before the middleware, which may read it too.
+	if !checkPost(rw, r, protection, shardEndpoint, name) {
+		return
+	}
 	sh := lookupShard(name)
 	if sh == nil || !servedHere(r.Context(), shardEndpoint.key, name) {
 		http.NotFound(rw, r)
 		return
 	}
-	if !checkPost(rw, r, protection, shardEndpoint, name) {
-		return
-	}
-	// As for calls: the middleware after the checks, the body after it.
+	r.Body = http.MaxBytesReader(rw, r.Body, maxBody)
 	serveBehind(rw, r, chainOf(shardEndpoint.key, name), func(rw http.ResponseWriter, r *http.Request) {
-		in, err := sh.decodeRequest(http.MaxBytesReader(rw, r.Body, maxBody))
+		in, err := sh.decodeRequest(r.Body)
 		if err != nil {
 			refuseBody(rw, err)
 			return

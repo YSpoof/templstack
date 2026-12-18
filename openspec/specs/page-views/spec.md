@@ -816,7 +816,8 @@ block, which renders again in the browser: declare it at page level`).
 
 ### Requirement: Shard placements in a view
 A page that places a shard at page level with `Component`, `Defer` or
-`Lazy` SHALL have a view that writes `b.island(KIND, HANDLE, [ARGS],
+`Lazy`, itself or through components of another package that pass the
+placement's arguments on, SHALL have a view that writes `b.island(KIND, HANDLE, [ARGS],
 FALLBACK)`: KIND `component`, `defer` or `lazy`; HANDLE the shard's name
 alone, or `[NAME, WORDS…]` with the words of its declaration in the order
 `debounce=MS`, `every=MS`, `live`, read from `var x = ui.NewShardN("name",
@@ -859,6 +860,10 @@ pass values as arguments`.
 #### Scenario: Children
 - **WHEN** a template places `@later.Component() { <p>lost</p> }` or `@later.Defer(nil) { <p>lost</p> }`
 - **THEN** generation fails at each placement with `an island takes no children: its content is rendered by the server for each request; pass values as arguments`
+
+#### Scenario: A shard placed through two components of another package
+- **WHEN** a page passes `n.Get()` to `kit.RelayPlace`, which passes it on to `kit.Place`, which places `base.Spot`, a shard of a third package
+- **THEN** the view places the shard, with no warning (`internal/templgen` `TestNestedCallee`, page `Spots`: `pages_templ.go.golden` places `nestedcallee.spot`)
 
 ### Requirement: Streams are handles in a view
 A page's view SHALL hold a stream (`ui.NewStream0` to `ui.NewStream3`) as it
@@ -1214,7 +1219,8 @@ component of another file the page renders reads, SHALL count as read. A
 struct the page or a component it renders passes to a component counts the
 fields that component reads, through the components it renders, when the
 generator can read it (of the page's package or of another package of the
-module); passed to anything else (a Go function, a component value, a component
+module, also when it passes the struct on to a second component, of its own
+package or of a third); passed to anything else (a Go function, a component value, a component
 of another module, a component marked `//templstack:server`, a shard
 placement) it counts every field; a call of `rx`, `on` or `templ` counts
 nothing. A field no one reads SHALL still be named. The
@@ -1237,6 +1243,10 @@ a component's.
 #### Scenario: A struct handed whole to a component of another module
 - **WHEN** a page hands `widgets.Item` whole to `widgets.Card`, a component written in Go of another module, and another page reads only the title of its own `Local`
 - **THEN** the first page warns of no field and the second warns `field Local.Body is read nowhere in this file` (`internal/templgen` `TestPassedWholeToAnotherModule`)
+
+#### Scenario: Fields read two components deep in another package
+- **WHEN** a page passes a resource's `base.Item` to `kit.Relay`, of another package, which passes it on to `kit.ShowNote` of its package, which shows `Note`, and to `base.Show` of a third package, which shows `Title`, and `Item` has a field `Extra` that no component shows
+- **THEN** the only warning is `field Item.Extra is read nowhere by the page`, none for `Title` or `Note` (`internal/templgen` `TestNestedCallee`, page `Items`)
 
 ### Requirement: A failed read of a view navigation is told once
 A view navigation whose read fails (an error, a panic of the resource's

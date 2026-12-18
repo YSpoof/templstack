@@ -1469,8 +1469,7 @@ strconv.FormatBool(...) }`. One written bare SHALL be a warning at its name
 too: `aria-NAME is written with no value, which assistive technology reads as
 false: write aria-NAME="true"`. A `templ.Attributes` literal written in the
 template, in a spread or as an argument of a component call, whose key is an
-`aria-*` name and whose value is `true`, `false` or an expression that is a
-bool by its operator SHALL be a warning at the key: for `true`, `"aria-NAME":
+`aria-*` name and whose value is `true`, `false` or an expression that is a bool by its operator (`!`, a comparison, `&&` or `||`, also parenthesised) SHALL be a warning at the key: for `true`, `"aria-NAME":
 true writes aria-NAME with no value, which assistive technology reads as
 false: write "aria-NAME": "true"`; for `false`, `"aria-NAME": false writes no
 aria-NAME, which assistive technology reads as unset: write "aria-NAME":
@@ -1481,8 +1480,7 @@ Generation SHALL still succeed. An `aria-*` attribute written with a value,
 and a boolean HTML attribute written with `?=` or bare, SHALL NOT be warned.
 A `templ.Attributes` the template does not build in place (a variable, a
 function's result), a literal's value that is a string, a variable or a call,
-a key that is not an `aria-*` constant and a computed key SHALL NOT be read.
-
+a key that is not an `aria-*` constant and a computed key SHALL NOT be read. A string concatenation, a call and a variable as the value SHALL NOT warn, whatever their type, which is unknown before the Go is checked. The literal SHALL be read wherever it is written in the Go of the spread or the call: as the argument of a component, in a field of a struct, in an element of a slice, as the value of a key of another attributes literal, each key at its own position; a `map[string]any` converted to `templ.Attributes` SHALL NOT be read.
 #### Scenario: Attributes written with ?=
 - **WHEN** a template writes `<p aria-busy?={ true }>`, or `<p aria-current?={ true } aria-hidden?={ false }>`, or `<p ARIA-Disabled?={ true }>`, or `aria-expanded?={ true }` inside an `if` of the opening tag
 - **THEN** generation succeeds with one warning per attribute at its name, as `page.templ:8:5: aria-busy?={ ... } writes aria-busy with no value, which assistive technology reads as false: write aria-busy={ strconv.FormatBool(...) }`, the second of two at its own column (`internal/templgen` `TestAriaStateWithoutValue`)
@@ -1514,6 +1512,18 @@ a key that is not an `aria-*` constant and a computed key SHALL NOT be read.
 #### Scenario: Known limit: other ways to write a state without a value
 - **WHEN** a template spreads a variable `attrs...` or a call `built()...`, or writes `templ.Attributes{"aria-busy": busy}` or `{"aria-busy": built()}` (a variable, a call), `{"aria-busy": "true"}`, `{"data-busy": true, "hidden": true}`, `{key: true}` (a computed key), `data-x hidden` bare, or `aria-label="x" aria-busy=""`
 - **THEN** generation succeeds with no warning: the warnings read the template as written, before the types of its Go are known. This limit is pinned, not promised: a test fails the day a warning lifts it (`internal/templgen` `TestAriaStateKnownLimits`)
+
+#### Scenario: The value is read by what is written
+- **WHEN** a literal's `aria-busy` value is `a && b`, `a || b`, `(len(name) > 1)` or `!f()`
+- **THEN** each warns at the key as a value that is a bool by its operator, the message naming the expression without its parentheses; `name + "x"`, `f()`, `g()` and a variable `a` do not (`internal/templgen` `TestAriaStateLiteralValues`)
+
+#### Scenario: Where the literal is written
+- **WHEN** the literal is the argument `@Card(templ.Attributes{...})`, a field `@Wrap(Props{Attrs: templ.Attributes{...}})`, the second element of `[]templ.Attributes{...}`, the value of a key of another attributes literal, or has two `aria-busy` keys at two levels
+- **THEN** each key whose value is a bool by its operator warns at its own position, and a variable value does not (`TestAriaStateLiteralValues`)
+
+#### Scenario: A map converted to attributes
+- **WHEN** a template writes `@Card(templ.Attributes(map[string]any{"aria-busy": true}))`
+- **THEN** generation gives no warning (`TestAriaStateLiteralValues`)
 
 ### Requirement: Clashing names of one registry are a generation error
 Two declarations of the module whose constant names clash in one registry of
@@ -1573,9 +1583,26 @@ markup rendered once, in a handler or in a block marked
 `//templstack:static`; that is never read; that is a signal or a derived
 value, which follow; whose only reads are the initial value of a signal, also
 as the argument of a component of the module that only seeds a signal with
-that parameter, directly or through components it passes it to; or that is
+that parameter, directly or through components it passes it to, in the page's
+package or in another package of the module, at any depth and across two
+packages; or that is
 declared inside the block that reads it, which renders it again, also in the
 body of a component the block calls.
+The warning SHALL be made whatever the order of the state read and of plain
+identifiers in the expression (`count.Get() + k`, `k + count.Get()`,
+`sum(count.Get(), k, 1)`, `(count.Get()) + k`, `-count.Get() + k`), once for
+each declaration, at the declaration, however many places read it, naming the
+state read at the head of a chain of values (`a := count.Get()`, `b := a + 1`,
+`c := fmt.Sprint(b)`); a value of the chain that is only read to declare the
+next SHALL NOT warn. A local given to a component of another module, to a
+method component or to a component written by hand in Go, with no `.templ`
+source, SHALL stop the block that calls it, which the generator cannot read:
+only the warning of the stop is made for that block, none for the local. A
+local given to a component with a variadic parameter SHALL warn as one given
+to a component that shows it: the body of a variadic component is not read as
+a seed. A local given to a component that passes it on to a second that shows
+it SHALL warn, at depth two as at depth one, also when both are of another
+package.
 
 #### Scenario: Values that stay as they were
 - **WHEN** a page declares `n := count.Get()`, `label := If(open.Get(), …)`, `doubled := twice(count.Get())`, `b := a + 1` from `a := count.Get()`, `text := q.Get()`, `total := posts.Get(ctx)` and `busy := save.Pending()`, and reads them in an `if`, in a `for` and in a binding
@@ -1616,3 +1643,35 @@ body of a component the block calls.
 #### Scenario: The argument of a read the browser follows
 - **WHEN** a page declares `p := Viewer.Get(ctx, id)` and the browser follows a read of a resource with `p`
 - **THEN** the warning `p is declared from Viewer.Get(ctx, id), which is state: …` is made at the declaration (`internal/templgen` `TestComponentReads`)
+
+#### Scenario: Plain values around the read
+- **WHEN** a page declares `first := count.Get() + k`, `last := k + count.Get()`, `args := sum(count.Get(), k, 1)`, `paren := (count.Get()) + k` and `unary := -count.Get() + k` with `k := 2`, and reads each in a block
+- **THEN** each of the five warns once, at its declaration, naming `count.Get()` (`internal/templgen` `TestStaleDeclarations`, `testdata/staledecl/order.templ` and `staledecl.golden`)
+
+#### Scenario: One warning for many reads
+- **WHEN** `n := count.Get()` is read in two blocks and a binding
+- **THEN** one warning is made, at the declaration `page.templ:17:5`, not where `n` is read (`internal/templgen` `TestStaleDeclarationReads`, `testdata/staleuses`)
+
+#### Scenario: A chain of values
+- **WHEN** `a := count.Get()`, `b := a + 1` and `c := fmt.Sprint(b)` are declared, and only `c` is read in a block
+- **THEN** one warning is made, for `c`, naming `count.Get()`; if `a` and `b` are read in a block and `c` is not, `a` and `b` warn and `c` does not (`TestStaleDeclarationReads`)
+
+#### Scenario: A component of another module or a method
+- **WHEN** blocks call `widgets.Seed(far)` of another module, a method component of a type of that module and a method component of a type of the page's module, each with a value declared from state, and another block calls `Seed(own)` of the module, which seeds a signal with its parameter
+- **THEN** the three blocks stop, each with the warning that it is rendered once on the server and none for the value; `Seed(own)` builds and warns of nothing; a value read in a block that builds still warns (`internal/templgen` `TestStaleDeclarationsUnreadableCallees`, `testdata/staledeclmod`)
+
+#### Scenario: A seed relayed inside another package
+- **WHEN** a block gives a value declared from state to a component of another package of the module that passes it on to a component of its own package that only seeds a signal with it, to one three components away from the seed, and to one that passes it on to a component of a third package that seeds
+- **THEN** no warning is made for any of the three values (`internal/templgen` `TestStaleDeclarationsNestedInOtherPackage`, `testdata/staledeclnested`: `Nested`, `Deep`, `Across`)
+
+#### Scenario: A relay that shows the value
+- **WHEN** a block gives a value declared from state to a component of another package that passes it on to a component that shows it
+- **THEN** the warning is made for the value, at its declaration (`TestStaleDeclarationsNestedInOtherPackage`: `Shown`, `nested.templ:60:5`, and no other warning)
+
+#### Scenario: A package the loader checked for the source
+- **WHEN** the source of an imported package is checked again and its syntax calls a function of its own package
+- **THEN** the package that check made has the directory of the imported one, `Source` of it gives what `Source` gave for the imported one, and after the package is provided again it has no directory (`internal/gosrc` `TestSourceOwnPackage`)
+
+#### Scenario: A variadic parameter, a component in Go and a relay
+- **WHEN** blocks give a value declared from state to `kit.Tags(names ...int)`, to `hand.Hand`, written by hand in Go in a package of the module with no `.templ` source, and to `kit.Relay`, which passes it on to `kit.Show`, which shows it
+- **THEN** the first and the third warn at the declaration, and the block of `hand.Hand` stops, rendered once on the server, with that warning alone and none for the value (`internal/templgen` `TestStaleDeclarationsCallees`, `testdata/staledeclcallees/callees.golden`)

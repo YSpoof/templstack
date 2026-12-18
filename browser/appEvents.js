@@ -4,7 +4,7 @@
 // for server and browser (render.ValidAppEvent and render.EmitHeader in
 // internal/render/appevent.go).
 
-import { call, get, nodeType, ownerDocument, precedes } from "./dom.js";
+import { call, get, nodeType, ownerDocument, parentNode, precedes } from "./dom.js";
 import { whenFlushed } from "./reactive.js";
 
 export const appEventLimits = { nameBytes: 64, events: 8, detailBytes: 256, headerBytes: 4096 };
@@ -97,12 +97,28 @@ export const announce = (node, name, detail) =>
  * the body), "navigate" (the swapped region's top-level elements, or the
  * body), "shard" (the shard's top-level elements) or "block" (blockShown).
  * Only elements still in the page are listed, since a listener of the event
- * before may have removed some; with none left there is no event.
+ * before may have removed some; with none left there is no event. No listed
+ * element is inside another, so a setUp(root) over each visits every element
+ * once; they are listed in document order. more adds what the cause knows:
+ * a shard's name and instance.
  */
-export const announceContent = (node, cause, elements) => {
+export const announceContent = (node, cause, elements, more = {}) => {
   const doc = documentOf(node);
-  const present = [...elements].filter((el) => call(doc, "contains", el));
-  if (present.length > 0) announce(doc, "templstack:content", { cause, elements: present });
+  const present = new Set([...elements].filter((el) => call(doc, "contains", el)));
+  if (present.size === 0) return;
+  const outermost = [...present].filter((el) => !insideAnother(el, present));
+  announce(doc, "templstack:content", { cause, elements: outermost.sort((a, b) => (precedes(a, b) ? -1 : 1)), ...more });
+};
+
+/**
+ * insideAnother reports whether an ancestor of el is in elements: one walk
+ * up the tree, whatever the number of elements.
+ */
+const insideAnother = (el, elements) => {
+  for (let n = parentNode(el); n !== null; n = parentNode(n)) {
+    if (elements.has(n)) return true;
+  }
+  return false;
 };
 
 /**
@@ -116,9 +132,7 @@ const shown = new Map();
 const announceShown = () => {
   const all = [...shown];
   shown.clear();
-  for (const [doc, set] of all) {
-    announceContent(doc, "block", [...set].sort((a, b) => (precedes(a, b) ? -1 : 1)));
-  }
+  for (const [doc, set] of all) announceContent(doc, "block", set);
 };
 
 /**

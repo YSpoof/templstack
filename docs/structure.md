@@ -198,10 +198,10 @@ compare by value for data (strings, numbers, structs, slices) and by
 identity for anything else (a signal, a procedure, a shard, a form, a ref):
 a handler capturing a field that changed but is not shown is bound anew.
 
-The runtime dispatches no event when a block renders again. To react, use a
-row's own `on.Mount` (once per new keyed row element) or classes computed from
-state; an application script can observe the list's parent element, which a
-re-render keeps.
+When blocks render again the runtime dispatches `templstack:content` with
+cause `block`, listing the rows added or changed (`docs/scripts.md`). Inside
+templates, use a row's own `on.Mount` (once per new keyed row element) or
+classes computed from state.
 
 Key the rows: rows without a key are compared by position, so removing the
 first renders every later row again in its place. A row with a `Bind`

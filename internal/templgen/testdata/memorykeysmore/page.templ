@@ -1,0 +1,23 @@
+package memorykeysmore
+
+import . "github.com/yspoof/templstack/rx"
+
+const named = "a b"
+
+// Keys declares Memory with constant keys outside the storage key rule: the
+// empty key, a named constant, a constant expression, a key of 65 bytes and
+// one in another case of "templstack". The keys of 64 bytes, and the ones
+// computed at render (checked then), are not errors here.
+//
+//templstack:page
+templ Keys(id string) {
+	{{ a := Memory(ctx, "", 0) }}
+	{{ b := Memory(ctx, named, 0) }}
+	{{ c := Memory(ctx, "x" + " y", 0) }}
+	{{ d := Memory(ctx, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 0) }}
+	{{ e := Memory(ctx, "Templstack:x", 0) }}
+	{{ f := Memory(ctx, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 0) }}
+	{{ g := Memory(ctx, "lead:"+id, 0) }}
+	{{ h := Memory(ctx, id, 0) }}
+	<p>{ a.Get() } { b.Get() } { c.Get() } { d.Get() } { e.Get() } { f.Get() } { g.Get() } { h.Get() }</p>
+}

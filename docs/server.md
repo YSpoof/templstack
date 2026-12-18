@@ -357,13 +357,13 @@ struct with a string and an `[]int`.
 | 200 | the result, as above |
 | 400 | a body that does not decode: wrong count or type, an unknown, missing or repeated field, `null`; the function does not run |
 | 403 | no `X-Templstack-Request: 1`, or a cross-site or cross-origin request |
-| 404 | an unknown procedure name |
+| 404 | an unknown procedure name: `404 page not found`, the body `cx.Fail(404)` and a guard's `ui.ErrorPage(w, r, 404)` give too |
 | 405 | not `POST` |
 | 412 | the page that made the call is of another build than the server's; the page reloads once (`docs/deploying.md`) |
 | 413 | a body over 1 MiB |
 | 415 | not `application/json` |
 | 500 | the function panicked; no detail is sent, the stack goes to the server's log |
-| 400 to 599 | the function called `cx.Fail(status)`: that status, its text as the only body (see Failing with a status) |
+| 400 to 599 | the function called `cx.Fail(status)`: that status, its text as the only body, `404 page not found` for a 404 (see Failing with a status) |
 
 ## Redirects
 
@@ -446,7 +446,8 @@ redirect, the render stops at any depth and nothing of the page is sent; the
 nearest error page renders with that status, falling back up the tree as for a
 failed page (`docs/routing.md`, The error page). Without one, or when none
 renders, the answer is the plain one: the status text (`Forbidden`), or the
-number for a status Go has no text for (499). A redirect wins over a failure,
+number for a status Go has no text for (499); a 404 is `404 page not found`,
+the answer of a path or name nothing declares. A redirect wins over a failure,
 and a failure over the status `ui.NotFound` set; among failures the last one
 wins, even when a parent swallowed the error; a panic stays a 500. A chosen
 status is not logged. Any other status (`ui.Fail(302)`, `ui.Fail(200)`) is a
@@ -486,7 +487,8 @@ var join = ui.NewProc1("statuses.join", func(cx *ui.Cx, name string) bool {
 In the browser the call fails as any call answered with an error status: the
 handler stops at the call, the failure is reported in the console, and
 `Failed()` is `status 409`. No message travels with a failure: the body is the
-status text alone, never anything the application wrote. A message meant for
+status text alone (for a 404, `404 page not found`, an unknown name's), never
+anything the application wrote. A message meant for
 the visitor is a result: return it.
 
 One generic message for any failed request, instead of a `Failed()` next to
@@ -602,10 +604,11 @@ var purge = ui.NewProc0("middleware.purge", func(cx *ui.Cx) string {
 })
 ```
 
-Order: the name (404), the method (405), `X-Templstack-Request`, the
-cross-origin checks (403) and the content type (415) come first, so the
-middleware never sees a forged request; then the middleware; then the body
-(413, 400) and the function, so a refusal decodes nothing. `cx.Context()` and
+Order: the method (405), `X-Templstack-Request`, the cross-origin checks
+(403), the build (412) and the content type (415) come first, for any name, so
+the middleware never sees a forged request and a malformed request tells no
+name; then the name (404); then the middleware; then the body (413, 400) and
+the function, so a refusal decodes nothing (`docs/security.md`). `cx.Context()` and
 `cx.Request()` are those the middleware handed on, with the values it put there
 with `context.WithValue`. The middleware of a chain is built once, on its
 first request, and shared by every page, endpoint, unknown path, procedure

@@ -1,0 +1,27 @@
+package kit
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/nestedcallee/base"
+
+// Relay passes the item on to ShowNote, of its package, and to base.Show,
+// of a third package.
+templ Relay(it base.Item) {
+	@ShowNote(it)
+	@base.Show(it)
+}
+
+// ShowNote shows the note.
+templ ShowNote(it base.Item) {
+	<i>{ it.Note }</i>
+}
+
+// RelayPlace passes n on to Place, of its package.
+templ RelayPlace(n string) {
+	@Place(n)
+}
+
+// Place places base.Spot.
+templ Place(n string) {
+	<div>
+		@base.Spot.Component(n)
+	</div>
+}
