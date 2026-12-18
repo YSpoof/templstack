@@ -36,6 +36,11 @@ func Stream() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/integration.Stream", wordStream); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		found := State(ctx, "")
 		done := State(ctx, false)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"card\" id=\"stream\"><h1>A stream of words</h1>")
@@ -125,4 +130,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("9cb54e17", "[[(found, done, wordStream) => async (e) => { found.set(\"\"); done.set(false); (await wordStream.each(e.value(), (word) => { found.set(((found.get() + word) + \" \")); })); done.set(true); }, [\"st\", \"sb\", \"p\"]], [(wordStream) => (!wordStream.pending()), [\"p\"]], [(found) => found.get(), [\"st\"]], [(done) => $.cond(done.get(), \"done\", \"\"), [\"sb\"]]]")
 	templstackref.RegisterCaptures("9cb54e17", [][]string{{"st", "sb", "p"}, {"p"}, {"st"}, {"sb"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration.Stream", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_found = b.state(\"t\", (\"\"));\nconst v_done = b.state(\"b\", (false));\no += \"<section class=\\\"card\\\" id=\\\"stream\\\"><h1>A stream of words</h1><input type=\\\"text\\\" class=\\\"query\\\" placeholder=\\\"Search the words\\\"\";\no += b.on(\"e\", \"input\", \"9cb54e17.0\", [v_found, v_done, c0]);\no += \"> <span class=\\\"reading\\\"\";\no += b.attr(\"hidden\", false, \"9cb54e17.1\", [c0]);\no += \">reading\\u2026</span><p class=\\\"found\\\">\";\no += b.text(\"9cb54e17.2\", [v_found]);\no += \"</p><p class=\\\"done\\\">\";\no += b.text(\"9cb54e17.3\", [v_done]);\no += \"</p></section>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"wordStream"}, func() []any { return []any{wordStream} })
 }

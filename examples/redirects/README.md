@@ -25,10 +25,10 @@ curl -i http://127.0.0.1:8080/checkout
 
 - `app.templ`: `Home`, with the field and the button that calls `visit`.
 - `account.templ`: `Account`, where `/profile` moved to.
-- `checkout.templ`: `Checkout` renders `@ui.Redirect(...)`, 303, to an
+- `checkout.templ`: `Checkout` reads the resource `checkout`, which calls `cx.Redirect(...)`: 303, to an
   absolute URL.
 - `profile.go`: a Go page function that returns `ui.Moved("/account")`, 308.
-- `visit.go`: `ui.AllowRedirect` with its error checked, where the program
+- `visit.go`: the resource `checkout`; `ui.AllowRedirect` with its error checked, where the program
   starts; the procedure `visit`, which tests a value from the visitor with
   `ui.LocalPath` before `cx.Redirect`.
 - `redirects_test.go`: the answers on the wire: 303 and 308 for a document,

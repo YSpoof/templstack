@@ -292,19 +292,17 @@ func cookieNameProblem(name string) string {
 	if strings.HasPrefix(lower, "__host-") || strings.HasPrefix(lower, "__secure-") {
 		return fmt.Sprintf("the cookie name %q starts with a prefix the framework adds by mode", name)
 	}
-	if name == "" || strings.IndexFunc(name, func(c rune) bool { return !isTokenChar(c) }) >= 0 {
+	if !httpToken(name) {
 		return fmt.Sprintf("the cookie name %q is not an HTTP token", name)
 	}
 	return ""
 }
 
-// isTokenChar reports whether c may appear in an HTTP token (RFC 9110).
-func isTokenChar(c rune) bool {
-	switch {
-	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
-		return true
-	}
-	return strings.ContainsRune("!#$%&'*+-.^_`|~", c)
+// httpToken reports whether s is an HTTP token (RFC 9110), as a cookie's
+// name and a header's are: one or more letters, digits and
+// !#$%&'*+-.^_`|~.
+func httpToken(s string) bool {
+	return s != "" && strings.Trim(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&'*+-.^_`|~") == ""
 }
 
 // setCookie records the cookie wire with the framework's flags. caller

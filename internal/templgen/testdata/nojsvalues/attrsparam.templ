@@ -1,0 +1,12 @@
+package nojsvalues
+
+// AttrsParam passes attributes to button, which spreads its parameter.
+//
+//templstack:page csr=false
+templ AttrsParam() {
+	@button(templ.Attributes{"data-a": "b"})
+}
+
+templ button(attrs templ.Attributes) {
+	<button { attrs... }>b</button>
+}

@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"strconv"
 	"strings"
 )
 
@@ -15,8 +14,9 @@ import (
 // block shows was public before. So a block stops when a capture that is not
 // state holds, at any depth, a struct with an exported field that the block
 // never reads. Only a field selector reads a field: x.F in the block's Go, in
-// the Go of the components it calls, and in the bodies of the functions of
-// the package they call, followed through their calls. A struct used whole
+// the Go of the components it calls, in any file of the package, and in the
+// bodies of the functions of the package they call, followed through their
+// calls. A struct used whole
 // reads every field only when the block's own value is handed: an argument
 // of a call that is not a builtin or a conversion, inside a function literal
 // passed to a handler or effect marker, that is a capture of the block that
@@ -36,9 +36,11 @@ const stopUnread = "reads %s, whose %s %s the block does not show; they would be
 // for a capture with fields it does not show, or nil.
 func (bb *blockBuilder) unreadStop(stmt ast.Node) *blockStop {
 	spans := []ast.Node{stmt}
-	for _, d := range bb.r.ast.Decls {
-		if f, ok := d.(*ast.FuncDecl); ok && f.Recv == nil && bb.called[f.Name.Name] {
-			spans = append(spans, f)
+	for _, file := range bb.r.pkg.Files {
+		for _, d := range file.Decls {
+			if f, ok := d.(*ast.FuncDecl); ok && f.Recv == nil && bb.called[bb.r.qualified(f.Name.Name)] {
+				spans = append(spans, f)
+			}
 		}
 	}
 	captured := map[captureKey]bool{}
@@ -54,16 +56,12 @@ func (bb *blockBuilder) unreadStop(stmt ast.Node) *blockStop {
 		}
 		if u == nil {
 			u = bb.r.fieldUses(spans, captured, nil)
+			for _, name := range bb.reads {
+				u.named[name] = true
+			}
 		}
 		if unread := u.unread(c.goType); len(unread) > 0 {
-			noun := "field"
-			if len(unread) > 1 {
-				noun = "fields"
-			}
-			list := strings.Join(unread[:min(5, len(unread))], ", ")
-			if len(unread) > 5 {
-				list += " and " + strconv.Itoa(len(unread)-5) + " more"
-			}
+			noun, _, list := unreadList(unread) // resourcefields.go
 			return &blockStop{fmt.Sprintf(stopUnread, c.expr, noun, list), bb.r.where(c.at)}
 		}
 	}
@@ -71,10 +69,13 @@ func (bb *blockBuilder) unreadStop(stmt ast.Node) *blockStop {
 }
 
 // fieldUse is what the Go of a block reads of struct values: each field
-// selected, and each struct handed whole to a call in a handler or effect.
+// selected, and each struct handed whole to a call in a handler or effect;
+// named are the fields of named structs that components of other packages
+// the block calls read, as PKGPATH.Type.Field (namedReads).
 type fieldUse struct {
 	read  map[*types.Var]bool
 	whole map[*types.Struct]bool
+	named map[string]bool
 }
 
 // handing are the markers whose function literals are handlers or effects.
@@ -113,7 +114,7 @@ func (r *rewriter) handlerLiterals(call *ast.CallExpr) []*ast.FuncLit {
 // handed whole to a call inside a handler or effect function of spans.
 func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool, root func(ast.Expr) bool) *fieldUse {
 	info := r.pkg.Info
-	u := &fieldUse{read: map[*types.Var]bool{}, whole: map[*types.Struct]bool{}}
+	u := &fieldUse{read: map[*types.Var]bool{}, whole: map[*types.Struct]bool{}, named: map[string]bool{}}
 	h := &roots{info: info, captured: captured, root: root, bound: map[types.Object]ast.Expr{}, moved: map[types.Object]bool{}}
 	var handlers []*ast.FuncLit
 	visited := map[*ast.FuncDecl]bool{}
@@ -122,11 +123,16 @@ func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool, roo
 		spans = spans[1:]
 		ast.Inspect(span, func(n ast.Node) bool {
 			switch n := n.(type) {
+			case *ast.FuncLit:
+				return !r.unrendered[n] // children templ never renders
 			case *ast.SelectorExpr:
 				if s := info.Selections[n]; s != nil && s.Kind() == types.FieldVal {
 					u.read[s.Obj().(*types.Var)] = true
 				}
 			case *ast.CallExpr:
+				for _, f := range r.boundFields(n) { // bindreads.go
+					u.read[f] = true
+				}
 				if fd := r.funcDecl(n); fd != nil && !visited[fd] {
 					visited[fd] = true
 					spans = append(spans, fd)
@@ -149,8 +155,8 @@ func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool, roo
 			}
 			for _, arg := range call.Args {
 				if h.rooted(arg) {
-					for s := range structsIn(info.TypeOf(arg)) {
-						u.whole[s] = true
+					for _, s := range orderedStructs(info.TypeOf(arg)) {
+						u.whole[s.st] = true
 					}
 				}
 			}
@@ -282,18 +288,8 @@ func (h *roots) fieldKey(x *ast.SelectorExpr) (captureKey, bool) {
 // funcDecl returns the declaration of the function of the package that
 // call calls, or nil: a function of another package, a builtin, a value.
 func (r *rewriter) funcDecl(call *ast.CallExpr) *ast.FuncDecl {
-	fun, _, _ := genericFun(call.Fun)
-	var id *ast.Ident
-	switch f := fun.(type) {
-	case *ast.Ident:
-		id = f
-	case *ast.SelectorExpr:
-		id = f.Sel
-	default:
-		return nil
-	}
-	fn, ok := r.pkg.Info.Uses[id].(*types.Func)
-	if !ok || fn.Pkg() != r.pkg.Types {
+	fn := funcOf(r.pkg.Info, call)
+	if fn == nil || fn.Pkg() != r.pkg.Types {
 		return nil
 	}
 	if r.decls == nil {
@@ -320,7 +316,7 @@ func (u *fieldUse) unread(t types.Type) []string {
 			continue
 		}
 		for i := range s.st.NumFields() {
-			if f := s.st.Field(i); f.Exported() && !u.read[f] {
+			if f := s.st.Field(i); f.Exported() && !u.read[f] && (s.path == "" || !u.named[s.path+"."+f.Name()]) {
 				out = append(out, s.name+"."+f.Name())
 			}
 		}
@@ -328,19 +324,11 @@ func (u *fieldUse) unread(t types.Type) []string {
 	return out
 }
 
-// namedStruct is a struct t holds, with the name it is shown by.
+// namedStruct is a struct t holds, with the name it is shown by, and for a
+// named type its name qualified by its package's import path.
 type namedStruct struct {
-	st   *types.Struct
-	name string
-}
-
-// structsIn returns the structs t holds at any depth.
-func structsIn(t types.Type) map[*types.Struct]bool {
-	set := map[*types.Struct]bool{}
-	for _, s := range orderedStructs(t) {
-		set[s.st] = true
-	}
-	return set
+	st         *types.Struct
+	name, path string
 }
 
 // orderedStructs returns the structs t holds at any depth, through slices,
@@ -353,8 +341,12 @@ func orderedStructs(t types.Type) []namedStruct {
 		if t == nil {
 			return
 		}
+		qualified := ""
 		if n, ok := types.Unalias(t).(*types.Named); ok {
 			name = n.Obj().Name()
+			if n.Obj().Pkg() != nil {
+				qualified = n.Obj().Pkg().Path() + "." + name
+			}
 		}
 		switch u := t.Underlying().(type) {
 		case *types.Struct:
@@ -362,7 +354,7 @@ func orderedStructs(t types.Type) []namedStruct {
 				return
 			}
 			seen[u] = true
-			out = append(out, namedStruct{u, name})
+			out = append(out, namedStruct{u, name, qualified})
 			for i := range u.NumFields() {
 				visit(u.Field(i).Type(), "struct")
 			}

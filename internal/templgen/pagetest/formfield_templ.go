@@ -13,6 +13,8 @@ import . "github.com/yspoof/templstack/rx"
 
 import templstackref "github.com/yspoof/templstack/rx/ref"
 
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // SignInForm writes the controls of signIn with Field.
 func SignInForm() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -92,7 +94,7 @@ func SignInForm() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, signIn, "Password", "", ""))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, signIn, "Password", "password", ""))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -249,3 +251,11 @@ func SignInForm() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the fields that the templates of formfield.templ write as password inputs, by the type of their form's input,
+// which every form of that input never gives back.
+func init() {
+	templstackui.RegisterPasswords(map[any][]string{
+		(*SignIn)(nil): {"Password"},
+	})
+}

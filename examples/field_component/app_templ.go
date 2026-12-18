@@ -41,37 +41,51 @@ func Page() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/field_component.Page", signUp, plans); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		v := templstackref.FormValues(ctx, signUp, SignUp{})
 		email := State(ctx, v.Email)
 		bio := State(ctx, v.Bio)
-		welcome := ui.Request(ctx).URL.Query().Get("welcome")
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Field component</title><link rel=\"icon\" href=\"data:,\">")
+		choices := plans.Get(ctx)
+		welcome := Query(ctx, "welcome", "")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Field component</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Styles().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Sign up</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "5ee467b6.2", welcome); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Sign up</h1>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		if welcome != "" {
+		if welcome.Get() != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<p class=\"welcome\">Welcome, ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(welcome)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/field_component/app.templ`, Line: 31, Col: 41}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+			templ_7745c5c3_Err = templstackref.TextRef("5ee467b6.0", welcome.Get(), welcome).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -79,6 +93,9 @@ func Page() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
@@ -110,7 +127,7 @@ func Page() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = OptionsField(FieldOptions{Form: signUp, Name: "Email", Label: "Email", Value: email}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = OptionsField(signUp, FieldOptions{Name: "Email", Label: "Email"}, email).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -122,7 +139,7 @@ func Page() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = SelectField(signUp, "", "Plan", "Plan", v.Plan, plans).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = SelectField(signUp, "", "Plan", "Plan", v.Plan, choices).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -138,7 +155,7 @@ func Page() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "5ee467b6.0", signUp.Pending(), signUp))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "5ee467b6.1", signUp.Pending(), signUp))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -152,7 +169,7 @@ func Page() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ">Sign up</button></form></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ">Sign up</button></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -164,6 +181,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("5ee467b6", "[[(signUp) => signUp.pending(), [\"F\"]]]")
-	templstackref.RegisterCaptures("5ee467b6", [][]string{{"F"}})
+	templstackui.RegisterScript("5ee467b6", "[[(welcome) => welcome.get(), [\"st\"]], [(signUp) => signUp.pending(), [\"F\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((welcome) => (welcome.get() !== \"\"))(c0)) {\n  o += \"<p class=\\\"welcome\\\">Welcome, \";\n  o += b.text(\"5ee467b6.0\", [c0]);\no += \"!</p>\";\n}\nreturn o;\n}, [\"st\"]]]")
+	templstackref.RegisterCaptures("5ee467b6", [][]string{{"st"}, {"F"}, {"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/field_component.Page", "(() => {\nconst k0 = () => (b, v_f, v_id, v_name) => {\nlet o = \"\";\no += \"<span id=\\\"\";\no += b.esc(((id) => (id + \"-error\"))(v_id));\no += \"\\\" class=\\\"error\\\"\";\no += b.attr(\"hidden\", false, \"8cfb8841.8\", [v_f, v_name]);\no += \">\";\no += b.text(\"8cfb8841.9\", [v_f, v_name]);\no += \"</span>\";\nreturn o;\n};\nconst k1 = () => (b, v_f, v_id, v_name, v_label, v_value) => {\nlet o = \"\";\nconst v_eid = ((id$1, name$1) => { const fieldID = (id, name) => { if ((id === \"\")) { return name; } return id; }; return fieldID(id$1, name$1); })(v_id, v_name);\no += \"<p class=\\\"field\\\"><label for=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\">\";\no += b.esc(((label) => label)(v_label));\no += \"</label> <input id=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\" name=\\\"\";\no += b.esc(((name) => name)(v_name));\no += \"\\\" value=\\\"\";\no += b.esc(((value) => value)(v_value));\no += \"\\\"\";\no += b.classes(\"input\", [[\"input-error\", \"8cfb8841.0\", [v_f, v_name]]]);\no += b.attr(\"aria-invalid\", false, \"8cfb8841.1\", [v_f, v_name]);\no += \" aria-describedby=\\\"\";\no += b.esc(((eid) => (eid + \"-error\"))(v_eid));\no += \"\\\">\";\no += b.component(k0, v_f, ((eid) => eid)(v_eid), ((name) => name)(v_name));\no += \"</p>\";\nreturn o;\n};\nconst k2 = () => (b, v_f, v_o, v_value) => {\nlet o = \"\";\nconst v_eid = ((o_ID, o_Name) => { const fieldID = (id, name) => { if ((id === \"\")) { return name; } return id; }; return fieldID(o_ID, o_Name); })(v_o[\"ID\"], v_o[\"Name\"]);\no += \"<p class=\\\"field\\\"><label for=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\">\";\no += b.esc(((o_Label) => o_Label)(v_o[\"Label\"]));\no += \"</label> <input id=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\" name=\\\"\";\no += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\no += \"\\\"\";\no += b.bind(\"value\", ((value) => value)(v_value), null, \"\");\no += b.classes(\"input\", [[\"input-error\", \"8cfb8841.10\", [v_f, v_o[\"Name\"]]]]);\no += b.attr(\"aria-invalid\", false, \"8cfb8841.11\", [v_f, v_o[\"Name\"]]);\no += \" aria-describedby=\\\"\";\no += b.esc(((eid) => (eid + \"-error\"))(v_eid));\no += \"\\\">\";\no += b.component(k0, v_f, ((eid) => eid)(v_eid), ((o_Name) => o_Name)(v_o[\"Name\"]));\no += \"</p>\";\nreturn o;\n};\nconst k3 = () => (b, v_f, v_id, v_name, v_label, v_initial, v_value) => {\nlet o = \"\";\nconst v_eid = ((id$1, name$1) => { const fieldID = (id, name) => { if ((id === \"\")) { return name; } return id; }; return fieldID(id$1, name$1); })(v_id, v_name);\no += \"<p class=\\\"field\\\"><label for=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\">\";\no += b.esc(((label) => label)(v_label));\no += \"</label> <textarea id=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\" name=\\\"\";\no += b.esc(((name) => name)(v_name));\no += \"\\\"\";\no += b.bind(\"content\", ((value) => value)(v_value), null, \"\");\no += b.classes(\"input\", [[\"input-error\", \"8cfb8841.2\", [v_f, v_name]]]);\no += b.attr(\"aria-invalid\", false, \"8cfb8841.3\", [v_f, v_name]);\no += \" aria-describedby=\\\"\";\no += b.esc(((eid) => (eid + \"-error\"))(v_eid));\no += \"\\\">\";\no += b.esc(((initial) => initial)(v_initial));\no += \"</textarea>\";\no += b.component(k0, v_f, ((eid) => eid)(v_eid), ((name) => name)(v_name));\no += \"</p>\";\nreturn o;\n};\nconst k4 = () => (b, v_f, v_id, v_name, v_label, v_value, v_choices) => {\nlet o = \"\";\nconst v_eid = ((id$1, name$1) => { const fieldID = (id, name) => { if ((id === \"\")) { return name; } return id; }; return fieldID(id$1, name$1); })(v_id, v_name);\no += \"<p class=\\\"field\\\"><label for=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\">\";\no += b.esc(((label) => label)(v_label));\no += \"</label> <select id=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\" name=\\\"\";\no += b.esc(((name) => name)(v_name));\no += \"\\\"\";\no += b.classes(\"input\", [[\"input-error\", \"8cfb8841.4\", [v_f, v_name]]]);\no += b.attr(\"aria-invalid\", false, \"8cfb8841.5\", [v_f, v_name]);\no += \" aria-describedby=\\\"\";\no += b.esc(((eid) => (eid + \"-error\"))(v_eid));\no += \"\\\">\";\n{\n  const s1 = ((choices) => choices)(v_choices);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_c = s1[i1];\n    o += \"<option value=\\\"\";\n    o += b.esc(((c) => c)(v_c));\n    o += \"\\\"\";\n    if (((c, value) => (c === value))(v_c, v_value)) o += \" selected\";\n    o += \">\";\n    o += b.esc(((c) => $.cond((c === \"\"), \"Choose\\u2026\", c))(v_c));\n  o += \"</option>\";\n  }\n}\no += \"</select>\";\no += b.component(k0, v_f, ((eid) => eid)(v_eid), ((name) => name)(v_name));\no += \"</p>\";\nreturn o;\n};\nconst k5 = () => (b, v_f, v_id, v_name, v_label, v_checked) => {\nlet o = \"\";\nconst v_eid = ((id$1, name$1) => { const fieldID = (id, name) => { if ((id === \"\")) { return name; } return id; }; return fieldID(id$1, name$1); })(v_id, v_name);\no += \"<p class=\\\"field\\\"><label><input type=\\\"checkbox\\\" id=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\" name=\\\"\";\no += b.esc(((name) => name)(v_name));\no += \"\\\"\";\nif (((checked) => checked)(v_checked)) o += \" checked\";\no += b.classes(\"checkbox\", [[\"input-error\", \"8cfb8841.6\", [v_f, v_name]]]);\no += b.attr(\"aria-invalid\", false, \"8cfb8841.7\", [v_f, v_name]);\no += \" aria-describedby=\\\"\";\no += b.esc(((eid) => (eid + \"-error\"))(v_eid));\no += \"\\\"> \";\no += b.esc(((label) => label)(v_label));\no += \"</label>\";\no += b.component(k0, v_f, ((eid) => eid)(v_eid), ((name) => name)(v_name));\no += \"</p>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_v = ((signUp) => $.formValues(signUp, ({Name: \"\", Email: \"\", Bio: \"\", Plan: \"\", Terms: false, Address: ({City: \"\"})}), \"{Name:t,Email:t,Bio:t,Plan:t,Terms:b,Address:{City:t}}\"))(c0);\nconst v_email = b.state(\"t\", ((v_Email) => v_Email)(v_v[\"Email\"]));\nconst v_bio = b.state(\"t\", ((v_Bio) => v_Bio)(v_v[\"Bio\"]));\nconst v_choices = ((plans) => plans.get())(c1);\nconst v_welcome = $.query(b, (\"welcome\"), \"t\", (\"\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Field component</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Sign up</h1>\";\no += b.block(\"5ee467b6.2\", [v_welcome]);\no += \"<form\";\no += b.formAttrs(c0);\no += \">\";\nb.enter(\"c0\");\no += b.component(k1, c0, (\"\"), (\"Name\"), (\"Name\"), ((v_Name) => v_Name)(v_v[\"Name\"]));\nb.leave();\nb.enter(\"c1\");\no += b.component(k2, c0, (({Name: \"Email\", Label: \"Email\", ID: \"\"})), ((email) => email)(v_email));\nb.leave();\nb.enter(\"c2\");\no += b.component(k1, c0, (\"signup-city\"), (\"Address.City\"), (\"City\"), ((v_Address_City) => v_Address_City)(v_v[\"Address\"][\"City\"]));\nb.leave();\nb.enter(\"c3\");\no += b.component(k3, c0, (\"\"), (\"Bio\"), (\"About you\"), ((v_Bio) => v_Bio)(v_v[\"Bio\"]), ((bio) => bio)(v_bio));\nb.leave();\nb.enter(\"c4\");\no += b.component(k4, c0, (\"\"), (\"Plan\"), (\"Plan\"), ((v_Plan) => v_Plan)(v_v[\"Plan\"]), ((choices) => choices)(v_choices));\nb.leave();\nb.enter(\"c5\");\no += b.component(k5, c0, (\"\"), (\"Terms\"), (\"I accept the terms\"), ((v_Terms) => v_Terms)(v_v[\"Terms\"]));\nb.leave();\no += \"<button\";\no += b.attr(\"disabled\", false, \"5ee467b6.1\", [c0]);\no += \">Sign up</button></form>\";\nreturn o;\n}, [\"F\", \"q\"]];\n})()", "($q) => {\nreturn [[1, []]];\n}", []string{"signUp", "plans"}, func() []any { return []any{signUp, plans} })
 }

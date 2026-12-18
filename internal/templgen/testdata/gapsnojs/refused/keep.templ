@@ -1,0 +1,10 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Kept uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Kept() {
+	<div id="kept" { Keep()... }></div>
+}

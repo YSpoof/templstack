@@ -44,25 +44,35 @@ func QueryFlag(ctx context.Context, key string) Signal[bool] {
 	return urlState(ctx, "QueryFlag", key, false, func(raw string) bool { return render.QueryHas(raw, key) }, "flag")
 }
 
-// urlState declares URL state for fn (Query, QueryFlag): the checks of the
-// key and the place, the value read from the page request's raw query, and
-// the binding ["q", key, initial, extra...].
+// urlState declares URL state for fn (Query, QueryFlag): the checks of
+// pageState, the value read from the page request's raw query, and the
+// binding ["q", key, initial, extra...].
 func urlState[T int | float64 | string | bool](ctx context.Context, fn, key string, initial T, read func(raw string) T, extra ...any) Signal[T] {
+	s := pageState(ctx, fn, "URL state", "q", key, initial)
+	if r := s.state.rc.Request; r != nil {
+		s.state.value = read(r.URL.RawQuery)
+	}
+	entry, _, _ := render.ScalarEntry(reflect.ValueOf(initial))
+	s.state.binding = append([]any{"q", key, entry}, extra...)
+	return s
+}
+
+// pageState returns a signal, as State, for the state fn declares under key
+// in the page render, of kind ("q" URL state, "s" a snapshot), which what
+// names in the message: it panics on a key outside the rule of
+// render.ValidStateKey, inside a shard, and on a key the page declared
+// already for the kind.
+func pageState[T any](ctx context.Context, fn, what, kind, key string, initial T) Signal[T] {
 	if !render.ValidStateKey(key) {
 		panic(fmt.Sprintf("%s: key %q is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes", fn, key))
 	}
 	s := State(ctx, initial)
 	rc := s.state.rc
 	if s.state.id.InShard() || rc.ShardRender {
-		panic(fmt.Sprintf("%s declares URL state %q inside shard instance %s; declare it in the page and pass the signal as an argument", fn, key, s.state.id.Instance))
+		panic(fmt.Sprintf("%s declares %s %q inside shard instance %s; declare it in the page and pass the signal as an argument", fn, what, key, s.state.id.Instance))
 	}
-	if !rc.DeclareState("q", key) {
+	if !rc.DeclareState(kind, key) {
 		panic(fmt.Sprintf("%s: key %q declared twice in this page; declare it once and pass the signal", fn, key))
 	}
-	if rc.Request != nil {
-		s.state.value = read(rc.Request.URL.RawQuery)
-	}
-	entry, _, _ := render.ScalarEntry(reflect.ValueOf(initial))
-	s.state.binding = append([]any{"q", key, entry}, extra...)
 	return s
 }

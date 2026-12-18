@@ -1,0 +1,174 @@
+package hostile
+
+import (
+	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// The hostile cases of the coherence suite of blocks (hostile_test.go):
+// every input of a template that reaches the block's JavaScript as source
+// text, and every context templ writes a value into, with text that would
+// end a string, a comment or an attribute.
+
+// Static holds constant text, comments, element and attribute names
+// and constant attribute values.
+templ Static() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<p title="a\b\n\x41\u0041" data-q='"dq" \n' data-x="${x} `t` */ // </script><!-- -->" x:y="1" @click.away="z" _u="1" a.b-c*="2" :bind="q" data-u="  ">\ " ' $ `b` */ \n \x41 \u0041    end</p>
+		<!-- c " \ */ ` $ </script> \n   ${x} -->
+		<my-el:x a:b="c">x</my-el:x>
+		<p class="  a'b   c\d  " id='i"d'>*/</p>
+	}
+}
+
+// Constants writes Go string constants, alone and joined, as text,
+// attributes, a key and a class.
+templ Constants(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<p title={ Hostile } data-x={ s + Hostile } class={ Hostile, templ.KV(key, true) }>{ Hostile } { s + Hostile }</p>
+		<p { templ.Attributes{"data-k": Hostile, "title": key}... } { Attr("data-a", Hostile)... }></p>
+		<ul>
+			for _, k := range []string{key, Hostile} {
+				<li data-templstack-key={ k }>{ k }</li>
+			}
+		</ul>
+	}
+}
+
+// Contexts writes s in every context that builds: URL attributes by
+// every spelling of their names, on any element, through a spread and a
+// marker; raw text elements; foreign elements.
+templ Contexts(s string, n int) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<a HREF={ s } xlink:HREF={ s } DATA-SRC={ s } security={ s } g:tweetUrl={ s } xmlns:x={ s } data-data={ s } usemap={ s } POSTER={ s } Cite={ s } data-lazy-src={ s }>u</a>
+		<a href={ n } src={ n == 1 } title={ n } data-url={ float64(n) / 3 }>n</a>
+		<a href={ templ.SafeURL(s) } title={ templ.SafeURL(s) }>{ templ.SafeURL(s) }</a>
+		<a href={ templ.URL(s) }>url</a>
+		<textarea title={ s } placeholder={ s }>{ s }</textarea>
+		<xmp>{ s }</xmp>
+		<template><p title={ s }>{ s }</p></template>
+		<svg><title>{ s }</title><a href={ s } xlink:href={ s }>{ s }</a><desc>{ s }</desc></svg>
+		<math><mi href={ s }>{ s }</mi></math>
+		<p { templ.Attributes{"HREF": s, "xmlns:q": s, "security": s, "_x": s, "a.b": s, ":c": s, "Data-Url": templ.KV(s, true), "poster": templ.SafeURL(s), "title": n}... }></p>
+		<a { Attr("href", s)... }>m</a>
+		<a { Attr("HREF", s)... }>m</a>
+		<a { Attr("data-src", s)... }>m</a>
+		<a { Attr("title", s)... }>m</a>
+		<a { Attrs("xlink:href", s, "data-x", s)... }>m</a>
+		<p { Class("st at", "on-" + "x", s == "plain")... } { Style("color:red", "width", s)... }>t</p>
+		<p { Keep("class", "data-x")... } { on.Click(func() { shown.Set(false) })... }>k</p>
+	}
+}
+
+// Keys lists rows keyed by data, by both key attributes, with state
+// in each row.
+templ Keys(keys []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, k := range keys {
+				<li data-templstack-key={ k }>
+					{{ n := State(ctx, len(k)) }}
+					<b { Attr("data-n", n.Get())... }>{ k }</b>
+				</li>
+			}
+		</ul>
+		<ol>
+			for _, k := range keys {
+				<li id={ k }>
+					{{ m := State(ctx, k) }}
+					<input { Bind(m)... }/>
+				</li>
+			}
+		</ol>
+		<ul>
+			<li data-templstack-key="a&quot;b\">c</li>
+		</ul>
+	}
+}
+
+// Names declares locals named as JavaScript's reserved words and as
+// the names the builder's own code uses.
+templ Names(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ class := s + "1" }}
+		{{ function := s + "2" }}
+		{{ await := s + "3" }}
+		{{ let := s + "4" }}
+		{{ static := s + "5" }}
+		{{ yield := s + "6" }}
+		{{ arguments := s + "7" }}
+		{{ eval := s + "8" }}
+		{{ String := s + "9" }}
+		{{ BigInt := len(s) }}
+		{{ undefined := s + "a" }}
+		{{ o := s + "b" }}
+		{{ b := s + "c" }}
+		{{ c0 := s + "d" }}
+		{{ ch := s + "e" }}
+		{{ é := s + "f" }}
+		{{ ñ := s + "g" }}
+		{{ new := s + "h" }}
+		{{ delete := s + "i" }}
+		{{ this := s + "j" }}
+		{{ null := s + "k" }}
+		{{ typeof := s + "l" }}
+		{{ enum := s + "m" }}
+		{{ super := s + "n" }}
+		{{ void := s + "o" }}
+		{{ with := s + "p" }}
+		{{ in := s + "q" }}
+		{{ do := s + "r" }}
+		{{ try := s + "s" }}
+		{{ throw := s + "t" }}
+		{{ while := s + "u" }}
+		{{ export := s + "v" }}
+		{{ Object := s + "w" }}
+		{{ Number := len(s) + 1 }}
+		{{ i2 := s + "x" }}
+		{{ s2 := s + "y" }}
+		{{ t1 := s + "z" }}
+		<p title={ class + function + await + let + static + yield + arguments + eval }>
+			{ String }{ BigInt }{ undefined }{ o }{ b }{ c0 }{ ch }{ é }{ ñ }{ new }{ delete }{ this }{ null }{ typeof }
+			{ enum }{ super }{ void }{ with }{ in }{ do }{ try }{ throw }{ while }{ export }{ Object }{ Number }{ i2 }{ s2 }{ t1 }
+			{ len(String) + BigInt + Number } { 1.5 * float64(Number) }
+		</p>
+		for i, class := range []string{s, String} {
+			switch class {
+				case undefined:
+					<i>{ i }</i>
+				default:
+					<b>{ class }{ i }</b>
+			}
+		}
+	}
+}
+
+// frame writes its children inside its own element.
+templ frame(title string) {
+	<section>
+		<h2>{ title }</h2>
+		<ul>
+			{ children... }
+		</ul>
+	</section>
+}
+
+// RowsInChildren lists rows in the children of a call: the rows' offsets
+// are those of the block's markup, not of the children's.
+templ RowsInChildren(keys []string) {
+	{{ list := State(ctx, keys) }}
+	if len(list.Get()) >= 0 {
+		<p>before</p>
+		@frame("t") {
+			for _, k := range list.Get() {
+				<li data-templstack-key={ k }>{ k }</li>
+			}
+		}
+	}
+}

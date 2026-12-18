@@ -1,0 +1,8 @@
+package landing
+
+// Gone is the page for /gone: its read redirects to /stamp.
+//
+//templstack:page
+templ Gone() {
+	<p id="gone">{ ToStamp.Get(ctx) }</p>
+}

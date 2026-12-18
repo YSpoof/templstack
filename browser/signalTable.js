@@ -6,8 +6,12 @@
 //
 // (m names the code modules the markers' expressions are in: code.js; r
 // holds the results of the resources the render's browser reads, each
-// [NAME, ARGS, TYPE, VALUE]: resource.js; v, in development only, the
-// page's view: blockPage.js), and
+// [NAME, ARGS, TYPE, VALUE]: resource.js; l the generations of the live
+// resources among them, each [NAME, GEN]; v, in development only, the
+// page's view: blockPage.js; d the descriptors of the forms a render in
+// the browser writes, each [NAME, MULTIPART, LIMIT, FIELDS, SENSITIVE,
+// SHARDS, RESOURCES]: formRender.js; o the failed submission a 422 page
+// shows, [[NAME, KEY, TEXTS, INPUT]]: form.js), and
 // the markers refer to them, a signal or derived value as [id], a form
 // by its name, an instance of a form with a key (ui.Form.At) as [NAME, KEY],
 // whose entry is [NAME, KEY, ERRORS]. A page holds its table before the body's end tag, a shard
@@ -16,9 +20,8 @@
 // form.js on every reference. A render without a table (ui.NewContext)
 // writes its captures inline, which wire.js reads as before.
 
-import { call, nodeType, ownerDocument, parentNode, removeChild } from "./dom.js";
+import { call, commentNode, nodeType, ownerDocument, parentNode, removeChild } from "./dom.js";
 
-const commentNode = 8;
 const documentNode = 9;
 const containers = new Set([1, 9, 11]); // element, document, fragment
 const showComment = 0x80; // NodeFilter.SHOW_COMMENT
@@ -78,8 +81,11 @@ const isSignalEntry = (e) => (e.length === 3 || e.length === 4) && typeof e[1] =
 /** isDerivedEntry reports whether entry has the shape of a derived entry, [id, "=", REF, PAYLOAD]. */
 const isDerivedEntry = (e) => e.length === 4 && e[1] === "=" && typeof e[2] === "string" && Array.isArray(e[3]);
 
-/** isErrorMap reports whether v is a plain object whose values are strings. */
-const isErrorMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((m) => typeof m === "string");
+/** isMapOf reports whether v is an object, not an array, whose values all pass ok. */
+const isMapOf = (v, ok) => v !== null && typeof v === "object" && !Array.isArray(v) && Object.values(v).every(ok);
+
+/** isErrorMap reports whether v is an object whose values are strings. */
+const isErrorMap = (v) => isMapOf(v, (m) => typeof m === "string");
 
 /** isName reports whether v can be a form's name or an instance's key: a string that is not empty. */
 export const isName = (v) => typeof v === "string" && v !== "";
@@ -135,6 +141,9 @@ const sorted = (v) => {
  */
 export const keyOf = (args) => JSON.stringify(sorted(args));
 
+/** setOf names a set of resource name: its arguments' key (keyOf). */
+export const setOf = (name, args) => JSON.stringify([name, keyOf(args)]);
+
 /**
  * isResourceEntry reports whether e has the shape of a resource result,
  * [NAME, ARGS, TYPE, VALUE]: a name, an argument array and a type.
@@ -149,11 +158,28 @@ const checkResources = (entries) => {
   const sets = new Set();
   for (const entry of entries) {
     if (!isResourceEntry(entry)) throw new Error(`malformed resource entry ${JSON.stringify(entry)}`);
-    const set = JSON.stringify([entry[0], keyOf(entry[1])]);
+    const set = setOf(entry[0], entry[1]);
     if (sets.has(set)) throw new Error(`resource set ${set} twice`);
     sets.add(set);
   }
   return entries;
+};
+
+/**
+ * checkLive reads member l, the generations of the live resources whose
+ * results member r holds, read before they ran: each [NAME, GEN], a name
+ * once, GEN a whole number from 0 to 2^53 - 1. It returns a map of name to
+ * generation.
+ */
+const checkLive = (entries) => {
+  const live = new Map();
+  for (const entry of entries) {
+    const ok = Array.isArray(entry) && entry.length === 2 && isName(entry[0]) && Number.isSafeInteger(entry[1]) && entry[1] >= 0;
+    if (!ok) throw new Error(`malformed live generation ${JSON.stringify(entry)}`);
+    if (live.has(entry[0])) throw new Error(`live generation of ${JSON.stringify(entry[0])} twice`);
+    live.set(entry[0], entry[1]);
+  }
+  return live;
 };
 
 /**
@@ -168,13 +194,48 @@ const parseView = (v) => {
   return { file: v[0], payload: v[1], reads: checkResources(v[2]) };
 };
 
+/** isNames reports whether v is null or an array of strings. */
+const isNames = (v) => v === null || (Array.isArray(v) && v.every((name) => typeof name === "string"));
+
+/**
+ * parseDescriptors reads member d, the descriptors of forms, [NAME,
+ * MULTIPART, LIMIT, FIELDS, SENSITIVE, SHARDS, RESOURCES] each: a name, a
+ * bool, a whole number from 0, and null or an array of strings for each
+ * list; each name once. It returns them by name.
+ */
+const parseDescriptors = (entries) => {
+  const byName = new Map();
+  for (const d of entries) {
+    const ok = Array.isArray(d) && d.length === 7 && isName(d[0]) && typeof d[1] === "boolean" && Number.isSafeInteger(d[2]) && d[2] >= 0 && d.slice(3).every(isNames);
+    if (!ok || byName.has(d[0])) throw new Error(`malformed form descriptor ${JSON.stringify(d)}`);
+    byName.set(d[0], d);
+  }
+  return byName;
+};
+
+/**
+ * parseOutcome reads member o, the failed submission the page shows: at
+ * most one [NAME, KEY, TEXTS, INPUT], TEXTS an object of arrays of strings
+ * by field path, INPUT an encoded value or null. It returns { name, key,
+ * texts, input }, or null without one.
+ */
+const parseOutcome = (entries) => {
+  if (entries.length === 0) return null;
+  const [o] = entries;
+  const isTexts = (v) => isMapOf(v, (t) => Array.isArray(t) && t.every((s) => typeof s === "string"));
+  if (entries.length !== 1 || !Array.isArray(o) || o.length !== 4 || !isName(o[0]) || typeof o[1] !== "string" || !isTexts(o[2])) throw new Error(`malformed form outcome ${JSON.stringify(entries)}`);
+  return { name: o[0], key: o[1], texts: o[2], input: o[3] };
+};
+
 /**
  * parseTable reads the JSON of a table and checks it whole: members s, f,
- * m, r and v only, arrays; each signal or derived entry well formed, each
+ * m, r, l, v, d and o only, arrays; each signal or derived entry well formed, each
  * identity once; each form entry [NAME, ERRORS] or [NAME, KEY, ERRORS], each
  * name and key once, keyed by instanceKey; each code module name well
  * formed; each resource entry well formed, each name and arguments (keyOf)
- * once; the page's view (parseView), null without one. It throws for a
+ * once; the live resources' generations (checkLive); the page's view
+ * (parseView), null without one; the forms' descriptors
+ * (parseDescriptors); the outcome (parseOutcome). It throws for a
  * table that fails any check. The values are checked when a reference
  * decodes them, against the type the expression expects, and a resource's
  * when the cache is filled.
@@ -183,7 +244,7 @@ export const parseTable = (text) => {
   const table = JSON.parse(text);
   if (table === null || typeof table !== "object" || Array.isArray(table)) throw new Error("a signal table is an object");
   for (const member of Object.keys(table)) {
-    if (!["s", "f", "m", "r", "v"].includes(member)) throw new Error(`unknown member ${JSON.stringify(member)}`);
+    if (!["s", "f", "m", "r", "l", "v", "d", "o"].includes(member)) throw new Error(`unknown member ${JSON.stringify(member)}`);
     if (!Array.isArray(table[member])) throw new Error(`member ${member} is not an array`);
   }
   const signals = new Map();
@@ -205,8 +266,9 @@ export const parseTable = (text) => {
   const code = table.m ?? [];
   for (const name of code) if (!isCodeName(name)) throw new Error(`malformed code module ${JSON.stringify(name)}`);
   const resources = checkResources(table.r ?? []);
+  const live = checkLive(table.l ?? []);
   const view = table.v === undefined ? null : parseView(table.v);
-  return { signals, forms, code, resources, view };
+  return { signals, forms, code, resources, live, view, descriptors: parseDescriptors(table.d ?? []), outcome: parseOutcome(table.o ?? []) };
 };
 
 /**
@@ -248,11 +310,12 @@ export const dropTable = (nodes, token) => {
  * whole, reported once.
  */
 export const takeTable = (nodes, token) => {
-  const state = { signals: null, forms: null, resources: null, view: null, problem: "missing", reported: false };
+  const state = { signals: null, forms: null, resources: null, live: null, view: null, descriptors: null, outcome: null, problem: "missing", reported: false };
   const [node, rest] = dropTable(nodes, token);
   if (node === null) return [state, rest];
   try {
     Object.assign(state, parseTable(node.data.slice(token.length + 5)), { problem: null });
+    for (const [name, d] of state.descriptors) descriptors.set(name, d);
   } catch (error) {
     state.problem = "malformed";
     state.reported = true;
@@ -260,6 +323,16 @@ export const takeTable = (nodes, token) => {
   }
   return [state, rest];
 };
+
+/**
+ * descriptors holds the form descriptors of every table taken (member d),
+ * by name, for the renders of the page made later: they are static per
+ * build, and public.
+ */
+const descriptors = new Map();
+
+/** formDescriptor returns the descriptor of the form name a table carried, or undefined. */
+export const formDescriptor = (name) => descriptors.get(name);
 
 /** pages holds the table state of each root start bound, for pageTableOf. */
 const pages = new WeakMap();
@@ -282,13 +355,17 @@ export const pageTableOf = (root) => pages.get(root);
 
 /**
  * releaseTable drops a table's entries once the binding pass that read it
- * ended: later requests carry live values and need none of them.
+ * ended: later requests carry live values and need none of them. The live
+ * resources' generations (live) stay: they are a few pairs, kept on purpose
+ * (signalTable.members.test.mjs).
  */
 export const releaseTable = (state) => {
   state.signals = null;
   state.forms = null;
   state.resources = null;
   state.view = null;
+  state.descriptors = null;
+  state.outcome = null;
   state.problem = "released";
 };
 

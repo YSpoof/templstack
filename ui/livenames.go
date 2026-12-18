@@ -21,7 +21,7 @@ import (
 const namesPath = livePath + "/names"
 
 // serveNames serves POST namesPath, {"conn": CONN, "token": TOKEN,
-// "shards": {NAME: GEN}, "events": [NAME]}: the request checks and the body of a connection, then
+// "shards": {NAME: GEN}, "resources": {NAME: GEN}, "events": [NAME]}: the request checks and the body of a connection, then
 // the connection by its id and the session the request carried, then each
 // name's tree check and chain, as a connection's. 204: the connection
 // writes the names frame; 409: a connection unknown, ended, of another
@@ -46,7 +46,7 @@ func serveNames(rw http.ResponseWriter, r *http.Request, protection *http.CrossO
 			hub.unclaim(c)
 		}
 	}()
-	kept := keptNames(r, body.shards, body.events)
+	kept := keptNames(r, body)
 	kept.token = body.token
 	checked = true
 	if !hub.rename(c, kept) {
@@ -124,19 +124,19 @@ func (h *liveHub) swap(c *liveConn, written []liveRefresh) []byte {
 		}
 	}
 	for _, name := range c.names {
-		if _, kept := k.shards[name]; !kept || k.audiences[name] != c.audiences[name] {
-			h.dropShard(c, name, c.audiences[name])
+		if _, kept := k.names[name]; !kept || k.audiences[name] != c.audiences[name] {
+			h.dropName(c, name, c.audiences[name])
 		}
 	}
-	for name, seen := range k.shards {
+	for name, seen := range k.names {
 		audience := k.audiences[name]
 		if !slices.Contains(c.names, name) || audience != c.audiences[name] {
-			h.addShard(c, name, audience)
+			h.addName(c, name, audience)
 		}
 		if gen := h.names[name].generationFor(audience); gen != seen && !slices.Contains(written, liveRefresh{name, gen}) {
 			c.mark(name)
 		}
 	}
-	c.names, c.audiences, c.events = slices.Sorted(maps.Keys(k.shards)), k.audiences, k.events
-	return namesFrame(c.names, slices.Sorted(maps.Keys(c.events)), k.token)
+	c.names, c.audiences, c.events, c.withResources = slices.Sorted(maps.Keys(k.names)), k.audiences, k.events, k.withResources
+	return keptFrame(liveFrameNames, c.names, slices.Sorted(maps.Keys(c.events)), k.token, k.withResources)
 }

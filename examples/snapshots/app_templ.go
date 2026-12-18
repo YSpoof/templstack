@@ -84,6 +84,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/snapshots.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		draft := Snapshot(ctx, "draft", "")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1>Comment</h1>")
 		if templ_7745c5c3_Err != nil {
@@ -133,4 +138,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("be38f0a6", "[[(draft) => $.text($.len(draft.get())), [\"st\"]]]")
 	templstackref.RegisterCaptures("be38f0a6", [][]string{{"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/snapshots.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_draft = b.snapshot((\"draft\"), \"t\", (\"\"));\no += \"<h1>Comment</h1><textarea class=\\\"draft\\\" placeholder=\\\"Write a comment\\\"\";\no += b.bind(\"content\", ((draft) => draft)(v_draft), null, \"\");\no += \"></textarea><p class=\\\"length\\\">\";\no += b.text(\"be38f0a6.0\", [v_draft]);\no += \" bytes</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

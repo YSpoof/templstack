@@ -1,0 +1,18 @@
+package wrap
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/foreignwrap/admin/kit"
+
+// Wrap is code of no guarded package that renders admin's kit.Secret: its
+// forms stop, and so does every view or block that calls it.
+templ Wrap() {
+	<div>
+		@kit.Secret()
+	</div>
+}
+
+// Frame renders the component it is given.
+templ Frame(c templ.Component) {
+	<section>
+		@c
+	</section>
+}

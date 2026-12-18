@@ -27,3 +27,7 @@ func Guard(next http.Handler) http.Handler {
 var Secret = ui.NewResource0("guarded.secret", func(cx *ui.Cx) (string, error) {
 	return "the members' secret", nil
 })
+
+// Tally is a live resource of the members: the guard keeps it from a
+// visitor it refuses, on the live connection too.
+var Tally = ui.NewResource0("guarded.tally", func(cx *ui.Cx) (int, error) { return 7, nil }, ui.Live())

@@ -13,15 +13,13 @@
 
 import { createOwner, isNotYet } from "./reactive.js";
 import { lookup, resolve } from "./wire.js";
-import { keyOf } from "./signalTable.js";
+import { setOf } from "./signalTable.js";
 import { fillResources, resourceCache } from "./resource.js";
-import { pageSlots, renderContext, watchReads } from "./blockRender.js";
-import { difference, pageComments } from "./block.js";
+import { renderContext, watchReads } from "./blockRender.js";
+import { islandsAside, viewSlots } from "./blockIsland.js";
+import { compareMarkup, markup, pageComments } from "./block.js";
 import { parseRendered } from "./shardRequest.js";
 import { ownerDocument, parentNode } from "./dom.js";
-
-/** setOf names a set of resource name: its arguments' key, as member r's (signalTable.js). */
-const setOf = (name, args) => JSON.stringify([name, keyOf(args)]);
 
 /** shown writes a set for a report: NAME(ARGS), each argument as encoded. */
 const shown = (name, args) => `${name}(${args.map((a) => JSON.stringify(a)).join(", ")})`;
@@ -49,7 +47,8 @@ const scratchOf = (ctx, owner, key, entry, reads) => {
  * markup); importView(name) imports the view's module (code.js importCode).
  * It reports, in the console: a read the view makes of a set the server's
  * render did not read, each set the server read that the view does not, a
- * view that fails, and the first place where the two markups differ.
+ * view that fails, and the first place where the two markups differ, the
+ * islands' tokens, generations and Component content aside.
  */
 export const checkPage = async (ctx, { view: { file, payload, reads }, start, server }, importView) => {
   const label = `page ${ctx.view?.location.pathname ?? ""}`;
@@ -70,7 +69,7 @@ export const checkPage = async (ctx, { view: { file, payload, reads }, start, se
     });
     let html;
     try {
-      html = fn(...watched)(renderContext(scratch, pageSlots(scratch), true));
+      html = fn(...watched)(renderContext(scratch, viewSlots(scratch), true));
     } catch (error) {
       if (!isNotYet(error) || missing === null) throw error;
       console.error(`templstack: ${label}: the browser reads resource ${missing}, which the server's render of the page did not read`);
@@ -79,7 +78,10 @@ export const checkPage = async (ctx, { view: { file, payload, reads }, start, se
     for (const [set, text] of embedded) {
       if (!read.has(set)) console.error(`templstack: ${label}: the server read resource ${text}, which the browser's view does not read`);
     }
-    difference(server, parseRendered(html, ctx.document ?? ownerDocument(start), parentNode(start)), label, pageComments);
+    // The islands' comments are compared, a Component's content is the
+    // server's alone (blockIsland.js islandsAside).
+    const browser = markup(parseRendered(html, ctx.document ?? ownerDocument(start), parentNode(start)), pageComments);
+    compareMarkup(islandsAside(server), islandsAside(browser), label);
   } catch (error) {
     console.error(`templstack: ${label}: the view failed`, error);
   } finally {

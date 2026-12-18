@@ -1,0 +1,80 @@
+package gapshead
+
+import "github.com/yspoof/templstack/ui"
+
+// headTitle writes a title.
+templ headTitle(s string) {
+	<title>{ s }</title>
+}
+
+// HeadText has text among the children of ui.Head.
+//
+//templstack:page
+templ HeadText() {
+	@ui.Head() {
+		<title>A</title>
+		some words
+	}
+}
+
+// HeadString has a string expression among the children of ui.Head.
+//
+//templstack:page
+templ HeadString() {
+	@ui.Head() {
+		{ "words" }
+	}
+}
+
+// HeadCall calls a component among the children of ui.Head.
+//
+//templstack:page
+templ HeadCall() {
+	@ui.Head() {
+		@headTitle("A")
+	}
+}
+
+// HeadSpread spreads attributes on a meta.
+//
+//templstack:page
+templ HeadSpread() {
+	{{ more := templ.Attributes{"content": "x"} }}
+	@ui.Head() {
+		<meta name="description" { more... }/>
+	}
+}
+
+// HeadConditional has a conditional attribute on a meta.
+//
+//templstack:page
+templ HeadConditional() {
+	{{ on := true }}
+	@ui.Head() {
+		<meta
+			name="description"
+			if on {
+				content="x"
+			}
+		/>
+	}
+}
+
+// HeadEntity writes a character reference in a meta's name.
+//
+//templstack:page
+templ HeadEntity() {
+	@ui.Head() {
+		<meta name="d&#101;scription" content="x"/>
+	}
+}
+
+// HeadEntityContent writes a character reference in a meta's content,
+// which decides nothing.
+//
+//templstack:page
+templ HeadEntityContent() {
+	@ui.Head() {
+		<meta name="description" content="a &amp; b"/>
+	}
+}

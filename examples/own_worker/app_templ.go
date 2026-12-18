@@ -11,6 +11,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/yspoof/templstack/ui"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Home is the one page; @ui.Scripts() announces the worker.
 //
 //templstack:page
@@ -31,15 +35,34 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Own worker</title><link rel=\"icon\" href=\"/icon\">")
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/own_worker.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Own worker</title><link rel=\"icon\" href=\"/icon\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Own worker</h1><p>serviceWorker.js is this application's; it keeps the icon in the cache myapp-BUILD.</p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Own worker</h1><p>serviceWorker.js is this application's; it keeps the icon in the cache myapp-BUILD.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -48,3 +71,8 @@ func Home() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of app.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/own_worker.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Own worker</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"/icon\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Own worker</h1><p>serviceWorker.js is this application's; it keeps the icon in the cache myapp-BUILD.</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+}

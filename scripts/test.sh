@@ -1,11 +1,13 @@
 #!/bin/sh
-# Checks formatting, builds, vets and tests the whole module. Every step that
-# runs a tool goes through capped.sh.
+# Checks formatting, the syntax of the browser's files and their node tests,
+# then builds, vets and tests the Go packages. Every step but the gofmt check
+# goes through capped.sh.
 #
 #   scripts/test.sh [go test flags]
 #   PKGS=./internal/transpile/... scripts/test.sh -run TestRejected
 #
-# PKGS limits vet and tests to some packages (default ./...).
+# PKGS limits vet and the Go tests to some packages (default ./...); the
+# formatting check and the browser's steps always cover the whole checkout.
 set -eu
 cd "$(dirname "$0")/.."
 export PKGS="${PKGS:-./...}"
@@ -40,6 +42,10 @@ case " $* " in
 *" -race "*) run_mem=3G ;;
 *) run_mem=1G ;;
 esac
+# go test's own limit per package (10 minutes unless told) follows the time
+# cap, so a busy machine gets the time CAP_TIMEOUT gives it; a -timeout among
+# the flags wins.
+export CAP_TIMEOUT="${CAP_TIMEOUT:-420}"
 # $PKGS is split on purpose: it may hold several patterns.
 # shellcheck disable=SC2086
-CAP_MEM="${CAP_MEM:-$run_mem}" CAP_TIMEOUT="${CAP_TIMEOUT:-420}" scripts/capped.sh nice -n 5 go test -p 4 "$@" $PKGS
+CAP_MEM="${CAP_MEM:-$run_mem}" scripts/capped.sh nice -n 5 go test -p 4 -timeout "${CAP_TIMEOUT}s" "$@" $PKGS

@@ -31,12 +31,18 @@ chosen file is refused with `needs JavaScript to upload`.
   browser gave up. The function attaches each reference once.
 - `store.go`: the fake store, which an application replaces with its
   storage's SDK.
-- `app.templ`: an ordinary form; `post.Progress()`, `post.Sent()`,
+- `app.templ`: an ordinary form, its fields written with `post.Field(...)` and
+  `post.ErrorFor(...)` (a form with a file field has no `Values`: the browser
+  renders the page as the server does), the posts read with
+  `savedPosts.Get(ctx)`, a resource whose sizes are ready text;
+  `post.Progress()`, `post.Sent()`,
   `post.Total()` and `post.Cancel()` as for any upload.
 - `main.go`: the application and the store on two listeners.
 - `direct_uploads_test.go`: `uitest.Direct` uploads to a store of the test,
   `uitest.Stored` reaches the function alone; the answers without
   JavaScript.
+- `differ_e2e_test.go`: the page looks the same rendered by the server and by
+  the browser.
 - `direct_uploads_e2e_test.go`: headless Chrome with the store on another
   origin: the application receives none of the files' bytes, a part that
   fails once is tried again, one that always fails is the field's error,

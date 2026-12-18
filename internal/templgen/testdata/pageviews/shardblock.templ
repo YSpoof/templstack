@@ -1,0 +1,13 @@
+package pageviews
+
+import . "github.com/yspoof/templstack/rx"
+
+// ShardBlock places a shard inside a block.
+//
+//templstack:page
+templ ShardBlock() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@later.Component()
+	}
+}

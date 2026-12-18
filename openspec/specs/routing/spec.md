@@ -659,14 +659,19 @@ page SHALL serve the directories below it.
 
 ### Requirement: Breaking out of layouts
 `//templstack:page root` SHALL render the page inside the root layout only, and
-`//templstack:page bare` inside no layout, so the page writes its own document.
-The same words on `//templstack:layout` SHALL apply to every page below that
-layout: `root` places the layout directly inside the root layout, `bare`
-makes it the outermost one.
+`//templstack:page bare` inside no application layout, in the framework's
+default document (`page-rendering`). The same words on `//templstack:layout`
+SHALL apply to every page below that layout: `root` places the layout directly
+inside the root layout, `bare` makes it the outermost one. A tree without a
+root layout, a route with no layout and an error page without layouts SHALL
+render in the default document, every one of them a page with a page region
+(`Page.Region`) and, when views are on, a view listed in `TreeSpec.Views`. A
+support package of its own SHALL provide `Document(children C) C` beside
+`Wrap` and `PageRegion`.
 
 #### Scenario: Bare page
 - **WHEN** `print.templ` in `posts` marks its page `//templstack:page bare`
-- **THEN** `GET /posts/print` renders the page with no layout
+- **THEN** `GET /posts/print` renders the page with no application layout, in the default document, and the generated handler writes `Document(PageRegion(Print()))`
 
 #### Scenario: Root only
 - **WHEN** a page in `posts` is marked `//templstack:page root`
@@ -675,6 +680,14 @@ makes it the outermost one.
 #### Scenario: Bare layout
 - **WHEN** the layout of `admin` is marked `//templstack:layout bare`
 - **THEN** the pages below `admin` are rendered inside that layout only
+
+#### Scenario: A tree without a root layout
+- **WHEN** a tree has no root layout
+- **THEN** each page and the error page are written `Document(PageRegion(...))`, every page has a region and the bare page is in `TreeSpec.Views`
+
+#### Scenario: Error page without layouts
+- **WHEN** a tree has an error page and no layout
+- **THEN** the handler writes `Document(PageRegion(Oops(status)))` for it
 
 ### Requirement: Endpoints
 A function marked `//templstack:handler` with the signature
@@ -838,9 +851,13 @@ name no page.
 - **THEN** the root page receives the one segment `posts/members`, not the page `/posts/members`
 
 ### Requirement: Directories with one URL and different chains
-Two directories that give the same URL (a group beside a plain directory)
-with different error-page chains SHALL be an error at generation. Different
-layout chains SHALL be accepted, since each page has its own layouts.
+Two directories that give the same URL (a group beside a plain directory, two
+directories whose names differ only where names are made one, as `my_admin` and
+`my-admin`, or two parameter directories) with different error-page chains or
+with different middleware SHALL be an error at generation, naming both. The
+generated handler would otherwise answer an unknown path below the URL with the
+middleware of the directory whose name sorts first. Different layout chains
+SHALL be accepted, since each page has its own layouts.
 
 #### Scenario: Group beside a directory
 - **WHEN** group `marketing` and directory `site` both give pages under `/pricing`, with different error pages
@@ -849,6 +866,14 @@ layout chains SHALL be accepted, since each page has its own layouts.
 #### Scenario: Different layouts only
 - **WHEN** the same two directories have different layouts and the same error pages
 - **THEN** generation succeeds and each page is rendered inside its own layouts
+
+#### Scenario: Other middleware
+- **WHEN** `my_admin` holds a middleware and a page and `my-admin` holds a page and no middleware, both at the URL `/my-admin`
+- **THEN** generation fails with `directory my_admin has the URL /my-admin, as directory my-admin has, but other middleware serves it` (`internal/routes` `TestSharedURLOtherMiddleware`)
+
+#### Scenario: One middleware above both
+- **WHEN** the middleware is in the root and the two directories hold none
+- **THEN** generation succeeds (`internal/routes` `TestSharedURLOtherMiddleware`)
 
 ### Requirement: Other methods on a page URL
 A page URL requested with a method other than `GET` or `HEAD` SHALL answer
@@ -1018,7 +1043,13 @@ SHALL panic, naming the function and the parameter, for a value the page's
 handler refuses: a `string` or rest value that is empty, `.` or `..`, or
 holds `/`, `\` or a NUL byte; a named type whose `MarshalText` fails or gives
 an empty text, `.`, `..` or `/`, or a text its `UnmarshalText` refuses. Its
-doc comment SHALL say so.
+doc comment SHALL say so. The message of a panic for a `string` or rest value
+SHALL show the value escaped as a path segment and say so, `UsersUserLikes:
+parameter user is "a%2Fb" (escaped), which names no page: a value may not be
+empty, . or .., or hold /, \ or a NUL byte`, and that of a path a more specific
+route or the framework's files serve SHALL show the escaped path, so that the
+browser, which runs the links of `string`, `int` and rest parameters, writes the
+same message.
 
 #### Scenario: Escaped value
 - **WHEN** `UsersUserLikes("a b?#%é")` is called
@@ -1027,6 +1058,10 @@ doc comment SHALL say so.
 #### Scenario: Refused value
 - **WHEN** `UsersUserLikes("a/b")` is called
 - **THEN** it panics with a message naming `UsersUserLikes` and `user`
+
+#### Scenario: The value escaped in the message
+- **WHEN** `UsersUserLikes` is called with `""`, `.`, `..`, `a/b`, `a\b` and `a` with a NUL byte inside, and `Files("a", "")` and `ApiItemsItem("a", "x/y")` with a rest value the page refuses
+- **THEN** the messages read `UsersUserLikes: parameter user is "a%2Fb" (escaped), which names no page`, `... "a%5Cb" (escaped) ...`, `... "a%00b" (escaped) ...`, `Files: parameter path is "" (escaped) ...` and `ApiItemsItem: parameter rest is "x%2Fy" (escaped) ...` (`internal/routes/handlertest` `TestLinkPanics`, `TestLinkOKs`)
 
 #### Scenario: Text the type does not read back
 - **WHEN** `TagsTag(tags.Name(s))` is called with a 21-byte `s`, which `Name`'s `UnmarshalText` refuses
@@ -1820,16 +1855,89 @@ guards code.
 ### Requirement: Server-only pages
 `//templstack:server` in a page's doc comment, beside `//templstack:page`,
 SHALL keep that page server-only; above a package clause it SHALL cover
-the pages of that directory, not those below. It SHALL take no words.
+the pages of that directory, not those below. It SHALL take free words after it
+on the same line, its reason. The route tree's page SHALL carry whether the
+page is kept on the server (`Server`), the reason as written (`Reason`) and the
+place of its function's name (`File`, `Line`, `Col`). A `//templstack:server`
+in the doc comment of any function declaration SHALL be accepted (in a
+component's it keeps the component out of the browser's renders, which the
+template generator reads); one that stands in neither a function's doc comment
+nor above a package clause SHALL be refused.
 
 #### Scenario: On a page
 - **WHEN** a qualifying page carries `//templstack:server`
-- **THEN** its verdict is `server: //templstack:server`
+- **THEN** its verdict is `SSR: //templstack:server`
 
 #### Scenario: Words after it
-- **WHEN** `//templstack:server x` is written
-- **THEN** generation fails with `//templstack:server takes no arguments`
+- **WHEN** `//templstack:server reads the session` is written in a page's doc comment, and `//templstack:server todo: goPage` above a package clause
+- **THEN** the page carries the reason `reads the session`, the pages of the package `todo: goPage`, and a page marked with no words an empty reason (`internal/routes` `TestPagesServerMarks`)
 
 #### Scenario: Misplaced
-- **WHEN** it stands in the doc comment of a function without a page directive
-- **THEN** generation fails with `//templstack:server marks a page: put it beside //templstack:page`
+- **WHEN** it stands neither in the doc comment of a function nor above a package clause
+- **THEN** generation fails with `//templstack:server marks a page or a component: put it in the doc comment of one, or above the package clause` (`internal/routes` `TestErrors`, `testdata/errors/server`)
+
+### Requirement: The browser reads a slash tree's addresses as the server does
+For the pages of a slash tree whose views the browser renders, the address
+the browser sends a navigation to SHALL be the one the route handler's form
+step answers without a redirect, and the path parameters the browser reads at
+it SHALL be those the handler's mux gives the page: a `{...}` value joined
+by slashes, never holding the final `/`. `browser/testdata/slashpaths.json`
+SHALL hold the cases, read by the browser's tests and by the Go tests of the
+examples, so that neither side changes alone.
+
+#### Scenario: The shared table
+- **WHEN** every row of the table with an address is run through the browser's address and parameter reading, and through the form step and a mux of the rows' pages
+- **THEN** the browser's address is the form step's, and the parameters agree, for the root, a page, one and two parameters, an escaped value, a name with a dot in an earlier segment, a rest with a tail and without
+
+#### Scenario: A file's address
+- **WHEN** a row's page is `/feed.xml`
+- **THEN** the table has no address for it, in either form, and the server decides
+
+#### Scenario: Outside a slash tree
+- **WHEN** the same rows are read for a tree whose addresses end without a slash
+- **THEN** the address is the path without its final slash, the root's aside, and the parameters read are the same
+
+### Requirement: An unknown path belongs to one directory
+A path that names no page SHALL get its error pages, its layouts and its
+middleware from one directory: the one the mux prefers for that path, the
+literal segment before a parameter at the first segment where two directories
+differ, else the deeper directory. The generated handler SHALL choose the
+directory for the error page and for the middleware by that one rule, so a
+directory beside a parameter directory never gives its middleware to the error
+page of another. A package SHALL be below a directory, and guarded by its
+middleware, by whole path segments: `administrator` is neither below `admin`
+nor guarded by it, and a package outside the route tree is not the tree's.
+
+#### Scenario: A guarded directory beside a parameter directory
+- **WHEN** `admin` has middleware, a layout and an error page and holds the directory `{user}`, `{team}/reports` has middleware that refuses no one, and `GET /admin/reports/nothing` names no page
+- **THEN** a visitor the middleware of `admin` refuses gets its answer (303), and one it admits gets the error page of `admin` inside the layout of `admin`, behind the middleware of `admin` and no other (`internal/routes/handlertest` `TestGuardBeside`)
+
+#### Scenario: Unknown paths of the directories beside it
+- **WHEN** `GET /acme/reports/nothing` and `GET /acme/nothing` name no page in the same tree
+- **THEN** the root's error page is rendered, behind the middleware of `{team}/reports` for the first and none for the second (`internal/routes/handlertest` `TestGuardBeside`)
+
+#### Scenario: A name that starts like another
+- **WHEN** `admin` has middleware and `administrator` and `admin-x/users` are packages of the tree
+- **THEN** none of them is below `admin`, `administrator` has no guard of its own, and a package outside the tree is no package of it (`internal/routes` `TestUnderBySegments`, `TestCodeGuardBySegments`)
+
+### Requirement: The whole name of a route file is checked
+The name of a page's or an endpoint's file SHALL be checked whole, also when no
+URL segment comes of it (a parameter stands for it, or the name is `index`
+followed by something after its last dot). A name outside letters, digits, `-`,
+`_`, `.` and `~` SHALL be the error that names get, so a name never reaches the
+comments or the Go of the generated links file.
+
+#### Scenario: A name with a line break or a space
+- **WHEN** a page file is named `post\nfunc init() { panic(1) }\n//x.go`, `post.go\nvar Injected = 1`, `index.go\nvar Injected = 1` or `a b.go`, or an endpoint file `feed\nvar Injected = 1\n//x.go`
+- **THEN** generation fails with `file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'` (`internal/routes` `TestFileNamesWithoutSegment`)
+
+### Requirement: A directory parameter's type is the expression parsed
+The type of `//templstack:param NAME TYPE` SHALL be the expression the
+generator parsed, not the words as written: `int/**/` and `int//x` are `int`,
+and `string/**/` is `string`. The generated handler SHALL read the value with
+the reader of that type, the links SHALL write it as that type, and a page
+that takes the parameter with the same type SHALL be accepted.
+
+#### Scenario: A type followed by a comment
+- **WHEN** `//templstack:param id int/**/` (or `int//x`) stands above a directory's package clause, or `string/**/`
+- **THEN** the handler reads the value with the `int` (or `string`) reader, the link writes it as an `int` (or `string`), and a page `Post(id int)` below is accepted (`internal/routes` `TestDirectoryParameterTypeAsParsed`)

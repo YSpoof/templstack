@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -20,6 +19,11 @@ import (
 // the directories and the files generated for each. It writes nothing. The
 // stylesheet files are left out (noStyles).
 func inMemory(roots ...string) (c *command, dirs []string, results map[string]map[string][]byte, failure string) {
+	return inMemoryWith(templgen.NewRun(), roots...)
+}
+
+// inMemoryWith is inMemory with the generator gen.
+func inMemoryWith(gen *templgen.Generator, roots ...string) (c *command, dirs []string, results map[string]map[string][]byte, failure string) {
 	wd, err := filepath.EvalSymlinks(filepath.Join("..", ".."))
 	if err == nil {
 		wd, err = filepath.Abs(wd)
@@ -28,20 +32,8 @@ func inMemory(roots ...string) (c *command, dirs []string, results map[string]ma
 		return nil, nil, nil, err.Error()
 	}
 	var stderr bytes.Buffer
-	c = &command{wd: wd, stderr: &stderr, gen: templgen.NewRun(), noStyles: true}
-	dirs = c.packageDirs(roots)
-	links, linkImports := c.treeLinks(dirs)
-	for dir := range links {
-		if !slices.Contains(dirs, dir) {
-			dirs = append(dirs, dir)
-		}
-	}
-	slices.Sort(dirs)
-	g, err := newGraph(dirs, linkImports)
-	if err != nil {
-		return nil, nil, nil, err.Error()
-	}
-	results, failed := c.generate(context.Background(), g, links)
+	c = &command{wd: wd, stderr: &stderr, gen: gen, noStyles: true}
+	dirs, _, results, failed := c.generateOnly(context.Background(), roots)
 	if c.failed || len(failed) > 0 {
 		return nil, nil, nil, "generation failed:\n" + stderr.String()
 	}
@@ -100,6 +92,19 @@ func TestExplain(t *testing.T) {
 	checkGolden(t, "testdata/explain.golden", out.Bytes())
 }
 
+// templstack generate -explain prints, after the route trees, whether each
+// component of each package generated renders in the browser in blocks
+// and views of other packages: testdata/explain_components.golden.
+func TestExplainComponents(t *testing.T) {
+	c, _, _, failure := inMemory("internal/templgen/testdata/foreign")
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	var out bytes.Buffer
+	c.explainComponents(&out)
+	checkGolden(t, "testdata/explain_components.golden", out.Bytes())
+}
+
 // The pages of the examples that have a view, whether each navigates in
 // the browser or why not, and how many of all: a page that silently stops
 // qualifying, or starts to, changes testdata/examples_views.golden.
@@ -108,24 +113,24 @@ func TestExamplesPageViews(t *testing.T) {
 	verdicts := c.gen.Verdicts()
 	examples := filepath.Join(c.wd, "examples") + string(filepath.Separator)
 	var out bytes.Buffer
-	views, navigable, pages := 0, 0, 0
+	views, navigating, pages := 0, 0, 0
 	for _, tree := range c.gen.Trees() {
 		if !strings.HasPrefix(tree.Root+string(filepath.Separator), examples) {
 			continue
 		}
 		for _, p := range tree.Pages {
 			pages++
-			verdict, ok := strings.CutPrefix(pageVerdict(p, verdicts), "view; ")
-			if !ok {
+			verdict := pageVerdict(p, verdicts)
+			if !hasView(verdict) {
 				continue
 			}
 			views++
-			if verdict == "navigable" {
-				navigable++
+			if navigable(verdict) {
+				navigating++
 			}
 			out.WriteString(c.rel(tree.Root) + "  " + p.Pattern + "  " + p.Component + "  " + verdict + "\n")
 		}
 	}
-	fmt.Fprintf(&out, "pages with a view: %d of %d, navigable: %d\n", views, pages, navigable)
+	fmt.Fprintf(&out, "pages with a view: %d of %d, navigable: %d\n", views, pages, navigating)
 	checkGolden(t, "testdata/examples_views.golden", out.Bytes())
 }

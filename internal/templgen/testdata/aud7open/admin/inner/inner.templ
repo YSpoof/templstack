@@ -1,0 +1,11 @@
+package inner
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/aud7open/admin/kit"
+
+// Nested is behind admin's middleware and inner's: its view, served
+// through both, holds kit.Plain, which admin's guards.
+//
+//templstack:page
+templ Nested() {
+	@kit.Plain(true)
+}

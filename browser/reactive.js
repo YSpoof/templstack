@@ -271,7 +271,6 @@ export const readsAny = (targets) => {
   return reads((node) => wanted.has(node));
 };
 
-
 /**
  * runtimeState marks signal s as the runtime's own state of a page (a
  * form's, a procedure's, a shard's), which only the browser knows: the

@@ -37,20 +37,39 @@ func Effects() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/effects.Effects", count); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		quantity := State(ctx, 4)
 		changes := State(ctx, 0)
 		last := State(ctx, "none")
 		term := State(ctx, "")
 		found := State(ctx, -1)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Effects</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Effects</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Effects</h1><p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Effects</h1><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -197,7 +216,7 @@ func Effects() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</span></p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</span></p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -211,4 +230,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("8c01b7ab", "[[(quantity) => () => { quantity.set($.sub(quantity.get(), 1n)); }, [\"si\"]], [(quantity) => () => { quantity.set($.add(quantity.get(), 1n)); }, [\"si\"]], [(quantity) => quantity.get(), [\"si\"]], [(changes, last) => (q) => { changes.set($.add(changes.get(), 1n)); last.set($.cond(($.rem(q, 2n) === 0n), \"even\", \"odd\")); }, [\"si\", \"st\"]], [(changes) => changes.get(), [\"si\"]], [(last) => last.get(), [\"st\"]], [(term) => term.get(), [\"st\"]], [(found, count) => async (t) => { found.set((await count.call(t))); }, [\"si\", \"p\"]], [(found) => $.cond((found.get() < 0n), \"type to count\", (\"words: \" + $.text(found.get()))), [\"si\"]]]")
 	templstackref.RegisterCaptures("8c01b7ab", [][]string{{"si"}, {"si"}, {"si"}, {"si", "st"}, {"si"}, {"st"}, {"st"}, {"si", "p"}, {"si"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/effects.Effects", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_quantity = b.state(\"i\", (4n));\nconst v_changes = b.state(\"i\", (0n));\nconst v_last = b.state(\"t\", (\"none\"));\nconst v_term = b.state(\"t\", (\"\"));\nconst v_found = b.state(\"i\", ((-1n)));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Effects</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Effects</h1><p><button class=\\\"less\\\"\";\no += b.on(\"e\", \"click\", \"8c01b7ab.0\", [v_quantity]);\no += \">-</button> <input type=\\\"number\\\" class=\\\"quantity\\\"\";\no += b.bind(\"value\", ((quantity) => quantity)(v_quantity), null, \"\");\no += \"> <button class=\\\"more\\\"\";\no += b.on(\"e\", \"click\", \"8c01b7ab.1\", [v_quantity]);\no += \">+</button></p>\";\no += b.effect(\"8c01b7ab.2\", \"8c01b7ab.3\", [v_quantity], [v_changes, v_last]);\no += \"<p class=\\\"changes\\\">\";\no += b.text(\"8c01b7ab.4\", [v_changes]);\no += \" changes of the quantity</p><p class=\\\"last\\\">Last quantity: \";\no += b.text(\"8c01b7ab.5\", [v_last]);\no += \".</p><p><input type=\\\"search\\\" class=\\\"term\\\" placeholder=\\\"Count words\\\"\";\no += b.bind(\"value\", ((term) => term)(v_term), null, \"\");\no += \">\";\no += b.effect(\"8c01b7ab.6\", \"8c01b7ab.7\", [v_term], [v_found, c0]);\no += \"<span class=\\\"found\\\">\";\no += b.text(\"8c01b7ab.8\", [v_found]);\no += \"</span></p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"count"}, func() []any { return []any{count} })
 }

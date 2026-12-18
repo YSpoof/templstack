@@ -1,0 +1,50 @@
+package pagedocumentchain
+
+import "github.com/yspoof/templstack/ui"
+
+// Chained calls outer, which calls inner, which writes the document.
+//
+//templstack:page
+templ Chained() {
+	@outer()
+}
+
+templ outer() {
+	<section>
+		@inner()
+	</section>
+}
+
+templ inner() {
+	<html><body>inner</body></html>
+}
+
+// ChainedScripts calls a chain of two components that ends in ui.Scripts.
+//
+//templstack:page
+templ ChainedScripts() {
+	@wrapScripts()
+}
+
+templ wrapScripts() {
+	@withScripts()
+}
+
+templ withScripts() {
+	@ui.Scripts()
+}
+
+// Failed is an error page that calls ui.Styles itself and through a
+// component: both are errors, as for a page.
+//
+//templstack:error
+templ Failed(status int) {
+	@ui.Styles()
+	@styles()
+}
+
+templ styles() {
+	<div>
+		@ui.Styles()
+	</div>
+}

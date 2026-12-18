@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Session uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Session() {
+	{{ s := SessionStorage(ctx, "s", "") }}
+	<p>{ s.Get() }</p>
+}

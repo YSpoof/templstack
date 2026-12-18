@@ -1,0 +1,31 @@
+package othercomponents
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ row(name string) {
+	<li data-templstack-key={ name }>
+		{{ clicks := State(ctx, 0) }}
+		@label(name)
+		<button type="button" { on.Click(func() { clicks.Set(clicks.Get() + 1) })... }>{ clicks.Get() }</button>
+	</li>
+}
+
+templ greet() {
+	<p>{ viewer(ctx) }</p>
+}
+
+templ ping(n int) {
+	<b>{ n }</b>
+	@pong(n)
+}
+
+templ personName(p Person) {
+	<b>{ p.Name }</b>
+}
+
+templ personCard(p Person) {
+	<b>{ p.Name }</b> <i>{ p.Email }</i>
+}

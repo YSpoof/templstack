@@ -1,0 +1,12 @@
+package pageviews
+
+import "github.com/yspoof/templstack/ui"
+
+// Equiv writes an http-equiv meta, which counts toward the digest.
+//
+//templstack:page
+templ Equiv() {
+	@ui.Head() {
+		<meta http-equiv="refresh" content="5"/>
+	}
+}

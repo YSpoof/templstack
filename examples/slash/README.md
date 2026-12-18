@@ -21,7 +21,7 @@ becomes `/posts/2/`, and the Posts link stays bold on every page below it.
 | File | Role |
 | --- | --- |
 | `app.templ` | `//templstack:slash` above its clause; layout with typed links; `Home` at `/` |
-| `about.templ` | `About` at `/about/`, showing the address as the page sees it |
+| `about.templ` | `About` at `/about/`, showing its address (the page is the same for every visitor, so it is written out) |
 | `posts/index.templ`, `post.templ` | `/posts/` and `/posts/{id}/` |
 | `robots.txt.go` | a file-like endpoint: its last segment holds a dot, so it keeps one form |
 | `api/hello.go` | an endpoint: answers with and without the final slash |

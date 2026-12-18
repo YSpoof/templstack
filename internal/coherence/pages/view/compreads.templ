@@ -1,0 +1,29 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// CompReads navigates in the browser: it renders, at page level, a header
+// of another package that reads a resource by its parameters and renders
+// a nested component that reads another, and a component of its own
+// package that reads Rows; its reads export lists their reads with the
+// page's values, in the server's order.
+//
+//templstack:page
+templ CompReads() {
+	{{ size := State(ctx, 2) }}
+	{{ title := "a&b" }}
+	<p>{ strconv.Itoa(Count.Get(ctx)) } { strconv.Itoa(size.Get()) }</p>
+	@kit.Header(size.Get()*3, title, "unused")
+	@rowCount(size.Get())
+	@kit.Badge(7)
+}
+
+// rowCount reads Rows by its parameter.
+templ rowCount(n int) {
+	<p>{ strconv.Itoa(len(Rows.Get(ctx, n))) } rows</p>
+}

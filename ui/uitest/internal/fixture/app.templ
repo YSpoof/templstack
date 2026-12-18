@@ -13,28 +13,22 @@ import (
 // outer with inner, card and list.
 //
 //templstack:page
+//templstack:server fixture: visitor data with a forged marker attribute, spread from Go
 templ Home() {
 	{{ name := State(ctx, "Ada") }}
 	{{ query := State(ctx, "go") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Fixture</title>
-			@ui.Scripts()
-		</head>
-		<body>
-			<p class="name">{ name.Get() }</p>
-			<i class="saved" { on.Window(on.Event(Saved, func(e Event) { name.Set(e.Detail()) }))... }></i>
-			<i class="visitor" { visitorData()... }></i>
-			<a href="/theme" data-templstack-reload>Theme</a>
-			@Results.Component(query, 10)
-			@Results.Component(query, 2)
-			@Outer.Component()
-			@Card.Component()
-			@List.Component()
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Fixture</title>
+	}
+	<p class="name">{ name.Get() }</p>
+	<i class="saved" { on.Window(on.Event(Saved, func(e Event) { name.Set(e.Detail()) }))... }></i>
+	<i class="visitor" { visitorData()... }></i>
+	<a href="/theme" data-templstack-reload>Theme</a>
+	@Results.Component(query, 10)
+	@Results.Component(query, 2)
+	@Outer.Component()
+	@Card.Component()
+	@List.Component()
 }
 
 // visitorData stands for attributes a visitor wrote, which may hold any

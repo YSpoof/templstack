@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Bound uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Bound() {
+	{{ q := Query(ctx, "q", "") }}
+	<input { Bind(q)... }/>
+}

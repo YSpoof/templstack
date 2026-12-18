@@ -37,18 +37,37 @@ func Counter() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/counter.Counter"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		count := State(ctx, 0)
 		step := State(ctx, 1)
 		double := templstackref.DerivedRef(ctx, "4743b52a.0", count.Get()*2, count)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Counter</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Counter</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Counter</h1><p class=\"count\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Counter</h1><p class=\"count\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -180,7 +199,7 @@ func Counter() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, ">Reset</button></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, ">Reset</button>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -194,4 +213,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("4743b52a", "[[(count) => $.mul(count.get(), 2n), [\"si\"]], [(count) => count.get(), [\"si\"]], [(double) => double.get(), [\"si\"]], [(count) => $.cond(($.rem(count.get(), 2n) === 0n), \"even\", \"odd\"), [\"si\"]], [(count, step) => () => { count.set($.sub(count.get(), step.get())); }, [\"si\", \"si\"]], [(count, step) => () => { count.set($.add(count.get(), step.get())); }, [\"si\", \"si\"]], [(count) => () => { count.set(0n); }, [\"si\"]], [(count) => (count.get() === 0n), [\"si\"]]]")
 	templstackref.RegisterCaptures("4743b52a", [][]string{{"si"}, {"si"}, {"si"}, {"si"}, {"si", "si"}, {"si", "si"}, {"si"}, {"si"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/counter.Counter", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_count = b.state(\"i\", (0n));\nconst v_step = b.state(\"i\", (1n));\nconst v_double = b.derived(\"4743b52a.0\", [v_count]);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Counter</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Counter</h1><p class=\\\"count\\\">\";\no += b.text(\"4743b52a.1\", [v_count]);\no += \"</p><p class=\\\"double\\\">Twice that is \";\no += b.text(\"4743b52a.2\", [v_double]);\no += \", an \";\no += b.text(\"4743b52a.3\", [v_count]);\no += \" number.</p><label>Step <input type=\\\"number\\\" class=\\\"step\\\"\";\no += b.bind(\"value\", ((step) => step)(v_step), null, \"\");\no += \"></label> <button class=\\\"minus\\\"\";\no += b.on(\"e\", \"click\", \"4743b52a.4\", [v_count, v_step]);\no += \">- step</button> <button class=\\\"plus\\\"\";\no += b.on(\"e\", \"click\", \"4743b52a.5\", [v_count, v_step]);\no += \">+ step</button> <button class=\\\"reset\\\"\";\no += b.on(\"e\", \"click\", \"4743b52a.6\", [v_count]);\no += b.attr(\"disabled\", false, \"4743b52a.7\", [v_count]);\no += \">Reset</button>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

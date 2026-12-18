@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
-	"io/fs"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -57,35 +56,6 @@ func styledTree(t *testing.T) string {
 	dir := copyOf(t, "testdata/routetree")
 	writeFiles(t, dir, map[string]string{"styles/app.css": entryCSS})
 	return dir
-}
-
-// allFiles returns every file under dir with its content and time.
-func allFiles(t *testing.T, dir string) snapshot {
-	t.Helper()
-	files := snapshot{}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		content, modTime := fileState(t, path)
-		rel, _ := filepath.Rel(dir, path)
-		files[rel] = struct {
-			content []byte
-			modTime time.Time
-		}{content, modTime}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return files
-}
-
-func generateOK(t *testing.T, dir string, args ...string) {
-	t.Helper()
-	if status, stderr := runIn(t, dir, append([]string{"generate"}, args...)...); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
 }
 
 // TestStylesWritten: the entry file makes generation build the stylesheet

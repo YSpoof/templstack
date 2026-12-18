@@ -1,0 +1,16 @@
+package shell
+
+// Document writes a whole document, as an old bare page's component did.
+templ Document() {
+	<!DOCTYPE html>
+	<html>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Plain writes nothing of the document.
+templ Plain() {
+	<p>plain</p>
+}

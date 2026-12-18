@@ -39,8 +39,8 @@ func TestStart(t *testing.T) {
 // are the signals it reads.
 var fused = regexp.MustCompile(`<strong class="fused"><!--ts\$ (\S+) \S+ (\[[^>]*\])-->([^<]*)<`)
 
-// fusedSignals matches the captures of a*b - c, each [id, TYPE, value].
-var fusedSignals = regexp.MustCompile(`^\[\d+,"f","0.1"\] \[\d+,"f","10"\] \[\d+,"f","1"\]$`)
+// fusedSignals matches the captures of a*b - c, each ["0:N", TYPE, value] (signals of the page region).
+var fusedSignals = regexp.MustCompile(`^\["0:\d+","f","0.1"\] \["0:\d+","f","10"\] \["0:\d+","f","1"\]$`)
 
 // TestFusedProduct: a*b - c renders 0, as the browser computes it, not the
 // 5.551115123125783e-17 of a fused multiply and subtract. The three values it

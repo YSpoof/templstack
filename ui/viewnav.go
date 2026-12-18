@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"slices"
+	"sync"
 
 	"github.com/a-h/templ"
 
@@ -30,7 +32,8 @@ import (
 //	[["posts.get",["3"]]]
 //
 // Behind the page's chain the reads run as the data request runs them
-// (answerBatch); then the page renders with its region empty and the
+// (answerAdmitted), each live resource's generation read behind the
+// resource's own chain first (viewLiveGen); then the page renders with its region empty and the
 // reads' results in its table, as reads of the region (viewSlot), and its
 // frame digest and visitor's tag are compared with the ones sent. Equal,
 // that frame document is the answer, with X-Templstack-View: 1: the
@@ -61,14 +64,7 @@ type viewSlotKey struct{}
 // X-Templstack-Frame, to a page whose view pages.js names (navigable).
 // Any other is the page data request alone.
 func viewNavigation(r *http.Request) bool {
-	if !navigates(r) || r.Header.Values(frameHeader) == nil {
-		return false
-	}
-	key := routeView(r) // takes views' lock itself
-	views.Lock()
-	v := views.byKey[key]
-	views.Unlock()
-	return navigable(treeOf(r.Context()), v)
+	return navigates(r) && r.Header.Values(frameHeader) != nil && navigable(viewOf(routeView(r)))
 }
 
 // serveViewNavigation answers the view navigation r to the page of the
@@ -84,10 +80,8 @@ func viewNavigation(r *http.Request) bool {
 // program's build in X-Templstack-Page; every one is Cache-Control:
 // no-store.
 func serveViewNavigation(rw http.ResponseWriter, r *http.Request, page func(r *http.Request) templ.Component, errorPages link.ErrorPages) {
-	rw.Header().Set("Cache-Control", "no-store")
-	in, _ := r.Context().Value(dataKey{}).(*http.Request)
-	if in == nil || routeView(r) == "" {
-		http.NotFound(rw, r)
+	in := dataEntry(rw, r)
+	if in == nil {
 		return
 	}
 	get := asNavigation(r)
@@ -97,9 +91,7 @@ func serveViewNavigation(rw http.ResponseWriter, r *http.Request, page func(r *h
 		answerPage(rw, get, page, errorPages)
 		return
 	}
-	reads, err := decodeReads(http.MaxBytesReader(rw, r.Body, maxBody), "reads", "read", func(dec *jsontext.Decoder) (resourceRead, error) {
-		return readOne(r.Context(), dec)
-	})
+	reads, err := bodyReads(rw, r)
 	if err != nil && !errors.Is(err, errNoReads) {
 		refuseBody(rw, err)
 		return
@@ -107,18 +99,123 @@ func serveViewNavigation(rw http.ResponseWriter, r *http.Request, page func(r *h
 	rw.Header().Set(pageHeader, currentBuild())
 	// A page, whatever the answer: before any chain runs (answerBatch).
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
-	answerBatch(rw, r, in, reads, func(items [][]byte, values []reflect.Value) {
+	gens, failed := map[string]uint64{}, false
+	answerAdmitted(rw, r, in, reads, func(name string) bool {
+		gen, live, err := viewLiveGen(r.Context(), name)
+		if failed = err != nil; live && !failed {
+			gens[name] = gen
+		}
+		return !failed
+	}, func(items [][]byte, values []reflect.Value) {
+		if failed {
+			answerPage(rw, get, page, errorPages) // its render fails as the audience does
+			return
+		}
 		results := make([]render.ResourceRead, len(reads))
 		for i, read := range reads {
 			if !values[i].IsValid() {
-				answerPage(rw, get, page, errorPages)
+				fallback, tellHeld := holdReadFailures(get)
+				answerPage(rw, fallback, page, errorPages)
+				tellHeld()
 				return
 			}
 			key, _ := setKey(read.args) // decodeReads encoded it already
 			results[i] = render.ResourceRead{Name: read.name, Args: jsontext.Value(key), Value: values[i].Interface(), Typed: items[i]}
 		}
-		answerFrame(rw, get, page, errorPages, results)
+		answerFrame(rw, get, page, errorPages, results, gens)
 	})
+}
+
+// heldFailures records the reads the fallback render of a view
+// navigation failed on itself (renderReadFailed), by resource: a failure
+// carries its resource's name, not its arguments.
+type heldFailures struct {
+	mu     sync.Mutex
+	failed map[string]int
+}
+
+// heldFailuresKey is the key of the context of a fallback render that
+// holds its heldFailures.
+type heldFailuresKey struct{}
+
+// holdReadFailures holds the failures of resources of r, a view navigation
+// whose read failed: the page's render that follows (answerPage), on the
+// request it returns, runs the read again and tells the error hook of its
+// failure as its GET navigation does. The function it returns, called once
+// that render ran, has the hook told, after the render's, of each held
+// failure the render did not fail on again (one by one, by resource): a
+// read that failed in the batch only, or after the one the render stopped
+// at, is told as the batch would have told it. Every failure is told once.
+func holdReadFailures(r *http.Request) (*http.Request, func()) {
+	fs, _ := r.Context().Value(failuresKey{}).(*failures)
+	if fs == nil {
+		return r, func() {}
+	}
+	var held []reported
+	fs.mu.Lock()
+	fs.list = slices.DeleteFunc(fs.list, func(it reported) bool {
+		if it.f.Kind == resourceEndpoint.key {
+			held = append(held, it)
+			return true
+		}
+		return false
+	})
+	fs.mu.Unlock()
+	h := &heldFailures{failed: map[string]int{}}
+	return r.WithContext(context.WithValue(r.Context(), heldFailuresKey{}, h)), func() {
+		for _, it := range held {
+			h.mu.Lock()
+			again := h.failed[it.f.Name] > 0
+			if again {
+				h.failed[it.f.Name]--
+			}
+			h.mu.Unlock()
+			if !again && !fs.add(it.r, it.f) {
+				tell(it.r, it.f)
+			}
+		}
+	}
+}
+
+// renderReadFailed records that the read of the resource name failed in the
+// render of ctx, when that render is a view navigation's fallback
+// (holdReadFailures).
+func renderReadFailed(ctx context.Context, name string) {
+	if h, ok := ctx.Value(heldFailuresKey{}).(*heldFailures); ok {
+		h.mu.Lock()
+		h.failed[name]++
+		h.mu.Unlock()
+	}
+}
+
+// viewGensKey is the key of a page render's context that holds the
+// generations of the live resources a view navigation's reads ran for
+// (viewLiveGen), which the render keeps before it reads anything
+// (keepViewGens).
+type viewGensKey struct{}
+
+// viewLiveGen returns the generation of the resource name for the audience
+// of ctx, the page request's, as a render's read takes it (readLiveGen),
+// and whether it is live: read once the resource's chain handed its
+// endpoint request on, so no code of the resource's package runs for a
+// visitor its middleware refuses, as on the live connection (handsOn), and
+// before the resource's reads run, so the frame document never holds a
+// generation newer than a result. An audience that fails or panics is the
+// error.
+func viewLiveGen(ctx context.Context, name string) (gen uint64, live bool, err error) {
+	defer recoverPanic(&err)
+	return liveGenOf(ctx, name)
+}
+
+// keepViewGens records in rc the generations of a view navigation's reads
+// that the context of r, the render's request, holds: before any read of
+// the render, whose layouts may read another set of the same resource
+// after the navigation's reads ran.
+func keepViewGens(rc *render.Context, r *http.Request) {
+	gens, _ := r.Context().Value(viewGensKey{}).(map[string]uint64)
+	for name, gen := range gens {
+		rc.KeepLiveGen(name, gen)
+	}
 }
 
 // asNavigation returns r, a view navigation, as the GET navigation it
@@ -132,14 +229,22 @@ func asNavigation(r *http.Request) *http.Request {
 // answerFrame answers r, a view navigation as asNavigation gives it, with
 // the frame document of page: the page rendered with its region empty and
 // reads, the results of the reads it sent, in its table as reads of the
-// region (keepReads), with X-Templstack-View: 1, when its frame digest and
-// its visitor's tag are the ones r sent; else, or when the render failed
-// or redirected, with the page's answer to r (answerPage), rendered again
-// whole.
-func answerFrame(rw http.ResponseWriter, r *http.Request, page func(r *http.Request) templ.Component, errorPages link.ErrorPages, reads []render.ResourceRead) {
+// region (keepReads), and gens, the generations of the live ones
+// (keepViewGens), with the descriptors of the forms its view reaches
+// (member d, render.ViewForms), with X-Templstack-View: 1, when its frame
+// digest and its visitor's tag are the ones r sent; else, when the render
+// failed or redirected, or when a form of the view is behind middleware
+// that did not run for r (viewFormsPlaced), with the page's answer to r
+// (answerPage), rendered again whole.
+func answerFrame(rw http.ResponseWriter, r *http.Request, page func(r *http.Request) templ.Component, errorPages link.ErrorPages, reads []render.ResourceRead, gens map[string]uint64) {
 	build := currentBuild()
 	policy := responsePolicy(rw.Header())
-	slot := r.WithContext(context.WithValue(withAnswerHeader(r, rw.Header()).Context(), viewSlotKey{}, reads))
+	if !viewFormsPlaced(r) {
+		answerPage(rw, r, page, errorPages)
+		return
+	}
+	ctx := context.WithValue(withAnswerHeader(r, rw.Header()).Context(), viewSlotKey{}, reads)
+	slot := r.WithContext(context.WithValue(ctx, viewGensKey{}, gens))
 	out, err := renderPage(page, slot, build, policy)
 	if _, failed := errors.AsType[failStatus](err); err != nil && !failed && !errors.Is(err, errNoPage) {
 		// The page renders again, and its failure, if any, is logged as

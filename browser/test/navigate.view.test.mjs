@@ -9,10 +9,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { regionOf } from "../region.js";
 import { h } from "./fakeDom.mjs";
-import { log, settle, setup, text, viewFile, viewRegion } from "./navigateViewFake.mjs";
+import { log, pageRequest, settle, setup, text, viewFile, viewRegion } from "./navigateViewFake.mjs";
 
-
-const pageRequest = (s) => s.requests.filter((r) => !String(r.url).includes("/_templstack/")).at(-1);
 const items = (s) => s.doc.getElementById("viewList").childNodes.filter((n) => n.nodeType === 1).map((n) => n.textContent);
 const press = (s, id) => s.doc.getElementById(id).dispatch("click");
 

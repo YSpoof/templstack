@@ -35,9 +35,12 @@ type refState struct {
 
 // Ref returns a new element reference of the render that ctx belongs to:
 // {{ dialog := Ref(ctx) }}. Like a signal it belongs to that render, and
-// inside a shard to the shard's content.
+// inside a shard to the shard's content. Its identity is recorded in the
+// open block, as a State's, so that the browser's render of the block's
+// body keeps it.
 func Ref(ctx context.Context) ElementRef {
 	rc, id := render.NextID(ctx, "rx.Ref")
+	rc.RecordState(id) // for the block around it, if any
 	return ElementRef{state: &refState{id: id, rc: rc}}
 }
 

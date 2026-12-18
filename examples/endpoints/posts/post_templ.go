@@ -9,14 +9,13 @@ package posts
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import (
-	"net/http"
+import templstackref "github.com/yspoof/templstack/rx/ref"
 
-	"github.com/yspoof/templstack/ui"
-)
+import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Post is the page for /posts/{id}. It stands beside the endpoint
-// /posts/feed, which the more specific path keeps out of this pattern.
+// /posts/feed, which the more specific path keeps out of this pattern. A
+// post that does not exist fails with 404 in the resource.
 //
 //templstack:page
 func Post(id int) templ.Component {
@@ -36,32 +35,36 @@ func Post(id int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		if id >= 1 && id <= len(all) {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"title\">")
-			if templ_7745c5c3_Err != nil {
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/endpoints/posts.Post", id, title); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(all[id-1].Title)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/endpoints/posts/post.templ`, Line: 15, Col: 37}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h1>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-		} else {
-			templ_7745c5c3_Err = ui.Fail(http.StatusNotFound).Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
+		}
+		t := title.Get(ctx, id)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"title\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var2 string
+		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(t)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/endpoints/posts/post.templ`, Line: 10, Col: 22}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h1>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		return nil
 	})
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of post.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/endpoints/posts.Post", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_t = ((title, id) => title.get(id))(c1, c0);\no += \"<h1 class=\\\"title\\\">\";\no += b.esc(((t) => t)(v_t));\no += \"</h1>\";\nreturn o;\n}, [\"i\", \"q\"]];\n})()", "(c0, $q) => {\nreturn [[1, [((id) => id)(c0)]]];\n}", []string{"title"}, func() []any { return []any{title} })
+}

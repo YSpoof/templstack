@@ -3,6 +3,7 @@ package colors
 // Color is the page for /colors/{hex}.
 //
 //templstack:page
+//templstack:server its parameter's UnmarshalText runs on the server only
 templ Color(hex Hex) {
 	<h1 class="color">#{ string(hex) }</h1>
 	<p style={ "width: 4rem; height: 4rem; background: #" + string(hex) }></p>

@@ -19,7 +19,7 @@ segment.
 | File | Role | URL | Layouts |
 | --- | --- | --- | --- |
 | `app.templ` | root layout, `Home`, error page `Missing` | `/` | root |
-| `posts/layout.templ`, `index.templ`, `post.templ` | a nested layout and its pages | `/posts`, `/posts/{id}` | root, posts |
+| `posts/layout.templ`, `index.templ`, `post.templ` | a nested layout and its pages, reading the resources of `posts/titles.go` (`post.templ` fails with 404 in its resource) | `/posts`, `/posts/{id}` | root, posts |
 | `posts/oops.templ` | the error page of the posts | below `/posts` | root, posts |
 | `posts/summary.templ` | `//templstack:page root` | `/posts/summary` | root |
 | `posts/help/` | `//templstack:layout root` | `/posts/help` | root, help |

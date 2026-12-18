@@ -307,12 +307,7 @@ position the page had when it was left.
 - **THEN** the destination is shown at the same scroll position
 
 ### Requirement: Prefetch
-Fetching ahead SHALL be off by default. The nearest element among a link and
-its ancestors that carries `data-templstack-preload` SHALL decide: `hover`
-fetches on a resting pointer, a touch start or a keyboard focus; `visible`
-also once the link is in the viewport; `off` turns it off below for good;
-any other value fetches nothing. A fetched destination SHALL be used for a
-click within 30 seconds.
+Fetching ahead SHALL be off by default, except on press (see "Prefetch on press"). The nearest element among a link and its ancestors that carries `data-templstack-preload` SHALL decide: `hover` fetches on a resting pointer, a press, a touch start or a keyboard focus; `visible` also once the link is in the viewport; `off` turns every prefetch off below for good, the press's included; any other value fetches on press only. A fetched destination SHALL be used for a click within 30 seconds.
 
 #### Scenario: Hover without the attribute
 - **WHEN** the pointer rests on a link to a listed page with no `data-templstack-preload` on it or its ancestors
@@ -328,7 +323,7 @@ click within 30 seconds.
 
 #### Scenario: Unknown value
 - **WHEN** a link carries `data-templstack-preload="eager"`
-- **THEN** nothing is requested until the click
+- **THEN** nothing is requested on hover, touch or focus, and a press requests the destination
 
 ### Requirement: Latest navigation wins
 When a visitor starts a second navigation before the first has finished, the
@@ -1210,9 +1205,7 @@ browser reports the connection as `slow-2g` or `2g`, `visible` SHALL act as
 - **THEN** nothing is requested until the pointer, a touch or a focus selects one
 
 ### Requirement: Links never prefetched
-A link SHALL be fetched ahead only when it would be followed in place when
-the trigger arms and still when it fires. A link to exactly the URL on screen
-and a link that changes only URL state SHALL NOT be fetched ahead.
+A link SHALL be fetched ahead only when it would be followed in place when the trigger arms and still when it fires. A link to exactly the URL on screen, a link that changes only URL state, a link that downloads, one with a `target`, one with `data-templstack-reload` and one to another origin SHALL NOT be fetched ahead.
 
 #### Scenario: Link to the page on screen
 - **WHEN** the pointer rests on a `hover` link to the URL on screen
@@ -1221,6 +1214,10 @@ and a link that changes only URL state SHALL NOT be fetched ahead.
 #### Scenario: Excluded after arming
 - **WHEN** a `visible` link gains `data-templstack-reload` within its 200 ms
 - **THEN** it is not requested
+
+#### Scenario: Links the browser handles
+- **WHEN** `visible` links that download, open in `_blank` or lead to another origin are in the viewport
+- **THEN** none is requested
 
 ### Requirement: Prefetch requests are marked
 A request that fetches a page ahead SHALL carry `X-Templstack-Prefetch: 1`
@@ -2469,3 +2466,353 @@ server, in the same navigation.
 #### Scenario: The development check
 - **WHEN** the first view navigation to a route is shown in development
 - **THEN** its region is compared with the server's render of the URL, and the first difference reported
+
+### Requirement: Prefetch on press
+When the primary button (button 0) of a mouse or a pen goes down, without a modifier key (meta, control, shift, alt), on a link followed in place, its destination SHALL be fetched ahead at once, without a mark on the link, as any prefetch (header `X-Templstack-Prefetch: 1`, one use, 30 seconds). The click that follows on release SHALL use that page and send no second request. A press that does not become a click SHALL leave one page fetched ahead, which a later click within 30 seconds uses; a press on a link whose page is fetched or under way SHALL start no other request.
+
+#### Scenario: A press, then the click
+- **WHEN** the visitor presses the mouse on a link to `/b`, a listed page, and the click follows
+- **THEN** one request for `/b` carries `X-Templstack-Prefetch: 1`, and the click shows `/b` in place with no second request
+
+#### Scenario: A pen
+- **WHEN** a pen presses the link
+- **THEN** `/b` is requested
+
+#### Scenario: No click
+- **WHEN** a press is followed by another press on the link, and later by a click
+- **THEN** one request is sent in all, and the click uses its page
+
+#### Scenario: Already fetched on hover
+- **WHEN** a link marked `hover` was fetched ahead by the pointer, and the press and the click follow
+- **THEN** no second request is sent
+
+### Requirement: What a press never fetches
+A press SHALL NOT fetch ahead: with a modifier key, with a button other than the primary, from a touch (a touch fetches only for a link marked `hover` or `visible`, on its touch start), for a link that is not followed in place (another origin, a `download`, a `target`, `data-templstack-reload`, a route outside the page list), for a link to the URL on screen, for a link with `data-templstack-preload="off"` on it or an ancestor, and when the visitor asked to save data.
+
+#### Scenario: Presses that fetch nothing
+- **WHEN** the link to `/b` is pressed with control, meta, shift or alt held, with button 1 or 2, or by touch, and links to a page of another route tree, to another origin, with `download`, with `target="_blank"` and to the page on screen are pressed
+- **THEN** nothing is requested
+
+#### Scenario: Off and reload
+- **WHEN** a press is on a link with `data-templstack-preload="off"`, on one with `data-templstack-reload`, and on one under a `body` with `data-templstack-preload="off"`
+- **THEN** nothing is requested
+
+#### Scenario: Save data
+- **WHEN** the browser reports `saveData` and a link is pressed
+- **THEN** nothing is requested
+
+#### Scenario: A touch
+- **WHEN** a touch starts on an unmarked link, and then on a link marked `hover`
+- **THEN** the first requests nothing and the second is requested
+
+### Requirement: Presses on routes the browser renders from a view
+A press SHALL NOT fetch a link whose route the browser renders from a view
+(`views` in `pages.js`), in a tree of either form of address; the click SHALL
+send the view's page data request and no `GET`. A link marked `hover` or
+`visible` SHALL be fetched ahead on those triggers (not on press) also when
+its route has a view, and the click SHALL take that answer without a request.
+
+#### Scenario: A press on a view route
+- **WHEN** a link to a route with a view is pressed by a mouse and then clicked
+- **THEN** the press requests nothing, and the click sends `POST /a`
+
+#### Scenario: A press on a view route marked hover
+- **WHEN** the link is marked `hover`, is pressed by a pen before the pointer rested on it, and is then clicked
+- **THEN** the press requests nothing, and the click sends `POST /a`
+
+#### Scenario: Hover or visible on a view route
+- **WHEN** the link to a route with a view is marked `hover` (or `visible`) and the pointer rests on it, and the visitor clicks
+- **THEN** one `GET /a` is sent on the hover, and the click takes its answer
+
+### Requirement: A page fetched on press is a prefetch
+A page fetched on press SHALL be a prefetch in every respect: whatever empties the fetched pages (see "When fetched pages are forgotten") between the press and the click SHALL empty it, so the click fetches the page again, without `X-Templstack-Prefetch`; a `204` without `X-Templstack-Redirect` as its answer SHALL be dropped, and the click SHALL fetch the page, with nothing loaded as a document and nothing reported.
+
+#### Scenario: A mutation between press and click
+- **WHEN** a press fetches `/b`, the fetched pages are then forgotten (`forgetPages`, as a procedure call does), and the visitor clicks
+- **THEN** two requests are sent, the first with `X-Templstack-Prefetch: 1` and the second without, and `/b` is shown in place
+
+#### Scenario: The server declines
+- **WHEN** the answer to the press's prefetch is `204` without `X-Templstack-Redirect`, and the visitor clicks
+- **THEN** the click fetches the page, `/b` is requested twice, the second without the header, and no document load happens
+
+### Requirement: A press makes room among visible prefetches
+A press SHALL make room, as a touch start does: when `visible` prefetches take every slot, the oldest of them that no navigation uses SHALL be aborted, and a link without any preload value SHALL fetch on press.
+
+#### Scenario: Two visible prefetches under way
+- **WHEN** two `visible` prefetches are under way, and an unmarked link is pressed
+- **THEN** the oldest `visible` prefetch is aborted and the pressed link is requested
+
+### Requirement: The triggers of each preload value
+The triggers that fetch a link SHALL be: for `hover`, a resting pointer, a press, a touch start and a keyboard focus; for `visible`, those and the viewport (on a connection the browser reports as `slow-2g` or `2g`, those without the viewport); for `off`, none; for any other value, empty or no value, the press only; and none whatever the value when the visitor asked to save data.
+
+#### Scenario: The table
+- **WHEN** each row of the shared table `browser/testdata/preload.json` is resolved
+- **THEN** the triggers are the row's: for example `[press]` for `eager`, `""` and no value, `[pointer, press, touch, focus]` for `hover`, and none for a visitor who asked to save data
+
+#### Scenario: The press by default
+- **WHEN** the link is followed in place and its preload is unset or `eager`
+- **THEN** the link is fetched ahead on press
+
+### Requirement: View navigations in a slash tree
+When `pages.js` says the tree's addresses end in a slash (`export const
+slash = true;`, after `views`), a navigation in place to a page of a named
+view SHALL be made as in any tree: one page data request, a `POST` to the
+page's address with its final slash, rendered by the browser; back and
+forward the same; the fallbacks unchanged. The address bar and the history
+SHALL keep the slash address.
+
+#### Scenario: A link with the final slash
+- **WHEN** the view module is loaded and the visitor clicks a link to `/x/`
+- **THEN** one `POST /x/` is sent, the browser renders the page, and the address is `/x/`
+
+#### Scenario: A link without the final slash
+- **WHEN** the visitor clicks a link to `/y`
+- **THEN** one `POST /y/` is sent, the browser renders the page, and the address bar and the history hold `/y/`, never `/y`
+
+#### Scenario: Back and forward
+- **WHEN** the visitor goes from `/x/` to `/y`, back and forward
+- **THEN** each of the four navigations is one `POST` to the slash address, rendered by the browser, and the pages shown are `/x/`, `/y/`, `/x/`, `/y/`
+
+#### Scenario: The module not loaded yet
+- **WHEN** the visitor clicks a link to `/y` before the view's module is loaded
+- **THEN** one `GET /y/` is sent, which the server renders, and the next navigation to a loaded route is the browser's
+
+#### Scenario: A network error
+- **WHEN** the page data request of a navigation to `/y` fails with a network error
+- **THEN** that navigation alone is made by `GET /y`, its redirect to `/y/` is followed in place, no document is loaded, and the route stays the browser's
+
+#### Scenario: A read the answer does not carry
+- **WHEN** the answer to a page data request to `/y` lacks a read the view listed
+- **THEN** the navigation is made by `GET`, followed to `/y/` in place, and the route's next navigations go to the server
+
+#### Scenario: In a browser
+- **WHEN** the visitor follows links between a slash tree's pages, with and without the final slash, and goes back
+- **THEN** each navigation is the browser's one page data request to the slash address, and the pages look as the server's navigation shows them
+
+### Requirement: The address of a view navigation
+The browser SHALL tell the address the server answers for a page's path
+before it sends a view navigation: in a slash tree the path with its final
+slash, the root's aside; in any other tree the path without it. A path in the
+other form SHALL NOT be requested: the navigation SHALL be sent to the
+tree's form at once, in one request, and end there. A page of a slash tree
+whose last segment is a name with a dot, that is not a parameter, has no form
+the browser can tell, and its navigation SHALL be the server's. The
+server's own answer to a request for the other form, the redirect, SHALL be
+unchanged.
+
+#### Scenario: Outside a slash tree
+- **WHEN** a link to `/x/` is clicked in a tree whose addresses end without a slash
+- **THEN** one `POST /x` is sent, rendered by the browser, and the address is `/x`
+
+#### Scenario: A file's address
+- **WHEN** the address is asked for `/feed.xml` and `/feed.xml/` of the page `/feed.xml` of a slash tree
+- **THEN** the browser tells none, and for `/posts/7` of `/posts/{}` it tells `/posts/7/`
+
+### Requirement: A prefetch asks for the address its click asks for
+Once `pages.js` names the tree's pages, a link SHALL be fetched ahead, and its answer kept, at the address the server answers without a redirect: the form of its page's address that a view navigation asks for (a slash tree's path with its final slash, any other tree's path without it), also for a page without a view. The click SHALL ask for the same address and take that answer: a link and its click SHALL cost one request, never a redirect and then the page. An answer that is itself a redirect, which the server gives, SHALL be kept and followed by the click as before.
+
+#### Scenario: A link without the slash in a slash tree
+- **WHEN** a link to `/y`, whose route has a view, is marked `hover`, the pointer rests on it, and the visitor clicks
+- **THEN** one `GET /y/` is sent, on the hover, and the click takes its answer: the server's page, at `/y/`
+
+#### Scenario: A route without a view
+- **WHEN** a link to `/a/b` of a slash tree, whose route has no view, is marked `hover`, the pointer rests on it, and the visitor clicks
+- **THEN** one `GET /a/b/` is sent, and the click takes its answer: the server's page, at `/a/b/`
+
+#### Scenario: Outside a slash tree
+- **WHEN** a link to `/x/` in a tree whose addresses end without a slash is marked `hover`, the pointer rests on it, and the visitor clicks
+- **THEN** one `GET /x` is sent, and the click takes its answer, at `/x`
+
+#### Scenario: A redirect of the server
+- **WHEN** a link to `/z/` is marked `hover`, the pointer rests on it, and the server answers `GET /z/` with a redirect to `/x/`, and the visitor clicks
+- **THEN** the click takes that answer and follows it as a view navigation: `GET /z/` and `POST /x/`, rendered by the browser at `/x/`
+
+#### Scenario: A link already at its address
+- **WHEN** a link to `/x/` of a slash tree is marked `hover` and fetched
+- **THEN** the request is `GET /x/`
+
+#### Scenario: A page the browser cannot tell the address of
+- **WHEN** a press fetches a link to a file-like page (`/feed.xml`) of a slash tree, and the visitor clicks
+- **THEN** the link is fetched as written, and the click takes that answer
+
+### Requirement: A view's module loads after any server answer
+A navigation in place to a route that has a view (`views` in `pages.js`), whose
+module is not loaded, SHALL start the load of that module whatever way the
+server's answer comes: a request sent for the navigation, a page fetched ahead
+on a hover, a visibility or a press and taken by the click, and a navigation
+made before the view navigation exists, whose load SHALL start once the view
+navigation is made. The next navigation to that route SHALL be rendered by the
+browser, in a slash tree of either form of its address. A module that fails to
+load SHALL be imported once: the route stays the server's, and no navigation
+to it imports the module again.
+
+#### Scenario: A press and a click before the view navigation exists
+- **WHEN** the view navigation is not made yet, a link to `/b`, a route with a view, is pressed and then clicked, and the view navigation is made afterwards
+- **THEN** one `GET /b` is sent and the server renders it, the module of `/b`'s view is imported once the view navigation exists, and the next navigation to a page of the same route, `/a`, sends `POST /a` and is rendered by the browser
+
+#### Scenario: A press before, the click after
+- **WHEN** a link to `/b` is pressed before the view navigation is made, and clicked after it
+- **THEN** `GET /b` is the only request for the click, it is rendered by the server, and the view's module is imported; the next navigation to a route with a view is `POST /a`, rendered by the browser
+
+#### Scenario: A page fetched ahead
+- **WHEN** a link to `/b`, whose view module is not loaded, is marked `hover`, the pointer rests on it and the visitor clicks
+- **THEN** one `GET /b` is sent, rendered by the server, the module of its view is imported, and the next navigation to a route with a view is rendered by the browser
+
+#### Scenario: A slash tree, either address
+- **WHEN** a link to `/x/` or to `/y` in a slash tree, marked `hover`, is clicked while its view module is not loaded
+- **THEN** one `GET` of the tree's form of the address (`/x/` or `/y/`) is sent, the module is imported, and a click on `/z` sends `POST /z/` and is rendered by the browser
+
+#### Scenario: A module that fails to load
+- **WHEN** the view module of `/b` fails to load after a page fetched ahead, and the visitor then navigates to `/a`, whose module is the same one, and back to `/b`
+- **THEN** every navigation is the server's, and the module was imported once
+
+#### Scenario: In Chrome, a click before the view navigation exists
+- **WHEN** the example `slash` serves `navigateView.js` late, a click on `/posts/` is made before it arrives, the page goes back to `/` and the click is made again
+- **THEN** the first render is the server's and the view module is requested after `navigateView.js` is served, the second render is the browser's, and the page reports no error
+
+### Requirement: Kept elements inside a view's Component islands
+A server navigation finds an element kept with `Keep()` inside a `Component`
+shard's content in the page it receives, because the server writes the content
+into its page. A navigation the browser renders writes each `Component` island
+empty and loads its content after the swap: before anything on screen changes,
+the kept elements of the page left that the view's own markup does not carry
+SHALL be held, out of the document and with their scroll offsets, until every
+`Component` island the view wrote has had its first load: loaded, failed, too
+large, or disposed. An island's first answer SHALL run the keep step over its
+content, as the swap of a navigation does: a held element for which the content
+has exactly one element of its key, both outermost and kept with the answer's
+token, SHALL be the same node, in the content's element's place, with its
+scroll offsets written back. A held element no island took SHALL be dropped
+once the last island settled, as a server navigation drops the kept elements its
+destination does not hold. `Defer` and `Lazy` islands SHALL hold nothing: an
+element kept in their content is not kept by any navigation. After the first
+load of the islands, a refresh of any island is no navigation and SHALL keep
+nothing of the page left.
+
+#### Scenario: A Component island's first answer
+- **WHEN** a server page holds `#notes`, kept, with a typed value, a state of its own and a scroll offset, inside a shard, and a link leads to a page whose view places that shard with `Component`, which answers with `#notes` kept
+- **THEN** the island is empty until its answer, and after it `#notes` is the page left's node, with its expando property, the typed value and the scroll offset (`browser` `navigate.viewKeep.test.mjs`, "a kept element in a Component island's first answer")
+
+#### Scenario: Two Component islands
+- **WHEN** the view places two `Component` islands and the second one, loaded later, answers with the kept element
+- **THEN** the element waits for the second island and is the page left's node there (`browser` `navigate.viewKeep.test.mjs`, "of two Component islands")
+
+#### Scenario: A failed island releases what it held
+- **WHEN** one of two islands answers 500 and the other answers with `#notes`
+- **THEN** `#notes` is the page left's node, `#other`, which no island took, is dropped once both settled, and a refresh that brings an `#other` shows the answer's own (`browser` `navigate.viewKeep.test.mjs`, "an island whose load fails releases what it held")
+
+#### Scenario: A later refresh keeps nothing
+- **WHEN** after the first answer a refresh of the island answers with `#notes` and `#other`
+- **THEN** `#notes` stays the node it was, and `#other` is the answer's own element (`browser` `navigate.viewKeep.test.mjs`, "a later refresh is no navigation")
+
+#### Scenario: Defer and Lazy islands
+- **WHEN** the view places a `Component`, a `Defer` and a `Lazy` island, and the last two answer with kept `#other` and `#third`
+- **THEN** both are the answers' own elements and `#notes`, in the `Component` island, is the page left's node (`browser` `navigate.viewKeep.test.mjs`, "Defer and Lazy islands hold nothing")
+
+### Requirement: A kept element stays with its visitor
+The elements marked to be kept (`Keep()`) that a navigation in place pairs with
+the destination's SHALL be paired only when the page left and the destination
+were rendered for the same visitor (the visitor's tag each document carries).
+When the destination is a page of another visitor's tag (a sign-out or a
+sign-in shown in place), the destination's own element SHALL be shown and the
+node rendered for the visitor before SHALL NOT be carried into it, as the
+layouts' state and the snapshots are dropped there.
+
+#### Scenario: Another visitor
+- **WHEN** a page with a kept `<aside id="panel">` is navigated in place to two pages of the same visitor and then to a page of another visitor, each with its own panel
+- **THEN** the panel is the same node after the first two, and the destination's own panel after the third (`browser` `navigate.keepVisitor.test.mjs`: `a kept element stays with its visitor: a page of another visitor shows its own`)
+
+### Requirement: A change of URL state alone ends a navigation under way
+A navigation that changes only URL state (a link, a form with `GET`, `ui.Go`, a
+traversal), started while a navigation in place to another page still waits for
+its answer, SHALL abort that navigation's request and end its marks, in the
+History driver as the Navigation API driver does, so the page it would answer
+with SHALL NOT replace the one the visitor chose to stay on and no pending mark
+SHALL remain. Such a change SHALL cancel no prefetch: the links in view SHALL
+stay armed and be fetched ahead.
+
+#### Scenario: A page asked for, then a URL-state link
+- **WHEN** a link to another page is clicked, its answer is delayed, a link that changes only the `page` parameter is clicked, and the first answer arrives
+- **THEN** the first request is aborted, its page is not shown, the address is `/a?page=2`, the signal reads `2`, the page stays and no pending mark is left, in both drivers (`browser` `navigate.urlstate.test.mjs`: `history: ...` and `api: a change of URL state alone ends a navigation under way: its page, answered later, is not shown`)
+
+#### Scenario: Links in view stay armed
+- **WHEN** a link in a list marked to preload when visible is in view, a link that changes only URL state is clicked before the delay ends, and the delay ends
+- **THEN** the link in view is fetched ahead (`navigate.urlstate.test.mjs`: `history: a change of URL state alone leaves the links in view armed: they are fetched ahead`)
+
+### Requirement: A link with credentials in its address is the browser's
+A link whose address holds a user or a password (`https://user@site/page`,
+`https://user:secret@site/a?page=2`) SHALL be left to the browser: the runtime
+SHALL NOT take its click over, also when only URL state would change, since
+`history.pushState` refuses such an address, and it SHALL be loaded as a
+document at once.
+
+#### Scenario: A link with credentials
+- **WHEN** a link to `https://user:secret@site.test/a?page=2` and one to `https://user@site.test/b` are clicked
+- **THEN** the click is not cancelled, no request is made, and the address and the history are as they were (`browser` `navigate.urlstate.test.mjs`: `history: a link with credentials in its address is left to the browser, also one that would change only URL state`)
+
+### Requirement: A link whose address is no URL is never fetched
+A link whose address is no URL (`http://[`) SHALL be no link to fetch: the
+prefetch SHALL skip it, and it SHALL stop neither the other links of a batch nor
+the end of a navigation (the pending marks are cleared and a fallback document
+load starts as for any destination).
+
+#### Scenario: A malformed link beside others
+- **WHEN** a list marked to preload when visible holds `<a href="http://[">` and two ordinary links, all in view, the events that arm a link fire for the bad one, and a link to a page that is no page of the runtime is clicked
+- **THEN** the two ordinary links are fetched, nothing is fetched for the bad one, the destination loads as a document and the document has no pending mark (`browser` `prefetch.test.mjs`: `a link whose address is no URL is never fetched and breaks nothing: the others are, and a navigation still ends`)
+
+### Requirement: A redirect the rule refuses is the server's navigation
+A view navigation in a slash tree to the other form of a page's address SHALL
+build the redirect in the browser only when the form rule of redirect
+destinations accepts the destination. When it refuses (a backslash in the
+query, more than 4096 bytes), the browser SHALL NOT build the redirect: it SHALL
+go to the server, whose answer is an HTTP redirect, and the address SHALL load as
+a document. The server's route handler SHALL answer a navigation in place with
+the HTTP redirect, not the redirect answer (`204` with `X-Templstack-Redirect`),
+when the destination is one the form rule refuses; for an accepted form it SHALL
+answer the redirect answer to a navigation in place and the HTTP redirect to a
+document load, and no redirect of the handler SHALL name another host.
+
+#### Scenario: A refused destination in the browser
+- **WHEN** a link to `/y?q=a\b` or to `/y?q=` followed by 5000 characters is clicked in a slash tree, the server answering a GET of `/y` with a redirect to `/y/` and the same query
+- **THEN** only `GET /y` is sent and the address loads as a document (`browser` `navigate.viewSlashRefused.test.mjs`)
+
+#### Scenario: An accepted destination in the browser
+- **WHEN** a link to `/y?q=a` is clicked in the same tree
+- **THEN** the redirect is built in the browser, one page data request `POST /y/` is sent, the render is the browser's and no document is loaded (`navigate.viewSlashRefused.test.mjs`)
+
+#### Scenario: The server's answer
+- **WHEN** `GET /posts/` is redirected to `/posts?q=a\b` or to a query of 5000 bytes, as a navigation in place
+- **THEN** the answer is `308` with a `Location` and no `X-Templstack-Redirect`; to `/posts?q=a%5Cb` it is `204` with the header and no `Location`, and as a document load every form is `308` with a `Location` (`ui` `TestRouteRedirectOfARefusedFormIsAnHTTPRedirect`, `TestRouteRedirectOfAnAcceptedFormIsUnchanged`)
+
+#### Scenario: Hostile addresses stay on this host
+- **WHEN** a slash tree's handler is asked for `//evil.example/`, `/\evil.example/`, `/%2f%2fevil.example/`, `/pub?q=a\b`, a query of 5000 bytes or a query with a carriage return and line feed, as a navigation or a document
+- **THEN** no destination names another host, and a query keeps the page's address with the slash (`ui/uitest` `TestSlashTreeRedirectStaysOnThisHost`)
+
+### Requirement: An update of a reactive URL attribute is sanitised as a first render
+A reactive URL attribute that the server writes through templ is sanitised by
+the framework's rule and then by templ's (`templ.URL`): a value with a colon
+before any slash and no scheme of templ's (`1http:x`, `:x`, `?q=a:b`, `#a:b`,
+`12:30/details`, `java script:x`), or with leading spaces, SHALL be
+`about:invalid#TemplFailedSanitizationURL`; `/a?q=a:b` and `HTTPS://x` SHALL stay;
+`ftp://host/file` and `javascript:x` SHALL be `#`. An update of the binding in
+the browser SHALL write what a first render writes, and what a block's render
+(`b.attr`, `b.attrValue`) writes, for every value, for `href`, `src`,
+`data-src`, `xlink:href`, `xmlns:x` and `iconurl`; `ping`, which only the
+framework's rule treats as a URL, keeps its value. An attribute's name SHALL be
+lowered as the server does (`strings.ToLower`: `İcon` is `icon` to it), the
+block's render and the update agreeing; templ lowers ASCII letters only, so a
+name that is a URL attribute by Go's rule alone (`İcon`, `bacKground` with a Kelvin
+sign) gets the framework's rule (`javascript:x` is `#`) and not templ's (`1http:x`
+is kept).
+
+#### Scenario: Values and names
+- **WHEN** a signal bound to `href`, `SrC`, `data-src`, `xlink:href`, `xmlns:x` or `iconurl` is set to each value above
+- **THEN** the attribute holds what the table above says, and for `ping` it holds `1http:x` (`browser` `runtime.attribute.test.mjs`: `an update of a URL attribute is sanitized as templ sanitizes the server's`)
+
+#### Scenario: Equal to a block's render
+- **WHEN** the signal of an `href` is set to `1http:x`, `?q=a:b`, `/x`, `mailto:a@b`, `javascript:x`, `ftp://h`, `a b:c` and `""`
+- **THEN** `b.attrValue("href", true, value)` writes the attribute the update wrote (`runtime.attribute.test.mjs`: `a block's render and an update write a URL attribute alike`)
+
+#### Scenario: A name lowered by Go's rule
+- **WHEN** a signal bound to `İcon`, `cİte`, `data-actİon` or `x:profİle` is set to `javascript:x`, then to `1http:x`
+- **THEN** the first writes `#` in the update and in the block's render, and the second is left as it is; `bacKground` with a Kelvin sign keeps `1http:x` and gets `#` for `javascript:x` (`runtime.attribute.test.mjs`: `an update of a URL attribute is sanitized as templ sanitizes the server's`, `the URL rule lowers an attribute's name as the server does`)

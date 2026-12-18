@@ -78,10 +78,12 @@ func postView(h http.Handler, path, reads, frame, visitor string, edit func(r *h
 }
 
 // framePart returns page, with its token replaced, without its region's
-// content and its signal table: the layouts as they reach the browser.
+// content and its signal table: the layouts as they reach the browser. The
+// separator of a frame document's head region (placeHead) goes too.
 func framePart(t *testing.T, page string) string {
 	t.Helper()
 	token := render.PageToken(page)
+	page = strings.Replace(page, "<!--ts^ "+token+" page-->", "", 1)
 	start, end := "<!--ts& "+token+" page-->", "<!--/ts& "+token+"-->"
 	i, j := strings.Index(page, start), strings.Index(page, end)
 	table := strings.Index(page, "<!--ts= "+token+" ")
@@ -228,9 +230,8 @@ func TestViewNavigationChainRedirect(t *testing.T) {
 }
 
 // A view navigation is answered for a view pages.js names alone: to a
-// page whose view's reads are null, of a tree whose addresses end in a
-// slash, or where int is narrower than the browser reads, it is the page
-// data request it also is.
+// page whose view's reads are null, or where int is narrower than the
+// browser reads, it is the page data request it also is.
 func TestViewNavigationNamedViewsOnly(t *testing.T) {
 	vh := viewNavHandler(t, nil)
 	_, frame := navigation(vh, "/posts/3", nil)
@@ -251,37 +252,35 @@ func TestViewNavigationNamedViewsOnly(t *testing.T) {
 		withRouteView(t, viewIndex)
 		wideInts = true
 	}
-	slash := treeSpec(lanRoot)
-	slash.Slash = true
-	var s treeSet
-	if navigable(s.addTree(slash), viewNamed(viewName(viewIndex))) {
-		t.Error("a view of a tree whose addresses end in a slash navigates")
-	}
 }
 
 // A route tree's page finds its view by the tree's list (routeView), not
 // by the stand-in of these tests: the view navigation is told apart
-// without holding the views' lock twice.
+// without holding the views' lock twice. In a tree whose addresses end in
+// a slash, the route handler's form step serves the address with the slash
+// as the route's (examples/slash): its page's view navigation is one too.
 func TestViewNavigationOfATree(t *testing.T) {
 	withPageData(t)
-	var s treeSet
-	spec := treeSpec(webRoot)
-	spec.Pages = []string{"/posts/{}"}
-	spec.Views = map[string]string{"/posts/{id}": viewIndex}
-	r := httptest.NewRequest(http.MethodPost, "/posts/3", nil)
-	r.Pattern = "POST /posts/{id}"
-	r.Header.Set(navigateHeader, "1")
-	r.Header.Set(frameHeader, "f")
-	r = r.WithContext(context.WithValue(r.Context(), treeKey{}, s.addTree(spec)))
-	done := make(chan bool, 1)
-	go func() { done <- viewNavigation(r) }()
-	select {
-	case got := <-done:
-		if !got {
-			t.Error("not a view navigation")
+	for _, slash := range []bool{false, true} {
+		var s treeSet
+		spec := treeSpec(webRoot)
+		spec.Pages, spec.Slash = []string{"/posts/{}"}, slash
+		spec.Views = map[string]string{"/posts/{id}": viewIndex}
+		r := httptest.NewRequest(http.MethodPost, "/posts/3/", nil)
+		r.Pattern = "POST /posts/{id}"
+		r.Header.Set(navigateHeader, "1")
+		r.Header.Set(frameHeader, "f")
+		r = r.WithContext(context.WithValue(r.Context(), treeKey{}, s.addTree(spec)))
+		done := make(chan bool, 1)
+		go func() { done <- viewNavigation(r) }()
+		select {
+		case got := <-done:
+			if !got {
+				t.Errorf("slash %t: not a view navigation", slash)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("viewNavigation did not return")
 		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("viewNavigation did not return")
 	}
 }
 

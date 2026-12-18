@@ -103,10 +103,10 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /signin", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return SignIn()
+		return templstackui.Document(templstackui.PageRegion(SignIn()))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
+		return templstackui.Document(templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })
@@ -254,6 +254,10 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/signin",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/signin": "github.com/yspoof/templstack/examples/sessions.SignIn",
+		"/{$}":    "github.com/yspoof/templstack/examples/sessions.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

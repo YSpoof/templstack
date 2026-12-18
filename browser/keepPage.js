@@ -7,7 +7,9 @@
 // too. The node moves to the destination element's place, which is dropped
 // without ever being connected. A destination element with a list takes the
 // listed attributes from the page on screen's element of the same key. A
-// data-templstack-keep without the token is ignored on both sides.
+// data-templstack-keep without the token is ignored on both sides. After a
+// navigation the browser rendered, a Component island's first answer takes
+// part (holdKept).
 
 import { call, get, hasAttribute, insertBefore, moveBefore, ownerDocument, parentNode, precedes, removeChild, set } from "./dom.js";
 import { copyKept, isKept, keepAttribute, keepsWhole, keptNames, keyOf, noKeyText, sameName, unverifiedText, verifyKeep } from "./keep.js";
@@ -36,8 +38,8 @@ const insideWhole = (el, body) => {
 
 /**
  * elementsIn returns a function that finds the elements matching a selector
- * in document order: under body, or among the nodes of a page region
- * { start, end } and in their subtrees.
+ * in document order: under body, or among the nodes of a range
+ * { start, end } (a page region, an island) and in their subtrees.
  */
 const elementsIn = (body, region) => {
   if (region === null) return (selector) => [...call(body, "querySelectorAll", selector)];
@@ -82,7 +84,6 @@ const scan = (find, body, report, verified) => {
  * elements of the regions count: the layouts stay as they are.
  */
 export const keptAcross = (document, next, nextToken, report, region = null) => {
-  const pairs = [];
   const shown = get(document, "body");
   const coming = get(next, "body");
   for (const doc of [document, next]) {
@@ -90,9 +91,36 @@ export const keptAcross = (document, next, nextToken, report, region = null) => 
       if (el !== null && hasAttribute(el, keepAttribute)) report("onBody", "data-templstack-keep on the html or body element keeps nothing");
     }
   }
-  if (shown === null || coming === null) return pairs;
-  const here = scan(elementsIn(shown, region?.live ?? null), shown, report, isKept);
-  const there = scan(elementsIn(coming, region?.coming ?? null), coming, report, (el) => verifyKeep(el, nextToken) || (report("unverified", unverifiedText), false));
+  if (shown === null || coming === null) return [];
+  return pairKept(keptOn(document, region?.live ?? null, report), keptIn(coming, region?.coming ?? null, nextToken, report), next, report);
+};
+
+/**
+ * keptOn returns, by key, the kept elements of the page on screen in
+ * document, those of its page region live alone when given: their marks
+ * count when they were verified as it was bound.
+ */
+const keptOn = (document, live, report) => {
+  const shown = get(document, "body");
+  return scan(elementsIn(shown, live), shown, report, isKept);
+};
+
+/**
+ * keptIn returns, by key, the kept elements of a destination under body,
+ * those of its range { start, end } alone when given: their marks count
+ * when they carry token.
+ */
+const keptIn = (body, range, token, report) => scan(elementsIn(body, range), body, report, (el) => verifyKeep(el, token) || (report("unverified", unverifiedText), false));
+
+/**
+ * pairKept is the keep step of a navigation: for each destination element
+ * of there (keptIn) whose key an element of here (keptOn) has, it copies
+ * the kept attributes of the list form, or, for the whole form on both
+ * sides, puts a placeholder comment of doc, the destination's document, in
+ * the destination element's place. It returns those pairs, for carryKept.
+ */
+const pairKept = (here, there, doc, report) => {
+  const pairs = [];
   for (const [key, element] of there) {
     // The page on screen's element must be a verified kept element too, in
     // either form: the destination's list says what is copied.
@@ -107,7 +135,7 @@ export const keptAcross = (document, next, nextToken, report, region = null) => 
       continue;
     }
     if (!keepsWhole(old)) continue; // a list on the page left
-    const placeholder = call(next, "createComment", "");
+    const placeholder = call(doc, "createComment", "");
     insertBefore(parentNode(element), placeholder, element);
     removeChild(parentNode(element), element);
     pairs.push({ kept: old, element, placeholder });
@@ -125,12 +153,11 @@ const holdsFrame = (el) => ["iframe", "object", "embed"].includes(get(el, "local
 
 /**
  * carry moves a pair's kept node to its placeholder and writes its own
- * scroll offsets back.
+ * scroll offsets back: those it has, or the pair's top and left, noted
+ * before it left the document (holdKept).
  */
-const carry = ({ kept, placeholder }, report) => {
+const carry = ({ kept, placeholder, top = get(kept, "scrollTop"), left = get(kept, "scrollLeft") }, report) => {
   const parent = parentNode(placeholder);
-  const top = get(kept, "scrollTop");
-  const left = get(kept, "scrollLeft");
   const moved = moveBefore(parent, kept, placeholder); // insertBefore where moveBefore fails
   removeChild(parent, placeholder);
   if (get(kept, "scrollTop") !== top) set(kept, "scrollTop", top);
@@ -138,7 +165,7 @@ const carry = ({ kept, placeholder }, report) => {
   const doc = ownerDocument(kept);
   if (!moved && !framed.has(doc) && holdsFrame(kept)) {
     framed.add(doc);
-    report("frame", `the kept element ${keyOf(kept)} holds a frame, which reloaded: this browser has no moveBefore`);
+    report("frame", `the kept element ${keyOf(kept)} holds a frame, which reloaded: this browser has no moveBefore, or the element waited for an island's content`);
   }
 };
 
@@ -185,4 +212,73 @@ export const leaveKept = (document, region = null) => {
   const body = get(document, "body");
   if (active === null || active === body || !insideWhole(active, body)) return;
   if (region === null || (precedes(region.start, active) && precedes(active, region.end))) call(active, "blur");
+};
+
+/**
+ * holdKept prepares the swap of a navigation from document whose page
+ * region live a view's render replaces, before anything on screen changes.
+ * The server writes a Component island's content into its page; the view
+ * writes the island empty, and its content, which may hold an element the
+ * page left keeps, arrives by the island's first load. holdKept holds the
+ * kept elements of the region left that pairs (keptAcross) does not carry,
+ * with their scroll offsets: they wait, out of the document, until every
+ * Component island of the view settled, loaded or failed. It returns
+ * bound(bind), which calls bind, the binding of the region, with
+ * ctx.keptHold, ctx the context it binds with: an island bound meanwhile
+ * joins (keptHold() returns its part, null after the binding), and its
+ * first answer runs the navigation's keep step over its content
+ * (claim(start, end, token)); leave() ends its wait. Those no island took
+ * are dropped then, as a server navigation drops the kept elements its
+ * destination does not hold. A Defer or Lazy island's content is no part
+ * of the server's page either: a kept element in it is the answer's own
+ * after either navigation, and so after a later answer of any island,
+ * which is no navigation. report is the navigation's (keepReport).
+ */
+export const holdKept = (document, live, pairs, report, ctx) => {
+  const carried = new Set(pairs.map((pair) => pair.kept));
+  const held = new Map(); // key -> kept element
+  const offsets = new Map(); // kept element -> { top, left }
+  for (const [key, kept] of keptOn(document, live, report)) {
+    if (carried.has(kept)) continue;
+    held.set(key, kept);
+    offsets.set(kept, { top: get(kept, "scrollTop"), left: get(kept, "scrollLeft") });
+  }
+  let open = true;
+  let waiting = 1; // the binding, then each island that joined
+  const leave = () => {
+    if (--waiting > 0) return;
+    held.clear();
+    offsets.clear();
+  };
+  const claim = (start, end, token) => {
+    const found = pairKept(held, keptIn(get(document, "body"), { start, end }, token, report), document, report);
+    for (const { kept } of found) held.delete(keyOf(kept));
+    carryKept(
+      found.map((pair) => ({ ...pair, ...offsets.get(pair.kept) })),
+      report,
+    );
+  };
+  const join = () => {
+    if (!open) return null;
+    waiting++;
+    let joined = true;
+    return {
+      claim,
+      leave: () => {
+        if (!joined) return;
+        joined = false;
+        leave();
+      },
+    };
+  };
+  return (bind) => {
+    if (held.size === 0) return bind();
+    ctx.keptHold = join;
+    try {
+      return bind();
+    } finally {
+      open = false;
+      leave();
+    }
+  };
 };

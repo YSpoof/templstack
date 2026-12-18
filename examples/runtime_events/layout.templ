@@ -1,0 +1,26 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout is the document of the tree: the head holds the page's own script,
+// events.js, and the style of the bar shown on data-templstack-busy, which
+// ui.Head refuses.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+			<script type="module" src="/events.js"></script>
+			<style>
+				html[data-templstack-busy]::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; background: royalblue; }
+			</style>
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}

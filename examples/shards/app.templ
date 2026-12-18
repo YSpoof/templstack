@@ -15,27 +15,20 @@ import (
 //templstack:page
 templ Search() {
 	{{ query := State(ctx, "") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Shards</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Search</h1>
-			<input type="text" class="query" placeholder="Search the words" { Bind(query)... }/>
-			<span class="spinner" hidden?={ !results.Pending() }>searching…</span>
-			<span class="failed">{ results.Failed() }</span>
-			<div class="first">
-				@results.Component(query, 5)
-			</div>
-			<div class="second">
-				@results.Component(query, 2)
-			</div>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Shards</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Search</h1>
+	<input type="text" class="query" placeholder="Search the words" { Bind(query)... }/>
+	<span class="spinner" hidden?={ !results.Pending() }>searching…</span>
+	<span class="failed">{ results.Failed() }</span>
+	<div class="first">
+		@results.Component(query, 5)
+	</div>
+	<div class="second">
+		@results.Component(query, 2)
+	</div>
 }
 
 // Results lists at most limit words that contain query. On a render again

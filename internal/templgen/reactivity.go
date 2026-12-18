@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/a-h/templ/parser/v2"
 	"github.com/yspoof/templstack/internal/render"
 )
 
@@ -240,7 +241,7 @@ func (r *rewriter) foreignSpreads() []edit {
 			names += ", " + strconv.Quote(k.attr)
 		}
 		refuse := func(p position, msg string) {
-			r.errs = append(r.errs, Error{File: r.f.templPath, Line: int(p.line) + 1, Column: int(p.col) + 1, Msg: "<" + el.name + "> has " + msg})
+			r.errs = append(r.errs, r.templateError(parser.Position{Line: p.line, Col: p.col}, "<"+el.name+"> has "+msg))
 		}
 		for _, p := range el.computed {
 			for _, k := range managed {

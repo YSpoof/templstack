@@ -21,17 +21,17 @@ type Post struct {
 	Files []ui.StoredFile
 }
 
-// Saved is a post the function saved, and the files it attached.
+// Saved is a post the function saved, as the page shows it, and the files
+// it attached.
 type Saved struct {
 	Title string
 	Files []Attached
 }
 
 // Attached is a file of a saved post: its name and its real size, the
-// store's.
+// store's, in KiB as ready text (an int64 does not travel to the browser).
 type Attached struct {
-	Name string
-	Size int64
+	Name, Size string
 }
 
 const (
@@ -190,19 +190,19 @@ func save(cx *ui.Cx, in Post) error {
 		}
 		a.state = "attached"
 		taken = append(taken, a)
-		attached = append(attached, Attached{Name: a.name, Size: a.size})
+		attached = append(attached, Attached{Name: a.name, Size: kib(a.size)})
 	}
 	assets.saved = slices.Insert(assets.saved, 0, Saved{Title: title, Files: attached})[:min(len(assets.saved)+1, maxSaved)]
 	cx.Redirect("/")
 	return nil
 }
 
-// saved returns the posts saved, the newest first.
-func saved() []Saved {
+// savedPosts is the list of posts saved, the newest first, for the page.
+var savedPosts = ui.NewResource0("directuploads.saved", func(cx *ui.Cx) ([]Saved, error) {
 	assets.Lock()
 	defer assets.Unlock()
-	return slices.Clone(assets.saved)
-}
+	return slices.Clone(assets.saved), nil
+})
 
 // kib writes a byte count in KiB.
 func kib(n int64) string { return fmt.Sprintf("%d KiB", (n+1023)/1024) }

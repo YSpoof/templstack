@@ -53,5 +53,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of index.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/marks/section.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"section\\\">A section</h1><p><a href=\\\"/section/inner\\\">A page in the section</a></p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/marks/section.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"section\\\">A section</h1><p><a href=\\\"/section/inner\\\">A page in the section</a></p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

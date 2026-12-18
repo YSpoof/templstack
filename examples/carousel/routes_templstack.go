@@ -103,7 +103,7 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Carousel()
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Carousel()))
 	}, nil))
 	return templstackMux
 })
@@ -250,6 +250,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/{$}": "github.com/yspoof/templstack/examples/carousel.Carousel",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

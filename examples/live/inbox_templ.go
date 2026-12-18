@@ -44,17 +44,36 @@ func Inbox() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/live.Inbox", signIn, accountNames, signOut, send, progress); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		toast := State(ctx, "")
 		percent := State(ctx, 0)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Inbox</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Inbox</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Inbox</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Inbox</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -84,17 +103,23 @@ func Inbox() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, account := range accounts {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "feb7a976.7", accountNames); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, account := range accountNames.Get(templstackref.Consumed(ctx)) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<option value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(account).Resolve(ctx)
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(account).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/live/inbox.templ`, Line: 34, Col: 29}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/live/inbox.templ`, Line: 29, Col: 27}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -102,12 +127,12 @@ func Inbox() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(account)
+			var templ_7745c5c3_Var4 string
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(account)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/live/inbox.templ`, Line: 34, Col: 41}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/live/inbox.templ`, Line: 29, Col: 39}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -115,6 +140,12 @@ func Inbox() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</select> <button class=\"sign-in\">Sign in</button></form>")
 		if templ_7745c5c3_Err != nil {
@@ -270,7 +301,7 @@ func Inbox() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "%</p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "%</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -312,12 +343,12 @@ func Messages() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var5 string
-			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(account)
+			var templ_7745c5c3_Var6 string
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(account)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/live/inbox.templ`, Line: 59, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/live/inbox.templ`, Line: 52, Col: 31}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -325,12 +356,12 @@ func Messages() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var6 string
-			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(messages(account)))
+			var templ_7745c5c3_Var7 string
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(messages(account)))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/live/inbox.templ`, Line: 59, Col: 68}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/live/inbox.templ`, Line: 52, Col: 68}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -347,6 +378,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of inbox.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("feb7a976", "[[(signOut) => async () => { (await signOut.call()); }, [\"p\"]], [(send) => async () => { (await send.call(\"ann\")); }, [\"p\"]], [(send) => async () => { (await send.call(\"bob\")); }, [\"p\"]], [(toast) => (e) => { toast.set(e.detail()); }, [\"st\"]], [(toast) => toast.get(), [\"st\"]], [(progress, percent) => async () => { (await progress.each((p) => { percent.set(p); })); }, [\"p\", \"si\"]], [(percent) => $.itoa(percent.get()), [\"si\"]]]")
-	templstackref.RegisterCaptures("feb7a976", [][]string{{"p"}, {"p"}, {"p"}, {"st"}, {"st"}, {"p", "si"}, {"si"}})
+	templstackui.RegisterScript("feb7a976", "[[(signOut) => async () => { (await signOut.call()); }, [\"p\"]], [(send) => async () => { (await send.call(\"ann\")); }, [\"p\"]], [(send) => async () => { (await send.call(\"bob\")); }, [\"p\"]], [(toast) => (e) => { toast.set(e.detail()); }, [\"st\"]], [(toast) => toast.get(), [\"st\"]], [(progress, percent) => async () => { (await progress.each((p) => { percent.set(p); })); }, [\"p\", \"si\"]], [(percent) => $.itoa(percent.get()), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((accountNames) => accountNames.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_account = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<option value=\\\"\";\n    o += b.esc(((account) => account)(v_account));\n    o += \"\\\">\";\n    o += b.esc(((account) => account)(v_account));\n    o += \"</option>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]]]")
+	templstackref.RegisterCaptures("feb7a976", [][]string{{"p"}, {"p"}, {"p"}, {"st"}, {"st"}, {"p", "si"}, {"si"}, {"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/live.Inbox", "(() => {\nreturn [(c0, c1, c2, c3, c4) => (b) => {\nlet o = \"\";\nconst v_toast = b.state(\"t\", (\"\"));\nconst v_percent = b.state(\"i\", (0n));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Inbox</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Inbox</h1><form\";\no += b.formAttrs(c0);\no += \"><select name=\\\"Account\\\">\";\no += b.block(\"feb7a976.7\", [c1]);\no += \"</select> <button class=\\\"sign-in\\\">Sign in</button></form><button class=\\\"sign-out\\\"\";\no += b.on(\"e\", \"click\", \"feb7a976.0\", [c2]);\no += \">Sign out</button> <button class=\\\"send-ann\\\"\";\no += b.on(\"e\", \"click\", \"feb7a976.1\", [c3]);\no += \">Send to ann</button> <button class=\\\"send-bob\\\"\";\no += b.on(\"e\", \"click\", \"feb7a976.2\", [c3]);\no += \">Send to bob</button><div class=\\\"inbox\\\">\";\no += b.island(\"component\", [\"live.inbox\", \"live\"], [], null);\no += \"</div><p class=\\\"toast\\\" role=\\\"status\\\"\";\no += b.on(\"w\", \"live:arrived/server\", \"feb7a976.3\", [v_toast]);\no += \">\";\no += b.text(\"feb7a976.4\", [v_toast]);\no += \"</p><p class=\\\"progress\\\"\";\no += b.on(\"t\", \"mount\", \"feb7a976.5\", [c4, v_percent]);\no += \">Job: \";\no += b.text(\"feb7a976.6\", [v_percent]);\no += \"%</p>\";\nreturn o;\n}, [\"F\", \"q\", \"p\", \"p\", \"p\"]];\n})()", "($q) => {\nreturn [[1, []]];\n}", []string{"signIn", "accountNames", "signOut", "send", "progress"}, func() []any { return []any{signIn, accountNames, signOut, send, progress} })
 }

@@ -85,14 +85,24 @@ func TestBindOptionMarkers(t *testing.T) {
 	mustPanic(t, func() { ref.BindRef(ctx, b, rx.Lazy) })
 }
 
+// mustPanic fails the test unless f panics with a message of rx or ref.
 func mustPanic(t *testing.T, f func()) {
 	t.Helper()
+	if msg := recoverText(f); !strings.HasPrefix(msg, "r") {
+		t.Errorf("panic %q", msg)
+	}
+}
+
+// recoverText runs f and returns the text of its panic, "" when it does
+// not panic.
+func recoverText(f func()) (message string) {
 	defer func() {
-		if r := recover(); r == nil || !strings.HasPrefix(r.(string), "r") {
-			t.Errorf("panic %v", r)
+		if p := recover(); p != nil {
+			message = fmt.Sprint(p)
 		}
 	}()
 	f()
+	return ""
 }
 
 // A trigger writes kind t with its name and options, in the canonical
@@ -143,14 +153,9 @@ func TestForeignCaptureNamesItsKind(t *testing.T) {
 		{rx.Ref(other), "capture 0 is an element reference created by another render; an element reference belongs to"},
 		{rx.State(other, 1), "capture 0 is a signal created by another render; a signal belongs to"},
 	} {
-		func() {
-			defer func() {
-				msg := fmt.Sprint(recover())
-				if !strings.Contains(msg, c.want) {
-					t.Errorf("panic %q, want %q", msg, c.want)
-				}
-			}()
-			ref.OnRef(ctx, "click", "0000000a.0", func() {}, c.capture)
-		}()
+		msg := recoverText(func() { ref.OnRef(ctx, "click", "0000000a.0", func() {}, c.capture) })
+		if !strings.Contains(msg, c.want) {
+			t.Errorf("panic %q, want %q", msg, c.want)
+		}
 	}
 }

@@ -56,6 +56,7 @@ func servePage(page func(r *http.Request) templ.Component, errorPages link.Error
 			return
 		}
 		noteEntry(r)
+		r = withMode(r, routeMode(r))
 		// One that formPost passed as a data request is one here too, also
 		// when ServerNavigation changed in between.
 		if _, checked := r.Context().Value(dataKey{}).(*http.Request); checked || isData(r) {
@@ -154,6 +155,12 @@ func privateCache(h http.Header) {
 	}
 }
 
+// errorPageKey marks the context of an error page's render
+// (renderErrorPage): the render is not of its route's page, so it carries
+// nothing of the route's view (render.Context.RouteView: the descriptors of
+// the forms the view reaches, its development record).
+type errorPageKey struct{}
+
 // errNoPage is what renderPage returns for a page function that returned
 // NoPage.
 var errNoPage = errors.New("ui: the path names no page")
@@ -167,6 +174,10 @@ func renderErrorPage(errorPages link.ErrorPages, r *http.Request, status int, bu
 	if errorPages == nil || r.Context().Err() != nil {
 		return rendered{}, errNoPage
 	}
+	// An error page is a page of its own, with the runtime, and not its
+	// route's page: nothing of the route's view goes with it.
+	r = withMode(r, "")
+	r = r.WithContext(context.WithValue(r.Context(), errorPageKey{}, true))
 	for _, errorPage := range errorPages(r, status) {
 		out, err := renderPage(func(*http.Request) templ.Component {
 			c := errorPage()
@@ -207,9 +218,20 @@ func renderErrorPage(errorPages link.ErrorPages, r *http.Request, status int, bu
 func renderPage(page func(r *http.Request) templ.Component, r *http.Request, build, policy string) (out rendered, err error) {
 	defer dropCookies(r, &err)()
 	defer recoverPanic(&err)
-	rc := &render.Context{RouteView: routeView(r)}
+	mode := pageMode(r.Context())
+	rc := &render.Context{BrowserView: mode == link.SSROff}
+	if r.Context().Value(errorPageKey{}) == nil {
+		rc.RouteView = routeView(r)
+	}
 	rc.KeepTable()
-	ctx, hs := withHead(withBuild(render.With(r.Context(), rc), build))
+	keepViewGens(rc, r) // viewnav.go
+	base := r.Context()
+	if emptyRegion(r, mode) {
+		// The frame document's render with no reads (PageRegion): the layouts
+		// around an empty region, which the runtime fills (pagemode.go).
+		base = context.WithValue(base, viewSlotKey{}, []render.ResourceRead(nil))
+	}
+	ctx, hs := withHead(withBuild(render.With(base, rc), build))
 	ctx, links := withCodeLinks(ctx)
 	// The request that page and ui.Request see carries the render context.
 	rc.Request = r.WithContext(ctx)
@@ -254,7 +276,11 @@ func renderPage(page func(r *http.Request) templ.Component, r *http.Request, bui
 	if render.Dev && hs.frame != "" {
 		hs.parts = frameParts(buf.Bytes(), hs, table, rc.Cuts(), rc.Token(), templ.GetNonce(ctx))
 	}
-	html, err := finishHead(render.PlaceTable(buf.Bytes(), rc.SignalTable()), hs, rc, policy)
+	html := buf.Bytes()
+	if !noRuntime(ctx) {
+		html = render.PlaceTable(html, rc.SignalTable())
+	}
+	html, err = finishHead(html, hs, rc, policy)
 	if err != nil {
 		return rendered{}, err
 	}
@@ -285,8 +311,8 @@ func Wrap(outer, inner templ.Component) templ.Component {
 // Scripts returns the script element that loads the browser runtime, after
 // a modulepreload link for each module the runtime loads at start, among
 // them the code modules of the sections behind middleware whose code the
-// page uses (see Assets), so the
-// browser asks for them all while it reads the page. Put it in the head of
+// page uses (see Assets) and, on a page marked ssr=false, its view's
+// module, so the browser asks for them all while it reads the page. Put it in the head of
 // the document. In a page render it announces the render's
 // token, the program's build, which the page's X-Templstack-Page header repeats,
 // and the digest of the page's head, which has to be equal on two pages for
@@ -314,35 +340,71 @@ func Wrap(outer, inner templ.Component) templ.Component {
 // (recoverScript). The links and it are left out of the answer to a
 // navigation in place (a request with X-Templstack-Navigate: 1), whose
 // runtime loaded the modules already;
-// the rest of the page, the head digest included, is the same.
+// the rest of the page, the head digest included, is the same. In the
+// render of a page marked csr=false it writes nothing, so the page carries
+// no head or frame attribute either: a runtime that asks for it loads it as
+// a document.
+//
+// A render writes it once: a second call in the same page render, as a
+// layout-less Go page's own call inside the framework's document, writes
+// nothing (firstCall).
 func Scripts() templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-		// In development mode the attribute holds the identity of the build
-		// that rendered the page: the runtime reloads when the event stream
-		// (see Assets) names another one, also when the first message it
-		// receives already comes from a restarted process.
-		dev := ""
-		if render.Dev {
-			dev = ` data-templstack-dev="` + templ.EscapeString(buildID) + `"`
+		if !firstCall(ctx, func(hs *headState) *bool { return &hs.scripts }) {
+			return nil
 		}
-		// Under a content security policy with nonces the element needs the
-		// render's nonce, which templ.WithNonce puts in the context.
-		nonce := ""
-		if n := templ.GetNonce(ctx); n != "" {
-			nonce = ` nonce="` + templ.EscapeString(n) + `"`
-		}
-		exprs, pages, named := generatedNames(ctx)
-		names := ""
-		if named {
-			names = ` data-templstack-exprs="` + exprs + `" data-templstack-pages="` + pages + `"`
-		}
-		links := ""
-		if !navigating(ctx) {
-			links = preloadLinks(nonce) + generatedLinks(exprs, pages, nonce) + codeLinksMark(ctx, nonce) + recoverScript(ctx, nonce)
-		}
-		_, err := io.WriteString(w, links+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+names+`></script>`)
-		return err
+		return writeScripts(ctx, w)
 	})
+}
+
+// writeScripts writes what Scripts writes.
+func writeScripts(ctx context.Context, w io.Writer) error {
+	if noRuntime(ctx) {
+		return nil // a csr=false page: no runtime at all
+	}
+	// In development mode the attribute holds the identity of the build
+	// that rendered the page: the runtime reloads when the event stream
+	// (see Assets) names another one, also when the first message it
+	// receives already comes from a restarted process.
+	dev := ""
+	if render.Dev {
+		dev = ` data-templstack-dev="` + templ.EscapeString(buildID) + `"`
+	}
+	// Under a content security policy with nonces the element needs the
+	// render's nonce, which templ.WithNonce puts in the context.
+	nonce := ""
+	if n := templ.GetNonce(ctx); n != "" {
+		nonce = ` nonce="` + templ.EscapeString(n) + `"`
+	}
+	exprs, pages, named := generatedNames(ctx)
+	names := ""
+	if named {
+		names = ` data-templstack-exprs="` + exprs + `" data-templstack-pages="` + pages + `"`
+	}
+	links := ""
+	if !navigating(ctx) {
+		links = preloadLinks(nonce) + generatedLinks(exprs, pages, nonce) + viewLink(ctx, nonce) + codeLinksMark(ctx, nonce) + recoverScript(ctx, nonce)
+	}
+	_, err := io.WriteString(w, links+runtimeScriptStart()+nonce+render.TokenAttribute(ctx)+buildAttribute(ctx)+headAttribute(ctx)+dev+workerAttribute(ctx)+visitorAttribute(ctx)+names+`></script>`)
+	return err
+}
+
+// firstCall reports whether the page render of ctx has not written the
+// part that written selects of its head state yet, and records that it
+// has: the first call of ui.Scripts or ui.Styles in a render writes, a
+// second writes nothing. A render without a head state, outside a page's
+// handler, writes every call.
+func firstCall(ctx context.Context, written func(*headState) *bool) bool {
+	hs, ok := ctx.Value(headKey{}).(*headState)
+	if !ok {
+		return true
+	}
+	done := written(hs)
+	if *done {
+		return false
+	}
+	*done = true
+	return true
 }
 
 // generatedNames returns the names under which a page rendered in ctx
@@ -363,8 +425,7 @@ func generatedNames(ctx context.Context) (exprs, pages string, named bool) {
 // runtime directory, the addresses the runtime imports them at, each with
 // nonce, the attribute or "".
 func generatedLinks(exprs, pages, nonce string) string {
-	dir := AssetsPath + runtimeDir() + "/"
-	return `<link rel="modulepreload" href="` + dir + exprs + `"` + nonce + `><link rel="modulepreload" href="` + dir + pages + `"` + nonce + `>`
+	return modulePreload(exprs, nonce) + modulePreload(pages, nonce)
 }
 
 // recoverScript returns the element of recover.js

@@ -1,0 +1,8 @@
+package pageviews
+
+// CtxValue reads a value of ctx.
+//
+//templstack:page
+templ CtxValue() {
+	<p>{ ctx.Value(viewerKey{}).(string) }</p>
+}

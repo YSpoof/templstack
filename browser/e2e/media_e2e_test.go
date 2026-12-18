@@ -71,7 +71,9 @@ func paintedShare(c *cdp, selector string) float64 {
 		Height float64 `json:"height"`
 	}
 	rect := c.evaluate(`(async () => {
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const painted = Promise.withResolvers();
+  requestAnimationFrame(() => requestAnimationFrame(painted.resolve));
+  await painted.promise;
   const r = document.querySelector(` + "`" + selector + "`" + `).getBoundingClientRect();
   return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
 })()`)
@@ -131,20 +133,21 @@ func TestMediaControlsAfterKeptMoveInTheBrowser(t *testing.T) {
 	}
 	before := c.evaluate(`(async () => {
   const radio = document.querySelector("#radio");
-  while (radio.readyState < 4) await new Promise((resolve) => setTimeout(resolve, 25));
+  while (radio.readyState < 4) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 25); return promise; })();
   radio.muted = true;
   await radio.play();
-  while (radio.currentTime < 0.2) await new Promise((resolve) => setTimeout(resolve, 25));
+  while (radio.currentTime < 0.2) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 25); return promise; })();
   globalThis.e2eRadio = radio;
   globalThis.e2ePauses = 0;
   radio.addEventListener("pause", () => globalThis.e2ePauses++);
   globalThis.e2eRecords = [];
   new MutationObserver((records) => e2eRecords.push(...records.map((r) => r.attributeName))).observe(radio, { attributes: true });
-  const shown = new Promise((resolve) => document.addEventListener("templstack:navigate", resolve, { once: true }));
+  const shown = Promise.withResolvers();
+  document.addEventListener("templstack:navigate", shown.resolve, { once: true });
   const time = radio.currentTime;
   document.querySelector("#toTwo").click();
-  await shown;
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await shown.promise;
+  await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 300); return promise; })();
   return time;
 })()`)
 	var seen struct {
@@ -170,7 +173,7 @@ func TestMediaControlsAfterKeptMoveInTheBrowser(t *testing.T) {
 	kept := paintedShare(c, "#radio")
 	c.evaluate(`(async () => {
   const bare = document.querySelector("#bare");
-  while (bare.readyState < 4) await new Promise((resolve) => setTimeout(resolve, 25));
+  while (bare.readyState < 4) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 25); return promise; })();
   return true;
 })()`)
 	fresh := paintedShare(c, "#bare")

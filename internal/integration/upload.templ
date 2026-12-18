@@ -7,6 +7,7 @@ import "github.com/yspoof/templstack/ui"
 // empty, as HTML requires.
 //
 //templstack:page
+//templstack:server fixture: a multipart form with a file input, which a view cannot fill
 templ Upload() {
 	{{ v := upload.Values(UploadInput{}) }}
 	<section class="card" id="upload">

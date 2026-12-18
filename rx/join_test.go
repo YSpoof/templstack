@@ -34,10 +34,8 @@ func TestJoinTwoRefs(t *testing.T) {
 		t.Errorf("one ref: %v", items)
 	}
 	token, _, _ := strings.Cut(own.Items()[0].Value.(string), " ")
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "refs 0 and 1 on one element") || strings.Contains(msg, token) {
-			t.Errorf("panic %q, token %q", msg, token)
-		}
-	}()
-	Join(own, forwarded).Items()
+	msg := mustPanic(t, func() { Join(own, forwarded).Items() })
+	if !strings.Contains(msg, "refs 0 and 1 on one element") || strings.Contains(msg, token) {
+		t.Errorf("panic %q, token %q", msg, token)
+	}
 }

@@ -1,0 +1,11 @@
+package kit
+
+// Feed is the shard's component.
+templ Feed() {
+	<p>feed</p>
+}
+
+// Status reads the shard's state: a view that calls it holds the shard.
+templ Status() {
+	<p class="status" aria-busy?={ feed.Pending() }>{ feed.Failed() }</p>
+}

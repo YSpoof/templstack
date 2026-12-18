@@ -1,0 +1,54 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// labelled declares a ref and state of its own and spreads the attributes
+// it is given beside its own.
+templ labelled(attrs templ.Attributer, s string) {
+	{{ own := Ref(ctx) }}
+	{{ seen := State(ctx, s) }}
+	<label { own.Attr()... }>{ seen.Get() }</label>
+	<input { attrs... }/>
+	<button type="button" { on.Click(func() { own.Click() })... }>pick</button>
+}
+
+// PageRefs puts refs and derived values before, between and after state:
+// at page level, in a block, in keyed rows, in children and in a
+// component, with handlers that act on them inside and outside the block.
+//
+//templstack:page
+templ PageRefs() {
+	{{ dlg := Ref(ctx) }}
+	{{ n := State(ctx, 2) }}
+	{{ d := Derived(ctx, n.Get()*3) }}
+	{{ list := State(ctx, []string{"a", "b"}) }}
+	<dialog { dlg.Attr()... }>{ d.Get() }</dialog>
+	<button type="button" { on.Click(func() { dlg.ShowModal(); n.Set(n.Get() + 1) })... }>open</button>
+	if n.Get() > 1 {
+		{{ inner := Ref(ctx) }}
+		{{ half := Derived(ctx, n.Get()/2) }}
+		{{ k := State(ctx, "k") }}
+		<p { inner.Attr()... } title={ half.Get() }>{ k.Get() } { d.Get() }</p>
+		<button type="button" { on.Click(func() { inner.ScrollIntoView(); dlg.Close() })... }>see</button>
+	}
+	<ul>
+		for _, x := range list.Get() {
+			<li data-templstack-key={ x }>
+				{{ row := Ref(ctx) }}
+				<b { row.Attr()... }>{ x }</b>
+				<button type="button" { on.Click(func() { row.Focus() })... }>{ x }</button>
+			</li>
+		}
+	</ul>
+	{{ field := Ref(ctx) }}
+	@labelled(field.Attr(), "first")
+	@shell("refs", 1) {
+		{{ kid := Ref(ctx) }}
+		<i { kid.Attr()... }>{ d.Get() }</i>
+	}
+	{{ last := State(ctx, 7) }}
+	<button type="button" { on.Click(func() { field.Focus() })... }>{ last.Get() }</button>
+}

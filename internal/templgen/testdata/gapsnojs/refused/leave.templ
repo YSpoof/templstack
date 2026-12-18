@@ -1,0 +1,10 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Leaving uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Leaving() {
+	<form { ConfirmLeave(true, "Leave?")... }></form>
+}

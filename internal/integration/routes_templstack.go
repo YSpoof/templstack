@@ -168,7 +168,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_posts, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /print", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Print()
+		return templstackui.Document(templstackui.PageRegion(Print()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -433,6 +433,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/notes/edit":       "github.com/yspoof/templstack/internal/integration/notes.Edit",
 		"/posts":            "github.com/yspoof/templstack/internal/integration/posts.Index",
 		"/posts/{id}":       "github.com/yspoof/templstack/internal/integration/posts.Post",
+		"/print":            "github.com/yspoof/templstack/internal/integration.Print",
 		"/profile":          "github.com/yspoof/templstack/internal/integration.profile",
 		"/search":           "github.com/yspoof/templstack/internal/integration.Search",
 		"/searching":        "github.com/yspoof/templstack/internal/integration.Searching",

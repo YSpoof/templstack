@@ -58,11 +58,12 @@ func TestPublish(t *testing.T) {
 	if answer.Status != http.StatusNoContent || answer.Redirect() != "/other" {
 		t.Errorf("publish: %d to %q, want 204 to /other", answer.Status, answer.Redirect())
 	}
-	if page := c.Get("/other"); !strings.Contains(page.Body, `Published: the whole sentence`) {
-		t.Errorf("the other page does not show the note:\n%s", page.Body)
+	// The published text sits between the markers of its resource read.
+	if page := c.Get("/other"); !strings.Contains(page.Body, `Published: <!--ts$`) || !strings.Contains(page.Body, `-->the whole sentence<!--/ts$`) {
+		t.Errorf("the other page does not show the note:\n%.600s", page.Body)
 	}
-	if lastDraft() != "" {
-		t.Errorf("the draft %q stayed after publishing", lastDraft())
+	if home := c.Get("/").Body; strings.Contains(home, "the whole sentence</textarea>") || strings.Contains(home, `"t","the whole sentence"`) {
+		t.Errorf("the draft stayed after publishing:\n%.600s", home)
 	}
 	exprs := c.Get("/_templstack/exprs.js").Body
 	for _, want := range []string{

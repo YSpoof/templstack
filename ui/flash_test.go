@@ -87,8 +87,8 @@ func flashPage(then func(ctx context.Context) templ.Component) http.Handler {
 	})
 }
 
-// getWith gets / from h with the cookie header cookie, in development mode
-// over localhost unless the test switched it off.
+// getWith gets /items from h with the cookie header cookie, in development
+// mode over localhost unless the test switched it off.
 func getWith(h http.Handler, cookie string) *httptest.ResponseRecorder {
 	r := localRequest(http.MethodGet, "/items")
 	if cookie != "" {
@@ -290,7 +290,7 @@ func TestFlashRefused(t *testing.T) {
 			mustPanic(t, "kind "+kind, func() { Flash(r.Context(), kind, "x") }, "ui.Flash: the kind")
 		}
 		for _, text := range []string{"", "\xff", longFlash} {
-			msg := mustPanicText(t, func() { Flash(r.Context(), "info", text) })
+			msg := mustPanic(t, "text", func() { Flash(r.Context(), "info", text) })
 			if !strings.HasPrefix(msg, "ui.Flash: the text") || strings.Contains(msg, "secret") || strings.Contains(msg, "\xff") {
 				t.Errorf("text panic %q", msg)
 			}

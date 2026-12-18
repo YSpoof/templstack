@@ -1,0 +1,12 @@
+package nogen
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+)
+
+// Broken does not generate: the duration of on.Debounce is no constant.
+templ Broken(d time.Duration) {
+	<button type="button" { on.Click(func() {}, on.Debounce(d))... }>broken</button>
+}

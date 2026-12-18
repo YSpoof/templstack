@@ -28,7 +28,7 @@ func TestElementByID(t *testing.T) {
 		if js.Source != want.source {
 			t.Errorf("%s:\n got %s\nwant %s", key, js.Source, want.source)
 		}
-		if got := captureNames(js); !slices.Equal(got, want.captures) {
+		if got := varNames(js.Captures); !slices.Equal(got, want.captures) {
 			t.Errorf("%s: captures %v, want %v", key, got, want.captures)
 		}
 	}

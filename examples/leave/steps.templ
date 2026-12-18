@@ -13,7 +13,7 @@ import (
 //templstack:page
 templ Steps() {
 	{{ name := State(ctx, "") }}
-	{{ kept := lastStep() }}
+	{{ kept := lastStep.Get(ctx) }}
 	<h1>New item</h1>
 	if kept != "" {
 		<p class="kept">Continue the kept creation? { kept }</p>

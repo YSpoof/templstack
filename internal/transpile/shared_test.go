@@ -76,12 +76,38 @@ func TestSharedSources(t *testing.T) {
 		if js.Source != want.source {
 			t.Errorf("%s:\n got %s\nwant %s", key, js.Source, want.source)
 		}
-		if got := captureNames(js); !slices.Equal(got, want.captures) {
+		if got := varNames(js.Captures); !slices.Equal(got, want.captures) {
 			t.Errorf("%s: captures %v, want %v", key, got, want.captures)
 		}
 		if len(js.FloatProducts) != 0 {
 			t.Errorf("%s: FloatProducts %v, want none", key, js.FloatProducts)
 		}
+	}
+}
+
+// TestNilArguments: an untyped nil given for a slice parameter is an empty
+// slice at every call of a translated function, a shared function, a
+// literal called in place and a function variable, as at a package
+// function's (callArgsOf).
+func TestNilArguments(t *testing.T) {
+	for key, want := range map[string]string{
+		"sharedNil":    "(last) => () => { const tally = (xs) => { last.set($.length(xs)); }; tally([]); }",
+		"literalNil":   "(last) => () => { last.set(((xs) => { return $.length(xs); })([])); }",
+		"localFuncNil": "(last) => () => { let size = (xs) => { return $.length(xs); }; last.set(size([])); }",
+	} {
+		if js, err := sharedCase(t, key); err != nil || js.Source != want {
+			t.Errorf("%s:\n got %s, %v\nwant %s", key, js.Source, err, want)
+		}
+	}
+}
+
+// TestHandlerTimes: x *= y on floats stays accepted in a handler, which
+// only the browser runs; where the server runs the code too it is refused
+// (testdata/rejected, testdata/stmts), since Go may fuse the product.
+func TestHandlerTimes(t *testing.T) {
+	want := "(fa, fb, fx) => () => { let v = fa.get(); v = (v * fb.get()); fx.set((v + 1)); }"
+	if js, err := sharedCase(t, "handlerTimes"); err != nil || js.Source != want {
+		t.Errorf("handlerTimes:\n got %s, %v\nwant %s", js.Source, err, want)
 	}
 }
 
@@ -138,16 +164,16 @@ func TestSharedRejected(t *testing.T) {
 // as At; an assignment that keeps a variable from being shared is At.
 func TestSharedErrors(t *testing.T) {
 	pkg := load(t, rejectedPackage)
-	upperA, upperB := toUpperCall(t, pkg, `"a"`), toUpperCall(t, pkg, `"b"`)
+	upperA, upperB := toTitleCall(t, pkg, `"a"`), toTitleCall(t, pkg, `"b"`)
 	for _, c := range []struct {
 		key, prefix string
 		at          token.Pos
 	}{
-		{"call", "in function upper: calling strings.ToUpper", upperA},
-		{"byName", "in function upper: calling strings.ToUpper", upperA},
-		{"chain", "in function clearText: calling strings.ToUpper", upperB},
-		{"twiceA", "in function upper: calling strings.ToUpper", upperA},
-		{"twiceB", "in function upper: calling strings.ToUpper", upperA},
+		{"call", "in function upper: calling strings.ToTitle", upperA},
+		{"byName", "in function upper: calling strings.ToTitle", upperA},
+		{"chain", "in function clearText: calling strings.ToTitle", upperB},
+		{"twiceA", "in function upper: calling strings.ToTitle", upperA},
+		{"twiceB", "in function upper: calling strings.ToTitle", upperA},
 		{"pkg", "in function readRate: using package variable rate", token.NoPos},
 	} {
 		e := findCase(t, pkg, c.key)
@@ -226,21 +252,8 @@ func checkAssignmentAt(t *testing.T, pkg *gosrc.Package) {
 	}
 }
 
-func funcDecl(t *testing.T, pkg *gosrc.Package, name string) *ast.FuncDecl {
-	t.Helper()
-	for _, f := range pkg.Files {
-		for _, d := range f.Decls {
-			if fd, ok := d.(*ast.FuncDecl); ok && fd.Name.Name == name {
-				return fd
-			}
-		}
-	}
-	t.Fatalf("no function %s", name)
-	return nil
-}
-
-// toUpperCall finds the call strings.ToUpper(arg) of testdata/rejected.
-func toUpperCall(t *testing.T, pkg *gosrc.Package, arg string) token.Pos {
+// toTitleCall finds the call strings.ToTitle(arg) of testdata/rejected.
+func toTitleCall(t *testing.T, pkg *gosrc.Package, arg string) token.Pos {
 	t.Helper()
 	var found token.Pos
 	for _, f := range pkg.Files {
@@ -249,7 +262,7 @@ func toUpperCall(t *testing.T, pkg *gosrc.Package, arg string) token.Pos {
 			if !ok || len(c.Args) != 1 {
 				return true
 			}
-			if sel, ok := c.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "ToUpper" {
+			if sel, ok := c.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "ToTitle" {
 				if lit, ok := c.Args[0].(*ast.BasicLit); ok && lit.Value == arg {
 					found = c.Pos()
 				}
@@ -258,7 +271,7 @@ func toUpperCall(t *testing.T, pkg *gosrc.Package, arg string) token.Pos {
 		})
 	}
 	if !found.IsValid() {
-		t.Fatalf("no strings.ToUpper(%s)", arg)
+		t.Fatalf("no strings.ToTitle(%s)", arg)
 	}
 	return found
 }

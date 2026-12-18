@@ -25,15 +25,11 @@ import (
 // calls BindContentRef itself. options are Bind's, written after the payload:
 // data-ts-model="TOKEN [SIGNAL] OPTIONS".
 func BindRef[T ~string | ~bool | ~int | ~float64](ctx context.Context, s rx.Signal[T], options ...rx.BindOption) templ.Attributer {
-	var attrs templ.OrderedAttributes
-	if v := reflect.ValueOf(s.Get()); checkbox("rx.Bind", v, options) {
-		attrs = templ.OrderedAttributes{{Key: "checked", Value: v.Bool()}, model(ctx, "rx.Bind", nil, s)}
-	} else {
-		attrs = templ.OrderedAttributes{{Key: "value", Value: render.Format(s.Get())}, model(ctx, "rx.Bind", options, s)}
-	}
-	liveAttrs(ctx, attrs, 0, nil, []any{s})
-	return attrs
+	return fieldAttrs(ctx, bind, reflect.ValueOf(s.Get()), options, s)
 }
+
+// bind is the name of the binding in the messages.
+const bind = "rx.Bind"
 
 // checkbox reports whether v, a bound value, is a bool, which a checkbox
 // shows. It panics on options there, in the message of call, the template's
@@ -54,8 +50,7 @@ func checkbox(call string, v reflect.Value, options []rx.BindOption) bool {
 // the content between the textarea's tags, selected on the matching
 // option, the input's value or checked, from the same value.
 func BindContentRef[T ~string | ~bool | ~int | ~float64](ctx context.Context, s rx.Signal[T], options ...rx.BindOption) templ.Attributer {
-	checkbox("rx.Bind", reflect.ValueOf(s.Get()), options) // panics on options for a checkbox
-	return templ.OrderedAttributes{model(ctx, "rx.Bind", options, s)}
+	return fieldContent(ctx, bind, reflect.ValueOf(s.Get()), options, s)
 }
 
 // OpenRef is the generated form of Bind, BindAt and BindField on a details
@@ -80,7 +75,7 @@ func BindGroupRef(ctx context.Context, s rx.Signal[string], value string) templ.
 	attrs := templ.OrderedAttributes{
 		{Key: "value", Value: value},
 		{Key: "checked", Value: s.Get() == value},
-		model(ctx, "rx.Bind", nil, s, value),
+		model(ctx, bind, nil, s, value),
 	}
 	liveAttrs(ctx, attrs, 1, nil, []any{s})
 	return attrs

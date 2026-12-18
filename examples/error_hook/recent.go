@@ -43,11 +43,16 @@ func remember(r *http.Request, f ui.Failure) {
 	}
 }
 
-// lastFailures returns the failures kept, the newest first.
-func lastFailures() []failure {
+// failures is the failures kept, the newest first, for the page. A resource
+// is an endpoint: anyone the package's middleware admits reads it, with or
+// without the page, and this package has none, as a demonstration. An
+// application's errors are for its operators: keep the resource in a
+// package behind a middleware that checks them (examples/middleware); a
+// check in the page or in a layout does not cover it.
+var failures = ui.NewResource0("errorhook.failures", func(cx *ui.Cx) ([]failure, error) {
 	recent.Lock()
 	defer recent.Unlock()
 	list := slices.Clone(recent.list)
 	slices.Reverse(list)
-	return list
-}
+	return list, nil
+})

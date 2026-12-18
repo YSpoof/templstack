@@ -207,19 +207,13 @@ func shadowParam(mine, theirs []string) string {
 // escapedForm writes segments in the page list's form, each name escaped
 // as a link escapes it.
 func escapedForm(segments []string) string {
-	var out []string
-	for _, s := range segments {
-		switch {
-		case isMulti(s):
-			s = "{...}"
-		case isParam(s):
-			s = "{}"
-		default:
-			s = url.PathEscape(s)
+	segments = slices.Clone(segments)
+	for i, s := range segments {
+		if !isParam(s) {
+			segments[i] = url.PathEscape(s)
 		}
-		out = append(out, s)
 	}
-	return "/" + strings.Join(out, "/")
+	return pageForm(segments)
 }
 
 // linkName names the link of f: the directory path in CamelCase, a

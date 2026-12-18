@@ -16,6 +16,7 @@ import (
 // exist is the not-found page.
 //
 //templstack:page
+//templstack:server fixture: a post looked up in Go and the head set from it, rendered by the server
 templ Post(id int) {
 	{{ p, ok := find(id) }}
 	if ok {

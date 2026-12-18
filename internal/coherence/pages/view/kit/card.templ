@@ -1,0 +1,26 @@
+package kit
+
+import "strconv"
+
+// Card renders its parts, reads its values, passes a part and the whole
+// options on.
+templ Card(o CardOptions) {
+	<article title={ o.Title }>
+		<h3>{ o.Title } { strconv.Itoa(o.Count) }</h3>
+		@o.Actions
+		@cardFrame(o.Footer)
+		@cardFooter(o)
+	</article>
+}
+
+templ cardFooter(o CardOptions) {
+	<footer>
+		@o.Footer
+	</footer>
+}
+
+templ cardFrame(c templ.Component) {
+	<div>
+		@c
+	</div>
+}

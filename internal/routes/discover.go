@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"path"
 	"slices"
 	"strconv"
@@ -54,6 +55,20 @@ type dir struct {
 	// package the tree's links package, and linksWhere its file and line.
 	links      token.Pos
 	linksWhere string
+	// server is set by //templstack:server above the package clause of a
+	// file: the server alone renders the package's pages; serverReason is
+	// the words after the first such mark.
+	server       bool
+	serverReason string
+}
+
+// runtimePath is the package path that the functions of d's package carry
+// at run time: main for a root that is a command, else the import path.
+func (d *dir) runtimePath() string {
+	if d.Rel == "" && d.Package == "main" {
+		return "main"
+	}
+	return d.ImportPath
 }
 
 // param is a path parameter: declared by a directory, or a parameter of a
@@ -87,6 +102,15 @@ func (p param) written() string {
 	return p.typ
 }
 
+// ref writes the named type of p as a generated file refers to it: by the
+// alias of its package among aliases, by import path, or bare.
+func (p param) ref(aliases map[string]string) string {
+	if alias := aliases[p.pkg]; alias != "" {
+		return alias + "." + p.tname
+	}
+	return p.tname
+}
+
 // fn is a function marked by a directive.
 type fn struct {
 	kind  kind
@@ -100,6 +124,14 @@ type fn struct {
 	// word is root or bare on a page or a layout that leaves the layouts
 	// above it out, publiccode on a middleware that guards no code, or "".
 	word string
+	// mode is the page mode of a page, ssr=false or csr=false, or "" for
+	// the default; at is the position of its directive, for messages.
+	mode string
+	at   token.Pos
+	// server is set on a page whose doc comment holds //templstack:server,
+	// and reason is the words after it.
+	server bool
+	reason string
 	// methods are the methods a handler answers, GET answering HEAD too;
 	// none means every method.
 	methods []string
@@ -125,8 +157,6 @@ type tree struct {
 	// page addresses in a slash, and slashWhere its file and line.
 	slash      token.Pos
 	slashWhere string
-	// routes are the checked routes the handler serves (Output.Pages).
-	routes []*route
 }
 
 func newTree(config Config, dirs []Dir) (*tree, error) {
@@ -238,10 +268,12 @@ func packageNames(file *ast.File) []*ast.Ident {
 	return names
 }
 
-// directive is one //templstack: comment: its word and what follows.
+// directive is one //templstack: comment: its word and what follows, as
+// words and as written.
 type directive struct {
 	word string
 	args []string
+	rest string
 	pos  token.Pos
 }
 
@@ -254,6 +286,7 @@ func parseDirective(c *ast.Comment) (directive, bool) {
 	dv := directive{pos: c.Slash}
 	if fields := strings.Fields(text); len(fields) > 0 {
 		dv.word, dv.args = fields[0], fields[1:]
+		dv.rest = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), dv.word))
 	}
 	return dv, true
 }
@@ -290,6 +323,7 @@ func (t *tree) readFile(d *dir, f File) {
 			}
 			k, known := kinds[dv.word]
 			fd := docs[group]
+			_, _, wordsMsg := pageWords(dv.args)
 			switch {
 			case dv.word == "param":
 				t.dirParam(d, f, dv)
@@ -298,14 +332,16 @@ func (t *tree) readFile(d *dir, f File) {
 			case dv.word == "attach":
 				t.attachDirective(d, f, dv)
 			case dv.word == "server":
-				t.serverDirective(f, dv, fd)
+				t.serverDirective(d, f, dv, fd)
 			case dv.word == "notfound":
 				t.errorAt(c.Slash, "//templstack:notfound is replaced by //templstack:error: write //templstack:error above templ Name(status int), "+
 					"which renders for a path that names no page (status 404) and for a page that fails (status 500)")
 			case !known:
 				t.errorAt(c.Slash, "unknown directive //templstack:"+dv.word)
-			case (k == pageKind || k == layoutKind) && (len(dv.args) > 1 || len(dv.args) == 1 && dv.args[0] != "root" && dv.args[0] != "bare"):
-				t.errorAt(c.Slash, "//templstack:"+dv.word+" takes no word or one of root, bare: //templstack:"+dv.word+" root renders inside the root layout only, //templstack:"+dv.word+" bare with no layout above")
+			case k == pageKind && wordsMsg != "":
+				t.errorAt(c.Slash, wordsMsg)
+			case k == layoutKind && (len(dv.args) > 1 || len(dv.args) == 1 && dv.args[0] != "root" && dv.args[0] != "bare"):
+				t.errorAt(c.Slash, wordsMessage("layout"))
 			case k == handlerKind && !methodList(withoutOpen(dv.args)):
 				t.errorAt(c.Slash, "//templstack:handler takes HTTP methods in upper case, each once, and last the word open for an endpoint that other sites may call, "+
 					"such as //templstack:handler GET POST or //templstack:handler POST open; without methods every method reaches the handler")
@@ -325,7 +361,7 @@ func (t *tree) readFile(d *dir, f File) {
 				t.errorAt(c.Slash, "function "+fd.Name.Name+" has a second templstack directive")
 			default:
 				marked[fd] = true
-				t.function(d, f, fd, k, dv.args)
+				t.function(d, f, fd, k, dv)
 			}
 		}
 	}
@@ -402,24 +438,21 @@ func (t *tree) packageDirective(d *dir, f File, dv directive) {
 
 // serverDirective checks //templstack:server, which keeps a page rendered by
 // the server only: in the doc comment of a page, beside //templstack:page,
-// or above the package clause, for the pages of the package. The template
-// generator reads it (templgen's page check); fd is the function whose doc
-// comment holds it, or nil.
-func (t *tree) serverDirective(f File, dv directive, fd *ast.FuncDecl) {
-	page := false
-	if fd != nil {
-		for _, c := range fd.Doc.List {
-			if other, ok := parseDirective(c); ok && other.word == "page" {
-				page = true
-			}
-		}
-	}
+// or above the package clause, for the pages of the package; in the doc
+// comment of a component, it keeps the component out of the browser's
+// renders. Free words after it are its reason. The template generator
+// reads it (templgen's page check and servermark.go), and the page modes
+// refuse it on a page (checkMode); fd is the function whose doc comment
+// holds it, or nil.
+func (t *tree) serverDirective(d *dir, f File, dv directive, fd *ast.FuncDecl) {
 	switch {
-	case len(dv.args) > 0:
-		t.errorAt(dv.pos, "//templstack:server takes no arguments")
-	case dv.pos < f.Syntax.Package || page:
+	case dv.pos < f.Syntax.Package:
+		if !d.server {
+			d.server, d.serverReason = true, dv.rest
+		}
+	case fd != nil:
 	default:
-		t.errorAt(dv.pos, "//templstack:server marks a page: put it beside //templstack:page")
+		t.errorAt(dv.pos, "//templstack:server marks a page or a component: put it in the doc comment of one, or above the package clause")
 	}
 }
 
@@ -447,17 +480,34 @@ func (t *tree) dirParam(d *dir, file File, dv directive) {
 	case d.param != nil:
 		t.errorAt(pos, "directory "+d.Rel+" already declares parameter "+d.param.name+" at "+d.param.where)
 	default:
-		d.param = &param{name: args[0], typ: args[1], pkg: pkg, tname: tname, pos: pos, where: t.where(d, file.Name, pos)}
+		// The type as parsed, not as written: the word may hold a comment.
+		d.param = &param{name: args[0], typ: types.ExprString(expr), pkg: pkg, tname: tname, pos: pos, where: t.where(d, file.Name, pos)}
 	}
 }
 
+// serverMark reports whether the comment group g holds
+// //templstack:server, and returns the words after the first one.
+func serverMark(g *ast.CommentGroup) (marked bool, reason string) {
+	for _, c := range g.List {
+		if dv, ok := parseDirective(c); ok && dv.word == "server" {
+			return true, dv.rest
+		}
+	}
+	return false, ""
+}
+
 // function records a marked function after checking its signature.
-func (t *tree) function(d *dir, file File, fd *ast.FuncDecl, k kind, args []string) {
-	f := &fn{kind: k, name: fd.Name.Name, dir: d, file: file.Name, pos: fd.Name.Pos(), where: t.where(d, file.Name, fd.Name.Pos())}
-	if k == handlerKind {
+func (t *tree) function(d *dir, file File, fd *ast.FuncDecl, k kind, dv directive) {
+	args := dv.args
+	f := &fn{kind: k, name: fd.Name.Name, dir: d, file: file.Name, pos: fd.Name.Pos(), where: t.where(d, file.Name, fd.Name.Pos()), at: dv.pos}
+	switch k {
+	case handlerKind:
 		f.open = isOpen(args)
 		f.methods = methods(withoutOpen(args))
-	} else {
+	case pageKind:
+		f.word, f.mode, _ = pageWords(args)
+		f.server, f.reason = serverMark(fd.Doc)
+	default:
 		f.word = strings.Join(args, "")
 	}
 	if f.name == "_" {

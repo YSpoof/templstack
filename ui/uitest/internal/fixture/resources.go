@@ -40,6 +40,50 @@ var RefreshPosts = ui.NewProc0("fixture.refreshPosts", func(cx *ui.Cx) bool {
 	return true
 })
 
+// Ride refreshes the resources mode names (Posts for "posts", Visits for
+// "visits", both for "both"), on top of that fails with 409 for "fail",
+// redirects to /signin for "redirect" and refreshes the page for "page":
+// a procedure whose answer carries the shown sets of the resources it
+// declares, List besides. It returns mode.
+var Ride = ui.NewProc1("fixture.ride", func(cx *ui.Cx, mode string) string {
+	switch mode {
+	case "posts":
+		cx.Refresh(Posts)
+	case "visits":
+		cx.Refresh(Visits)
+	case "both":
+		cx.Refresh(Posts, Visits)
+	case "fail":
+		cx.Refresh(Posts)
+		cx.Fail(http.StatusConflict)
+	case "redirect":
+		cx.Refresh(Posts)
+		cx.Redirect("/signin")
+	case "page":
+		cx.Refresh(Posts)
+		cx.RefreshPage()
+	}
+	return mode
+}, ui.Refreshes(List, Posts, Visits))
+
+// RideNote refreshes Posts and stays: a form whose submission in place
+// carries the shown sets of Posts.
+var RideNote = ui.NewForm("fixture.rideNote", func(cx *ui.Cx, in DialogInput) error {
+	cx.Refresh(Posts)
+	cx.Stay()
+	return nil
+}, ui.Refreshes(Posts))
+
+// Visits is a live resource; its result is 0.
+var Visits = ui.NewResource0("fixture.visits", func(cx *ui.Cx) (int, error) { return 0, nil }, ui.Live())
+
+// Mine is a live resource scoped by the visitor's cookie acct: only
+// ui.InvalidateFor with that account reaches its pages. Its result is the
+// account.
+var Mine = ui.NewResource0("fixture.mine", func(cx *ui.Cx) (string, error) {
+	return ui.Cookie(cx.Context(), "acct"), nil
+}, ui.Live(ui.Audience(func(ctx context.Context) string { return ui.Cookie(ctx, "acct") })))
+
 // postsKey is the key of the posts page's expression table, which the
 // generator writes for a templ file; this page is Go, so it registers its
 // own: a text that reads Posts.
@@ -64,6 +108,29 @@ func postsPage() http.Handler {
 			}
 			// A reactive read, as generated code writes it.
 			return ref.TextRef(postsKey+".0", len(Posts.Get(ref.Consumed(ctx), n)), Posts).Render(ctx, w)
+		}))
+	})
+	return inTree(page)
+}
+
+// liveKey is the key of the expression table of the live page, as postsKey
+// is of the posts page.
+const liveKey = "5e5e0002"
+
+func init() {
+	gen.RegisterScript(liveKey, `[[(visits) => visits.get(), ["q"]], [(mine) => mine.get(), ["q"]]]`)
+}
+
+// livePage serves /live: Visits and Mine, each a consumer read as a
+// reactive read is generated, so the page's table carries the generation of
+// each live resource.
+func livePage() http.Handler {
+	page := ui.Page(func(r *http.Request) templ.Component {
+		return templ.Join(ui.Scripts(), templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			if err := ref.TextRef(liveKey+".0", Visits.Get(ref.Consumed(ctx)), Visits).Render(ctx, w); err != nil {
+				return err
+			}
+			return ref.TextRef(liveKey+".1", Mine.Get(ref.Consumed(ctx)), Mine).Render(ctx, w)
 		}))
 	})
 	return inTree(page)

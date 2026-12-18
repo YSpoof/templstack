@@ -1,0 +1,50 @@
+package view
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+)
+
+// PackageComponents calls components of package kit: plain values, and
+// state with a handler in a branch.
+templ PackageComponents(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Label(s)
+		@kit.Counter(s)
+	}
+}
+
+// PackageStruct passes kit.Card a person in a keyed row: kit.Card reads
+// both fields, by name, so the block builds.
+templ PackageStruct(people []kit.Person) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, p := range people {
+			<p data-templstack-key={ p.Name }>
+				@kit.Card(p)
+			</p>
+		}
+	}
+}
+
+// PackageHandle passes kit.Fav the procedure Rename, as the handle.
+templ PackageHandle(s string) {
+	{{ shown := State(ctx, true) }}
+	{{ out := State(ctx, s) }}
+	if shown.Get() {
+		@kit.Fav(Rename, out)
+	}
+}
+
+// UnreadKit shows each person's name through kit.Name: the email is shown
+// nowhere, so the block stops.
+templ UnreadKit(people []kit.Person) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, p := range people {
+			@kit.Name(p)
+		}
+	}
+}

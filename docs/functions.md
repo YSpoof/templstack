@@ -2,8 +2,8 @@
 
 A reactive expression, a handler and a called function may call functions: the
 ones declared in the same package, the exported ones of the other packages of
-the same module, the mapped calls of packages `strings` and `strconv`, and
-`ParseInt` and `ParseDecimal`. `docs/expressions.md` has the
+the same module, the methods of their types (see "Methods"), the mapped calls
+of packages `strings` and `strconv`, and `ParseInt` and `ParseDecimal`. `docs/expressions.md` has the
 rest of the vocabulary and the rules every expression follows.
 
 ## Package functions
@@ -36,10 +36,13 @@ translated as before. The function's parameters and locals are no captures.
 
 A called function:
 
-- has no receiver, no type parameters, no variadic parameter, and exactly one
-  result, unnamed;
-- takes and returns value types only: `bool`, `int`, `float64`, `string`,
-  structs, slices, and named types of these, such as `type Cents int`;
+- has no type parameters and exactly one result, unnamed (a method: see
+  "Methods"; a variadic parameter: see "Variadic functions");
+- takes and returns value types only: `bool`, `int` and the other integer
+  types but `uintptr` (`docs/values.md`), `float64`, `string`, structs,
+  slices, and named types of these, such as `type Cents int`; a parameter
+  may also be a function of such values, given a function value
+  (`docs/values.md`, "Function values");
 - reads only its parameters, its locals and the package's constants: a
   variable of any package is rejected, so no signal, procedure, shard, form
   or element reference reaches the body, and it cannot navigate (`ui.Go`,
@@ -52,13 +55,14 @@ A called function:
   the one translated.
 
 Otherwise its body accepts what a function literal's body accepts
-(`docs/expressions.md`), `switch` included. A method (`order.Total()`,
-`Order.Total(order)`), a function of another module or of the standard library
-other than the mapped calls below (see "Functions of other packages"), and a
-function used as a value (`f := lineTotal`) are rejected.
+(`docs/expressions.md`), `switch` included. A function of another module or of
+the standard library other than the mapped calls below (see "Functions of other
+packages"), and a function used as a value other than as an argument of a
+function parameter (`f := lineTotal`) are rejected.
 
 A rejection inside a called function is reported at the call in the
-template. The message names the function and the construct, and ends with the
+template. The message names the function (or the method, `in method
+Order.Total:`) and the construct, and ends with the
 construct's own place: its file, line and column, or its template's when the
 function is declared in a template. Every expression that reaches the function
 reports it:
@@ -72,7 +76,8 @@ The rejections, with their tests in
 
 ```
 calling generic function pick
-calling variadic function sum
+parameter ps of pointers of type []*int
+in function grown: append to xs, which holds a slice from elsewhere
 calling split, which does not return exactly one result
 calling named, which has a named result
 parameter s of show of type rx.Signal[int]
@@ -108,6 +113,100 @@ func fused(a, b, c float64) float64 { return float64(a*b) + c } // accepted
 func raw(a, b, c float64) float64 { return a*b + c }            // rejected: write float64(a * b)
 ```
 
+## Variadic functions
+
+A called function or method may end with a variadic parameter of a value
+type, `func joined(prefix string, parts ...string) string`. As in Go, the body
+sees the values as one slice of that type: `len(parts)`, `parts[i]`, `range
+parts`, and passing them on as `joined(prefix, parts...)`. A call gives none,
+one or many values, `joined("x")`, `joined("x", a, b)`, or a slice with `...`,
+`joined("x", names...)`, which the body receives as it is. No values give a
+nil slice, which behaves as an empty one (`docs/values.md`). The body may not
+append to the parameter, whose array may be the caller's (`append to parts,
+which holds a slice from elsewhere`); a parameter of a type that does not
+travel is rejected as any parameter is (`parameter ps of pointers of type
+[]*int`). A variadic function literal, a variadic function value and a
+variadic shared function variable stay rejected. Programs:
+`internal/transpile/testdata/run/variadics.go`.
+
+## Methods
+
+A method with a value receiver is called as a function whose first parameter
+is the receiver: `order.Total()` and the method expression
+`Order.Total(order)` are `Order$Total(order)` in the JavaScript. It is
+declared on a named type of the module whose underlying type is a value type:
+a struct, `int`, `float64`, `string`, `bool`, a slice of those, or a named type
+of these. Its body follows every rule of a called function, the receiver
+counting as a parameter, and a rejection in it names the method:
+
+```go
+// money.go
+type Money struct{ Cents int }
+
+func (m Money) Label() string { return "$" + strconv.Itoa(m.Cents/100) + "," + pad(m.Cents%100) }
+
+type Cents int
+
+func (c Cents) Double() Cents { return c * 2 }
+```
+
+```templ
+<p>{ price.Get().Label() }</p>
+<p>{ rx.Format(int(Cents(qty.Get()).Double().Double())) }</p>
+```
+
+The receiver may be any expression of the type: a variable, a field
+(`order.Customer.Name()`, the field captured on its own as a field path), an
+element (`rows[i].Label()`), the result of another call (`a.B().C()`). A method
+may call other methods and functions, inside translated functions too; methods
+and functions that call each other back are rejected as recursion. Two types
+with a method of the same name, and a method and a function of the same name,
+are separate functions: `Money$Label`, `Phase$Label`, `Total`. A method of a
+type of another package of the module follows "Functions of other packages":
+its body is public, and it is named after its package, `masks$Mask$Apply`.
+
+The receiver is a copy, as in Go. A method that assigns to its receiver's
+field changes its own copy only; the caller's value stays:
+
+```go
+func (m Money) Doubled() int {
+	m.Cents *= 2 // m is the method's copy
+	return m.Cents
+}
+```
+
+A method promoted from an embedded field, `card.Label()` for
+`type Card struct{ Money }`, is called on that field: `Money$Label(card_Money)`,
+with `card.Money` captured as a field path. A struct with an embedded field is
+no value type, so `card` itself never reaches the browser; it must be a variable
+of the template or a field path of one.
+
+Rejected, with their tests in `internal/transpile/testdata/rejected/methods.go`:
+
+```
+the method Bill.Add has a pointer receiver: a template calls methods with value receivers only; declare it on Bill, or write a function
+calling billp.Total through a pointer is not supported in a reactive expression; pass the value
+calling stringer.String through an interface, whose method is chosen at run time, is not supported in a reactive expression; call it on a value of its concrete type
+calling card.Total, promoted through the embedded pointer *Bill, is not supported in a reactive expression
+calling card.Get, promoted from the unexported embedded field inner, is not supported in a reactive expression
+calling method Box.Get of the generic type Box is not supported in a reactive expression
+receiver of Hidden.Len of type app.Hidden with the unexported field secret of app.Hidden is not supported in a reactive expression
+in method Bill.Rated: using package variable rate is not supported in a reactive expression
+in method Num.Odd: recursive call of Num.Even through Num.Odd is not supported in a reactive expression
+using method Bill.Total except to call it is not supported in a reactive expression
+```
+
+A pointer receiver may change the caller's value, which in the browser is a
+copy, so the page would differ from the server's. Pointers are no values the
+browser holds: a call through one, `p.Total()` with `p *Bill` or a method
+promoted through an embedded pointer, is rejected as reading a field through
+one is. A call through an interface (`fmt.Stringer`, an interface of the
+application) runs the method of the value's dynamic type, which the
+translation cannot know. Methods of the standard library and of other modules
+are rejected as their functions are (`calling d.String is not supported`).
+Templ does not call `String()` for `{ v }`; write `{ v.String() }`, which
+translates when `String` is such a method.
+
 ## Functions of other packages
 
 A reactive expression, a handler and a called function may also call an
@@ -135,6 +234,17 @@ constants, no recursion, no build constraints. It may call any function of its
 own package, exported or not, and the exported functions of the other packages
 of the module. The generator reads its body from the package's source, checked
 again with its bodies, only for a package a translated call reaches.
+
+The typed links of a route tree (`docs/routing.md`, "Typed links") are such
+functions: `links.PostsPost(p.ID)`, `links.TagsTag(name)` and
+`links.Files(parts...)` translate, panics included
+(`internal/transpile/testdata/run/links.go`). A link whose parameter has a type
+of the application, `links.ColorsColor(colors.Hex("e8590c"))`, is rejected
+(`calling links.ColorsColor, whose parameter hex has a type of the
+application`): it writes the value with `MarshalText` and checks it with
+`UnmarshalText`, which run on the server only. An optional parameter is a
+pointer, which does not travel (`parameter lang of links.Docs of type
+*string`).
 
 Only code that runs in the browser anyway may call them: a handler, an
 explicit reactive construct (`Derived`, `Effect`, a marker such as `Attr`),
@@ -198,7 +308,7 @@ uuid.NewString is not supported in a reactive expression`:
   change without the application's source changing;
 - the standard library beyond the mapped calls below: their Go source is the
   toolchain's, and the mapped helpers give Go's result where JavaScript
-  differs;
+  differs; the case, escape and URL calls of `docs/format.md` are mapped too;
 - the framework's own packages (`rx`, `ui`, `on` and the others of
   `github.com/yspoof/templstack`) beyond their mapped calls: their functions
   run on the server only, or have a browser form of their own.
@@ -212,10 +322,12 @@ imported under another name works too:
 | Call | Result on both sides |
 | --- | --- |
 | `strings.HasPrefix(s, p)`, `HasSuffix`, `Contains` | `bool` |
+| `strings.ContainsAny(s, chars)` | `bool`: whether `s` holds a code point of `chars`, `false` for an empty `chars` |
 | `strings.Index(s, sub)` | the offset of the first match in UTF-8 bytes, `0` for an empty `sub`, `-1` for none: `6` for `","` in `"é😀,5"` |
 | `strings.ReplaceAll(s, old, new)` | `new` inserted as it is, `$&` too; an empty `old` matches at the start and after each code point: `"-a-😀-"` for `"a😀"` and `"-"` |
 | `strings.Split(s, sep)` | `[""]` for an empty `s`; an empty `sep` cuts between code points, `[]` for an empty `s` |
 | `strings.TrimSpace(s)` | without Go's white space at both ends: tab, line feed, vertical tab, form feed, carriage return, space, U+0085, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; U+FEFF stays |
+| `strings.TrimPrefix(s, p)` | `s` without `p` once, when it starts with it |
 | `strings.Join(parts, sep)` | `""` for no parts |
 | `strconv.Itoa(n)` | decimal, `-9223372036854775808` for the smallest `int` |
 

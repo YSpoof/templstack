@@ -1,0 +1,17 @@
+package page
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/nojsforeign/kit"
+
+// Plain calls components of other packages of the module: each that needs
+// the runtime, or cannot be checked, is an error at its call.
+//
+//templstack:page csr=false
+templ Plain() {
+	@kit.Plain("plain")
+	@kit.Counter()
+	@kit.Card("card")
+	@kit.Framed()
+	@kit.Mounted()
+	@kit.Badge()
+	@templ.Raw("<i>raw</i>")
+}

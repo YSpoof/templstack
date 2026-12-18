@@ -46,11 +46,16 @@ func InPlace() SubmitOption {
 // extension, application/octet-stream when that gives none. Give it
 // several times for a field of several files.
 func File(field, filename string, content []byte) SubmitOption {
-	contentType := mime.TypeByExtension(path.Ext(filename))
-	if contentType == "" {
-		contentType = "application/octet-stream"
+	return FileType(field, filename, typeOf(filename), content)
+}
+
+// typeOf returns the content type of a file named filename, as File and
+// Direct state it.
+func typeOf(filename string) string {
+	if contentType := mime.TypeByExtension(path.Ext(filename)); contentType != "" {
+		return contentType
 	}
-	return FileType(field, filename, contentType, content)
+	return "application/octet-stream"
 }
 
 // FileType is File with the content type stated.
@@ -88,14 +93,15 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 			c.t.Fatalf("uitest.Submit: %q is no file field of form %s", f.field, name)
 		}
 	}
-	// The placements of Showing, checked before any request.
-	var pair, shards string
-	if len(c.showing) > 0 {
+	// The placements of Showing and the sets of ShowingResources, checked
+	// before any request.
+	var pairs url.Values
+	if len(c.showing)+len(c.showingResources) > 0 {
 		if !s.inPlace {
-			c.t.Fatalf("uitest.Submit: Showing needs InPlace: a document submission carries no shard")
+			c.t.Fatalf("uitest.Submit: Showing and ShowingResources need InPlace: a document submission carries no shard or resource")
 		}
 		var err error
-		if pair, shards, err = link.FormRiders(name, c.riders("uitest.Submit")); err != nil {
+		if pairs, err = link.FormRiders(name, c.riders("uitest.Submit"), c.reads()); err != nil {
 			c.t.Fatalf("uitest.Submit: %v", err)
 		}
 	}
@@ -103,18 +109,20 @@ func (c *Client) Submit(page string, form any, values url.Values, options ...Sub
 	if refused != nil {
 		return refused
 	}
-	if pair != "" {
-		values.Set(pair, shards) // withStored returned a copy
+	for pair, value := range pairs {
+		values[pair] = value // withStored returned a copy
 	}
 	kind := link.Submission
 	if s.inPlace {
 		kind = link.SubmissionInPlace
 	}
-	if len(fileFields) == 0 {
-		return c.send(http.MethodPost, target, kind, "application/x-www-form-urlencoded", []byte(browserValues(values).Encode()))
+	contentType, body := "application/x-www-form-urlencoded", []byte(browserValues(values).Encode())
+	if len(fileFields) > 0 {
+		contentType, body = multipartBody(values, fileFields, s.files)
 	}
-	contentType, body := multipartBody(values, fileFields, s.files)
-	return c.send(http.MethodPost, target, kind, contentType, body)
+	a := c.send(http.MethodPost, target, kind, contentType, body)
+	a.sent = c.readKeys("uitest.Submit")
+	return a
 }
 
 // browserLines writes the line breaks of a form's names and values as a

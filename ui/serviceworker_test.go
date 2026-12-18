@@ -328,3 +328,24 @@ func TestServiceWorkerRefuses(t *testing.T) {
 		}()
 	}
 }
+
+// In development mode the wrapper's own files are refused for a host name
+// that is not local, as Assets refuses every file below it: a page of
+// another site under a name of its own that resolves to the server's
+// address (DNS rebinding) reads neither the author's worker nor the build.
+func TestServiceWorkerRefusesDevHost(t *testing.T) {
+	setDev(t, true)
+	own := ServiceWorker(workerApp(), Worker{Source: "self.x = 1;\n"})
+	for _, path := range []string{"/_templstack/serviceWorker.js", "/_templstack/serviceWorkerBuild.js"} {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.Host = "rebind.example:8080"
+		rec := httptest.NewRecorder()
+		own.ServeHTTP(rec, r)
+		if rec.Code != http.StatusForbidden || strings.Contains(rec.Body.String(), currentBuild()) || strings.Contains(rec.Body.String(), "self.x") {
+			t.Errorf("%s for another host: %d %s", path, rec.Code, rec.Body)
+		}
+		if rec := workerGet(t, own, http.MethodGet, path, nil); rec.Code != http.StatusOK {
+			t.Errorf("%s for a local host: %d", path, rec.Code)
+		}
+	}
+}

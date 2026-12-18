@@ -1,0 +1,24 @@
+package view
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Cases of window handlers of server events in a block (serverevent.go):
+// a handle declared with a constant name, one set in init, a constant
+// ui.Event, each with options in the order the author wrote.
+
+// ServerEvents listens to server events inside a block over state.
+templ ServerEvents(s string) {
+	{{ shown := State(ctx, true) }}
+	{{ last := State(ctx, s) }}
+	if shown.Get() {
+		<p { on.Window(on.Event(heard, func(e Event) { last.Set(e.Detail()) }))... }>{ last.Get() }</p>
+		<p { on.Window(on.Event(lateHeard, func(e Event) { last.Set(s + e.Detail()) }, on.Once, on.Debounce(300*time.Millisecond)))... }></p>
+		<p { on.Window(on.Event(ui.Event("blocks:heard"), func(e Event) { last.Set(e.Detail()) }, on.Throttle(time.Second), on.Stop))... }></p>
+	}
+}

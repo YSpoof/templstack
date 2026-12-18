@@ -1,0 +1,8 @@
+package nojs
+
+import . "github.com/yspoof/templstack/rx"
+
+templ field() {
+	{{ v := LocalStorage(ctx, "v", "") }}
+	<input { Bind(v)... }/>
+}

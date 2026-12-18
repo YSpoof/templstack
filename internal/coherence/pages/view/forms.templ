@@ -1,0 +1,61 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// FormsPage writes forms with a control of every kind, the rows of one, an
+// instance in a block, a form passed to a component, the input a failed
+// submission gives back and a form shown again with its input.
+//
+//templstack:page
+templ FormsPage() {
+	{{ in := Profiles.Values(Profile{Name: "ann & <co>", Tags: []string{"go"}, Items: []Item{{Title: "first"}}}) }}
+	{{ other := Profiles.At("x y") }}
+	{{ open := State(ctx, true) }}
+	<form { Profiles.Attrs()... }>
+		<p { Profiles.ErrorFor("Name")... }>{ Profiles.Error("") }</p>
+		<input type="text" { Profiles.Field("Name")... }/>
+		<span role="alert" { Profiles.ErrorFor("Role")... }>{ Profiles.Error("Role") }</span>
+		<input type="number" { Profiles.Field("Age")... }/>
+		<input type="checkbox" value="true" { Profiles.Field("Agree")... }/>
+		<input type="text" { Profiles.Field("Tags")... }/>
+		<input type="hidden" { Profiles.Field("Agree")... }/>
+		<input type="hidden" { Profiles.Field("Role")... }/>
+		<input type="checkbox" value="a" { Profiles.Field("Tags")... }/>
+		<input type="checkbox" value="go" { Profiles.Field("Tags")... }/>
+		for _, role := range []string{"user", "boss"} {
+			<input type="radio" value={ role } { Profiles.Field("Role")... }/>
+		}
+		<select { Profiles.Field("Role")... }><option>user</option></select>
+		<textarea { Profiles.Field("Name")... }>{ in.Name }</textarea>
+		<input type="password" { Profiles.Field("Secret")... }/>
+		for i, item := range in.Items {
+			<input type="text" { Profiles.Field(Profiles.Name("Items", i, "Title"))... }/>
+			<i>{ item.Title }</i>
+		}
+		@formField(Profiles)
+		<p>{ in.Name }/{ in.Secret }/{ in.Role }</p>
+		<button disabled?={ Profiles.Pending() }>Save</button>
+	</form>
+	if open.Get() {
+		<form { other.Attrs()... }>
+			<input type="text" { other.Field("Name")... }/>
+			<p { other.ErrorFor("Name")... }>{ other.Error("Name") }</p>
+		</form>
+	}
+	<form { Again.Attrs()... }>
+		<input type="number" { Again.Field("Count")... }/>
+		<input type="checkbox" value="true" { Again.Field("Agree")... }/>
+		for _, n := range []int{1, 2, 3} {
+			<input type="checkbox" value={ n } { Again.Field("Picks")... }/>
+		}
+		<input type="text" { Again.Field("Note")... }/>
+	</form>
+}
+
+templ formField(f ui.Form[Profile]) {
+	<input type="email" { f.Field("Name")... }/>
+	<b { f.ErrorFor("Name")... }>{ f.Error("Name") }</b>
+}

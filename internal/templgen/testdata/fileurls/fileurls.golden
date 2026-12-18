@@ -1,0 +1,65 @@
+== warnings
+pages.templ:42:5: reads state but is rendered once on the server; the browser cannot render it again because its body has an expression the browser cannot run: static.URL(name): the file's name is not a constant: return the URL from the resource (static.URL(name) in the resource's function), or write the constant name (at pages.templ:43:14); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+pages.templ:51:5: reads state but is rendered once on the server; the browser cannot render it again because its body has an expression the browser cannot run: calling set.URL is not supported in a reactive expression (at pages.templ:52:14); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+== verdicts
+testdata/fileurls.Dynamic: stop=has an expression the browser cannot run: assets.Static.URL(name): the file's name is not a constant: return the URL from the resource (Static.URL(name) in the resource's function), or write the constant name (at pages.templ:35:13) navigation=
+testdata/fileurls.Home: stop= navigation=
+testdata/fileurls.KeyedPage: stop= navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/fileurls.Home
+(() => {
+const k0 = () => (b, v_title) => {
+let o = "";
+o += "<figure><img src=\"";
+o += b.esc(b.url(($.file("84f2d68ce23885f1"))));
+o += "\" alt=\"\"><figcaption>";
+o += b.esc(((title) => title)(v_title));
+o += "</figcaption></figure>";
+return o;
+};
+return [() => (b) => {
+let o = "";
+o += "<img src=\"";
+o += b.esc(b.url(($.file("bf55727459cffd65"))));
+o += "\" alt=\"\"><link rel=\"stylesheet\" href=\"";
+o += b.esc(b.url(($.file("b71ad69060d5629f"))));
+o += "\">";
+o += b.component(k0, ("a"));
+return o;
+}, []];
+})();
+// github.com/yspoof/templstack/internal/templgen/testdata/fileurls.KeyedPage
+(() => {
+return [() => (b) => {
+let o = "";
+o += "<ul>";
+{
+  const s1 = (["a", "b"]);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_it = s1[i1];
+    o += "<li data-templstack-key=\"";
+    o += b.esc(((it) => (($.file("77ff78e66199fe76") + "#") + it))(v_it));
+    o += "\">";
+    o += b.esc(((it) => it)(v_it));
+  o += "</li>";
+  }
+}
+o += "</ul><ul>";
+{
+  const s1 = (["a", "b"]);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_it_2 = s1[i1];
+    o += b.component("4fd67b35.2", ((it) => it)(v_it_2));
+  }
+}
+o += "</ul>";
+return o;
+}, []];
+})();
+== pages_templ.go
+import templstackui "github.com/yspoof/templstack/ui/gen"
+templstackui.RegisterScript("4fd67b35", "[[(c0) => (b) => {\nlet o = \"\";\nif (((shown) => shown.get())(c0)) {\n  o += \"<img src=\\\"\";\n  o += b.esc(b.url(($.file(\"bf55727459cffd65\"))));\n  o += \"\\\" alt=\\\"\\\"> <a href=\\\"\";\n  o += b.esc(b.url(($.file(\"cb8564799bc433a4\"))));\no += \"\\\">doc</a>\";\n}\nreturn o;\n}, [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((items) => items.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_it = s1[i1];\n    b.row(o.length, ((it) => (($.file(\"77ff78e66199fe76\") + \"#\") + it))(v_it));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((it) => (($.file(\"77ff78e66199fe76\") + \"#\") + it))(v_it));\n    o += \"\\\">\";\n    o += b.esc(((it) => it)(v_it));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [() => (b, v_title) => {\nlet o = \"\";\no += \"<li data-templstack-key=\\\"\";\no += b.esc(((title) => (($.file(\"fe97eb9db337283b\") + \"#\") + title))(v_title));\no += \"\\\">\";\no += b.esc(((title) => title)(v_title));\no += \"</li>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((items) => items.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_it = s1[i1];\n    o += b.component(\"4fd67b35.2\", ((it) => it)(v_it));\n  }\n}\nreturn o;\n}, [\"s[t]\"]]]")
+templstackui.RegisterFile("bf55727459cffd65", assets.Static, "logo.png", "github.com/yspoof/templstack/internal/templgen/testdata/fileurls/pages.templ:16:13")
+templstackui.RegisterFile("b71ad69060d5629f", static, "app.css", "github.com/yspoof/templstack/internal/templgen/testdata/fileurls/pages.templ:17:32")
+templstackui.RegisterFile("cb8564799bc433a4", static, "doc.pdf", "github.com/yspoof/templstack/internal/templgen/testdata/fileurls/pages.templ:26:13")
+templstackui.RegisterFile("77ff78e66199fe76", assets.Static, "row.png", "github.com/yspoof/templstack/internal/templgen/testdata/fileurls/pages.templ:68:30")

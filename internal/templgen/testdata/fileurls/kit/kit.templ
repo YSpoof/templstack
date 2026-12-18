@@ -1,0 +1,15 @@
+package kit
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/fileurls/assets"
+
+// Card names a file of another package's set: its form, which blocks and
+// views of other packages copy, names it, so kit registers it.
+templ Card(title string) {
+	<figure><img src={ assets.Static.URL("card.png") } alt=""/><figcaption>{ title }</figcaption></figure>
+}
+
+// KeyedCard's element is keyed by a file's address: the blocks of other
+// packages that range it copy its key, which names the file.
+templ KeyedCard(title string) {
+	<li data-templstack-key={ assets.Static.URL("key.png") + "#" + title }>{ title }</li>
+}

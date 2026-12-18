@@ -1,11 +1,10 @@
 package main
 
-import "github.com/yspoof/templstack/ui"
-
-// Checkout redirects a page load with 303 See Other. The destination is an
-// absolute URL, which redirects.go admitted.
+// Checkout redirects a page load with 303 See Other: the resource it reads
+// calls cx.Redirect. The destination is an absolute URL, which visit.go
+// admitted.
 //
 //templstack:page
 templ Checkout() {
-	@ui.Redirect("https://pay.example/checkout")
+	<p>{ checkout.Get(ctx) }</p>
 }

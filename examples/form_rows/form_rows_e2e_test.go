@@ -489,7 +489,7 @@ func (c *cdp) waitReady() {
 // sleep waits d in the page's time, so nothing else of the test runs.
 func (c *cdp) sleep(d time.Duration) {
 	c.t.Helper()
-	c.evaluate(`new Promise((resolve) => setTimeout(resolve, ` + strconv.Itoa(int(d.Milliseconds())) + `))`)
+	c.evaluate(`(() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ` + strconv.Itoa(int(d.Milliseconds())) + `); return promise; })()`)
 }
 
 // focus focuses the element of selector.

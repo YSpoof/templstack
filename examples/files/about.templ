@@ -1,0 +1,15 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// About links back to Home, whose view renders the addresses of its files.
+//
+//templstack:page
+templ About() {
+	@ui.Head() {
+		<title>About · Files</title>
+	}
+	<h1>About</h1>
+	<p>Every address of a file names the content of the whole set.</p>
+	<p><a id="home" href="/">Home</a></p>
+}

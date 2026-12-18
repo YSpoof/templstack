@@ -1,0 +1,27 @@
+package servermark
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Badge renders on the server only, with the attributes its caller passes.
+//
+//templstack:server
+templ Badge(attrs templ.Attributer) {
+	<b { attrs... }>{ viewer(ctx) }</b>
+}
+
+// Pressed passes a ref's Attr joined with a handler, and a handler, to the
+// marked component, in its page and in a block: both stop as a call of a
+// marked component does, the handler being the caller's.
+//
+//templstack:page
+templ Pressed() {
+	{{ n := State(ctx, 0) }}
+	{{ r := Ref(ctx) }}
+	@Badge(Join(r.Attr(), on.Click(func() { n.Set(1) })))
+	if n.Get() > 0 {
+		@Badge(on.Click(func() { n.Set(2) }))
+	}
+}

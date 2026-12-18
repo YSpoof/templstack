@@ -1,5 +1,6 @@
 // Command ownworker shows an application's own service worker:
-// serviceWorker.js, embedded and given to ui.ServiceWorker as Source, imports
+// serviceWorker.js, embedded and given to the tree's generated ServiceWorker
+// as Source, imports
 // the build module the framework serves (version, buildFiles, publicFiles)
 // and precaches the listed icon. Regenerate its Go with
 //

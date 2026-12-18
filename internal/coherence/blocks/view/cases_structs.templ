@@ -1,0 +1,39 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+)
+
+// StructComponents builds PanelOptions at its calls of optionsPanel, with
+// a component of another package, a call with an argument read from state
+// and templ.NopComponent; optionsPanel renders a part, passes the whole
+// options on and reads the values.
+templ StructComponents(s string) {
+	{{ n := State(ctx, len(s)) }}
+	if n.Get() >= 0 {
+		@optionsPanel(PanelOptions{Title: s, Body: kit.Badge(s), Tail: templ.NopComponent})
+		@optionsPanel(PanelOptions{Tail: kit.Badge(strconv.Itoa(n.Get())), Count: n.Get(), Body: optionsPart(s)})
+	}
+}
+
+templ optionsPanel(o PanelOptions) {
+	<section title={ o.Title }>
+		{ strconv.Itoa(o.Count) }
+		@o.Body
+		@optionsTail(o)
+	</section>
+}
+
+templ optionsTail(o PanelOptions) {
+	<footer>
+		@o.Tail
+	</footer>
+}
+
+templ optionsPart(s string) {
+	<i>{ s }</i>
+}

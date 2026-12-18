@@ -1,0 +1,17 @@
+package allowed
+
+// Handled calls a component that reads a procedure and a form of its
+// package, hidden handles of its browser form: the server renders both, and
+// nothing in them needs the runtime.
+//
+//templstack:page csr=false
+templ Handled() {
+	@pendingForm()
+}
+
+templ pendingForm() {
+	<form { signup.Attrs()... }>
+		<input type="text" { signup.Field("Name")... }/>
+		<button aria-busy?={ save.Pending() }>save</button>
+	</form>
+}

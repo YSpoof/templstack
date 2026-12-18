@@ -1,0 +1,11 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/guardhandles/admin/kit"
+
+// Static renders kit.Plain, which refers to no table and reads no handle,
+// but is code of admin/kit: the page has no view.
+//
+//templstack:page
+templ Static() {
+	@kit.Plain("static")
+}

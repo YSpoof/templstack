@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Local uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Local() {
+	{{ s := LocalStorage(ctx, "l", "") }}
+	<p>{ s.Get() }</p>
+}

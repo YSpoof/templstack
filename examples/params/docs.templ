@@ -13,6 +13,7 @@ var greetings = map[string]string{"en": "Hello", "pt": "Olá"}
 // pointer, so it may be left out and is nil then.
 //
 //templstack:page
+//templstack:server its optional *string parameter does not travel to a view
 templ Docs(lang *string) {
 	{{ code := "en" }}
 	if lang != nil {

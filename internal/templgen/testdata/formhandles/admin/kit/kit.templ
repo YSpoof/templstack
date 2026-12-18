@@ -1,0 +1,8 @@
+package kit
+
+// Busy reads a procedure of admin in a reactive attribute, an entry of
+// this file's table, which only requests that passed admin's middleware
+// may load.
+templ Busy() {
+	<i hidden?={ !purge.Pending() }>busy</i>
+}

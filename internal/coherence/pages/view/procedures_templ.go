@@ -87,5 +87,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("715c4bb0", "[[(out, Rename) => async () => { out.set((await Rename.call(\"x\"))); }, [\"st\", \"p\"]], [(out) => out.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("715c4bb0", [][]string{{"st", "p"}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageProcedures", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_out = b.state(\"t\", (\"\"));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"715c4bb0.0\", [v_out, c0]);\no += \">go</button><p>\";\no += b.text(\"715c4bb0.1\", [v_out]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "() => {\nreturn [];\n}", Rename)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageProcedures", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_out = b.state(\"t\", (\"\"));\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"715c4bb0.0\", [v_out, c0]);\no += \">go</button><p>\";\no += b.text(\"715c4bb0.1\", [v_out]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"Rename"}, func() []any { return []any{Rename} })
 }

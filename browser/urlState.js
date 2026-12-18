@@ -37,22 +37,28 @@ const utf8 = new TextEncoder();
  * ignoreBOM keeps a leading byte order mark, as the server's unescape does.
  */
 const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+/** plain is ASCII text without "%". */
+const plain = /^[\x00-\x24\x26-\x7f]*$/;
 
 /**
  * decoded returns a query part with "+" as a space and escapes as UTF-8, or
- * null for a malformed escape or invalid UTF-8.
+ * null for a malformed escape or invalid UTF-8. A URL's query is ASCII, and
+ * as long as the server lets it be: ASCII without an escape is its own
+ * text, and an ASCII character its own byte, without a call for each.
  */
 const decoded = (part) => {
+  if (plain.test(part)) return part.replaceAll("+", " ");
   const bytes = [];
   for (let i = 0; i < part.length; i++) {
-    const c = part[i];
-    if (c === "%") {
+    const code = part.charCodeAt(i);
+    if (code === 0x25) {
       const hex = part.slice(i + 1, i + 3);
       if (!/^[0-9A-Fa-f]{2}$/.test(hex)) return null;
       bytes.push(parseInt(hex, 16));
       i += 2;
-    } else if (c === "+") bytes.push(32);
-    else bytes.push(...utf8.encode(c));
+    } else if (code === 0x2b) bytes.push(32);
+    else if (code < 0x80) bytes.push(code);
+    else bytes.push(...utf8.encode(part[i]));
   }
   try {
     return strict.decode(new Uint8Array(bytes));
@@ -181,6 +187,16 @@ export const writeFlag = (query, key, on) => {
 // Navigations that change only URL state (testdata/urlstate.json)
 
 /**
+ * otherPairs returns the pairs of query (without "?") whose key is none of
+ * keys, as text and in order, joined again.
+ */
+const otherPairs = (query, keys) =>
+  pairs(query)
+    .filter((pair) => !keys.includes(pair.key))
+    .map((pair) => pair.text)
+    .join("&");
+
+/**
  * onlyUrlState reports whether a navigation from current to destination
  * (URLs) changes only URL state of keys: the same origin and path, no
  * fragment, another URL, and the same other pairs, as text and in order.
@@ -188,12 +204,7 @@ export const writeFlag = (query, key, on) => {
 export const onlyUrlState = (destination, current, keys) => {
   if (keys.length === 0 || destination.origin !== current.origin || destination.pathname !== current.pathname) return false;
   if (destination.href.includes("#") || destination.href === current.href) return false;
-  const others = (url) =>
-    pairs(url.search.slice(1))
-      .filter((pair) => !keys.includes(pair.key))
-      .map((pair) => pair.text)
-      .join("&");
-  return others(destination) === others(current);
+  return otherPairs(destination.search.slice(1), keys) === otherPairs(current.search.slice(1), keys);
 };
 
 // ---------------------------------------------------------------------------
@@ -423,10 +434,7 @@ export const dropWrites = (document) => {
 export const withoutUrlState = (url, keys) => {
   const page = new URL(url.href.replace(/#.*$/, ""));
   if (keys.length === 0) return page.href;
-  const query = pairs(page.search.slice(1))
-    .filter((pair) => !keys.includes(pair.key))
-    .map((pair) => pair.text)
-    .join("&");
+  const query = otherPairs(page.search.slice(1), keys);
   page.search = query === "" ? "" : `?${query}`;
   return page.href;
 };

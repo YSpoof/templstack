@@ -165,7 +165,7 @@ func TestDirectOptionPanics(t *testing.T) {
 		}, "a row holds no struct"},
 	} {
 		name := "formsDirectPanic." + test.name
-		msg := mustPanicText(t, func() { test.make(name) })
+		msg := mustPanic(t, test.name, func() { test.make(name) })
 		if !strings.Contains(msg, fmt.Sprintf("form %q", name)) || !strings.Contains(msg, test.want) {
 			t.Errorf("%s: %s, want %q", test.name, msg, test.want)
 		}

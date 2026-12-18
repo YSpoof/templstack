@@ -1,0 +1,35 @@
+package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// HeadBlocks calls ui.Styles and ui.Script in blocks: it is no page, so
+// neither is an error.
+templ HeadBlocks() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() == 1 {
+		@ui.Styles()
+	}
+	if n.Get() == 2 {
+		@ui.Script("/a.js")
+	}
+}
+
+// ScriptPage calls ui.Script in its view.
+//
+//templstack:page
+templ ScriptPage() {
+	@ui.Script("/a.js")
+}
+
+// ScriptBlockPage calls ui.Script in a block of its view.
+//
+//templstack:page
+templ ScriptBlockPage() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@ui.Script("/a.js")
+	}
+}

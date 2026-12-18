@@ -339,7 +339,7 @@ func TestManyRowsCost(t *testing.T) {
 	c := openPage(t, srv.URL+"/many")
 	t.Logf("COST page bytes=%s", c.evaluate(`document.documentElement.outerHTML.length`))
 	click := func(id string) string {
-		return c.evaluate(`new Promise((resolve) => { performance.clearMeasures(); const t0 = performance.now(); document.querySelector("#` + id + `").click(); setTimeout(() => resolve(JSON.stringify([performance.now() - t0, ...` + quote(strings.Join(costSteps, " ")) + `.split(" ").map((name) => performance.getEntriesByName(name).reduce((sum, e) => sum + e.duration, 0))]))); })`)
+		return c.evaluate(`(() => { const { promise, resolve } = Promise.withResolvers(); performance.clearMeasures(); const t0 = performance.now(); document.querySelector("#` + id + `").click(); setTimeout(() => resolve(JSON.stringify([performance.now() - t0, ...` + quote(strings.Join(costSteps, " ")) + `.split(" ").map((name) => performance.getEntriesByName(name).reduce((sum, e) => sum + e.duration, 0))]))); return promise; })()`)
 	}
 	median := func(xs []float64) float64 {
 		slices.Sort(xs)
@@ -572,7 +572,7 @@ func (c *cdp) waitReady() {
 // sleep waits d in the page's time, so nothing else of the test runs.
 func (c *cdp) sleep(d time.Duration) {
 	c.t.Helper()
-	c.evaluate(`new Promise((resolve) => setTimeout(resolve, ` + strconv.Itoa(int(d.Milliseconds())) + `))`)
+	c.evaluate(`(() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ` + strconv.Itoa(int(d.Milliseconds())) + `); return promise; })()`)
 }
 
 // typeInto replaces the text of the field of selector with text, typed.

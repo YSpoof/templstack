@@ -100,8 +100,8 @@ func TestSearchAndPagesInTheBrowser(t *testing.T) {
 	c.noErrors()
 }
 
-// Adding a post is one call, then one request of the list's set, which
-// then shows the post at its top.
+// Adding a post is one request, the call: its answer carries the list's
+// set (ui.Refreshes), which then shows the post at its top.
 func TestAddRefreshesInTheBrowser(t *testing.T) {
 	srv, n := newServer(t)
 	c := openPage(t, srv.URL+"/")
@@ -109,8 +109,8 @@ func TestAddRefreshesInTheBrowser(t *testing.T) {
 	c.click(`#add`)
 	c.waitFor(rows + `.startsWith("Fresh post,Notes on apple,")`)
 	c.sleep(400 * time.Millisecond)
-	if got := n.String(); got != "1/1/1/0" {
-		t.Errorf("requests after an add: %s, want 1/1/1/0", got)
+	if got := n.String(); got != "1/0/1/0" {
+		t.Errorf("requests after an add: %s, want 1/0/1/0", got)
 	}
 	if got := c.evaluate(`document.querySelector("#title").value`); got != `""` {
 		t.Errorf("title after the add: %s", got)
@@ -279,7 +279,7 @@ func (c *cdp) waitReady() {
 // sleep waits d in the page's time, so nothing else of the test runs.
 func (c *cdp) sleep(d time.Duration) {
 	c.t.Helper()
-	c.evaluate(`new Promise((resolve) => setTimeout(resolve, ` + strconv.Itoa(int(d.Milliseconds())) + `))`)
+	c.evaluate(`(() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ` + strconv.Itoa(int(d.Milliseconds())) + `); return promise; })()`)
 }
 
 // click clicks the center of the element of selector, as a mouse does.

@@ -41,18 +41,37 @@ func WindowEvents() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/window_events.WindowEvents"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		lastKey := State(ctx, "")
 		online := State(ctx, true)
 		changes := State(ctx, 0)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Window events</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Window events</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Window events</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Window events</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -114,7 +133,7 @@ func WindowEvents() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span> times.</p></section></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span> times.</p></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -128,4 +147,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("3e68a5da", "[[(lastKey) => (e) => { lastKey.set(e.key()); }, [\"st\"]], [(online) => () => { online.set(false); }, [\"sb\"]], [(online) => () => { online.set(true); }, [\"sb\"]], [(changes) => () => { changes.set($.add(changes.get(), 1n)); }, [\"si\"]], [(lastKey) => $.cond((lastKey.get() === \"\"), \"none yet\", lastKey.get()), [\"st\"]], [(online) => $.cond(online.get(), \"online\", \"offline\"), [\"sb\"]], [(changes) => changes.get(), [\"si\"]]]")
 	templstackref.RegisterCaptures("3e68a5da", [][]string{{"st"}, {"sb"}, {"sb"}, {"si"}, {"st"}, {"sb"}, {"si"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/window_events.WindowEvents", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_lastKey = b.state(\"t\", (\"\"));\nconst v_online = b.state(\"b\", (true));\nconst v_changes = b.state(\"i\", (0n));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Window events</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Window events</h1><section\";\no += b.on(\"w\", \"keydown\", \"3e68a5da.0\", [v_lastKey]);\no += b.on(\"w\", \"offline\", \"3e68a5da.1\", [v_online]);\no += b.on(\"w\", \"online\", \"3e68a5da.2\", [v_online]);\no += b.on(\"d\", \"visibilitychange\", \"3e68a5da.3\", [v_changes]);\no += \"><p>Press a key anywhere on the page. The last one: <kbd class=\\\"lastKey\\\">\";\no += b.text(\"3e68a5da.4\", [v_lastKey]);\no += \"</kbd></p><p>The browser is <strong class=\\\"network\\\">\";\no += b.text(\"3e68a5da.5\", [v_online]);\no += \"</strong>.</p><p>The tab was hidden or shown <span class=\\\"changes\\\">\";\no += b.text(\"3e68a5da.6\", [v_changes]);\no += \"</span> times.</p></section>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

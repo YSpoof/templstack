@@ -105,7 +105,7 @@ func validKeys(text string) bool {
 // marker of kind (e, w or d) in the form a marker writes, or nil: the
 // options of handlerOptions, in that order, each once, separated by
 // commas, debounce:MS, throttle:MS and keys:KEYS with their argument, the
-// others without; no combination ValidHandlerOptions refuses.
+// others without; no combination combinationProblem refuses.
 func ValidHandlerOptions(kind, text string) error {
 	if kind != "e" && kind != "w" && kind != "d" {
 		return fmt.Errorf("kind %q takes no options", kind)
@@ -178,18 +178,39 @@ func ValidModelOptions(text string) error {
 // HandlerOptionsText returns options, each as an option of package on
 // writes itself, in the form a handler marker of kind carries: sorted in
 // the order of handlerOptions and joined by commas. It returns an error for
-// options that ValidHandlerOptions refuses.
+// an option that is not one item, and for options that ValidHandlerOptions
+// refuses.
 func HandlerOptionsText(kind string, options []string) (string, error) {
-	sorted := slices.Clone(options)
-	name := func(o string) string { n, _, _ := strings.Cut(o, ":"); return n }
-	slices.SortStableFunc(sorted, func(a, b string) int {
-		return slices.Index(handlerOptions, name(a)) - slices.Index(handlerOptions, name(b))
-	})
-	text := strings.Join(sorted, ",")
+	if err := oneItemEach(options); err != nil {
+		return "", err
+	}
+	text := strings.Join(inOrder(options, handlerOptions), ",")
 	if err := ValidHandlerOptions(kind, text); err != nil {
 		return "", err
 	}
 	return text, nil
+}
+
+// oneItemEach returns an error for an option that holds a comma: joined, it
+// would stand as two options of the marker, the second one never given.
+func oneItemEach(options []string) error {
+	for _, o := range options {
+		if strings.Contains(o, ",") {
+			return fmt.Errorf("option %q is not one option", o)
+		}
+	}
+	return nil
+}
+
+// inOrder returns options, each NAME or NAME:ARGUMENT, sorted by the place
+// of their names in order; those of one name keep their order.
+func inOrder(options, order []string) []string {
+	sorted := slices.Clone(options)
+	name := func(o string) string { n, _, _ := strings.Cut(o, ":"); return n }
+	slices.SortStableFunc(sorted, func(a, b string) int {
+		return slices.Index(order, name(a)) - slices.Index(order, name(b))
+	})
+	return sorted
 }
 
 // MinInterval is the shortest period of on.Interval.
@@ -211,6 +232,28 @@ var triggerOptions = map[string][]string{"visible": {"once"}, "size": {"debounce
 // TriggerOptions returns the options the trigger name takes, or nil for an
 // unknown name.
 func TriggerOptions(name string) []string { return triggerOptions[name] }
+
+// TriggerField returns the field NAME[/OPTIONS] of a marker of the trigger
+// name with options, each as an option of package on writes itself or
+// every:MS, sorted in the order of TriggerOptions. It returns an error for a
+// name that is no trigger's, an option that is not one item, and a field
+// that ValidTrigger refuses.
+func TriggerField(name string, options []string) (string, error) {
+	if _, ok := triggerOptions[name]; !ok {
+		return "", fmt.Errorf("unknown trigger %q", name)
+	}
+	if err := oneItemEach(options); err != nil {
+		return "", err
+	}
+	field := name
+	if len(options) > 0 {
+		field += "/" + strings.Join(inOrder(options, triggerOptions[name]), ",")
+	}
+	if err := ValidTrigger(field); err != nil {
+		return "", err
+	}
+	return field, nil
+}
 
 // ValidTrigger reports why field is not the NAME[/OPTIONS] of a trigger
 // marker (kind t) in the form a marker writes, or nil: visible with once,
@@ -235,8 +278,7 @@ func ValidTrigger(field string) error {
 			has[option] = true
 			switch {
 			case option == "every":
-				n, err := strconv.Atoi(arg)
-				if !hasArg || !delayForm.MatchString(arg) || err != nil || time.Duration(n)*time.Millisecond < MinInterval || time.Duration(n)*time.Millisecond > MaxDelay {
+				if n, _ := strconv.Atoi(arg); !validDelay(arg) || time.Duration(n)*time.Millisecond < MinInterval {
 					return errors.New("every needs a period in milliseconds from 100 to 3600000")
 				}
 			case option == "debounce" || option == "throttle":

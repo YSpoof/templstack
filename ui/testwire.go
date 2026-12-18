@@ -22,7 +22,7 @@ import (
 
 func init() {
 	link.EncodeCall = encodeCall
-	link.FormRiders = formRidersPair
+	link.FormRiders = formRidersPairs
 	link.EncodeStream = encodeStream
 	link.EncodeResource = encodeResource
 	link.EncodeShard = encodeShard
@@ -116,9 +116,9 @@ func encodeArgs(args []reflect.Value) ([]byte, error) {
 }
 
 // encodeCall returns the path and the body of a call of the procedure proc,
-// a declared procedure value, with args, carrying riders, and the type of
-// its result.
-func encodeCall(proc any, args []any, riders []link.Rider) (path string, body []byte, result reflect.Type, err error) {
+// a declared procedure value, with args, carrying riders and reads, and the
+// type of its result.
+func encodeCall(proc any, args []any, riders []link.Rider, reads []link.ResourceRead) (path string, body []byte, result reflect.Type, err error) {
 	name, ok := render.ProcOf(proc)
 	if _, stream := render.StreamOf(proc); !ok || stream {
 		return "", nil, nil, fmt.Errorf("%T is no procedure", proc)
@@ -131,18 +131,35 @@ func encodeCall(proc any, args []any, riders []link.Rider) (path string, body []
 	if err != nil {
 		return "", nil, nil, err
 	}
-	if body, err = encodeArgs(values); err != nil || len(riders) == 0 {
+	if body, err = encodeArgs(values); err != nil || len(riders)+len(reads) == 0 {
 		return callPath + name, body, p.fn.Type().Out(0), err
 	}
-	shards, err := ridersValue("procedure "+name, p.refreshes(), riders)
-	if err != nil {
+	var members struct {
+		Args      jsontext.Value `json:"args"`
+		Shards    jsontext.Value `json:"shards,omitzero"`
+		Resources jsontext.Value `json:"resources,omitzero"`
+	}
+	members.Args = body
+	if members.Shards, members.Resources, err = ridingValues("procedure "+name, p.refreshes(), riders, reads); err != nil {
 		return "", nil, nil, err
 	}
-	body, err = json.Marshal(struct {
-		Args   jsontext.Value `json:"args"`
-		Shards jsontext.Value `json:"shards"`
-	}{body, shards})
+	body, err = json.Marshal(members)
 	return callPath + name, body, p.fn.Type().Out(0), err
+}
+
+// ridingValues returns the JSON arrays of riders and reads as the runtime
+// sends them with a call or submission of what, which declares d, nil for
+// a list that is empty.
+func ridingValues(what string, d declared, riders []link.Rider, reads []link.ResourceRead) (shards, resources jsontext.Value, err error) {
+	if len(riders) > 0 {
+		if shards, err = ridersValue(what, d.shards, riders); err != nil {
+			return nil, nil, err
+		}
+	}
+	if len(reads) > 0 {
+		resources, err = readsValue(what, d.resources, reads)
+	}
+	return shards, resources, err
 }
 
 // ridersValue returns the JSON array of riders as the runtime sends them
@@ -164,15 +181,58 @@ func ridersValue(what string, declared []string, riders []link.Rider) (jsontext.
 	return json.Marshal(out)
 }
 
-// formRidersPair returns the pair _shards that carries riders in a
-// submission in place of the form name.
-func formRidersPair(name string, riders []link.Rider) (pair, value string, err error) {
+// readsValue returns the JSON array of reads, [NAME, ARGS] each, as the
+// runtime sends them with a call or submission of what, which declares the
+// resources declared. A set twice, or more than maxResourceSets, fails as
+// the server refuses them.
+func readsValue(what string, declared []string, reads []link.ResourceRead) (jsontext.Value, error) {
+	if len(reads) > maxResourceSets {
+		return nil, fmt.Errorf("%d resource sets; a call or submission carries at most %d", len(reads), maxResourceSets)
+	}
+	out := make([]any, len(reads))
+	seen := map[string]bool{}
+	for i, rd := range reads {
+		name, _, values, err := resourceArgs(rd.Resource, rd.Args)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(declared, name) {
+			return nil, fmt.Errorf("resource %s is no resource %s declares with ui.Refreshes", name, what)
+		}
+		set, err := encodeArgs(values)
+		if err != nil {
+			return nil, err
+		}
+		key := name + "\n" + string(set)
+		if seen[key] {
+			return nil, fmt.Errorf("resource %s is shown twice with the arguments %s", name, set)
+		}
+		seen[key] = true
+		out[i] = []any{name, jsontext.Value(set)}
+	}
+	return json.Marshal(out)
+}
+
+// formRidersPairs returns the pairs _shards and _resources that carry
+// riders and reads in a submission in place of the form name, each only
+// when it has any.
+func formRidersPairs(name string, riders []link.Rider, reads []link.ResourceRead) (url.Values, error) {
 	f := lookupForm(name)
 	if f == nil {
-		return "", "", errors.New("the form was never created")
+		return nil, errors.New("the form was never created")
 	}
-	shards, err := ridersValue("form "+name, f.refreshes(), riders)
-	return render.ShardsPair, string(shards), err
+	shards, resources, err := ridingValues("form "+name, f.refreshes(), riders, reads)
+	if err != nil {
+		return nil, err
+	}
+	pairs := url.Values{}
+	if shards != nil {
+		pairs.Set(render.ShardsPair, string(shards))
+	}
+	if resources != nil {
+		pairs.Set(render.ResourcesPair, string(resources))
+	}
+	return pairs, nil
 }
 
 // encodeStream returns the path and the body of a request of the stream

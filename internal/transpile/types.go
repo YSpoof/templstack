@@ -11,8 +11,10 @@ import (
 // They are recognized by the package of the object a name resolves to, so a
 // dot import or an import under another name changes nothing.
 const (
-	rxPath = "github.com/yspoof/templstack/rx"
-	uiPath = "github.com/yspoof/templstack/ui"
+	rxPath     = "github.com/yspoof/templstack/rx"
+	uiPath     = "github.com/yspoof/templstack/ui"
+	formatPath = "github.com/yspoof/templstack/format"
+	templPath  = "github.com/a-h/templ"
 )
 
 // kind is the JavaScript representation of a Go type.
@@ -49,18 +51,20 @@ func kindAt(t types.Type, depth int) kind {
 	}
 	t = types.Default(types.Unalias(t))
 	if named, ok := t.(*types.Named); ok && isNamed(named, rxPath, "Signal", "Computed") {
-		if args := named.TypeArgs(); args.Len() == 1 && kindAt(args.At(0), depth+1).value() {
+		// A signal's value travels: no sized integer inside (ints.go).
+		if args := named.TypeArgs(); args.Len() == 1 && kindAt(args.At(0), depth+1).value() && !holdsSized(args.At(0)) {
 			return signalKind
 		}
 		return unsupported
+	}
+	if _, _, ok := intType(t); ok {
+		return intKind
 	}
 	switch u := t.Underlying().(type) {
 	case *types.Basic:
 		switch u.Kind() {
 		case types.Bool:
 			return boolKind
-		case types.Int:
-			return intKind
 		case types.Float64:
 			return floatKind
 		case types.String:
@@ -133,32 +137,100 @@ func fields(t types.Type) []*types.Var {
 
 func elem(t types.Type) types.Type { return t.Underlying().(*types.Slice).Elem() }
 
+// isSignal reports an rx.Signal or rx.Computed of a value.
+func isSignal(t types.Type) bool { return kindOf(t) == signalKind }
+
 // isComputed reports an rx.Computed, a derived value. It is a signal that
 // expressions may only read.
 func isComputed(t types.Type) bool { return isNamed(t, rxPath, "Computed") }
 
-// unexported names the first unexported field inside t, or returns "".
-func unexported(t types.Type) string { return unexportedAt(t, 0) }
+// whyNot names the first field that keeps t, a struct or a slice of
+// structs, from being a value type that travels, or returns "": the
+// unexported field secret of app.Hidden, the field Post.CreatedAt of type
+// time.Time, the field File.Size of type int64. A field whose type is a
+// struct or slice of the same package, or unnamed, is followed inside, so
+// the field named is the one to change; a type of another package, as
+// time.Time, is named as it is. hint says what to write instead, or is
+// empty.
+func whyNot(t types.Type) (reason, hint string) { return whyNotAt(t, 0) }
 
-func unexportedAt(t types.Type, depth int) string {
+func whyNotAt(t types.Type, depth int) (string, string) {
 	if depth > maxDepth {
-		return ""
+		return "", ""
 	}
 	switch u := types.Unalias(t).Underlying().(type) {
 	case *types.Slice:
-		return unexportedAt(u.Elem(), depth+1)
+		return whyNotAt(u.Elem(), depth+1)
 	case *types.Struct:
-		for f := range u.Fields() {
-			if !f.Exported() {
-				return "the unexported field " + f.Name() + " of " + typeName(t)
-			}
-			if s := unexportedAt(f.Type(), depth+1); s != "" {
-				return s
+		i := blockingField(u, depth)
+		if i < 0 {
+			i = slices.IndexFunc(slices.Collect(u.Fields()), func(f *types.Var) bool { return holdsSized(f.Type()) })
+		}
+		if i < 0 {
+			return "", ""
+		}
+		f := u.Field(i)
+		if flaw := fieldFlaw(u, i); flaw != "" {
+			return flaw + " of " + typeName(t), ""
+		}
+		if follows(t, f.Type()) {
+			if s, hint := whyNotAt(f.Type(), depth+1); s != "" {
+				return s, hint
 			}
 		}
+		hint := viewHint
+		if sized(f.Type()) {
+			hint = convertClause(f.Type())
+		}
+		return "the field " + shortName(t) + f.Name() + " of type " + typeName(f.Type()), hint
+	}
+	return "", ""
+}
+
+// fieldFlaw names field i of u when its declaration, whatever its type,
+// keeps u from being a value type (blockingField): "the unexported field
+// secret", an embedded or a tagged one; "" otherwise.
+func fieldFlaw(u *types.Struct, i int) string {
+	switch f := u.Field(i); {
+	case !f.Exported():
+		return "the unexported field " + f.Name()
+	case f.Embedded():
+		return "the embedded field " + f.Name()
+	case u.Tag(i) != "":
+		return "the tagged field " + f.Name()
 	}
 	return ""
 }
+
+// follows reports whether whyNot looks inside field, a field's type in the
+// struct type t: a struct or slice, unnamed or of t's package.
+func follows(t, field types.Type) bool {
+	switch field.Underlying().(type) {
+	case *types.Struct, *types.Slice:
+	default:
+		return false
+	}
+	named, ok := types.Unalias(field).(*types.Named)
+	if !ok {
+		return true
+	}
+	owner, ok := types.Unalias(t).(*types.Named)
+	return ok && owner.Obj().Pkg() == named.Obj().Pkg()
+}
+
+// shortName is the name of a named struct type and a dot, as "Post.", or
+// "" for an unnamed one.
+func shortName(t types.Type) string {
+	if named, ok := types.Unalias(t).(*types.Named); ok {
+		return named.Obj().Name() + "."
+	}
+	return ""
+}
+
+// viewHint says what to write instead of a struct with a field that is no
+// value.
+const viewHint = "; the browser holds bools, integers, floats, strings and structs and slices of these: " +
+	"give the template a view type of the fields it reads, a time as an int of milliseconds or a ready string, an id as a string"
 
 func isEvent(t types.Type) bool { return isNamed(t, rxPath, "Event") }
 
@@ -166,7 +238,7 @@ func isEvent(t types.Type) bool { return isNamed(t, rxPath, "Event") }
 // names, or an instance of it.
 func isNamed(t types.Type, path string, names ...string) bool {
 	named, ok := types.Unalias(t).(*types.Named)
-	return ok && slices.ContainsFunc(names, func(name string) bool { return inPackage(named.Obj(), path, name) })
+	return ok && inPackage(named.Obj(), path, names...)
 }
 
 func isFunc(t types.Type) bool {
@@ -174,8 +246,10 @@ func isFunc(t types.Type) bool {
 	return ok
 }
 
-func inPackage(obj types.Object, path, name string) bool {
-	return obj != nil && obj.Pkg() != nil && obj.Pkg().Path() == path && obj.Name() == name
+// inPackage reports an object declared in the package at path under one
+// of names.
+func inPackage(obj types.Object, path string, names ...string) bool {
+	return obj != nil && obj.Pkg() != nil && obj.Pkg().Path() == path && slices.Contains(names, obj.Name())
 }
 
 // typeName writes types as the user wrote them: `rx.Signal[int]`, not the
@@ -202,23 +276,36 @@ func convertClause(t types.Type) string {
 	return ""
 }
 
-func captureCode(t types.Type) byte {
-	if isProc(t) {
+// handleCode is the code of a handle, which is its whole descriptor too: a
+// procedure, an element reference, a shard, a form or a resource; 0 for
+// any other type.
+func handleCode(t types.Type) byte {
+	switch {
+	case isProc(t):
 		return 'p'
-	}
-	if isRef(t) {
+	case isRef(t):
 		return 'r'
-	}
-	if isShard(t) {
+	case isShard(t):
 		return 'h'
-	}
-	if isForm(t) {
+	case isForm(t):
 		return 'F'
-	}
-	if IsResource(t) {
+	case IsResource(t):
 		return 'q'
 	}
-	return captureCodes[kindOf(t)]
+	return 0
+}
+
+// captureCode is the code of a capture of type t (JS.Codes); 0 for a type
+// the wire format does not carry.
+func captureCode(t types.Type) byte {
+	if code := handleCode(t); code != 0 {
+		return code
+	}
+	k := kindOf(t)
+	if k.value() && holdsSized(t) {
+		return 0
+	}
+	return captureCodes[k]
 }
 
 // captureCodes gives the wire code of each kind a capture can have. A
@@ -234,19 +321,15 @@ var captureCodes = map[kind]byte{
 }
 
 // descriptor writes the full type of a capture in the grammar documented on
-// JS.Types.
+// JS.Types. A value that does not travel (holdsSized) has none, as any
+// other type outside the vocabulary: the byte 0.
 func descriptor(t types.Type) string {
+	if code := handleCode(t); code != 0 {
+		return string(code)
+	}
 	switch k := kindOf(t); {
-	case isProc(t):
-		return "p"
-	case isRef(t):
-		return "r"
-	case isShard(t):
-		return "h"
-	case isForm(t):
-		return "F"
-	case IsResource(t):
-		return "q"
+	case k.value() && holdsSized(t):
+		return "\x00"
 	case k == signalKind:
 		return "s" + descriptor(types.Unalias(t).(*types.Named).TypeArgs().At(0))
 	case k == sliceKind:

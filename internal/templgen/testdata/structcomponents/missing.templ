@@ -1,0 +1,10 @@
+package structcomponents
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/structcomponents/kit"
+
+// Missing leaves the parts out.
+//
+//templstack:page
+templ Missing() {
+	@kit.Modal(kit.ModalOptions{Title: "x"})
+}

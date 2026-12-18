@@ -1,0 +1,27 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// linkTo spreads the attributes it is given.
+templ linkTo(attrs templ.Attributes) {
+	<a { attrs... }>to</a>
+}
+
+// PageSpreads spreads templ.Attributes literals at page level, in a block
+// and through a component: URL keys, awkward text, every kind of value.
+//
+//templstack:page
+templ PageSpreads() {
+	{{ n := State(ctx, 2) }}
+	{{ odd := `javascript:alert("x") & <b>` }}
+	<div { templ.Attributes{"href": odd, "title": odd, "data-n": 7, "data-f": 0.1 + 0.2, "hidden": false, "open": true, "role": templ.KV("tab", true)}... }></div>
+	@linkTo(templ.Attributes{"href": "/a?b=1&c=2", "data-src": "vbscript:x"})
+	if n.Get() > 1 {
+		{{ local := templ.Attributes{"aria-label": odd, "tabindex": n.Get()} }}
+		<button type="button" { local... } { on.Click(func() { n.Set(n.Get() + 1) })... }>more</button>
+		@linkTo(local)
+	}
+}

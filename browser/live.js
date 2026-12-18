@@ -2,7 +2,9 @@
 // shards holds one connection, POST /_templstack/live, listing their names
 // with the generation it saw of each. A frame names a shard whose content
 // moved; the page then renders each instance of it again with an ordinary
-// shard request, as a poll does. Server events (add-server-events) travel
+// shard request, as a poll does. Live resources (resource.js) are listed
+// beside them, and a resource frame makes the page ask again for the sets
+// of the resource it shows. Server events (add-server-events) travel
 // on the same connection: the page lists the events its window handlers
 // listen to, and dispatches each event frame on its window as the events
 // of an answer are; restarting streams attach to it (liveStreams.js), and
@@ -14,9 +16,10 @@
 // with their owner, so a page reached by navigation in place lists its own
 // names.
 
-import { detailFits, emitOn, isAppEvent } from "./appEvents.js";
-import { get, listen, ownerDocument, precedes, removeAttribute, setAttribute } from "./dom.js";
+import { detailFits, documentOf, emitOn, isAppEvent } from "./appEvents.js";
+import { get, listen, precedes, removeAttribute, setAttribute } from "./dom.js";
 import { sendNames, takeNames } from "./liveNames.js";
+import { backoff, boundLimits, cappedWait, connIdForm, earlyGap, lasting, lostFirst, namesWait, refusals, retryAfter, shutdownSpread, silence } from "./liveRetry.js";
 import { post } from "./procedure.js";
 import { onServerAnswer } from "./stale.js";
 import { streamLimits } from "./stream.js";
@@ -34,7 +37,7 @@ const livePath = "/_templstack/live";
  * liveFrames are the kinds of the frames, as browser/testdata/shards.json
  * lists them; ping and shutdown are spelled as a stream's.
  */
-export const liveFrames = ["open", "refresh", "event", "names", "attach", "value", "end", "fail", "ping", "reconnect", "shutdown"];
+export const liveFrames = ["open", "refresh", "event", "names", "resource", "attach", "value", "end", "fail", "ping", "reconnect", "shutdown"];
 /**
  * streamKinds are the frames of an attached stream, routed by its id.
  */
@@ -56,46 +59,6 @@ const stateAttribute = "data-templstack-live";
  * the session, makes the connection again (remake).
  */
 const sessionHeader = "X-Templstack-Live";
-/**
- * silence is how long a connection may go without a line: the server pings
- * every 15 s.
- */
-const silence = 45_000;
-/**
- * namesWait is how long an update of the connection's names may go without
- * an answer (liveNames.js), above the server's 10 s for its body: then the
- * connection is made anew.
- */
-const namesWait = 15_000;
-/**
- * The waits before a new attempt, in milliseconds. The wait after a loss
- * doubles up to its bound: the one the last open frame named (ui.Reconnect,
- * from boundLimits.min to boundLimits.max), else boundLimits.max.
- */
-const lostFirst = 1000;
-const boundLimits = { min: 1000, max: 30_000 };
-const cappedWait = { first: 60_000, max: 600_000 };
-/**
- * earlyGap is the least time between two early attempts (hurry), so a
- * server that does not answer yet is not asked on every hint.
- */
-const earlyGap = 1000;
-/**
- * lasting is how long a connection has to stay open to bring the wait after
- * a loss back to its first: a proxy that cuts it right after the open frame
- * would otherwise bring an attempt a second.
- */
-const lasting = 30_000;
-const shutdownSpread = 5000;
-/**
- * refusals are the statuses of the request checks: final for the page.
- */
-const refusals = new Set([400, 403, 404, 405, 413, 415]);
-
-/**
- * connIdForm is the form of a connection's id: 16 random bytes in base64url.
- */
-const connIdForm = /^[A-Za-z0-9_-]{22}$/;
 
 const utf8 = new TextEncoder();
 const registries = new WeakMap(); // document -> registry
@@ -117,6 +80,15 @@ export const joinLive = (ctx, start, name, gen, pushed) => {
 };
 
 /**
+ * joinLiveResource lists member, a live resource's (resource.js liveOf:
+ * { name, start: null, gen, failed, pushed }), on the live connection of
+ * node's document, or of node, a document, until ctx's owner is released:
+ * a binding captured it.
+ * A frame of it sets its gen and pushes it.
+ */
+export const joinLiveResource = (ctx, node, member) => registryOf(node)?.joinResource(ctx, member);
+
+/**
  * joinLiveEvent lists the server event name on the live connection of
  * el's document until ctx's owner is released: a window handler of it
  * listens.
@@ -131,11 +103,11 @@ export const joinLiveEvent = (ctx, el, name) => registryOf(el)?.listen(ctx, name
 export const liveStreams = (doc) => (get(doc, "defaultView") === null ? null : registryIn(doc).streams);
 
 /**
- * registryOf returns the registry of node's document, or null for a node
- * without one.
+ * registryOf returns the registry of node's document, or of node, a
+ * document; null for a node without one.
  */
 const registryOf = (node) => {
-  const doc = ownerDocument(node);
+  const doc = documentOf(node);
   return doc === null ? null : registryIn(doc);
 };
 
@@ -148,35 +120,16 @@ const registryIn = (doc) => {
   return registry;
 };
 
-/**
- * backoff returns a wait from first doubling n times up to max, plus a random
- * part of up to a tenth; one that would pass bound is the random part less
- * instead, so no wait passes it.
- */
-const backoff = ({ first, max }, n, bound = Infinity) => {
-  const base = Math.min(first * 2 ** n, max);
-  const spread = Math.floor(Math.random() * (base / 10));
-  return base + spread > bound ? base - spread : base + spread;
-};
-
-/**
- * retryAfter reads Retry-After in whole seconds, bounded to 1 s and 10
- * minutes; null for none or a date.
- */
-const retryAfter = (response) => {
-  const value = response.headers.get("Retry-After");
-  if (value === null || !/^[0-9]{1,9}$/.test(value)) return null;
-  return Math.min(Math.max(Number(value), 1), 600) * 1000;
-};
-
 const liveRegistry = (doc) => {
   const view = get(doc, "defaultView");
   const root = get(doc, "documentElement");
   const instances = new Set();
+  const resources = new Map(); // live resource member -> count of the bindings that captured it
+  const members = () => [...instances, ...resources.keys()];
   const events = new Map(); // server event -> count of its handlers
   let fetch = null;
   let dev = false;
-  let conn = null; // { controller, key, listed, kept, events, id, pending: the { key, listed } of an update under way, or null }
+  let conn = null; // { controller, key, kept, resources, events, id, pending: the { key, listed } of an update under way, or null }
   let retry = null; // the timer of the next attempt
   let retryCause = null; // the cause of the end it follows
   let calm = null; // the timer of the second after an early attempt
@@ -220,41 +173,52 @@ const liveRegistry = (doc) => {
   const hidden = () => get(doc, "visibilityState") === "hidden";
 
   /**
-   * names returns the names to list, sorted, at most liveNames;
-   * generation the one listed for name: the one its instances share, else
-   * 0, which the server answers with a refresh frame. Generations of an
-   * audience are random: no order tells which of two is the newer.
+   * names returns the names to list, sorted, at most liveNames: shards,
+   * then resources, then events; generation the one listed for name of
+   * those of members: the one they share, else 0, which the server answers
+   * with a frame. Generations of an audience are random: no order tells
+   * which of two is the newer.
    */
   const names = () => {
-    const shards = [...new Set([...instances].map((i) => i.name))].sort();
-    const heard = [...events.keys()].sort();
-    const all = shards.length + heard.length;
-    if (all > liveLimits.liveNames && !cutReported) {
+    const nameSet = (list) => [...new Set(list.map((m) => m.name))].sort();
+    const [shards, named, heard] = [nameSet([...instances]), nameSet([...resources.keys()]), [...events.keys()].sort()];
+    if (shards.length + named.length + heard.length > liveLimits.liveNames && !cutReported) {
       cutReported = true;
-      console.error(`templstack: the page shows ${shards.length} live shards and listens to ${heard.length} server events; the live connection lists the first ${liveLimits.liveNames}`);
+      console.error(`templstack: the page shows ${shards.length} live shards and ${named.length} live resources and listens to ${heard.length} server events; the live connection lists the first ${liveLimits.liveNames}`);
     }
     const listed = shards.slice(0, liveLimits.liveNames);
-    return { shards: listed, events: heard.slice(0, liveLimits.liveNames - listed.length) };
+    const listedResources = named.slice(0, liveLimits.liveNames - listed.length);
+    return { shards: listed, resources: listedResources, events: heard.slice(0, liveLimits.liveNames - listed.length - listedResources.length) };
   };
-  const generation = (name) => {
-    const gens = new Set([...instances].filter((i) => i.name === name).map((i) => i.gen));
+  const generation = (name, of) => {
+    const gens = new Set(of.filter((m) => m.name === name).map((m) => m.gen));
     return gens.size === 1 ? [...gens][0] : 0;
   };
-  const keyOf = (listed) => [...listed.shards, "", ...listed.events].join("\n");
+  const keyOf = (listed) => [...listed.shards, "", ...listed.resources, "", ...listed.events].join("\n");
   /**
-   * bodyOf returns the body that lists listed.
+   * bodyOf returns the body that lists listed: resources and events only
+   * when it lists some.
    */
   const bodyOf = (listed) => {
-    const shards = Object.fromEntries(listed.shards.map((name) => [name, generation(name)]));
-    return listed.events.length === 0 ? { shards } : { shards, events: listed.events };
+    const gens = (names, of) => Object.fromEntries(names.map((name) => [name, generation(name, of)]));
+    const body = { shards: gens(listed.shards, [...instances]) };
+    if (listed.resources.length > 0) body.resources = gens(listed.resources, [...resources.keys()]);
+    if (listed.events.length > 0) body.events = listed.events;
+    return body;
   };
 
   // Requests caused by frames: at most liveRequests under way, the others
   // waiting in document order.
   const waiting = [];
   let running = 0;
+  // A resource holds no place in the document: it asks first.
+  const order = (a, b) => {
+    if (a.start === null) return b.start === null ? 0 : -1;
+    if (b.start === null) return 1;
+    return precedes(a.start, b.start) ? -1 : 1;
+  };
   const pump = () => {
-    waiting.sort((a, b) => (precedes(a.start, b.start) ? -1 : 1));
+    waiting.sort(order);
     while (running < liveLimits.liveRequests && waiting.length > 0) {
       const instance = waiting.shift();
       running++;
@@ -341,7 +305,7 @@ const liveRegistry = (doc) => {
     queueMicrotask(() => {
       deciding = false;
       const listed = names();
-      if (listed.shards.length === 0 && listed.events.length === 0 && streamWants === 0 && lingering === null) {
+      if (listed.shards.length + listed.resources.length + listed.events.length === 0 && streamWants === 0 && lingering === null) {
         close(null);
         show(null);
         return;
@@ -374,7 +338,7 @@ const liveRegistry = (doc) => {
     const status = await sendNames(fetch, mine, { key, listed }, bodyOf(listed), namesWait);
     if (status === 204 || conn !== mine || mine.controller.signal.aborted) return;
     if (status === 412) {
-      stale(mine, key);
+      endForGood(mine, key);
       return;
     }
     const now = names();
@@ -383,7 +347,7 @@ const liveRegistry = (doc) => {
 
   const connect = async (listed, key) => {
     const old = conn;
-    const mine = { controller: new AbortController(), key, listed, kept: new Set(), events: new Set(), id: null, pending: null };
+    const mine = { controller: new AbortController(), key, kept: new Set(), resources: new Set(), events: new Set(), id: null, pending: null };
     conn = mine;
     old?.controller.abort();
     if (old !== null) cut("reconnect");
@@ -405,16 +369,17 @@ const liveRegistry = (doc) => {
     }
     if (status === 429 || status === 503) ended(mine, "capped", true, retryAfter(response));
     else if (refusals.has(status)) refuse(mine, `status ${status}`);
-    else if (status === 412) stale(mine, key);
+    else if (status === 412) endForGood(mine, key);
     else ended(mine, "lost", true);
   };
 
   /**
-   * stale ends the connection mine, for the names of key, of a page of
-   * another build: staleFetch reloads it, and the answer never settles; a
-   * page the visitor kept asks no more.
+   * endForGood ends the connection mine, final for the page until its live
+   * names are no longer those of key. Alone it is the end of a page of
+   * another build (412): staleFetch reloads it, and the answer never
+   * settles; a page the visitor kept asks no more.
    */
-  const stale = (mine, key) => {
+  const endForGood = (mine, key) => {
     if (conn === mine) conn = null;
     mine.controller.abort();
     refusedKey = key;
@@ -432,6 +397,7 @@ const liveRegistry = (doc) => {
     let buffered = "";
     let opened = false;
     let timer = null;
+    const limitOf = (text) => (text.startsWith('["value",') ? valueLineBytes : liveLimits.liveLineBytes);
     const heard = () => {
       clearTimeout(timer);
       timer = setTimeout(() => mine.controller.abort(), silence);
@@ -447,8 +413,7 @@ const liveRegistry = (doc) => {
         for (let newline = buffered.indexOf("\n"); newline >= 0; newline = buffered.indexOf("\n")) {
           const line = buffered.slice(0, newline);
           buffered = buffered.slice(newline + 1);
-          const limit = line.startsWith('["value",') ? valueLineBytes : liveLimits.liveLineBytes;
-          if (utf8.encode(line).length > limit) throw new Error("a line over the limit");
+          if (utf8.encode(line).length > limitOf(line)) throw new Error("a line over the limit");
           const end = opened ? frame(mine, JSON.parse(line)) : open(mine, JSON.parse(line), listed);
           opened = true;
           if (end === "refused") return;
@@ -457,7 +422,7 @@ const liveRegistry = (doc) => {
             return;
           }
         }
-        if (buffered.length > (buffered.startsWith('["value",') ? valueLineBytes : liveLimits.liveLineBytes)) throw new Error("a line over the limit");
+        if (buffered.length > limitOf(buffered)) throw new Error("a line over the limit");
       }
       throw new Error("the connection ended without a frame that ends it");
     } catch {
@@ -470,18 +435,19 @@ const liveRegistry = (doc) => {
 
   /**
    * open reads the first frame, ["open", [KEPT...], [EVENTS...], BOUND,
-   * CONN]: "refused" when it keeps nothing, else null. Every instance whose
-   * shard failed asks again: a server that kept running sends no frame for
-   * what failed while the connection was lost.
+   * CONN], and [RESOURCES...] after it when the page listed resources:
+   * "refused" when it keeps nothing, else null. Every member that failed
+   * asks again: a server that kept running sends no frame for what failed
+   * while the connection was lost.
    */
   const open = (mine, line, listed) => {
     const [kind, kept, events, named, id, ...rest] = Array.isArray(line) ? line : [];
-    if (kind !== "open" || rest.length !== 0 || typeof id !== "string" || !connIdForm.test(id)) throw new Error("no open frame");
+    if (kind !== "open" || rest.length !== (listed.resources.length > 0 ? 1 : 0) || typeof id !== "string" || !connIdForm.test(id)) throw new Error("no open frame");
     mine.id = id;
-    if (keep(mine, kept, events, named, listed)) return "refused";
+    if (keep(mine, kept, events, named, listed, rest[0])) return "refused";
     show("open");
-    for (const instance of instances) {
-      if (instance.failed()) push(instance);
+    for (const member of members()) {
+      if (member.failed()) push(member);
     }
     // Every end of a connection aborts it.
     const lasted = setTimeout(() => (lostWaits = 0), lasting);
@@ -495,31 +461,29 @@ const liveRegistry = (doc) => {
   };
 
   /**
-   * keep takes the names an open or names frame kept of listed, KEPT and
-   * EVENTS, with the bound of the wait after a loss, BOUND: true when it
-   * kept none of them, which refuses the connection. A frame of other
-   * names ends it as lost.
+   * keep takes the names an open or names frame kept of listed, KEPT,
+   * EVENTS and RESOURCES ([] when the page listed none), with the bound of
+   * the wait after a loss, BOUND: true when it kept none of them, which
+   * refuses the connection. A frame of other names ends it as lost.
    */
-  const keep = (mine, kept, events, named, listed) => {
-    const valid =
-      Array.isArray(kept) &&
-      kept.every((name) => listed.shards.includes(name)) &&
-      Array.isArray(events) &&
-      events.every((name) => listed.events.includes(name)) &&
-      Number.isSafeInteger(named) &&
-      named >= boundLimits.min &&
-      named <= boundLimits.max;
+  const keep = (mine, kept, events, named, listed, keptResources = []) => {
+    const among = (names, all) => Array.isArray(names) && names.every((name) => all.includes(name));
+    const valid = among(kept, listed.shards) && among(events, listed.events) && among(keptResources, listed.resources) && Number.isSafeInteger(named) && named >= boundLimits.min && named <= boundLimits.max;
     if (!valid) throw new Error("a frame of other names");
     mine.kept = new Set(kept);
+    mine.resources = new Set(keptResources);
     mine.events = new Set(events);
     if (dev) {
-      for (const name of [...listed.shards, ...listed.events]) {
-        if (mine.kept.has(name) || mine.events.has(name) || reportedDrops.has(name)) continue;
-        reportedDrops.add(name);
-        console.error(`templstack: ${listed.shards.includes(name) ? "live shard" : "server event"} ${name} is left out of the live connection: unknown, not live, of another route tree, or refused by its middleware`);
+      const kinds = [["live shard", listed.shards, mine.kept], ["live resource", listed.resources, mine.resources], ["server event", listed.events, mine.events]];
+      for (const [label, names, held] of kinds) {
+        for (const name of names) {
+          if (held.has(name) || reportedDrops.has(`${label} ${name}`)) continue;
+          reportedDrops.add(`${label} ${name}`);
+          console.error(`templstack: ${label} ${name} is left out of the live connection: unknown, not live, of another route tree, or refused by its middleware`);
+        }
       }
     }
-    if (listed.shards.length + listed.events.length > 0 && mine.kept.size === 0 && mine.events.size === 0) {
+    if (listed.shards.length + listed.resources.length + listed.events.length > 0 && mine.kept.size + mine.resources.size + mine.events.size === 0) {
       refuse(mine, "no name kept");
       return true;
     }
@@ -529,20 +493,21 @@ const liveRegistry = (doc) => {
 
   /**
    * renamed takes the names frame of the update under way,
-   * ["names", [KEPT...], [EVENTS...], BOUND, TOKEN]: from here on the connection's
-   * frames are of its names. The names wanted meanwhile follow.
+   * ["names", [KEPT...], [EVENTS...], BOUND, TOKEN, [RESOURCES...]?]: from
+   * here on the connection's frames are of its names. The names wanted
+   * meanwhile follow.
    */
-  const renamed = (mine, { key, listed }, [, kept, events, named]) => {
+  const renamed = (mine, { key, listed }, [, kept, events, named, , keptResources]) => {
     mine.key = key;
-    mine.listed = listed;
-    if (keep(mine, kept, events, named, listed)) return "refused";
+    if (keep(mine, kept, events, named, listed, keptResources)) return "refused";
     decide();
     return null;
   };
 
   /**
    * frame acts on a frame after the first: the cause of an end, or null. A
-   * refresh frame's field is a generation, an event frame's its detail.
+   * refresh or resource frame's field is a generation, an event frame's its
+   * detail.
    */
   const frame = (mine, line) => {
     const [kind, name, field, ...rest] = Array.isArray(line) ? line : [];
@@ -552,11 +517,16 @@ const liveRegistry = (doc) => {
       const update = takeNames(mine, line);
       return update === null ? "reconnect" : renamed(mine, update, line);
     }
-    if (kind === "refresh" && rest.length === 0 && mine.kept.has(name) && Number.isSafeInteger(field) && field >= 0) {
-      for (const instance of instances) {
-        if (instance.name !== name) continue;
-        instance.gen = field;
-        push(instance);
+    const [kept, of] = kind === "refresh" ? [mine.kept, instances] : [mine.resources, resources.keys()];
+    // A generation starts at 1: 0 is how a page lists a name it holds none
+    // of, and a frame of it would pass for the one such a page holds.
+    if ((kind === "refresh" || kind === "resource") && rest.length === 0 && kept.has(name) && Number.isSafeInteger(field) && field >= 1) {
+      for (const member of of) {
+        // A resource that holds the generation already, its last request
+        // a success (a mutation's answer brought it), has nothing to ask.
+        if (member.name !== name || (kind === "resource" && member.gen === field && !member.failed())) continue;
+        member.gen = field;
+        push(member);
       }
       return null;
     }
@@ -575,16 +545,10 @@ const liveRegistry = (doc) => {
   };
 
   /**
-   * refuse ends a connection refused by the checks: final for the page
-   * until its live names change.
+   * refuse ends a connection refused by the checks, for good.
    */
   const refuse = (mine, reason) => {
-    if (conn === mine) conn = null;
-    mine.controller.abort();
-    refusedKey = mine.key;
-    show("refused");
-    cut("refused");
-    settle(null);
+    endForGood(mine, mine.key);
     console.error(`templstack: the live connection was refused (${reason}); the page's live shards are not refreshed by the server`);
   };
 
@@ -611,12 +575,13 @@ const liveRegistry = (doc) => {
         break;
       default: // lost, shutdown
         if (failed && afterLoss) {
-          // The first attempt after a loss failed: each live shard asks
-          // once, so its Failed() and templstack:error show it.
+          // The first attempt after a loss failed: each live shard and
+          // resource asks once, so its Failed() and templstack:error show
+          // it.
           afterLoss = false;
           if (!warned) console.warn("templstack: the live connection is lost; the page connects again");
           warned = true;
-          for (const instance of instances) push(instance);
+          for (const member of members()) push(member);
         }
         if (!failed) afterLoss = true;
         // After a shutdown the pages of a restart spread their first
@@ -730,31 +695,55 @@ const liveRegistry = (doc) => {
     remake,
   };
 
+  /**
+   * joined decides the names again for what ctx's owner listed, and once
+   * more when the owner is released, after leave took it back.
+   */
+  const joined = (ctx, leave) => {
+    fetch = ctx.loadFetch;
+    dev = ctx.dev;
+    ctx.owner.onDispose(() => {
+      leave();
+      decide();
+    });
+    decide();
+  };
+  /**
+   * count adds one owner to those that list key in counts; the function it
+   * returns takes it back, and reports whether it was the last.
+   */
+  const count = (counts, key) => {
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return () => {
+      const left = counts.get(key) - 1;
+      if (left > 0) counts.set(key, left);
+      else counts.delete(key);
+      return left === 0;
+    };
+  };
+  /**
+   * unqueue takes member out of the requests waiting for their turn.
+   */
+  const unqueue = (member) => {
+    const at = waiting.indexOf(member);
+    if (at >= 0) waiting.splice(at, 1);
+  };
+
   return {
     streams,
     join: (ctx, instance) => {
-      fetch = ctx.loadFetch;
-      dev = ctx.dev;
       instances.add(instance);
-      ctx.owner.onDispose(() => {
+      joined(ctx, () => {
         instances.delete(instance);
-        const at = waiting.indexOf(instance);
-        if (at >= 0) waiting.splice(at, 1);
-        decide();
+        unqueue(instance);
       });
-      decide();
     },
-    listen: (ctx, name) => {
-      fetch = ctx.loadFetch;
-      dev = ctx.dev;
-      events.set(name, (events.get(name) ?? 0) + 1);
-      ctx.owner.onDispose(() => {
-        const left = events.get(name) - 1;
-        if (left === 0) events.delete(name);
-        else events.set(name, left);
-        decide();
+    joinResource: (ctx, member) => {
+      const leave = count(resources, member);
+      joined(ctx, () => {
+        if (leave()) unqueue(member);
       });
-      decide();
     },
+    listen: (ctx, name) => joined(ctx, count(events, name)),
   };
 };

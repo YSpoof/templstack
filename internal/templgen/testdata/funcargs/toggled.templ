@@ -1,0 +1,11 @@
+package funcargs
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/funcargs/kit"
+
+// Toggled calls kit.Toggled, whose block would capture the function value:
+// its view stops.
+//
+//templstack:page
+templ Toggled() {
+	@kit.Toggled(pageLink)
+}

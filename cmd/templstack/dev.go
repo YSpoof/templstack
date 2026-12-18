@@ -36,10 +36,10 @@ func runDev(ctx context.Context, args []string, wd string, stdout, stderr io.Wri
 		Package: pkg,
 		Args:    appArgs,
 		// The same generation as templstack generate in wd; its problems are
-		// printed as they are found, and the loop keeps the running
-		// application.
+		// printed as they are found, as templstack generate prints them
+		// (plain), and the loop keeps the running application.
 		Generate: func(ctx context.Context) error {
-			if _, ok := generateAll(ctx, []string{"."}, wd, stderr); !ok {
+			if _, ok := newCommand(wd, plain{stderr}).generateAll(ctx, []string{"."}); !ok {
 				return errors.New("see the problems above")
 			}
 			return nil

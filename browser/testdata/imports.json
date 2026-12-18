@@ -42,17 +42,41 @@
       "blockPage.js"
     ]
   },
+  "blockIsland.js": {
+    "static": [
+      "blockRender.js",
+      "reactive.js",
+      "wire.js",
+      "shardMarker.js",
+      "policy.js",
+      "urlState.js",
+      "storageState.js"
+    ],
+    "dynamic": []
+  },
+  "blockMarkers.js": {
+    "static": [
+      "blockRender.js",
+      "expr.js",
+      "keyedModel.js",
+      "reactive.js",
+      "wire.js"
+    ],
+    "dynamic": []
+  },
   "blockNavigate.js": {
     "static": [
       "wire.js",
       "resource.js",
       "reactive.js",
       "blockRender.js",
+      "blockIsland.js",
       "shardRequest.js",
       "signalTable.js",
       "region.js",
       "navigateSwap.js",
-      "dom.js"
+      "dom.js",
+      "viewHead.js"
     ],
     "dynamic": []
   },
@@ -63,6 +87,7 @@
       "signalTable.js",
       "resource.js",
       "blockRender.js",
+      "blockIsland.js",
       "block.js",
       "shardRequest.js",
       "dom.js"
@@ -72,7 +97,9 @@
   "blockRender.js": {
     "static": [
       "expr.js",
+      "format.js",
       "bind.js",
+      "refs.js",
       "reactive.js",
       "wire.js",
       "resource.js"
@@ -87,6 +114,17 @@
       "keep.js",
       "shardRequest.js",
       "wire.js"
+    ],
+    "dynamic": []
+  },
+  "bootView.js": {
+    "static": [
+      "expr.js",
+      "dom.js",
+      "bind.js",
+      "region.js",
+      "navigateRules.js",
+      "navigateView.js"
     ],
     "dynamic": []
   },
@@ -115,6 +153,10 @@
     ],
     "dynamic": []
   },
+  "caseTable.js": {
+    "static": [],
+    "dynamic": []
+  },
   "code.js": {
     "static": [
       "signalTable.js",
@@ -124,7 +166,8 @@
   },
   "current.js": {
     "static": [
-      "dom.js"
+      "dom.js",
+      "navigateRules.js"
     ],
     "dynamic": []
   },
@@ -178,6 +221,8 @@
       "appEvents.js",
       "refs.js",
       "device.js",
+      "format.js",
+      "urlState.js",
       "documentLoad.js"
     ],
     "dynamic": []
@@ -201,8 +246,29 @@
     ],
     "dynamic": []
   },
+  "formAction.js": {
+    "static": [],
+    "dynamic": []
+  },
   "formDirect.js": {
     "static": [],
+    "dynamic": []
+  },
+  "formRender.js": {
+    "static": [
+      "formAction.js",
+      "signalTable.js",
+      "reactive.js",
+      "expr.js",
+      "wire.js",
+      "form.js"
+    ],
+    "dynamic": []
+  },
+  "format.js": {
+    "static": [
+      "caseTable.js"
+    ],
     "dynamic": []
   },
   "frameParts.js": {
@@ -271,6 +337,7 @@
       "appEvents.js",
       "dom.js",
       "liveNames.js",
+      "liveRetry.js",
       "procedure.js",
       "stale.js",
       "stream.js",
@@ -284,11 +351,14 @@
     ],
     "dynamic": []
   },
+  "liveRetry.js": {
+    "static": [],
+    "dynamic": []
+  },
   "liveStreams.js": {
     "static": [
       "live.js",
       "procedure.js",
-      "stale.js",
       "stream.js",
       "wire.js"
     ],
@@ -331,7 +401,6 @@
   "navigateApi.js": {
     "static": [
       "dom.js",
-      "expr.js",
       "navigatePage.js",
       "getForm.js"
     ],
@@ -345,7 +414,8 @@
       "navigateSwap.js",
       "navigateFetch.js",
       "parsePage.js",
-      "dom.js"
+      "dom.js",
+      "blockIsland.js"
     ],
     "dynamic": []
   },
@@ -370,7 +440,6 @@
   "navigateHistory.js": {
     "static": [
       "dom.js",
-      "expr.js",
       "navigatePage.js",
       "getForm.js"
     ],
@@ -382,6 +451,7 @@
       "parsePage.js",
       "current.js",
       "dom.js",
+      "expr.js",
       "prefetch.js",
       "guard.js",
       "snapshot.js",
@@ -395,7 +465,7 @@
       "transition.js",
       "busy.js",
       "leave.js",
-      "documentLoad.js",
+      "navigateDocument.js",
       "reactive.js",
       "navigateRules.js",
       "navigateSwap.js",
@@ -527,6 +597,7 @@
   },
   "region.js": {
     "static": [
+      "appEvents.js",
       "reactive.js",
       "dom.js",
       "wire.js",
@@ -559,6 +630,7 @@
       "busy.js",
       "device.js",
       "policy.js",
+      "live.js",
       "procedure.js",
       "reactive.js",
       "shardMarker.js",
@@ -663,7 +735,8 @@
   },
   "shardTiming.js": {
     "static": [
-      "dom.js"
+      "dom.js",
+      "liveRetry.js"
     ],
     "dynamic": []
   },
@@ -701,6 +774,7 @@
   "stream.js": {
     "static": [
       "procedure.js",
+      "shardRequest.js",
       "wire.js",
       "stale.js"
     ],
@@ -708,7 +782,8 @@
   },
   "streamRestart.js": {
     "static": [
-      "dom.js"
+      "dom.js",
+      "liveRetry.js"
     ],
     "dynamic": []
   },
@@ -752,6 +827,13 @@
       "dom.js",
       "reactive.js",
       "wire.js"
+    ],
+    "dynamic": []
+  },
+  "viewHead.js": {
+    "static": [
+      "dom.js",
+      "navigateSwap.js"
     ],
     "dynamic": []
   },

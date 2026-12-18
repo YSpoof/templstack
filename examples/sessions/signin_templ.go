@@ -42,19 +42,38 @@ func SignIn() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		next := ui.Request(ctx).URL.Query().Get("next")
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/sessions.SignIn", signInProc); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		next := Query(ctx, "next", "")
 		name := State(ctx, "")
 		given := State(ctx, "")
 		wrong := State(ctx, false)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Sign in</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Sign in</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Sign in</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Sign in</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -123,7 +142,7 @@ func SignIn() templ.Component {
 				return templ_7745c5c3_Err
 			}
 			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "550d4eb4.1", func() {
-				signInProc.Call(name.Get(), given.Get(), next)
+				signInProc.Call(name.Get(), given.Get(), next.Get())
 				wrong.Set(true)
 			}, signInProc, name, given, next, wrong))
 			if templ_7745c5c3_Err != nil {
@@ -165,7 +184,7 @@ func SignIn() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, ">Wrong password.</p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, ">Wrong password.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -177,6 +196,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of signin.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("550d4eb4", "[[(name, signInProc) => ((name.get() === \"\") || signInProc.pending()), [\"st\", \"p\"]], [(signInProc, name, given, next, wrong) => async () => { (await signInProc.call(name.get(), given.get(), next)); wrong.set(true); }, [\"p\", \"st\", \"st\", \"t\", \"sb\"]], [(wrong) => (!wrong.get()), [\"sb\"]]]")
-	templstackref.RegisterCaptures("550d4eb4", [][]string{{"st", "p"}, {"p", "st", "st", "t", "sb"}, {"sb"}})
+	templstackui.RegisterScript("550d4eb4", "[[(name, signInProc) => ((name.get() === \"\") || signInProc.pending()), [\"st\", \"p\"]], [(signInProc, name, given, next, wrong) => async () => { (await signInProc.call(name.get(), given.get(), next.get())); wrong.set(true); }, [\"p\", \"st\", \"st\", \"st\", \"sb\"]], [(wrong) => (!wrong.get()), [\"sb\"]]]")
+	templstackref.RegisterCaptures("550d4eb4", [][]string{{"st", "p"}, {"p", "st", "st", "st", "sb"}, {"sb"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/sessions.SignIn", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_next = $.query(b, (\"next\"), \"t\", (\"\"));\nconst v_name = b.state(\"t\", (\"\"));\nconst v_given = b.state(\"t\", (\"\"));\nconst v_wrong = b.state(\"b\", (false));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Sign in</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Sign in</h1><input type=\\\"text\\\" class=\\\"name\\\" placeholder=\\\"Name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"> <input type=\\\"password\\\" class=\\\"password\\\" placeholder=\\\"Password: secret\\\"\";\no += b.bind(\"value\", ((given) => given)(v_given), null, \"\");\no += \"> <button class=\\\"submit\\\"\";\no += b.attr(\"disabled\", false, \"550d4eb4.0\", [v_name, c0]);\no += b.on(\"e\", \"click\", \"550d4eb4.1\", [c0, v_name, v_given, v_next, v_wrong]);\no += \">Sign in</button><p class=\\\"wrong\\\"\";\no += b.attr(\"hidden\", false, \"550d4eb4.2\", [v_wrong]);\no += \">Wrong password.</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"signInProc"}, func() []any { return []any{signInProc} })
 }

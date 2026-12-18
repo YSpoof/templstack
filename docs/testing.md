@@ -113,7 +113,8 @@ func TestTheme(t *testing.T) {
 ```
 
 `c.Header` is sent with every request, under the helper's own headers. What
-each request carries, besides it and the cookies:
+each request carries, besides it and the cookies (`From` changes `Origin`
+and `Sec-Fetch-Site`: see Forged requests):
 
 | Helper | Request |
 | --- | --- |
@@ -124,8 +125,9 @@ each request carries, besides it and the cookies:
 | `Submit` with `InPlace()` | the same and `X-Templstack-Request: 1` |
 
 A browser's runtime also sends `X-Templstack-Page`, the build of its page.
-The helpers never do: in one process the build is always the current one,
-so no request of theirs is answered 412.
+The helpers but `ViewNavigate` never do: in one process the build is always
+the current one, so no request of theirs is answered 412. `ViewNavigate`
+sends the build its page on screen announces (see Resources).
 
 ## Subtests
 
@@ -205,6 +207,38 @@ body, makes it a request to the client's origin (HTTPS to `localhost` for
 unless `r` has a `Cookie` header. It adds no other header. `Do` and `Body`
 depend on the wire format.
 
+## Forged requests
+
+```go
+func TestForgedSave(t *testing.T) {
+	c := uitest.New(t, Handler())
+	emits := uitest.RecordEmits(t)
+	evil := c.From("https://evil.example")
+	if answer := evil.Call(save, "forged"); answer.Status != http.StatusForbidden || len(emits.Taken()) != 0 {
+		t.Errorf("a call from another site: %d", answer.Status)
+	}
+	if page := evil.Get("/"); page.Status != http.StatusOK {
+		t.Errorf("a link from another site: %d", page.Status)
+	}
+}
+```
+
+`c.From(origin)` returns the same visitor, sharing the cookie jar, whose
+helpers send their requests from a page of `origin`: `Origin: origin` where
+a browser sends one (not on a document load), and the `Sec-Fetch-Site` a
+browser computes: `same-origin` for the client's own origin, `same-site`
+for its host on another port, `cross-site` for another host or scheme and
+for `"null"`, the opaque origin of a sandboxed frame. A client of
+`NewPlain` outside the local machine sends `Origin` alone. Every other
+header stays the one of the client's own page, and `Do` is unchanged. A
+refusal seen this way comes from the endpoint's origin check alone: the
+forged request carries the visitor's cookies, `SameSite` ones included,
+which a browser would leave out, and the runtime's `X-Templstack-Request`,
+which a browser sends to another origin only after a CORS preflight. A host
+under `.localhost` that is a subdomain of the client's, or the reverse,
+fails the test: whether it is the same site depends on the browser's list
+of public suffixes.
+
 ## Procedures and streams
 
 ```go
@@ -231,7 +265,9 @@ func TestGreet(t *testing.T) {
   (`ID` is not `int`). For an answer of `Do` only the wire's types are
   checked: a named type reads as its underlying type.
 - `answer.Refreshes(item)` tells whether the call asks the page to render a
-  shard again, or to read a resource again (`cx.Refresh`); `answer.Emitted()` returns the events of
+  shard again, or to read a resource again (`cx.Refresh`);
+  `answer.RefreshesPage()`, whether it asks the browser to refresh the page
+  on screen (`cx.RefreshPage`); `answer.Emitted()` returns the events of
   `cx.Emit`, in order.
 
 The arguments are checked against the procedure's parameters before the
@@ -280,7 +316,13 @@ in a bubble must end before the test function returns: cancel its request's
 context and wait for the handler, or the bubble reports it blocked. While it
 is open, nothing outside the bubble may call `ui.Invalidate` for its shards
 (a parallel test, a goroutine started earlier): Go stops the test binary with
-`send on synctest channel from outside bubble`.
+`send on synctest channel from outside bubble`. The same happens when an
+earlier test of the binary, outside a bubble, left a trailing frame armed on
+the real clock (two `Invalidate` calls within the 100 ms interval): it fires
+into the connection a later test opens in a bubble. Let 100 ms of real time
+pass, or end the earlier test after its trailing frame ran, before opening a
+connection in a bubble; the repository's own tests wait for it
+(`drainRealTrailing` in `ui/livebubble_test.go`).
 
 `c.Live(page)` opens the live connection a page answered to the client holds
 while shown, with its cookies: `Shards()` lists the live shards it kept for
@@ -304,6 +346,30 @@ func TestListPushed(t *testing.T) {
 		live := c.Live(c.Get("/"))
 		ui.Invalidate(list) // what the code under test does
 		if f := live.Next(); f.Kind != "refresh" || f.Name != "fixture.list" {
+			t.Errorf("frame %+v", f)
+		}
+	})
+}
+```
+
+`c.Live(page, uitest.Listening(res)...)` lists live resources
+(`docs/resources.md`, "Live"), after the shards, as the page's runtime does:
+`Listening(res)` with the generation the page's table carries for `res`
+(it fails the test for a page that carries none: a page shows a live
+resource where a reactive read follows it), `ListeningAt(res, gen)` with
+the generation stated, `0` or an old one to be told at once. `Resources()`
+lists the resources the connection kept, a resource the visitor's
+middleware refuses left out. `ui.Invalidate(res)` and `ui.InvalidateFor(res,
+audience)` reach it as a `resource` frame, with `Name` and no data; a
+stale generation at connect answers one frame:
+
+```go
+func TestVisitsPushed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := uitest.New(t, Handler())
+		live := c.Live(c.Get("/live"), uitest.Listening(visits))
+		ui.Invalidate(visits) // what the code under test does
+		if f := live.Next(); f.Kind != "resource" || f.Name != "fixture.visits" {
 			t.Errorf("frame %+v", f)
 		}
 	})
@@ -388,6 +454,30 @@ func TestAddInOneTrip(t *testing.T) {
 answer carries, false for a read the browser does not follow:
 `docs/resources.md`, "Testing".
 
+`c.ShowingResources(uitest.Shown(res, args...)...)` returns the same visitor
+sending, with its next calls and submissions in place, the argument sets a
+page shows of the resources a procedure or form declares with
+`ui.Refreshes` (`docs/singleflight.md`, "Resources"; it shows the
+`Showing` placements too). `answer.Carried(res, args...)` returns the item
+the answer carries for a set, as the answer of the resource's own request:
+`Value` reads its result as the caller's type, `Status` is the status the
+resource chose. It returns nil when nothing rides for the set: the function
+did not refresh the resource, redirected, failed or refreshed the page, or
+the resource's middleware answered itself (the browser then asks). A set of
+a resource the call does not declare, one that does not fit its
+parameters, a set twice, more than 32 sets, a submission without `InPlace`,
+and `Carried` for a set the request did not carry fail the test.
+
+```go
+func TestRefreshedPostsRide(t *testing.T) {
+	c := uitest.New(t, Handler())
+	a := c.ShowingResources(uitest.Shown(posts, 2)).Call(ride, "posts")
+	if rows := uitest.Value[[]PostRow](a.Carried(posts, 2)); len(rows) != 2 {
+		t.Errorf("rows %v", rows)
+	}
+}
+```
+
 `c.PageData(path, uitest.Read(res, args...)...)` sends the page data request
 of the page at path (`docs/pageviews.md`): a POST to the page's URL with
 `X-Templstack-Data: 1` and the reads as `[NAME, ARGS]` tuples. It is off by
@@ -420,8 +510,44 @@ func TestDataOfThePage(t *testing.T) {
 ```
 
 `c.HasView("/posts/{id}")` reports whether the page of that route pattern
-passed the page check (`templstack generate -explain` says why not); a
-pattern no route tree has fails the test.
+passed the page check (`templstack generate -explain` says why not), in the
+route tree the client's handler hands an address of that page to: with two
+trees that both have `/`, each tree's client answers for its own. A pattern
+that tree does not have fails the test. `c.RendersInBrowser(pattern)` reports
+whether a navigation to that page may be rendered in the browser: the tree's
+`pages.js` names the page's view, which it does only after
+`ui.ServerNavigation(false)`, for a page with a view.
+
+`c.ViewNavigate(from, path, uitest.Read(res, args...)...)` sends the view
+navigation the runtime sends for such a navigation from the page `from` on
+screen: the page data request with `X-Templstack-Navigate: 1` and the frame
+digest, visitor's tag and build `from`'s runtime script element announces,
+as the runtime reads them. `a.Viewed()` reports the frame document, the page
+with its region empty, whose `a.Item(i)` reads read i as `PageData`'s does.
+Otherwise the answer is what the runtime gets instead: the page's answer to
+`Navigate`, whole, when the frame or the visitor on screen differ, a read
+failed, a flash waits or the page fails or redirects (the answer does not
+say which); a redirect answer (`a.Redirect()`); a refusal, such as a guard's
+403, as the page's navigation gets it, or 412 for a `from` of another build.
+It sends the request whether or not the runtime would make it
+(`RendersInBrowser`; the runtime answers the other form of a slash tree's
+address itself, with the redirect); with the default `ServerNavigation`, the
+page answers it as a POST without the header.
+
+```go
+func TestViewOfThePage(t *testing.T) {
+	ui.ServerNavigation(false)
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	c := uitest.New(t, Handler())
+	a := c.ViewNavigate(c.Get("/data"), "/data", uitest.Read(data.Posts, 1))
+	if !a.Viewed() || len(uitest.Value[[]data.Row](a.Item(0))) != 2 {
+		t.Errorf("%d %v", a.Status, a.Header)
+	}
+	if a := c.ViewNavigate(c.Get("/signin"), "/data", uitest.Read(data.Posts, 1)); a.Viewed() {
+		t.Error("another frame on screen gets the frame document")
+	}
+}
+```
 
 ## Forms
 
@@ -482,6 +608,34 @@ func TestSignUp(t *testing.T) {
   values as CRLF, and in a part's name or file name a quote, CR and LF
   percent-encoded.
 
+## The differential test of page views
+
+`internal/differ` runs, for each page of an example tree whose view navigates
+(`templstack generate -explain` says `SSR+CSR`), a navigation the server renders
+(`ui.ServerNavigation(true)`, the default) and one the browser renders from the
+page's view (`ui.ServerNavigation(false)`), in headless Chrome, with one
+interaction on the page region after each (a click on the first element with a
+click handler, else a typed value). Each tree has a `differ_e2e_test.go` that
+lists its pages; the trees beyond three small ones run with `TEMPLSTACK_DIFF=1`
+(`scripts/e2e.sh -run Differ`), and the report is `.templstack/differ-report.txt`.
+
+It compares, before and after the interaction, the page region's markup (render
+tokens replaced, attributes in name order), its framework comments and marker
+attributes, the state identities of its blocks, the keys of the kept nodes
+(`data-templstack-keep`), the title and the address; and that the first run was
+rendered by the server and the second by the browser.
+
+It does not compare element properties (`value`, `checked`, `selected`), what
+is outside the page region (layouts, the head but the title), focus, scroll,
+cookies, or the requests made (recorded in the report, not compared). The state
+identities of the page's own signals are held by the coherence suites
+(`internal/coherence`). A page that differs today has an entry in
+`internal/differ/known.go`, which excuses only what it names: the text that its
+`reads` replace in the markup of the regions (a time, a count of renders), or,
+with `render`, that the browser run was rendered by the server. The page fails
+when it differs in anything else, and fails once it is equal: the fix removes
+its entry.
+
 ## Known gaps
 
 - The refusal of another host in development mode cannot be tested through
@@ -489,11 +643,20 @@ func TestSignUp(t *testing.T) {
   client of `NewPlain` reaches it.
 - The jar of a client of `New` checks neither the `__Host-` rules nor
   `SameSite`, and that of `NewPlain` no `SameSite`: a cookie a browser would
-  reject can pass.
+  reject can pass, and a client of `From` sends every cookie a browser would
+  leave out of a cross-site request.
+- A client of `NewPlain` on a local host keeps the `Secure` and `__Host-`
+  cookies a plain HTTP answer sets, as Chrome and Firefox do on localhost;
+  Safari does not, so a sign-in that lasts in the test may not last there.
+- `uitest.Direct` puts each part without a CORS preflight and reads the
+  store's `collect` header whether or not the store lists it in
+  `Access-Control-Expose-Headers`, so it can pass against a store that a
+  browser's upload fails on.
 - A browser sends `Origin: null` on a form posted from a page with
   `Referrer-Policy: no-referrer`, which the framework's check refuses over
   plain HTTP (no `Sec-Fetch-Site` there); `NewPlain` sends
-  `Origin: http://host`, so a test passes where such a page fails.
+  `Origin: http://host`, so a test passes where such a page fails, unless it
+  sends the form through `From("null")`.
 - `NewPlain` fails the test for a host with `:80`: a browser sends no port
   for http's default one, so write `"lan.example"`, or a test passes where
   the browser, sending `Host: lan.example`, gets 403.

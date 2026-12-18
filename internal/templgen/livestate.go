@@ -106,10 +106,8 @@ func (r *rewriter) liveParams(live map[types.Object]bool) {
 	params := map[types.Object][]types.Object{}
 	for _, d := range r.ast.Decls {
 		if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv == nil && r.pkg.Info.Defs[fd.Name] != nil {
-			for _, field := range fd.Type.Params.List {
-				for _, name := range field.Names {
-					params[r.pkg.Info.Defs[fd.Name]] = append(params[r.pkg.Info.Defs[fd.Name]], r.pkg.Info.Defs[name])
-				}
+			for _, name := range paramsOf(fd) {
+				params[r.pkg.Info.Defs[fd.Name]] = append(params[r.pkg.Info.Defs[fd.Name]], r.pkg.Info.Defs[name])
 			}
 		}
 	}
@@ -158,7 +156,7 @@ func (r *rewriter) shardPlacement(call *ast.CallExpr) bool {
 		return false
 	}
 	s := r.pkg.Info.Selections[sel]
-	return s != nil && s.Kind() == types.MethodVal && isNamed(s.Recv(), uiPath, "Shard0", "Shard1", "Shard2", "Shard3") &&
+	return s != nil && s.Kind() == types.MethodVal && isShard(s.Recv()) &&
 		(s.Obj().Name() == "Component" || s.Obj().Name() == "Defer" || s.Obj().Name() == "Lazy")
 }
 

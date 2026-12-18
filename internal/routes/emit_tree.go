@@ -10,13 +10,8 @@ import (
 // tree writes templstackTree, the registration of the route tree, after the
 // chains, the root package's ServiceWorker, and the attachments.
 func (e *emitter) tree(routes []*route) {
-	e.t.routes = routes
 	b := &e.b
 	root := e.t.dirs[0]
-	name := root.ImportPath
-	if root.Package == "main" {
-		name = "main" // the name its functions carry at run time
-	}
 	fmt.Fprintf(b, `// templstackTree is this route tree: its handler serves its pages, the URL
 // patterns of the pages in pages.js, so that the browser runtime follows
 // links to them in place (after a !, the paths of endpoints that a page
@@ -30,7 +25,7 @@ var templstackTree = %[1]s.Tree(%[1]s.TreeSpec{
 	Package: %[4]s,
 	Pages: %[5]s,
 	Imports: []string{},
-%[6]s%[7]s})
+%[6]s%[7]s%[8]s})
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:
 // ui.ServiceWorker for this tree, whose build module lists the tree's own
@@ -39,7 +34,7 @@ func ServiceWorker(next http.Handler, w %[1]s.Worker) http.Handler {
 	return %[1]s.TreeWorker(templstackTree, next, w)
 }
 
-`, e.support, strconv.Quote(name), strconv.Quote(root.ImportPath), strconv.Quote(root.Package), pageList(routes), e.views(), e.slashLine())
+`, e.support, strconv.Quote(root.runtimePath()), strconv.Quote(root.ImportPath), strconv.Quote(root.Package), pageList(routes), e.views(routes), e.modesLine(routes), e.slashLine())
 	if len(e.t.attaches) == 0 {
 		return
 	}
@@ -63,25 +58,41 @@ type Page struct {
 	// Component is the page's function, qualified by its package's import
 	// path: example.com/app/posts.Index.
 	Component string
-	// Region reports that the page renders inside layouts, in a page
-	// region.
-	Region bool
+	// Mode is the page's mode, a word of its //templstack:page:
+	// "ssr=false", "csr=false", or "" for the default, SSR and CSR.
+	Mode string
+	// Server is set for a page that //templstack:server keeps on the
+	// server, in its doc comment or above its package clause; Reason is
+	// the words after that mark, the page's own first.
+	Server bool
+	Reason string
+	// File, Line and Col are the place of the name of the page's function,
+	// as Config.Fset gives it: in a templ page, the template's.
+	File      string
+	Line, Col int
 }
 
 // Pages returns the pages of the tree, sorted by pattern.
-func (o *Output) Pages() []Page { return pages(o.tree.routes) }
-
-// pages returns the pages of routes, sorted by pattern.
-func pages(routes []*route) []Page {
+func (o *Output) Pages() []Page {
 	var out []Page
-	for _, r := range routes {
+	for _, r := range o.routes {
 		if r.page.kind != pageKind {
 			continue
+		}
+		at := o.tree.config.Fset.Position(r.page.pos)
+		reason := r.page.reason
+		if !r.page.server {
+			reason = r.page.dir.serverReason
 		}
 		out = append(out, Page{
 			Pattern:   muxPath(r.path(r.tail != nil)),
 			Component: r.page.dir.ImportPath + "." + r.page.name,
-			Region:    len(r.layouts) > 0,
+			Mode:      r.page.mode,
+			Server:    r.page.server || r.page.dir.server,
+			Reason:    reason,
+			File:      at.Filename,
+			Line:      at.Line,
+			Col:       at.Column,
 		})
 	}
 	slices.SortFunc(out, func(a, b Page) int { return strings.Compare(a.Pattern, b.Pattern) })
@@ -89,14 +100,14 @@ func pages(routes []*route) []Page {
 }
 
 // views returns the line of TreeSpec.Views when Config.Views asks for it:
-// the pattern of each route of a page with a page region (both of a page
-// with an optional or rest parameter, with its tail and without) and its
-// component, whose view the generated template files register (templgen's
-// page check); "" for a tree without such a page.
-func (e *emitter) views() string {
+// the pattern of each route of a page (both of a page with an optional or
+// rest parameter, with its tail and without) and its component, whose view
+// the generated template files register (templgen's page check); "" for a
+// tree without pages.
+func (e *emitter) views(routes []*route) string {
 	var lines []string
-	for _, r := range e.t.routes {
-		if r.page.kind != pageKind || len(r.layouts) == 0 || !e.t.config.Views {
+	for _, r := range routes {
+		if r.page.kind != pageKind || !e.t.config.Views {
 			continue
 		}
 		for _, withTail := range r.variants() {

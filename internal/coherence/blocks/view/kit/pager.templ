@@ -1,0 +1,20 @@
+package kit
+
+import "strconv"
+
+// Pager links count pages, current marked, each by link(page), in the
+// default and the URL context.
+templ Pager(count, current int, link func(page int) string) {
+	<nav>
+		for p := 1; p <= count; p++ {
+			<a href={ templ.SafeURL(link(p)) } title={ link(p) } aria-current?={ p == current }>{ strconv.Itoa(p) }</a>
+		}
+	</nav>
+}
+
+// FramedPager passes link on to Pager.
+templ FramedPager(count int, link func(page int) string) {
+	<section>
+		@Pager(count, 1, link)
+	</section>
+}

@@ -1,0 +1,9 @@
+(c0, $q) => {
+return [...((v_Viewer, v_id, $q) => {
+return [[v_Viewer, [((id) => id)(v_id)]]];
+})(1, ((id) => id)(c0), $q), ...((v_cards, v_badges, v_n, v_label, $q) => {
+return [[v_cards, [((n) => n)(v_n)]], ...((v_badges, v_n, $q) => {
+return [[v_badges, [("b"), ((n) => $.add(n, 1n))(v_n)]]];
+})(v_badges, ((n) => $.mul(n, 2n))(v_n), $q)];
+})(2, 3, ((id) => $.add(id, 1n))(c0), undefined, $q)];
+}

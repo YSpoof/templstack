@@ -1,0 +1,469 @@
+== warnings
+blocks.templ:109:5: reads state but is rendered once on the server; the browser cannot render it again because its body declares state in a row whose element has no data-templstack-key or id (at blocks.templ:111:8); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+blocks.templ:134:5: reads state but is rendered once on the server; the browser cannot render it again because its body calls kit.LocalKeyCounter, whose body calls LocalKeyCounter, which reads k, a variable outside its parameters (at internal/templgen/testdata/rowkeys/kit/kit.templ:52:28); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+blocks.templ:156:5: reads state but is rendered once on the server; the browser cannot render it again because its body calls LocalKeyState, which reads k, a variable outside its parameters (at blocks.templ:147:28); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+views.templ:90:7: reads state but is rendered once on the server; the browser cannot render it again because its body declares state in a row whose element has no data-templstack-key or id (at views.templ:90:7); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+== verdicts
+testdata/rowkeys/page.ViewForeignChildren: stop=
+testdata/rowkeys/page.ViewForeignForward: stop=
+testdata/rowkeys/page.ViewForeignID: stop=
+testdata/rowkeys/page.ViewForeignKeyed: stop=
+testdata/rowkeys/page.ViewForeignLocalKey: stop=
+testdata/rowkeys/page.ViewForeignState: stop=
+testdata/rowkeys/page.ViewForeignStateForward: stop=declares state in a row whose element has no data-templstack-key or id (at views.templ:90:7)
+testdata/rowkeys/page.ViewSameForward: stop=
+testdata/rowkeys/page.ViewSameKeyed: stop=
+== blocks_templ.go Script ee3b60e4
+[[(n) => n.get(), ["si"]], [() => (b, v_p) => (((p_ID) => p_ID)(v_p["ID"])), []], [() => (b, v_p) => {
+let o = "";
+o += "<li data-templstack-key=\"";
+o += b.esc(((p_ID) => p_ID)(v_p["ID"]));
+o += "\"><input type=\"text\">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += "</li>";
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  o += "<ul>";
+  o += b.list();
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      b.row(o.length, b.component("ee3b60e4.1", ((p) => p)(v_p)));
+      o += b.component("ee3b60e4.2", ((p) => p)(v_p));
+      b.rowEnd(o.length);
+    }
+  }
+  o += b.listEnd();
+o += "</ul>";
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
+let o = "";
+o += b.component("ee3b60e4.2", ((p) => p)(v_p));
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  o += "<ul>";
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      o += b.component("ee3b60e4.4", ((p) => p)(v_p));
+    }
+  }
+o += "</ul>";
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
+let o = "";
+o += "<li data-templstack-key=\"";
+o += b.esc(((p_ID) => p_ID)(v_p["ID"]));
+o += "\"><input type=\"text\">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += "</li>";
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  o += "<ul>";
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      o += b.component("ee3b60e4.6", ((p) => p)(v_p));
+    }
+  }
+o += "</ul>";
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
+let o = "";
+o += "<li id=\"";
+o += b.esc(((p_ID) => ("item-" + p_ID))(v_p["ID"]));
+o += "\">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += "</li>";
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  o += "<ul>";
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      o += b.component("ee3b60e4.8", ((p) => p)(v_p));
+    }
+  }
+o += "</ul>";
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
+let o = "";
+o += b.component("ee3b60e4.6", ((p) => p)(v_p));
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  o += "<ul>";
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      o += b.component("ee3b60e4.10", ((p) => p)(v_p));
+    }
+  }
+o += "</ul>";
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p, ch) => (((p_ID) => p_ID)(v_p["ID"])), []], [() => (b, v_p, ch) => {
+let o = "";
+o += "<li data-templstack-key=\"";
+o += b.esc(((p_ID) => p_ID)(v_p["ID"]));
+o += "\">";
+b.enter("c0");
+o += ch(b);
+b.leave();
+o += "</li>";
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  b.enter("i0b0");
+  o += "<ul>";
+  b.enter("l1");
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      b.enter("r" + b.component("ee3b60e4.12", ((p) => p)(v_p)));
+      b.enter("c2");
+      o += b.component("ee3b60e4.13", ((p) => p)(v_p), (b) => {
+        let o = "";
+        o += "<b>";
+        o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+        o += "</b>";
+        return o;
+      });
+      b.leave();
+      b.leave();
+    }
+  }
+  b.leave();
+  o += "</ul>";
+  b.leave();
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => (((p_ID) => p_ID)(v_p["ID"])), []], [() => (b, v_p) => {
+let o = "";
+o += "<li data-templstack-key=\"";
+o += b.esc(((p_ID) => p_ID)(v_p["ID"]));
+o += "\">";
+const v_n = b.state("i", (0n));
+o += "<button type=\"button\"";
+o += b.on("e", "click", "d4582f3d.0", [v_n]);
+o += ">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += " ";
+o += b.text("d4582f3d.1", [v_n]);
+o += "</button></li>";
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  b.enter("i0b0");
+  o += "<ul>";
+  b.enter("l1");
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      b.enter("r" + b.component("ee3b60e4.15", ((p) => p)(v_p)));
+      b.enter("c2");
+      o += b.component("ee3b60e4.16", ((p) => p)(v_p));
+      b.leave();
+      b.leave();
+    }
+  }
+  b.leave();
+  o += "</ul>";
+  b.leave();
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]], [() => (b, v_p) => {
+let o = "";
+const v_k = ((p_ID) => $.toUpper(p_ID))(v_p["ID"]);
+o += "<li data-templstack-key=\"";
+o += b.esc(((k) => k)(v_k));
+o += "\">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += "</li>";
+return o;
+}, []], [(c0, c1) => (b) => {
+let o = "";
+if (((shown) => shown.get())(c0)) {
+  o += "<ul>";
+  {
+    const s2 = ((items) => items)(c1);
+    for (let i2 = 0; i2 < s2.length; i2++) {
+      const v_p = s2[i2];
+      o += b.component("ee3b60e4.18", ((p) => p)(v_p));
+    }
+  }
+o += "</ul>";
+}
+return o;
+}, ["sb", "[{ID:t,Name:t}]"]]]
+== views_templ.go Script 61236106
+[[() => (b, v_p) => (((p_ID) => p_ID)(v_p["ID"])), []], [() => (b, v_p) => {
+let o = "";
+o += "<li data-templstack-key=\"";
+o += b.esc(((p_ID) => p_ID)(v_p["ID"]));
+o += "\"><input type=\"text\">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += "</li>";
+return o;
+}, []], [(c0) => (b) => {
+let o = "";
+o += b.list();
+{
+  const s1 = ((items) => items.get())(c0);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_p = s1[i1];
+    b.row(o.length, b.component("61236106.0", ((p) => p)(v_p)));
+    o += b.component("61236106.1", ((p) => p)(v_p));
+    b.rowEnd(o.length);
+  }
+}
+o += b.listEnd();
+return o;
+}, ["q"]], [() => (b, v_p) => {
+let o = "";
+o += b.component("61236106.1", ((p) => p)(v_p));
+return o;
+}, []], [(c0) => (b) => {
+let o = "";
+{
+  const s1 = ((items) => items.get())(c0);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_p = s1[i1];
+    o += b.component("61236106.3", ((p) => p)(v_p));
+  }
+}
+return o;
+}, ["q"]], [() => (b, v_p) => {
+let o = "";
+o += "<li data-templstack-key=\"";
+o += b.esc(((p_ID) => p_ID)(v_p["ID"]));
+o += "\"><input type=\"text\">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += "</li>";
+return o;
+}, []], [(c0) => (b) => {
+let o = "";
+{
+  const s1 = ((items) => items.get())(c0);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_p = s1[i1];
+    o += b.component("61236106.5", ((p) => p)(v_p));
+  }
+}
+return o;
+}, ["q"]], [() => (b, v_p) => {
+let o = "";
+o += "<li id=\"";
+o += b.esc(((p_ID) => ("item-" + p_ID))(v_p["ID"]));
+o += "\">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += "</li>";
+return o;
+}, []], [(c0) => (b) => {
+let o = "";
+{
+  const s1 = ((items) => items.get())(c0);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_p = s1[i1];
+    o += b.component("61236106.7", ((p) => p)(v_p));
+  }
+}
+return o;
+}, ["q"]], [() => (b, v_p) => {
+let o = "";
+o += b.component("61236106.5", ((p) => p)(v_p));
+return o;
+}, []], [(c0) => (b) => {
+let o = "";
+{
+  const s1 = ((items) => items.get())(c0);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_p = s1[i1];
+    o += b.component("61236106.9", ((p) => p)(v_p));
+  }
+}
+return o;
+}, ["q"]], [() => (b, v_p, ch) => (((p_ID) => p_ID)(v_p["ID"])), []], [() => (b, v_p, ch) => {
+let o = "";
+o += "<li data-templstack-key=\"";
+o += b.esc(((p_ID) => p_ID)(v_p["ID"]));
+o += "\">";
+b.enter("c0");
+o += ch(b);
+b.leave();
+o += "</li>";
+return o;
+}, []], [(c0) => (b) => {
+let o = "";
+b.enter("l0");
+{
+  const s1 = ((items) => items.get())(c0);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_p = s1[i1];
+    b.enter("r" + b.component("61236106.11", ((p) => p)(v_p)));
+    b.enter("c1");
+    o += b.component("61236106.12", ((p) => p)(v_p), (b) => {
+      let o = "";
+      o += "<b>";
+      o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+      o += "</b>";
+      return o;
+    });
+    b.leave();
+    b.leave();
+  }
+}
+b.leave();
+return o;
+}, ["q"]], [() => (b, v_p) => (((p_ID) => p_ID)(v_p["ID"])), []], [() => (b, v_p) => {
+let o = "";
+o += "<li data-templstack-key=\"";
+o += b.esc(((p_ID) => p_ID)(v_p["ID"]));
+o += "\">";
+const v_n = b.state("i", (0n));
+o += "<button type=\"button\"";
+o += b.on("e", "click", "d4582f3d.0", [v_n]);
+o += ">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += " ";
+o += b.text("d4582f3d.1", [v_n]);
+o += "</button></li>";
+return o;
+}, []], [(c0) => (b) => {
+let o = "";
+b.enter("l0");
+{
+  const s1 = ((items) => items.get())(c0);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_p = s1[i1];
+    b.enter("r" + b.component("61236106.14", ((p) => p)(v_p)));
+    b.enter("c1");
+    o += b.component("61236106.15", ((p) => p)(v_p));
+    b.leave();
+    b.leave();
+  }
+}
+b.leave();
+return o;
+}, ["q"]], [() => (b, v_p) => {
+let o = "";
+const v_k = ((p_ID) => $.toUpper(p_ID))(v_p["ID"]);
+o += "<li data-templstack-key=\"";
+o += b.esc(((k) => k)(v_k));
+o += "\">";
+o += b.esc(((p_Name) => p_Name)(v_p["Name"]));
+o += "</li>";
+return o;
+}, []], [(c0) => (b) => {
+let o = "";
+{
+  const s1 = ((items) => items.get())(c0);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_p = s1[i1];
+    o += b.component("61236106.17", ((p) => p)(v_p));
+  }
+}
+return o;
+}, ["q"]]]
+== views_templ.go View testdata/rowkeys/page.ViewSameKeyed
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<ul>";
+o += b.block("61236106.2", [c0]);
+o += "</ul>";
+return o;
+}, ["q"]];
+})()
+== views_templ.go View testdata/rowkeys/page.ViewSameForward
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<ul>";
+o += b.block("61236106.4", [c0]);
+o += "</ul>";
+return o;
+}, ["q"]];
+})()
+== views_templ.go View testdata/rowkeys/page.ViewForeignKeyed
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<ul>";
+o += b.block("61236106.6", [c0]);
+o += "</ul>";
+return o;
+}, ["q"]];
+})()
+== views_templ.go View testdata/rowkeys/page.ViewForeignID
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<ul>";
+o += b.block("61236106.8", [c0]);
+o += "</ul>";
+return o;
+}, ["q"]];
+})()
+== views_templ.go View testdata/rowkeys/page.ViewForeignForward
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<ul>";
+o += b.block("61236106.10", [c0]);
+o += "</ul>";
+return o;
+}, ["q"]];
+})()
+== views_templ.go View testdata/rowkeys/page.ViewForeignChildren
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<ul>";
+o += b.block("61236106.13", [c0]);
+o += "</ul>";
+return o;
+}, ["q"]];
+})()
+== views_templ.go View testdata/rowkeys/page.ViewForeignState
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<ul>";
+o += b.block("61236106.16", [c0]);
+o += "</ul>";
+return o;
+}, ["q"]];
+})()
+== views_templ.go View testdata/rowkeys/page.ViewForeignLocalKey
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<ul>";
+o += b.block("61236106.18", [c0]);
+o += "</ul>";
+return o;
+}, ["q"]];
+})()

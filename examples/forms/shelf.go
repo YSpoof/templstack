@@ -40,9 +40,9 @@ var renameRow = ui.NewForm("forms.renameRow", func(cx *ui.Cx, in Rename) error {
 	return nil
 })
 
-// shelved returns the rows.
-func shelved() []Row {
+// shelved reads the rows.
+var shelved = ui.NewResource0("forms.shelved", func(cx *ui.Cx) ([]Row, error) {
 	shelf.Lock()
 	defer shelf.Unlock()
-	return slices.Clone(shelf.rows)
-}
+	return slices.Clone(shelf.rows), nil
+})

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/format"
 	"github.com/yspoof/templstack/on"
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
@@ -192,6 +193,101 @@ templ Declarations(s string) {
 		{{ t := s + "!" }}
 		{{ n := len(t) }}
 		<p title={ t }>{ t } { n }</p>
+	}
+}
+
+// Statements assigns a local across branches, with op= and ++, declares
+// with var, loops and branches inside {{ }}, and assigns a row's own
+// variable.
+templ Statements(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ n := len(s) }}
+		{{ label := "short" }}
+		if n > 5 {
+			{{ label = "long" }}
+		} else if n == 0 {
+			{{ label = "empty" }}
+		}
+		{{ n = n * 2 }}
+		{{ n++ }}
+		{{ var tail string }}
+		{{ for len(tail) < n && len(tail) < 4 { tail += "-" } }}
+		{{ if len(s) > 0 { tail = s + tail } }}
+		{{ switch { case n > 9: label += "!"; default: label += "?" } }}
+		<p title={ label }>{ n } { tail }</p>
+		for _, w := range []string{s, "b"} {
+			{{ w = w + "!" }}
+			<i>{ w }</i>
+		}
+	}
+}
+
+// Initializers declares in the initializers of an if chain, the else if's
+// own included, and of a switch; x shadows the block's x inside the chain.
+templ Initializers(n int) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ x := "outer" }}
+		if x := n * 2; x > 10 {
+			<b>big { x }</b>
+		} else if y := x + 1; y < 0 {
+			<i>negative { y } { x }</i>
+		} else {
+			<u>{ x } { y }</u>
+		}
+		<p>{ x }</p>
+		switch k := n % 3; k {
+			case 0:
+				zero
+			default:
+				<s>{ k }</s>
+		}
+	}
+}
+
+// Loops loops over an int, with three clauses, with a condition alone,
+// and so for zero iterations too; each iteration's handler captures its
+// own i.
+templ Loops(n int) {
+	{{ picked := State(ctx, 0) }}
+	if picked.Get() >= 0 {
+		for range n {
+			<i>x</i>
+		}
+		for i := range n {
+			<b { on.Click(func() { picked.Set(i) })... }>{ i }</b>
+		}
+		for i := 0; i < n; i++ {
+			<span { on.Click(func() { picked.Set(i) })... }>{ i }</span>
+		}
+		{{ k := n }}
+		for k > 0 {
+			{{ k-- }}
+			{{ at := k }}
+			<s { on.Click(func() { picked.Set(at) })... }>{ k }</s>
+		}
+		<p>{ k }</p>
+	}
+}
+
+// Classes writes class={ ... } of strings, a []string, templ.KV with a
+// flag that is state, and templ.Classes of those, and an empty one.
+templ Classes(s string, names []string) {
+	{{ on := State(ctx, len(s)%2 == 0) }}
+	if on.Get() || !on.Get() {
+		<p class={ s }>one</p>
+		<p class={ "btn", s, templ.KV("active", on.Get()), names, templ.KV(s, !on.Get()) }>items</p>
+		<p class={ templ.Classes("a", templ.Classes(templ.KV("b", on.Get()), names), s) }>nested</p>
+		<p class={ }>empty</p>
+	}
+}
+
+// Formats writes every function of package format over the inputs.
+templ Formats(n int, f float64, s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<p>{ format.Date(n, format.ISODateTime, -180) } { format.Date(n, format.DateLongPT, 0) } { format.Number(n, format.PT) } { format.Decimal(n, 2, format.EN) } { format.Money(n, format.BRL) } { format.Money(n, format.USD) } { format.Fixed(f, 2, format.PT) } { format.Plural(n, "item", "itens") } { format.UpperFirst(s) }</p>
 	}
 }
 
@@ -393,5 +489,68 @@ templ Named(l Label, c Count, r Ratio, f Flag) {
 	{{ shown := State(ctx, true) }}
 	if shown.Get() {
 		<p title={ l } data-c={ c } data-r={ r } data-f={ f } href={ l }>{ l } { c } { r } { f }</p>
+	}
+}
+
+// signalField takes the block's signal: its handler writes it, its text
+// reads it.
+templ signalField(name Signal[string]) {
+	<button type="button" { on.Click(func() { name.Set(name.Get() + "!") })... }>{ name.Get() }</button>
+}
+
+// SignalParams passes a component the block's signal.
+templ SignalParams(s string) {
+	{{ shown := State(ctx, true) }}
+	{{ name := State(ctx, s) }}
+	if shown.Get() {
+		@signalField(name)
+	}
+}
+
+// OtherFileComponents calls components of other files of the package,
+// with plain values: otherLabel, and otherPair, which calls thirdLabel of a
+// third file.
+templ OtherFileComponents(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@otherLabel(s)
+		@otherPair(s, "b")
+		<p>@otherLabel("c") text</p>
+	}
+}
+
+// OtherFileRows is a list whose keyed rows are a component of another file
+// with state of its own and a handler.
+templ OtherFileRows(xs []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, x := range xs {
+				@otherRow(x)
+			}
+		</ul>
+	}
+}
+
+// OtherFileStruct passes members to a component of another file that
+// shows every field: the block shows them all, so it builds.
+templ OtherFileStruct(members []Member) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, m := range members {
+				@otherMember(m)
+			}
+		</ul>
+	}
+}
+
+// OtherFileSignal passes the block's signal to a component of another
+// file.
+templ OtherFileSignal(s string) {
+	{{ shown := State(ctx, true) }}
+	{{ name := State(ctx, s) }}
+	if shown.Get() {
+		@otherSignal(name)
 	}
 }

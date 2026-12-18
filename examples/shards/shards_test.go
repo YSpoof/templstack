@@ -19,10 +19,10 @@ func TestPage(t *testing.T) {
 	// The comments before each instance name the shard, its number and its
 	// arguments: the query as the page's signal 0, the limit as it was placed.
 	// They are the point, so they are read from Body.
-	query := rendertest.Signal(0, "t", "")
+	query := rendertest.Signal("0:0", "t", "")
 	for _, want := range []string{
-		`<!--ts# ` + token(answer.Body) + ` shards.results 1 [` + query.Marker() + `,"5"]-->`,
-		`<!--ts# ` + token(answer.Body) + ` shards.results 2 [` + query.Marker() + `,"2"]-->`,
+		`<!--ts# ` + token(answer.Body) + ` shards.results 0.1 [` + query.Marker() + `,"5"]-->`,
+		`<!--ts# ` + token(answer.Body) + ` shards.results 0.2 [` + query.Marker() + `,"2"]-->`,
 		rendertest.Table(token(answer.Body), query),
 	} {
 		if !strings.Contains(answer.Body, want) {

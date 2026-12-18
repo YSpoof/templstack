@@ -41,6 +41,18 @@ func TestGuard(t *testing.T) {
 	}
 }
 
+// TestViewerResource: the resource the page reads shows the name of who is
+// signed in, and redirects anyone else to the sign-in page.
+func TestViewerResource(t *testing.T) {
+	answer := uitest.New(t, Handler()).Resource(viewer)
+	if answer.Redirect() != "/signin?next=%2F" {
+		t.Errorf("anonymous: %d %v", answer.Status, answer.Header)
+	}
+	if name := uitest.Value[Viewer](signInAs(t, "ada").Resource(viewer)).Name; name != "ada" {
+		t.Errorf("signed in: viewer %q, want ada", name)
+	}
+}
+
 // TestReturnTo: the page to return to is the address of a GET or HEAD, the
 // path alone of a form's post (its query names the form, _form).
 func TestReturnTo(t *testing.T) {
@@ -49,6 +61,9 @@ func TestReturnTo(t *testing.T) {
 		{http.MethodHead, "/?a=1", "/?a=1"},
 		{http.MethodPost, "/?_form=members.signOut&a=1", "/"},
 		{http.MethodPost, "/caf%C3%A9?_form=x", "/caf%C3%A9"},
+		// The browser reads the viewer through the framework's endpoint,
+		// which names no page.
+		{http.MethodPost, "/_templstack/resource/sessions.viewer", "/"},
 	} {
 		if got := returnTo(httptest.NewRequest(c.method, c.target, nil)); got != c.want {
 			t.Errorf("%s %s: %q, want %q", c.method, c.target, got, c.want)

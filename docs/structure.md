@@ -4,8 +4,9 @@ An `if`, `for` or `switch` whose header reads state is rendered again in the
 browser whenever that state changes, unless the line before it is
 `//templstack:static`. Its header and body must translate: elements, text,
 `{ expr }`, attributes, nested `if`/`for`/`switch`, `{{ x := expr }}`,
-`{{ x := State(ctx, v) }}`, calls of components of the same file that follow
-the same rules, and the framework's markers listed below. If anything in it
+`{{ x := State(ctx, v) }}`, calls of components of the module (any file of
+the package, or another package of the same `go.mod`) that follow the same
+rules, and the framework's markers listed below. If anything in it
 does not, the block is rendered once on the server, and the generator warns
 with the construct and its position.
 
@@ -82,6 +83,76 @@ you want rendered on the server only. Before a structure that reads no state
 it warns `templstack:static stands before a block that reads no state; remove it`,
 and before no structure `templstack:static stands before no if, for or switch; remove it`.
 
+## The universal rule
+
+Every page of a route tree renders alike on the server (SSR) and in the
+browser (CSR), or says it does not. `templstack generate` fails on a page
+that is not universal and carries no `//templstack:server`, and writes
+nothing for its route tree:
+
+    posts/index.templ:7:1: page posts.Index is not universal: 2 constructs keep the browser from rendering it as the server does (listed below); rewrite them, or keep the page on the server with //templstack:server and the reason after it
+    posts/index.templ:9:7: in page posts.Index: reads all, a package variable: the browser has no value for it; use a constant, a parameter or a resource [packageVar]
+    posts/index.templ:12:3: in page posts.Index: calls ui.Fail: decide in the resource, with cx.Fail(status) or cx.Redirect(to), and read it; ui.NotFound(c) may stay in a template; or mark the page //templstack:server [fail]
+    templstack: 1 pages are not universal; pages per class: fail 1, packageVar 1
+    templstack: nothing was written for their route trees; templstack generate -explain=all lists every construct; templstack generate -mark writes //templstack:server todo: above each such page, so that the application builds and runs as before
+
+Each page gets one line at its declaration and one per construct, at most
+three (`-explain=all` lists every one), each with its class; after every
+other problem, a summary by class, the components that keep the most pages
+on the server (a call of a component whose body stops: class `callee`), and
+the way out. The exit status is 1. `templstack dev` prints the same and
+keeps the running application.
+
+The rule judges pages only:
+
+| What | Under the rule |
+| --- | --- |
+| a page whose view stops | an error of the page, each construct listed |
+| a page function written in Go | an error: the generator cannot check it (`goPage`) |
+| a component that stops, called by a universal page | an error of that page (`callee`) |
+| a component marked `//templstack:server`, called by a universal page | an error of that page (`serverComponent`): place it as an island |
+| a block that stops inside a universal page or a component it calls | an error of that page |
+| a block that stops in a layout, an error page, a shard or a marked page | a warning, as before |
+| a page whose only stops are defects of the view builder | a warning: `...; the page stays on the server until it is fixed` |
+| `ssr=false` and `csr=false` pages, layouts, error pages, shards | exempt (their own checks apply) |
+
+The way out is a mark, with the reason after it on the same line:
+
+```templ
+//templstack:page
+//templstack:server reads the session; a view would publish the account
+templ Account() {
+```
+
+`//templstack:server` on the page, or above its package clause for every
+page of the package, keeps the page on the server: the runtime binds its
+markers, a navigation to it goes through the server, no view is
+registered. On a block, `//templstack:static` keeps the block on the server
+(above, "Opt-out"). A mark on a component does not make a page that calls
+it pass.
+
+A mark must not outlive its reason. `templstack generate` warns when a
+marked page has nothing left that keeps it on the server:
+`//templstack:server todo: on page X is stale: ...; remove the mark` for
+the migration word `todo:`, and `//templstack:server on page X keeps on the
+server a page the browser renders as the server does: remove the mark, or
+write the reason after it` for a mark without a reason; a mark above a
+package clause, over all its pages, the same. A mark with another reason
+is a choice and gets no warning.
+
+`templstack generate -mark [directory...]` writes
+`//templstack:server todo: CLASSES` above each page that breaks the rule,
+after its other directives and with the file's line endings, prints
+`marked FILE:LINE NAME: todo: CLASSES` for each, then generates again. A
+marked page renders exactly as it rendered unmarked; what changes in the
+generated files is the doc comment templ copies, the template positions
+below the mark, and the fingerprint of the page's browser form, which a
+marked template does not register (no block or view copies it). The
+command edits nothing when another error stands, and a second run marks
+nothing.
+Remove each `todo:` mark as its page is rewritten: the stale warning says
+when one may go.
+
 ## Rows
 
 A row keeps its element across renders by morph's key rule: its
@@ -99,7 +170,7 @@ warning: this loop's rows have no data-templstack-key or id: when the list chang
 The rows of a block's `for` are rendered again one by one when the loop is
 a **list of rows**: it stands in the block's own body (not in a component
 the block calls, nor inside another `for`), its row is one element, or one
-call of a component of the file whose body is one element, after `{{ }}`
+call of a component of the package whose body is one element, after `{{ }}`
 declarations, and templ writes no space after each row. Block rows (`<li>`,
 `<tr>`, `<div>`, `<option>`) always qualify. Inline rows (`<a>`, `<span>`,
 `<button>`) qualify only when nothing inline follows the loop in its parent:
@@ -166,9 +237,16 @@ rows are never taken for the browser's. Any other
 
 ## State in a body
 
-`{{ n := State(ctx, 0) }}` may stand in a block's body. Each row and branch
-keeps its own signal across renders, by the row's key and the branch:
-reordered rows keep their state, a row that leaves loses it, and coming back
+`{{ n := State(ctx, 0) }}` may stand in a block's body. Each row, branch,
+component call, component value and placement of children keeps its own
+signal across renders, by the row's key within its loop, the branch of its
+`if` or `switch`, and the place of the call: sibling ifs, lists whose rows
+share keys and two calls of one component never share a state, so one that
+leaves takes its state with it and the others keep theirs. Every `if`,
+`switch`, loop and call site of a block has a scope name of its own that the
+generator gives (`internal/templgen/blockjs.go`, `scope`). A loop that has no
+key names its rows by their index. Reordered rows keep their state, a row that
+leaves loses it, and coming back
 it starts from its initial value. A row with `State` needs a key: the row's
 element's, or, when the row is a component call, the key of the element the
 component starts with (the component's `State` is kept by it). A block
@@ -190,16 +268,40 @@ made is not sent to the server, kept in a snapshot or carried by
 | `{ expr }` of a string, int, float64 or bool (and types based on them) | `Escaping`, `Numbers`, `Named` |
 | `if`/`else if`/`else`, `switch` with `default`, `for` over a slice | `Branches`, `Switch`, `Rows` |
 | `{{ x := expr }}`, `{{ x := State(ctx, v) }}` in a keyed row or a branch | `Declarations`, `RowState`, `BranchState` |
-| `@component(args)` of the same file, without children, not generic or recursive, with no block of its own | `Components` |
+| `{{ }}` statements that write the template's own locals: `=`, `op=`, `++`, `var`, `if`, `for`, `switch` | `Statements` |
+| an `if` or a `switch` with an initializer | `Initializers` |
+| `for` over an int, `for` with a condition, the three-clause `for` (never a list of rows: the whole block renders again) | `Loops` |
+| `class={ ... }` of strings, `[]string`, `templ.KV(string, bool)` and `templ.Classes(...)` of those | `Classes` |
+| `@component(args)` of the module (any file of the package, or another package of the same `go.mod`), not recursive, with no block of its own | `Components`, `OtherFileComponents`, `PackageComponents` |
+| a call's children and `{ children... }` in a component, rendered zero, one or more times, forwarded, with state | `Children`, `ChildrenInRows`, `ChildrenTwice`, `ChildrenForwarded`, `ChildrenState` |
+| a `templ.Component` made of a template of the module or `templ.NopComponent`: passed, declared, rendered with `@v` | `ComponentValues` |
+| `{{ r := Ref(ctx) }}`, `{ r.Attr()... }` or `r.Attr()` passed to a parameter of type `templ.Attributer`, its methods in handlers | `Refs`, `RefRows`, `RefInComponent` |
+| `{{ d := Derived(ctx, expr) }}` read by text, attributes and conditions | `DerivedValues` |
+| a `templ.Attributes` literal with constant keys: spread, passed on, declared | `Spreads` |
+| a generic component, its type argument inferred or explicit; a value of a type parameter's type only passed on; a `ui.Form[T]` read by `Error`, `Pending`, `Failed` and spread by `Attrs`, `ErrorFor` (never `Values`; `Field` only on an input whose kind needs no field type) | `Generics` (and `PageGenericForms` in `internal/coherence/pages`, with its 422 renders) |
 | reactive text, `Attr`, `Attrs`, reading state or not | `Markers`, `StaticAttrs` |
 | handlers of package `on` with constant options, `on.Window`, `on.Document`, `on.Event` | `Markers`, `Events` |
 | `on.Mount`, `on.Visible`, `on.SizeChange`, `on.Interval`, `@Effect`, `Keep` | `Markers` |
+| `on.Leave` (with `on.BeforeFetch`), `on.Flash`, `on.Failure` | `Triggers` |
 | `Class`, `Style` | `Toggles` |
 | `Bind`, `BindGroup`, on any field, on `details` and a contenteditable element | `Binds` |
+| handlers and triggers of package `on`, a ref's `Attr` and `Join` of attributes (nil parts, duplicate keys), passed to a component as `templ.Attributer` or `templ.Attributes`, `nil` for a map, spread by it | `AttrArgs` |
+| a component reading a procedure, a stream, a form, a resource or a shard its own package declares (unexported too), or another package exports (`kit.Rename`), called from its package or another; a shard by the name its declaration gives it | `FormHandles`, `ShardHandles` |
+| a function of the module, a function literal or a function parameter passed on, given to a component's parameter of a function type (`link func(page int) string`); never a capture of a block, a view's payload or a marker | `FuncArgs` |
+| a struct of values and components written at a component's call (`@Modal(ModalOptions{Title: "t", Actions: Buttons()})`): every component field given; the callee renders `@o.Actions`, passes it or the whole struct on, reads its value fields | `StructComponents` (and `PageStructComponents` in `internal/coherence/pages`) |
+| `BindField`, `BindAt`, on any field and on `details`, with `Lazy` or `Debounce`, in a keyed row, a key no row has | `FieldBinds`, `FieldBindRows` |
+| `ConfirmLeave` whose message the translator translates (constants, parameters, locals; never state) | `Guards` |
+| a form's `Attrs`, `Field` and `ErrorFor`, an instance (`{{ rf := f.At(k) }}`), a form passed to a component; `f.Error`, `f.Values`, `f.Pending` | `Forms` (and `FormsPage` in `internal/coherence/pages`, with its 422 renders) |
+| `@ui.NotFound(c)` of a call of a component of the module, or of `nil` | `NotFound` |
+| `@templ.Raw(s)` of a string the browser computes (a resource's field, a parameter, a constant, a function the translator translates) | `Raw` |
 | a page's view only (`docs/pageviews.md`): `{{ x := State(ctx, v) }}` at page level | `PageState` in `internal/coherence/pages` |
-| a page's view only: a block in the page or in a component of the file it calls | `PageBlocks`, `ComponentBlocks` |
-| a page's view only: a resource or procedure, read in `{{ }}`, an expression or a handler | `PageResources`, `PageProcedures` |
+| a page's view only: a block in the page or in a component of the module it calls | `PageBlocks`, `ComponentBlocks`, `PackageComponents` |
+| a page's view only: a resource, a procedure or a shard (`Refresh` in a handler, `Pending`, `Failed`; reaching every instance of the shard on the page, the islands the view placed included), read in `{{ }}`, an expression or a handler | `PageResources`, `PageProcedures`, `PageShardHandles` |
 | a page's view only: the page's parameters of type string, int or []string | `PageParams` |
+| a page's view only: `Query` and `QueryFlag` at page level (the first render starts from the destination URL's query) | `PageQuery` |
+| a page's view only: `LocalStorage`, `SessionStorage` and `Snapshot` at page level (rendered with their initial, restored at the bind) | `PageStorage` |
+| a page's view only: a shard placed with `Component`, `Defer` or `Lazy` outside blocks, declared in the page's package with a constant name and options (`ui.Debounce`, `ui.Every`, `ui.Live`), its fallback `nil` or a component call | `PageIslands` |
+| a page's view only: `@ui.Head() { ... }` (here or in a component of any package of the module) with `title`, descriptive `meta` and `link` elements whose `name`/`property`/`itemprop`/`rel`/`as` are constants; `if`/`for`/`switch` that read no state among them | `PageHead`, `PageHeadTitle` |
 
 The generator's construct table (`internal/templgen/blockcheck.go`) is this
 list: the builder asks it for every construct it writes, and a test fails
@@ -214,29 +316,100 @@ app.templ:12:3: warning: reads state but is rendered once on the server; the bro
 
 | Stops the block | Its body ... |
 | --- | --- |
-| a shard placed with `Component`, `Defer` or `Lazy` | places a shard |
-| a form's `Attrs`, `Field`, `ErrorFor` | spreads a form's attributes |
-| `ui.Head`, `ui.Scripts`, `ui.Styles` | calls ui.Head |
-| `ui.Fail`, `ui.Redirect`, `ui.Moved`, `ui.NotFound` | calls ui.Fail: move the decision into a resource (cx.Fail, cx.Redirect) |
-| `Derived`, `Ref`, `Query`, `LocalStorage`, `SessionStorage`, `Snapshot` declared inside | declares a derived value, an element reference, ... |
-| an element reference's `.Attr()` | places an element reference |
-| `State` inside a shard (also in a component the block calls), or in a row without a key | declares state inside a shard; ... in a row whose element has no data-templstack-key or id |
-| a component of another package or file, with children, generic, recursive, or with a block of its own | calls X, a component of another package; ... |
+| a shard placed with `Component`, `Defer` or `Lazy` | places a shard inside a block, which renders again in the browser: place it at page level |
+| a form's `Field` of any kind, or its `ErrorFor`, with a path that is no constant nor `f.Name` with constant rows and field (on a form with a concrete input type; a generic helper's `Field[T]` takes the path as a parameter, and its call passes a constant) | spreads f.Field(path) with a path the generator cannot follow: write a constant path, or f.Name with constant parts |
+| a form's `Field` on a checkbox or radio whose value its field reads in another form (`on` for a bool, `01` for an int), whose value is of another type than its field, or of a float64 field | spreads f.Field("Agree") on a checkbox or radio whose value "on" its field reads as true: write value="true", ... |
+| a form's spread on a form that is no variable | spreads the attributes of o.Form, which is no variable: ... |
+| `ui.Head` (in a block or a component a block calls) | calls ui.Head inside a block, which renders again in the browser: call it at page level, outside an if, a for or a switch over state |
+| `ui.Scripts`, `ui.Styles` (in a page or an error page: an ERROR at generation, also through a component it calls) | calls ui.Scripts, which belongs to the head of a layout or of the framework's document |
+| another component of package `ui`, as `ui.Script` | calls ui.Script, a component of package ui the browser cannot render |
+| `ui.Fail`, `ui.Redirect`, `ui.Moved` | calls ui.Fail: decide in the resource, with cx.Fail(status) or cx.Redirect(to), and read it; ui.NotFound(c) may stay in a template; or mark the page //templstack:server |
+| `templ.Raw` of HTML the browser cannot compute, or with errors | writes templ.Raw of HTML the browser cannot compute (MESSAGE): return the HTML from a resource, or place it through a shard |
+| a component marked `//templstack:server` | calls X, which is marked //templstack:server, so the browser cannot render it; place it as an island: var x = ui.NewShard1("pkg.x", X) and @x.Component(a), or mark the page //templstack:server |
+| `ctx` other than as the first argument of a call of the framework's module | f(ctx) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server |
+| `ui.Request(ctx)`, `ui.Cookie(ctx, …)`, `ui.Flashed(ctx)`, `ui.Session(ctx)` and a value of the request (URL, query, header) | ui.Request(ctx).URL.Path reads the request: take the path from the page's parameters, the query from URL state (Query), cookies, headers, the session or the viewer from a resource; or mark the component //templstack:server |
+| a `Derived` that reads no state, or outside `{{ d := Derived(ctx, expr) }}` | declares a derived value that reads no state: write {{ x := expr }}; declares a derived value |
+| `Query`, `QueryFlag`, `LocalStorage`, `SessionStorage`, `Snapshot` declared inside | declares Query inside a block, which renders again in the browser: declare it at page level |
+| `State` or `Ref` inside a shard (also in a component the block calls), or in a row without a key | declares state inside a shard; ... in a row whose element has no data-templstack-key or id |
+| a component of another module (another `go.mod`, the framework's packages) | calls X, a component of another module |
+| a component of another package of the module whose package does not generate | calls X, whose package does not generate: ERROR |
+| a component of another package behind middleware the block's package is not behind | calls X, whose expressions are behind the middleware of P, which does not run for every page of this package (views: which is not the code group of the page's view) |
+| a component written in Go, recursive, or with a block of its own; children of a component value, of a marker or of a function of `ui` | calls X, a component written in Go; calls X with children; ... |
+| a `templ.Component` from outside the block or the view, or one made in Go; a component value used other than spread, rendered or passed on | passes c, a templ.Component from outside the block or the view: make the component value inside it; renders X, a component written in Go: make it a template, or place it through a shard; uses v, a value the browser holds as markup, other than by spreading or rendering it, or passing it on |
+| in a generic component, a value of a type parameter's type read other than passed on | reads v of type T, which holds a type parameter: a generic component may only pass such values on to a component |
+| a component of another file or package whose own body stops | calls X, whose body CONSTRUCT (at PLACE): the callee's own stop, PLACE from the module's root |
 | a component whose float product would need a conversion in its Go | calls X, which multiplies floating-point values: a block does not change the Go of a component |
+| `SET.URL(name)` of a `ui.Files` set with a name that is not a constant (a constant name renders: docs/files.md) | has an expression the browser cannot run: assets.Static.URL(post.Image): the file's name is not a constant: return the URL from the resource (Static.URL(name) in the resource's function), or write the constant name |
 | a value that is not state holding a struct with an exported field the block never reads | reads X, whose fields ... the block does not show; they would be written into the page: ... |
 | a block inside `<svg>` or `<math>` (a `foreignObject`'s HTML content is fine) | is inside <svg>, whose markup the browser cannot render again there |
-| `{! c }`, `{ children... }` | passes a templ.Component; renders { children... } |
+| `{! c }`; `{ children... }` of a block or a page; `templ.GetChildren` | passes a templ.Component; renders { children... }; calls templ.GetChildren: write { children... } where the children go |
 | `<script>`, `<style>` in any case, `<!DOCTYPE>` | writes a <script> element; ... |
-| `class={ ... }`, `style={ ... }` | writes class={ ... } (use `Class` and `Style`) |
-| a computed attribute name, a spread of `templ.Attributes` or `Join` | computes an attribute name; spreads templ.Attributes |
+| `Class={ ... }` or another case of the name | writes Class={ ... }: write the name class in lower case |
+| a class item of another type: a named string type, a map, `templ.Class`, a `templ.KeyValue` that is no `templ.KV(...)` call | writes class item X of type T: what to write instead |
+| `style={ ... }` | writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class |
+| a computed attribute name; a spread of attributes a Go function makes (`{ links.Download()... }`), or of `templ.Attributes` from outside the block or the view; a literal's key that is not a constant name, or in the event, style, srcset, srcdoc or animation context; a literal's value other than string, int, float64, bool, `templ.SafeURL`, `templ.KV(string, bool)` or nil | computes an attribute name; spreads links.Download(), attributes a Go function makes: write the templ.Attributes literal in the template; passes m, attributes the browser cannot write: ...; uses m, attributes from outside the block or the view: ...; spreads templ.Attributes with the key ... |
+| attributes that may hold a handler or a trigger (a parameter, `Join` of one) used inside a `for` loop they were not made in, or made into a component value | uses a inside a for loop, attributes made outside it ...; makes a component value of X with attributes that may hold a handler ... |
+| a `templ.Component` in a field of a struct that is no parameter or local holding a struct built at a call (`@box.Body` of a package variable) | renders box.Body, a templ.Component in a field of a struct, which the browser cannot hold: pass the component as the children of the call, or as an argument of its own |
+| a struct holding components passed to a component other than as a literal at the call, one that leaves a component field out, or with an embedded or unexported field, or a value field of a type the browser cannot hold | passes opts, a struct holding components, which the browser builds only at the call: write the struct literal in the call, as kit.ModalOptions{...}; builds kit.ModalOptions without Actions, a component it holds: give every component field at the call; ... |
+| in a generic component, `f.Field(path)` of a `ui.Form[T]` on an input whose kind depends on the field's type | spreads f.Field(name) of ui.Form[T], a form whose type holds a type parameter: the input's kind depends on the field's type, which a generic component does not know; spread the field in a component of the form's own type |
+| a handle a component reads, where the block's Go hides its name by a local | calls X, which reads save, a handle its package declares, which a variable of the same name hides here: rename one of them |
 | an attribute in templ's event, srcdoc, srcset or animation context | writes an attribute in the srcdoc context |
-| `{{ }}` other than one declaration; `for` other than a range over a slice; an initial statement; a type switch; `fallthrough` | has a ... |
-| `{ v }` of a type with a `String` or `Error` method, or another type | writes { v }, whose type T has no text the browser writes as fmt does |
-| `BindAt`, `BindField`, `ConfirmLeave`, `on.Leave`, `on.Flash`, `on.Failure` | uses X |
+| a `{{ }}` statement, an initializer or a loop the translator rejects (a range over a map, a string, a channel or a function) | has a {{ }} statement / an initializer / a for loop the browser cannot run: its message |
+| a type switch; `fallthrough` | has a ... |
+| `{ v }` of a type with a `String` or `Error` method | writes { v }, which templ writes with T.String: write { v.String() }, or format it in the resource |
+| `{ v }` of another type | writes { v }, whose type T has no text the browser writes as fmt does |
+| handler options, an option or a binding option the browser cannot write; `ConfirmLeave` whose message the translator cannot translate | uses X; uses ConfirmLeave with a message the browser cannot compute (ITS MESSAGE): write the message from constants and parameters, or compute it in the resource |
 | an expression the translator rejects | has an expression the browser cannot run: its message |
+
+The stop for a call of a `//templstack:server` component of another
+package says to declare the shard in the component's own package, under an
+exported name, and to place it from the caller by that handle:
+`declare it as a shard in package kit: var ThreeShard =
+ui.NewShard3("kit.three", Three), and place it with
+@kit.ThreeShard.Component(a, b, c)`. A component of the caller's package
+keeps the short hint above; one of more than three parameters is told that
+no shard takes them.
+
+`{{ }}` statements, `if` and `switch` with an initializer, the three-clause
+`for`, `for cond` and `for range n` follow `docs/expressions.md`, "Statements
+in templates": a local a statement declares or assigns is the block's, scoped
+as Go scopes it. A loop other than a range over a slice is never a list of
+rows: when what it reads changes, the whole block renders again. A `range`
+over a map, a string, a channel or a function stops the block with the
+translator's message.
+
+templ's formatter (`templ fmt`) writes a `{{ }}` that holds a block statement
+(`if`, `for`, `switch` with braces) over several lines, and one with `;`
+between statements differently each time: write one statement per `{{ }}`,
+and an `if` or a `for` inside `{{ }}` over several lines as `templ fmt`
+prints it.
+
+A callee's own stop is named with its place in the callee's file, and
+recursion across files is named along the calls:
+
+```
+list.templ:22:5: warning: reads state but is rendered once on the server; the browser cannot render it again because its body calls greet, whose body has an expression the browser cannot run: parameter ctx of viewer of type context.Context is not supported in a reactive expression (at rows.templ:17:7); ...
+list.templ:30:5: warning: ... because its body calls ping, whose body calls pong, whose body calls ping, which calls itself (at list.templ:38:4); ...
+```
+
+A callee of the same file still names its stop bare.
 
 Inside a shard, a block that does not build keeps the shard's warning
 (`docs/shards.md`), with the construct inserted before its hint.
+
+### Field bindings and the leave guard in the browser
+
+The builder writes `BindField` and `BindAt` as `b.bindField(FORM, signal,
+field, option)` and `b.bindAt(FORM, rows, key, field, option)`: FORM is
+`field` (value, or checked for a bool field), `content` (the marker alone:
+a textarea, a select, an input that writes its own value or checked) or
+`open` (a `details` element); the option is `""`, `lazy` or `debounce:N`.
+`ConfirmLeave(condition, message)` is `b.guard(REF, captures, message)`,
+the message computed in the browser: it reads no state (the rewrite's rule),
+so it equals the server's. `on.Leave`, `on.Flash` and `on.Failure` are
+`b.on("t", NAME, REF, captures)` as the other triggers. The module
+`blockMarkers.js` that holds the first three loads only with generated code
+that calls them (`ui/assets.go` `builderImports`).
 
 ## What reaches the browser
 
@@ -245,7 +418,12 @@ A block publishes two things:
 - **Its code**, in the expression table of its file, which the browser loads
   as it loads any expression: the markup and the constants of its body, of
   every branch and of the components it calls, also of a branch the server
-  did not show.
+  did not show. A component of another file or package that a block or a
+  view calls is copied into the caller file's table (its markup, every
+  branch, reaches whoever loads that table); its browser function is built
+  in its own package, and its markers and blocks stay entries of its own
+  file's table, `"KEYA.N"`, which the server writes too. Nothing of a
+  component is written where no block or view calls it.
 - **Its captures**, in its start comment: every value the body reads from
   outside the block, whole, also while the branch that reads it is closed
   or the rows that read it are filtered out. A struct read only through its
@@ -253,15 +431,38 @@ A block publishes two things:
   `docs/expressions.md`); a slice is ranged whole, so it travels with every
   element.
 
+The code is a function of the browser's builder `b` (`browser/blockRender.js`),
+which also has `b.cls(pairs)` for `class={ ... }`, `b.classes(names,
+toggles)` and `b.styles(css, props)` for `Class` and `Style`, `b.ref()` and
+`b.refAttr(r)` for an element reference and its attribute, and
+`b.derived(REF, captures)` for a `Derived`. A component whose tree writes `{ children... }` takes `ch`, the
+children's function, as its last parameter and writes them with
+`o += ch(b)`; a call passes its children built with the caller's builder,
+`(b) => { let o = ""; ...; return o; }`, or `(b) => ""`. Children of a
+component that never writes them are not built: they show and publish
+nothing. A component value is such a function:
+`((a0) => (b) => b.component(REF, a0))(ARG)`, its arguments evaluated where
+it is made. A `templ.Attributes` literal is its attribute text, compiled at
+generation, its keys sorted by their bytes. A generic component has one
+function for every type argument.
+
+What children read counts as the caller's: they are written inside the
+caller's function. A view whose children read a resource navigates through
+the server: the component renders them where and as often as it chooses.
+
 A value in state (`todos.Get()` over `State`, `LocalStorage`, ...) is in the
 page anyway, by your declaration. Any other value is your data, of which only
 what the server rendered was public before. So a block stops, with a
 warning, when a capture that is not state holds, at any depth, a struct with
 an exported field the block never reads. Only a field selector reads a
 field: `x.Field` (also through parentheses, indexes, range variables and
-local aliases) in the block, in the components of the file it calls, and in
+local aliases) in the block, in the components of the module it calls (in
+any file; a callee of another package counts by field name,
+`PKGPATH.Type.Field`), and in
 the bodies of the functions of the package it calls, followed through their
-own calls; a function of another package reads nothing. A struct used whole
+own calls; a function of another package reads nothing, and a field of an
+unnamed struct read only by a callee of another package counts as unread
+(the block stops). A struct used whole
 reads every field only when the block's own value is handed to a call inside
 a handler or an `Effect` function of the block (`picked.Set(u)`,
 `save.Call(u)`, `Append(list.Get(), u)`): your explicit act of giving the
@@ -279,6 +480,12 @@ for every capture of that type.
 ```
 warning: ... the browser cannot render it again because its body reads users, whose fields User.Email, User.Admin the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static (at app.templ:10:21); ...
 ```
+
+A procedure (`ui.ProcN`, a stream) or a resource passed by name to a
+component is passed as the handle, a capture of the block: the component may
+call it in handlers and read `Get`, `Pending`, `Failed`. A resource passed
+whole still makes the page's view navigate through the server ("passes R on
+whole").
 
 Range a view type that holds only what the block shows (`examples/structure`
 `word`), keep the value in state knowingly, or opt out. A struct with an

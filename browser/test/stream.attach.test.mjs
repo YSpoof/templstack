@@ -6,26 +6,10 @@
 // the random part of a wait is 0.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
 import { captureErrors, start } from "./testStart.mjs";
 import { h, makeDocument, on, withWindow } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
-import { connId, openFrame } from "./liveFake.mjs";
-
-const withTimers = (t) => {
-  mock.timers.enable({ apis: ["setTimeout", "Date"] });
-  t.mock.method(Math, "random", () => 0);
-  t.after(() => mock.timers.reset());
-};
-
-const flush = async () => {
-  for (let i = 0; i < 10; i++) await settle();
-};
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
+import { connId, flush, openFrame, tick, withClock } from "./liveFake.mjs";
 
 // The translated form of
 // `feed.Each(q.Get(), func(r string) { rows.Set(rows.Get() + "|" + r) }); done.Set(true)`.
@@ -93,7 +77,7 @@ const setVisibility = async (p, state) => {
 // connects listing nothing, the stream request carries CONN.ID, and frames
 // that arrive before the attach answer are handed over, in order.
 test("a restarting stream attaches to the live connection and reads its frames by id", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -122,7 +106,7 @@ test("a restarting stream attaches to the live connection and reads its frames b
 // and a hidden page end the stream without Failed() or templstack:error,
 // and it attaches again as soon as a connection opens.
 test("a planned end of the connection restarts the stream quietly", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -152,7 +136,7 @@ test("a planned end of the connection restarts the stream quietly", async (t) =>
 // A lost connection fails the attempt as a cut stream: templstack:error
 // once, and the next attempt after the wait.
 test("a lost connection fails the attached stream as cut off", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -170,7 +154,7 @@ test("a lost connection fails the attached stream as cut off", async (t) => {
 // Requirement "Falling back to a direct stream": a full server (503) makes
 // the attempt read directly, without the header.
 test("a capped connection reads the stream directly", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -188,7 +172,7 @@ test("a capped connection reads the stream directly", async (t) => {
 // none after the capped wait while the stream lasts, instead of an empty
 // one the server ends at its tick, again and again.
 test("a lasting direct stream after a capped connection keeps no connection wanted", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -207,7 +191,7 @@ test("a lasting direct stream after a capped connection keeps no connection want
 // stale makes the connection again and attaches once more; a second stale,
 // or full, reads directly.
 test("stale remakes the connection once; stale twice or full reads directly", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -237,7 +221,7 @@ test("stale remakes the connection once; stale twice or full reads directly", as
 // attached streams sends one detach naming both, with keepalive; frames of
 // a detached id that arrive later are dropped.
 test("a release detaches the page's streams in one request", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t, [["feed", "latest", "restart"], ["other", "latest", "restart"]]);
   p.click(0);
   p.click(1);
@@ -257,7 +241,7 @@ test("a release detaches the page's streams in one request", async (t) => {
 
 // A stream without restart never attaches, and opens no connection.
 test("a stream without restart reads directly", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t, [["feed", "latest"]]);
   p.click();
   await flush();
@@ -269,7 +253,7 @@ test("a stream without restart reads directly", async (t) => {
 // another type ends the connection as lost.
 test("a frame of an unknown id or a value out of place ends the connection", async (t) => {
   for (const frames of [[["value", 9, "x"]], [["value", 1, "x"]], [["attach", 1, "t"], ["value", 1, 5]], [["attach", 1, "t"], ["attach", 1, "t"]], [["end", 1, 2]]]) {
-    withTimers(t);
+    withClock(t);
     const p = page(t);
     p.click();
     await flush();
@@ -285,7 +269,7 @@ test("a frame of an unknown id or a value out of place ends the connection", asy
 // one that did not, after the growing wait: a stream whose start ends its
 // own connection (a chain that starts a session each time) does not loop.
 test("planned ends of short attempts back off; of a lasting one restart at once", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -315,7 +299,7 @@ test("planned ends of short attempts back off; of a lasting one restart at once"
 // An attach the server answered with an error is no stream there: nothing
 // to detach. One whose answer never came may run: it is detached.
 test("a refused attach sends no detach; a network error does", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();

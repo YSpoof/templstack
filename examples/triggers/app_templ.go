@@ -45,20 +45,39 @@ func Triggers() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/triggers.Triggers"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		ticks := State(ctx, 0)
 		width := State(ctx, 0)
 		height := State(ctx, 0)
 		seen := State(ctx, 0)
 		name := Ref(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Triggers</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Triggers</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Triggers</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Triggers</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -198,7 +217,7 @@ func Triggers() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span> time.</p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span> time.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -212,4 +231,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("0bd5cc9e", "[[(name) => () => { name.focus(); }, [\"r\"]], [(ticks) => () => { ticks.set($.add(ticks.get(), 1n)); }, [\"si\"]], [(ticks) => ticks.get(), [\"si\"]], [(width, height) => (w, h) => { width.set(w); height.set(h); }, [\"si\", \"si\"]], [(width) => width.get(), [\"si\"]], [(height) => height.get(), [\"si\"]], [(seen) => () => { seen.set($.add(seen.get(), 1n)); }, [\"si\"]], [(seen) => seen.get(), [\"si\"]]]")
 	templstackref.RegisterCaptures("0bd5cc9e", [][]string{{"r"}, {"si"}, {"si"}, {"si", "si"}, {"si"}, {"si"}, {"si"}, {"si"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/triggers.Triggers", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_ticks = b.state(\"i\", (0n));\nconst v_width = b.state(\"i\", (0n));\nconst v_height = b.state(\"i\", (0n));\nconst v_seen = b.state(\"i\", (0n));\nconst v_name = b.ref();\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Triggers</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Triggers</h1><input class=\\\"name\\\" placeholder=\\\"Your name\\\"\";\no += b.refAttr(v_name);\no += b.on(\"t\", \"mount\", \"0bd5cc9e.0\", [v_name]);\no += \"><p class=\\\"clock\\\"\";\no += b.on(\"t\", \"interval/every:1000\", \"0bd5cc9e.1\", [v_ticks]);\no += \">Seconds on this page: <span class=\\\"ticks\\\">\";\no += b.text(\"0bd5cc9e.2\", [v_ticks]);\no += \"</span></p><textarea class=\\\"box\\\" style=\\\"resize: both; width: 200px; height: 60px\\\"\";\no += b.on(\"t\", \"size\", \"0bd5cc9e.3\", [v_width, v_height]);\no += \"></textarea><p>The box: <span class=\\\"size\\\">\";\no += b.text(\"0bd5cc9e.4\", [v_width]);\no += \" \\u00d7 \";\no += b.text(\"0bd5cc9e.5\", [v_height]);\no += \"</span> pixels</p><div style=\\\"height: 150vh\\\">Scroll down</div><p class=\\\"sentinel\\\"\";\no += b.on(\"t\", \"visible/once\", \"0bd5cc9e.6\", [v_seen]);\no += \">Seen <span class=\\\"seen\\\">\";\no += b.text(\"0bd5cc9e.7\", [v_seen]);\no += \"</span> time.</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

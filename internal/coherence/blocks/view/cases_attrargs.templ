@@ -1,0 +1,50 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Cases of attributes passed on (blockattrargs.go): handlers, triggers, a
+// ref's Attr and Join, made by the caller and spread by the component.
+
+// attrButton spreads the attributes it is given.
+templ attrButton(attrs templ.Attributer, s string) {
+	<button type="button" { attrs... }>{ s }</button>
+}
+
+// attrDialog joins a ref of its own with the attributes it is given.
+templ attrDialog(attrs templ.Attributer) {
+	{{ own := Ref(ctx) }}
+	<dialog { Join(own.Attr(), attrs)... } { on.Mount(func() { own.Focus() })... }>d</dialog>
+}
+
+// attrMap spreads a map it is given.
+templ attrMap(attrs templ.Attributes) {
+	<i { attrs... }>m</i>
+}
+
+// AttrArgs passes handlers, triggers (on.Leave, on.Flash and on.Failure
+// too), a ref's Attr, Join with literals, nil parts and duplicate keys, an
+// empty Join and nil, also in keyed rows.
+templ AttrArgs(s string) {
+	{{ n := State(ctx, 0) }}
+	{{ r := Ref(ctx) }}
+	if n.Get() >= 0 {
+		@attrButton(on.Click(func() { n.Set(n.Get() + 1) }), s)
+		@attrButton(Join(templ.Attributes{"id": "x", "class": "wide", "title": s}, on.Click(func() { n.Set(0) })), s)
+		@attrButton(Join(r.Attr(), templ.Attributes{"data-s": s}), s)
+		@attrButton(Join(), s)
+		@attrButton(Join(nil, templ.Attributes{"data-a": "1"}, templ.Attributes{"data-a": s}), s)
+		@attrButton(on.Visible(func() { n.Set(3) }), s)
+		@attrButton(on.Leave(func() { n.Set(4) }), s)
+		@attrButton(Join(on.Flash(func(m on.FlashMessage) { n.Set(5) }), on.Failure(func(f on.RequestFailure) { n.Set(6) })), s)
+		@attrDialog(on.Close(func() { n.Set(2) }))
+		@attrMap(nil)
+		for _, x := range []string{"a", s} {
+			<p data-templstack-key={ x }>
+				@attrButton(on.Click(func() { n.Set(len(x)) }), x)
+			</p>
+		}
+	}
+}

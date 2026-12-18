@@ -23,16 +23,22 @@ the session is `Cache-Control: private, no-store`.
 - `store.go`: the store; `signIn` starts a session with `ui.StartSession` and
   forgets the old one, `whoIs` reads `ui.Session` and looks the id up,
   `signOut` forgets it and calls `ui.EndSession`.
-- `procs.go`: the procedures `sessions.signIn` and `sessions.signOut`. Sign-in
+- `procs.go`: the resource `sessions.viewer`, with the link to the sign-in
+  page it redirects to, and the procedures `sessions.signIn` and
+  `sessions.signOut`. Sign-in
   redirects to `next` only when `ui.LocalPath` accepts it. Sign-out is a
   procedure and never a page: a link, a prefetch on hover or another site could
   otherwise sign someone out.
-- `app.templ`: `Home`, the page that needs a visitor, redirects when `whoIs`
-  says nobody; `signin.templ`: `SignIn`, the form.
-- `sessions_test.go`: the guard, the cookie's flags, the new session at each
+- `app.templ`: `Home`, the page that needs a visitor, reads the `sessions.viewer`
+  resource, which redirects (`cx.Redirect`) when `whoIs` says nobody: the
+  session is read in the resource, so the browser can render the page as the
+  server does. `signin.templ`: `SignIn`, the form; `next` is URL state.
+- `sessions_test.go`: the guard, the viewer resource, the cookie's flags, the new session at each
   sign-in, the checked `next`, the sign-out.
 
-The check is in the page here; procedures and shards of a directory are not
-covered by it. Put the check in a middleware to cover them
-(`examples/middleware`). Read `docs/sessions.md`. After editing, regenerate:
+The check is in the resource the page reads; procedures and shards of a
+directory are not covered by it, and neither is the page's own markup, which
+is public code once views navigate (`docs/pageviews.md`): only what the
+resource returns is kept for the visitor. Put the check in a middleware to
+cover them all (`examples/middleware`). Read `docs/sessions.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/sessions`.

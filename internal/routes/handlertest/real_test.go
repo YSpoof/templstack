@@ -199,10 +199,11 @@ func TestDottedNames(t *testing.T) {
 
 // TestRealPlainAnswers: without any error page, the real package ui answers
 // a path that names no page and a failed page with the plain 404 and 500,
-// text without the page header.
+// text without the page header; its page, without a layout, renders in the
+// default document.
 func TestRealPlainAnswers(t *testing.T) {
 	h := realplain.Handler()
-	if rec := request(h, "GET", "/"); rec.Code != 200 || rec.Body.String() != "home" || rec.Header().Get("X-Templstack-Page") == "" {
+	if rec := request(h, "GET", "/"); rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), "<!DOCTYPE html>") || !strings.Contains(rec.Body.String(), " page-->home<!--/ts&") || rec.Header().Get("X-Templstack-Page") == "" {
 		t.Errorf("GET /: %d %q %v", rec.Code, rec.Body.String(), rec.Header())
 	}
 	for _, c := range []struct {

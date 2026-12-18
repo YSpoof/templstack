@@ -15,6 +15,7 @@ import (
 // The second form's handler prevents the submit, so it stays a handler's.
 //
 //templstack:page
+//templstack:server fixture: a GET form whose results the server renders from the request's query
 templ Index() {
 	{{ query := ui.Request(ctx).URL.Query().Get("q") }}
 	{{ q := State(ctx, query) }}

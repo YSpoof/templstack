@@ -1,0 +1,14 @@
+package nojsvalues
+
+// Param passes a component to frame, which renders its parameter.
+//
+//templstack:page csr=false
+templ Param() {
+	@frame(Banner())
+}
+
+templ frame(body templ.Component) {
+	<section>
+		@body
+	</section>
+}

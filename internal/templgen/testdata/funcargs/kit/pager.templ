@@ -1,0 +1,32 @@
+package kit
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Pager links count pages, current marked, each by link(page).
+templ Pager(count, current int, link func(page int) string) {
+	<nav>
+		for p := 1; p <= count; p++ {
+			<a href={ templ.SafeURL(link(p)) } aria-current?={ p == current }>{ strconv.Itoa(p) }</a>
+		}
+	</nav>
+}
+
+// Framed passes link on to Pager.
+templ Framed(count int, link func(page int) string) {
+	<section>
+		@Pager(count, 1, link)
+	</section>
+}
+
+// Toggled reads link in a block, whose captures the server writes into the
+// page: a function value never crosses the wire, so the block stops.
+templ Toggled(link func(page int) string) {
+	{{ open := State(ctx, false) }}
+	if open.Get() {
+		<a href={ templ.SafeURL(link(1)) }>one</a>
+	}
+}

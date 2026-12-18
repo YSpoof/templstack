@@ -1,3 +1,17 @@
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Assigned
+(() => {
+return [(c0) => (b) => {
+let o = "";
+let v_query = ("a");
+[v_query] = ((query) => { query = (query + "!"); return [query]; })(v_query);
+o += "<p>";
+o += b.text("47fcc4da.0", [c0, v_query]);
+o += "</p>";
+return o;
+}, ["q"]];
+})();
+(null);
+
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Branch
 (() => {
 return [(c0) => (b) => {
@@ -8,6 +22,18 @@ return o;
 }, ["q"]];
 })();
 (null);
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.BrowserOnly
+(() => {
+return [() => (b) => {
+let o = "";
+o += "<p>Browser only</p>";
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
 
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Called
 (() => {
@@ -20,6 +46,41 @@ return o;
 }, ["q"]];
 })();
 (null);
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Component
+(() => {
+const k0 = () => (b, v_rows) => {
+let o = "";
+o += "<p>";
+o += b.text("944806bd.0", [v_rows]);
+o += "</p>";
+return o;
+};
+return [(c0) => (b) => {
+let o = "";
+o += b.component(k0, c0);
+return o;
+}, ["q"]];
+})();
+(null);
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Counted
+(() => {
+return [(c0) => (b) => {
+let o = "";
+let v_n = (1n);
+[v_n] = ((n) => { n = $.add(n, 1n); return [n]; })(v_n);
+o += "<p>";
+o += b.esc(String(((n) => n)(v_n)));
+o += " ";
+o += b.text("ddfed419.0", [c0]);
+o += "</p>";
+return o;
+}, ["q"]];
+})();
+(($q) => {
+return [[0, [("a")]]];
+});
 
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Counter
 (() => {
@@ -48,12 +109,16 @@ o += " clicks by ";
 o += b.text("bcafb01e.3", [v_name]);
 o += "</p>";
 o += b.block("bcafb01e.6", [v_n]);
+b.enter("c0");
 o += b.component(k0, ("first"));
+b.leave();
+b.enter("c1");
 o += b.component(k0, ("second"));
+b.leave();
 return o;
 }, []];
 })();
-(() => {
+(($q) => {
 return [];
 });
 
@@ -71,6 +136,22 @@ return o;
 })();
 (null);
 
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.DerivedPage
+(() => {
+return [() => (b) => {
+let o = "";
+const v_n = b.state("i", (1n));
+const v_d = b.derived("656fa1eb.0", [v_n]);
+o += "<p>";
+o += b.text("656fa1eb.1", [v_d]);
+o += "</p>";
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.EffectPage
 (() => {
 return [(c0, c1) => (b) => {
@@ -83,7 +164,7 @@ o += "</p>";
 return o;
 }, ["q", "q"]];
 })();
-(() => {
+(($q) => {
 return [[0, []]];
 });
 
@@ -97,8 +178,22 @@ o += " items</p>";
 return o;
 }, ["q"]];
 })();
-(() => {
+(($q) => {
 return [[0, []]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.FormHandle
+(() => {
+return [(c0) => (b) => {
+let o = "";
+o += "<p";
+o += b.attr("hidden", false, "038ac5e2.0", [c0]);
+o += ">Sending</p>";
+return o;
+}, ["F"]];
+})();
+(($q) => {
+return [];
 });
 
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.HandlerPage
@@ -114,7 +209,49 @@ o += "</p>";
 return o;
 }, ["q"]];
 })();
+(($q) => {
+return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Headed
 (() => {
+return [() => (b) => {
+let o = "";
+const v_q = ("a");
+{
+  const hd = [];
+  let o = "";
+  {
+    let o = "";
+    o += "<title>Head</title>";
+    hd.push(["title", o]);
+  }
+  {
+    let o = "";
+    o += "<link rel=\"Icon  shortcut\" href=\"/icon\">";
+    hd.push(["link icon shortcut", o]);
+  }
+  {
+    let o = "";
+    o += "<meta property=\"og:title\" content=\"";
+    o += b.esc(((q) => q)(v_q));
+    o += "\">";
+    hd.push(["meta og:title", o]);
+  }
+  if (((q) => (q !== ""))(v_q)) {
+    {
+      let o = "";
+      o += "<meta name=\"robots\" content=\"noindex\">";
+      hd.push(["meta robots", o]);
+    }
+  }
+  b.headBlock(hd);
+}
+o += "<p>Head</p>";
+return o;
+}, []];
+})();
+(($q) => {
 return [];
 });
 
@@ -126,7 +263,7 @@ o += "<h1>Home</h1><p class=\"lead\">Text and <b>elements</b></p>";
 return o;
 }, []];
 })();
-(() => {
+(($q) => {
 return [];
 });
 
@@ -144,8 +281,38 @@ o += b.block("e4b8b3ac.2", [v_n]);
 return o;
 }, []];
 })();
-(() => {
+(($q) => {
 return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.NotFoundPage
+(() => {
+const k0 = () => (b, v_what) => {
+let o = "";
+o += "<p class=\"missing\">No rows: ";
+o += b.esc(((what) => what)(v_what));
+o += "</p>";
+return o;
+};
+return [(c0) => (b) => {
+let o = "";
+const v_n = ((countRows) => countRows.get())(c0);
+{
+  const t1 = ((n) => n)(v_n);
+  if (t1 === (0n)) {
+    o += b.component(k0, ((n) => $.itoa(n))(v_n));
+  } else if (t1 === (1n)) {
+  } else {
+    o += "<p>";
+    o += b.esc(String(((n) => n)(v_n)));
+  o += " rows</p>";
+  }
+}
+return o;
+}, ["q"]];
+})();
+(($q) => {
+return [[0, []]];
 });
 
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Operand
@@ -160,6 +327,23 @@ return o;
 }, ["q"]];
 })();
 (null);
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.OtherFile
+(() => {
+const k0 = () => (b) => {
+let o = "";
+o += "<h1>Home</h1><p class=\"lead\">Text and <b>elements</b></p>";
+return o;
+};
+return [() => (b) => {
+let o = "";
+o += b.component(k0);
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
 
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Posts
 (() => {
@@ -182,9 +366,136 @@ o += "</p>";
 return o;
 }, ["q", "q", "p"]];
 })();
-(() => {
+(($q) => {
 const v_query = ((v) => ({ get: () => v }))((""));
 return [[0, []], [1, [((query) => query.get())(v_query)]]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ProfilePage
+(() => {
+const k0 = () => (b, v_f) => {
+let o = "";
+o += "<input type=\"email\"";
+o += b.formField(v_f, ("Name"), "value", "");
+o += ">";
+return o;
+};
+return [(c0) => (b) => {
+let o = "";
+const v_in = ((profile) => $.formValues(profile, ({Name: "ann", Age: 0n, Agree: false, Tags: [], Role: "", Secret: "", Items: []}), "{Name:t,Age:i,Agree:b,Tags:[t],Role:t,Secret:t,Items:[{Title:t}]}"))(c0);
+const v_other = ((profile) => $.formAt(profile, "other"))(c0);
+const v_open = b.state("b", (false));
+o += "<form";
+o += b.formAttrs(c0);
+o += "><p>";
+o += b.text("90ab6ba4.0", [c0]);
+o += "</p><input type=\"text\"";
+o += b.formField(c0, ("Name"), "value", "");
+o += "> <span role=\"alert\"";
+o += b.errorFor(c0, ("Name"), true);
+o += ">";
+o += b.text("90ab6ba4.1", [c0]);
+o += "</span> <input type=\"number\"";
+o += b.formField(c0, ("Age"), "value", "");
+o += "> <input type=\"checkbox\" value=\"true\"";
+o += b.formField(c0, ("Agree"), "checked", "true");
+o += "> <input type=\"text\"";
+o += b.formField(c0, ("Tags"), "", "");
+o += "> <input type=\"hidden\"";
+o += b.formField(c0, ("Agree"), "name", "");
+o += "> <input type=\"hidden\"";
+o += b.formField(c0, ("Role"), "hidden", "");
+o += "> <input type=\"checkbox\" value=\"go\"";
+o += b.formField(c0, ("Tags"), "checked", "go");
+o += "> <input type=\"radio\" value=\"";
+o += b.esc(((in_Role) => in_Role)(v_in["Role"]));
+o += "\"";
+o += b.formField(c0, ("Role"), "checked", ((in_Role) => in_Role)(v_in["Role"]));
+o += "> <select";
+o += b.formField(c0, ("Role"), "", "");
+o += "><option>admin</option></select> <textarea";
+o += b.formField(c0, ("Name"), "", "");
+o += ">";
+o += b.esc(((in_Name) => in_Name)(v_in["Name"]));
+o += "</textarea> <input type=\"password\"";
+o += b.formField(c0, ("Secret"), "password", "");
+o += "> ";
+b.enter("l0");
+{
+  const s1 = ((in_Items) => in_Items)(v_in["Items"]);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_i = BigInt(i1);
+    b.enter("r" + String(i1));
+    o += "<input type=\"text\"";
+    o += b.formField(c0, ((i) => ("Items" + "." + $.itoa(i) + "." + "Title"))(v_i), "value", "");
+    o += ">";
+    b.leave();
+  }
+}
+b.leave();
+b.enter("c1");
+o += b.component(k0, c0);
+b.leave();
+o += "<button";
+o += b.attr("disabled", false, "90ab6ba4.2", [c0]);
+o += ">Save</button></form>";
+o += b.block("90ab6ba4.4", [v_open, v_other]);
+return o;
+}, ["F"]];
+})();
+(($q) => {
+return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.QueryPage
+(() => {
+return [(c0) => (b) => {
+let o = "";
+const v_q = $.query(b, ("q"), "t", (""));
+const v_all = $.queryFlag(b, ("all"));
+const v_theme = b.stored("l", ("theme"), "t", ("light"));
+const v_size = b.stored("t", ("size"), "i", (3n));
+const v_open = b.snapshot(("open"), "b", (false));
+const v_id = ("a");
+const v_seen = b.stored("t", ((id) => ("seen:" + id))(v_id), "b", (false));
+o += "<p>";
+o += b.text("8aa88381.0", [v_q]);
+o += " ";
+o += b.text("8aa88381.1", [v_theme]);
+o += "</p>";
+o += b.block("8aa88381.4", [v_all, v_open]);
+o += "<ul>";
+o += b.block("8aa88381.5", [c0, v_q]);
+o += "</ul><p>";
+o += b.text("8aa88381.2", [v_size]);
+o += " ";
+o += b.text("8aa88381.3", [v_seen]);
+o += "</p>";
+return o;
+}, ["q"]];
+})();
+(($q) => {
+const v_q = ((v) => ({ get: () => v }))($.readQuery($q, "q", "t", ("")));
+return [[0, [((q) => q.get())(v_q)]]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.RawPage
+(() => {
+return [(c0) => (b) => {
+let o = "";
+const v_stats = ((statsRes) => statsRes.get())(c0);
+o += "<p>";
+o += b.raw((() => { const icon = (name) => { { let switch$ = name; switch (true) { case (switch$ === "trash"): { return "<svg viewBox=\"0 0 2 2\"><path d=\"M0 0h2\"/></svg>"; } break; } } return ""; }; return icon("trash"); })());
+o += "</p>";
+o += b.raw(("<b>bold</b> &amp; <br>"));
+if (((stats_Posts) => (stats_Posts > 1n))(v_stats["Posts"])) {
+  o += b.raw((() => { const icon = (name) => { { let switch$ = name; switch (true) { case (switch$ === "trash"): { return "<svg viewBox=\"0 0 2 2\"><path d=\"M0 0h2\"/></svg>"; } break; } } return ""; }; return icon("more"); })());
+}
+return o;
+}, ["q"]];
+})();
+(($q) => {
+return [[0, []]];
 });
 
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.RowPage
@@ -197,6 +508,51 @@ return o;
 })();
 (null);
 
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Shard
+(() => {
+const k0 = () => (b, v_what) => {
+let o = "";
+o += "<p>Loading ";
+o += b.esc(((what) => what)(v_what));
+o += "</p>";
+return o;
+};
+return [() => (b) => {
+let o = "";
+const v_q = b.state("t", ("go"));
+o += b.island("component", "pageviews.later", [], null);
+o += b.island("component", "pageviews.initLater", [], null);
+o += b.island("defer", ["pageviews.results", "debounce=300", "every=2000", "live"], [((q) => q)(v_q)], null);
+if ((true)) {
+  b.enter("i0b0");
+  o += b.island("lazy", ["pageviews.results", "debounce=300", "every=2000", "live"], [((q) => q)(v_q)], (b) => {
+    let o = "";
+    b.enter("c1");
+    o += b.component(k0, ("results"));
+    b.leave();
+    return o;
+  });
+  b.leave();
+}
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Statement
+(() => {
+return [() => (b) => {
+let o = "";
+o += "<p>Statement</p>";
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.StatsPage
 (() => {
 return [(c0) => (b) => {
@@ -208,8 +564,67 @@ o += " posts</p>";
 return o;
 }, ["q"]];
 })();
-(() => {
+(($q) => {
 return [[0, []]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Titled
+(() => {
+const k0 = () => (b, v_text) => {
+let o = "";
+{
+  const hd = [];
+  let o = "";
+  {
+    let o = "";
+    o += "<meta name=\"description\" content=\"";
+    o += b.esc(((text) => text)(v_text));
+    o += "\">";
+    hd.push(["meta description", o]);
+  }
+  b.headBlock(hd);
+}
+return o;
+};
+const k1 = () => (b, v_text) => {
+let o = "";
+{
+  const hd = [];
+  let o = "";
+  {
+    let o = "";
+    o += "<title>";
+    o += b.esc(((text) => text)(v_text));
+    o += " \u00b7 Kit</title>";
+    hd.push(["title", o]);
+  }
+  b.headBlock(hd);
+}
+return o;
+};
+return [(c0, c1) => (b) => {
+let o = "";
+{
+  const hd = [];
+  let o = "";
+  const v_rows = ((listRows, q) => listRows.get(q))(c1, c0);
+  {
+    let o = "";
+    o += "<title>";
+    o += b.esc(((rows) => $.index(rows, 0n).Title)(v_rows));
+    o += "</title>";
+    hd.push(["title", o]);
+  }
+  b.headBlock(hd);
+}
+o += b.component(k0, ((q) => q)(c0));
+o += b.component(k1, ((q) => q)(c0));
+o += "<p>Title</p>";
+return o;
+}, ["t", "q"]];
+})();
+((c0, $q) => {
+return [[1, [((q) => q)(c0)]]];
 });
 
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Twice
@@ -226,7 +641,7 @@ o += "</ul>";
 return o;
 }, ["q"]];
 })();
-(() => {
+(($q) => {
 const v_query = ((v) => ({ get: () => v }))((""));
 return [[0, [("b")]], [0, [((query) => query.get())(v_query)]]];
 });
@@ -247,27 +662,28 @@ o += " next</p><p>";
 o += b.text("12cb9317.2", [c2, v_shown, v_next]);
 o += " shown</p>";
 if (((id) => (id > 0n))(c0)) {
-  b.enter("b0");
+  b.enter("i0b0");
   o += "<p>Positive</p>";
   b.leave();
 } else {
-  b.enter("b1");
+  b.enter("i0b1");
   o += "<p>Zero</p>";
   b.leave();
 }
 {
   const t1 = ((tags) => $.length(tags))(c1);
   if (t1 === (0n)) {
-    b.enter("b0");
+    b.enter("s1b0");
     o += "<i>no tags</i>";
     b.leave();
   } else {
-    b.enter("b1");
+    b.enter("s1b1");
     o += "<i>tags</i>";
     b.leave();
   }
 }
 o += "<ul>";
+b.enter("l2");
 {
   const s1 = ((tags) => tags)(c1);
   for (let i1 = 0; i1 < s1.length; i1++) {
@@ -279,11 +695,12 @@ o += "<ul>";
     b.leave();
   }
 }
+b.leave();
 o += "</ul>";
 return o;
 }, ["i", "[t]", "q"]];
 })();
-((c0, c1) => {
+((c0, c1, $q) => {
 const v_next = ((id) => $.add(id, 1n))(c0);
 const v_shown = ((v) => ({ get: () => v }))(((id) => $.mul(id, 2n))(c0));
 return [[2, [((id) => id)(c0), ((tags) => tags)(c1)]], [2, [((next) => next)(v_next), ([])]], [2, [((shown) => shown.get())(v_shown), ((next) => ["a", $.itoa(next)])(v_next)]]];

@@ -1,0 +1,2 @@
+page.templ:13:1: ssr=false page: the browser renders its first load, but it has no view: it writes a <script> element (at page.templ:14:2); make it renderable in the browser or remove ssr=false
+page.templ:20:1: ssr=false page: the browser renders its first load, but its view navigates through the server: it reads count in a branch (at page.templ:23:8); make its reads known before rendering or remove ssr=false

@@ -1,0 +1,18 @@
+package blockstops
+
+import (
+	"fmt"
+
+	"github.com/a-h/templ"
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ RawStops(err error) {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 1 {
+		@templ.Raw(fmt.Sprint(n.Get()))
+	}
+	if n.Get() > 2 {
+		@templ.Raw("<b>", err)
+	}
+}

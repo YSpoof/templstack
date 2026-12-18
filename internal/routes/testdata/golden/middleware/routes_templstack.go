@@ -141,7 +141,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	})))
 	templstackPage(templstackMux, "GET /admin/print", true, templstackui.Behind(templstackM_admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr_admin.Print()
+		return templstackui.Document(templstackui.PageRegion(templstackr_admin.Print()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	})))

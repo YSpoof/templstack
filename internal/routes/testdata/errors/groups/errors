@@ -1,7 +1,7 @@
 a/a.go:6:1: directory a is a group, which adds no URL segment, so it cannot be a parameter: move the parameter into a directory below it
 app.go:3:1: the root directory cannot be a group: its URL is /
 app.go:9:6: the root layout has no layout above it to leave out: write //templstack:layout
-app.go:11:1: //templstack:page takes no word or one of root, bare: //templstack:page root renders inside the root layout only, //templstack:page bare with no layout above
+app.go:11:1: //templstack:page takes no word or one of root, bare: //templstack:page root renders inside the root layout only, //templstack:page bare with no layout above; and ssr=false or csr=false for its mode
 app.go:14:1: //templstack:group must be above the package clause: put it in the comment above package groups
 c/x.go:9:6: URL /x of page X conflicts with URL /x of page X at b/x.go:9
 d/d.go:1:1: //templstack:group takes no arguments

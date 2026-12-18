@@ -27,7 +27,7 @@ const historyDriver = `Object.defineProperty(window, "navigation", { value: unde
 
 // helpers are the functions every step's script uses.
 const helpers = `
-const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const pause = (ms) => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ms); return promise; };
 const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await pause(20); return done(); };
 const $ = (selector) => document.querySelector(selector);
 const pos = () => Number($(".pos").textContent);

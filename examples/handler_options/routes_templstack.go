@@ -103,10 +103,10 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /picked", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Picked()
+		return templstackui.Document(templstackui.PageRegion(Picked()))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Options()
+		return templstackui.Document(templstackui.PageRegion(Options()))
 	}, nil))
 	return templstackMux
 })
@@ -254,6 +254,10 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/picked",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/picked": "github.com/yspoof/templstack/examples/handler_options.Picked",
+		"/{$}":    "github.com/yspoof/templstack/examples/handler_options.Options",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

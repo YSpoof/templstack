@@ -3,7 +3,7 @@
 // changed, written into the new page's binding of the same kind and type on
 // the element with that id, unless the server rendered another value for
 // it. The open dialogs and popovers, the focus and the scroll are
-// carryView.js's; the refresh itself is navigatePage.js's.
+// carryView.js's; the refresh itself is navigateRefresh.js's.
 
 import { call, get, getAttribute, localName } from "./dom.js";
 import { pendingWrites } from "./handlers.js";

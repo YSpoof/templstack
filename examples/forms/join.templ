@@ -1,0 +1,17 @@
+package main
+
+// JoinPage is the page /join: a form whose controls take their attributes from
+// join.Field. While views navigate (ui.ServerNavigation(false)) the
+// browser renders it from its view, the form's attributes included.
+//
+//templstack:page
+templ JoinPage() {
+	<h1>Join</h1>
+	<form { join.Attrs()... }>
+		<p><label>Name <input { join.Field("Name")... } autocomplete="off"/></label> <span class="join-name-error" { join.ErrorFor("Name")... }>{ join.Error("Name") }</span></p>
+		<p><label>Age <input type="number" { join.Field("Age")... }/></label> <span class="join-age-error" { join.ErrorFor("Age")... }>{ join.Error("Age") }</span></p>
+		<p><label><input type="checkbox" value="true" { join.Field("Terms")... }/> I accept the terms</label> <span class="join-terms-error" { join.ErrorFor("Terms")... }>{ join.Error("Terms") }</span></p>
+		<button class="join-submit" disabled?={ join.Pending() }>Join</button>
+	</form>
+	<p><a href="/">Sign up instead</a></p>
+}

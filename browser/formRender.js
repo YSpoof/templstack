@@ -1,0 +1,174 @@
+// The forms and raw HTML of a render the browser makes (design-universal-
+// forms 1.2 and 3): what the block builder (blockRender.js) writes for
+// { f.Attrs()... }, { f.Field(path)... }, { f.ErrorFor(path)... } and
+// @templ.Raw(s), byte for byte as the server's templ code writes them
+// (browser/testdata/formrender.json); on a page that shows a failed
+// submission, the controls' values come from what the page's table holds
+// of it (member o). The static part of a form's marker is its descriptor,
+// which the page's table carries (signalTable.js formDescriptor); the
+// action is built from the page's address (formAction.js).
+
+import { formAction, queryEscape } from "./formAction.js";
+import { formDescriptor } from "./signalTable.js";
+import { untracked } from "./reactive.js";
+import { Panic, registerForms, text } from "./expr.js";
+import { decodeValue, parseValueType } from "./wire.js";
+import { isErrorKey } from "./form.js";
+
+/**
+ * sortedErrors returns errors with its keys in sorted order, as the server
+ * writes a form's errors (json.Deterministic).
+ */
+const sortedErrors = (errors) => Object.fromEntries(Object.keys(errors).sort().map((path) => [path, errors[path]]));
+
+/**
+ * markerEntry returns the entry of the marker data-ts-form of the instance
+ * key of the form of descriptor d, [NAME, MULTIPART, LIMIT, FIELDS,
+ * SENSITIVE, SHARDS, RESOURCES] with null for a list the form does not
+ * declare: [NAME] growing to [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS,
+ * RESOURCES] only as far as the form needs, as the server's
+ * FormDescriptor.Marker writes it.
+ */
+export const markerEntry = ([name, multipart, limit, direct, sensitive, shards, resources], key) => {
+  const entry = [name];
+  const declares = shards !== null || resources !== null;
+  const lists = direct !== null || sensitive !== null || declares;
+  if (multipart || key !== "" || lists) entry.push(limit);
+  if (key !== "" || lists) entry.push(key);
+  if (lists) entry.push(direct ?? []);
+  if (sensitive !== null || declares) entry.push(sensitive ?? []);
+  if (declares) entry.push(shards ?? []);
+  if (resources !== null) entry.push(resources);
+  return entry;
+};
+
+/**
+ * errorId returns the id of the element that shows the error of the field
+ * path of the instance key of the form name, as the server's FormErrorID
+ * writes it.
+ */
+const errorId = (name, key, path) => (key === "" ? `ts:${name}:${path}` : `ts:${name}:${queryEscape(key)}:${path}`);
+
+/**
+ * fieldPath panics, naming the form and method, as the server's Field and
+ * ErrorFor do, for a path outside the grammar of a field path (form.js
+ * isErrorKey, the server's ValidFieldPath), which is no field of any input.
+ * A path of that form the input does not have, the server alone knows.
+ */
+const fieldPath = (form, method, path) => {
+  if (typeof path !== "string" || path === "" || !isErrorKey(path)) throw new Panic(`ui: form ${JSON.stringify(form.name)}: ${method}: ${JSON.stringify(path)} is no field of the input`);
+};
+
+/** scriptElement matches the start tag of a script element in HTML. */
+const scriptElement = /<script[\s/>]/i;
+let scriptReported = false;
+
+/**
+ * formMethods returns the methods of the builder b of a render with ctx that
+ * write forms and raw HTML; esc is the builder's escaping of an attribute
+ * value. A form is the value a form capture decodes to (form.js form), with
+ * its name, key and the errors its instance shows. The page's address is
+ * ctx.location (in a view navigation, the destination's), else the
+ * window's.
+ */
+export const formMethods = (ctx, esc) => {
+  const marker = (fields) => esc(`${ctx.token} ${fields}`);
+  /** shown returns the errors the instance of form shows, read untracked: the field's binding follows them. */
+  const shown = (form) => untracked(() => form.errors());
+  return {
+    /**
+     * formAttrs writes { f.Attrs()... }: method, the action, the enctype of
+     * a multipart form, and the marker data-ts-form. A form without a
+     * descriptor in the page's table throws, which fails the render.
+     */
+    formAttrs(form) {
+      const d = formDescriptor(form.name);
+      if (d === undefined) throw new Error(`form ${JSON.stringify(form.name)} has no descriptor in the page's table`);
+      const action = formAction(ctx.location ?? ctx.view.location, form.name, form.key);
+      const enctype = d[1] ? ` enctype="multipart/form-data"` : "";
+      return ` method="post" action="${esc(action)}"${enctype} data-ts-form="${marker(JSON.stringify(markerEntry(d, form.key)))}"`;
+    },
+    /**
+     * formField writes { f.Field(path)... } as the generator chose its kind
+     * for the element (value, hidden, checked, name, password or ""; a
+     * password input writes what "" writes): the name; on a
+     * page that shows a failed submission of the instance (form.outcome),
+     * value (kinds value and hidden) from the first text sent, or checked
+     * where the texts sent hold own, the element's own value; while the
+     * instance shows an error for path, aria-invalid and aria-describedby;
+     * then, but for a hidden input and kind name, the marker
+     * data-ts-field="[CAPTURE, PATH, ID]", the capture written inline with
+     * the errors shown.
+     */
+    formField(form, path, kind, own) {
+      fieldPath(form, "Field", path);
+      let attrs = ` name="${esc(path)}"`;
+      const sent = form.outcome()?.texts[path] ?? [];
+      if ((kind === "value" || kind === "hidden") && (sent[0] ?? "") !== "") attrs += ` value="${esc(sent[0])}"`;
+      if (kind === "checked" && sent.includes(text(own))) attrs += " checked";
+      if (kind === "hidden" || kind === "name") return attrs;
+      const errors = sortedErrors(shown(form));
+      const id = errorId(form.name, form.key, path);
+      if (Object.hasOwn(errors, path)) attrs += ` aria-invalid="true" aria-describedby="${esc(id)}"`;
+      const capture = form.key === "" ? [form.name, errors] : [form.name, form.key, errors];
+      return `${attrs} data-ts-field="${marker(JSON.stringify([capture, path, id]))}"`;
+    },
+    /**
+     * errorFor writes { f.ErrorFor(path)... }: aria-live="polite" and the
+     * id, in the order templ writes a map's attributes; quiet, beside a role
+     * or aria-live of the element's own, the id alone.
+     */
+    errorFor(form, path, quiet) {
+      fieldPath(form, "ErrorFor", path);
+      const id = ` id="${esc(errorId(form.name, form.key, path))}"`;
+      return quiet ? id : ` aria-live="polite"${id}`;
+    },
+    /**
+     * raw writes @templ.Raw(s): s unescaped, as templ writes it. A script
+     * element in it runs when the server's page loads, never after a render
+     * in the browser: in development that is reported, once.
+     */
+    raw(s) {
+      if (ctx.dev && !scriptReported && scriptElement.test(s)) {
+        scriptReported = true;
+        console.error("templstack: templ.Raw writes a script element, which runs on a first load but never after a render in the browser");
+      }
+      return s;
+    },
+  };
+};
+
+/**
+ * formValues is f.Values(initial) translated ($.formValues): the input of
+ * the failed submission of form the page shows (member o of its table),
+ * decoded as the type typeText, until the next submission; else initial.
+ */
+export const formValues = (form, initial, typeText) => {
+  const input = form.outcome()?.input ?? null;
+  return input === null ? initial : decodeValue(parseValueType(typeText), input);
+};
+
+/**
+ * notInKey matches what a key's UTF-8 cannot hold: a character
+ * unicode.IsControl reports (C0, DEL and C1), and a lone surrogate, which
+ * has no UTF-8.
+ */
+const notInKey = /[\u0000-\u001f\u007f-\u009f]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+
+/**
+ * formAt is f.At(key) translated as the binding of an instance
+ * ($.formAt): the instance key of form, the form itself. A key the server's
+ * At refuses (ValidFormKey: 1 to 128 bytes of UTF-8 without control
+ * characters, a lone surrogate being no UTF-8) panics, naming the form, as
+ * At does, and so does an instance with a key already.
+ */
+export const formAt = (form, key) => {
+  if (form.key !== "") throw new Panic(`ui: form ${JSON.stringify(form.name)}: At on the instance ${JSON.stringify(form.key)}, which has a key already`);
+  const bytes = new TextEncoder().encode(key).length;
+  if (key === "" || bytes > 128 || notInKey.test(key)) {
+    throw new Panic(`ui: form ${JSON.stringify(form.name)}: At: the key is not 1 to 128 bytes of UTF-8 without control characters`);
+  }
+  return form.at(key);
+};
+
+registerForms({ formMethods, formValues, formAt });

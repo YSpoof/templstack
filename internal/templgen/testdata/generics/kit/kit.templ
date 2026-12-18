@@ -1,0 +1,13 @@
+package kit
+
+import "fmt"
+
+// Tag is generic; its body shows label alone, which the browser writes.
+templ Tag[T any](label string, v T) {
+	<i>{ label }</i>
+}
+
+// Boxed is generic and writes its value of the type parameter's type.
+templ Boxed[T any](v T) {
+	<i>{ fmt.Sprint(v) }</i>
+}

@@ -48,6 +48,12 @@ const maxRows = 50
 // int: without it a crafted quantity wraps the total to any value.
 const maxAmount = 1_000_000
 
+// maxName caps the customer's name and a row's description, in bytes: both
+// are kept and shown to every visitor, and the name is the detail of the
+// event formrows:saved, which holds at most 256 bytes (a longer one fails
+// the call).
+const maxName = 80
+
 // maxText caps the text of a quantity or a price in the amounts, the most
 // rx.ParseDecimal reads.
 const maxText = 64
@@ -64,14 +70,22 @@ func overlong(amounts []Amount) bool {
 	return false
 }
 
+// fieldID is the id of a field's control: id, or the field's name for "".
+func fieldID(id, name string) string {
+	if id == "" {
+		return name
+	}
+	return id
+}
+
 // fresh is the order a new form starts with: one empty row.
 func fresh() Order { return Order{Items: []Item{{Key: 1}}} }
 
 // keysOf returns the keys of items, in order.
 func keysOf(items []Item) []int {
-	keys := make([]int, len(items))
-	for i, it := range items {
-		keys[i] = it.Key
+	keys := []int{}
+	for _, it := range items {
+		keys = append(keys, it.Key)
 	}
 	return keys
 }
@@ -208,8 +222,11 @@ var order = ui.NewForm("formrows.order", func(cx *ui.Cx, in Order) error {
 		return ui.Again(in)
 	}
 	var errs []error
-	if strings.TrimSpace(in.Customer) == "" {
+	switch {
+	case strings.TrimSpace(in.Customer) == "":
 		errs = append(errs, ui.Invalid("Customer", "is required"))
+	case len(in.Customer) > maxName:
+		errs = append(errs, ui.Invalid("Customer", "is at most 80 characters"))
 	}
 	if len(in.Items) == 0 {
 		errs = append(errs, ui.Invalid("", "Add a row at least."))
@@ -221,8 +238,11 @@ var order = ui.NewForm("formrows.order", func(cx *ui.Cx, in Order) error {
 		// The names of a row's fields, as order.Name writes them; Name
 		// itself cannot be called in order's own declaration.
 		row := "Items." + strconv.Itoa(i) + "."
-		if strings.TrimSpace(it.Description) == "" {
+		switch {
+		case strings.TrimSpace(it.Description) == "":
 			errs = append(errs, ui.Invalid(row+"Description", "is required"))
+		case len(it.Description) > maxName:
+			errs = append(errs, ui.Invalid(row+"Description", "is at most 80 characters"))
 		}
 		switch {
 		case it.Quantity <= 0:

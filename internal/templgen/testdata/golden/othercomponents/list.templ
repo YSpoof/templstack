@@ -1,0 +1,71 @@
+package othercomponents
+
+import . "github.com/yspoof/templstack/rx"
+
+// Names is a list of keyed rows, each a call of row, of rows.templ, which
+// calls label, of label.templ: the block builds as if they were here.
+templ Names(names []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, n := range names {
+				@row(n)
+			}
+		</ul>
+	}
+}
+
+// Greeting calls greet, of rows.templ, which reads ctx: the block stops,
+// and its warning names greet and greet's own stop.
+templ Greeting() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@greet()
+	}
+}
+
+// Ping calls ping, of rows.templ, which calls pong, of this file, which
+// calls ping again.
+templ Ping() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@ping(3)
+	}
+}
+
+templ pong(n int) {
+	if n > 0 {
+		@ping(n - 1)
+	}
+}
+
+// People shows each person's name through personName, of rows.templ: the
+// email is shown nowhere, so the block stops.
+templ People(people []Person) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, p := range people {
+			@personName(p)
+		}
+	}
+}
+
+// Contacts shows each person's name and email through personCard, of
+// rows.templ: the block builds.
+templ Contacts(people []Person) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, p := range people {
+			@personCard(p)
+		}
+	}
+}
+
+// Home is a page whose view calls row, of rows.templ.
+//
+//templstack:page
+templ Home() {
+	<ul>
+		@row("home")
+	</ul>
+}

@@ -99,7 +99,7 @@ func serveStream(rw http.ResponseWriter, r *http.Request, protection *http.Cross
 		return
 	}
 	serveChecked(rw, r, protection, streamEndpoint, name, func(body io.Reader) (http.HandlerFunc, error) {
-		args, _, err := decodeCall(body, p.params, nil)
+		args, _, _, err := decodeCall(body, p.params, declared{})
 		return func(rw http.ResponseWriter, r *http.Request) {
 			if _, attach := r.Header[attachHeader]; attach {
 				serveAttached(rw, r, p, name, args)
@@ -311,8 +311,13 @@ func (w *streamWriter) end(out streamOutcome) (abort any) {
 	case cx.failure != nil:
 		log(http.StatusOK, cx.failure, "ui: stream failure status refused after its first value", "error", cx.failure)
 		w.finish(frameFail, false)
-	case len(cx.emits.events) > 0 || cx.emits.problem != "" || len(cx.refresh) > 0:
-		log(http.StatusOK, errors.New("cx.Emit and cx.Refresh are not supported in a stream"), "ui: stream failed", "error", "cx.Emit and cx.Refresh are not supported in a stream")
+	case len(cx.emits.events) > 0 || cx.emits.problem != "" || len(cx.refresh) > 0 || len(cx.refreshResources) > 0 || cx.refreshPage:
+		// Its answer carries values: it cannot refresh anything.
+		message := "cx.Emit and cx.Refresh are not supported in a stream"
+		if cx.refreshPage {
+			message = "cx.RefreshPage is not supported in a stream"
+		}
+		log(http.StatusOK, errors.New(message), "ui: stream failed", "error", message)
 		w.finish(frameFail, false)
 	case w.problem != "":
 		log(http.StatusOK, errors.New(w.problem), "ui: stream failed", "error", w.problem)

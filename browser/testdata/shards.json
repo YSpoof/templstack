@@ -85,8 +85,8 @@
   "ts# TOKEN tool.cards 1 live=1 every=1000 []",
   "ts# TOKEN tool.cards 1 every=1000000000 []"
  ],
- "liveFrames": ["open", "refresh", "event", "names", "attach", "value", "end", "fail", "ping", "reconnect", "shutdown"],
- "liveUpdate": {"conn": "k3J9aZ_-0123456789abcd", "token": "Zm9vYmFyYmF6cXV4LTEyMw", "frame": "[\"names\",[\"tool.cards\"],[],30000,\"Zm9vYmFyYmF6cXV4LTEyMw\"]"},
+ "liveFrames": ["open", "refresh", "event", "names", "resource", "attach", "value", "end", "fail", "ping", "reconnect", "shutdown"],
+ "liveUpdate": {"conn": "k3J9aZ_-0123456789abcd", "token": "Zm9vYmFyYmF6cXV4LTEyMw", "frame": "[\"names\",[\"tool.cards\"],[],30000,\"Zm9vYmFyYmF6cXV4LTEyMw\"]", "resourcesFrame": "[\"names\",[\"tool.cards\"],[],30000,\"Zm9vYmFyYmF6cXV4LTEyMw\",[\"queue.rows\"]]"},
  "digests": [
   {"html": "<p>a</p>", "token": "", "nonce": "", "digest": "313ddeHg4_7i60xNehYPJg"},
   {"html": "<ul data-ts-x=\"ABCDEFGHIJKLMNOPQRSTUVWXYZ list\"><li>a</li></ul><!--/ts# ABCDEFGHIJKLMNOPQRSTUVWXYZ-->", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "nonce": "", "digest": "h5SHNergNnElc2_7nSUPMQ"},

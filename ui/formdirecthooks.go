@@ -48,7 +48,7 @@ const (
 func checkUpload(rw http.ResponseWriter, r *http.Request, f *form, name string) bool {
 	words := r.URL.Query()[uploadQuery]
 	if len(words) != 1 || !slices.Contains([]string{"begin", "sign", "complete", "abort"}, words[0]) {
-		http.Error(rw, "400 bad request", http.StatusBadRequest)
+		badRequest(rw)
 		return false
 	}
 	if f.direct == nil {
@@ -134,9 +134,8 @@ func (h *hookRequest) decode(req any) bool {
 	return false
 }
 
-// bad answers 400; the reason may hold what the visitor sent and stays
-// out.
-func (h *hookRequest) bad() { http.Error(h.rw, "400 bad request", http.StatusBadRequest) }
+// bad answers 400 (badRequest).
+func (h *hookRequest) bad() { badRequest(h.rw) }
 
 // failed answers 500 for err, logged with the form's name and the hook.
 func (h *hookRequest) failed(err error) {
@@ -421,11 +420,4 @@ func fileName(name string) bool {
 // printable reports whether s is printable ASCII, 0x20 to 0x7e.
 func printable(s string) bool {
 	return !strings.ContainsFunc(s, func(c rune) bool { return c < ' ' || c > '~' })
-}
-
-// httpToken reports whether s is an HTTP token, as a header name is.
-func httpToken(s string) bool {
-	return s != "" && !strings.ContainsFunc(s, func(c rune) bool {
-		return c > '~' || c <= ' ' || strings.ContainsRune(`"(),/:;<=>?@[\]{}`, c)
-	})
 }

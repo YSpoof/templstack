@@ -19,7 +19,7 @@ const prefetchHeader = "X-Templstack-Prefetch";
 /**
  * asDocument marks an error as an answer that loads as a document.
  */
-export const asDocument = (error) => Object.assign(error, { loadsAsDocument: true });
+const asDocument = (error) => Object.assign(error, { loadsAsDocument: true });
 
 /**
  * navigateHeaders returns the headers of a navigation's request: a

@@ -6,6 +6,7 @@ import "github.com/yspoof/templstack/internal/integration/links"
 // step, so the links on screen are fetched ahead (preload "visible").
 //
 //templstack:page
+//templstack:server fixture: links fetched ahead (preload "visible") on a page the server renders from a package variable
 templ Index() {
 	<ul class="post-list" data-templstack-preload="visible">
 		for _, p := range all {

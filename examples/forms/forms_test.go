@@ -14,7 +14,7 @@ import (
 func values(name, age, city string, terms bool) url.Values {
 	v := url.Values{"Name": {name}, "Age": {age}, "Address.City": {city}, "Password": {"correct horse"}}
 	if terms {
-		v.Set("Terms", "on")
+		v.Set("Terms", "true")
 	}
 	return v
 }
@@ -72,7 +72,7 @@ func TestFieldHelper(t *testing.T) {
 		`<input type="number" name="Age" value="42">`,
 		`<input name="Address.City" value="Lisbon">`,
 		`<input type="password" name="Password" aria-invalid="true" aria-describedby="ts:forms.signUp:Password" autocomplete="new-password">`,
-		`<input type="checkbox" name="Terms" checked>`,
+		`<input type="checkbox" value="true" name="Terms" checked>`,
 	} {
 		if answer.Status != 422 || !strings.Contains(body, want) {
 			t.Errorf("%d: no %s in\n%s", answer.Status, want, body)
@@ -226,8 +226,11 @@ func TestShelf(t *testing.T) {
 	if errs := c.Submit("/", renameRow.At("9"), url.Values{"Title": {"Tea"}}, uitest.InPlace()).FormErrors(); errs[""] != "no such row" {
 		t.Errorf("a key of no row: %v", errs)
 	}
-	if answer := c.Submit("/", renameRow.At("2"), url.Values{"Title": {"Rye"}}, uitest.InPlace()); answer.Status != http.StatusNoContent || shelved()[1].Title != "Rye" {
-		t.Errorf("rename: %d %v", answer.Status, shelved())
+	if answer := c.Submit("/", renameRow.At("2"), url.Values{"Title": {"Rye"}}, uitest.InPlace()); answer.Status != http.StatusNoContent {
+		t.Errorf("rename: %d", answer.Status)
+	}
+	if page := c.Get("/").Clean(); !strings.Contains(page, `<input name="Title" value="Rye">`) {
+		t.Errorf("the renamed row is not shown:\n%s", page)
 	}
 }
 
@@ -237,5 +240,30 @@ func TestFieldKeepsWhatWasTyped(t *testing.T) {
 	answer := uitest.New(t, Handler()).Submit("/", signUp, values("linus", "abc", "Lisbon", true))
 	if want := `<input type="number" name="Age" value="abc" aria-invalid="true" aria-describedby="ts:forms.signUp:Age">`; answer.Status != 422 || !strings.Contains(answer.Clean(), want) {
 		t.Errorf("%d: no %s in\n%s", answer.Status, want, answer.Clean())
+	}
+}
+
+// TestJoinBoundsTheName: the name goes into the flash, whose text has a
+// limit ui.Flash enforces by panicking, so the form refuses a long one as a
+// field error, never a 500.
+func TestJoinBoundsTheName(t *testing.T) {
+	c := uitest.New(t, Handler())
+	for _, name := range []string{strings.Repeat("a", 41), strings.Repeat("a", 2000)} {
+		answer := c.Submit("/join", join, url.Values{"Name": {name}, "Terms": {"true"}}, uitest.InPlace())
+		if answer.Status != http.StatusUnprocessableEntity || answer.FormErrors()["Name"] == "" {
+			t.Errorf("a name of %d bytes: %d %v", len(name), answer.Status, answer.FormErrors())
+		}
+	}
+}
+
+// TestFlashOfBytesThatAreNoText: a name that is not UTF-8 never reaches
+// ui.Flash, which panics for one.
+func TestFlashOfBytesThatAreNoText(t *testing.T) {
+	c := uitest.New(t, Handler())
+	if answer := c.Submit("/join", join, url.Values{"Name": {"\xff\xfe"}, "Terms": {"true"}}, uitest.InPlace()); answer.Status >= 500 {
+		t.Errorf("join: %d", answer.Status)
+	}
+	if answer := c.Submit("/", signUp, values("\xff\xfe", "42", "Lisbon", true), uitest.InPlace()); answer.Status >= 500 {
+		t.Errorf("signUp: %d", answer.Status)
 	}
 }

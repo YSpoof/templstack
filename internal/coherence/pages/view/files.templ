@@ -1,0 +1,24 @@
+package view
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+)
+
+// PageFiles names files of sets by constant names in its view: an img, a
+// link and an a, of this package's set and of kit's, names that the
+// address escapes, kit.FileCard, whose form names another, and a block
+// that names one more.
+//
+//templstack:page
+templ PageFiles() {
+	{{ shown := State(ctx, true) }}
+	<img src={ static.URL("logo.png") } alt=""/>
+	<link rel="stylesheet" href={ kit.Static.URL("a b.css") }/>
+	<a href={ static.URL("docs/a.pdf") }>doc</a>
+	@kit.FileCard("card")
+	if shown.Get() {
+		<img src={ kit.Static.URL("ü/x&y.svg") } alt=""/>
+	}
+}

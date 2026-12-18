@@ -2,16 +2,19 @@ package main
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/yspoof/templstack/ui"
 	"github.com/yspoof/templstack/ui/uitest"
 )
 
 // TestStaffRoom: the layout of /staff fails with 401 or 403, and the error
 // page shows the status, for a document load and for the runtime's fetch
 // alike. The page header makes the runtime show it in place. Nothing of the
-// guarded page is sent.
+// guarded page is in a refused answer; its markup is public code all the
+// same (TestStaffRoomMarkupIsPublicCode).
 func TestStaffRoom(t *testing.T) {
 	client := uitest.New(t, Handler())
 	for _, c := range []struct {
@@ -40,9 +43,10 @@ func TestStaffRoom(t *testing.T) {
 	}
 }
 
-// TestChosenStatuses: a page that failed with ui.Fail gets the error page;
-// ui.NotFound keeps the page's own HTML; a path that names no page and a page
-// whose render failed get the error page too.
+// TestChosenStatuses: a page whose resource failed with cx.Fail gets the
+// error page; ui.NotFound keeps the page's own HTML, also when the page
+// decides it from its data; a path that names no page and a page whose
+// render failed get the error page too.
 func TestChosenStatuses(t *testing.T) {
 	client := uitest.New(t, Handler())
 	for _, c := range []struct {
@@ -53,6 +57,8 @@ func TestChosenStatuses(t *testing.T) {
 	}{
 		{"/gone", http.StatusGone, `<h1 class="status">410 Gone</h1>`, ""},
 		{"/notfound", http.StatusNotFound, `<h1 class="noSuch">No such thing</h1>`, `class="status"`},
+		{"/thing/lamp", http.StatusOK, `<h1 class="thing">lamp</h1>`, `class="noThing"`},
+		{"/thing/sofa", http.StatusNotFound, `<h1 class="noThing">No thing called sofa</h1>`, `class="status"`},
 		{"/nowhere", http.StatusNotFound, `<code>/nowhere</code>`, ""},
 		{"/broken", http.StatusInternalServerError, `<h1 class="status">500 Internal Server Error</h1>`, ""},
 	} {
@@ -93,5 +99,40 @@ func TestJoin(t *testing.T) {
 	}
 	if page := c.Get("/").Clean(); !strings.Contains(page, `<p class="failed"></p>`) {
 		t.Errorf("the page does not start without a failure:\n%s", page)
+	}
+}
+
+// TestStaffRoomMarkupIsPublicCode: what the layout's guard does not cover.
+// The layout decides what the server renders; the page's markup is also in
+// the page's view, which the browser renders from once views navigate
+// (ui.ServerNavigation(false)): a module of public code, served to a
+// visitor the layout refuses. With the default no view is served. What only
+// the lead may read therefore comes from a resource that checks the
+// visitor, or the directory goes behind a middleware, which guards its code
+// (examples/middleware).
+func TestStaffRoomMarkupIsPublicCode(t *testing.T) {
+	module := regexp.MustCompile(`"/staff":"(view-[0-9a-f]+\.js)"`)
+	c := uitest.New(t, Handler())
+	_, rest, _ := strings.Cut(c.Get("/").Body, `<script type="module" src="`)
+	dir, _, found := strings.Cut(rest, "runtime.js")
+	if !found {
+		t.Fatal("no runtime script on the home page")
+	}
+	if list := c.Get("/_templstack/pages.js").Body; module.MatchString(list) {
+		t.Fatalf("pages.js names the view of /staff while the server navigates:\n%s", list)
+	}
+	ui.ServerNavigation(false)
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	name := module.FindStringSubmatch(c.Get("/_templstack/pages.js").Body)
+	if name == nil {
+		t.Fatal("pages.js does not name the view of /staff")
+	}
+	view := c.Get(dir + name[1])
+	if view.Status != http.StatusOK || !strings.Contains(view.Body, "Welcome, lead.") || !strings.HasPrefix(view.Header.Get("Cache-Control"), "public") {
+		t.Errorf("the view of /staff, for a visitor the layout refuses: %d %v\n%s", view.Status, view.Header, view.Body)
+	}
+	// The navigation itself is still the layout's to refuse.
+	if answer := c.Navigate("/staff"); answer.Status != http.StatusUnauthorized || strings.Contains(answer.Body, "Staff room") {
+		t.Errorf("the navigation to /staff: %d\n%s", answer.Status, answer.Body)
 	}
 }

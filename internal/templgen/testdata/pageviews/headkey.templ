@@ -1,0 +1,13 @@
+package pageviews
+
+import "github.com/yspoof/templstack/ui"
+
+// MetaKey writes a meta whose name only rendering gives.
+//
+//templstack:page
+templ MetaKey() {
+	{{ q := "a" }}
+	@ui.Head() {
+		<meta name={ q } content="x"/>
+	}
+}

@@ -1,0 +1,7 @@
+package kit
+
+// FileCard names a file of this package's set: views of other packages
+// copy its form, which names the file by its identity.
+templ FileCard(title string) {
+	<figure><img src={ Static.URL("card.png") } alt={ title }/><figcaption>{ title }</figcaption></figure>
+}

@@ -1,0 +1,86 @@
+package page
+
+import (
+	"fmt"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/gapsfour/kit"
+)
+
+// NotFoundKit passes ui.NotFound a component of another package of the
+// module, in its view and in a block.
+//
+//templstack:page
+templ NotFoundKit() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() == 0 {
+		@ui.NotFound(kit.Missing("rows"))
+	}
+	@ui.NotFound(kit.Missing("page"))
+}
+
+// CallsWide calls a component of another package marked
+// //templstack:server that takes four parameters.
+//
+//templstack:page
+templ CallsWide() {
+	@kit.Wide("a", "b", "c", "d")
+}
+
+// CallsThree calls a component of another package marked
+// //templstack:server that takes three parameters.
+//
+//templstack:page
+templ CallsThree() {
+	@kit.Three("a", "b", "c")
+}
+
+// CallsLocalWide calls a component of its own package marked
+// //templstack:server that takes four parameters.
+//
+//templstack:page
+templ CallsLocalWide() {
+	@localWide("a", "b", "c", "d")
+}
+
+// localWide renders on the server only.
+//
+//templstack:server
+templ localWide(a, b, c, d string) {
+	<p>{ a } { b } { c } { d }</p>
+}
+
+// Decides calls ui.Redirect and ui.Moved in blocks.
+templ Decides() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() == 1 {
+		@ui.Redirect("/a")
+	}
+	if n.Get() == 2 {
+		@ui.Moved("/b")
+	}
+}
+
+// RedirectPage calls ui.Redirect in its view.
+//
+//templstack:page
+templ RedirectPage() {
+	@ui.Redirect("/a")
+}
+
+// MovedPage calls ui.Moved in its view.
+//
+//templstack:page
+templ MovedPage() {
+	@ui.Moved("/b")
+}
+
+// LeavePage guards leaving with a message the browser cannot compute, in
+// its view, outside any block.
+//
+//templstack:page
+templ LeavePage() {
+	<form { ConfirmLeave(true, fmt.Sprint("unsaved"))... }></form>
+}

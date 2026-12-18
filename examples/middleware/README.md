@@ -43,10 +43,13 @@ revalidate, the root's module, running `LogRequests` once more per load.
 
 - `admin/middleware.go`: `RequireUser`, the middleware: it decides by the cookie,
   never by the path (a call's path is `/_templstack/call/NAME`), hands the
-  name on with `context.WithValue`; and the procedure `purge` and the shard
-  `stats`, created at package level in the guarded package.
-- `admin/index.templ`: the page `/admin`, which writes its own document, and
-  the shard's component `Stats`; both read the user with `User(ctx)`.
+  name on with `context.WithValue`; and the resource `user`, the procedure
+  `purge` and the shard `stats`, created at package level in the guarded
+  package.
+- `admin/index.templ`: the page `/admin`, which the default document wraps, and
+  the shard's component `Stats`. The page reads the user through the resource
+  `user.Get(ctx)`, so the browser renders it too, behind the same middleware;
+  the shard's server-only component reads it with `User(ctx)`.
 - `app.templ`: the page `/`, outside the guard; `identify.go`: the public
   procedure that sets the cookie.
 - `log.go`: `LogRequests`, the root's middleware, which lets every request

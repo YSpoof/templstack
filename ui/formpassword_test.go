@@ -1,0 +1,162 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/a-h/templ"
+	templruntime "github.com/a-h/templ/runtime"
+
+	"github.com/yspoof/templstack/internal/render"
+	"github.com/yspoof/templstack/rx/ref"
+)
+
+// aud3SignIn is the input of a form whose Password no ui.Sensitive names.
+type aud3SignIn struct {
+	Email    string
+	Password string
+}
+
+var aud3Unmarked = NewForm("uiAud3.unmarked", func(cx *Cx, in aud3SignIn) error {
+	return Invalid("Password", "is wrong")
+})
+
+// fieldsPage is a page that writes the controls of form with FormField, by
+// path and kind, in the order of paths.
+func fieldsPage(form any, paths []string, kinds map[string]string) http.Handler {
+	return Page(func(*http.Request) templ.Component {
+		return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			for _, path := range paths {
+				if err := templruntime.RenderAttributes(ctx, w, w, "input", ref.FormField(ctx, form, path, kinds[path], nil)); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	})
+}
+
+// aud3, finding B (promise 2): a form whose Password is NOT named in
+// ui.Sensitive, written as docs/forms.md writes it, <input type="password" {
+// f.Field("Password")... }/>, which templstack generate rewrites to
+// ref.FormField(ctx, f, "Password", "password", nil). The server-rendered
+// 422 page holds no password; while the browser renders views (development
+// mode, or ui.ServerNavigation(false)) member o of the same page's table
+// holds none either, in TEXTS or in INPUT.
+func TestAud3OutcomeEchoesAnUnmarkedPassword(t *testing.T) {
+	page := fieldsPage(aud3Unmarked, []string{"Email", "Password"}, map[string]string{"Email": "value", "Password": "password"})
+	const target = "/signin?_form=uiAud3.unmarked"
+	rw := submit(page, target, "Email=a%40b&Password=hunter2", false, nil)
+	if body := rw.Body.String(); rw.Code != http.StatusUnprocessableEntity || !strings.Contains(body, ` name="Email" value="a@b"`) || strings.Contains(body, "hunter2") {
+		t.Fatalf("the server-rendered 422 page: %d %s", rw.Code, body)
+	}
+	withPageData(t)
+	rw = submit(page, target, "Email=a%40b&Password=hunter2", false, nil)
+	if body := rw.Body.String(); rw.Code != http.StatusUnprocessableEntity || strings.Contains(body, "hunter2") || !strings.Contains(body, `"o":`) {
+		t.Errorf("member o holds the password the page does not show: %s", body[strings.Index(body, `"o":`):])
+	}
+}
+
+// aud3Registered is the input of forms whose Password the generated code
+// registers as a password input, one created before the registration and
+// one after; aud3Marked one whose Password ui.Sensitive names too.
+type (
+	aud3Registered struct {
+		Email, Password string
+		Users           []struct{ Name, Pin string }
+	}
+	aud3Marked struct{ Email, Password string }
+)
+
+var (
+	aud3Before = NewForm("uiAud3.before", func(cx *Cx, in aud3Registered) error { return Invalid("Email", "is taken") })
+	aud3Marks  = NewForm("uiAud3.marked", func(cx *Cx, in aud3Marked) error { return Invalid("Email", "is taken") }, Sensitive("Password"))
+)
+
+// A field the generated code registers as a password input
+// (gen.RegisterPasswords, by the input's type) is sensitive in every form
+// of that input, created before the registration or after, from start-up:
+// a 422 page that renders no password input at all (the branch was not
+// rendered) carries none in member o, its descriptor lists the field among
+// the sensitive ones, f.Values gives it zeroed; a row's field in every row.
+// A field ui.Sensitive names already stays as it is.
+func TestRegisteredPasswordsAreSensitive(t *testing.T) {
+	beforeStart(t)
+	registerPasswords(map[any][]string{
+		(*aud3Registered)(nil): {"Password", "Users.0.Pin"},
+		(*aud3Marked)(nil):     {"Password"},
+	})
+	aud3After := NewForm("uiAud3.after", func(cx *Cx, in aud3Registered) error { return Invalid("Email", "is taken") })
+	withPageData(t)
+	for _, name := range []string{"uiAud3.before", "uiAud3.after"} {
+		form := aud3Before
+		if name == "uiAud3.after" {
+			form = aud3After
+		}
+		page := fieldsPage(form, []string{"Email"}, map[string]string{"Email": "value"})
+		rw := submit(page, "/signup?_form="+name, "Email=a%40b&Password=hunter2&Users.0.Name=n&Users.0.Pin=pin0", false, nil)
+		if body := rw.Body.String(); rw.Code != http.StatusUnprocessableEntity || strings.Contains(body, "hunter2") || strings.Contains(body, "pin0") || !strings.Contains(body, `"o":`) {
+			t.Errorf("%s: %d %s", name, rw.Code, body)
+		}
+		if d := render.DescribeForm(name); !slices.Equal(d.Sensitive, []string{"Password"}) {
+			t.Errorf("%s: the descriptor lists %v as sensitive", name, d.Sensitive)
+		}
+	}
+	if d := render.DescribeForm("uiAud3.marked"); !slices.Equal(d.Sensitive, []string{"Password"}) {
+		t.Errorf("marked: the descriptor lists %v as sensitive", d.Sensitive)
+	}
+	_ = aud3Marks
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(r.(string), "generate again") {
+			t.Errorf("a registered path the input lacks: %v", r)
+		}
+	}()
+	registerPasswords(map[any][]string{(*aud3Registered)(nil): {"Nope"}})
+}
+
+// beforeStart has the forms take registrations again, as before Assets
+// ran, for the rest of the test. Tests that use it must not run in
+// parallel.
+func beforeStart(t *testing.T) {
+	forms.Lock()
+	started := forms.started
+	forms.started = false
+	forms.Unlock()
+	t.Cleanup(func() {
+		forms.Lock()
+		forms.started = started
+		forms.Unlock()
+	})
+}
+
+// Once Assets ran, a registration of password inputs panics, naming the
+// rule: it would change the fields of forms that requests read.
+func TestRegisterPasswordsAfterStart(t *testing.T) {
+	beforeStart(t)
+	Assets()
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), "gen.RegisterPasswords after ui.Assets") {
+			t.Errorf("a registration after start-up: %v", r)
+		}
+	}()
+	registerPasswords(map[any][]string{(*aud3Registered)(nil): {"Password"}})
+}
+
+// A type declared inside a function is not the package-level type of the
+// same name, whose reflection reads the same (ui.aud3Registered): the
+// password inputs registered for the package-level one leave a form of
+// the local one as it is, also when it lacks their fields.
+func TestRegisteredPasswordsLocalType(t *testing.T) {
+	beforeStart(t)
+	registerPasswords(map[any][]string{(*aud3Registered)(nil): {"Password"}})
+	type aud3Registered struct{ Email, Code string }
+	NewForm("uiAud3.local", func(cx *Cx, in aud3Registered) error { return nil })
+	if d := render.DescribeForm("uiAud3.local"); len(d.Sensitive) != 0 {
+		t.Errorf("the local type's form lists %v as sensitive", d.Sensitive)
+	}
+}

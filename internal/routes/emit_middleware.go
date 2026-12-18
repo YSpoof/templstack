@@ -155,11 +155,7 @@ func (e *emitter) middleware() {
 // package are served behind it too.
 `)
 	for _, d := range e.t.guarded() {
-		pkg := d.ImportPath
-		if d.Rel == "" && d.Package == "main" {
-			pkg = "main" // the name its functions carry at run time
-		}
-		args := []string{"nil", strconv.Quote(pkg)}
+		args := []string{"nil", strconv.Quote(d.runtimePath())}
 		if d.parent != nil {
 			if v := e.chainVar(d.parent); v != "" {
 				args[0] = v

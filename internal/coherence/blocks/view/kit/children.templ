@@ -1,0 +1,23 @@
+package kit
+
+import . "github.com/yspoof/templstack/rx"
+
+// Panel declares state, then writes its children inside a box of its
+// own: its form takes them as its last parameter.
+templ Panel(title string) {
+	{{ opened := State(ctx, title != "") }}
+	<div title={ title }>
+		{ opened.Get() }
+		{ children... }
+	</div>
+}
+
+// Badge is a component of another package made as a value.
+templ Badge(s string) {
+	<em>{ s }</em>
+}
+
+// Labelled is generic: it shows label alone, whatever its value's type.
+templ Labelled[T any](label string, v T) {
+	<s>{ label }</s>
+}

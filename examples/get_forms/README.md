@@ -21,10 +21,11 @@ and "About" a few times, then go Back: the tabs added no entries
 results, so the page is the same.
 
 - `app.templ`: the layout with the tabs, and `Home` with the form, the
-  results and the pager.
+  results and the pager. `q` and `page` are URL state (`Query`), so the
+  browser renders the page as the server does.
 - `about.templ`: `About`, the second tab.
-- `words.go`: the words searched, the pages of results and the pager's
-  addresses.
+- `words.go`: the words searched, the `search` resource (it clamps the page)
+  and the pager's addresses.
 - `get_forms_test.go`: what each address renders, and that both tabs are pages.
 
 No browser test: forms and links show only with input.

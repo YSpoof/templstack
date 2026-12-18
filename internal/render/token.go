@@ -22,6 +22,12 @@ import (
 //	<!--ts= TABLE-->                         <!--ts= TOKEN TABLE-->
 //	<!--ts% REF PAYLOAD-->                   <!--ts% TOKEN REF PAYLOAD-->
 //	<!--/ts%[ STATES]-->                     <!--/ts% TOKEN[ STATES]-->
+//	<!--ts%r -->rows<!--/ts%r-->             <!--ts%r TOKEN -->rows<!--/ts%r TOKEN-->
+//
+// The other markers follow the same two forms: the attributes data-ts-form,
+// data-ts-field, data-ts-ref, data-ts-debug and data-templstack-keep, and
+// package ui's comments around the head region (ts^) and the page region
+// (ts&); markerKinds lists the kinds of the comments.
 //
 // It is on. The browser reads no marker without a token; this is a variable
 // only so that tests can switch to the form without one. Tests that switch
@@ -61,8 +67,8 @@ func (rc *Context) Marker(fields string) string {
 }
 
 // CommentStart returns the comment that opens a marker of kind (ts$, ts!,
-// ts#) with fields, <!--KIND [TOKEN ]FIELDS-->. The caller escapes the
-// fields with CommentEscaper.
+// ts#, ts%, ts%r, ts&) with fields, <!--KIND [TOKEN ]FIELDS-->. The caller
+// escapes the fields with CommentEscaper.
 func CommentStart(ctx context.Context, kind, fields string) string {
 	return "<!--" + kind + " " + Marker(ctx, fields) + "-->"
 }

@@ -6,27 +6,20 @@ import (
 	. "github.com/yspoof/templstack/rx"
 )
 
-// Preference is the page for /: it reads the theme from the cookie when it
-// renders, and buttons call the procedure that sets it. A real page would
+// Preference is the page for /: it reads the theme from the cookie, in a resource,
+// when it renders, and buttons call the procedure that sets it. A real page would
 // style itself by the theme; this one only says it.
 //
 //templstack:page
 templ Preference() {
-	{{ theme := State(ctx, themeOf(ctx)) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Cookies</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Cookies</h1>
-			<p class="theme">The theme is { theme.Get() }.</p>
-			<button class="light" { on.Click(func() { theme.Set(setTheme.Call("light")) })... }>Light</button>
-			<button class="dark" { on.Click(func() { theme.Set(setTheme.Call("dark")) })... }>Dark</button>
-			<button class="forget" { on.Click(func() { theme.Set(setTheme.Call("")) })... }>Forget</button>
-		</body>
-	</html>
+	{{ theme := State(ctx, preferred.Get(ctx)) }}
+	@ui.Head() {
+		<title>Cookies</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Cookies</h1>
+	<p class="theme">The theme is { theme.Get() }.</p>
+	<button class="light" { on.Click(func() { theme.Set(setTheme.Call("light")) })... }>Light</button>
+	<button class="dark" { on.Click(func() { theme.Set(setTheme.Call("dark")) })... }>Dark</button>
+	<button class="forget" { on.Click(func() { theme.Set(setTheme.Call("")) })... }>Forget</button>
 }

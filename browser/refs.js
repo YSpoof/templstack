@@ -220,9 +220,23 @@ const methodsOf = (find, missing, say) => {
  */
 const registries = new WeakMap();
 const registry = (page) => {
-  if (!registries.has(page)) registries.set(page, { refs: new Map(), logged: new Set() });
+  if (!registries.has(page)) registries.set(page, { refs: new Map(), logged: new Set(), made: 0 });
   return registries.get(page);
 };
+
+/**
+ * refIdentity keys the identity of a ref on the object decodeRef returns,
+ * for the builder to write it in data-ts-ref (blockRender.js refAttr).
+ */
+export const refIdentity = Symbol("ref identity");
+
+/**
+ * browserRefId returns a new identity, "bN", for a ref a render in the
+ * browser makes that no server render named (a row the browser adds): one
+ * counter per page, a form no server identity has, which bind.js accepts
+ * for data-ts-ref only.
+ */
+export const browserRefId = (ctx) => `b${registry(ctx.signals).made++}`;
 
 /**
  * bound holds, per owner, the element its render bound for each ref
@@ -252,7 +266,7 @@ export const bindRef = (el, id, ctx) => {
 
 /**
  * decodeRef returns the object translated code calls for the ref id, a
- * valid identity or null. A ref whose element is gone does nothing, silently.
+ * valid identity, a browser's ("bN", browserRefId) or null. A ref whose element is gone does nothing, silently.
  * The element is the one ctx's render bound (ctx.refOwner, else ctx.owner:
  * bind.js), or, for an identity that render did not bind, the one the
  * identity names when a method runs; none once ctx's page was left.
@@ -266,7 +280,9 @@ export const decodeRef = (id, ctx) => {
   // Nothing of a page left: an element it carried into the next page
   // (data-templstack-keep) is still in the document.
   const find = () => (ctx.page.disposed ? null : (bound.get(render)?.get(key) ?? refs.get(key)?.el));
-  return methodsOf(find, () => {}, say);
+  const ref = methodsOf(find, () => {}, say);
+  ref[refIdentity] = id;
+  return ref;
 };
 
 /**

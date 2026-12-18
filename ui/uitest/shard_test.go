@@ -23,14 +23,14 @@ func TestShard(t *testing.T) {
 	inModes(t, func(t *testing.T) {
 		c := New(t, fixture.App())
 		page := c.Get("/")
-		if p := page.Shard(fixture.Results, 2); p.instance != "2" || p.args != `[[1,"t","go"],"2"]` {
+		if p := page.Shard(fixture.Results, 2); p.instance != "0.2" || p.args != `[["0:1","t","go"],"2"]` {
 			t.Errorf("second placement: %+v", p)
 		}
-		if p := page.Shard(fixture.Inner, 1); p.instance != "3.1" {
+		if p := page.Shard(fixture.Inner, 1); p.instance != "0.3.1" {
 			t.Errorf("inner: %+v", p)
 		}
 		outer := c.Refresh(page.Shard(fixture.Outer, 1))
-		if p := outer.Shard(fixture.Inner, 1); outer.Status != http.StatusOK || p.instance != "3.1" {
+		if p := outer.Shard(fixture.Inner, 1); outer.Status != http.StatusOK || p.instance != "0.3.1" {
 			t.Errorf("inner in the outer's answer: %d %+v", outer.Status, p)
 		}
 		mustFail(t, func(ft testing.TB) { c.With(ft).Get("/").Shard(fixture.Results, 3) }, "uitest.Shard", "fixture.results", "placement 3", "holds 2")
@@ -109,7 +109,7 @@ func TestRefreshSendsOwnState(t *testing.T) {
 			s := &shardBodies{h: fixture.App()}
 			c := client(s)
 			page := c.Get("/steps?step=3")
-			for _, entry := range []string{`["1:0","i","3"]`, `["1:1","i","1"]`, `["2:0","t","pair"]`, `["2.1:0","i","3"]`, `["2.1:1","i","1"]`} {
+			for _, entry := range []string{`["0.1:0","i","3"]`, `["0.1:1","i","1"]`, `["0.2:0","t","pair"]`, `["0.2.1:0","i","3"]`, `["0.2.1:1","i","1"]`} {
 				if !strings.Contains(page.Body, entry) {
 					t.Fatalf("%s: the page's table lacks %s", name, entry)
 				}
@@ -121,10 +121,10 @@ func TestRefreshSendsOwnState(t *testing.T) {
 				signals string
 				clean   string
 			}{
-				{page, fixture.Stepper, 1, `{"1:0":["i","3"],"1:1":["i","1"]}`, `<p class="step">3</p><p class="visits">2</p>`},
-				{page, fixture.Stepper, 2, `{"2.1:0":["i","3"],"2.1:1":["i","1"]}`, `<p class="step">3</p><p class="visits">2</p>`},
-				{page, fixture.Pair, 1, `{"2.1:0":["i","3"],"2.1:1":["i","1"],"2:0":["t","pair"]}`, `<p class="note">pair</p><p class="step">3</p><p class="visits">2</p>`},
-				{c.Refresh(page.Shard(fixture.Pair, 1)), fixture.Stepper, 1, `{"2.1:0":["i","3"],"2.1:1":["i","2"]}`, `<p class="step">3</p><p class="visits">3</p>`},
+				{page, fixture.Stepper, 1, `{"0.1:0":["i","3"],"0.1:1":["i","1"]}`, `<p class="step">3</p><p class="visits">2</p>`},
+				{page, fixture.Stepper, 2, `{"0.2.1:0":["i","3"],"0.2.1:1":["i","1"]}`, `<p class="step">3</p><p class="visits">2</p>`},
+				{page, fixture.Pair, 1, `{"0.2.1:0":["i","3"],"0.2.1:1":["i","1"],"0.2:0":["t","pair"]}`, `<p class="note">pair</p><p class="step">3</p><p class="visits">2</p>`},
+				{c.Refresh(page.Shard(fixture.Pair, 1)), fixture.Stepper, 1, `{"0.2.1:0":["i","3"],"0.2.1:1":["i","2"]}`, `<p class="step">3</p><p class="visits">3</p>`},
 			} {
 				a := c.Refresh(tc.answer.Shard(tc.shard, tc.n))
 				if got := s.signals(); got != tc.signals || a.Status != http.StatusOK || a.Clean() != tc.clean {

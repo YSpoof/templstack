@@ -6,8 +6,19 @@
 #
 # Overrides: CAP_MEM (default 1G), CAP_TIMEOUT in seconds (default 180),
 # CAP_TASKS (default 128 processes and threads).
-# Exit code 137 or 143 means the cap killed the command.
+# Exit code 124 means the time cap ended the command, 137 that the memory
+# cap killed it.
+#
+# Go's build trees go to .templstack/gotmp of this checkout unless GOTMPDIR is
+# set: where /tmp is memory (tmpfs), a whole build there counts against the
+# machine's memory, and several at once can exhaust it.
 set -eu
+
+if [ -z "${GOTMPDIR:-}" ]; then
+	GOTMPDIR=$(cd "$(dirname "$0")/.." && pwd)/.templstack/gotmp
+	mkdir -p "$GOTMPDIR"
+	export GOTMPDIR
+fi
 
 exec systemd-run --user --scope --quiet \
 	-p MemoryMax="${CAP_MEM:-1G}" -p MemorySwapMax=0 \

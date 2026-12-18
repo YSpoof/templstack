@@ -1,0 +1,130 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// Sibling scopes of state (steps_test.go): each block holds two stateful
+// siblings. The browser renders it again after the first sibling leaves
+// and after it returns; each step's server render takes, as parameters,
+// the values the visitor gave the states the browser keeps, so the markup
+// is equal only if every state kept its own signal.
+
+// SiblingIfs holds two ifs, each with a state bound to an input, and a
+// switch beside them.
+templ SiblingIfs(a0, b0 bool, x0, y0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, a0) }}
+	{{ b := State(ctx, b0) }}
+	if shown.Get() {
+		if a.Get() {
+			{{ x := State(ctx, x0) }}
+			<input type="number" { Bind(x)... }/>
+			<i>{ x.Get() }</i>
+		}
+		if b.Get() {
+			{{ y := State(ctx, y0) }}
+			<input type="number" { Bind(y)... }/>
+			<u>{ y.Get() }</u>
+		}
+		switch b.Get() {
+			case true:
+				{{ s := State(ctx, 3) }}
+				<s>{ s.Get() }</s>
+		}
+	}
+}
+
+// SiblingLists holds two lists whose rows may have the same keys, each row
+// with a state bound to a checkbox; a todo row keyed editing starts on.
+templ SiblingLists(todo0, done0 []string, editing string) {
+	{{ shown := State(ctx, true) }}
+	{{ todo := State(ctx, todo0) }}
+	{{ done := State(ctx, done0) }}
+	if shown.Get() {
+		<ul>
+			for _, k := range todo.Get() {
+				<li id={ "t-" + k } data-templstack-key={ k }>
+					{{ on := State(ctx, k == editing) }}
+					<input type="checkbox" { Bind(on)... }/>
+					{ on.Get() }
+				</li>
+			}
+		</ul>
+		<ol>
+			for _, k := range done.Get() {
+				<li id={ "d-" + k } data-templstack-key={ k }>
+					{{ on := State(ctx, false) }}
+					<input type="checkbox" { Bind(on)... }/>
+					{ on.Get() }
+				</li>
+			}
+		</ol>
+	}
+}
+
+// stepCounter holds a state bound to an input.
+templ stepCounter(start int) {
+	{{ n := State(ctx, start) }}
+	<input type="number" { Bind(n)... }/>
+	<b>{ n.Get() }</b>
+}
+
+// stepToggle holds a state in an if of its own.
+templ stepToggle(open bool, start int) {
+	if open {
+		{{ n := State(ctx, start) }}
+		<input type="number" { Bind(n)... }/>
+		<em>{ n.Get() }</em>
+	}
+}
+
+// SiblingCalls calls each component twice, the first call inside an if,
+// then the first given the if's condition: the second calls start at c2
+// and t2.
+templ SiblingCalls(a0 bool, c2, t2 int) {
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, a0) }}
+	if shown.Get() {
+		if a.Get() {
+			@stepCounter(10)
+		}
+		@stepCounter(c2)
+		@stepToggle(a.Get(), 30)
+		@stepToggle(true, t2)
+	}
+}
+
+// SiblingKeys lists rows keyed by keys, each with a state in a branch,
+// whose value is its key: a row that took another's state shows the other
+// key. open0 opens the branches.
+templ SiblingKeys(keys []string, open0 bool) {
+	{{ shown := State(ctx, true) }}
+	{{ open := State(ctx, open0) }}
+	{{ list := State(ctx, keys) }}
+	if shown.Get() {
+		<ul>
+			for _, k := range list.Get() {
+				<li data-templstack-key={ k }>
+					if open.Get() {
+						{{ v := State(ctx, k) }}
+						<i>{ v.Get() }</i>
+					}
+				</li>
+			}
+		</ul>
+	}
+}
+
+// SiblingValues renders two component values of stepCounter, the first
+// inside an if: the second starts at w0.
+templ SiblingValues(a0 bool, w0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, a0) }}
+	if shown.Get() {
+		{{ v := stepCounter(10) }}
+		{{ w := stepCounter(w0) }}
+		if a.Get() {
+			@v
+		}
+		@w
+	}
+}

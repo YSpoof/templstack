@@ -9,6 +9,10 @@ package loading
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Index is the page for /loading: links to a slow page, so the loading bar
 // and the link's spinner show, and two navigations whose links to the page
 // on screen are marked with aria-current.
@@ -31,6 +35,11 @@ func Index() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/integration/loading.Index"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"card\" id=\"loading\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -48,3 +57,8 @@ func Index() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of index.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration/loading.Index", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<nav class=\\\"sections\\\" data-templstack-current=\\\"prefix\\\"><a class=\\\"section\\\" href=\\\"/loading\\\">Loading demo</a> <a class=\\\"search\\\" href=\\\"/searching\\\">Search with state</a></nav><nav class=\\\"pages\\\"><a class=\\\"index\\\" href=\\\"/loading\\\">Overview</a> <a class=\\\"slow\\\" href=\\\"/loading/slow\\\">A slow page</a></nav>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\no += \"<section class=\\\"card\\\" id=\\\"loading\\\">\";\no += b.component(k0);\no += \"<h1>Loading and current pages</h1><p>Follow the link to the slow page: the link shows a spinner at once, and a bar runs at the top of the window once the navigation has lasted 200 ms. Both are rules of the stylesheet on attributes the runtime sets.</p><p>The links to the page on screen are bold or plain text: the runtime marks them with <code>aria-current=\\\"page\\\"</code>, exactly or, in the first navigation, for every page below theirs.</p></section>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+}

@@ -1,0 +1,22 @@
+components of github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit
+Badge  browser
+Fav  browser
+Frame  browser
+Greet  server: viewer(ctx) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server (at internal/templgen/testdata/foreign/kit/kit.templ:30:7)
+PersonCard  browser
+PersonName  browser
+Plain  browser
+Row  browser
+label  browser
+components rendered in the browser: 8 of 9
+components of github.com/yspoof/templstack/internal/templgen/testdata/foreign/page
+Badges  browser (views only: has a block)
+Contacts  browser (views only: has a block)
+Favs  browser (views only: has a block)
+Framed  browser (views only: has a block)
+GoBadges  server: calls kit.GoBadge, a component written in Go (at internal/templgen/testdata/foreign/page/page.templ:44:4)
+Greeting  server: calls kit.Greet, whose body viewer(ctx) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server (at internal/templgen/testdata/foreign/kit/kit.templ:30:7)
+Home  browser
+Names  browser (views only: has a block)
+People  server: reads people, whose field Person.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static (at internal/templgen/testdata/foreign/page/page.templ:53:21)
+components rendered in the browser: 6 of 9

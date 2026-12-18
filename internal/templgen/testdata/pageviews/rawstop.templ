@@ -1,0 +1,14 @@
+package pageviews
+
+import (
+	"fmt"
+
+	"github.com/a-h/templ"
+)
+
+// RawStop writes raw HTML Go computes at render.
+//
+//templstack:page
+templ RawStop() {
+	@templ.Raw(fmt.Sprint(greeting))
+}

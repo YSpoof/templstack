@@ -49,6 +49,26 @@ func langOf(ctx context.Context) string {
 // tr returns the text key in the language of the request.
 func tr(ctx context.Context, key string) string { return texts[langOf(ctx)][key] }
 
+// ProfileView is what the page shows, in the visitor's language: its texts,
+// the tasks they have not removed and the note they saved.
+type ProfileView struct {
+	Title, Name, Hello, More, News, TasksTitle, Remove, Note, Save string
+	SavedNote                                                      string
+	Tasks                                                          []Task
+}
+
+// profile reads the cookies of the request: the language, the removed tasks
+// and the note. A refresh of the page reads it again.
+var profile = ui.NewResource0("language.profile", func(cx *ui.Cx) (ProfileView, error) {
+	t := texts[langOf(cx)]
+	return ProfileView{
+		Title: t["title"], Name: t["name"], Hello: t["hello"], More: t["more"], News: t["news"],
+		TasksTitle: t["tasks"], Remove: t["remove"], Note: t["note"], Save: t["save"],
+		SavedNote: ui.Cookie(cx, "note"),
+		Tasks:     tasksOf(cx),
+	}, nil
+})
+
 // setLanguage keeps the visitor's choice in a cookie and refreshes the page:
 // the browser fetches it again, renders it in the new language and keeps
 // what the visitor entered. A language the page does not speak changes
@@ -90,9 +110,18 @@ var removeFirst = ui.NewProc0("language.removeFirst", func(cx *ui.Cx) struct{} {
 	return struct{}{}
 })
 
+// maxNote is the longest note kept, in bytes. The note comes from the
+// visitor and a cookie has a size limit, which ui.SetCookie enforces by
+// panicking: the bound is checked here, before it.
+const maxNote = 200
+
 // saveNote keeps the note in a cookie and refreshes the page; the handler
-// that calls it closes the dialog.
+// that calls it closes the dialog. A note longer than maxNote changes
+// nothing.
 var saveNote = ui.NewProc1("language.saveNote", func(cx *ui.Cx, note string) struct{} {
+	if len(note) > maxNote {
+		return struct{}{}
+	}
 	ui.SetCookie(cx, "note", note, maxAge)
 	cx.RefreshPage()
 	return struct{}{}

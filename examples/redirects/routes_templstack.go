@@ -103,16 +103,16 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /account", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Account()
+		return templstackui.Document(templstackui.PageRegion(Account()))
 	}, nil))
 	templstackPage(templstackMux, "GET /checkout", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Checkout()
+		return templstackui.Document(templstackui.PageRegion(Checkout()))
 	}, nil))
 	templstackPage(templstackMux, "GET /profile", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return profile()
+		return templstackui.Document(templstackui.PageRegion(profile()))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
+		return templstackui.Document(templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })
@@ -262,6 +262,12 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/profile",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/account":  "github.com/yspoof/templstack/examples/redirects.Account",
+		"/checkout": "github.com/yspoof/templstack/examples/redirects.Checkout",
+		"/profile":  "github.com/yspoof/templstack/examples/redirects.profile",
+		"/{$}":      "github.com/yspoof/templstack/examples/redirects.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

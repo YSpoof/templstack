@@ -32,27 +32,6 @@ func created(s *treeSet, kind, name string, init bool, pkgs ...string) *member {
 	return s.items[item{kind, name}]
 }
 
-// wantPanic runs f and checks that it panics with a message holding each of
-// parts.
-func wantPanic(t *testing.T, what string, f func(), parts ...string) {
-	t.Helper()
-	defer func() {
-		t.Helper()
-		v := recover()
-		msg, _ := v.(string)
-		if v == nil {
-			t.Errorf("%s: no panic", what)
-			return
-		}
-		for _, p := range parts {
-			if !strings.Contains(msg, p) {
-				t.Errorf("%s: panic %q, want it to name %q", what, msg, p)
-			}
-		}
-	}()
-	f()
-}
-
 func TestTreeMembership(t *testing.T) {
 	var s treeSet
 	web := s.addTree(treeSpec(webRoot))
@@ -119,7 +98,7 @@ func TestTreeTwoTrees(t *testing.T) {
 	// The item created after both trees.
 	var s treeSet
 	web, lan := s.addTree(treeSpec(webRoot)), s.addTree(treeSpec(lanRoot))
-	wantPanic(t, "created after", func() { created(&s, "procedure", "admin.purge", true, both...) }, "admin.purge", webRoot, lanRoot)
+	mustPanic(t, "created after", func() { created(&s, "procedure", "admin.purge", true, both...) }, "admin.purge", webRoot, lanRoot)
 	if m := s.items[item{"procedure", "admin.purge"}]; m.tree != conflictedTree || s.served(web, item{"procedure", "admin.purge"}) || s.served(lan, item{"procedure", "admin.purge"}) {
 		t.Errorf("recovered: tree %v; want conflicted, served by neither", m.tree)
 	}
@@ -127,7 +106,7 @@ func TestTreeTwoTrees(t *testing.T) {
 	var s2 treeSet
 	web2 := s2.addTree(treeSpec(webRoot))
 	created(&s2, "procedure", "admin.purge", true, both...)
-	wantPanic(t, "second tree registered", func() { s2.addTree(treeSpec(lanRoot)) }, "admin.purge", webRoot, lanRoot)
+	mustPanic(t, "second tree registered", func() { s2.addTree(treeSpec(lanRoot)) }, "admin.purge", webRoot, lanRoot)
 	if s2.served(web2, item{"procedure", "admin.purge"}) {
 		t.Error("recovered: served by web")
 	}
@@ -143,19 +122,19 @@ func TestTreeExclusiveAttachments(t *testing.T) {
 			first, second = lan, web
 		}
 		s.attach(first, share)
-		wantPanic(t, order+": same package", func() { s.attach(second, share) }, share, webRoot, lanRoot)
-		wantPanic(t, order+": below", func() { s.attach(second, share+"/audit") }, share, share+"/audit")
-		wantPanic(t, order+": above", func() { s.attach(second, appModule+"/features") }, share, appModule+"/features")
+		mustPanic(t, order+": same package", func() { s.attach(second, share) }, share, webRoot, lanRoot)
+		mustPanic(t, order+": below", func() { s.attach(second, share+"/audit") }, share, share+"/audit")
+		mustPanic(t, order+": above", func() { s.attach(second, appModule+"/features") }, share, appModule+"/features")
 	}
 	var s treeSet
 	web := s.addTree(treeSpec(webRoot))
 	s.attach(web, share)
-	wantPanic(t, "root inside an attachment", func() { s.addTree(treeSpec(share + "/kiosk")) }, share, share+"/kiosk")
-	wantPanic(t, "root registered twice", func() { s.addTree(treeSpec(webRoot)) }, webRoot)
+	mustPanic(t, "root inside an attachment", func() { s.addTree(treeSpec(share + "/kiosk")) }, share, share+"/kiosk")
+	mustPanic(t, "root registered twice", func() { s.addTree(treeSpec(webRoot)) }, webRoot)
 	s.addTree(treeSpec(lanRoot))
-	wantPanic(t, "attach inside another root", func() { s.attach(web, lanRoot+"/x") }, lanRoot)
-	wantPanic(t, "attach above a root", func() { s.attach(web, appModule) }, appModule)
-	wantPanic(t, "unregistered tree", func() { s.attach(&link.Tree{Spec: treeSpec(webRoot)}, appModule+"/other") }, "not registered")
+	mustPanic(t, "attach inside another root", func() { s.attach(web, lanRoot+"/x") }, lanRoot)
+	mustPanic(t, "attach above a root", func() { s.attach(web, appModule) }, appModule)
+	mustPanic(t, "unregistered tree", func() { s.attach(&link.Tree{Spec: treeSpec(webRoot)}, appModule+"/other") }, "not registered")
 }
 
 func TestTreeServed(t *testing.T) {

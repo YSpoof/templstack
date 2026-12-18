@@ -1,0 +1,9 @@
+package allowed
+
+// Read reads a resource.
+//
+//templstack:page csr=false
+templ Read() {
+	{{ list := rows.Get(ctx, "a") }}
+	<p>{ list[0] }</p>
+}

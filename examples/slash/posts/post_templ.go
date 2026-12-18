@@ -66,5 +66,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of post.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/slash/posts.Post", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Post \";\no += b.esc(((id) => $.itoa(id))(c0));\no += \"</h1>\";\nreturn o;\n}, [\"i\"]];\n})()", "(c0) => {\nreturn [];\n}")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/slash/posts.Post", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Post \";\no += b.esc(((id) => $.itoa(id))(c0));\no += \"</h1>\";\nreturn o;\n}, [\"i\"]];\n})()", "(c0, $q) => {\nreturn [];\n}", nil, nil)
 }

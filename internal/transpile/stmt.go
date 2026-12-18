@@ -7,14 +7,18 @@ import (
 	"strings"
 )
 
-func (t *translator) block(list []ast.Stmt) string {
+func (t *translator) block(list []ast.Stmt) string { return braces(t.stmts(list)) }
+
+// stmts translates each statement of list; one that leaves nothing, as a
+// constant declaration, has no part.
+func (t *translator) stmts(list []ast.Stmt) []string {
 	var parts []string
 	for _, s := range list {
 		if js := t.stmt(s); js != "" {
 			parts = append(parts, js)
 		}
 	}
-	return braces(parts)
+	return parts
 }
 
 // braces joins statements into a JavaScript block.
@@ -60,7 +64,12 @@ func (t *translator) stmt(s ast.Stmt) string {
 		case 0:
 			return "return;"
 		case 1:
-			return "return " + t.expr(s.Results[0]) + ";"
+			t.sinkAt(s.Results[0], nil, true)
+			var want types.Type
+			if len(t.results) > 0 {
+				want = t.results[len(t.results)-1]
+			}
+			return "return " + t.valueAs(s.Results[0], want) + ";"
 		}
 	case *ast.EmptyStmt:
 		return ""
@@ -102,14 +111,18 @@ var assignOps = map[token.Token]token.Token{
 }
 
 func (t *translator) assign(s *ast.AssignStmt) string {
+	if len(s.Lhs) > 1 && len(s.Lhs) == len(s.Rhs) && (s.Tok == token.ASSIGN || s.Tok == token.DEFINE) {
+		return t.assignSeveral(s)
+	}
 	if len(s.Lhs) != 1 || len(s.Rhs) != 1 {
-		t.reject(s.Pos(), "multiple assignment")
+		t.fail(s.Pos(), "assigning several values from one call"+notSupported+": every function the browser calls has one result; return a struct")
 		return ""
 	}
 	lhs, rhs := s.Lhs[0], s.Rhs[0]
 	switch s.Tok {
 	case token.DEFINE:
-		value := t.expr(rhs)
+		t.sinkAt(rhs, t.definedVar(lhs), false)
+		value := t.valueAs(rhs, t.typeOf(lhs))
 		id, _ := lhs.(*ast.Ident)
 		if id == nil {
 			t.reject(lhs.Pos(), "assigning to "+types.ExprString(lhs))
@@ -122,10 +135,12 @@ func (t *translator) assign(s *ast.AssignStmt) string {
 		}
 		if id, ok := lhs.(*ast.Ident); ok && id.Name == "_" {
 			// Go still evaluates the right side, and so must JavaScript.
-			return t.expr(rhs)
+			t.sinkAt(rhs, nil, false)
+			return t.valueAs(rhs, nil)
 		}
-		_, name := t.target(lhs)
-		return name + " = " + t.expr(rhs)
+		v, name := t.target(lhs)
+		t.sinkAt(rhs, v, false)
+		return name + " = " + t.valueAs(rhs, t.typeOf(lhs))
 	}
 	op, known := assignOps[s.Tok]
 	if sel, ok := ast.Unparen(lhs).(*ast.SelectorExpr); ok && known {
@@ -143,6 +158,52 @@ func (t *translator) assign(s *ast.AssignStmt) string {
 		return ""
 	}
 	return t.update(s, op, v, name, value)
+}
+
+// definedVar is the variable a defining identifier declares, or nil.
+func (t *translator) definedVar(e ast.Expr) *types.Var {
+	if id, ok := e.(*ast.Ident); ok {
+		v, _ := t.info.Defs[id].(*types.Var)
+		return v
+	}
+	return nil
+}
+
+// assignSeveral translates a, b = x, y and a, b := x, y: every value is
+// computed, left to right, before any variable changes, then the variables
+// are assigned left to right, as Go does; JavaScript's destructuring does
+// the same. A := declares its new variables first, which no value can
+// read: each Go variable has its own JavaScript name. Each target is a
+// plain variable or _.
+func (t *translator) assignSeveral(s *ast.AssignStmt) string {
+	var fresh, targets, values []string
+	for i, lhs := range s.Lhs {
+		id, ok := ast.Unparen(lhs).(*ast.Ident)
+		v := t.definedVar(lhs)
+		switch {
+		case !ok:
+			t.fail(lhs.Pos(), "assigning to "+types.ExprString(lhs)+" among several values"+notSupported+"; assign it in its own statement")
+		case id.Name == "_":
+			targets = append(targets, "")
+		case s.Tok == token.DEFINE && t.info.Defs[id] != nil:
+			name := t.declare(id)
+			fresh, targets = append(fresh, name), append(targets, name)
+		default:
+			var name string
+			v, name = t.target(id)
+			targets = append(targets, name)
+		}
+		t.sinkAt(s.Rhs[i], v, false)
+		values = append(values, t.valueAs(s.Rhs[i], t.typeOf(lhs)))
+	}
+	js := "[" + strings.Join(targets, ", ") + "] = [" + strings.Join(values, ", ") + "]"
+	if len(fresh) == len(targets) {
+		return "let " + js
+	}
+	if len(fresh) > 0 {
+		js = "let " + strings.Join(fresh, ", ") + "; " + js
+	}
+	return js
 }
 
 // update writes `x op= value` as `x = x op value`, the same thing when x is
@@ -172,6 +233,9 @@ func (t *translator) target(e ast.Expr) (*types.Var, string) {
 		// cannot be written.
 		t.reject(e.Pos(), "assigning to function variable "+id.Name)
 	case !t.inside(v):
+		if name, ok := t.owned(id, v); ok {
+			return v, name
+		}
 		if !t.packageVar(e.Pos(), id.Name) {
 			t.reject(e.Pos(), "assigning to captured variable "+id.Name)
 		}
@@ -207,13 +271,18 @@ func (t *translator) varSpec(vs *ast.ValueSpec) []string {
 	}
 	var parts []string
 	for _, id := range vs.Names {
-		obj := t.info.Defs[id]
-		if id.Name != "_" && obj != nil && kindOf(obj.Type()) == unsupported {
-			t.rejectType(id.Pos(), "var of type ", obj.Type())
+		v := t.definedVar(id)
+		if id.Name != "_" && v != nil && kindOf(v.Type()) == unsupported {
+			t.rejectType(id.Pos(), "var of type ", v.Type())
 			continue
 		}
 		if len(vs.Values) == 1 {
-			value := t.expr(vs.Values[0])
+			t.sinkAt(vs.Values[0], v, false)
+			var want types.Type
+			if v != nil {
+				want = v.Type()
+			}
+			value := t.valueAs(vs.Values[0], want)
 			if id.Name == "_" {
 				parts = append(parts, value+";")
 			} else {
@@ -221,19 +290,19 @@ func (t *translator) varSpec(vs *ast.ValueSpec) []string {
 			}
 			continue
 		}
-		if id.Name == "_" || obj == nil {
+		if id.Name == "_" || v == nil {
 			continue
 		}
-		if zero := t.zero(id, obj.Type()); zero != "" {
+		if zero := t.zero(id, v.Type()); zero != "" {
 			parts = append(parts, "let "+t.declare(id)+" = "+zero+";")
 		}
 	}
 	return parts
 }
 
-// zero is the zero value of a scalar type. A function or signal has no
-// usable zero value: calling a nil function panics in Go, and so would Get
-// on a zero signal.
+// zero is the zero value of a variable declared without a value, of type
+// typ. A function or signal has no usable zero value: calling a nil
+// function panics in Go, and so would Get on a zero signal.
 func (t *translator) zero(id *ast.Ident, typ types.Type) string {
 	switch kindOf(typ) {
 	case funcKind:
@@ -326,20 +395,29 @@ func (t *translator) switchStmt(s *ast.SwitchStmt) string {
 
 // fieldUpdate is update for a struct field: current op value.
 func (t *translator) fieldUpdate(s ast.Stmt, op token.Token, typ types.Type, current, value string) string {
-	if a, ok := s.(*ast.AssignStmt); ok && op == token.MUL && kindOf(typ) == floatKind && t.current() != nil {
-		// No conversion can stand around x *= y, so Go may fuse it.
+	if a, ok := s.(*ast.AssignStmt); ok && op == token.MUL && kindOf(typ) == floatKind && !t.browserOnly() {
+		// No conversion can stand around x *= y, so Go may fuse it with
+		// an addition after it, also one of a later statement.
 		x, y := types.ExprString(a.Lhs[0]), types.ExprString(a.Rhs[0])
 		if _, ok := ast.Unparen(a.Rhs[0]).(*ast.BinaryExpr); ok {
 			y = "(" + y + ")"
 		}
-		t.fail(a.TokPos, x+" *= on float64"+notSupported+"; write "+x+" = float64("+x+"*"+y+")")
+		if t.current() != nil {
+			t.fail(a.TokPos, x+" *= on float64"+notSupported+"; write "+x+" = float64("+x+"*"+y+")")
+			return ""
+		}
+		// The caller wraps the product written out (JS.FloatProducts).
+		t.fail(a.TokPos, x+" *= on float64"+notSupported+": Go may fuse the product with an addition after it; write "+x+" = "+x+" * "+y)
 		return ""
 	}
-	js, ok := operator(op, kindOf(typ), current, value)
-	if !ok {
-		t.reject(s.Pos(), "operator "+op.String()+" on "+typeName(typ))
-	}
-	return js
+	return t.operate(s.Pos(), op, typ, current, value)
+}
+
+// browserOnly reports code that only the browser runs, so that no render
+// of the server is compared with it: a handler's literal or a shared body,
+// outside the body of a package function, which a value may call too.
+func (t *translator) browserOnly() bool {
+	return t.current() == nil && (t.sharing() || t.handlerRoot())
 }
 
 func incDecOp(tok token.Token) token.Token {
@@ -355,4 +433,71 @@ func one(typ types.Type) string {
 		return "1"
 	}
 	return "1n"
+}
+
+// rangeStmt translates a range loop over a slice, over an int n, which
+// counts from 0 to n-1, or over a string's runes, each with the byte offset
+// where it starts. The operand is evaluated once, as in Go; each
+// iteration declares its own index and value, so a closure keeps the values
+// of its iteration and an assignment to them does not change the loop.
+func (t *translator) rangeStmt(s *ast.RangeStmt) string {
+	k, ok := t.ranged(s, true)
+	if !ok {
+		return ""
+	}
+	// Go keywords cannot be Go names, so these names meet no user name.
+	list, i := t.fresh("range$"), t.fresh("for$")
+	bound, operand := list+".length", t.expr(s.X)
+	key, value := i, list+"["+i+"]"
+	switch k {
+	case intKind:
+		bound = list
+	case stringKind:
+		// Each rune with the byte offset it starts at ($.runes).
+		operand = "$.runes(" + operand + ")"
+		key, value = value+"[0]", value+"[1]"
+	}
+	head := "for (let " + list + " = " + operand + ", " + i + " = 0n; " +
+		i + " < " + bound + "; " + i + "++) "
+	var decls []string
+	if id, ok := s.Key.(*ast.Ident); ok && id.Name != "_" {
+		decls = append(decls, "let "+t.declare(id)+" = "+key+";")
+	}
+	if id, ok := s.Value.(*ast.Ident); ok && id.Name != "_" {
+		decls = append(decls, "let "+t.declare(id)+" = "+value+";")
+	}
+	return head + "{ " + strings.Join(append(decls, t.block(s.Body.List)), " ") + " }"
+}
+
+// ranged checks a range loop: its operand is a slice, or an int (Go 1.22),
+// or, when runes is set, a string, and it declares its variables. It
+// returns the operand's kind, or rejects the loop with what to write
+// instead.
+func (t *translator) ranged(s *ast.RangeStmt, runes bool) (kind, bool) {
+	typ := t.typeOf(s.X)
+	k := kindOf(typ)
+	if k != sliceKind && k != intKind && !(runes && k == stringKind) {
+		msg := typeRefusal("range loop over ", typ)
+		switch u := typ.Underlying().(type) {
+		case *types.Map:
+			msg += ": a map's order differs between runs; range a slice in the order wanted"
+		case *types.Chan:
+			msg += ": a render cannot wait on a channel; load the values in a resource"
+		case *types.Signature:
+			msg += ": a function iterator runs Go code the browser does not have; " +
+				"collect its values into a slice where the data is loaded"
+		case *types.Basic:
+			if u.Info()&types.IsString != 0 {
+				msg += ": a template's own loop runs over a slice or an int; " +
+					"range strings.Split(s, \"\"), whose elements are its characters, or range over the string in a function the template calls"
+			}
+		}
+		t.fail(s.Pos(), msg)
+		return k, false
+	}
+	if s.Tok == token.ASSIGN {
+		t.reject(s.Pos(), "range loop assigning to existing variables")
+		return k, false
+	}
+	return k, true
 }

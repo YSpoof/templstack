@@ -1,0 +1,8 @@
+package reader
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/kit"
+
+// Busy, behind admin's middleware, reads kit.Rename.
+templ Busy() {
+	<i hidden?={ !kit.Rename.Pending() }>busy</i>
+}

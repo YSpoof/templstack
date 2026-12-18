@@ -22,6 +22,15 @@ const maxDelay = 3600000; // one hour, in milliseconds
 const isKey = (name) => /^[a-z0-9]$/.test(name) || namedKeys.has(name);
 
 /**
+ * nameAndArg splits an option, NAME or NAME:ARG, into its name and its
+ * argument, null without one.
+ */
+const nameAndArg = (item) => {
+  const colon = item.indexOf(":");
+  return colon < 0 ? [item, null] : [item.slice(0, colon), item.slice(colon + 1)];
+};
+
+/**
  * parseDelay returns the milliseconds of text, or null.
  */
 const parseDelay = (text) => {
@@ -74,9 +83,7 @@ export const parseHandlerOptions = (kind, text) => {
   const options = {};
   let last = -1;
   for (const item of text.split(",")) {
-    const colon = item.indexOf(":");
-    const name = colon < 0 ? item : item.slice(0, colon);
-    const arg = colon < 0 ? null : item.slice(colon + 1);
+    const [name, arg] = nameAndArg(item);
     const at = handlerOptions.indexOf(name);
     if (at < 0) throw new Error(`unknown option ${JSON.stringify(name)}`);
     if (at <= last) throw new Error(`option ${name} out of order or twice`);
@@ -139,9 +146,7 @@ export const parseTrigger = (field) => {
   const trigger = { name };
   let last = -1;
   for (const item of slash < 0 ? [] : field.slice(slash + 1).split(",")) {
-    const colon = item.indexOf(":");
-    const option = colon < 0 ? item : item.slice(0, colon);
-    const arg = colon < 0 ? null : item.slice(colon + 1);
+    const [option, arg] = nameAndArg(item);
     const at = allowed.indexOf(option);
     if (at <= last) throw new Error(`trigger ${name} does not take option ${JSON.stringify(option)} here`);
     last = at;

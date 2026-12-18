@@ -1,7 +1,6 @@
 package rx_test
 
 import (
-	"fmt"
 	"slices"
 	"testing"
 
@@ -38,14 +37,8 @@ func TestIndexPanics(t *testing.T) {
 		{func() { rx.With([]int{1, 2, 3}, 3, 0) }, "runtime error: index out of range [3] with length 3"},
 		{func() { rx.Without([]int{1}, -1) }, "runtime error: index out of range [-1]"},
 	} {
-		if got := panicMessage(tc.call); got != tc.want {
+		if got := mustPanic(t, tc.call); got != tc.want {
 			t.Errorf("panic %q, want %q", got, tc.want)
 		}
 	}
-}
-
-func panicMessage(f func()) (message string) {
-	defer func() { message = fmt.Sprint(recover()) }()
-	f()
-	return ""
 }

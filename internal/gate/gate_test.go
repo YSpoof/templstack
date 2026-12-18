@@ -92,7 +92,10 @@ func TestSmoke(t *testing.T) {
 		if !strings.HasPrefix(string(answerOf(t, h, q.data)), "[[") {
 			t.Errorf("%s: the data answer is not a list of items", s.name)
 		}
-		if v := split(t, viewAnswerOf(t, h, q.view)); !bytes.Equal(v.embedded, p.embedded) || v.frame != p.frame || v.head != p.head {
+		// The frame document's head region carries the separator of its two
+		// parts (ui/pagehead.go placeHead): <!--ts^ TOKEN page-->.
+		const separator = len("<!--ts^ ") + 26 + len(" page-->")
+		if v := split(t, viewAnswerOf(t, h, q.view)); !bytes.Equal(v.embedded, p.embedded) || v.frame != p.frame || v.head != p.head+separator {
 			t.Errorf("%s: the view answer %+v, the navigation's %+v", s.name, v, p)
 		}
 	}

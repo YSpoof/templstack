@@ -1,0 +1,26 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/rx/debug"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout is the document of every page of the tree and where the development
+// list of signals stands: a development aid belongs in the layout, written
+// once, and lists the signals of whichever page is shown. Only development
+// mode writes it.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+			@debug.Signals()
+		</body>
+	</html>
+}

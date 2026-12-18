@@ -1,0 +1,27 @@
+package pageviews
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/pageviews/headkit"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Titled has a view: a title read from a resource, a page-level read
+// that its reads list, and the title components of its package and of
+// another.
+//
+//templstack:page
+templ Titled(q string) {
+	@ui.Head() {
+		{{ rows := listRows.Get(ctx, q) }}
+		<title>{ rows[0].Title }</title>
+	}
+	@pageTitle(q)
+	@headkit.Title(q)
+	<p>Title</p>
+}
+
+templ pageTitle(text string) {
+	@ui.Head() {
+		<meta name="description" content={ text }/>
+	}
+}

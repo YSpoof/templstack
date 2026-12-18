@@ -270,6 +270,22 @@ test("a procedure entry of another form skips its binding", async (t) => {
   }
 });
 
+// The name is the last segment of the call's address: one outside the
+// server's rule of names is no procedure's ("..", which the address would
+// resolve to the directory above, a name with a slash or a space).
+test("a procedure entry whose name is outside the rule of names skips its binding", async (t) => {
+  for (const name of ["..", ".", "a/b", "a b", "-a", "a?b"]) {
+    for (const entry of [name, [name, "drop"], [name, "overlap", ["todos.list"]]]) {
+      const { errors, click, requests } = page(t, entry);
+      click();
+      await settle();
+      assert.equal(requests.length, 0, JSON.stringify(entry));
+      assert.ok(errors.length >= 1 && String(errors[0][0]).includes("skipped"), JSON.stringify(entry));
+      assert.throws(() => procedureEntry(entry), /procedure expected/);
+    }
+  }
+});
+
 // Scenario "Two policies on one page".
 test("an entry that gives a procedure a second policy skips its binding", async (t) => {
   const errors = captureErrors(t);

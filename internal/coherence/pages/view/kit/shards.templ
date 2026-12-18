@@ -1,0 +1,14 @@
+package kit
+
+import "github.com/yspoof/templstack/on"
+
+// Items is feed's component.
+templ Items() {
+	<ul><li>item</li></ul>
+}
+
+// Feed reads feed, a shard of this package no other package can name, in
+// an attribute, a text and a handler.
+templ Feed() {
+	<p aria-busy?={ feed.Pending() } { on.Click(func() { feed.Refresh() })... }>{ feed.Failed() }</p>
+}

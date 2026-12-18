@@ -1,0 +1,11 @@
+package universal
+
+// Marked is kept on the server while its constructs wait: its mark is not
+// stale. The component it calls stops, which is nothing to a marked page.
+//
+//templstack:page
+//templstack:server todo: ctxRead, callee
+templ Marked() {
+	<p>{ viewer(ctx) }</p>
+	@Widget()
+}

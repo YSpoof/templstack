@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Reffed uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Reffed() {
+	{{ r := Ref(ctx) }}
+	<input { r.Attr()... }/>
+}

@@ -2,12 +2,35 @@
 // good when that module does not load: every destination loads as a
 // document. ui.Go, ui.Replace, ui.Back and the redirect answers of forms,
 // procedures and shards reach it through follow (expr.js), so a redirect
-// answer is never dropped, whenever it arrives.
+// answer is never dropped, whenever it arrives. And the one way the runtime
+// starts a document load (loadAsDocument), the drivers' included
+// (navigatePage.js).
 
 import { get } from "./dom.js";
 import { documentLoadStarted } from "./documentLoad.js";
 import { mayLeave, suspendGuard } from "./guard.js";
 import { checkDestination, movesWithinPage, usesNavigationApi } from "./navigateRules.js";
+
+/**
+ * loadAsDocument loads url as a document in the window of document, adding
+ * a history entry or replacing the current one, or reloads the page when
+ * url is null. The visitor confirmed it already, or it must happen (the
+ * address moved, the server redirected): the leave guard is suspended, so
+ * the browser does not ask (add-navigation-hooks), and the request that
+ * caused the load stays pending until the page is left (documentLoad.js).
+ * A move within the page unloads nothing: the guard stays, and nothing
+ * waits for the page to be left.
+ */
+export const loadAsDocument = (document, url, replace = false) => {
+  const window = get(document, "defaultView");
+  const { location } = window;
+  const unloads = url === null || !movesWithinPage(url, new URL(location.href));
+  if (unloads) suspendGuard(document);
+  if (url === null) location.reload();
+  else if (replace) location.replace(url.href);
+  else location.assign(url.href);
+  if (unloads) documentLoadStarted(window);
+};
 
 /**
  * documentNavigation returns the navigation of document for navigateWith:
@@ -24,14 +47,8 @@ export const documentNavigation = (document) => {
     const checked = checkDestination(to, location.href, external);
     if (checked === null) return false;
     const { url } = checked;
-    const withinPage = movesWithinPage(url, new URL(location.href));
-    if (!redirect && !withinPage && !mayLeave(document)) return false;
-    // The visitor confirmed already, or the server redirected: the browser
-    // does not ask again.
-    if (!withinPage) suspendGuard(document);
-    if (replace) location.replace(url.href);
-    else location.assign(url.href);
-    if (!withinPage) documentLoadStarted(window);
+    if (!redirect && !movesWithinPage(url, new URL(location.href)) && !mayLeave(document)) return false;
+    loadAsDocument(document, url, replace);
   };
   // refresh reloads the page: without navigation in place what the visitor
   // entered is lost. The browser's own leave guard asks. Only the

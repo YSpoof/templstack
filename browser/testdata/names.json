@@ -1201,6 +1201,30 @@
   {
    "value": "xmlns:srcset",
    "valid": true
+  },
+  {
+   "value": "data-srcdoc",
+   "valid": false
+  },
+  {
+   "value": "x:srcdoc",
+   "valid": false
+  },
+  {
+   "value": "DATA-SRCDOC",
+   "valid": false
+  },
+  {
+   "value": "xlink:SrcDoc",
+   "valid": false
+  },
+  {
+   "value": "xmlns:srcdoc",
+   "valid": true
+  },
+  {
+   "value": "data-srcdocs",
+   "valid": true
   }
  ],
  "fieldNames": [

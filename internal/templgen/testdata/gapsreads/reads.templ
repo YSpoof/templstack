@@ -1,0 +1,31 @@
+package gapsreads
+
+import "github.com/yspoof/templstack/ui"
+
+// box renders its children.
+templ box() {
+	<div>
+		{ children... }
+	</div>
+}
+
+// Boxed reads a resource in a component's children.
+//
+//templstack:page
+templ Boxed() {
+	@box() {
+		{{ rows := listRows.Get(ctx, "a") }}
+		<p>{ rows[0] }</p>
+	}
+}
+
+// Headed reads a resource in ui.Head's children.
+//
+//templstack:page
+templ Headed() {
+	@ui.Head() {
+		{{ rows := listRows.Get(ctx, "b") }}
+		<title>{ rows[0] }</title>
+	}
+	<p>Headed</p>
+}

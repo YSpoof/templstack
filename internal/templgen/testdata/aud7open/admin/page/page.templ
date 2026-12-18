@@ -1,0 +1,10 @@
+package page
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/aud7open/admin/kit"
+
+// Same is behind admin's middleware, as kit is: its view holds kit.Plain.
+//
+//templstack:page
+templ Same() {
+	@kit.Plain(true)
+}

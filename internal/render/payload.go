@@ -33,9 +33,9 @@ var (
 	// ProcPolicy returns the wire name of the call policy of procedure
 	// name, "" for the default, which travels as the name alone.
 	ProcPolicy = func(name string) string { return "" }
-	// ProcRefreshes returns the names of the shards procedure name declares
-	// with ui.Refreshes, nil for none.
-	ProcRefreshes = func(name string) []string { return nil }
+	// ProcRefreshes returns the names of the shards and of the resources
+	// procedure name declares with ui.Refreshes, nil for none.
+	ProcRefreshes = func(name string) (shards, resources []string) { return nil, nil }
 	// StreamRestarts reports whether stream name is declared with
 	// ui.Restart.
 	StreamRestarts = func(name string) bool { return false }
@@ -153,21 +153,7 @@ func (w writer) entry(c any) (any, error) {
 		return resourceWire(name, words), nil
 	}
 	if name, ok := ProcOf(c); ok {
-		// The expression table gives the type p, so the name is enough;
-		// a policy other than the default travels beside it, and a
-		// restarting stream's mark after the policy, overlap written.
-		policy := ProcPolicy(name)
-		if StreamRestarts(name) {
-			return []any{name, cmp.Or(policy, "overlap"), "restart"}, nil
-		}
-		// The shards a procedure declares with ui.Refreshes come third.
-		if shards := ProcRefreshes(name); shards != nil {
-			return []any{name, cmp.Or(policy, "overlap"), shards}, nil
-		}
-		if policy != "" {
-			return []any{name, policy}, nil
-		}
-		return name, nil
+		return procEntry(name), nil
 	}
 	if name, ok := ShardOf(c); ok {
 		// The same with the type h.
@@ -207,6 +193,29 @@ func (w writer) entry(c any) (any, error) {
 		return nil, fmt.Errorf("nil is not a value of the reactive vocabulary")
 	}
 	return EncodeValue(reflect.ValueOf(c))
+}
+
+// procEntry returns the entry of the procedure name. The expression table
+// gives the type p, so the name is enough; a policy other than the default
+// travels beside it. What comes after the policy has it written, overlap
+// for the default: a restarting stream's mark, or the shards a procedure
+// declares with ui.Refreshes and fourth its resources ([] shards then for
+// none).
+func procEntry(name string) any {
+	policy := ProcPolicy(name)
+	written := cmp.Or(policy, "overlap")
+	shards, resources := ProcRefreshes(name)
+	switch {
+	case StreamRestarts(name):
+		return []any{name, written, "restart"}
+	case resources != nil:
+		return []any{name, written, append([]string{}, shards...), resources}
+	case shards != nil:
+		return []any{name, written, shards}
+	case policy != "":
+		return []any{name, policy}
+	}
+	return name
 }
 
 // signal returns the signal entry [id, TYPE, value] of identity id; kind

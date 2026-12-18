@@ -26,5 +26,5 @@ settings: the list changes at once. Without the attribute, or with
 - `transitions_test.go`: both pages opt in and carry the style; the shard
   answers its request.
 
-Read `docs/navigation.md` and `docs/shards.md` (View transitions). After editing, regenerate:
+Read `docs/transitions.md`. After editing, regenerate:
 `go run ./cmd/templstack generate examples/transitions`.

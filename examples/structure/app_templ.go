@@ -172,7 +172,8 @@ func Trail() templ.Component {
 	})
 }
 
-// Structure is the page for /.
+// Structure is the page for /. It reads the words once, from a resource, and
+// passes them to the components that show them.
 //
 //templstack:page
 func Structure() templ.Component {
@@ -192,11 +193,17 @@ func Structure() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/structure.Structure", wordList); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		words := wordList.Get(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<h1>Structure</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = Filter().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = Filter(words).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -204,7 +211,7 @@ func Structure() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = Favourites().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = Favourites(words).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -236,7 +243,7 @@ func Structure() templ.Component {
 // the field in the browser, with no request. Each row is keyed by its id,
 // so a row that stays keeps its typed note, and its button picks its own
 // word.
-func Filter() templ.Component {
+func Filter(words []word) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -317,7 +324,7 @@ func Filter() templ.Component {
 				var templ_7745c5c3_Var7 string
 				templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(w.ID).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 84, Col: 35}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 86, Col: 35}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 				if templ_7745c5c3_Err != nil {
@@ -330,7 +337,7 @@ func Filter() templ.Component {
 				var templ_7745c5c3_Var8 string
 				templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(w.Text)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 85, Col: 14}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 87, Col: 14}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 				if templ_7745c5c3_Err != nil {
@@ -546,7 +553,7 @@ func Panel() templ.Component {
 
 // Favourites is a for over a list kept in localStorage: the stored list
 // shows at once, with no request.
-func Favourites() templ.Component {
+func Favourites(words []word) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -580,7 +587,7 @@ func Favourites() templ.Component {
 				var templ_7745c5c3_Var11 string
 				templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(w.Text).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 124, Col: 53}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 126, Col: 53}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
 				if templ_7745c5c3_Err != nil {
@@ -611,7 +618,7 @@ func Favourites() templ.Component {
 			var templ_7745c5c3_Var12 string
 			templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(w.Text)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 124, Col: 130}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 126, Col: 130}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 			if templ_7745c5c3_Err != nil {
@@ -640,7 +647,7 @@ func Favourites() templ.Component {
 			var templ_7745c5c3_Var13 string
 			templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(f).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 128, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 130, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
 			if templ_7745c5c3_Err != nil {
@@ -653,7 +660,7 @@ func Favourites() templ.Component {
 			var templ_7745c5c3_Var14 string
 			templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(f)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 128, Col: 37}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 130, Col: 37}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 			if templ_7745c5c3_Err != nil {
@@ -768,7 +775,7 @@ func Counters() templ.Component {
 			var templ_7745c5c3_Var16 string
 			templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression("row-" + id).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 144, Col: 24}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 146, Col: 24}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
 			if templ_7745c5c3_Err != nil {
@@ -782,7 +789,7 @@ func Counters() templ.Component {
 			var templ_7745c5c3_Var17 string
 			templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(id)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 146, Col: 9}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 148, Col: 9}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
 			if templ_7745c5c3_Err != nil {
@@ -889,7 +896,7 @@ func counted(id string) templ.Component {
 		var templ_7745c5c3_Var19 string
 		templ_7745c5c3_Var19, templ_7745c5c3_Err = templruntime.NewAttributeExpression("counted-" + id).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 161, Col: 25}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 163, Col: 25}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var19)
 		if templ_7745c5c3_Err != nil {
@@ -903,7 +910,7 @@ func counted(id string) templ.Component {
 		var templ_7745c5c3_Var20 string
 		templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(id)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 163, Col: 6}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 165, Col: 6}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
 		if templ_7745c5c3_Err != nil {
@@ -1193,7 +1200,7 @@ func Shapes() templ.Component {
 				var templ_7745c5c3_Var24 string
 				templ_7745c5c3_Var24, templ_7745c5c3_Err = templruntime.NewAttributeExpression(x).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 201, Col: 19}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 203, Col: 19}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var24)
 				if templ_7745c5c3_Err != nil {
@@ -1293,7 +1300,7 @@ func Grid() templ.Component {
 				var templ_7745c5c3_Var26 string
 				templ_7745c5c3_Var26, templ_7745c5c3_Err = templruntime.NewAttributeExpression(c).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 219, Col: 15}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 221, Col: 15}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var26)
 				if templ_7745c5c3_Err != nil {
@@ -1306,7 +1313,7 @@ func Grid() templ.Component {
 				var templ_7745c5c3_Var27 string
 				templ_7745c5c3_Var27, templ_7745c5c3_Err = templ.JoinStringErrs(c)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 219, Col: 25}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 221, Col: 25}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var27))
 				if templ_7745c5c3_Err != nil {
@@ -1432,7 +1439,7 @@ func Pair() templ.Component {
 				var templ_7745c5c3_Var29 string
 				templ_7745c5c3_Var29, templ_7745c5c3_Err = templruntime.NewAttributeExpression(y).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 239, Col: 33}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 241, Col: 33}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var29)
 				if templ_7745c5c3_Err != nil {
@@ -1445,7 +1452,7 @@ func Pair() templ.Component {
 				var templ_7745c5c3_Var30 string
 				templ_7745c5c3_Var30, templ_7745c5c3_Err = templ.JoinStringErrs(y)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 239, Col: 39}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 241, Col: 39}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var30))
 				if templ_7745c5c3_Err != nil {
@@ -1474,7 +1481,7 @@ func Pair() templ.Component {
 				var templ_7745c5c3_Var31 string
 				templ_7745c5c3_Var31, templ_7745c5c3_Err = templruntime.NewAttributeExpression(x).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 244, Col: 33}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 246, Col: 33}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var31)
 				if templ_7745c5c3_Err != nil {
@@ -1487,7 +1494,7 @@ func Pair() templ.Component {
 				var templ_7745c5c3_Var32 string
 				templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.JoinStringErrs(x)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 244, Col: 39}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 246, Col: 39}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var32))
 				if templ_7745c5c3_Err != nil {
@@ -1521,7 +1528,7 @@ func Pair() templ.Component {
 				var templ_7745c5c3_Var33 string
 				templ_7745c5c3_Var33, templ_7745c5c3_Err = templruntime.NewAttributeExpression(x).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 250, Col: 33}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 252, Col: 33}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var33)
 				if templ_7745c5c3_Err != nil {
@@ -1534,7 +1541,7 @@ func Pair() templ.Component {
 				var templ_7745c5c3_Var34 string
 				templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinStringErrs(x)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 250, Col: 39}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 252, Col: 39}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var34))
 				if templ_7745c5c3_Err != nil {
@@ -1563,7 +1570,7 @@ func Pair() templ.Component {
 				var templ_7745c5c3_Var35 string
 				templ_7745c5c3_Var35, templ_7745c5c3_Err = templruntime.NewAttributeExpression(y).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 255, Col: 33}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 257, Col: 33}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var35)
 				if templ_7745c5c3_Err != nil {
@@ -1576,7 +1583,7 @@ func Pair() templ.Component {
 				var templ_7745c5c3_Var36 string
 				templ_7745c5c3_Var36, templ_7745c5c3_Err = templ.JoinStringErrs(y)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 255, Col: 39}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/app.templ`, Line: 257, Col: 39}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var36))
 				if templ_7745c5c3_Err != nil {
@@ -1610,6 +1617,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("ab85fb45", "[[(marks) => () => { marks.set($.append(marks.get(), [(\"m\" + $.text($.length(marks.get())))])); }, [\"s[t]\"]], [(picked) => picked.get(), [\"st\"]], [(picked, w_Text) => () => { picked.set(w_Text); }, [\"st\", \"t\"]], [(open) => () => { open.set((!open.get())); }, [\"sb\"]], [(open) => $.cond(open.get(), \"Close\", \"Open\"), [\"sb\"]], [(noted) => noted.get(), [\"si\"]], [(saved) => saved.get(), [\"si\"]], [(saved) => (e$, run$) => { $.after(run$, 1, 1000, () => { saved.set($.add(saved.get(), 1n)); }); }, [\"si\"]], [(notes) => () => { notes.set($.add(notes.get(), 1n)); }, [\"si\"]], [(notes) => notes.get(), [\"si\"]], [(noted) => (n, run$) => { $.after(run$, 1, 1000, () => { noted.set(n); }); }, [\"si\"]], [(favs, w_Text) => { const toggled = (list, v) => { let out = []; let found = false; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === v)) { found = true; } else { out = $.append(out, [x]); } } } if ((!found)) { out = $.append(out, [v]); } return out; }; return () => { favs.set(toggled(favs.get(), w_Text)); }; }, [\"s[t]\", \"t\"]], [(order) => { const reversed = (list) => { let out = []; for (let i = $.sub($.length(list), 1n); (i >= 0n); i = $.sub(i, 1n)) { out = $.append(out, [$.index(list, i)]); } return out; }; return () => { order.set(reversed(order.get())); }; }, [\"s[t]\"]], [(order) => { const toggled = (list, v) => { let out = []; let found = false; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === v)) { found = true; } else { out = $.append(out, [x]); } } } if ((!found)) { out = $.append(out, [v]); } return out; }; return () => { order.set(toggled(order.get(), \"b\")); }; }, [\"s[t]\"]], [(n) => n.get(), [\"si\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(n) => n.get(), [\"si\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(size) => () => { size.set($.add(size.get(), 1n)); }, [\"si\"]], [(size) => size.get(), [\"si\"]], [(open) => () => { open.set((!open.get())); }, [\"sb\"]], [(size) => size.get(), [\"si\"]], [(points) => () => { points.set($.append(points.get(), [$.add($.mul(20n, $.length(points.get())), 10n)])); }, [\"s[i]\"]], [(points) => () => { points.set($.replace(points.get(), 0n, $.add($.index(points.get(), 0n), 5n))); }, [\"s[i]\"]], [(cells) => () => { cells.set($.append(cells.get(), [(\"c\" + $.text($.length(cells.get())))])); }, [\"s[t]\"]], [(swapped) => () => { swapped.set((!swapped.get())); }, [\"sb\"]], [(xs) => () => { xs.set($.append(xs.get(), [(\"x\" + $.text($.add($.length(xs.get()), 1n)))])); }, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((marks) => marks.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_m = s1[i1];\n    b.row(o.length, ((m) => m)(v_m));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((m) => m)(v_m));\n    o += \"\\\">\";\n    o += b.esc(((m) => m)(v_m));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((words, query) => { const matching = (list, q) => { let out = []; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let w = range$[for$]; { if ($.contains(w.Text, q)) { out = $.append(out, [w]); } } } return out; }; return ($.length(matching(words, query.get())) === 0n); })(c0, c1)) {\no += \"<p class=\\\"none\\\">No fruit matches.</p>\";\n} else {\n  o += \"<ul id=\\\"words\\\">\";\n  o += b.list();\n  {\n    const s2 = ((words, query) => { const matching = (list, q) => { let out = []; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let w = range$[for$]; { if ($.contains(w.Text, q)) { out = $.append(out, [w]); } } } return out; }; return matching(words, query.get()); })(c0, c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_w = s2[i2];\n      b.row(o.length, ((w_ID) => w_ID)(v_w[\"ID\"]));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((w_ID) => w_ID)(v_w[\"ID\"]));\n      o += \"\\\">\";\n      o += b.esc(((w_Text) => w_Text)(v_w[\"Text\"]));\n      o += \" <input class=\\\"note\\\" aria-label=\\\"Note\\\"> <button type=\\\"button\\\"\";\n      o += b.on(\"e\", \"click\", \"ab85fb45.2\", [c2, v_w[\"Text\"]]);\n      o += \">pick</button></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n}\nreturn o;\n}, [\"[{ID:t,Text:t}]\", \"st\", \"st\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<div id=\\\"details\\\"><p>Made in the browser when the panel opens.</p><button id=\\\"save\\\" type=\\\"button\\\"\";\n  o += b.on(\"e\", \"click\", \"ab85fb45.7\", [c1]);\n  o += \">Save in a second</button> <button id=\\\"note\\\" type=\\\"button\\\"\";\n  o += b.on(\"e\", \"click\", \"ab85fb45.8\", [c2]);\n  o += \">Note in a second</button>\";\n  o += b.effect(\"ab85fb45.9\", \"ab85fb45.10\", [c2], [c3]);\no += \"</div>\";\n}\nreturn o;\n}, [\"sb\", \"si\", \"si\", \"si\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((favs) => favs.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_f = s1[i1];\n    b.row(o.length, ((f) => f)(v_f));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((f) => f)(v_f));\n    o += \"\\\">\";\n    o += b.esc(((f) => f)(v_f));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((order) => order.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_id = s1[i1];\n    b.row(o.length, ((id) => (\"row-\" + id))(v_id));\n    o += \"<li id=\\\"\";\n    o += b.esc(((id) => (\"row-\" + id))(v_id));\n    o += \"\\\">\";\n    const v_n = b.state(\"i\", (0n));\n    o += b.esc(((id) => id)(v_id));\n    o += \": <span class=\\\"n\\\">\";\n    o += b.text(\"ab85fb45.14\", [v_n]);\n    o += \"</span> <button type=\\\"button\\\"\";\n    o += b.on(\"e\", \"click\", \"ab85fb45.15\", [v_n]);\n    o += \">+1</button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [() => (b, v_id) => (((id) => (\"counted-\" + id))(v_id)), []], [() => (b, v_id) => {\nlet o = \"\";\no += \"<li id=\\\"\";\no += b.esc(((id) => (\"counted-\" + id))(v_id));\no += \"\\\">\";\nconst v_n = b.state(\"i\", (0n));\no += b.esc(((id) => id)(v_id));\no += \": <span class=\\\"n\\\">\";\no += b.text(\"ab85fb45.16\", [v_n]);\no += \"</span> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.17\", [v_n]);\no += \">+1</button></li>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((order) => order.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_id = s1[i1];\n    b.row(o.length, b.component(\"ab85fb45.32\", ((id) => id)(v_id)));\n    o += b.component(\"ab85fb45.33\", ((id) => id)(v_id));\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<p id=\\\"inside\\\">Inside a shelf of \";\n  o += b.text(\"ab85fb45.21\", [c1]);\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((points) => ($.length(points.get()) > 0n))(c0)) {\n  o += \"<svg id=\\\"shapes\\\" width=\\\"300\\\" height=\\\"40\\\">\";\n  o += b.list();\n  {\n    const s2 = ((points) => points.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<circle cx=\\\"\";\n      o += b.esc(String(((x) => x)(v_x)));\n      o += \"\\\" cy=\\\"20\\\" r=\\\"5\\\"></circle>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</svg>\";\n}\nreturn o;\n}, [\"s[i]\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((cells) => ($.length(cells.get()) >= 0n))(c0)) {\n  o += \"<table id=\\\"grid\\\">\";\n  o += b.list();\n  {\n    const s2 = ((cells) => cells.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_c = s2[i2];\n      b.row(o.length, ((c) => c)(v_c));\n      o += \"<tr id=\\\"\";\n      o += b.esc(((c) => c)(v_c));\n      o += \"\\\"><td>\";\n      o += b.esc(((c) => c)(v_c));\n      o += \"</td></tr>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</table>\";\n}\nreturn o;\n}, [\"s[t]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((swapped) => swapped.get())(c0)) {\n  o += \"<ul id=\\\"ys\\\">\";\n  o += b.list();\n  {\n    const s2 = ((ys) => ys.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_y = s2[i2];\n      b.row(o.length, ((y) => y)(v_y));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((y) => y)(v_y));\n      o += \"\\\">\";\n      o += b.esc(((y) => y)(v_y));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</ul><ul id=\\\"xs\\\">\";\n  o += b.list();\n  {\n    const s2 = ((xs) => xs.get())(c2);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, ((x) => x)(v_x));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n} else {\n  o += \"<ul id=\\\"xs\\\">\";\n  o += b.list();\n  {\n    const s2 = ((xs) => xs.get())(c2);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_2 = s2[i2];\n      b.row(o.length, ((x) => x)(v_x_2));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</ul><ul id=\\\"ys\\\">\";\n  o += b.list();\n  {\n    const s2 = ((ys) => ys.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_y_2 = s2[i2];\n      b.row(o.length, ((y) => y)(v_y_2));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((y) => y)(v_y_2));\n      o += \"\\\">\";\n      o += b.esc(((y) => y)(v_y_2));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n}\nreturn o;\n}, [\"sb\", \"s[t]\", \"s[t]\"]]]")
+	templstackui.RegisterScript("ab85fb45", "[[(marks) => () => { marks.set($.append(marks.get(), [(\"m\" + $.text($.length(marks.get())))])); }, [\"s[t]\"]], [(picked) => picked.get(), [\"st\"]], [(picked, w_Text) => () => { picked.set(w_Text); }, [\"st\", \"t\"]], [(open) => () => { open.set((!open.get())); }, [\"sb\"]], [(open) => $.cond(open.get(), \"Close\", \"Open\"), [\"sb\"]], [(noted) => noted.get(), [\"si\"]], [(saved) => saved.get(), [\"si\"]], [(saved) => (e$, run$) => { $.after(run$, 1, 1000, () => { saved.set($.add(saved.get(), 1n)); }); }, [\"si\"]], [(notes) => () => { notes.set($.add(notes.get(), 1n)); }, [\"si\"]], [(notes) => notes.get(), [\"si\"]], [(noted) => (n, run$) => { $.after(run$, 1, 1000, () => { noted.set(n); }); }, [\"si\"]], [(favs, w_Text) => { const toggled = (list, v) => { let out = []; let found = false; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === v)) { found = true; } else { out = $.append(out, [x]); } } } if ((!found)) { out = $.append(out, [v]); } return out; }; return () => { favs.set(toggled(favs.get(), w_Text)); }; }, [\"s[t]\", \"t\"]], [(order) => { const reversed = (list) => { let out = []; for (let i = $.sub($.length(list), 1n); (i >= 0n); i = $.sub(i, 1n)) { out = $.append(out, [$.index(list, i)]); } return out; }; return () => { order.set(reversed(order.get())); }; }, [\"s[t]\"]], [(order) => { const toggled = (list, v) => { let out = []; let found = false; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === v)) { found = true; } else { out = $.append(out, [x]); } } } if ((!found)) { out = $.append(out, [v]); } return out; }; return () => { order.set(toggled(order.get(), \"b\")); }; }, [\"s[t]\"]], [(n) => n.get(), [\"si\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(n) => n.get(), [\"si\"]], [(n) => () => { n.set($.add(n.get(), 1n)); }, [\"si\"]], [(size) => () => { size.set($.add(size.get(), 1n)); }, [\"si\"]], [(size) => size.get(), [\"si\"]], [(open) => () => { open.set((!open.get())); }, [\"sb\"]], [(size) => size.get(), [\"si\"]], [(points) => () => { points.set($.append(points.get(), [$.add($.mul(20n, $.length(points.get())), 10n)])); }, [\"s[i]\"]], [(points) => () => { points.set($.replace(points.get(), 0n, $.add($.index(points.get(), 0n), 5n))); }, [\"s[i]\"]], [(cells) => () => { cells.set($.append(cells.get(), [(\"c\" + $.text($.length(cells.get())))])); }, [\"s[t]\"]], [(swapped) => () => { swapped.set((!swapped.get())); }, [\"sb\"]], [(xs) => () => { xs.set($.append(xs.get(), [(\"x\" + $.text($.add($.length(xs.get()), 1n)))])); }, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((marks) => marks.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_m = s1[i1];\n    b.row(o.length, ((m) => m)(v_m));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((m) => m)(v_m));\n    o += \"\\\">\";\n    o += b.esc(((m) => m)(v_m));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((words, query) => { const matching = (list, q) => { let out = []; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let w = range$[for$]; { if ($.contains(w.Text, q)) { out = $.append(out, [w]); } } } return out; }; return ($.length(matching(words, query.get())) === 0n); })(c0, c1)) {\no += \"<p class=\\\"none\\\">No fruit matches.</p>\";\n} else {\n  o += \"<ul id=\\\"words\\\">\";\n  o += b.list();\n  {\n    const s2 = ((words, query) => { const matching = (list, q) => { let out = []; for (let range$ = list, for$ = 0n; for$ < range$.length; for$++) { let w = range$[for$]; { if ($.contains(w.Text, q)) { out = $.append(out, [w]); } } } return out; }; return matching(words, query.get()); })(c0, c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_w = s2[i2];\n      b.row(o.length, ((w_ID) => w_ID)(v_w[\"ID\"]));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((w_ID) => w_ID)(v_w[\"ID\"]));\n      o += \"\\\">\";\n      o += b.esc(((w_Text) => w_Text)(v_w[\"Text\"]));\n      o += \" <input class=\\\"note\\\" aria-label=\\\"Note\\\"> <button type=\\\"button\\\"\";\n      o += b.on(\"e\", \"click\", \"ab85fb45.2\", [c2, v_w[\"Text\"]]);\n      o += \">pick</button></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n}\nreturn o;\n}, [\"[{ID:t,Text:t}]\", \"st\", \"st\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<div id=\\\"details\\\"><p>Made in the browser when the panel opens.</p><button id=\\\"save\\\" type=\\\"button\\\"\";\n  o += b.on(\"e\", \"click\", \"ab85fb45.7\", [c1]);\n  o += \">Save in a second</button> <button id=\\\"note\\\" type=\\\"button\\\"\";\n  o += b.on(\"e\", \"click\", \"ab85fb45.8\", [c2]);\n  o += \">Note in a second</button>\";\n  o += b.effect(\"ab85fb45.9\", \"ab85fb45.10\", [c2], [c3]);\no += \"</div>\";\n}\nreturn o;\n}, [\"sb\", \"si\", \"si\", \"si\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((favs) => favs.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_f = s1[i1];\n    b.row(o.length, ((f) => f)(v_f));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((f) => f)(v_f));\n    o += \"\\\">\";\n    o += b.esc(((f) => f)(v_f));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[t]\"]], [(c0) => (b) => {\nlet o = \"\";\nb.enter(\"l0\");\no += b.list();\n{\n  const s1 = ((order) => order.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_id = s1[i1];\n    b.row(o.length, ((id) => (\"row-\" + id))(v_id));\n    o += \"<li id=\\\"\";\n    o += b.esc(((id) => (\"row-\" + id))(v_id));\n    o += \"\\\">\";\n    const v_n = b.state(\"i\", (0n));\n    o += b.esc(((id) => id)(v_id));\n    o += \": <span class=\\\"n\\\">\";\n    o += b.text(\"ab85fb45.14\", [v_n]);\n    o += \"</span> <button type=\\\"button\\\"\";\n    o += b.on(\"e\", \"click\", \"ab85fb45.15\", [v_n]);\n    o += \">+1</button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nb.leave();\nreturn o;\n}, [\"s[t]\"]], [() => (b, v_id) => (((id) => (\"counted-\" + id))(v_id)), []], [() => (b, v_id) => {\nlet o = \"\";\no += \"<li id=\\\"\";\no += b.esc(((id) => (\"counted-\" + id))(v_id));\no += \"\\\">\";\nconst v_n = b.state(\"i\", (0n));\no += b.esc(((id) => id)(v_id));\no += \": <span class=\\\"n\\\">\";\no += b.text(\"ab85fb45.16\", [v_n]);\no += \"</span> <button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.17\", [v_n]);\no += \">+1</button></li>\";\nreturn o;\n}, []], [(c0) => (b) => {\nlet o = \"\";\nb.enter(\"l0\");\no += b.list();\n{\n  const s1 = ((order) => order.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_id = s1[i1];\n    b.row(o.length, b.component(\"ab85fb45.32\", ((id) => id)(v_id)));\n    b.enter(\"c1\");\n    o += b.component(\"ab85fb45.33\", ((id) => id)(v_id));\n    b.leave();\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nb.leave();\nreturn o;\n}, [\"s[t]\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<p id=\\\"inside\\\">Inside a shelf of \";\n  o += b.text(\"ab85fb45.21\", [c1]);\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"si\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((points) => ($.length(points.get()) > 0n))(c0)) {\n  o += \"<svg id=\\\"shapes\\\" width=\\\"300\\\" height=\\\"40\\\">\";\n  o += b.list();\n  {\n    const s2 = ((points) => points.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, String(i2));\n      o += \"<circle cx=\\\"\";\n      o += b.esc(String(((x) => x)(v_x)));\n      o += \"\\\" cy=\\\"20\\\" r=\\\"5\\\"></circle>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</svg>\";\n}\nreturn o;\n}, [\"s[i]\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((cells) => ($.length(cells.get()) >= 0n))(c0)) {\n  o += \"<table id=\\\"grid\\\">\";\n  o += b.list();\n  {\n    const s2 = ((cells) => cells.get())(c0);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_c = s2[i2];\n      b.row(o.length, ((c) => c)(v_c));\n      o += \"<tr id=\\\"\";\n      o += b.esc(((c) => c)(v_c));\n      o += \"\\\"><td>\";\n      o += b.esc(((c) => c)(v_c));\n      o += \"</td></tr>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</table>\";\n}\nreturn o;\n}, [\"s[t]\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\nif (((swapped) => swapped.get())(c0)) {\n  o += \"<ul id=\\\"ys\\\">\";\n  o += b.list();\n  {\n    const s2 = ((ys) => ys.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_y = s2[i2];\n      b.row(o.length, ((y) => y)(v_y));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((y) => y)(v_y));\n      o += \"\\\">\";\n      o += b.esc(((y) => y)(v_y));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</ul><ul id=\\\"xs\\\">\";\n  o += b.list();\n  {\n    const s2 = ((xs) => xs.get())(c2);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x = s2[i2];\n      b.row(o.length, ((x) => x)(v_x));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n} else {\n  o += \"<ul id=\\\"xs\\\">\";\n  o += b.list();\n  {\n    const s2 = ((xs) => xs.get())(c2);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_x_2 = s2[i2];\n      b.row(o.length, ((x) => x)(v_x_2));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"\\\">\";\n      o += b.esc(((x) => x)(v_x_2));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\n  o += \"</ul><ul id=\\\"ys\\\">\";\n  o += b.list();\n  {\n    const s2 = ((ys) => ys.get())(c1);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_y_2 = s2[i2];\n      b.row(o.length, ((y) => y)(v_y_2));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((y) => y)(v_y_2));\n      o += \"\\\">\";\n      o += b.esc(((y) => y)(v_y_2));\n      o += \"</li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n}\nreturn o;\n}, [\"sb\", \"s[t]\", \"s[t]\"]]]")
 	templstackref.RegisterCaptures("ab85fb45", [][]string{{"s[t]"}, {"st"}, {"st", "t"}, {"sb"}, {"sb"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"s[t]", "t"}, {"s[t]"}, {"s[t]"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"sb"}, {"si"}, {"s[i]"}, {"s[i]"}, {"s[t]"}, {"sb"}, {"s[t]"}, {"s[t]"}, {"[{ID:t,Text:t}]", "st", "st"}, {"sb", "si", "si", "si"}, {"s[t]"}, {"s[t]"}, {}, {}, {"s[t]"}, {"sb", "si"}, {"s[i]"}, {"s[t]"}, {"sb", "s[t]", "s[t]"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/structure.Structure", "(() => {\nconst k0 = () => (b, v_words) => {\nlet o = \"\";\nconst v_query = b.state(\"t\", (\"\"));\nconst v_picked = b.state(\"t\", (\"\"));\no += \"<section class=\\\"filter\\\"><h2>Filter</h2><input id=\\\"query\\\" type=\\\"search\\\" placeholder=\\\"Filter fruit\\\"\";\no += b.bind(\"value\", ((query) => query)(v_query), null, \"\");\no += \"><p id=\\\"picked\\\">Picked: \";\no += b.text(\"ab85fb45.1\", [v_picked]);\no += \"</p>\";\no += b.block(\"ab85fb45.28\", [v_words, v_query, v_picked]);\no += \"</section>\";\nreturn o;\n};\nconst k1 = () => (b) => {\nlet o = \"\";\nconst v_open = b.state(\"b\", (false));\nconst v_saved = b.state(\"i\", (0n));\nconst v_notes = b.state(\"i\", (0n));\nconst v_noted = b.state(\"i\", (0n));\no += \"<section class=\\\"panel\\\"><h2>Panel</h2><button id=\\\"toggle\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.3\", [v_open]);\no += \">\";\no += b.text(\"ab85fb45.4\", [v_open]);\no += \"</button><p id=\\\"noted\\\">Noted \";\no += b.text(\"ab85fb45.5\", [v_noted]);\no += \" times</p><p id=\\\"saved\\\">Saved \";\no += b.text(\"ab85fb45.6\", [v_saved]);\no += \" times</p>\";\no += b.block(\"ab85fb45.29\", [v_open, v_saved, v_notes, v_noted]);\no += \"</section>\";\nreturn o;\n};\nconst k2 = () => (b, v_words) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"structure:favs\"), \"[t]\", ([]));\no += \"<section class=\\\"favs\\\"><h2>Favourites</h2>\";\n{\n  const s1 = ((words) => words)(v_words);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_w = s1[i1];\n    o += \"<button type=\\\"button\\\" class=\\\"fav\\\" data-id=\\\"\";\n    o += b.esc(((w_Text) => w_Text)(v_w[\"Text\"]));\n    o += \"\\\"\";\n    o += b.on(\"e\", \"click\", \"ab85fb45.11\", [v_favs, v_w[\"Text\"]]);\n    o += \">\";\n    o += b.esc(((w_Text) => w_Text)(v_w[\"Text\"]));\n  o += \"</button>\";\n  }\n}\no += \"<ul id=\\\"favs\\\">\";\no += b.block(\"ab85fb45.30\", [v_favs]);\no += \"</ul></section>\";\nreturn o;\n};\nconst k3 = () => (b) => {\nlet o = \"\";\nconst v_order = b.state(\"[t]\", ([\"a\", \"b\", \"c\"]));\no += \"<section class=\\\"counters\\\"><h2>Rows with their own state</h2><button id=\\\"reverse\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.12\", [v_order]);\no += \">Reverse</button> <button id=\\\"drop\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.13\", [v_order]);\no += \">Drop or bring back b</button><ul id=\\\"counters\\\">\";\no += b.block(\"ab85fb45.31\", [v_order]);\no += \"</ul><ul id=\\\"counted\\\">\";\no += b.block(\"ab85fb45.34\", [v_order]);\no += \"</ul></section>\";\nreturn o;\n};\nconst k4 = () => (b) => {\nlet o = \"\";\nconst v_size = b.state(\"i\", (1n));\no += \"<section class=\\\"shelves\\\"><h2>A block inside a shard</h2><button id=\\\"grow\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.18\", [v_size]);\no += \">Grow the shelf</button>\";\no += b.island(\"component\", \"structure.shelf\", [((size) => size)(v_size)], null);\no += \"</section>\";\nreturn o;\n};\nconst k5 = () => (b) => {\nlet o = \"\";\nconst v_points = b.state(\"[i]\", ([10n, 30n]));\no += \"<section class=\\\"shapes\\\"><h2>Rows in a drawing</h2><button id=\\\"point\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.22\", [v_points]);\no += \">Add a point</button> <button id=\\\"nudge\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.23\", [v_points]);\no += \">Move the first</button> \";\no += b.block(\"ab85fb45.36\", [v_points]);\no += \"</section>\";\nreturn o;\n};\nconst k6 = () => (b) => {\nlet o = \"\";\nconst v_cells = b.state(\"[t]\", ([]));\no += \"<section class=\\\"grid\\\"><h2>Table rows</h2><button id=\\\"cell\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.24\", [v_cells]);\no += \">Add a row</button> \";\no += b.block(\"ab85fb45.37\", [v_cells]);\no += \"</section>\";\nreturn o;\n};\nconst k7 = () => (b) => {\nlet o = \"\";\nconst v_swapped = b.state(\"b\", (false));\nconst v_xs = b.state(\"[t]\", ([\"x1\", \"x2\"]));\nconst v_ys = b.state(\"[t]\", ([\"y1\"]));\no += \"<section class=\\\"pair\\\"><h2>Two lists that swap places</h2><button id=\\\"swap\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.25\", [v_swapped]);\no += \">Swap</button> <button id=\\\"morex\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"ab85fb45.26\", [v_xs]);\no += \">Add an x</button><div id=\\\"pair\\\">\";\no += b.block(\"ab85fb45.38\", [v_swapped, v_ys, v_xs]);\no += \"</div></section>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_words = ((wordList) => wordList.get())(c0);\no += \"<h1>Structure</h1>\";\nb.enter(\"c0\");\no += b.component(k0, ((words) => words)(v_words));\nb.leave();\nb.enter(\"c1\");\no += b.component(k1);\nb.leave();\nb.enter(\"c2\");\no += b.component(k2, ((words) => words)(v_words));\nb.leave();\nb.enter(\"c3\");\no += b.component(k3);\nb.leave();\nb.enter(\"c4\");\no += b.component(k4);\nb.leave();\nb.enter(\"c5\");\no += b.component(k5);\nb.leave();\nb.enter(\"c6\");\no += b.component(k6);\nb.leave();\nb.enter(\"c7\");\no += b.component(k7);\nb.leave();\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"wordList"}, func() []any { return []any{wordList} })
 }

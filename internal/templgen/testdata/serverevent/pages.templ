@@ -1,0 +1,54 @@
+package serverevent
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/serverevent/other"
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Arrived listens to arrived at page level, and with an option in a block.
+//
+//templstack:page
+templ Arrived() {
+	{{ toast := State(ctx, "") }}
+	{{ open := State(ctx, true) }}
+	<p { on.Window(on.Event(arrived, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+	if open.Get() {
+		<p { on.Window(on.Event(arrived, func(e Event) { toast.Set("again " + e.Detail()) }, on.Debounce(300*time.Millisecond)))... }>open</p>
+	}
+}
+
+// Late listens to late, set in init.
+//
+//templstack:page
+templ Late() {
+	{{ toast := State(ctx, "") }}
+	<p { on.Window(on.Event(late, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+}
+
+// Typed listens to a constant ui.Event.
+//
+//templstack:page
+templ Typed() {
+	{{ toast := State(ctx, "") }}
+	<p { on.Window(on.Event(ui.Event("serverevent:arrived"), func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+}
+
+// Made listens to made, whose name cannot be read.
+//
+//templstack:page
+templ Made() {
+	{{ toast := State(ctx, "") }}
+	<p { on.Window(on.Event(made, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+}
+
+// Elsewhere listens to another package's event.
+//
+//templstack:page
+templ Elsewhere() {
+	{{ toast := State(ctx, "") }}
+	<p { on.Window(on.Event(other.Elsewhere, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+}

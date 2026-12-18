@@ -10,6 +10,6 @@ app.go:22:6: a second error page in this directory, which already has error page
 c/c.go:8:11: parameter n of page Page has type string, but is declared int at c/c.go:5
 d/d.go:3:1: //templstack:param needs a parameter name and a type: //templstack:param name string
 e/e.go:3:1: parameter id has type float64; path parameters must be string, int or a named type whose pointer implements encoding.TextUnmarshaler
-more.go:5:1: //templstack:page takes no word or one of root, bare: //templstack:page root renders inside the root layout only, //templstack:page bare with no layout above
+more.go:5:1: //templstack:page takes no word or one of root, bare: //templstack:page root renders inside the root layout only, //templstack:page bare with no layout above; and ssr=false or csr=false for its mode
 more.go:9:1: function Twice has a second templstack directive
 more.go:13:6: a page cannot be named _: the route handler calls it by name

@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// BoundAt uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ BoundAt() {
+	{{ rows := State(ctx, []Row{{Key: "1", Name: "a"}}) }}
+	<input { BindAt(rows, "1", "Name")... }/>
+}

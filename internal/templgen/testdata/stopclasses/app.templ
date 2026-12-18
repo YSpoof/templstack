@@ -1,0 +1,13 @@
+package stopclasses
+
+// Home holds statements the browser cannot run, and an expression that
+// reads ctx.
+//
+//templstack:page
+templ Home() {
+	{{ touch(1) }}
+	{{ a, b := two() }}
+	{{ n := 0 }}
+	{{ n = one(ctx) }}
+	<p>{ a } { b } { n }</p>
+}

@@ -14,9 +14,13 @@ import (
 // as a variable of the field's type would be. r.ID read twice is one
 // capture, r.ID and r.Name are two, r.Owner.Name captures the string and
 // r.Owner read as a value the struct Owner. So a list row whose handler
-// reads r.ID carries the id, not the row, and a component that takes an
-// options struct o FieldOptions holding a form, a signal and a name, which
-// cannot be captured as a whole, still reads o.Form, o.Value and o.Name.
+// reads r.ID carries the id, not the row, and the options struct o
+// FieldOptions of examples/field_component, plain values only, carries
+// o.ID, o.Name and o.Label, its form and signal being parameters of their
+// own. A struct that cannot be captured as a whole, one holding a form, is
+// still read through its paths, as o.Form.Error(o.Name), where the server
+// renders and a marker binds the expression; a view or a block cannot
+// build such a struct (docs/templates.md, "Shared field components").
 //
 // A path's value is taken at render where the variable's was: selecting a
 // field of a struct value cannot panic. A chain through a pointer, which
@@ -91,7 +95,7 @@ func (t *translator) path(e ast.Expr) (p *fieldPath, ok bool) {
 // JS.Captures holds the selected field, JS.CaptureExprs the path, written
 // without parentheses: (r).ID is r.ID.
 func (t *translator) capturePath(pos token.Pos, p *fieldPath) string {
-	if t.packageVar(pos, p.name) || !t.sameAtUse(pos, p.name, p.key.root) {
+	if t.packageVar(pos, p.name) || !t.sameAtUse(pos, p.name, p.key.root) || !t.pureCapture(pos, p.name, p.field.Type()) {
 		return ""
 	}
 	if js, ok := t.paths[p.key]; ok {
@@ -136,8 +140,12 @@ func (t *translator) pathRead(e *ast.SelectorExpr) (string, bool) {
 	if t.rejectHandle(e.Pos(), p.name, typ) {
 		return "", true
 	}
-	if k := kindOf(typ); k.value() || k == signalKind {
+	if t.carries(typ) {
 		return t.capturePath(e.Pos(), p), true
+	}
+	if kindOf(typ).value() {
+		t.rejectType(e.Pos(), "capturing "+p.name+" of type ", typ)
+		return "", true
 	}
 	msg := "capturing " + p.name + " of type " + typeName(typ)
 	if b := blocker(typ); b != "" {
@@ -159,16 +167,10 @@ func blocker(t types.Type) string {
 	if i < 0 {
 		return ""
 	}
-	switch f := st.Field(i); {
-	case !f.Exported():
-		return "the unexported field " + f.Name()
-	case f.Embedded():
-		return "the embedded field " + f.Name()
-	case st.Tag(i) != "":
-		return "the tagged field " + f.Name()
-	default:
-		return "the field " + f.Name() + " of type " + typeName(f.Type())
+	if flaw := fieldFlaw(st, i); flaw != "" {
+		return flaw
 	}
+	return "the field " + st.Field(i).Name() + " of type " + typeName(st.Field(i).Type())
 }
 
 // otherPackageRoot rejects the path e when x, its root, is a variable of

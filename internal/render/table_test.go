@@ -53,9 +53,7 @@ func withFakes(t *testing.T, values map[int]any) {
 // tableRender returns a render context that keeps a table, with tokens off.
 func tableRender(t *testing.T) *Context {
 	t.Helper()
-	old := MarkerTokens
-	MarkerTokens = false
-	t.Cleanup(func() { MarkerTokens = old })
+	withTokens(t, false)
 	rc := &Context{}
 	rc.KeepTable()
 	return rc

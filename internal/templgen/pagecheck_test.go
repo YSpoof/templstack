@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -18,11 +19,12 @@ func TestPageParamTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	const pkg = "github.com/yspoof/templstack/internal/templgen/testdata/pageparams."
+	file, _ := filepath.Abs("testdata/pageparams/params.templ")
 	want := map[string]Verdict{
-		pkg + "Plain":    {Component: pkg + "Plain"},
-		pkg + "Float":    {Component: pkg + "Float", Stop: "parameter x has type float64; a view takes string, int or []string (at params.templ:16:13)"},
-		pkg + "Named":    {Component: pkg + "Named", Stop: "parameter s has type Slug; a view takes string, int or []string (at params.templ:23:13)"},
-		pkg + "Optional": {Component: pkg + "Optional", Stop: "parameter n is optional (*int): pointers do not travel (at params.templ:30:16)"},
+		pkg + "Plain":    {Component: pkg + "Plain", File: file, Line: 9, Col: 1},
+		pkg + "Float":    {Component: pkg + "Float", Stop: "parameter x has type float64; a view takes string, int or []string (at params.templ:16:13)", File: file, Line: 16, Col: 1},
+		pkg + "Named":    {Component: pkg + "Named", Stop: "parameter s has type Slug; a view takes string, int or []string (at params.templ:23:13)", File: file, Line: 23, Col: 1},
+		pkg + "Optional": {Component: pkg + "Optional", Stop: "parameter n is optional (*int): pointers do not travel (at params.templ:30:16)", File: file, Line: 30, Col: 1},
 	}
 	if got := g.Verdicts(); !reflect.DeepEqual(got, want) {
 		t.Errorf("verdicts\n%v\nwant\n%v", got, want)

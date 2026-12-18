@@ -103,19 +103,19 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /about.v2", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return AboutV2()
+		return templstackui.Document(templstackui.PageRegion(AboutV2()))
 	}, nil))
 	templstackMux.HandleFunc("GET /feed.xml", func(templstackW http.ResponseWriter, templstackR *http.Request) {
 		Feed(templstackW, templstackR)
 	})
 	templstackPage(templstackMux, "GET /todos", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Todos()
+		return templstackui.Document(templstackui.PageRegion(Todos()))
 	}, nil))
 	templstackMux.HandleFunc("GET /todos.json", func(templstackW http.ResponseWriter, templstackR *http.Request) {
 		TodosJSON(templstackW, templstackR)
 	})
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
+		return templstackui.Document(templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })

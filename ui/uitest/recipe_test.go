@@ -55,3 +55,46 @@ func TestRecipeOwnCookie(t *testing.T) {
 		t.Errorf("Do with its own Cookie: %d %q", a.Status, s.last().Header.Get("Cookie"))
 	}
 }
+
+// Recipe "A hostile request" (docs/testing.md, "Any other request"): Do
+// sends what no helper sends, a call and a form's submission from another
+// site or origin, with the visitor's cookies, and the handler refuses each
+// before its function runs; the same request from the page's own origin
+// passes, so the refusal is the origin's.
+func TestRecipeHostileRequest(t *testing.T) {
+	inModes(t, func(t *testing.T) {
+		c := New(t, fixture.App())
+		if !Value[bool](c.Call(fixture.SignIn, "ana", "secret")) {
+			t.Fatal("sign-in refused")
+		}
+		for _, test := range []struct {
+			name, site, origin string
+			want               int
+		}{
+			{"the page's origin", "same-origin", "https://localhost", 0},
+			{"another site", "cross-site", "https://evil.example", http.StatusForbidden},
+			{"another origin of the site", "same-site", "https://evil.localhost", http.StatusForbidden},
+			{"another origin, an old browser", "", "https://evil.example", http.StatusForbidden},
+			{"an opaque origin", "", "null", http.StatusForbidden},
+		} {
+			forged := func(r *http.Request) *Answer {
+				if test.site != "" {
+					r.Header.Set("Sec-Fetch-Site", test.site)
+				}
+				r.Header.Set("Origin", test.origin)
+				return c.Do(r)
+			}
+			call := httptest.NewRequest(http.MethodPost, "/_templstack/call/fixture.greet", strings.NewReader(`["Ada"]`))
+			call.Header.Set("Content-Type", "application/json")
+			call.Header.Set("X-Templstack-Request", "1")
+			if a, want := forged(call), max(test.want, http.StatusOK); a.Status != want || (want != http.StatusOK && strings.Contains(a.Body, "Ada")) {
+				t.Errorf("a call from %s: %d %q, want %d", test.name, a.Status, a.Body, want)
+			}
+			form := httptest.NewRequest(http.MethodPost, "/signup?_form=fixture.signUp", strings.NewReader("Name=mallory&Age=42"))
+			form.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			if a, want := forged(form), max(test.want, http.StatusSeeOther); a.Status != want || (want != http.StatusSeeOther && a.Redirect() != "") {
+				t.Errorf("a submission from %s: %d %q, want %d", test.name, a.Status, a.Redirect(), want)
+			}
+		}
+	})
+}

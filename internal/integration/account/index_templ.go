@@ -42,6 +42,11 @@ func Index() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/integration/account.Index", signOut); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		checks := State(ctx, 0)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div id=\"account\"><h1>Your account</h1>")
 		if templ_7745c5c3_Err != nil {
@@ -208,4 +213,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("de1196d9", "[[() => () => { $.go(\"/account/settings\", false); }, []], [(checks) => () => { checks.set($.add(checks.get(), 1n)); }, [\"si\"]]]")
 	templstackref.RegisterCaptures("de1196d9", [][]string{{}, {"si"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration/account.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_checks = b.state(\"i\", (0n));\no += \"<div id=\\\"account\\\"><h1>Your account</h1><button class=\\\"settings\\\"\";\no += b.on(\"e\", \"click\", \"de1196d9.0\", []);\no += \">Settings</button> <button class=\\\"check\\\"\";\no += b.on(\"e\", \"click\", \"de1196d9.1\", [v_checks]);\no += \">Check</button><form class=\\\"sign-out-form\\\"\";\no += b.formAttrs(c0);\no += \"><button class=\\\"sign-out\\\">Sign out</button></form>\";\no += b.island(\"component\", \"account.status\", [((checks) => checks)(v_checks)], null);\no += \"</div>\";\nreturn o;\n}, [\"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"signOut"}, func() []any { return []any{signOut} })
 }

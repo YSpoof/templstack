@@ -23,8 +23,8 @@ func (formSetting) formOption() {}
 // formOptions marks the sensitive fields of the form name among fields
 // (Sensitive, panicking as it says), and returns its upload limit
 // (uploadLimit), its direct upload hooks, nil without them
-// (directOption), and its declared shards (declaredShards).
-func formOptions(name string, fields map[string]render.FormField, opts []FormOption) (limit int64, direct *DirectUpload, refreshes func() []string) {
+// (directOption), and what it declares with Refreshes (declaredItems).
+func formOptions(name string, fields map[string]render.FormField, opts []FormOption) (limit int64, direct *DirectUpload, refreshes func() declared) {
 	var limits []formSetting
 	var directs []*DirectUpload
 	var declared []RefreshOption
@@ -45,7 +45,7 @@ func formOptions(name string, fields map[string]render.FormField, opts []FormOpt
 			}
 		}
 	}
-	return uploadLimit(name, fields, limits), directOption(name, fields, directs, len(limits) > 0), declaredShards("form", name, declared)
+	return uploadLimit(name, fields, limits), directOption(name, fields, directs, len(limits) > 0), declaredItems("form", name, declared)
 }
 
 // UploadLimit sets the most bytes the body of a submission of a form with
@@ -82,11 +82,12 @@ func init() {
 		}
 		return 0, false
 	}
-	render.FormRefreshes = func(name string) []string {
+	render.FormRefreshes = func(name string) (shards, resources []string) {
 		if f := lookupForm(name); f != nil {
-			return f.refreshes()
+			d := f.refreshes()
+			return d.shards, d.resources
 		}
-		return nil
+		return nil, nil
 	}
 	render.FormDirect = func(name string) []string {
 		if f := lookupForm(name); f != nil && f.direct != nil {

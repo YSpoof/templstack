@@ -1,0 +1,4 @@
+g/g.go:7:1: ssr=false with //templstack:server: ssr=false leaves the page's first render to the browser, //templstack:server keeps its render on the server; remove one
+h/h.go:8:1: csr=false pages are rendered by the server only already: remove //templstack:server, or csr=false to keep the browser runtime
+srv/srv.go:10:1: ssr=false with the package's //templstack:server: ssr=false leaves the page's first render to the browser, //templstack:server keeps its render on the server; remove one
+srvt/t.go:7:1: csr=false pages are rendered by the server only already: remove the package's //templstack:server, or csr=false to keep the browser runtime

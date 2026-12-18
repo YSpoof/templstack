@@ -9,6 +9,13 @@ const wait = (ms) => {
   return promise;
 };
 
+// frame waits for the next animation frame.
+const frame = () => {
+  const { promise, resolve } = Promise.withResolvers();
+  requestAnimationFrame(resolve);
+  return promise;
+};
+
 const one = (selector) => {
   const element = document.querySelector(selector);
   if (!element) throw new Error(`no element for ${selector}`);
@@ -94,13 +101,13 @@ const pages = {
       seen.animated ||= pseudo;
       seen.typeShard ||= document.documentElement.matches(":active-view-transition-type(shard)");
       seen.keptNamed ||= named();
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await frame();
     }
     for (let i = 0; i < 60; i++) {
       seen.animated ||= document.getAnimations().some((a) => String(a.effect?.pseudoElement ?? "").startsWith("::view-transition"));
       seen.typeShard ||= document.documentElement.matches(":active-view-transition-type(shard)");
       seen.keptNamed ||= named();
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await frame();
     }
     await wait(500); // the animation finished
     seen.updated = text("#stamp") !== stamp;

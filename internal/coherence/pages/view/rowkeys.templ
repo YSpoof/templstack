@@ -1,0 +1,30 @@
+package view
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+)
+
+// PageRowKeys lists the names of the query's n, through RowNames, as rows
+// of package kit: keyed with state, forwarding to a keyed row, keyed by id.
+//
+//templstack:page
+templ PageRowKeys() {
+	{{ n := Query(ctx, "n", "a b c") }}
+	<ul>
+		for _, s := range RowNames.Get(ctx, n.Get()) {
+			@kit.KeyedRow(s)
+		}
+	</ul>
+	<ul>
+		for _, s := range RowNames.Get(ctx, n.Get()) {
+			@kit.ForwardRow(s)
+		}
+	</ul>
+	<ol>
+		for _, s := range RowNames.Get(ctx, n.Get()) {
+			@kit.IDRow(s)
+		}
+	</ol>
+}

@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"slices"
 	"strings"
 )
 
@@ -18,6 +19,13 @@ import (
 // the same way; the expression's reference and every other capture stay
 // in the digest, through the marker and the table. Where the value is
 // rendered otherwise (a shard's argument, plain Go), it counts.
+//
+// A live resource (ui.Live) is kept current alike, by its generation: a
+// marker that captures it counts by its marker alone, and a read of it in
+// the frame counts by its name and arguments (resourceEntries).
+
+// liveResourceWord is the word of a live resource's options (ResourceOf).
+const liveResourceWord = "live"
 
 // liveMarks are the marks of live state in a render's table.
 type liveMarks struct {
@@ -54,14 +62,16 @@ func mark(set *map[string]bool, key string) {
 }
 
 // Live reports whether a marker of the frame (Cutting) with captures
-// renders a span from live state: one of them is live state, or a derived
-// value the generator rewrote whose own captures are (a derived value it
-// did not rewrite holds a value of its own, which counts). False without a
-// table, or while markers carry no token, which keeps a cut from being
-// forged, and inside a block whose body the frame leaves out already
-// (inCutBlock): a cut there would only cost a scan of the page.
+// renders a span from live state: one of them is live state or a live
+// resource, or a derived value the generator rewrote whose own captures
+// are (a derived value it did not rewrite holds a value of its own, which
+// counts). False without a table, or while markers carry no token, which
+// keeps a cut from being forged, and inside a block whose body the frame
+// leaves out already (inCutBlock): a cut there would only cost a scan of
+// the page. A block may read its live resource after its start (a for
+// over it): any marker of the frame is scanned.
 func (rc *Context) Live(captures []any) bool {
-	if !MarkerTokens || !rc.Cutting() || rc.table == nil || rc.table.marks.live == nil || rc.inCutBlock() {
+	if !MarkerTokens || !rc.Cutting() || rc.table == nil || rc.inCutBlock() {
 		return false
 	}
 	return rc.table.marks.liveAmong(captures)
@@ -76,6 +86,9 @@ func (m *liveMarks) liveAmong(captures []any) bool {
 			continue
 		}
 		if id, _, ok := SignalOf(c); ok && m.live[id.Text()] {
+			return true
+		}
+		if _, words, ok := ResourceOf(c); ok && slices.Contains(words, liveResourceWord) {
 			return true
 		}
 	}

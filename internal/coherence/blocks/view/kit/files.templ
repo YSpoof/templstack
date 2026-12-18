@@ -1,0 +1,13 @@
+package kit
+
+// FileCard names a file of this package's set: blocks of other packages
+// copy its form, which names the file by its identity.
+templ FileCard(title string) {
+	<figure><img src={ Static.URL("card.png") } alt={ title }/><figcaption>{ title }</figcaption></figure>
+}
+
+// KeyedFileCard's element is keyed by a file's address: the rows of other
+// packages' blocks that call it copy its key, which names the file.
+templ KeyedFileCard(title string) {
+	<li data-templstack-key={ Static.URL("key.png") + "#" + title }>{ title }</li>
+}

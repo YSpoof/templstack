@@ -110,12 +110,13 @@ func (c *liveConnection) nothingWithin(t *testing.T, wait time.Duration) {
 	}
 }
 
-// openIDForm is the random id that ends an open frame.
-var openIDForm = regexp.MustCompile(`(?m)^(\["open",.*),"[A-Za-z0-9_-]{22}"\]$`)
+// openIDForm is the random id of an open frame: its last field, or the
+// one before the resources.
+var openIDForm = regexp.MustCompile(`(?m)^(\["open",.*),"[A-Za-z0-9_-]{22}"((?:,\[.*\])?)\]$`)
 
 // withoutConnID returns text with the id of each open frame in it replaced
 // by ID.
-func withoutConnID(text string) string { return openIDForm.ReplaceAllString(text, `$1,"ID"]`) }
+func withoutConnID(text string) string { return openIDForm.ReplaceAllString(text, `$1,"ID"$2]`) }
 
 // liveBody lists names with the current generation of each.
 func liveBody(names ...string) string {

@@ -7,11 +7,11 @@ import { readFileSync } from "node:fs";
 import { setImmediate as settle } from "node:timers/promises";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { validDigest } from "../shardDigest.js";
-import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
+import { fakeFetch, h, makeDocument } from "./fakeDom.mjs";
+import { shard } from "./liveFake.mjs";
 
 const shards = JSON.parse(readFileSync(new URL("../testdata/shards.json", import.meta.url), "utf8"));
 
-const shard = (name, instance, words, payload, ...content) => [comment(`ts# ${[name, instance, ...words].join(" ")} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
 
 const flush = async () => {
   for (let i = 0; i < 4; i++) await settle();

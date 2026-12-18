@@ -2,6 +2,7 @@ package render
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 )
 
@@ -66,10 +67,14 @@ func (c Cut) span(doc []byte, at int) (Span, bool) {
 	}
 	depth := 0
 	for i := at + len(c.mark); i < len(doc); {
-		o, cl := bytes.Index(doc[i:], []byte(c.open)), bytes.Index(doc[i:], []byte(c.close))
-		switch {
-		case cl < 0:
+		cl := bytes.Index(doc[i:], []byte(c.close))
+		if cl < 0 {
 			return Span{}, false
+		}
+		// An open counts only before the close: it is searched no further,
+		// or a span would cost the rest of the document.
+		o := bytes.Index(doc[i:min(len(doc), i+cl+len(c.open))], []byte(c.open))
+		switch {
 		case o >= 0 && o < cl:
 			depth++
 			i += o + len(c.open)
@@ -100,8 +105,9 @@ func (c Cut) span(doc []byte, at int) (Span, bool) {
 // a mark that is another cut's alternative (Or), gives none, and those
 // bytes count as they are: a copy that no note stands for is never cut,
 // and a copy that cannot be cut (a span never closed) keeps every copy.
-// The occurrences of a mark and its alternative count together. Each mark
-// costs one scan of doc.
+// The occurrences of a mark and its alternative count together. All the
+// marks together cost one pass over doc (starts), and each span its own
+// length.
 func Spans(doc []byte, cuts []Cut, from, to int) (spans []Span) {
 	type tally struct {
 		cut       Cut
@@ -126,13 +132,21 @@ func Spans(doc []byte, cuts []Cut, from, to int) (spans []Span) {
 			alts[c.alt] = true
 		}
 	}
+	counted := func(t *tally) bool { return !t.ambiguous && !alts[t.cut.mark] && byMark[t.cut.alt] == nil }
+	var wanted []string
+	for _, t := range marks {
+		if counted(t) {
+			wanted = append(wanted, t.cut.mark, t.cut.alt)
+		}
+	}
+	found := starts(doc, wanted)
 marks:
 	for _, t := range marks {
-		if t.ambiguous || alts[t.cut.mark] || byMark[t.cut.alt] != nil {
+		if !counted(t) {
 			continue
 		}
-		at := occurrences(doc, t.cut.mark, from, to, t.notes)
-		in := occurrences(doc, t.cut.alt, from, to, t.notes-len(at))
+		at := outside(found[t.cut.mark], len(t.cut.mark), from, to, t.notes)
+		in := outside(found[t.cut.alt], len(t.cut.alt), from, to, t.notes-len(at))
 		if len(at)+len(in) != t.notes {
 			continue
 		}
@@ -153,24 +167,74 @@ marks:
 	return spans
 }
 
-// occurrences returns where mark starts in doc outside doc[from:to], none
-// overlapping another; it stops once it found more than limit. An empty
-// mark has none.
-func occurrences(doc []byte, mark string, from, to, limit int) (at []int) {
-	if mark == "" {
-		return nil
+// scanEach is how many marks are still searched one by one: a search for
+// one text is faster than the pass for many.
+const scanEach = 4
+
+// starts returns where each of marks starts in doc, in order, overlapping
+// starts included; an empty mark starts nowhere. A few marks are searched
+// one by one. More cost one pass over doc: at each byte that a mark starts
+// with, the marks, sorted, are searched for the one that stands there. It
+// is one at most while no mark starts another; marks that do are searched
+// one by one, too.
+func starts(doc []byte, marks []string) map[string][]int {
+	sorted := slices.Compact(slices.Sorted(slices.Values(marks)))
+	if len(sorted) > 0 && sorted[0] == "" {
+		sorted = sorted[1:]
 	}
-	for _, side := range [2][2]int{{0, from}, {to, len(doc)}} {
-		for i := side[0]; len(at) <= limit; {
-			j := bytes.Index(doc[i:side[1]], []byte(mark))
-			if j < 0 {
-				break
+	found := make(map[string][]int, len(sorted))
+	apart := len(sorted) <= scanEach
+	texts := make([][]byte, len(sorted))
+	var first [256]bool
+	for i, m := range sorted {
+		texts[i], first[m[0]] = []byte(m), true
+		apart = apart || i > 0 && strings.HasPrefix(m, sorted[i-1])
+	}
+	if apart {
+		for i, m := range sorted {
+			for p := 0; ; p++ {
+				next := bytes.Index(doc[p:], texts[i])
+				if next < 0 {
+					break
+				}
+				p += next
+				found[m] = append(found[m], p)
 			}
-			at = append(at, i+j)
-			i += j + len(mark)
+		}
+		return found
+	}
+	for p, c := range doc {
+		if !first[c] {
+			continue
+		}
+		// Sorted, the marks that sort before what stands here, the one that
+		// stands here and those that sort after follow one another.
+		i, ok := slices.BinarySearchFunc(texts, doc[p:], func(mark, here []byte) int {
+			return bytes.Compare(mark, here[:min(len(mark), len(here))])
+		})
+		if ok {
+			found[sorted[i]] = append(found[sorted[i]], p)
 		}
 	}
-	return at
+	return found
+}
+
+// outside returns those of at, where a mark of n bytes starts in doc
+// (starts), that lie outside doc[from:to], none overlapping another; it
+// stops once it holds more than limit.
+func outside(at []int, n, from, to, limit int) (kept []int) {
+	free := 0 // where the next one may start
+	for _, p := range at {
+		if len(kept) > limit {
+			break
+		}
+		if p < free || p < to && p+n > from {
+			continue
+		}
+		kept = append(kept, p)
+		free = p + n
+	}
+	return kept
 }
 
 // InFrame reports whether what rc writes and captures now is part of the

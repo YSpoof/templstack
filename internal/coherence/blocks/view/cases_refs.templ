@@ -1,0 +1,92 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Cases of element references and derived values (blockref.go): Ref,
+// State and Derived take identities from one counter, in call order.
+
+// refField declares a ref of its own, spreads it and focuses it.
+templ refField(s string) {
+	{{ f := Ref(ctx) }}
+	<input value={ s } { f.Attr()... }/>
+	<button type="button" { on.Click(func() { f.Focus() })... }>focus</button>
+}
+
+// refInput spreads the attributes it is given: a ref's Attr.
+templ refInput(attrs templ.Attributer, s string) {
+	<input title={ s } { attrs... }/>
+}
+
+// Refs declares refs outside the block and inside it, before and after
+// state, places one declared outside inside the block, forwards one to a
+// component, and acts on them from handlers inside and outside the block.
+templ Refs(s string) {
+	{{ outer := Ref(ctx) }}
+	{{ placed := Ref(ctx) }}
+	{{ shown := State(ctx, true) }}
+	<dialog { outer.Attr()... }>{ s }</dialog>
+	if shown.Get() {
+		{{ r := Ref(ctx) }}
+		{{ n := State(ctx, len(s)) }}
+		<p { r.Attr()... }>{ s } { n.Get() }</p>
+		<i { placed.Attr()... }></i>
+		{{ fwd := Ref(ctx) }}
+		@refInput(fwd.Attr(), s)
+		<button type="button" { on.Click(func() { r.ScrollIntoView(); outer.ShowModal(); fwd.Focus() })... }>go</button>
+		{{ m := State(ctx, s) }}
+		{ m.Get() }
+	}
+	<button type="button" { on.Click(func() { outer.Close(); placed.Click() })... }>close</button>
+}
+
+// RefRows declares a ref in each keyed row, with state after it, and a
+// handler that acts on it.
+templ RefRows(xs []string) {
+	{{ list := State(ctx, xs) }}
+	<ul>
+		for _, x := range list.Get() {
+			<li data-templstack-key={ x }>
+				{{ row := Ref(ctx) }}
+				{{ count := State(ctx, len(x)) }}
+				<b { row.Attr()... }>{ x } { count.Get() }</b>
+				<button type="button" { on.Click(func() { row.ScrollIntoView() })... }>see</button>
+			</li>
+		}
+	</ul>
+}
+
+// RefInComponent calls a component that declares a ref, twice, between
+// states.
+templ RefInComponent(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ a := State(ctx, 1) }}
+		@refField(s)
+		{ a.Get() }
+		@refField("second " + s)
+		{{ z := State(ctx, 2) }}
+		{ z.Get() }
+	}
+}
+
+// DerivedValues declares derived values outside and inside the block, between
+// states, and reads them in text, an attribute, a condition and children.
+templ DerivedValues(s string) {
+	{{ n := State(ctx, len(s)) }}
+	{{ twice := Derived(ctx, n.Get()*2) }}
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ d := Derived(ctx, n.Get()+len(s)) }}
+		{{ m := State(ctx, 1) }}
+		<p title={ d.Get() }>{ d.Get() } { twice.Get() } { m.Get() }</p>
+		if d.Get() > 3 {
+			<b>long</b>
+		}
+		@frameCard(s) {
+			<i>{ d.Get() } { twice.Get() }</i>
+		}
+	}
+}

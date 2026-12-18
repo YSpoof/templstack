@@ -1,7 +1,7 @@
 // Bindings on elements: reactive attributes, class and style toggles, event
 // handlers and two-way bindings of form fields.
 
-import { text } from "./expr.js";
+import { text, toLower, url } from "./expr.js";
 import { setStyle, styleProp } from "./style.js";
 import { attributeList, call, get, parseUrl, getAttribute, getAttributeNames, hasAttribute, localName, removeAttribute, setAttribute } from "./dom.js";
 import { bind, isIdentity, own, readsKept, reference } from "./wire.js";
@@ -28,7 +28,8 @@ import { pageTimers } from "./device.js";
 // What an unsafe value becomes: on the server, the attribute is written as
 // # (attr in rx/ref/forms.go) and templ then sanitizes it again by its own
 // rules. Here, the first run keeps what the server wrote and each update
-// writes # (applyAttribute). A srcset attribute may not be reactive: the
+// writes # and then applies templ's rule too (applyAttribute, updatedText).
+// A srcset attribute may not be reactive: the
 // server panics, and here the binding is skipped and the rendered value
 // stays (mayBind).
 
@@ -39,12 +40,12 @@ const urlAttributes = new Set(["action", "archive", "background", "cite", "class
 const srcsetAttributes = new Set(["srcset", "imagesrcset"]);
 const safeSchemes = new Set(["http", "https", "mailto", "tel"]);
 /**
- * localAttributeName returns name in lower case without data- or a
- * namespace prefix; any name with the prefix xmlns becomes xmlns.
- * xlink:href is href.
+ * localAttributeName returns name in lower case, as Go's strings.ToLower
+ * lowers it (expr.js toLower: U+0130 is i), without data- or a namespace
+ * prefix; any name with the prefix xmlns becomes xmlns. xlink:href is href.
  */
-const localAttributeName = (name) => {
-  const lower = name.toLowerCase();
+const localAttributeName = (name) => localOf(toLower(name));
+const localOf = (lower) => {
   if (lower.startsWith("data-")) return lower.slice("data-".length);
   const colon = lower.indexOf(":");
   if (colon < 0) return lower;
@@ -55,6 +56,11 @@ const localAttributeName = (name) => {
  * isSrcsetAttribute reports whether name holds a list of URLs.
  */
 const isSrcsetAttribute = (name) => srcsetAttributes.has(localAttributeName(name));
+/**
+ * isDocumentAttribute reports whether name holds a whole document, behind
+ * data- or a prefix too: templ escapes its value twice.
+ */
+const isDocumentAttribute = (name) => localAttributeName(name) === "srcdoc";
 /**
  * isUrlAttribute reports whether name holds one URL: one of urlAttributes,
  * or a name containing src, uri or url, after localAttributeName.
@@ -74,6 +80,40 @@ export const safeUrl = (url) => {
   const cleaned = url.replace(/^[\0-\x20]+/, "").replace(/[\t\n\r]/g, "");
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(cleaned);
   return scheme === null || safeSchemes.has(scheme[1].toLowerCase());
+};
+
+/**
+ * attributeText returns the text a reactive attribute name shows for value,
+ * neither true nor false: its text, or # where the URL rule refuses it. The
+ * bindings' rule (applyAttribute) and the block builder's (blockRender.js).
+ */
+export const attributeText = (name, value) => {
+  const shown = text(value);
+  return isUrlAttribute(name) && !safeUrl(shown) ? "#" : shown;
+};
+
+/**
+ * templUrlAttribute reports whether templ sanitizes the value of the
+ * attribute name as one URL (ContextURL of its Classify), for a name
+ * mayBind allows: the names of isUrlAttribute but ping, the framework's
+ * alone, and a document's (of forbiddenAttributes, which data- or a prefix
+ * lets through mayBind: templ escapes it as a document, no URL); templ
+ * lowers ASCII letters only.
+ */
+const templUrlAttribute = (name) => {
+  const local = localOf(name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()));
+  return local !== "ping" && !forbiddenAttributes.has(local) && !srcsetAttributes.has(local) && (urlAttributes.has(local) || /src|uri|url/.test(local));
+};
+
+/**
+ * updatedText returns the text an update writes into the reactive attribute
+ * name for value: attributeText's, sanitized again as templ sanitizes what
+ * the server writes (expr.js url, templ.URL), so an update shows what the server
+ * renders for the same value, and what a block's render writes (b.attr).
+ */
+const updatedText = (name, value) => {
+  const shown = attributeText(name, value);
+  return templUrlAttribute(name) ? url(shown) : shown;
 };
 
 // ---------------------------------------------------------------------------
@@ -100,10 +140,7 @@ const formProperties = new Map([
 const applyAttribute = (el, name, value, first) => {
   let next = null;
   if (value === true) next = "";
-  else if (value !== false) {
-    next = text(value);
-    if (isUrlAttribute(name) && !safeUrl(next)) next = "#";
-  }
+  else if (value !== false) next = updatedText(name, value);
   const liveOpen = name === "open" && isHtml(el) && (localName(el) === "details" || localName(el) === "dialog");
   if (first && liveOpen && hasAttribute(el, name) !== (next !== null)) first = false;
   if (!first && getAttribute(el, name) !== next) {
@@ -212,8 +249,9 @@ const bindValue = (el, name, spec, ctx, apply) => {
  * (browser/testdata/markers.json). The HTML parser lowercases attribute names, which is harmless
  * here: a reference holds only lower-case hexadecimal digits, a dot and
  * decimal digits. NAME keeps its case (viewBox), because it travels in the
- * value. data-ts-model, data-ts-form and data-ts-field (form.js) and
- * data-ts-ref (add-refs) are the markers without a reference.
+ * value. data-ts-model, data-ts-form and data-ts-field (form.js),
+ * data-ts-ref (add-refs) and data-ts-debug (debug.js) are the markers
+ * without a reference.
  */
 const markerPrefix = "data-ts-";
 const markerValue = /^([a-z]) (\S+) ([^]*)$/;
@@ -223,13 +261,14 @@ const markerValue = /^([a-z]) (\S+) ([^]*)$/;
  * in rx/ref/forms.go) to the letter: a name that is not a valid attribute
  * name (white space and controls, " ' > / = < ` &); event handler
  * attributes, which run their value as script (on..., and htmx's hx-on...
- * and data-hx-on...); srcdoc, a whole document; the SVG animation
+ * and data-hx-on...); srcdoc, a whole document, behind data- or a prefix
+ * too (isDocumentAttribute); the SVG animation
  * attributes to, from, values and by, which can set an href to a script
  * URL; style and class, which change through their toggles, which check
  * each value; srcset attributes (isSrcsetAttribute), lists of URLs that
  * safeUrl does not check; and the framework's own data-ts- markers.
  */
-const forbiddenAttributes = new Set(["srcdoc", "to", "from", "values", "by", "style", "class"]);
+const forbiddenAttributes = new Set(["to", "from", "values", "by", "style", "class"]);
 const forbiddenPrefixes = ["on", "hx-on", "data-hx-on", "data-ts-"];
 const validAttributeName = (name) => name !== "" && !/[\0-\x20\x7f-\x9f"'>/=<`&]/.test(name);
 /**
@@ -237,7 +276,7 @@ const validAttributeName = (name) => name !== "" && !/[\0-\x20\x7f-\x9f"'>/=<`&]
  */
 export const mayBind = (name) => {
   const lower = name.toLowerCase();
-  return validAttributeName(name) && !forbiddenAttributes.has(lower) && !isSrcsetAttribute(name) && !forbiddenPrefixes.some((prefix) => lower.startsWith(prefix));
+  return validAttributeName(name) && !forbiddenAttributes.has(lower) && !isDocumentAttribute(name) && !isSrcsetAttribute(name) && !forbiddenPrefixes.some((prefix) => lower.startsWith(prefix));
 };
 /**
  * loadingAttributes lists the "element attribute" pairs whose reactive
@@ -401,17 +440,24 @@ export const readVisitor = (doc, options) => {
 };
 
 /**
- * readHead returns the digest of the head the server rendered for doc, or
- * null. Navigation shows a fetched page in place only when its digest and
- * the one of the page on screen are both there and equal. The server writes
- * one script element of the runtime; a second one carrying a digest (content
- * can place one in the body, with the digest copied from the head) makes
- * none count, whatever its value.
+ * soleCarrier returns the value of the attribute name on the one own script
+ * element of doc that carries it, or null: none carries it, it is empty, or
+ * several carry it, whatever their values. The server writes one script
+ * element of the runtime; a second one carrying the attribute (content can
+ * place one in the body, with the value copied from the head) makes none
+ * count.
  */
-export const readHead = (doc, options) => {
-  const carriers = ownScripts(doc, options).filter((el) => getAttribute(el, "data-templstack-head") !== null);
-  return carriers.length === 1 ? getAttribute(carriers[0], "data-templstack-head") || null : null;
+const soleCarrier = (doc, options, name) => {
+  const carriers = ownScripts(doc, options).filter((el) => getAttribute(el, name) !== null);
+  return carriers.length === 1 ? getAttribute(carriers[0], name) || null : null;
 };
+
+/**
+ * readHead returns the digest of the head the server rendered for doc, or
+ * null (soleCarrier). Navigation shows a fetched page in place only when its
+ * digest and the one of the page on screen are both there and equal.
+ */
+export const readHead = (doc, options) => soleCarrier(doc, options, "data-templstack-head");
 
 /**
  * readFrame returns the digest of the frame the server rendered doc with,
@@ -420,10 +466,7 @@ export const readHead = (doc, options) => {
  * announce exactly one. A navigation in place replaces the region alone
  * only when the destination's digest equals the one of the page on screen.
  */
-export const readFrame = (doc, options) => {
-  const carriers = ownScripts(doc, options).filter((el) => getAttribute(el, "data-templstack-frame") !== null);
-  return carriers.length === 1 ? getAttribute(carriers[0], "data-templstack-frame") || null : null;
-};
+export const readFrame = (doc, options) => soleCarrier(doc, options, "data-templstack-frame");
 
 /**
  * readDev returns the identity doc's own script elements announce in
@@ -541,9 +584,10 @@ export const bindElement = (el, ctx) => {
       continue;
     }
     if (name === "data-ts-ref") {
-      // "ID": N, or INSTANCE:N inside a shard, as signal identities.
+      // "ID": N, or INSTANCE:N inside a shard, as signal identities; bN
+      // for a ref first made by a render in the browser (refs.js).
       const id = /^[0-9]+$/.test(value) ? Number(value) : value;
-      if (isIdentity(id)) bindRef(el, id, ctx);
+      if (isIdentity(id) || /^b[0-9]+$/.test(id)) bindRef(el, id, ctx);
       else console.error("templstack: binding data-ts-ref skipped", new Error("malformed element reference"));
       continue;
     }

@@ -67,6 +67,15 @@ using the element reference field except to call its methods is not supported in
 acting on an element outside a handler is not supported in a reactive expression
 ```
 
+In a block or a page view rendered in the browser, a ref's identity is listed
+in the block's end comment with the State identities, in call order; a row the
+browser adds gives its ref `bN`, one counter per page, and `data-ts-ref`
+accepts `bN` besides the server's identities. A ref follows State's rules
+there: a row that declares one needs a key, and a shard's block may not
+declare one. `r.Attr()` may be spread, or passed to a component's parameter
+of type `templ.Attributer` that spreads it; placing one ref twice in a render
+fails the render in the browser as on the server.
+
 ## A dialog that confirms
 
 A seat is held while the dialog asks, booked on confirm, and let go when the

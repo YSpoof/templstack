@@ -1,7 +1,7 @@
 package sharedhandlers
 
 import (
-	"strings"
+	"fmt"
 
 	"github.com/yspoof/templstack/on"
 
@@ -28,10 +28,10 @@ templ Page(fn func(), rows []string) {
 		{{ chosen := 1 }}
 		<button { on.Click(shadow)... }>{ Format(chosen) }</button>
 	}
-	{{ upper := func() { chosen.Set(strings.ToUpper(typed.Get())) } }}
+	{{ upper := func() { chosen.Set(fmt.Sprint(typed.Get())) } }}
 	<button { on.Click(upper)... }>upper</button>
 	<button { on.Click(func() { upper() })... }>upper</button>
-	{{ clearUp := func() { typed.Set(strings.ToUpper("x")) } }}
+	{{ clearUp := func() { typed.Set(fmt.Sprint("x")) } }}
 	{{ chooseUp := func() { chosen.Set(typed.Get()); clearUp() } }}
 	<button { on.Click(func() { chooseUp() })... }>chain</button>
 	{{ submit := func(e Event) { chosen.Set(e.Value()) } }}

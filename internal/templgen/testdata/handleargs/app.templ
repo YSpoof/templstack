@@ -1,0 +1,51 @@
+package handleargs
+
+import . "github.com/yspoof/templstack/rx"
+
+// Panel is the shard's component.
+templ Panel() {
+	<p>panel</p>
+}
+
+// Home passes no handle anywhere: its view builds.
+//
+//templstack:page
+templ Home() {
+	<p>home</p>
+}
+
+// ShardArg passes a shard to a Go function.
+//
+//templstack:page
+templ ShardArg() {
+	<p>{ describeShard(panel) }</p>
+}
+
+// ProcArg passes a procedure to a Go function.
+//
+//templstack:page
+templ ProcArg() {
+	<p>{ describeProc(save) }</p>
+}
+
+// FormArg passes a form to a Go function.
+//
+//templstack:page
+templ FormArg() {
+	<p>{ describeForm(join) }</p>
+}
+
+// ResourceArg passes a resource to a Go function.
+//
+//templstack:page
+templ ResourceArg() {
+	<p>{ describeResource(count) }</p>
+}
+
+// RefArg passes an element reference to a Go function.
+//
+//templstack:page
+templ RefArg() {
+	{{ box := Ref(ctx) }}
+	<p { box.Attr()... }>{ describeRef(box) }</p>
+}

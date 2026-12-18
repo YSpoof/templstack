@@ -17,10 +17,10 @@ func TestPlacementFromTable(t *testing.T) {
 	inModes(t, func(t *testing.T) {
 		c := New(t, fixture.App())
 		page := c.Get("/")
-		if !strings.Contains(page.Body, ` fixture.results 2 [[1],"2"]-->`) || !strings.Contains(page.Body, `<!--ts= `) {
+		if !strings.Contains(page.Body, ` fixture.results 0.2 [["0:1"],"2"]-->`) || !strings.Contains(page.Body, `<!--ts= `) {
 			t.Fatalf("the page does not refer to its signal table:\n%s", page.Body)
 		}
-		if p := page.Shard(fixture.Results, 2); p.args != `[[1,"t","go"],"2"]` {
+		if p := page.Shard(fixture.Results, 2); p.args != `[["0:1","t","go"],"2"]` {
 			t.Errorf("placement %+v", p)
 		}
 		if a := c.Refresh(page.Shard(fixture.Results, 2)); a.Status != http.StatusOK || a.Clean() != `<ul class="results"><li>go</li><li>gopher</li></ul>` {

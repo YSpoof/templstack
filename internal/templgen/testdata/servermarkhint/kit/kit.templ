@@ -1,0 +1,16 @@
+package kit
+
+// Three renders on the server only, with three parameters.
+//
+//templstack:server
+templ Three(a string, b int, c string) {
+	<p>{ a } { c }</p>
+}
+
+// Wide renders on the server only, with four parameters: no shard takes
+// them all.
+//
+//templstack:server
+templ Wide(a, b, c, d string) {
+	<p>{ a }{ b }{ c }{ d }</p>
+}

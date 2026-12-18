@@ -151,20 +151,21 @@ func templstackOptional[T any](link, param string, v *T, write func(string, stri
 
 // templstackRest writes the values of a rest parameter, each after a slash.
 func templstackRest(link, param string, v []string) string {
-	var b strings.Builder
+	p := ""
 	for _, s := range v {
-		b.WriteString("/" + templstackString(link, param, s))
+		p += "/" + templstackString(link, param, s)
 	}
-	return b.String()
+	return p
 }
 
 // templstackString escapes a string path value. It panics for a value the
 // page refuses: empty, . or .., or holding a slash, a backslash or a NUL
-// byte.
+// byte. The message shows the value escaped, as the browser, which runs
+// the links too, writes it alike.
 func templstackString(link, param, v string) string {
 	if v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") {
-		panic(link + ": parameter " + param + " is " + strconv.Quote(v) +
-			", which names no page: a value may not be empty, . or .., or hold /, \\ or a NUL byte")
+		panic(link + ": parameter " + param + " is \"" + url.PathEscape(v) +
+			"\" (escaped), which names no page: a value may not be empty, . or .., or hold /, \\ or a NUL byte")
 	}
 	return url.PathEscape(v)
 }

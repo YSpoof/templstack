@@ -10,9 +10,9 @@ import { streamRequest } from "./stream.js";
 import { attachedRequest } from "./liveStreams.js";
 import { restarting } from "./streamRestart.js";
 import { bookkeeping, computed, runtimeState, signal } from "./reactive.js";
-import { callBody, envelopeShards, refreshesPage, refreshNames, releaseRides, rideShards, settleRides } from "./shardRefresh.js";
-import { dropUnobserved, refreshResources, resourceHeader, resourceStamp } from "./resource.js";
-import { staleAnswer, staleText } from "./stale.js";
+import { callBody, envelopeOf, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
+import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, resourceStamp, rideResources, takeLive } from "./resource.js";
+import { refusalText } from "./stale.js";
 import { check, decodeTyped, encodeArgument } from "./wire.js";
 import { regionOwnerOf } from "./region.js";
 
@@ -137,25 +137,28 @@ const keepaliveBytes = 64 * 1024;
  * keepalive when its body fits keepaliveBytes; when the browser refuses it
  * (the budget is used up by other requests under way), it is sent once more
  * without. ride(room), when given, starts the rides of the call's declared
- * shards within room bytes (shardRefresh.js): they go in the body, and the
- * answer returns them with its entries, or they are released when the call
- * fails.
+ * shards and resources within room bytes (shardRefresh.js, resource.js):
+ * { rides, reads }. They go in the body, and the answer returns them with
+ * its entries and items, or the shards' are released when the call fails.
  */
 const request = async (fetch, name, body, signal, lasting = false, ride = null) => {
   const args = JSON.stringify(body);
-  const rides = ride === null || lasting ? [] : ride(shardLimits.bytes - utf8.encode(args).length - 256);
+  const { rides, reads } = ride === null || lasting ? { rides: [], reads: [] } : ride(shardLimits.bytes - utf8.encode(args).length - 256);
   try {
-    return { ...(await callAnswer(fetch, name, callBody(args, rides), signal, lasting)), rides };
+    return { ...(await callAnswer(fetch, name, callBody(args, rides, readsText(reads)), signal, lasting)), rides, reads };
   } catch (error) {
     releaseRides(rides);
+    releaseReads(reads);
     throw error;
   }
 };
 
 /**
  * callAnswer sends the call of request with the body text and reads its answer:
- * the result [TYPE, value], or {"result": RESULT, "shards": ENTRIES} with the
- * render of shards it refreshed.
+ * the result [TYPE, value], or {"result": RESULT, "shards": ENTRIES,
+ * "resources": ITEMS, "live": GENS} with the render of shards and the items
+ * of resources it refreshed, and the generations of the live ones
+ * (resource.js takeLive).
  */
 const callAnswer = async (fetch, name, text, signal, lasting) => {
   let response;
@@ -169,7 +172,7 @@ const callAnswer = async (fetch, name, text, signal, lasting) => {
   } catch (error) {
     throw failure(name, "network error", "network", error);
   }
-  if (!response.ok) throw failure(name, `status ${response.status}`, staleAnswer(response) ? staleText : `status ${response.status}`, undefined, response.status);
+  if (!response.ok) throw failure(name, `status ${response.status}`, refusalText(response), undefined, response.status);
   const to = redirectOf(response);
   /**
    * The events the procedure emitted (add-app-events), dispatched by the
@@ -179,12 +182,14 @@ const callAnswer = async (fetch, name, text, signal, lasting) => {
   if (to !== null) return { redirect: to, events };
   try {
     let result = await response.json();
-    let shards = [];
+    let carried = { shards: [], resources: [] };
+    let live = [];
     if (!Array.isArray(result)) {
-      shards = envelopeShards(result, ["result", "shards"]);
+      [result, live] = takeLive(result);
+      carried = envelopeOf(result, ["result"]);
       result = result.result;
     }
-    return { value: decodeTyped(result), refresh: refreshNames(response), resources: refreshNames(response, resourceHeader), refreshPage: refreshesPage(response), events, flash: flashOf(response), shards };
+    return { value: decodeTyped(result), refresh: refreshNames(response), resources: refreshNames(response, resourceHeader), refreshPage: refreshesPage(response), events, flash: flashOf(response), shards: carried.shards, items: carried.resources, live };
   } catch (error) {
     throw failure(name, `malformed response with status ${response.status}`, "malformed response", error, response.status);
   }
@@ -244,11 +249,12 @@ const described = (policy, restart) => (restart ? `${policy} with ui.Restart` : 
  * its calls pass the same gate of its policy (policy.js). A stream with
  * restart starts again after it ends or fails (streamRestart.js).
  */
-const sharedProcedure = (name, policy, restart, shards, ctx) => {
+const sharedProcedure = (name, policy, restart, shards, resources, ctx) => {
   const known = ctx.procedures.get(name);
   if (known) {
     check(known.policy === policy && known.restart === restart, `procedure ${name} has the policy ${described(known.policy, known.restart)} on this page, not ${described(policy, restart)}`);
     check(known.shards.join(",") === shards.join(","), `procedure ${name} refreshes ${known.shards.join(",") || "no shard"} on this page, not ${shards.join(",") || "no shard"}`);
+    check(known.resources.join(",") === resources.join(","), `procedure ${name} refreshes ${known.resources.join(",") || "no resource"} on this page, not ${resources.join(",") || "no resource"}`);
     return known;
   }
   const calls = runtimeState(signal(0)); // under way or waiting
@@ -259,8 +265,16 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
     policy,
     restart,
     shards,
+    resources,
     call(args, owner, life = owner) {
-      const ride = shards.length === 0 ? null : (room) => rideShards(ctx, shards, room);
+      // The resources take the room the shards leave.
+      const ride =
+        shards.length === 0 && resources.length === 0
+          ? null
+          : (room) => {
+              const rides = rideShards(ctx, shards, room);
+              return { rides, reads: rideResources(ctx, resources, room - utf8.encode(`,"shards":${ridersText(rides)},"resources":[]`).length) };
+            };
       const send = (body, signal) => {
         dropUnobserved(ctx); // the call may change resource results nothing shows
         return request(ctx.fetch, name, body, signal, lasting.has(owner), ride);
@@ -374,13 +388,14 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
         const refreshed = stays ? (answer.refresh ?? []) : [];
         const resources = stays ? (answer.resources ?? []) : [];
         // Queued before this run returns, so it runs before the code that
-        // awaits the call goes on: a read of a refreshed set there waits for
-        // its new value (resource.js fetch).
+        // awaits the call goes on: a read of a refreshed set there gets the
+        // value the answer carried, or waits for its new one (resource.js
+        // fetch).
         // The resources first: the shards' content, rendered after the
         // mutation ran, then fills the cache over the refresh (resource.js
         // fillResources), riders included.
         queueMicrotask(() => {
-          refreshResources(ctx, resources);
+          refreshResources(ctx, resources, answer.reads ?? [], answer.items ?? [], answer.live ?? []);
           settleRides(ctx, answer.rides ?? [], refreshed, answer.shards ?? [], resourceStamp(ctx));
         });
         if (answer.refreshPage) queueMicrotask(refreshPage);
@@ -466,9 +481,9 @@ const sharedProcedure = (name, policy, restart, shards, ctx) => {
  */
 const views = new WeakMap(); // owner -> name -> object
 export const procedure = (entry, ctx) => {
-  const { name, policy, restart, shards } = procedureEntry(entry);
+  const { name, policy, restart, shards, resources } = procedureEntry(entry);
   // Asked each time, so an entry with another policy fails here.
-  const shared = sharedProcedure(name, policy, restart, shards, ctx);
+  const shared = sharedProcedure(name, policy, restart, shards, resources, ctx);
   if (!views.has(ctx.owner)) views.set(ctx.owner, new Map());
   const byName = views.get(ctx.owner);
   // A handler's object and an Effect's of one owner differ by their life.

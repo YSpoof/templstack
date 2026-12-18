@@ -1,0 +1,18 @@
+# Tasks
+
+- [x] 1.1 `x *= y` on floats is refused in a derived value's literal, a function value and a template's statements; kept in a handler (`internal/transpile` `TestRejected`, `TestStatementsRejected`, `TestHandlerTimes`)
+- [x] 1.2 A literal that returns `append` of a variable of the function around it is refused; a variable of the returning function is accepted (`internal/transpile` `TestRejected`, `TestAppendsRun`)
+- [x] 1.3 A copy made with `append([]T{}, x...)` can grow (`internal/transpile` `TestAppendsRun`, program `CopyThenGrow`)
+- [x] 1.4 `Set` outside a function literal root is refused (`internal/transpile` `TestRejected`, `Sets`)
+- [x] 1.5 An untyped `nil` for a function parameter is refused; for a slice parameter it is an empty slice at every call (`internal/transpile` `TestFuncValuesRejected`, `TestNilArguments`)
+- [x] 2.1 A value whose type has a `Format` method stops a block (`internal/templgen` `TestBlockContextStops`)
+- [x] 2.2 `srcdoc` is refused by its local name, and a name that is no attribute name, on the generator, the server and the browser (`internal/templgen` `TestAttrProblemFollowsTheSharedTable`, `TestAttrProblemCoversTheContexts`, `TestBlockContextStops`; `browser` `blockRender.attrnames.test.mjs`)
+- [x] 2.3 A form's `Field` and `ErrorFor` need a constant path, or `f.Name` with constant parts (`internal/templgen` `TestBlockFormPaths`)
+- [x] 3.1 A `csr=false` page is checked for the runtime whatever marks it (`internal/templgen` `TestNoRuntimeMarkedPackage`)
+- [x] 3.2 A `csr=false` page refuses component values and attributes behind conversions, Go literals and templ's functions (`internal/templgen` `TestNoRuntimeValuesThroughCalls`)
+- [x] 3.3 A `csr=false` page's `ui.Head` writes no region comments (`ui` `TestCSRFalseHeadWritesNoRegionComments`)
+- [x] 4.1 A guarded package's static component stops a public view with class `guardedCode`; a view or page the guard covers keeps its view (`internal/templgen` `TestOpenGuardedStaticComponentInPublicView`)
+- [x] 4.2 A block of a component marked `//templstack:server` stays a block in the table (`internal/templgen` `TestOpenMarkedComponentBlockInTable`)
+- [x] 4.3 A guarded component that reads its handle without a marker is refused outside the guard (`internal/templgen` `TestGuardedHandleWithoutMarker`)
+- [x] 5.1 The unread-fields warning counts what the page renders (`internal/templgen` `TestViewReadsCountThePageOnly`)
+- [x] 6.1 An option with a comma, and a trigger name that is no trigger's, are errors (`internal/render` `TestOneOptionIsOneItem`)

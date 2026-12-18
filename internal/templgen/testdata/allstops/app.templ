@@ -1,0 +1,34 @@
+package allstops
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/allstops/widgets"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Mixed has three stops of its own, calls a component of another package
+// with two of its own, and one of another file, which calls the first again.
+//
+//templstack:page
+templ Mixed() {
+	{{ name := "mixed" }}
+	{{ _, _ = name, name }}
+	<p class={ map[string]bool{name: true} }>Mixed</p>
+	@ui.Fail(404)
+	@widgets.Card(name)
+	@Other()
+}

@@ -1,0 +1,18 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// LateCapture captures lateAdd, a procedure declared with
+// ui.Refreshes(&lateList), lateList assigned in zz_late.go's init, which
+// runs after the init of this file's generated code: the view's handles
+// are read at first use, once every init ran.
+//
+//templstack:page
+templ LateCapture() {
+	{{ done := State(ctx, false) }}
+	<button type="button" { on.Click(func() { done.Set(lateAdd.Call()) })... }>add</button>
+	<p>{ If(done.Get(), "added", "") }</p>
+}

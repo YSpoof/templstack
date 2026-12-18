@@ -1,0 +1,46 @@
+package pageviews
+
+import (
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ProfilePage writes a form with a control of every kind, its rows, an
+// instance and a form a component is passed.
+//
+//templstack:page
+templ ProfilePage() {
+	{{ in := profile.Values(Profile{Name: "ann"}) }}
+	{{ other := profile.At("other") }}
+	{{ open := State(ctx, false) }}
+	<form { profile.Attrs()... }>
+		<p>{ profile.Error("") }</p>
+		<input type="text" { profile.Field("Name")... }/>
+		<span role="alert" { profile.ErrorFor("Name")... }>{ profile.Error("Name") }</span>
+		<input type="number" { profile.Field("Age")... }/>
+		<input type="checkbox" value="true" { profile.Field("Agree")... }/>
+		<input type="text" { profile.Field("Tags")... }/>
+		<input type="hidden" { profile.Field("Agree")... }/>
+		<input type="hidden" { profile.Field("Role")... }/>
+		<input type="checkbox" value="go" { profile.Field("Tags")... }/>
+		<input type="radio" value={ in.Role } { profile.Field("Role")... }/>
+		<select { profile.Field("Role")... }><option>admin</option></select>
+		<textarea { profile.Field("Name")... }>{ in.Name }</textarea>
+		<input type="password" { profile.Field("Secret")... }/>
+		for i := range in.Items {
+			<input type="text" { profile.Field(profile.Name("Items", i, "Title"))... }/>
+		}
+		@nameField(profile)
+		<button disabled?={ profile.Pending() }>Save</button>
+	</form>
+	if open.Get() {
+		<form { other.Attrs()... }>
+			<input type="text" { other.Field("Name")... }/>
+			<p { other.ErrorFor("Name")... }>{ other.Error("Name") }</p>
+		</form>
+	}
+}
+
+templ nameField(f ui.Form[Profile]) {
+	<input type="email" { f.Field("Name")... }/>
+}

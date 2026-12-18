@@ -1,0 +1,78 @@
+package compreads
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/compreads/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Header reads Viewer by its parameter at its top level.
+templ Header(id int) {
+	{{ p := Viewer.Get(ctx, id) }}
+	<header>{ p.Name }</header>
+}
+
+// HeaderBranch reads Viewer in a branch of its own.
+templ HeaderBranch(id int) {
+	if id > 0 {
+		<p>{ Viewer.Get(ctx, id).Name }</p>
+	}
+}
+
+// HeaderDependent reads Viewer by the result of another read.
+templ HeaderDependent(id int) {
+	{{ p := Viewer.Get(ctx, id) }}
+	<p>{ Viewer.Get(ctx, len(p.Name)).Name }</p>
+}
+
+// Pending only asks whether Viewer is loading: no read.
+templ Pending() {
+	<p>{ If(Viewer.Pending(), "…", "") }</p>
+}
+
+// Wrap renders a component it is given.
+templ Wrap(c templ.Component) {
+	<div>
+		@c
+	</div>
+}
+
+// Lifted renders Header and kit.Panel at page level: their reads join the
+// page's, Panel's with Badge's.
+//
+//templstack:page
+templ Lifted(id int) {
+	@Header(id)
+	@kit.Panel(id+1, "x")
+	@Pending()
+}
+
+// InBranch renders Header in a branch.
+//
+//templstack:page
+templ InBranch(id int) {
+	{{ open := State(ctx, true) }}
+	if open.Get() {
+		@Header(id)
+	}
+}
+
+// OwnBranch renders a component that reads in a branch of its own.
+//
+//templstack:page
+templ OwnBranch(id int) {
+	@HeaderBranch(id)
+}
+
+// Dependent renders a component that reads by the result of another read.
+//
+//templstack:page
+templ Dependent(id int) {
+	@HeaderDependent(id)
+}
+
+// AsValue passes Header to another component as a value.
+//
+//templstack:page
+templ AsValue(id int) {
+	@Wrap(Header(id))
+}

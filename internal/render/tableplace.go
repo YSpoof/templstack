@@ -2,11 +2,6 @@ package render
 
 import "strings"
 
-// browserRawText are the elements whose content a browser with scripting on
-// parses as text up to their end tag; plaintext holds the rest of the
-// document.
-var browserRawText = []string{"script", "style", "textarea", "title", "noscript", "xmp", "noembed", "noframes", "iframe", "plaintext"}
-
 // PlaceTable returns html, a page, with table inserted before the first
 // end tag of the body or of the document that the HTML parser takes as
 // one, else at the end. The parser leaves the body there: a comment before
@@ -21,24 +16,9 @@ func PlaceTable(html []byte, table string) []byte {
 		return html
 	}
 	at := len(html)
-	templates := 0
-	for seg := range segmentsWith(string(html), browserRawText) {
-		var name string
-		switch seg.kind {
-		case tagSegment:
-			name = tagName(seg.text[1:])
-		case endTagSegment:
-			name = tagName(seg.text[2:])
-		}
-		switch {
-		case seg.kind == tagSegment && name == "template":
-			templates++
-		case seg.kind == endTagSegment && name == "template" && templates > 0:
-			templates--
-		case seg.kind == endTagSegment && templates == 0 && (name == "body" || name == "html"):
+	for seg := range segments(string(html)) {
+		if seg.kind == endTagSegment && seg.templates == 0 && (seg.name == "body" || seg.name == "html") {
 			at = seg.at
-		}
-		if at < len(html) {
 			break
 		}
 	}

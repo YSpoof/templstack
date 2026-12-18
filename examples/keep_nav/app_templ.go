@@ -17,6 +17,8 @@ import (
 
 import templstackref "github.com/yspoof/templstack/rx/ref"
 
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Layout wraps both pages: the document, with the runtime that follows links
 // in place, and a menu whose open state each next page keeps: the list form
 // Keep("open") names the attribute, and the browser opens and
@@ -185,6 +187,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/keep_nav.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = Panel().Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -198,3 +205,8 @@ func Home() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of app.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/keep_nav.Home", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<aside id=\\\"panel\\\"\";\no += b.keep(\"\");\no += \"><h2>Kept panel</h2><textarea id=\\\"note\\\" rows=\\\"3\\\" placeholder=\\\"Type here, then follow a link\\\"></textarea><ul id=\\\"list\\\" style=\\\"height:6em;overflow:auto\\\">\";\n{\n  let v_i;\n  [v_i] = (() => { let i = 1n; return [i]; })();\n  for (let i1 = 0; ((i) => (i <= 30n))(v_i); i1++, [v_i] = ((i) => { i = $.add(i, 1n); return [i]; })(v_i)) {\n    o += \"<li>Row \";\n    o += b.esc(((i) => $.itoa(i))(v_i));\n  o += \"</li>\";\n  }\n}\no += \"</ul><iframe id=\\\"frame\\\" title=\\\"A frame\\\" srcdoc=\\\"<input placeholder='Type in the frame'>\\\"></iframe></aside>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\no += b.component(k0);\no += \"<main><h1>One</h1><p>Type in the panel, scroll its list, open the menu, then follow <a id=\\\"toTwo\\\" href=\\\"/two\\\">the link to page two</a>.</p></main>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+}

@@ -1,0 +1,11 @@
+package pageviews
+
+// ProfileAgree writes a checkbox of a bool field without a value, which a
+// browser sends as on: after ui.Again the server reads on as true.
+//
+//templstack:page
+templ ProfileAgree() {
+	<form { profile.Attrs()... }>
+		<input type="checkbox" { profile.Field("Agree")... }/>
+	</form>
+}

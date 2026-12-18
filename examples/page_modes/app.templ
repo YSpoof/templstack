@@ -1,0 +1,63 @@
+package main
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout writes the document and a menu, the same on every page. It has
+// no handler, so it works on the csr=false page too, which loads no
+// runtime.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav>
+				<a id="toHome" href="/">Home</a> ·
+				<a id="toAbout" href="/about">About</a> ·
+				<a id="toPlain" href="/plain">Plain</a> ·
+				<a id="toTool" href="/tool">Tool</a>
+			</nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is the default mode: a title, a pager on URL state over a resource,
+// and a deferred island that follows the page.
+//
+//templstack:page
+templ Home() {
+	{{ page := Query(ctx, "page", 1) }}
+	@ui.Head() {
+		<title>Home · Page modes</title>
+	}
+	<h1>Home</h1>
+	<ul id="items">
+		for _, item := range items.Get(ctx, page.Get()) {
+			<li id={ item }>{ item }</li>
+		}
+	</ul>
+	<a id="next" href={ "/?page=" + strconv.Itoa(page.Get()%pages+1) }>Next page</a>
+	@summary.Defer(page, Loading())
+}
+
+// Summary is the island's content, which the server renders for each
+// request.
+templ Summary(page Signal[int]) {
+	<p id="summary">Page { strconv.Itoa(page.Get()) } of { strconv.Itoa(pages) }</p>
+}
+
+// Loading is the island's fallback.
+templ Loading() {
+	<p id="loading">Loading the summary…</p>
+}

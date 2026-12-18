@@ -98,8 +98,9 @@ var countPosts = ui.NewResource0("posts.count", func(cx *ui.Cx) (int, error) {
 	return len(store.posts), nil
 })
 
-// addPost adds a post at the top and refreshes the list: the browser asks
-// again for the set of the list it shows.
+// addPost adds a post at the top and refreshes the list, which it declares
+// with ui.Refreshes: the call carries the set of the list the page shows,
+// and its answer the new rows, so the browser asks nothing more.
 var addPost = ui.NewProc1("posts.add", func(cx *ui.Cx, title string) string {
 	title = strings.TrimSpace(title)
 	if title == "" || len(title) > 80 {
@@ -111,4 +112,4 @@ var addPost = ui.NewProc1("posts.add", func(cx *ui.Cx, title string) string {
 	store.Unlock()
 	cx.Refresh(listPosts)
 	return ""
-})
+}, ui.Refreshes(listPosts))

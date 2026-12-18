@@ -32,7 +32,9 @@ import (
 // (ui.Sensitive) has the marker [NAME, LIMIT, KEY, FIELDS, SENSITIVE],
 // FIELDS [] without direct uploads and SENSITIVE their paths, sorted. A form
 // that declares shards (ui.Refreshes) has the marker [NAME, LIMIT, KEY,
-// FIELDS, SENSITIVE, SHARDS], SENSITIVE [] without sensitive fields. In a
+// FIELDS, SENSITIVE, SHARDS], SENSITIVE [] without sensitive fields, and
+// one that declares resources [NAME, LIMIT, KEY, FIELDS, SENSITIVE,
+// SHARDS, RESOURCES], SHARDS [] without shards. In a
 // shard rendered again, or outside HTTP, the action is "?_form=NAME" (and
 // "&_key=KEY"): the runtime posts to the document's URL. It panics when
 // form is no form, and when the form's package is behind middleware that
@@ -46,30 +48,13 @@ func FormRef(ctx context.Context, form any) templ.Attributer {
 		{Key: "method", Value: "post"},
 		{Key: "action", Value: formAction(ctx, name, key)},
 	}
-	entry := []any{name}
-	limit, multipart := render.FormUpload(name)
-	stored := render.FormDirect(name)
-	_, sensitive := render.FormSpec(name)
-	shards := render.FormRefreshes(name)
-	if multipart {
+	// The marker's static part is the form's descriptor, which a render in
+	// the browser writes the marker from (render.FormDescriptor).
+	d := render.DescribeForm(name)
+	if d.Multipart {
 		attrs = append(attrs, templ.KeyValue[string, any]{Key: "enctype", Value: "multipart/form-data"})
 	}
-	if multipart || key != "" || stored != nil || sensitive != nil || shards != nil {
-		entry = append(entry, limit)
-	}
-	if key != "" || stored != nil || sensitive != nil || shards != nil {
-		entry = append(entry, key)
-	}
-	if stored != nil || sensitive != nil || shards != nil {
-		entry = append(entry, append([]string{}, stored...))
-	}
-	if sensitive != nil || shards != nil {
-		entry = append(entry, append([]string{}, sensitive...))
-	}
-	if shards != nil {
-		entry = append(entry, shards)
-	}
-	marker, _ := json.Marshal(entry) // strings and a number: cannot fail
+	marker, _ := json.Marshal(d.Marker(key)) // strings and a number: cannot fail
 	return append(attrs, templ.KeyValue[string, any]{Key: "data-ts-form", Value: render.Marker(ctx, string(marker))})
 }
 
@@ -104,8 +89,10 @@ func FormError(ctx context.Context, form any, field string) string {
 // data-ts-field="TOKEN [CAPTURE, PATH, ID]", CAPTURE the form as an
 // expression's payload captures it, by which the runtime makes the two
 // follow the errors in place. kind "" writes no value: a select, a
-// textarea, a file or password input, or an element with its own value or
-// checked. A hidden input gets neither aria attributes nor the marker: kind
+// textarea, a file input, or an element with its own value or checked;
+// kind "password", for a password input, writes none either, and keeps
+// what was sent for the field out of the outcome the page's table carries
+// (render.FormOutcome.NotePassword). A hidden input gets neither aria attributes nor the marker: kind
 // "hidden" writes its value as "value" does, kind "name" (one with its own
 // value) the name alone. It panics, naming the form, for a path that is no
 // field of the input.
@@ -126,6 +113,8 @@ func FormField(ctx context.Context, form any, path, kind string, own any) templ.
 			if o.FieldChecked(path, fmt.Sprint(own)) {
 				attrs = append(attrs, templ.KeyValue[string, any]{Key: "checked", Value: true})
 			}
+		case "password":
+			o.NotePassword(path)
 		}
 	}
 	if kind == "hidden" || kind == "name" {
@@ -157,6 +146,16 @@ func FormValues[T any, F interface{ Values(T) T }](ctx context.Context, form F, 
 		}
 	}
 	return initial
+}
+
+// UseForm notes, for the page's signal table, that a block the browser
+// renders again writes the attributes of form, an instance of a form: the
+// table then carries the form's descriptor (member d), from which that
+// render writes them. Generated code calls it right before such a block's
+// BlockOpen; it panics when form is no form.
+func UseForm(ctx context.Context, form any) {
+	name, _ := formName(form, "ref.UseForm")
+	render.From(ctx).UseForm(name)
 }
 
 // formName returns the name and the key of form, and panics, naming

@@ -7,6 +7,15 @@
 import { check, instanceForm } from "./wire.js";
 
 /**
+ * nameForm is the server's rule of names (ui/proc.go namePattern), the one
+ * policy.js isShardName holds. It is written again here because this
+ * module's imports are part of the order pages preload the runtime's
+ * modules in, which their bytes pin; runtime.defer.test.mjs keeps the two
+ * alike.
+ */
+const nameForm = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/**
  * optionLimits are the limits of the option words, in milliseconds, and
  * the largest generation of a live shard: those of the shared table, which
  * ui's Debounce and Every enforce too.
@@ -39,7 +48,7 @@ const wordForm = /^([a-z]+)(?:=(0|[1-9][0-9]{0,15}))?$/;
 export const readShardMarker = (spec) => {
   const fields = spec.split(" ");
   const [name = "", instance] = fields;
-  check(name !== "" && instance !== undefined && instanceForm.test(instance), "no name or no instance of the form 1, 2.1, ...");
+  check(nameForm.test(name) && instance !== undefined && instanceForm.test(instance), "no name of the rule of names or no instance of the form 1, 2.1, ...");
   let at = name.length + instance.length + 2;
   const words = new Map();
   let last = 0;

@@ -22,7 +22,7 @@ func TestPlansPage(t *testing.T) {
 	knownTeam(t)
 	answer := uitest.New(t, Handler()).Get("/plans")
 	page := answer.Clean()
-	for _, want := range []string{"live.board 1 live=", `<p class="saves">Saved 0 times</p>`, "remove-bob"} {
+	for _, want := range []string{"live.board 0.1 live=", `<p class="saves">Saved 0 times</p>`, "remove-bob"} {
 		if !strings.Contains(answer.Body, want) {
 			t.Errorf("the page lacks %s:\n%s", want, page)
 		}

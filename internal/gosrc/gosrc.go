@@ -250,6 +250,9 @@ func (l *Loader) sources(dir string, overlay Overlay) (map[string][]byte, error)
 		if _, replaced := overlay.Files[name]; entry.IsDir() || !isSource(name) || replaced {
 			continue
 		}
+		if Regular(path) != nil {
+			continue // a named pipe or a device, which a read might never end
+		}
 		if ok, err := l.ctxt.MatchFile(dir, name); err != nil || !ok {
 			continue // a file the build would leave out, such as //go:build ignore
 		}
@@ -259,7 +262,7 @@ func (l *Loader) sources(dir string, overlay Overlay) (map[string][]byte, error)
 		case l.include == nil && overlay.Skip != nil && overlay.Skip(name):
 			continue
 		}
-		src, err := os.ReadFile(path)
+		src, err := ReadRegular(path)
 		if err != nil {
 			return nil, err
 		}
@@ -274,6 +277,27 @@ func (l *Loader) sources(dir string, overlay Overlay) (map[string][]byte, error)
 		}
 	}
 	return sources, nil
+}
+
+// ReadRegular reads the file at path, also through a link, when it is a
+// regular file: a named pipe or a device, which a read might never end, is
+// an error that names it. It is the one read of the files the generator
+// walks or names; a walk skips what is no regular file (Regular).
+func ReadRegular(path string) ([]byte, error) {
+	if err := Regular(path); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(path)
+}
+
+// Regular returns an error when the file at path, also through a link, is
+// missing or no regular file.
+func Regular(path string) error {
+	info, err := os.Stat(path)
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("%s: not a regular file", path)
+	}
+	return err
 }
 
 func isSource(name string) bool {
@@ -389,7 +413,7 @@ func moduleDir(path, srcDir string) (string, bool) {
 // its module path, or "" for both.
 func moduleOf(dir string) (root, module string) {
 	for d := dir; ; d = filepath.Dir(d) {
-		if data, err := os.ReadFile(filepath.Join(d, "go.mod")); err == nil {
+		if data, err := ReadRegular(filepath.Join(d, "go.mod")); err == nil {
 			return d, modulePath(data)
 		}
 		if filepath.Dir(d) == d {

@@ -67,6 +67,10 @@ func fakeHub() (*liveHub, *fakeClock) {
 	return newLiveHub(clock.time, clock.afterFunc), clock
 }
 
+// generation returns the generation of the key name of h now, for pages
+// without an audience.
+func (h *liveHub) generation(name string) uint64 { return h.generationFor(name, "") }
+
 // drain reads every frame marked for c, counting a wake as one write.
 func drain(h *liveHub, c *liveConn) []liveRefresh {
 	select {
@@ -81,7 +85,7 @@ func drain(h *liveHub, c *liveConn) []liveRefresh {
 // after the last call; each frame is a generation the connection sees.
 func TestLiveHubBurst(t *testing.T) {
 	h, clock := fakeHub()
-	c := h.register(liveKept{shards: map[string]uint64{"tool.cards": h.generation("tool.cards")}})
+	c := h.register(liveKept{names: map[string]uint64{"tool.cards": h.generation("tool.cards")}})
 	written := func() uint64 {
 		h.mu.Lock()
 		defer h.mu.Unlock()
@@ -200,8 +204,8 @@ func TestLiveHubRestart(t *testing.T) {
 // not hold Invalidate or the other connections.
 func TestLiveHubSlowClient(t *testing.T) {
 	h, clock := fakeHub()
-	slow := h.register(liveKept{shards: map[string]uint64{"x.a": 0}})
-	fast := h.register(liveKept{shards: map[string]uint64{"x.a": 0}})
+	slow := h.register(liveKept{names: map[string]uint64{"x.a": 0}})
+	fast := h.register(liveKept{names: map[string]uint64{"x.a": 0}})
 	drain(h, slow)
 	drain(h, fast)
 	got := 0
@@ -235,7 +239,7 @@ func TestLiveHubRegister(t *testing.T) {
 	h, _ := fakeHub()
 	seen := h.generation("x.a")
 	h.invalidate("x.a")
-	c := h.register(liveKept{shards: map[string]uint64{"x.a": seen, "x.b": h.generation("x.b")}})
+	c := h.register(liveKept{names: map[string]uint64{"x.a": seen, "x.b": h.generation("x.b")}})
 	frames := drain(h, c)
 	if len(frames) != 1 || frames[0].name != "x.a" || frames[0].gen != h.generation("x.a") {
 		t.Errorf("frames at registration: %v", frames)
@@ -281,7 +285,7 @@ func TestLiveHubConcurrent(t *testing.T) {
 		wg.Go(func() {
 			for range 50 {
 				if h.acquire() {
-					c := h.register(liveKept{shards: map[string]uint64{"x.a": 0, "x.b": 0}})
+					c := h.register(liveKept{names: map[string]uint64{"x.a": 0, "x.b": 0}})
 					drain(h, c)
 					h.release(c)
 				}
@@ -311,7 +315,7 @@ func TestLiveFrames(t *testing.T) {
 	if err := json.Unmarshal(data, &table); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{liveFrameOpen, liveFrameRefresh, liveFrameEvent, liveFrameNames, frameAttach, frameValue, frameEnd, frameFail, framePing, liveFrameReconnect, frameShutdown}; !slices.Equal(table.LiveFrames, want) {
+	if want := []string{liveFrameOpen, liveFrameRefresh, liveFrameEvent, liveFrameNames, liveFrameResource, frameAttach, frameValue, frameEnd, frameFail, framePing, liveFrameReconnect, frameShutdown}; !slices.Equal(table.LiveFrames, want) {
 		t.Errorf("live frames: the table %v, the server %v", table.LiveFrames, want)
 	}
 	if table.Limits.LiveQueued != liveMaxQueued || table.Limits.LiveStreams != liveMaxStreams {

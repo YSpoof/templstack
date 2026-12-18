@@ -1,0 +1,15 @@
+# Tasks
+
+- [x] 1.1 A view navigation from a page of the same frame is the frame document, with the build and the reads' items (`ui/uitest` `TestViewNavigate`)
+- [x] 1.2 From a page of another frame the answer is the page's navigation in place, whole (`TestViewNavigateOtherFrame`)
+- [x] 1.3 A guarded page refuses it as its navigation, gives a member the frame document, and a redirecting read answers with the redirect (`TestViewNavigateGuarded`)
+- [x] 1.4 A page on screen of another build is 412, another visitor's gets the whole page, none announced fails the test (`TestViewNavigateStale`)
+- [x] 1.5 While navigations are the server's the page answers 405 (`TestViewNavigateServerNavigation`)
+- [x] 1.6 The request carries the runtime's headers, read from the runtime's own script element (`TestViewNavigateRequest`)
+- [x] 2.1 A client From another origin is refused with 403 in every helper, the function not run (`ui/uitest` `TestFromRefused`)
+- [x] 2.2 A client From its own origin is the client (`TestFromOwnOrigin`)
+- [x] 2.3 Origin and Sec-Fetch-Site as a browser computes them, none on `Do` (`TestFromHeaders`)
+- [x] 2.4 An origin a browser never sends fails the test (`TestFromRefusesOrigins`)
+- [x] 3.1 The readers skip what the browser reads as text, in the ten raw text elements (`internal/render` `TestReadersSkipWhatTheBrowserReadsAsText`; `ui/uitest` `TestRawTextShardIsNoPlacement`, `TestRawTextCleanKeepsVisibleText`, `TestRawTextTokenIsNotThePagesToken`)
+- [x] 3.2 The readers skip a template's content (`internal/render` `TestReadersSkipTemplateContent`)
+- [x] 4.1 A page data answer that is not `application/json` holds no item (`ui/uitest` `TestPageDataAnswerNotJSON`)

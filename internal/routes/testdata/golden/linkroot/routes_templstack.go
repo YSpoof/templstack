@@ -103,14 +103,14 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return home([]string{})
+		return templstackui.Document(templstackui.PageRegion(home([]string{})))
 	}, nil))
 	templstackPage(templstackMux, "GET /{path...}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		templstackP1, templstackOK := templstackRest(templstackR, 0)
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return home(templstackP1)
+		return templstackui.Document(templstackui.PageRegion(home(templstackP1)))
 	}, nil))
 	return templstackMux
 })

@@ -9,15 +9,8 @@ import * as $ from "../expr.js";
 import { copiesAttribute, maxRedirects, pendingAttribute, pendingDelay } from "../navigatePage.js";
 import { busyAttribute, busyDelay, countRequest, handOver } from "../busy.js";
 import { h, testBuild } from "./fakeDom.mjs";
-import { setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { quiet, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { setup as setupApi } from "./navigateApiFake.mjs";
-
-const quiet = (t) => {
-  const originals = { error: console.error, warn: console.warn };
-  console.error = () => {};
-  console.warn = () => {};
-  t.after(() => Object.assign(console, originals));
-};
 
 const flush = async () => {
   for (let i = 0; i < 8; i++) await settle();

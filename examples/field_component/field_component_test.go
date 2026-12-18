@@ -47,6 +47,16 @@ func TestPage(t *testing.T) {
 	)
 }
 
+// TestWelcome: the welcome comes from the URL's query, which the page reads
+// as URL state, as the browser does.
+func TestWelcome(t *testing.T) {
+	c := uitest.New(t, Handler())
+	contains(t, "welcome", c.Get("/?welcome=linus"), 200, `Welcome, linus!`)
+	if page := c.Get("/").Clean(); strings.Contains(page, "Welcome") {
+		t.Errorf("a welcome without the query:\n%s", page)
+	}
+}
+
 // TestWithoutJavaScript: success is a redirect; a failure is the page again
 // with 422, the error state and text on each control that failed, and the
 // submitted values in place, the selected option and the checked box too.
@@ -95,7 +105,7 @@ func TestInPlace(t *testing.T) {
 // TestReactive: the error state is no static string. Each expression of the
 // components reads the form's errors in the browser, and each control's
 // markers capture the form, with the errors it starts from, and the field's
-// name: OptionsField's from the field paths o.Form and o.Name. The textarea
+// name: OptionsField's from the form and the field path o.Name. The textarea
 // is bound with the marker alone, no value attribute.
 func TestReactive(t *testing.T) {
 	c := uitest.New(t, Handler())
@@ -105,8 +115,8 @@ func TestReactive(t *testing.T) {
 		`(f, name) => (f.error(name) === "")`,
 		`(f, name) => f.error(name)`,
 		`(f, name) => $.cond((f.error(name) !== ""), "true", "false")`,
-		`(o_Form, o_Name) => (o_Form.error(o_Name) !== "")`,
-		`(o_Form, o_Name) => $.cond((o_Form.error(o_Name) !== ""), "true", "false")`,
+		`(f, o_Name) => (f.error(o_Name) !== "")`,
+		`(f, o_Name) => $.cond((f.error(o_Name) !== ""), "true", "false")`,
 	} {
 		if !strings.Contains(exprs, want) {
 			t.Errorf("exprs.js lacks %s:\n%s", want, exprs)
@@ -117,7 +127,8 @@ func TestReactive(t *testing.T) {
 		"Address.City": "is required", "Bio": "needs at least 10 characters", "Email": "needs an @",
 		"Name": "is required", "Plan": "choose a plan", "Terms": "must be accepted",
 	})
-	if table := rendertest.Table(rendertest.Placeholder, rendertest.Signal(0, "t", ""), rendertest.Signal(1, "t", ""), signUp); !strings.Contains(rendertest.MaskTokens(page), table) {
+	welcome := rendertest.Signal("0:2", "t", "", []string{"q", "welcome", ""})
+	if table := rendertest.Table(rendertest.Placeholder, welcome, rendertest.Signal("0:0", "t", ""), rendertest.Signal("0:1", "t", ""), signUp); !strings.Contains(rendertest.MaskTokens(page), table) {
 		t.Errorf("the page's signal table is not %s:\n%s", table, page)
 	}
 	form := `[` + signUp.Attr() + `,&#34;`
@@ -158,6 +169,20 @@ func TestIDs(t *testing.T) {
 	for _, want := range []string{`<label for="signup-city">City</label>`, `<span id="signup-city-error"`, `<label for="Name">Name</label>`, `<span id="Name-error"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("no %s in\n%s", want, page)
+		}
+	}
+}
+
+// TestLongNameRefused: the name goes into the redirect's destination, which
+// has a length limit: a name that would not fit is a field error, never a
+// refused redirect (a 500).
+func TestLongNameRefused(t *testing.T) {
+	for _, n := range []int{41, 5000} {
+		v := valid()
+		v.Set("Name", strings.Repeat("a", n))
+		answer := uitest.New(t, Handler()).Submit("/", signUp, v, uitest.InPlace())
+		if answer.Status != http.StatusUnprocessableEntity || answer.FormErrors()["Name"] == "" {
+			t.Errorf("a name of %d bytes: %d %v", n, answer.Status, answer.FormErrors())
 		}
 	}
 }

@@ -1,0 +1,17 @@
+package kit
+
+import "strconv"
+
+// Header reads greeting by its parameters at its top level and renders
+// Badge, which reads badge by a value of its parameter: a page that renders
+// it at page level lists both reads, in render order.
+templ Header(n int, title string, note string) {
+	{{ p := greeting.Get(ctx, title, n) }}
+	<h1>{ p.Name } { note }</h1>
+	@Badge(n + 1)
+}
+
+// Badge reads badge by its parameter.
+templ Badge(n int) {
+	<span>{ strconv.Itoa(badge.Get(ctx, n)) }</span>
+}

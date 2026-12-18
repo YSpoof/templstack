@@ -1,0 +1,11 @@
+package pub
+
+import "github.com/yspoof/templstack/ui/uitest/internal/slashed/items"
+
+// Index is the page for /pub/: the notes and the detail of item 1.
+//
+//templstack:page
+templ Index() {
+	<p>{ Notes.Get(ctx) }</p>
+	<p>{ items.Detail.Get(ctx, 1) }</p>
+}

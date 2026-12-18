@@ -22,3 +22,6 @@ var Size struct{ Width int }
 
 // Limit is a variable of another package.
 var Limit = 10
+
+// Static is a file set of another package, type-checked only (FileURL).
+var Static *ui.FileSet

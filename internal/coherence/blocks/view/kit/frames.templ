@@ -1,0 +1,31 @@
+package kit
+
+// Wrappers that hold no state of their own: the state of what a block of
+// another package gives them is the block's (steps_test.go SiblingFrames
+// and the cases after it).
+
+// Frame renders the component it is given inside a frame.
+templ Frame(c templ.Component) {
+	<section>
+		@c
+	</section>
+}
+
+// Box writes its children inside a box.
+templ Box() {
+	<aside>
+		{ children... }
+	</aside>
+}
+
+// Parts are the components a Slots renders.
+type Parts struct {
+	Body templ.Component
+}
+
+// Slots renders the body of its parts.
+templ Slots(p Parts) {
+	<div>
+		@p.Body
+	</div>
+}

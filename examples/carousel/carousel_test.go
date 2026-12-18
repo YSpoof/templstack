@@ -35,7 +35,7 @@ func TestCarousel(t *testing.T) {
 		`<button class="exit" hidden`,
 		`Playing: press space to stop`,
 		`keydown/prevent,keys:space,notEditable`,
-		`<li data-track="Dusk"><button>Play <b>Dusk</b></button></li>`,
+		`<li data-templstack-key="Dusk" data-track="Dusk"><button>Play <b>Dusk</b></button></li>`,
 		`<menu class="more" popover`,
 		`Picked: `,
 		`<li>One more night, one more call</li>`,

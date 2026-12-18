@@ -1,0 +1,56 @@
+package kit
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Card is a row keyed by data-templstack-key, with a field.
+templ Card(p Item) {
+	<li data-templstack-key={ p.ID }><input type="text"/>{ p.Name }</li>
+}
+
+// IDCard is a row keyed by its id.
+templ IDCard(p Item) {
+	<li id={ "item-" + p.ID }>{ p.Name }</li>
+}
+
+// Forward forwards its row to Card.
+templ Forward(p Item) {
+	@Card(p)
+}
+
+// Framed is a keyed row whose content its caller gives.
+templ Framed(p Item) {
+	<li data-templstack-key={ p.ID }>{ children... }</li>
+}
+
+// Counter is a keyed row with state.
+templ Counter(p Item) {
+	<li data-templstack-key={ p.ID }>
+		{{ n := State(ctx, 0) }}
+		<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>{ p.Name } { n.Get() }</button>
+	</li>
+}
+
+// CounterForward forwards its row to Counter.
+templ CounterForward(p Item) {
+	@Counter(p)
+}
+
+// LocalKey is a row whose key is a local it computes.
+templ LocalKey(p Item) {
+	{{ k := strings.ToUpper(p.ID) }}
+	<li data-templstack-key={ k }>{ p.Name }</li>
+}
+
+// LocalKeyCounter is a row with state whose key is a local it computes.
+templ LocalKeyCounter(p Item) {
+	{{ k := strings.ToUpper(p.ID) }}
+	<li data-templstack-key={ k }>
+		{{ n := State(ctx, 0) }}
+		<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>{ p.Name } { n.Get() }</button>
+	</li>
+}

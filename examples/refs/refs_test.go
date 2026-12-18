@@ -22,10 +22,10 @@ func TestRefs(t *testing.T) {
 	// Character references resolved, so a marker reads as the runtime reads it.
 	page := html.UnescapeString(answer.Body)
 	for class, want := range map[string]string{
-		"name":   `data-ts-ref="\S+ 0"`,
-		"dialog": `data-ts-ref="\S+ 1"`,
+		"name":   `data-ts-ref="\S+ 0:0"`,
+		"dialog": `data-ts-ref="\S+ 0:1"`,
 		// Edit calls Focus and Select on ref 0: no signal, only the ref.
-		"edit": `data-ts-[^=]+="\S+ e click \[0\]"`,
+		"edit": `data-ts-[^=]+="\S+ e click \["0:0"\]"`,
 	} {
 		pattern := regexp.MustCompile(`class="` + class + `"[^>]* ` + want)
 		if !pattern.MatchString(page) {
@@ -34,9 +34,9 @@ func TestRefs(t *testing.T) {
 	}
 	for class, want := range map[string]struct{ payload, captures string }{
 		// Open sets the state (the signal) and shows ref 1 as a modal.
-		"open": {`\[\[[^\]]*\],1\]`, `^\[\d+,"b",false\] 1$`},
+		"open": {`\[\[[^\]]*\],"0:1"\]`, `^\["0:\d+","b",false\] "0:1"$`},
 		// Close closes ref 1 and sets the state.
-		"close": {`\[1,\[[^\]]*\]\]`, `^1 \[\d+,"b",false\]$`},
+		"close": {`\["0:1",\[[^\]]*\]\]`, `^"0:1" \["0:\d+","b",false\]$`},
 	} {
 		m := regexp.MustCompile(`class="` + class + `"[^>]* data-ts-[^=]+="(\S+) e click (` + want.payload + `)"`).FindStringSubmatch(page)
 		if m == nil {

@@ -1,0 +1,23 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageStorage declares a storage signal of each kind and a snapshot: its
+// view renders their initials, as the server does, and its reads export
+// lists the read their initials give.
+//
+//templstack:page
+templ PageStorage() {
+	{{ theme := LocalStorage(ctx, "theme", "light") }}
+	{{ size := SessionStorage(ctx, "size", 3) }}
+	{{ open := Snapshot(ctx, "open", true) }}
+	{{ echo := Echo.Get(ctx, theme.Get(), size.Get()) }}
+	<p>{ theme.Get() } { strconv.Itoa(size.Get()) } { echo }</p>
+	if open.Get() {
+		<p>open</p>
+	}
+}

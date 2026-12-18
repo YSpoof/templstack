@@ -9,11 +9,17 @@ import "github.com/a-h/templ"
 //templstack:server
 func Home() templ.Component { return nil }
 
-// Layout carries a directive that marks pages only.
+// Layout's directive keeps it out of the browser's renders, as on any
+// component.
 //
 //templstack:layout
 //templstack:server
 func Layout() templ.Component { return nil }
+
+// Version is no function: the directive marks nothing.
+//
+//templstack:server
+var Version = 1
 
 //templstack:server now
 func Other() templ.Component { return nil }

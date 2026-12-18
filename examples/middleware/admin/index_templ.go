@@ -40,26 +40,40 @@ func Index() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/middleware/admin.Index", user, purge); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		result := State(ctx, "")
 		refreshes := State(ctx, 0)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Admin</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Admin</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Admin</h1><p>For <b class=\"who\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Admin</h1><p>For <b class=\"who\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		var templ_7745c5c3_Var2 string
-		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(User(ctx))
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/middleware/admin/index.templ`, Line: 27, Col: 36}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		templ_7745c5c3_Err = templstackref.TextRef("787c563a.0", user.Get(templstackref.Consumed(ctx)), user).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -75,11 +89,11 @@ func Index() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "787c563a.0", purge.Pending(), purge))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "787c563a.1", purge.Pending(), purge))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "787c563a.1", func() { result.Set(purge.Call()) }, result, purge))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "787c563a.2", func() { result.Set(purge.Call()) }, result, purge))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -97,7 +111,7 @@ func Index() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("787c563a.2", result.Get(), result).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("787c563a.3", result.Get(), result).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -113,7 +127,7 @@ func Index() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "787c563a.3", func() { refreshes.Set(refreshes.Get() + 1) }, refreshes))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "787c563a.4", func() { refreshes.Set(refreshes.Get() + 1) }, refreshes))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -132,10 +146,6 @@ func Index() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = stats.Component(refreshes).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -162,28 +172,28 @@ func Stats(refreshes Signal[int]) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"stats\">Stats for ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<p class=\"stats\">Stats for ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(User(ctx))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/middleware/admin/index.templ`, Line: 39, Col: 39}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/middleware/admin/index.templ`, Line: 32, Col: 39}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, ", refreshed ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, ", refreshed ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("787c563a.4", Format(refreshes.Get()), refreshes).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("787c563a.5", Format(refreshes.Get()), refreshes).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, " times.</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, " times.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -195,6 +205,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of index.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("787c563a", "[[(purge) => purge.pending(), [\"p\"]], [(result, purge) => async () => { result.set((await purge.call())); }, [\"st\", \"p\"]], [(result) => result.get(), [\"st\"]], [(refreshes) => () => { refreshes.set($.add(refreshes.get(), 1n)); }, [\"si\"]], [(refreshes) => $.text(refreshes.get()), [\"si\"]]]")
-	templstackref.RegisterCaptures("787c563a", [][]string{{"p"}, {"st", "p"}, {"st"}, {"si"}, {"si"}})
+	templstackui.RegisterScript("787c563a", "[[(user) => user.get(), [\"q\"]], [(purge) => purge.pending(), [\"p\"]], [(result, purge) => async () => { result.set((await purge.call())); }, [\"st\", \"p\"]], [(result) => result.get(), [\"st\"]], [(refreshes) => () => { refreshes.set($.add(refreshes.get(), 1n)); }, [\"si\"]], [(refreshes) => $.text(refreshes.get()), [\"si\"]]]")
+	templstackref.RegisterCaptures("787c563a", [][]string{{"q"}, {"p"}, {"st", "p"}, {"st"}, {"si"}, {"si"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/middleware/admin.Index", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_result = b.state(\"t\", (\"\"));\nconst v_refreshes = b.state(\"i\", (0n));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Admin</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Admin</h1><p>For <b class=\\\"who\\\">\";\no += b.text(\"787c563a.0\", [c0]);\no += \"</b>.</p><button class=\\\"purge\\\"\";\no += b.attr(\"disabled\", false, \"787c563a.1\", [c1]);\no += b.on(\"e\", \"click\", \"787c563a.2\", [v_result, c1]);\no += \">Purge</button><p class=\\\"result\\\">\";\no += b.text(\"787c563a.3\", [v_result]);\no += \"</p><button class=\\\"refresh\\\"\";\no += b.on(\"e\", \"click\", \"787c563a.4\", [v_refreshes]);\no += \">Refresh</button>\";\no += b.island(\"component\", \"middleware.stats\", [((refreshes) => refreshes)(v_refreshes)], null);\nreturn o;\n}, [\"q\", \"p\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"user", "purge"}, func() []any { return []any{user, purge} })
 }

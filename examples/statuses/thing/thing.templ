@@ -1,0 +1,22 @@
+package thing
+
+import "github.com/yspoof/templstack/ui"
+
+// Thing is the page for /thing/{name}: the thing the resource knows, or,
+// for a name it does not, the page's own 404 (ui.NotFound), decided from
+// the data. A navigation the browser renders writes the same body; only a
+// document's answer carries the status.
+//
+//templstack:page
+templ Thing(name string) {
+	{{ found := thing.Get(ctx, name) }}
+	if found == "" {
+		@ui.NotFound(noThing(name))
+	} else {
+		<h1 class="thing">{ found }</h1>
+	}
+}
+
+templ noThing(name string) {
+	<h1 class="noThing">No thing called { name }</h1>
+}

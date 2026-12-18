@@ -1,0 +1,12 @@
+package nojscalls
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Clicker needs the runtime.
+templ Clicker() {
+	{{ n := State(ctx, 0) }}
+	<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>{ n.Get() }</button>
+}

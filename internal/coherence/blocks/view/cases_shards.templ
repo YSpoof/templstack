@@ -1,0 +1,34 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ShardPanel is a shard's component.
+templ ShardPanel() {
+	<i>panel</i>
+}
+
+// ShardHandles reads the shard panelShard's Pending and Failed and calls
+// its Refresh in a block, passes the handle to shardBusy and calls
+// shardSpinner, which reads panelShard as a hidden handle of its form; an
+// init-assigned shard, laterShard, by the name of its assignment.
+templ ShardHandles(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<p aria-busy?={ panelShard.Pending() } title={ s }>{ panelShard.Failed() }</p>
+		<button type="button" { on.Click(func() { panelShard.Refresh(); laterShard.Refresh() })... }>{ s }</button>
+		@shardBusy(panelShard, s)
+		@shardSpinner()
+	}
+}
+
+templ shardBusy(sh ui.Shard0, s string) {
+	<b aria-busy?={ sh.Pending() }>{ s } { sh.Failed() }</b>
+}
+
+templ shardSpinner() {
+	<em hidden?={ !panelShard.Pending() } { on.Click(func() { panelShard.Refresh() })... }>{ laterShard.Failed() }</em>
+}

@@ -1,0 +1,10 @@
+package view
+
+// OtherComponents calls a component of another file of the package, with
+// state, a handler and a block of its own, twice.
+//
+//templstack:page
+templ OtherComponents() {
+	@otherPanel("one")
+	@otherPanel(`two & "three"`)
+}

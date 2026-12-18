@@ -1,0 +1,12 @@
+package kit
+
+// Secret is code of admin/kit, which admin's middleware guards: no public
+// view or block may copy its markup.
+templ Secret() {
+	<i>secret markup</i>
+}
+
+// SecretRow is a keyed row of admin/kit.
+templ SecretRow(k string) {
+	<li data-templstack-key={ "secret-" + k }>{ k }</li>
+}

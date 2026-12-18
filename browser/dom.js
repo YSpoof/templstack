@@ -10,9 +10,15 @@
 // prototype chain (Node.prototype, Element.prototype, Document.prototype,
 // EventTarget.prototype and the classes between), which markup cannot reach:
 // the shadowing properties live on the node itself. The exception is the
-// value and checked of the form controls that two-way bindings follow:
-// bind.js reads and writes them directly on the control (el.value,
-// el.checked), not through the prototype.
+// value, checked and open of the form controls that bindings follow:
+// model.js and bind.js read and write them directly on the control
+// (el.value, el.checked, el.open), not through the prototype.
+
+/** The node types the runtime tells apart, and the namespace of HTML elements. */
+export const elementNode = 1;
+export const textNode = 3;
+export const commentNode = 8;
+export const htmlNamespace = "http://www.w3.org/1999/xhtml";
 
 const cache = new WeakMap(); // prototype -> name -> property descriptor
 
@@ -117,7 +123,7 @@ export const removeChild = (parent, node) => call(parent, "removeChild", node);
  * by themselves.
  */
 const repaintControls = (node) => {
-  if (nodeType(node) !== 1) return;
+  if (nodeType(node) !== elementNode) return;
   const media = Array.from(call(node, "querySelectorAll", "audio[controls], video[controls]"));
   if (["audio", "video"].includes(localName(node)) && hasAttribute(node, "controls")) media.push(node);
   for (const el of media) {
@@ -170,7 +176,7 @@ export const parseUrl = (text, base) => {
  * and MathML an element of that name is an ordinary one, whose children are
  * shown.
  */
-export const isHtmlNoscript = (el) => localName(el) === "noscript" && get(el, "namespaceURI") === "http://www.w3.org/1999/xhtml";
+export const isHtmlNoscript = (el) => localName(el) === "noscript" && get(el, "namespaceURI") === htmlNamespace;
 
 /**
  * precedes reports whether node a comes before node b in document order.

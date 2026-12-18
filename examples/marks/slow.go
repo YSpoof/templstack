@@ -13,6 +13,7 @@ const slowRender = time.Second
 // waiting for a slow service would.
 //
 //templstack:page
+//templstack:server sleeps on the server to show the loading mark
 func Slow() templ.Component {
 	time.Sleep(slowRender)
 	return slowPage()

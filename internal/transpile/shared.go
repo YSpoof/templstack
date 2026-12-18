@@ -1,10 +1,10 @@
 package transpile
 
 import (
-	"errors"
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 )
 
@@ -42,7 +42,7 @@ const sharesOnly = "; a handler shares only a function variable set once to a fu
 // other name is rejected at use. It takes the options of Expr.
 func Handler(fset *token.FileSet, info *types.Info, files []*ast.File, use *ast.Ident, options ...Option) (JS, error) {
 	if info == nil || use == nil {
-		return JS{}, errors.Join(&Error{Msg: "an expression without type information" + notSupported})
+		return noInfo("an expression")
 	}
 	v, ok := info.Uses[use].(*types.Var)
 	if !ok {
@@ -80,17 +80,18 @@ func SharedLiteral(info *types.Info, files []*ast.File, use *ast.Ident) *ast.Fun
 	return t.sharedDecl(v).lit
 }
 
-// bodyName is the function whose body is being translated, innermost
-// first: a package function, a shared function, or the shared function
-// given as the handler; "" at the root expression.
+// bodyName names the function whose body is being translated, innermost
+// first, as "function lineTotal" or "method Order.Total": a package
+// function or method, a shared function, or the shared function given as
+// the handler; "" at the root expression.
 func (t *translator) bodyName() string {
 	switch {
 	case len(t.chain) > 0:
-		return t.goName(t.chain[len(t.chain)-1])
+		return t.what(t.chain[len(t.chain)-1])
 	case len(t.shared) > 0:
-		return t.shared[len(t.shared)-1].Name()
+		return "function " + t.shared[len(t.shared)-1].Name()
 	case t.byName != nil:
-		return t.byName.Name
+		return "function " + t.byName.Name
 	}
 	return ""
 }
@@ -105,13 +106,6 @@ func (t *translator) failAt(pos, at token.Pos, msg string) {
 	t.errs[len(t.errs)-1].(*Error).At = at
 }
 
-// handlerRoot reports a root that may use a shared function: a function
-// literal without a result, as a handler, a trigger or an Effect function.
-func (t *translator) handlerRoot() bool {
-	lit, ok := ast.Unparen(t.root).(*ast.FuncLit)
-	return ok && t.typeOf(lit).(*types.Signature).Results().Len() == 0
-}
-
 // sharedLit resolves v, named by id, to its shared literal, or rejects it.
 // handler is false in a root that may not use one.
 func (t *translator) sharedLit(id *ast.Ident, v *types.Var, handler bool) (*ast.FuncLit, bool) {
@@ -122,16 +116,22 @@ func (t *translator) sharedLit(id *ast.Ident, v *types.Var, handler bool) (*ast.
 	case t.recursive(v):
 		t.reject(id.Pos(), "recursive function variable "+name+", which calls itself directly or through another function,")
 	case d.lit == nil:
-		t.rejectType(id.Pos(), "capturing "+name+" of type ", v.Type())
-		if handler {
-			t.errs[len(t.errs)-1].(*Error).Msg += sharesOnly
+		hint := ""
+		switch {
+		case handler:
+			hint = sharesOnly
+		case v.Kind() == types.ParamVar:
+			// A function value is no wire value (funcvalue.go).
+			hint = "; a function reaches the browser only where the browser renders the template " +
+				"(docs/pageviews.md): elsewhere pass its result, as link(p), computed where the server renders"
 		}
+		t.fail(id.Pos(), typeRefusal("capturing "+name+" of type ", v.Type())+hint)
 	case !handler:
 		t.fail(id.Pos(), name+" is a shared handler function: only handlers may use it; a reactive value may call a package function instead")
 	case named:
 		// A method of the type could change the variable without = or &.
-		t.reject(id.Pos(), "sharing function variable "+name+" of the named type "+types.TypeString(v.Type(), nil))
-		t.errs[len(t.errs)-1].(*Error).Msg += "; declare it with := and a function literal"
+		t.fail(id.Pos(), "sharing function variable "+name+" of the named type "+types.TypeString(v.Type(), nil)+notSupported+
+			"; declare it with := and a function literal")
 	case t.typeOf(d.lit).(*types.Signature).Variadic():
 		t.reject(id.Pos(), "calling variadic function "+name)
 	case d.again.IsValid():
@@ -202,28 +202,26 @@ func declaredLiteral(parent, id ast.Node) *ast.FuncLit {
 
 // pathTo returns the nodes from a file down to the identifier at pos.
 func (t *translator) pathTo(pos token.Pos) []ast.Node {
-	for _, f := range t.files {
-		if pos < f.FileStart || pos >= f.FileEnd {
-			continue
-		}
-		var stack, found []ast.Node
-		ast.Inspect(f, func(n ast.Node) bool {
-			switch {
-			case n == nil:
-				stack = stack[:len(stack)-1]
-				return true
-			case found != nil || !within(pos, n):
-				return false
-			}
-			stack = append(stack, n)
-			if id, ok := n.(*ast.Ident); ok && id.Pos() == pos {
-				found = append([]ast.Node(nil), stack...)
-			}
-			return true
-		})
-		return found
+	f := t.fileOf(pos)
+	if f == nil {
+		return nil
 	}
-	return nil
+	var stack, found []ast.Node
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch {
+		case n == nil:
+			stack = stack[:len(stack)-1]
+			return true
+		case found != nil || !within(pos, n):
+			return false
+		}
+		stack = append(stack, n)
+		if id, ok := n.(*ast.Ident); ok && id.Pos() == pos {
+			found = slices.Clone(stack)
+		}
+		return true
+	})
+	return found
 }
 
 // changes returns the first assignment of v after its declaration and the
@@ -338,7 +336,7 @@ func (t *translator) sharedCall(c *ast.CallExpr, id *ast.Ident, v *types.Var) st
 	}
 	waits := t.sharedWaits(v)
 	if t.literals > 1 && waits {
-		t.reject(c.Pos(), "calling "+name+", which waits for a procedure call, a stream, ui.CopyText or a resource read, in a nested function literal")
+		t.reject(c.Pos(), "calling "+name+", which "+waitsFor+", in a nested function literal")
 	}
 	if t.literals > 1 && t.sharedRun(v) {
 		t.reject(c.Pos(), "calling "+name+", which sets an optimistic value, in a nested function literal")
@@ -347,7 +345,7 @@ func (t *translator) sharedCall(c *ast.CallExpr, id *ast.Ident, v *types.Var) st
 		return ""
 	}
 	t.defineShared(id, v, lit, waits)
-	js := t.name(v) + "(" + t.args(c.Args) + ")"
+	js := t.name(v) + "(" + t.callArgs("", c) + ")"
 	if waits {
 		t.async = true
 		return "(await " + js + ")"
@@ -374,15 +372,7 @@ func (t *translator) defineShared(use *ast.Ident, v *types.Var, lit *ast.FuncLit
 	}
 	t.start, t.end, t.literals = lit.Pos(), lit.End(), 1
 	t.shared = append(t.shared, v)
-	var params []string
-	for _, field := range lit.Type.Params.List {
-		if len(field.Names) == 0 {
-			params = append(params, t.fresh("_"))
-		}
-		for _, id := range field.Names {
-			params = append(params, t.declare(id))
-		}
-	}
+	params := t.declareParams(lit.Type.Params)
 	body := t.block(lit.Body.List)
 	t.checkOrder(lit)
 	t.shared = t.shared[:len(t.shared)-1]
@@ -521,7 +511,7 @@ func (t *translator) useScope() (*types.Scope, token.Pos) {
 		}
 		return nil, token.NoPos
 	}
-	lit := ast.Unparen(t.root).(*ast.FuncLit)
+	lit := t.rootLit()
 	// The literal's own parameters and locals are declared after its
 	// position, so the lookup passes them by.
 	return t.info.Scopes[lit.Type], lit.Pos()

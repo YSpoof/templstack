@@ -1,0 +1,192 @@
+package differ
+
+// catchScript runs in every new document before the page's own scripts: it
+// records uncaught errors, rejections and console.error calls in
+// differErrors, and counts the fetches in flight in differFetches, so the
+// driver knows when the page has settled.
+const catchScript = `globalThis.differErrors = [];
+globalThis.differFetches = 0;
+addEventListener("error", (e) => differErrors.push(String(e.message || e.target?.src || e.target?.localName)), true);
+addEventListener("unhandledrejection", (e) => differErrors.push(String(e.reason)));
+{
+  const report = console.error.bind(console);
+  console.error = (...args) => {
+    differErrors.push(args.map(String).join(" "));
+    report(...args);
+  };
+  const fetchOf = globalThis.fetch;
+  globalThis.fetch = function (...args) {
+    differFetches++;
+    const answer = fetchOf.apply(this, args);
+    answer.then(() => differFetches--, () => differFetches--);
+    return answer;
+  };
+}`
+
+// driverScript installs differ in the page: the steps of a run.
+//
+//   - differ.follow(path) follows a link to path in place: the first link
+//     of the page whose href is path, or one the driver adds to the body
+//     (outside the page region) and removes after; it resolves to what
+//     templstack:navigate reported, { swap, render, timedOut, added }.
+//   - differ.settle() resolves once no fetch is in flight and the document
+//     has not changed for 250 ms, after 6 seconds at the latest.
+//   - differ.installed() resolves once navigateView.js was fetched, after
+//     10 seconds at the latest, to whether it was.
+//   - differ.viewLoaded(since) resolves once a view module was fetched after
+//     since (performance.now()), after 5 seconds at the latest, to whether
+//     one was.
+//   - differ.markKept() remembers the document's elements with
+//     data-templstack-keep, to tell after a navigation which stayed the
+//     same node (keepPage.js).
+//   - differ.snapshot() returns the page region: { raw, markup, title, path,
+//     kept } with raw the region's nodes serialized, token and all, markup
+//     the form the development check compares (block.js markup with
+//     pageComments: no framework comment, marker or data-templstack
+//     attribute) with every island's body, loaded, and its start comment as
+//     both renders write it (blockIsland.js islandsAside), and kept the keys (id or data-templstack-key) of the
+//     document's elements with data-templstack-keep that markKept saw, the
+//     same nodes, in document order; or null when the page shows no region.
+//   - differ.interact() acts once on the region: a click on the first element
+//     with a click handler (a data-ts-REF marker "TOKEN e click ..."), else
+//     a value typed into the first bound input (data-ts-model, or an input or
+//     change handler), a click for a checkbox or radio; it returns what it
+//     did, or null when the region has neither.
+const driverScript = `globalThis.differ = (() => {
+  const wait = (ms) => {
+    const { promise, resolve } = Promise.withResolvers();
+    setTimeout(resolve, ms);
+    return promise;
+  };
+
+  const regionOf = () => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
+    let start = null;
+    for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+      if (start === null && /^ts& \S+ page$/.test(n.data)) start = n;
+      else if (start !== null && n.data === "/ts& " + start.data.split(" ")[1]) {
+        const nodes = [];
+        for (let m = start.nextSibling; m !== n; m = m.nextSibling) nodes.push(m);
+        return { token: start.data.split(" ")[1], nodes };
+      }
+    }
+    return null;
+  };
+
+  const navigated = (action) => {
+    const { promise, resolve } = Promise.withResolvers();
+    const giveUp = setTimeout(() => resolve({ swap: "", render: null, timedOut: true }), 20000);
+    document.addEventListener(
+      "templstack:navigate",
+      (event) => {
+        clearTimeout(giveUp);
+        resolve({ swap: event.detail.swap ?? "", render: event.detail.render ?? null, timedOut: false });
+      },
+      { once: true },
+    );
+    action();
+    return promise;
+  };
+
+  const follow = async (path) => {
+    let link = [...document.querySelectorAll("a[href]")].find((a) => a.getAttribute("href") === path);
+    const added = link === undefined;
+    if (added) {
+      link = document.createElement("a");
+      link.href = path;
+      link.textContent = "differ";
+      document.body.append(link);
+    }
+    const seen = await navigated(() => link.click());
+    if (added) link.remove();
+    return { ...seen, added };
+  };
+
+  const settle = async () => {
+    let changed = performance.now();
+    const observer = new MutationObserver(() => (changed = performance.now()));
+    observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    const end = performance.now() + 6000;
+    while (performance.now() < end && (differFetches > 0 || performance.now() - changed < 250)) await wait(25);
+    observer.disconnect();
+  };
+
+  const installed = async () => {
+    for (let i = 0; i < 400; i++) {
+      if (performance.getEntriesByType("resource").some((e) => e.name.endsWith("/navigateView.js") && e.responseEnd > 0)) {
+        await wait(200); // its import and the views it creates
+        return true;
+      }
+      await wait(25);
+    }
+    return false;
+  };
+
+  const viewLoaded = async (since) => {
+    for (let i = 0; i < 200; i++) {
+      if (performance.getEntriesByType("resource").some((e) => e.name.includes("/view-") && e.startTime >= since && e.responseEnd > 0)) {
+        await wait(200); // its code module and checks
+        return true;
+      }
+      await wait(25);
+    }
+    return false;
+  };
+
+  let seenKept = new WeakSet();
+  const keptOnes = () => [...document.querySelectorAll("[data-templstack-keep]")];
+  const markKept = () => {
+    seenKept = new WeakSet(keptOnes());
+  };
+  const keyOf = (el) => el.getAttribute("data-templstack-key") ?? el.id;
+
+  const shardComment = /<!--(\/?)ts#(?: [^]*?)?-->/g;
+
+  const runtimeSrc = () => document.querySelector('script[type="module"][src$="/runtime.js"]')?.src ?? null;
+
+  const snapshot = async () => {
+    const region = regionOf();
+    if (region === null) return null;
+    const box = document.createElement("div");
+    for (const n of region.nodes) box.append(n.cloneNode(true));
+    let markup = null;
+    const src = runtimeSrc();
+    if (src !== null) {
+      const block = await import(new URL("block.js", src).href);
+      const island = await import(new URL("blockIsland.js", src).href);
+      // Every island's body stays, loaded in both runs once settled; only
+      // its start comment is written as both renders write it.
+      markup = block.markup(region.nodes, block.pageComments).replace(shardComment, (m, end) => (end ? "<!--/ts#-->" : island.islandsAside(m)));
+    }
+    return { raw: box.innerHTML, markup, title: document.title, path: location.pathname + location.search, kept: keptOnes().filter((el) => seenKept.has(el)).map(keyOf) };
+  };
+
+  const marked = (el, kinds) => [...el.attributes].some((a) => a.name.startsWith("data-ts-") && kinds.test(a.value));
+
+  const describe = (el, act, i) => act + " " + el.localName + (el.id ? "#" + el.id : "") + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : "") + " (element " + i + " of the region) " + JSON.stringify((el.textContent ?? "").trim().slice(0, 40));
+
+  const interact = () => {
+    const region = regionOf();
+    if (region === null) return null;
+    const elements = region.nodes.flatMap((n) => (n.nodeType === Node.ELEMENT_NODE ? [n, ...n.querySelectorAll("*")] : []));
+    const clicked = elements.findIndex((el) => marked(el, /^\S+ e click /));
+    if (clicked >= 0) {
+      elements[clicked].click();
+      return describe(elements[clicked], "click", clicked);
+    }
+    const typed = elements.findIndex((el) => (el.localName === "input" || el.localName === "textarea") && (el.hasAttribute("data-ts-model") || marked(el, /^\S+ e (input|change) /)));
+    if (typed < 0) return null;
+    const input = elements[typed];
+    if (input.type === "checkbox" || input.type === "radio") {
+      input.click();
+      return describe(input, "click", typed);
+    }
+    input.value = "differ";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return describe(input, "type into", typed);
+  };
+
+  return { follow, settle, installed, viewLoaded, markKept, snapshot, interact };
+})();
+"ok"`

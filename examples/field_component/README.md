@@ -7,7 +7,7 @@ error element, always there and hidden while empty; `aria-invalid` is written
 `"true"` or `"false"`, since a bare one means false. The field's name is a
 parameter, `Address.City` a nested one, and so is the element id, `""` for
 the name, so a page that renders one name twice keeps its ids unique.
-`OptionsField` takes its options in one struct. The page has no inline style:
+`OptionsField` takes its plain options (id, name, label) in one struct. The page has no inline style:
 `styles/app.css` is built into the linked stylesheet, so it works under
 `style-src 'self'`. It works without JavaScript and is submitted in place with it,
 where the error state follows each answer.
@@ -28,11 +28,16 @@ ticked box too.
   signal: the generator writes `BindContentRef` there, and the content is
   the initial value), `SelectField`, `CheckboxField`, and `fieldError`, the
   error element they share. Every expression that reads `f.Error(name)`
-  captures the form and the name. `OptionsField(o FieldOptions)` does the
-  same with the form, the name and a bound signal in one struct: each
-  expression captures the field paths it reads, `o.Form`, `o.Name`.
-- `app.templ`: the page; the values come from `signUp.Values(...)`.
-- `signup.go`: the input type and the form.
+  captures the form and the name. The id of a control comes from
+  `fieldID`, a Go function the browser translates; a component never writes
+  its parameters. `OptionsField(f, o FieldOptions, value)` does the same with
+  the options in one struct of plain values and the form and the bound signal
+  as parameters of their own: a struct holding a form or a signal is no value
+  the browser can build.
+- `app.templ`: the page, rendered by the browser as by the server; the values
+  come from `signUp.Values(...)`, the welcome from `Query(ctx, "welcome", "")`
+  and the plans from the resource `plans`.
+- `signup.go`: the input type, the form, `fieldID` and the resource `plans`.
 - `styles/app.css`: the example's two rules; `styles_templstack.css` and
   `styles_templstack.go` are generated from it.
 - `field_component_test.go`: the 422 page with the error state, the error

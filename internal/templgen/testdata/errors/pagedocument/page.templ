@@ -1,0 +1,62 @@
+package pagedocument
+
+import "github.com/yspoof/templstack/ui"
+
+// Whole writes the whole document.
+//
+//templstack:page bare
+templ Whole() {
+	<!DOCTYPE html>
+	<html><body>Whole</body></html>
+}
+
+// Head writes a head and a body.
+//
+//templstack:page
+templ Head() {
+	if true {
+		<head><title>x</title></head>
+	}
+	<body></body>
+}
+
+// Part is no page: it may write a document.
+templ Part() {
+	<!DOCTYPE html>
+	<html></html>
+}
+
+// Shell is a page without a layout whose component writes the document.
+//
+//templstack:page bare
+templ Shell() {
+	@frame()
+}
+
+templ frame() {
+	<!DOCTYPE html>
+	<html><body>frame</body></html>
+}
+
+// Styled calls ui.Styles itself and through a component.
+//
+//templstack:page
+templ Styled() {
+	@ui.Styles()
+	@scripts()
+}
+
+templ scripts() {
+	<div>
+		@ui.Scripts()
+	</div>
+}
+
+// Failed is an error page that writes the document itself and through a
+// component: both are errors, as for a page.
+//
+//templstack:error
+templ Failed(status int) {
+	<html><body>failed</body></html>
+	@frame()
+}

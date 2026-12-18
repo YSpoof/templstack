@@ -1,0 +1,20 @@
+package allstops
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Rows reads state, and each row declares state of its own on an element
+// with neither data-templstack-key nor id: its stop is classed rowState.
+//
+//templstack:page
+templ Rows() {
+	{{ ids := State(ctx, []string{"a", "b"}) }}
+	for _, id := range ids.Get() {
+		<p>
+			{{ open := State(ctx, false) }}
+			<button { on.Click(func() { open.Set(!open.Get()) })... }>{ id }</button>
+		</p>
+	}
+}

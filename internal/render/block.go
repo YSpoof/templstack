@@ -13,7 +13,7 @@ type openBlock struct {
 	cut bool
 }
 
-// OpenBlock starts the record of a block's State identities; blocks nest,
+// OpenBlock starts the record of a block's State and Ref identities; blocks nest,
 // and each identity goes to the innermost open one. cut says that the
 // frame digest leaves the block's body out, a body rendered from live
 // state: the state declared in it, in nested blocks too, does not count in
@@ -45,8 +45,9 @@ func (rc *Context) inCutBlock() bool {
 	return false
 }
 
-// RecordState records id, the identity of a State call, in the innermost
-// open block, if any.
+// RecordState records id, the identity of a State or Ref call (rx/elementref.go),
+// in the innermost open block, if any. A ref's id marked in cutStates is
+// harmless: a ref has no table entry.
 func (rc *Context) RecordState(id ID) {
 	last := len(rc.blocks) - 1
 	if last < 0 {

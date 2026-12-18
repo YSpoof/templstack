@@ -36,9 +36,6 @@ type emitter struct {
 	// chains names the variable of each directory that registers a
 	// middleware chain.
 	chains map[*dir]string
-	// fail is the statement that answers a path whose parameter does not
-	// convert, in the function being written.
-	fail string
 }
 
 // emit writes the generated file.
@@ -128,7 +125,7 @@ func (t *tree) emit(routes []*route) *Output {
 // origin); one marked open, as //templstack:handler POST open, is not, for
 // other sites to call.
 func Handler() http.Handler {
-	templstackMux := templstackRoutes()
+%[3]s	templstackMux := templstackRoutes()
 	templstackAssets := %[1]s.Assets()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Development mode serves local names only, for every path.
@@ -204,7 +201,7 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
-`, e.support, e.notFound())
+`, e.support, e.notFound(), e.checkModesCall(routes))
 	for _, r := range routes {
 		for _, withTail := range r.variants() {
 			if r.page.kind == handlerKind {
@@ -298,7 +295,7 @@ func templstackCanonical(p string) string {
 	e.tree(routes)
 	e.errorPages()
 	e.readers(routes, ints)
-	return &Output{Source: b.Bytes(), Types: e.paramTypes()}
+	return &Output{Source: b.Bytes(), Types: e.paramTypes(), tree: t, routes: routes}
 }
 
 // pageList returns the browser runtime's list of pages, as a slice literal:
@@ -326,17 +323,17 @@ func pageList(routes []*route) string {
 func (e *emitter) page(r *route, withTail bool) {
 	behind, end := e.behind(r.page.dir)
 	fmt.Fprintf(&e.b, "\ttemplstackPage(templstackMux, %q, %t, %s%s.Route(func(%s *http.Request) %s {\n", r.patterns(withTail)[0], e.marked(r), behind, e.support, reqName, e.comp)
-	e.fail = "return " + e.support + ".NoPage()"
-	vars, code := e.convert(r, withTail)
+	vars, code := e.convert(r, withTail, "return "+e.support+".NoPage()")
 	e.b.WriteString(code)
 	fmt.Fprintf(&e.b, "\t\treturn %s\n\t}, %s)%s)\n", e.wrap(r.layouts, vars, e.call(r.page, vars)), e.errorPagesOf(r.page.dir), end)
 }
 
-// wrap writes view inside layouts, outermost first, as the page region
-// when there is a layout: a page that writes the whole document has none.
+// wrap writes view, as the page region, inside layouts, outermost first;
+// with no layout, inside the framework's default document.
 func (e *emitter) wrap(layouts []*fn, vars map[string]string, view string) string {
-	if len(layouts) > 0 {
-		view = e.support + ".PageRegion(" + view + ")"
+	view = e.support + ".PageRegion(" + view + ")"
+	if len(layouts) == 0 {
+		return e.support + ".Document(" + view + ")"
 	}
 	for _, l := range slices.Backward(layouts) {
 		view = e.support + ".Wrap(" + e.call(l, vars) + ", " + view + ")"
@@ -445,7 +442,7 @@ func (e *emitter) paramTypes() []ParamType {
 	})
 	var out []ParamType
 	for _, u := range uses {
-		ref := e.typeRef(u.p)
+		ref := u.p.ref(e.typeAliases)
 		if u.p.pkg == "" || !slices.Contains(e.textTypes, ref) || slices.ContainsFunc(out, func(t ParamType) bool { return t.Ref == ref }) {
 			continue
 		}
@@ -492,19 +489,11 @@ func (e *emitter) reader(p param) string {
 	case p.rest:
 		return ""
 	case p.pkg != "":
-		return "templstackText[" + e.typeRef(p) + "]"
+		return "templstackText[" + p.ref(e.typeAliases) + "]"
 	case p.typ == "int":
 		return "templstackInt"
 	}
 	return "templstackString"
-}
-
-// typeRef writes the named type of p as the generated file refers to it.
-func (e *emitter) typeRef(p param) string {
-	if alias := e.typeAliases[p.pkg]; alias != "" {
-		return alias + "." + p.tname
-	}
-	return p.tname
 }
 
 type importSpec struct{ alias, path string }
@@ -551,7 +540,7 @@ func (e *emitter) imports(routes []*route, read []param) []importSpec {
 			e.typeAliases[p.pkg] = typeAlias(e.t.dirs[0].ImportPath, p.pkg)
 			specs = append(specs, importSpec{e.typeAliases[p.pkg], p.pkg})
 		}
-		e.textTypes = append(e.textTypes, e.typeRef(p))
+		e.textTypes = append(e.textTypes, p.ref(e.typeAliases))
 	}
 	slices.Sort(e.textTypes)
 	e.textTypes = slices.Compact(e.textTypes)
@@ -571,15 +560,16 @@ func (e *emitter) ref(f *fn) string {
 // not an int in canonical form means the path names no page. The
 // conversion runs inside the page, after the mux matched the pattern, so a
 // method other than GET or HEAD on the page's URL gets 405 from the mux
-// whatever the value. withTail selects the URL with the tail.
-func (e *emitter) convert(r *route, withTail bool) (vars map[string]string, code string) {
+// whatever the value. withTail selects the URL with the tail; fail is the
+// statement that answers a path whose parameter does not convert.
+func (e *emitter) convert(r *route, withTail bool, fail string) (vars map[string]string, code string) {
 	var b strings.Builder
 	vars = map[string]string{}
 	params := r.params
 	if r.tail != nil {
 		params = append(slices.Clip(params), *r.tail)
 	}
-	check := func() { fmt.Fprintf(&b, "\t\tif !%s {\n\t\t\t%s\n\t\t}\n", okName, e.fail) }
+	check := func() { fmt.Fprintf(&b, "\t\tif !%s {\n\t\t\t%s\n\t\t}\n", okName, fail) }
 	for i, p := range params {
 		tail := r.tail != nil && i == len(params)-1
 		switch {
@@ -596,7 +586,7 @@ func (e *emitter) convert(r *route, withTail bool) (vars map[string]string, code
 			fmt.Fprintf(&b, "\t\t%s, %s := %s(%s)\n", varName(i), okName, e.reader(p.param), pathValue(p.name))
 			check()
 		default:
-			fmt.Fprintf(&b, "\t\tif _, %s := %s(%s); !%s {\n\t\t\t%s\n\t\t}\n", okName, e.reader(p.param), pathValue(p.name), okName, e.fail)
+			fmt.Fprintf(&b, "\t\tif _, %s := %s(%s); !%s {\n\t\t\t%s\n\t\t}\n", okName, e.reader(p.param), pathValue(p.name), okName, fail)
 		}
 		if tail && withTail && p.optional {
 			vars[p.name] = "&" + vars[p.name]
@@ -611,8 +601,7 @@ func (e *emitter) convert(r *route, withTail bool) (vars map[string]string, code
 func (e *emitter) handler(r *route, withTail bool) {
 	b := &e.b
 	patterns := r.patterns(withTail)
-	e.fail = "http.NotFound(templstackW, " + reqName + ")\n\t\t\treturn"
-	vars, code := e.convert(r, withTail)
+	vars, code := e.convert(r, withTail, "http.NotFound(templstackW, "+reqName+")\n\t\t\treturn")
 	body := fmt.Sprintf("func(templstackW http.ResponseWriter, %s *http.Request) {\n%s\t\t%s\n\t}", reqName, code, e.call(r.page, vars, "templstackW", reqName))
 	protected := !r.page.open && !safe(r.page.methods)
 	behind, end := e.behind(r.page.dir)

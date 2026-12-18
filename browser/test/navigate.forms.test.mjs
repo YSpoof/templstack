@@ -3,14 +3,9 @@
 // left to the browser"; the leave guard and the link options apply.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 import { h } from "./fakeDom.mjs";
-import { origin, setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { origin, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { setup as setupApi } from "./navigateApiFake.mjs";
-
-const settle = async () => {
-  for (let i = 0; i < 5; i++) await setImmediate();
-};
 
 // FormData stands for the browser's: the name and value attributes of the
 // form's inputs, then the submitter's.

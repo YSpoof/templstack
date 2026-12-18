@@ -1,0 +1,10 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/guardhandles/admin/kit"
+
+// Through renders kit.Card, which renders kit.Profile.
+//
+//templstack:page
+templ Through() {
+	@kit.Card()
+}

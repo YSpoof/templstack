@@ -1,19 +1,9 @@
 package posts
 
-import (
-	"net/http"
-
-	"github.com/yspoof/templstack/ui"
-)
-
 // Post is the page for /posts/{id}. A post that does not exist fails with
-// 404, which renders the error page of the posts.
+// 404 in its resource, which renders the error page of the posts.
 //
 //templstack:page
 templ Post(id int) {
-	if title, ok := titles[id]; ok {
-		<h3 class="post">{ title }</h3>
-	} else {
-		@ui.Fail(http.StatusNotFound)
-	}
+	<h3 class="post">{ title.Get(ctx, id) }</h3>
 }

@@ -11,7 +11,13 @@ import (
 	"log"
 	"net/http"
 	"time"
+
+	"github.com/yspoof/templstack/ui"
 )
+
+// The pages are in the default document: ui.Lang gives its html element
+// the language of the page.
+func init() { ui.Lang("pt-BR") }
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "address to listen on")

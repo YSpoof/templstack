@@ -1,0 +1,37 @@
+package public
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignwrap/admin/kit"
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignwrap/wrap"
+)
+
+// WrapBlock renders admin's kit.Secret through wrap.Wrap in a block.
+templ WrapBlock() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@wrap.Wrap()
+	}
+}
+
+// ValueBlock gives wrap.Frame admin's kit.Secret as a value in a block.
+templ ValueBlock() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@wrap.Frame(kit.Secret())
+	}
+}
+
+// RowBlock lists rows of admin's kit.SecretRow, keyed by its key, in a
+// block that holds state.
+templ RowBlock(keys []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ n := State(ctx, 0) }}
+		<p>{ n.Get() }</p>
+		for _, k := range keys {
+			@kit.SecretRow(k)
+		}
+	}
+}

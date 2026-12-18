@@ -11,6 +11,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/yspoof/templstack/ui"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // About is the page for /about. It replaces the title and the description.
 //
 //templstack:page
@@ -31,6 +35,11 @@ func About() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/page_head.About"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
@@ -62,3 +71,8 @@ func About() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of about.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/page_head.About", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>About \\u00b7 Page head</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<meta name=\\\"description\\\" content=\\\"A page with a title and a description of its own.\\\">\";\n    hd.push([\"meta description\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>About</h1><p>This page has a title and a description of its own.</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+}

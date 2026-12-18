@@ -15,24 +15,17 @@ import (
 templ Todos() {
 	{{ title := State(ctx, "") }}
 	{{ answer := State(ctx, "") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Refresh</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Todos</h1>
-			<input type="text" class="title" placeholder="Something to do" { Bind(title)... }/>
-			<button class="add" { on.Click(func() { answer.Set(add.Call(title.Get())); if answer.Get() == "" { title.Set("") } })... } disabled?={ title.Get() == "" || add.Pending() }>Add</button>
-			<p class="answer">{ answer.Get() }</p>
-			<div class="list">
-				@list.Component()
-			</div>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Refresh</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Todos</h1>
+	<input type="text" class="title" placeholder="Something to do" { Bind(title)... }/>
+	<button class="add" { on.Click(func() { answer.Set(add.Call(title.Get())); if answer.Get() == "" { title.Set("") } })... } disabled?={ title.Get() == "" || add.Pending() }>Add</button>
+	<p class="answer">{ answer.Get() }</p>
+	<div class="list">
+		@list.Component()
+	</div>
 }
 
 // List renders the entries kept on the server. A checkbox calls the

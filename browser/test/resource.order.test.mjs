@@ -10,11 +10,8 @@ import { maxUnshown, resource, resourceCache } from "../resource.js";
 import { timersOf } from "../device.js";
 import { comment, makeDocument, testToken } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
-import { button, item, page0, resourcePage, respond, seen, text } from "./resourceFake.mjs";
+import { button, calls, click, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";
 
-const posts = "posts.list";
-const click = (p, i = 0) => p.html.querySelectorAll("button")[i].dispatch("click");
-const calls = (p) => p.requests.filter((r) => String(r.url).includes("/_templstack/call/"));
 const refreshed = (request, names = posts) => request.respond(200, "application/json", '["t",""]', "", { "X-Templstack-Resources": names });
 
 test("a refreshed set that nothing shows by its request is dropped, not kept with its old value", async (t) => {

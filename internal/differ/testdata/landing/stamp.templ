@@ -1,0 +1,9 @@
+package landing
+
+// Stamp is the page for /stamp: the time of the render that read the
+// resource, which differs between any two renders.
+//
+//templstack:page
+templ Stamp() {
+	<p id="at">{ Clock.Get(ctx) }</p>
+}

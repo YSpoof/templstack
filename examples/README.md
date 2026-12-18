@@ -32,7 +32,7 @@ Reading order for a newcomer:
 | [attributes](attributes) | reactive attributes, boolean and URL attributes, `If`, a details toggle, a `picture` | `docs/templates.md` |
 | [carousel](carousel) | a carousel with no script: `ScrollToChild` for Previous, Next and the dots, `on.ScrollEnd` with `e.ScrollLeft()` and `e.ClientWidth()` for the current dot, `on.Interval` autoplay paused by `on.PointerEnter`, a space shortcut with `on.NotEditable`, a menu at the pointer (`e.ClientX()`, `e.TargetMatches`), `ScrollIntoView(AlignCenter, Smooth)`, `RequestFullscreen` and `ui.ExitFullscreen`; a playlist read by `e.TargetData`, a menu anchored with `ShowPopoverAt`, lyrics centred with `ScrollToChild(i, AlignCenter, Smooth)` | `docs/refs.md`, `docs/expressions.md` |
 | [components](components) | components, children, one state per call of a component; a shared `Button` and `Dialog` that take handlers and a ref from their caller (`Join`) | `docs/templates.md` |
-| [cookies](cookies) | a preference kept in a cookie: `ui.SetCookie` in a procedure, `ui.Cookie` in a render | `docs/sessions.md` |
+| [cookies](cookies) | a preference kept in a cookie: `ui.SetCookie` in a procedure, `ui.Cookie` in a resource the page reads | `docs/sessions.md` |
 | [copy](copy) | a copy button with no script: `ui.CopyText` for the clipboard, `ui.After` for a "Copied" check that goes away after 2.5 seconds | `docs/browsercalls.md` |
 | [counter](counter) | signals, a derived value, a field bound to a signal | `docs/templates.md`, `docs/reactivity.md` |
 | [csp](csp) | a nonce-based content security policy around the handler | `docs/security.md` |
@@ -63,6 +63,7 @@ Reading order for a newcomer:
 | [lists](lists) | structs and slices in state: `Append`, `With`, `Without`, shown by a `for` loop the browser renders again | `docs/reactivity.md`, `docs/structure.md` |
 | [live](live) | a local tool: a job's progress in every open window through a live shard (`ui.Live`, `ui.Invalidate` from the job's goroutine), and a stop button that sends every window to `/stopped` and shuts the server down; an inbox per account on `/inbox` (`ui.Audience`, `ui.InvalidateFor`), a toast per account from a server event (`ui.NewEvent`, `ui.EmitFor`), and the job's progress from a restarting stream on the page's one live connection; a team's board on `/plans` whose handlers run to their end while the board renders again mid-call | `docs/liveshards.md`, `docs/serverevents.md`, `docs/streams.md`, `docs/shards.md` |
 | [live_layout](live_layout) | a layout fed by live data: a player bar whose position a restarting stream keeps current (`LiveState`), a live shard "now playing" a button invalidates, the page's scroll container in the layout; navigations between its pages keep the bar playing; the same bar under `State`, whose every navigation replaces the body | `docs/layouts.md`, `docs/streams.md`, `docs/liveshards.md` |
+| [live_resource](live_resource) | a live resource: a counter every open page shows (`ui.Live` on a resource), a button's procedure that adds one and calls `ui.Invalidate`: every page that shows it asks again, one request each, no page load | `docs/resources.md` |
 | [marks](marks) | the pending mark of a slow navigation and the current-page mark, shown by CSS | `docs/navigation.md` |
 | [middleware](middleware) | a `middleware.go` guarding a directory's pages, a procedure, a shard and the code below it, and a logger at the root marked `publiccode`, whose code stays public | `docs/server.md`, `docs/middleware.md` |
 | [money](money) | package functions in reactive expressions: `1.234,56` read into cents with `strings.Split`, `strings.ReplaceAll` and `ParseInt`, a line total rounded half up, `R$ 1.851,84`, the same Go on the server and in the browser | `docs/functions.md`, `docs/expressions.md` |
@@ -71,19 +72,20 @@ Reading order for a newcomer:
 | [optimistic](optimistic) | `SetOptimistic`: the new state at once, the server's answer after it, the old state back after a failure | `docs/reactivity.md` |
 | [own_worker](own_worker) | the application's own service worker: `serviceWorker.js` as `Source`, importing `version`, `buildFiles`, `publicFiles` | `docs/serviceworker.md` |
 | [page_head](page_head) | `ui.Head`: a title and a description per page | `docs/templates.md`, `docs/navigation.md` |
+| [page_modes](page_modes) | the modes of a page: SSR+CSR with `ui.Head`, a `Query` pager and an island; `csr=false` without the runtime; `ssr=false` rendered by the browser on its first load | `docs/pageviews.md` |
 | [params](params) | path parameters: string, typed, rest, optional, directory | `docs/routing.md` |
 | [prefetch](prefetch) | `data-templstack-preload`: `hover`, `visible`, `off` | `docs/navigation.md` |
 | [proc_policy](proc_policy) | the request policy of a procedure: `Overlap`, `Drop`, `Latest`, `Queue` | `docs/server.md` |
 | [procedures](procedures) | a server function called from a handler, `Pending`, `Failed` | `docs/server.md` |
-| [redirects](redirects) | `ui.Redirect`, `ui.Moved`, `cx.Redirect` after `ui.LocalPath`, `ui.AllowRedirect` | `docs/server.md`, `docs/securityanswers.md` |
+| [redirects](redirects) | `cx.Redirect` in a resource a page reads and in a procedure after `ui.LocalPath`, `ui.Moved`, `ui.AllowRedirect` | `docs/server.md`, `docs/securityanswers.md` |
 | [refresh](refresh) | `cx.Refresh` from a procedure, `x.Refresh()` in a handler; `ui.Refreshes(&list)`: the call's answer carries the list, one round trip | `docs/shards.md`, `docs/singleflight.md` |
 | [refs](refs) | element references: `Ref`, `Attr`, `Focus`, `Select`, `ShowModal`, `Close`, a dialog; `ElementByID` gives the focus back to a button of another shard | `docs/refs.md` |
+| [resources](resources) | a list read from a resource that follows a search box (`ui.Debounce`) and a page number in a block, a detail a handler waits for, `cx.Refresh` after an add with `ui.Refreshes`: the call's answer carries the list, `Pending`, `Failed` and a retry with `Refresh` | `docs/resources.md` |
 | [routing](routing) | pages from files, a path parameter, a layout, the error page | `docs/routing.md` |
 | [rules](rules) | `ui.Rules`: a redirect with a wildcard, one over a page followed in place, a header | `docs/rules.md` |
 | [runtime_events](runtime_events) | a page's own script on `templstack:shard` (set up inside the shard's elements after a render) and `templstack:error` (one message for any failed request); a bar on `data-templstack-busy` | `docs/shards.md`, `docs/server.md`, `docs/reference.md` |
 | [service_worker](service_worker) | the built-in service worker: the tree's generated `ServiceWorker`, files listed in `PublicFiles`, a web manifest | `docs/serviceworker.md` |
 | [sessions](sessions) | sign-in and sign-out: `ui.StartSession`, `ui.Session`, `ui.EndSession`, a store in memory | `docs/sessions.md` |
-| [resources](resources) | a list read from a resource that follows a search box (`ui.Debounce`) and a page number in a block, a detail a handler waits for, `cx.Refresh` after an add, `Pending`, `Failed` and a retry with `Refresh` | `docs/resources.md` |
 | [shard_options](shard_options) | when a shard asks the server: `ui.Debounce`, `ui.Every`, `Lazy` | `docs/shardoptions.md` |
 | [shard_state](shard_state) | state declared inside a shard, kept across its renders | `docs/shards.md` |
 | [shards](shards) | a shard with signal and plain arguments, two instances of it, `Pending` and `Failed` | `docs/shards.md` |
@@ -91,15 +93,16 @@ Reading order for a newcomer:
 | [single_page](single_page) | one page served with `ui.Page`, no route tree | `docs/templates.md` |
 | [slash](slash) | `//templstack:slash`: page addresses that end in `/`, the 308 of the other form followed in place, typed links and current marks, a file-like `robots.txt` and an endpoint that answers both forms | `docs/routing.md`, `docs/navigation.md` |
 | [snapshots](snapshots) | `Snapshot`: a draft kept with the history entry, back after a link or another site | `docs/reactivity.md`, `docs/navigation.md` |
-| [statuses](statuses) | `ui.Fail` in a page and a layout, `cx.Fail` in a procedure, an error page that shows the status, `ui.NotFound` | `docs/server.md`, `docs/routing.md` |
+| [statuses](statuses) | `cx.Fail` in a resource a page reads and in a procedure, `ui.Fail` in a layout, an error page that shows the status, `ui.NotFound` | `docs/server.md`, `docs/routing.md` |
 | [stored](stored) | `LocalStorage` and `SessionStorage`: favourites on every card and in a deferred grid, a second tab that follows, a tip closed for the tab | `docs/storedstate.md`, `docs/shards.md` |
-| [structure](structure) | `if`, `for` and `switch` that follow state with no request: a list filtered as you type with keyed rows, a panel made in the browser whose handler timer outlives it and whose `Effect` timer does not, a list from `LocalStorage`, rows with their own `State`, a block inside a shard, 1000 rows at `/many` | `docs/structure.md` |
 | [streams](streams) | `ui.NewStream1` and `Each`: values arriving one by one, `Pending`, `Failed`; a clock that stays open (`ui.NoLimit`, `ui.Restart`) | `docs/server.md` |
-| [styles](styles) | Tailwind CSS: `styles/app.css`, the built stylesheet, `@ui.Styles()` | `docs/styles.md` |
+| [structure](structure) | `if`, `for` and `switch` that follow state with no request: a list filtered as you type with keyed rows, a panel made in the browser whose handler timer outlives it and whose `Effect` timer does not, a list from `LocalStorage`, rows with their own `State`, a block inside a shard, 1000 rows at `/many` | `docs/structure.md` |
+| [styles](styles) | Tailwind CSS: `styles/app.css`, the built stylesheet, linked by the default document | `docs/styles.md` |
 | [toasts](toasts) | a toast stack with no script: `on.Flash` for the flash of an answer in place, `on.Failure` for a failed request, `ui.Flashed` for a redirect's, counted down by `on.Interval` | `docs/triggers.md`, `docs/sessions.md` |
 | [toggles](toggles) | `Class` and `Style` that follow state | `docs/reactivity.md` |
 | [transitions](transitions) | view transitions: navigations in place (`forward`, `back`) and a shard's update (`shard`), opted in with `data-templstack-transition`, animated in CSS | `docs/navigation.md`, `docs/shards.md` |
 | [triggers](triggers) | handlers for the time, a size and the viewport: `on.Interval`, `on.SizeChange`, `on.Visible` with `on.Once` | `docs/triggers.md` |
+| [universal](universal) | pages the server renders first and the browser on navigation, from the same templates: a list over a resource with a `Query` pager, rows as a component of another package with children and attributes, statements, loops, classes and formatted cells; a detail page with a route parameter, a ref, derived values, an editor bound field by field with a leave guard, a deferred island; procedures whose answers carry the list | `docs/pageviews.md` |
 | [uploads](uploads) | a form that takes files: `*multipart.FileHeader` fields, `ui.UploadLimit`, `Progress`, `Sent`, `Total`, `Cancel`, a rule per file | `docs/forms.md`, `docs/security.md` |
 | [url_state](url_state) | `Query`: a search term and a page number in the address, written back, set by back, forward and links; `QueryFlag`: a dialog open while the address holds `add` | `docs/urlstate.md`, `docs/navigation.md` |
 | [window_events](window_events) | `on.Window` and `on.Document` | `docs/reactivity.md` |
@@ -122,11 +125,15 @@ Copy the shape of `counter` (reactive), `procedures` (a server call),
   (`rules`), the tree's `ServiceWorker` (`service_worker`, `own_worker`) or
   `ui.Hosts` and `ui.PlainHTTP` (`listeners`).
 - `app.templ` holds the root of the route tree. As small as the feature
-  allows: one page when one page is enough, which then writes the whole
-  document with `@ui.Scripts()` in its head; a layout, navigation or more
-  pages only when the feature needs them. No styles unless the feature is
-  styles. Go code (procedures, shards, data) in a `.go` file named for what it
-  holds.
+  allows: one page when one page is enough, in the framework's default
+  document, its title set with `ui.Head` (a page never writes the document);
+  a layout, navigation or more pages only when the feature needs them. No
+  styles unless the feature is styles. Go code (resources, procedures,
+  shards, data) in a `.go` file named for what it holds.
+- Every page is universal: the browser renders it as the server does, so it
+  reads the request and its data through resources. A page that shows a
+  thing only the server does carries `//templstack:server` with the reason
+  after it (`marks`, `links`, `params`).
 - The generated Go is committed beside its sources: `NAME_templ.go`,
   `routes_templstack.go`, and whatever else `templstack generate` writes.
   Regenerate with `go run ./cmd/templstack generate examples/NAME`.

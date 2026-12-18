@@ -1,0 +1,249 @@
+{
+ "about": "A form written by a render in the browser (browser/formRender.js) as the server writes it for a render that shows no failed submission: forms, each form's descriptor (member d of a page's table); attrs, { f.Attrs()... } on a page at target; fields, { f.Field(path)... } with the generator's kind, in a render without a table, whose captures are inline as the browser writes them; errorFor, { f.ErrorFor(path)... }, quiet beside a role. The html is the server's, written by ui/formrender_test.go (UPDATE_GOLDEN=1), with the render's token as token; browser/test/formRender.test.mjs compares the browser's.",
+ "token": "TOKEN",
+ "forms": [
+  {
+   "name": "uiFormRender.plain",
+   "descriptor": [
+    "uiFormRender.plain",
+    false,
+    0,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "name": "uiFormRender.upload",
+   "descriptor": [
+    "uiFormRender.upload",
+    true,
+    1048576,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "name": "uiFormRender.secret",
+   "descriptor": [
+    "uiFormRender.secret",
+    false,
+    0,
+    null,
+    [
+     "Password"
+    ],
+    null,
+    null
+   ]
+  },
+  {
+   "name": "uiFormRender.shards",
+   "descriptor": [
+    "uiFormRender.shards",
+    false,
+    0,
+    null,
+    null,
+    [
+     "uiRefreshesTest.list"
+    ],
+    null
+   ]
+  },
+  {
+   "name": "uiFormRender.res",
+   "descriptor": [
+    "uiFormRender.res",
+    false,
+    0,
+    null,
+    null,
+    null,
+    [
+     "uiRefreshesTest.posts"
+    ]
+   ]
+  },
+  {
+   "name": "formsDirect",
+   "descriptor": [
+    "formsDirect",
+    false,
+    0,
+    [
+     "Cover",
+     "Files"
+    ],
+    null,
+    null,
+    null
+   ]
+  }
+ ],
+ "attrs": [
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "target": "/posts?page=2",
+   "html": " method=\"post\" action=\"/posts?page=2&amp;_form=uiFormRender.plain\" data-ts-form=\"TOKEN [&#34;uiFormRender.plain&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "3",
+   "target": "/posts/?_form=x&_key=1",
+   "html": " method=\"post\" action=\"/posts/?_form=uiFormRender.plain&amp;_key=3\" data-ts-form=\"TOKEN [&#34;uiFormRender.plain&#34;,0,&#34;3&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "q\"<&>'é  𝄞\\ /:",
+   "target": "/p",
+   "html": " method=\"post\" action=\"/p?_form=uiFormRender.plain&amp;_key=q%22%3C%26%3E%27%C3%A9%E2%80%A8%E2%80%A9%F0%9D%84%9E%5C+%2F%3A\" data-ts-form=\"TOKEN [&#34;uiFormRender.plain&#34;,0,&#34;q\\&#34;&lt;&amp;&gt;&#39;é  𝄞\\\\ /:&#34;]\""
+  },
+  {
+   "form": "uiFormRender.upload",
+   "key": "",
+   "target": "/up",
+   "html": " method=\"post\" action=\"/up?_form=uiFormRender.upload\" enctype=\"multipart/form-data\" data-ts-form=\"TOKEN [&#34;uiFormRender.upload&#34;,1048576]\""
+  },
+  {
+   "form": "uiFormRender.upload",
+   "key": "a&b",
+   "target": "/up?x=%22y%22",
+   "html": " method=\"post\" action=\"/up?x=%22y%22&amp;_form=uiFormRender.upload&amp;_key=a%26b\" enctype=\"multipart/form-data\" data-ts-form=\"TOKEN [&#34;uiFormRender.upload&#34;,1048576,&#34;a&amp;b&#34;]\""
+  },
+  {
+   "form": "uiFormRender.secret",
+   "key": "",
+   "target": "/signin",
+   "html": " method=\"post\" action=\"/signin?_form=uiFormRender.secret\" data-ts-form=\"TOKEN [&#34;uiFormRender.secret&#34;,0,&#34;&#34;,[],[&#34;Password&#34;]]\""
+  },
+  {
+   "form": "uiFormRender.secret",
+   "key": "k",
+   "target": "/signin",
+   "html": " method=\"post\" action=\"/signin?_form=uiFormRender.secret&amp;_key=k\" data-ts-form=\"TOKEN [&#34;uiFormRender.secret&#34;,0,&#34;k&#34;,[],[&#34;Password&#34;]]\""
+  },
+  {
+   "form": "uiFormRender.shards",
+   "key": "",
+   "target": "/",
+   "html": " method=\"post\" action=\"/?_form=uiFormRender.shards\" data-ts-form=\"TOKEN [&#34;uiFormRender.shards&#34;,0,&#34;&#34;,[],[],[&#34;uiRefreshesTest.list&#34;]]\""
+  },
+  {
+   "form": "uiFormRender.res",
+   "key": "",
+   "target": "/",
+   "html": " method=\"post\" action=\"/?_form=uiFormRender.res\" data-ts-form=\"TOKEN [&#34;uiFormRender.res&#34;,0,&#34;&#34;,[],[],[],[&#34;uiRefreshesTest.posts&#34;]]\""
+  },
+  {
+   "form": "uiFormRender.res",
+   "key": "<k>",
+   "target": "/",
+   "html": " method=\"post\" action=\"/?_form=uiFormRender.res&amp;_key=%3Ck%3E\" data-ts-form=\"TOKEN [&#34;uiFormRender.res&#34;,0,&#34;&lt;k&gt;&#34;,[],[],[],[&#34;uiRefreshesTest.posts&#34;]]\""
+  },
+  {
+   "form": "formsDirect",
+   "key": "",
+   "target": "/d",
+   "html": " method=\"post\" action=\"/d?_form=formsDirect\" data-ts-form=\"TOKEN [&#34;formsDirect&#34;,0,&#34;&#34;,[&#34;Cover&#34;,&#34;Files&#34;]]\""
+  },
+  {
+   "form": "formsDirect",
+   "key": "7",
+   "target": "/d",
+   "html": " method=\"post\" action=\"/d?_form=formsDirect&amp;_key=7\" data-ts-form=\"TOKEN [&#34;formsDirect&#34;,0,&#34;7&#34;,[&#34;Cover&#34;,&#34;Files&#34;]]\""
+  }
+ ],
+ "fields": [
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "kind": "value",
+   "html": " name=\"Title\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{}],&#34;Title&#34;,&#34;ts:uiFormRender.plain:Title&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Agree",
+   "kind": "checked",
+   "html": " name=\"Agree\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{}],&#34;Agree&#34;,&#34;ts:uiFormRender.plain:Agree&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Tags",
+   "kind": "",
+   "html": " name=\"Tags\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{}],&#34;Tags&#34;,&#34;ts:uiFormRender.plain:Tags&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Items.3.Name",
+   "kind": "value",
+   "html": " name=\"Items.3.Name\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,{}],&#34;Items.3.Name&#34;,&#34;ts:uiFormRender.plain:Items.3.Name&#34;]\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "kind": "hidden",
+   "html": " name=\"Title\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Agree",
+   "kind": "name",
+   "html": " name=\"Agree\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "q\"<&>'é 𝄞\\ /:",
+   "path": "Title",
+   "kind": "value",
+   "html": " name=\"Title\" data-ts-field=\"TOKEN [[&#34;uiFormRender.plain&#34;,&#34;q\\&#34;&lt;&amp;&gt;&#39;é 𝄞\\\\ /:&#34;,{}],&#34;Title&#34;,&#34;ts:uiFormRender.plain:q%22%3C%26%3E%27%C3%A9%E2%80%A8%F0%9D%84%9E%5C+%2F%3A:Title&#34;]\""
+  },
+  {
+   "form": "uiFormRender.secret",
+   "key": "",
+   "path": "Password",
+   "kind": "",
+   "html": " name=\"Password\" data-ts-field=\"TOKEN [[&#34;uiFormRender.secret&#34;,{}],&#34;Password&#34;,&#34;ts:uiFormRender.secret:Password&#34;]\""
+  },
+  {
+   "form": "uiFormRender.upload",
+   "key": "x",
+   "path": "Cover",
+   "kind": "",
+   "html": " name=\"Cover\" data-ts-field=\"TOKEN [[&#34;uiFormRender.upload&#34;,&#34;x&#34;,{}],&#34;Cover&#34;,&#34;ts:uiFormRender.upload:x:Cover&#34;]\""
+  }
+ ],
+ "errorFor": [
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "quiet": false,
+   "html": " aria-live=\"polite\" id=\"ts:uiFormRender.plain:Title\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "",
+   "path": "Title",
+   "quiet": true,
+   "html": " id=\"ts:uiFormRender.plain:Title\""
+  },
+  {
+   "form": "uiFormRender.plain",
+   "key": "a b/é\"<",
+   "path": "Items.0.Name",
+   "quiet": false,
+   "html": " aria-live=\"polite\" id=\"ts:uiFormRender.plain:a+b%2F%C3%A9%22%3C:Items.0.Name\""
+  }
+ ]
+}

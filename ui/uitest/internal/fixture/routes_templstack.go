@@ -131,37 +131,37 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	})))
 	templstackPage(templstackMux, "GET /members", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Members()
+		return templstackui.Document(templstackui.PageRegion(Members()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /signin", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return SignInPage()
+		return templstackui.Document(templstackui.PageRegion(SignInPage()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /signup", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return SignUpPage()
+		return templstackui.Document(templstackui.PageRegion(SignUpPage()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /steps", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Steps()
+		return templstackui.Document(templstackui.PageRegion(Steps()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /theme", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Theme()
+		return templstackui.Document(templstackui.PageRegion(Theme()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /welcome", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Welcome()
+		return templstackui.Document(templstackui.PageRegion(Welcome()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
+		return templstackui.Document(templstackui.PageRegion(Home()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -346,6 +346,13 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/data/guarded":        "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded.Index",
 		"/data/guarded/login":  "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded/login.Index",
 		"/data/shares/{token}": "github.com/yspoof/templstack/ui/uitest/internal/fixture/data/shares/share.Index",
+		"/members":             "github.com/yspoof/templstack/ui/uitest/internal/fixture.Members",
+		"/signin":              "github.com/yspoof/templstack/ui/uitest/internal/fixture.SignInPage",
+		"/signup":              "github.com/yspoof/templstack/ui/uitest/internal/fixture.SignUpPage",
+		"/steps":               "github.com/yspoof/templstack/ui/uitest/internal/fixture.Steps",
+		"/theme":               "github.com/yspoof/templstack/ui/uitest/internal/fixture.Theme",
+		"/welcome":             "github.com/yspoof/templstack/ui/uitest/internal/fixture.Welcome",
+		"/{$}":                 "github.com/yspoof/templstack/ui/uitest/internal/fixture.Home",
 	},
 })
 
@@ -393,7 +400,7 @@ func templstackSegments(r *http.Request) []string {
 
 // templstackE renders the error page of the root inside its layouts.
 func templstackE(templstackS []string, templstackStatus int) templstackc.Component {
-	return Missing(templstackStatus)
+	return templstackui.Document(templstackui.PageRegion(Missing(templstackStatus)))
 }
 
 // templstackString reads a string path value: any but . and .., which would

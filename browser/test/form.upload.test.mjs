@@ -10,7 +10,7 @@ import * as $ from "../expr.js";
 import { bindForm, form, formLimits, partFraming } from "../form.js";
 import { createOwner } from "../reactive.js";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
-import { SubmitEvent } from "./formFake.mjs";
+import { SubmitEvent, json } from "./formFake.mjs";
 import { resourceCache } from "../resource.js";
 
 // The platform's FormData, before the tests replace it.
@@ -84,7 +84,6 @@ const page = (t, { marker = '["upload",8388608]', errors = {} } = {}) => {
 };
 
 const rest = [0, 0n, 0n];
-const json = { "Content-Type": "application/json" };
 
 // Requirement "Multipart submission in place", scenario "Upload in place"
 // (the request): FormData of the form, files included, no Content-Type.

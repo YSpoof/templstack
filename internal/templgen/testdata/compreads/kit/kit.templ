@@ -1,0 +1,15 @@
+package kit
+
+// Panel reads cards by its first parameter, not by its second, and renders
+// Badge, which reads badges.
+templ Panel(n int, label string) {
+	{{ c := cards.Get(ctx, n) }}
+	<h2>{ c.Title } { label }</h2>
+	@Badge(n * 2)
+}
+
+// Badge reads badges by a constant and its parameter.
+templ Badge(n int) {
+	{{ b := badges.Get(ctx, "b", n+1) }}
+	<span>{ b }</span>
+}

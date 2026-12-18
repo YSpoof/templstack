@@ -1,11 +1,9 @@
 package main
 
 import (
-	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -21,43 +19,18 @@ func TestDevLoop(t *testing.T) {
 	dir := scratch(t)
 	writeFiles(t, dir, map[string]string{"main.go": tinyMain, "page.templ": tinyTemplate("v1")})
 
-	ctx, cancel := context.WithCancel(context.Background())
-	var stdout, stderr syncBuffer
-	done := make(chan int, 1)
-	go func() { done <- run(ctx, []string{"dev"}, dir, &stdout, &stderr) }()
-	var pids []int // every process the loop started, for the cleanup
-	t.Cleanup(func() {
-		cancel()
-		select {
-		case <-done:
-		case <-time.After(30 * time.Second):
-		}
-		for _, pid := range pids {
-			if alive(pid) {
-				syscall.Kill(pid, syscall.SIGKILL) // a recorded pid, never a name
-			}
-		}
-	})
-	const wait = 90 * time.Second // a build under the test cap is slow
-	step := func(what string, check func() bool) {
-		t.Helper()
-		if !within(wait, check) {
-			t.Fatalf("%s: not within %v\nstdout:\n%s\nstderr:\n%s", what, wait, stdout.String(), stderr.String())
-		}
-	}
+	d := startDev(t, dir)
 	current := func(page string) func() bool {
 		return func() bool {
-			pid, _, got, _ := started(stdout.String())
-			if got == page && pid != 0 && !slices.Contains(pids, pid) {
-				pids = append(pids, pid)
-			}
+			pid, _, got, _ := started(d.stdout.String())
+			d.record(pid)
 			return got == page
 		}
 	}
 
 	// The first build runs the program with TEMPLSTACK_DEV=1.
-	step("the first build starts the program", current("<p>v1</p>"))
-	first, dev, _, _ := started(stdout.String())
+	d.waitFor("the first build starts the program", current("<p>v1</p>"))
+	first, dev, _, _ := started(d.stdout.String())
 	if dev != "1" {
 		t.Errorf("TEMPLSTACK_DEV = %q in the program, want 1", dev)
 	}
@@ -68,52 +41,52 @@ func TestDevLoop(t *testing.T) {
 	// A template change regenerates and restarts: a new process, the new
 	// page, and the old one stopped.
 	writeFiles(t, dir, map[string]string{"page.templ": tinyTemplate("v2")})
-	step("a template change restarts the program", current("<p>v2</p>"))
-	second, _, _, _ := started(stdout.String())
+	d.waitFor("a template change restarts the program", current("<p>v2</p>"))
+	second, _, _, _ := started(d.stdout.String())
 	if second == first {
 		t.Error("the program was not restarted: same process id")
 	}
-	step("the old program is stopped", func() bool { return !alive(first) })
+	d.waitFor("the old program is stopped", func() bool { return !alive(first) })
 
 	// A failed build keeps the running program, and prints the documented
 	// lines. go:embed of a missing file fails the build, not the check.
 	writeFiles(t, dir, map[string]string{"main.go": strings.Replace(strings.Replace(tinyMain, "import (", "import (\n\t_ \"embed\"", 1), "func main() {", "//go:embed missing.txt\nvar missing string\n\nfunc main() {", 1)})
-	step("the build error is reported", func() bool {
-		return strings.Contains(stderr.String(), "templstack dev: build failed:") && strings.Contains(stderr.String(), "templstack dev: keeping the running application")
+	d.waitFor("the build error is reported", func() bool {
+		return strings.Contains(d.stderr.String(), "templstack dev: build failed:") && strings.Contains(d.stderr.String(), "templstack dev: keeping the running application")
 	})
-	if pid, _, page, n := started(stdout.String()); pid != second || page != "<p>v2</p>" || n != 2 || !alive(second) {
+	if pid, _, page, n := started(d.stdout.String()); pid != second || page != "<p>v2</p>" || n != 2 || !alive(second) {
 		t.Errorf("after a failed build: pid %d (want %d), page %q, %d starts (want 2), alive %v", pid, second, page, n, alive(second))
 	}
 
 	// A failed generation does the same, with its own line.
 	writeFiles(t, dir, map[string]string{"main.go": tinyMain, "page.templ": tinyTemplate("{ missing }")})
-	step("the generation error is reported", func() bool {
-		return strings.Contains(stderr.String(), "templstack dev: generate failed:") && strings.Contains(stderr.String(), "page.templ:4:7: undefined: missing")
+	d.waitFor("the generation error is reported", func() bool {
+		return strings.Contains(d.stderr.String(), "templstack dev: generate failed:") && strings.Contains(d.stderr.String(), "page.templ:4:7: undefined: missing")
 	})
-	if pid, _, _, n := started(stdout.String()); pid != second || n != 2 || !alive(second) {
+	if pid, _, _, n := started(d.stdout.String()); pid != second || n != 2 || !alive(second) {
 		t.Errorf("after a failed generation: pid %d (want %d), %d starts, alive %v", pid, second, n, alive(second))
 	}
 
 	// The fix restarts the program once more.
 	writeFiles(t, dir, map[string]string{"page.templ": tinyTemplate("v3")})
-	step("the fix restarts the program", current("<p>v3</p>"))
-	third, _, _, _ := started(stdout.String())
+	d.waitFor("the fix restarts the program", current("<p>v3</p>"))
+	third, _, _, _ := started(d.stdout.String())
 	if third == second {
 		t.Error("the fix did not restart the program")
 	}
-	step("the previous program is stopped", func() bool { return !alive(second) })
+	d.waitFor("the previous program is stopped", func() bool { return !alive(second) })
 
 	// Cancelling the context stops the program and the loop, with status 0.
-	cancel()
+	d.cancel()
 	select {
-	case status := <-done:
+	case status := <-d.done:
 		if status != 0 {
 			t.Errorf("status %d after the cancellation, want 0", status)
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("the loop did not stop after the cancellation")
 	}
-	step("the program is stopped with the loop", func() bool { return !alive(third) })
+	d.waitFor("the program is stopped with the loop", func() bool { return !alive(third) })
 }
 
 // With a package argument the named package is built and run, the
@@ -177,9 +150,7 @@ func TestDevTemplateOutsideBuiltPackage(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"other/other.templ": "package other\n\ntempl Other() {\n\t<p>changed</p>\n}\n"})
 	d.waitFor("a change below the directory restarts the program", func() bool {
 		s := lastStart(d.stdout.String())
-		if s.pid != 0 && !slices.Contains(d.pids, s.pid) {
-			d.pids = append(d.pids, s.pid)
-		}
+		d.record(s.pid)
 		return s.count == 3
 	})
 }

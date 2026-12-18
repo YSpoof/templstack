@@ -1,7 +1,7 @@
 package blockstops
 
 import (
-	"strings"
+	"fmt"
 
 	"github.com/a-h/templ"
 	"github.com/yspoof/templstack/on"
@@ -90,7 +90,7 @@ templ Stops(lvl level, name string, c templ.Component) {
 		@elsewhere()
 	}
 	if n.Get() > 11 {
-		@label("a") {
+		@c {
 			<b>c</b>
 		}
 	}
@@ -113,7 +113,7 @@ templ Stops(lvl level, name string, c templ.Component) {
 		<style>p{}</style>
 	}
 	if n.Get() > 18 {
-		<p class={ "a" }></p>
+		<p Class={ "a" }></p>
 	}
 	if n.Get() > 19 {
 		<p style={ "color:red" }></p>
@@ -128,10 +128,10 @@ templ Stops(lvl level, name string, c templ.Component) {
 		{{ a, b := 1, 2 }}
 		<p>{ a + b }</p>
 	}
-	for i := 0; i < n.Get(); i++ {
-		<p>row</p>
+	for k := range map[string]int{"a": n.Get()} {
+		<p>{ k }</p>
 	}
-	if m := n.Get(); m > 23 {
+	if m, k := n.Get(), 2; m > k {
 		<p>m</p>
 	}
 	switch v := any(n.Get()).(type) {
@@ -149,13 +149,13 @@ templ Stops(lvl level, name string, c templ.Component) {
 		<p>{ lvl }</p>
 	}
 	if n.Get() > 25 {
-		<p { on.Leave(func() {})... }></p>
+		<form { ConfirmLeave(n.Get() > 30, fmt.Sprint("x"))... } { on.Submit(func() {})... }></form>
 	}
 	if n.Get() > 26 {
 		@outside()
 	}
 	if n.Get() > 27 {
-		<p>{ upper(strings.ToUpper(name)) }</p>
+		<p>{ upper(fmt.Sprint(name)) }</p>
 	}
 	for _, x := range []string{"a"} {
 		<p>
@@ -304,5 +304,120 @@ templ Decides() {
 	{{ n := State(ctx, 0) }}
 	if n.Get() > 0 {
 		@ui.Fail(404)
+	}
+}
+
+// A component written in Go, in a block.
+templ GoWritten() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@written()
+	}
+}
+
+templ classItem() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		<p class={ "a", map[string]bool{"b": true} }></p>
+	}
+}
+
+// A derived value that reads no state, in a block.
+templ derivedConstant() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		{{ d := Derived(ctx, 5) }}
+		<p>{ d.Get() }</p>
+	}
+}
+
+templ attrsArg(a templ.Attributer) {
+	<p { a... }></p>
+}
+
+// Attributes from outside the block, passed on.
+templ passesAttrs(m templ.Attributes) {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@attrsArg(m)
+	}
+}
+
+// Spreads the browser cannot write: a computed key, an event key, a
+// named type's value, a Join.
+templ spreadStops(k string, lvl level) {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		<p { templ.Attributes{k: "v"}... }></p>
+	}
+	if n.Get() > 1 {
+		<p { templ.Attributes{"onclick": "x()"}... }></p>
+	}
+	if n.Get() > 2 {
+		<p { templ.Attributes{"data-l": lvl}... }></p>
+	}
+	if n.Get() > 3 {
+		<p { Join(templ.Attributes{"a": "b"})... }></p>
+	}
+}
+
+// HandChildren reads the children by hand: it stops.
+templ HandChildren() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ kids := templ.GetChildren(ctx) }}
+		@kids
+		@templ.GetChildren(ctx)
+	}
+}
+
+templ headInBlock() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@ui.Head() {
+			<title>Later</title>
+		}
+	}
+}
+
+// Attributes passed on that stop: a handler spread in a loop of the
+// component, a Go function's attributes spread, a component value made
+// with attributes that may hold a handler.
+templ attrsInRows(a templ.Attributer, items []string) {
+	for _, it := range items {
+		<p data-templstack-key={ it } { a... }>{ it }</p>
+	}
+}
+
+templ attrsArgStops(items []string) {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@attrsInRows(on.Click(func() { n.Set(1) }), items)
+	}
+	if n.Get() > 1 {
+		<p { linkAttrs()... }></p>
+	}
+	if n.Get() > 2 {
+		@attrsValue(on.Click(func() { n.Set(2) }))
+	}
+}
+
+templ attrsValue(a templ.Attributer) {
+	{{ v := attrsArg(a) }}
+	@v
+}
+
+// withActions renders the component of a field of its options.
+templ withActions(o modalOptions) {
+	<div>
+		@o.Actions
+	</div>
+}
+
+// A component in a field of a struct of a package variable.
+templ fieldComponent() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@shownOptions.Actions
 	}
 }

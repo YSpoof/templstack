@@ -23,8 +23,8 @@ import (
 
 // The live connection (design decisions 1, 3, 5, 8 and 10 of
 // add-live-shards, and add-server-events): POST livePath with the names of
-// the page's live shards, with the generation it saw of each, and of the
-// server events it listens to; the answer is a line of JSON per frame until
+// the page's live shards and live resources, with the generation it saw of
+// each, and of the server events it listens to; the answer is a line of JSON per frame until
 // the connection ends: refresh frames, server events and the frames of the
 // restarting streams attached to it (streamattach.go).
 
@@ -62,6 +62,7 @@ const (
 	liveFrameRefresh   = "refresh"
 	liveFrameEvent     = "event"
 	liveFrameNames     = "names"
+	liveFrameResource  = "resource"
 	liveFrameReconnect = "reconnect"
 )
 
@@ -73,7 +74,7 @@ var liveCappedLogged atomic.Int64
 // design's: the request checks of a shard request, then the total count,
 // before the body is read and before any middleware runs, so a flood
 // beyond it costs only the checks; then the body, then each name's tree
-// check and its shard's own chain.
+// check and its own chain (keptNames).
 func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection) {
 	rw.Header().Set("Cache-Control", "no-store")
 	if !checkPost(rw, r, protection, liveEndpoint, "") {
@@ -103,8 +104,8 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	_ = w.rc.SetWriteDeadline(time.Time{})
 	defer endDeadline(rc)
 	defer w.close() // before the handler returns: attached streams write no more
-	kept := keptNames(r, body.shards, body.events)
-	kept.listed, kept.w, kept.session = len(body.shards)+len(body.events), w, body.session
+	kept := keptNames(r, body)
+	kept.listed, kept.w, kept.session = len(body.shards)+len(body.resources)+len(body.events), w, body.session
 	conn = hub.register(kept)
 	// Registered before the first write, so a shutdown that begins right
 	// after it still ends the connection.
@@ -153,7 +154,7 @@ func requestSession(r *http.Request) string {
 // of its end.
 func serveFrames(ctx context.Context, w *liveWriter, c *liveConn, shutdown <-chan struct{}) string {
 	events := slices.Sorted(maps.Keys(c.events))
-	if !w.write(openFrame(c.names, events, c.id)) {
+	if !w.write(keptFrame(liveFrameOpen, c.names, events, c.id, c.withResources)) {
 		return "lost"
 	}
 	if c.listed > 0 && len(c.names) == 0 && len(events) == 0 {
@@ -194,7 +195,7 @@ func serveFrames(ctx context.Context, w *liveWriter, c *liveConn, shutdown <-cha
 				return "lost"
 			}
 			for _, f := range work.refreshes {
-				if !w.write(liveFrame(liveFrameRefresh, f.name, f.gen)) {
+				if !w.write(refreshFrame(f)) {
 					return "lost"
 				}
 			}
@@ -258,8 +259,8 @@ func (w *liveWriter) write(frame []byte) bool {
 
 // The forms of a connection's body and of an update's, for messages.
 const (
-	liveBodyForm  = `the body is {"shards": {NAME: GEN}, "events": [NAME]}, events optional`
-	namesBodyForm = `the body is {"conn": CONN, "token": TOKEN, "shards": {NAME: GEN}, "events": [NAME]}, events optional`
+	liveBodyForm  = `the body is {"shards": {NAME: GEN}, "resources": {NAME: GEN}, "events": [NAME]}, resources and events optional`
+	namesBodyForm = `the body is {"conn": CONN, "token": TOKEN, "shards": {NAME: GEN}, "resources": {NAME: GEN}, "events": [NAME]}, resources and events optional`
 )
 
 // liveIDForm is the form of a connection's id and of an update's token:
@@ -268,21 +269,25 @@ var liveIDForm = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
 
 // liveRequestBody is the body of a connection or of an update of its
 // names: the connection's id and the update's token, an update's only, the
-// live shards with the generation the page saw of each, and the server
-// events; and the session the request carried.
+// live shards and the live resources with the generation the page saw of
+// each, nil resources for a body without them, and the server events; and
+// the session the request carried.
 type liveRequestBody struct {
-	conn    string
-	token   string
-	shards  map[string]uint64
-	events  []string
-	session string
+	conn      string
+	token     string
+	shards    map[string]uint64
+	resources map[string]uint64
+	events    []string
+	session   string
 }
 
-// readLiveBody reads {"shards": {NAME: GEN, ...}, "events": [NAME, ...]},
-// with "conn": CONN and "token": TOKEN for an update, strictly, the events optional, the keys
-// in any order, to its end, so the server's background read runs without
-// a read deadline afterwards: at most liveMaxNames names of both kinds
-// together, each once, GEN a whole number from 0 to liveGenMax.
+// readLiveBody reads {"shards": {NAME: GEN, ...}, "resources": {NAME: GEN,
+// ...}, "events": [NAME, ...]}, with "conn": CONN and "token": TOKEN for an
+// update, strictly, the resources and the events optional, the keys in any
+// order, to its end, so the server's background read runs without a read
+// deadline afterwards: at most liveMaxNames names of the three kinds
+// together, each once in its kind, GEN a whole number from 0 to
+// liveGenMax.
 func readLiveBody(r io.Reader, update bool) (body liveRequestBody, err error) {
 	form := liveBodyForm
 	if update {
@@ -306,7 +311,9 @@ func readLiveBody(r io.Reader, update bool) (body liveRequestBody, err error) {
 		}
 		switch tok.String() {
 		case "shards":
-			body.shards, err = readLiveShards(dec, count)
+			body.shards, err = readLiveGens(dec, count, "an object of shards")
+		case "resources":
+			body.resources, err = readLiveGens(dec, count, "an object of resources")
 		case "events":
 			body.events, err = readLiveEvents(dec, count)
 		case "conn":
@@ -345,10 +352,10 @@ func readLiveID(dec *jsontext.Decoder, update bool, form string) (string, error)
 	return tok.String(), err
 }
 
-// readLiveShards reads the object of shards of a connection's body,
-// calling count for each name.
-func readLiveShards(dec *jsontext.Decoder, count func() error) (map[string]uint64, error) {
-	if err := expect(dec, '{', "an object of shards"); err != nil {
+// readLiveGens reads the object of shards or of resources of a
+// connection's body, what for its error, calling count for each name.
+func readLiveGens(dec *jsontext.Decoder, count func() error, what string) (map[string]uint64, error) {
+	if err := expect(dec, '{', what); err != nil {
 		return nil, err
 	}
 	sent := map[string]uint64{}
@@ -398,50 +405,63 @@ func readLiveEvents(dec *jsontext.Decoder, count func() error) ([]string, error)
 	return events, err
 }
 
-// keptNames returns what a connection of r keeps of sent, the live shards
-// with the generation the page saw of each, and of events, the server
-// events the page listens to, with the audience of each that has one:
-// those of live shards and declared events that r's handler serves and
-// whose own chain hands on a request to the item's path. Unknown, not
-// live, other-tree and refused names are left out alike. The cookies a
-// chain sets are dropped after each run, but for a deletion of the session
-// cookie; a run's failures are told before the first frame.
-func keptNames(r *http.Request, sent map[string]uint64, events []string) liveKept {
+// keptNames returns what a connection of r keeps of the names of body: of
+// its shards and resources, the live ones, under their keys in the hub
+// (liveResourceKey), with the generation the page saw of each, and of its
+// events, the server events the page listens to, with the audience of each
+// that has one: those of live shards, live resources and declared events
+// that r's handler serves and whose own chain hands on a request to the
+// item's path. Unknown, not live, other-tree and refused names are left
+// out alike. The cookies a chain sets are dropped after each run, but for a
+// deletion of the session cookie; a run's failures are told before the
+// first frame.
+func keptNames(r *http.Request, body liveRequestBody) liveKept {
 	fs := &failures{}
 	defer fs.report()
-	ctx := context.WithValue(r.Context(), failuresKey{}, fs)
-	kept := liveKept{shards: map[string]uint64{}, audiences: map[string]string{}, events: map[string]string{}}
-	for _, name := range slices.Sorted(maps.Keys(sent)) {
-		sh := lookupShard(name)
-		if sh == nil || !sh.live || !servedHere(ctx, shardEndpoint.key, name) {
-			continue
-		}
-		if audience, handed := handsOn(r.WithContext(ctx), shardEndpoint.key, name, shardPath+name, sh.audience); handed {
-			kept.shards[name] = sent[name]
+	r = r.WithContext(context.WithValue(r.Context(), failuresKey{}, fs))
+	kept := liveKept{names: map[string]uint64{}, audiences: map[string]string{}, events: map[string]string{}, withResources: body.resources != nil}
+	// keep keeps the live shard or resource of key, which the page saw at
+	// seen, when its chain hands on.
+	keep := func(kind, name, path, key string, seen uint64, audienceFn func(ctx context.Context) string) {
+		if audience, handed := handsOn(r, kind, name, path, audienceFn); handed {
+			kept.names[key] = seen
 			if audience != "" {
-				kept.audiences[name] = audience
+				kept.audiences[key] = audience
 			}
 		}
 	}
-	for _, name := range slices.Sorted(slices.Values(events)) {
-		ev := lookupEvent(name)
-		if ev == nil || !servedHere(ctx, eventKey, name) {
-			continue
+	for _, name := range slices.Sorted(maps.Keys(body.shards)) {
+		if sh := lookupShard(name); sh != nil && sh.live {
+			keep(shardEndpoint.key, name, shardPath+name, name, body.shards[name], sh.audience)
 		}
-		if audience, handed := handsOn(r.WithContext(ctx), eventKey, name, eventPath+name, ev.audience); handed {
-			kept.events[name] = audience
+	}
+	for _, name := range slices.Sorted(maps.Keys(body.resources)) {
+		if p, live := lookupLiveResource(name); live {
+			keep(resourceEndpoint.key, name, resourcePath+name, liveResourceKey(name), body.resources[name], p.audience)
+		}
+	}
+	for _, name := range slices.Sorted(slices.Values(body.events)) {
+		if ev := lookupEvent(name); ev != nil {
+			if audience, handed := handsOn(r, eventKey, name, eventPath+name, ev.audience); handed {
+				kept.events[name] = audience
+			}
 		}
 	}
 	return kept
 }
 
-// handsOn runs the chain of name, a live shard or a server event as kind
-// says, once for a copy of r with path, the item's own, and an empty body,
-// discarding its answer, and reports whether it handed the request on, and
-// the audience of the page by audienceFn (nil for none) for the context it
-// handed on. A panic of the chain, or a failed audience, is logged and
-// told, and refuses. The request record's cookies are restored afterwards.
+// handsOn runs the chain of name, a live shard, a live resource or a
+// server event as kind says, that the handler of r serves (servedHere:
+// else it refuses), once for a copy of r with path, the item's own, and an
+// empty body, discarding its answer, and reports whether it handed the
+// request on, and the audience of the page by audienceFn (nil for none)
+// for the context it handed on. A panic of the chain, or a failed
+// audience, is logged and told, and refuses. The request record's cookies
+// are restored afterwards.
 func handsOn(r *http.Request, kind, name, path string, audienceFn func(ctx context.Context) string) (audience string, handed bool) {
+	if !servedHere(r.Context(), kind, name) {
+		return "", false
+	}
 	var failed error
 	listen := func(_ http.ResponseWriter, r *http.Request) {
 		handed = true

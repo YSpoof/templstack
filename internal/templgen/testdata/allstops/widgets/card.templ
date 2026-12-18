@@ -1,0 +1,7 @@
+package widgets
+
+// Card has two stops of its own.
+templ Card(title string) {
+	{{ _, _ = title, title }}
+	<h2 style={ title }>{ title }</h2>
+}

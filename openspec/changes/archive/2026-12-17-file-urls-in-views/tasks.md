@@ -1,0 +1,15 @@
+# Tasks
+
+- [x] 1.1 A set's URL with a constant name is `$.file(ID)`: no capture, not reactive, in text too (`internal/transpile` `TestFileURL`)
+- [x] 1.2 The identity depends on the variable's package and name and the file's name only (`internal/transpile` `TestFileID`)
+- [x] 1.3 A name that is not constant, the call in a called function, and a set that is no package variable are refused (`internal/transpile` `TestRejected`, `testdata/rejected/files.go`)
+- [x] 2.1 `$.files` records addresses, `$.file` reads them and throws for an identity no module registered (`browser/test/exprFiles.test.mjs`)
+- [x] 3.1 The generated file registers the files its browser code names, in an init of its own; a form copied from a component of another package registers its file (`internal/templgen` `TestFileURLs`, `testdata/fileurls/fileurls.golden`)
+- [x] 3.2 A name that is not constant stops the view or the block with the rewrite, a set that is no package variable keeps the translator's refusal, a form that stops registers nothing (`TestFileURLs`: warnings and verdicts of `Dynamic`, `Picked`, `Given`, `Served`)
+- [x] 4.1 Registration panics at start-up with the template's position for a missing file, an unreadable name, a clash of identities and a set still nil, in production and in development (`ui` `TestRegisterFile`)
+- [x] 4.2 A module carries the addresses of the files its code names, in production and in development, and no other; code that names none is unchanged; an unregistered identity panics (`ui` `TestFilesInModules`)
+- [x] 4.3 A view's module names the files of its own code (`ui` `TestFilesInViewModule`)
+- [x] 4.4 A guarded package's files are in its code module and not in `exprs.js` (`ui` `TestFilesOfGuardedCode`)
+- [x] 5.1 Blocks that name files render in the browser as on the server, byte for byte (`internal/coherence/blocks` `TestFilesCoherence`)
+- [x] 5.2 A page's view that names files of sets renders as on the server (`internal/coherence/pages` `TestPagesCoherence`, page `/files`)
+- [x] 5.3 The page of `examples/files` has a view (`cmd/templstack` `TestExamplesExplainAll`, `testdata/examples_explainall.golden`)

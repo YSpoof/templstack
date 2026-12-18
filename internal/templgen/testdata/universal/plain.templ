@@ -1,0 +1,8 @@
+package universal
+
+// Plain has no browser runtime: it is exempt.
+//
+//templstack:page csr=false
+templ Plain() {
+	<p>{ viewer(ctx) }</p>
+}

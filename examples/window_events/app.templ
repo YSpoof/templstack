@@ -16,26 +16,19 @@ templ WindowEvents() {
 	{{ lastKey := State(ctx, "") }}
 	{{ online := State(ctx, true) }}
 	{{ changes := State(ctx, 0) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Window events</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Window events</h1>
-			<section
-				{ on.Window(on.KeyDown(func(e Event) { lastKey.Set(e.Key()) }))... }
-				{ on.Window(on.Offline(func() { online.Set(false) }))... }
-				{ on.Window(on.Online(func() { online.Set(true) }))... }
-				{ on.Document(on.VisibilityChange(func() { changes.Set(changes.Get() + 1) }))... }
-			>
-				<p>Press a key anywhere on the page. The last one: <kbd class="lastKey">{ If(lastKey.Get() == "", "none yet", lastKey.Get()) }</kbd></p>
-				<p>The browser is <strong class="network">{ If(online.Get(), "online", "offline") }</strong>.</p>
-				<p>The tab was hidden or shown <span class="changes">{ changes.Get() }</span> times.</p>
-			</section>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Window events</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Window events</h1>
+	<section
+		{ on.Window(on.KeyDown(func(e Event) { lastKey.Set(e.Key()) }))... }
+		{ on.Window(on.Offline(func() { online.Set(false) }))... }
+		{ on.Window(on.Online(func() { online.Set(true) }))... }
+		{ on.Document(on.VisibilityChange(func() { changes.Set(changes.Get() + 1) }))... }
+	>
+		<p>Press a key anywhere on the page. The last one: <kbd class="lastKey">{ If(lastKey.Get() == "", "none yet", lastKey.Get()) }</kbd></p>
+		<p>The browser is <strong class="network">{ If(online.Get(), "online", "offline") }</strong>.</p>
+		<p>The tab was hidden or shown <span class="changes">{ changes.Get() }</span> times.</p>
+	</section>
 }

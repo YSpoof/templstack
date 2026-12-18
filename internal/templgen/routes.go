@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"bytes"
 	"errors"
 	"go/ast"
 	"go/build"
@@ -71,7 +72,7 @@ func included(path string) bool {
 
 // hasPrefix reports whether the file at path starts with prefix.
 func hasPrefix(path, prefix string) bool {
-	content, err := os.ReadFile(path)
+	content, err := gosrc.ReadRegular(path)
 	return err == nil && strings.HasPrefix(string(content), prefix)
 }
 
@@ -105,7 +106,7 @@ func (g *Generator) RootPackage(root string) (files map[string][]byte, warnings 
 	}
 	files[routes.FileName] = out.WithImports(tablePackages(pkg.Types))
 	abs, _ := filepath.Abs(root) // routesSource made it absolute already
-	g.trees = append(g.trees, Tree{Root: abs, Pages: out.Pages()})
+	g.trees = append(g.trees, Tree{Root: abs, Pages: out.Pages(), Slash: bytes.Contains(out.Source, []byte("\tSlash: true,\n"))})
 	return files, warnings, nil
 }
 
@@ -114,6 +115,10 @@ func (g *Generator) RootPackage(root string) (files map[string][]byte, warnings 
 type Tree struct {
 	Root  string
 	Pages []routes.Page
+	// Slash tells that the tree's addresses end in a slash
+	// (//templstack:slash): its handler's TreeSpec says so, and the
+	// browser renders none of its views.
+	Slash bool
 }
 
 // Trees returns the route trees generated so far, sorted by root.
@@ -316,6 +321,7 @@ func PackageImports(dir string) ([]string, error) {
 		path := filepath.Join(dir, name)
 		switch {
 		case entry.IsDir(), entry.Type()&fs.ModeSymlink != 0: // links are not read, as in Package
+		case gosrc.Regular(path) != nil: // a named pipe or a device, which a read might never end
 		case strings.HasSuffix(name, TemplateExt):
 			t, err := tparser.Parse(path)
 			if err != nil {
@@ -332,7 +338,7 @@ func PackageImports(dir string) ([]string, error) {
 			}
 			add(path, []byte(b.String()))
 		case isGoFile(dir, name) && !IsOutput(name) && included(path):
-			src, err := os.ReadFile(path)
+			src, err := gosrc.ReadRegular(path)
 			if err != nil {
 				return nil, err
 			}
@@ -346,7 +352,7 @@ func PackageImports(dir string) ([]string, error) {
 // isGoFile reports whether name in dir is a non-test Go file that the
 // build includes on this platform.
 func isGoFile(dir, name string) bool {
-	if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+	if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || gosrc.Regular(filepath.Join(dir, name)) != nil {
 		return false
 	}
 	ok, err := build.Default.MatchFile(dir, name)
@@ -355,7 +361,7 @@ func isGoFile(dir, name string) bool {
 	}
 	if !build.Default.CgoEnabled {
 		// As go build and gosrc do: without cgo, cgo files are left out.
-		src, err := os.ReadFile(filepath.Join(dir, name))
+		src, err := gosrc.ReadRegular(filepath.Join(dir, name))
 		return err == nil && !gosrc.ImportsC(src)
 	}
 	return true

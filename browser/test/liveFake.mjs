@@ -1,6 +1,8 @@
 // The fakes of the live connection's tests (live.test.mjs,
 // runtime.live.test.mjs): a page whose live requests go to a streamed fake
-// and whose shard requests go to fakeFetch, with mock timers.
+// and whose shard requests go to fakeFetch, with mock timers. The shard
+// marker and the timers also serve the tests of a shard's timing and of
+// streams.
 import { mock } from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
 import { start } from "./testStart.mjs";
@@ -11,17 +13,21 @@ export const shard = (name, instance, words, payload, ...content) => [comment(`t
 export const cards = (gen = 7, instance = "1") => shard("tool.cards", instance, [`live=${gen}`], [], h("p", {}, "cards"));
 
 export const flush = async () => {
-  for (let i = 0; i < 6; i++) await settle();
+  for (let i = 0; i < 10; i++) await settle();
 };
 
 /**
- * withTimers mocks setTimeout and Math.random (0 by default).
+ * withTimers mocks setTimeout, or apis, and Math.random (0 by default).
  */
-export const withTimers = (t, random = 0) => {
-  mock.timers.enable({ apis: ["setTimeout"] });
+export const withTimers = (t, random = 0, apis = ["setTimeout"]) => {
+  mock.timers.enable({ apis });
   t.mock.method(Math, "random", () => random);
   t.after(() => mock.timers.reset());
 };
+/**
+ * withClock is withTimers with a fake Date too, for waits measured by it.
+ */
+export const withClock = (t) => withTimers(t, 0, ["setTimeout", "Date"]);
 export const tick = async (ms) => {
   mock.timers.tick(ms);
   await flush();

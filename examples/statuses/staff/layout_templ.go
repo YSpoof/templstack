@@ -16,10 +16,17 @@ import (
 )
 
 // Layout guards every page under /staff: without ?as= the status is 401, and
-// for a name other than the lead 403. Nothing of the page is sent: the error
-// page renders with the status, outside this layout, so the guard does not
-// apply to it. A real application knows who the visitor is from a session
-// (examples/sessions); a query value stands for it here.
+// for a name other than the lead 403. Nothing of the page is in the answer:
+// the error page renders with the status, outside this layout, so the guard
+// does not apply to it. A real application knows who the visitor is from a
+// session (examples/sessions); a query value stands for it here.
+//
+// A layout guards what the server renders, nothing else: the markup of the
+// pages below it is also in their views, public code the browser renders
+// from once views navigate (ui.ServerNavigation(false)), and a resource, a
+// procedure or a shard is reached without the layout. What only the lead may
+// read comes from a resource that checks the visitor, or the directory goes
+// behind a middleware, which guards its code too (examples/middleware).
 //
 //templstack:layout
 func Layout() templ.Component {

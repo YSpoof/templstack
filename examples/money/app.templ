@@ -16,22 +16,15 @@ templ Order() {
 	{{ qty := State(ctx, "1,5") }}
 	{{ answer := State(ctx, "") }}
 	{{ answers := State(ctx, 0) }}
-	<!DOCTYPE html>
-	<html lang="pt-BR">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Money</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Money</h1>
-			<label>Price <input type="text" class="price" { Bind(price)... }/></label>
-			<label>Quantity <input type="text" class="qty" { Bind(qty)... }/></label>
-			<p>Total: <output class="total">{ totalText(price.Get(), qty.Get()) }</output></p>
-			<p><span class="cents">{ lineCents(price.Get(), qty.Get()) }</span> cents</p>
-			<button class="confirm" { on.Click(func() { answer.Set(confirm.Call(price.Get(), qty.Get())); answers.Set(answers.Get() + 1) })... }>Ask the server</button>
-			<p>Server, answer <span class="answers">{ answers.Get() }</span>: <output class="answer">{ answer.Get() }</output></p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Money</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Money</h1>
+	<label>Price <input type="text" class="price" { Bind(price)... }/></label>
+	<label>Quantity <input type="text" class="qty" { Bind(qty)... }/></label>
+	<p>Total: <output class="total">{ totalText(price.Get(), qty.Get()) }</output></p>
+	<p><span class="cents">{ lineCents(price.Get(), qty.Get()) }</span> cents</p>
+	<button class="confirm" { on.Click(func() { answer.Set(confirm.Call(price.Get(), qty.Get())); answers.Set(answers.Get() + 1) })... }>Ask the server</button>
+	<p>Server, answer <span class="answers">{ answers.Get() }</span>: <output class="answer">{ answer.Get() }</output></p>
 }

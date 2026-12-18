@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,9 +30,7 @@ func siblingTree(t *testing.T) string {
 // generates in one run.
 func TestSiblingImportOnFreshTree(t *testing.T) {
 	dir := siblingTree(t)
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	for _, name := range []string{"components/card_templ.go", "pages/x_templ.go", "routes_templstack.go"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -51,9 +48,7 @@ func TestSiblingImportOnFreshTree(t *testing.T) {
 func TestImportCycle(t *testing.T) {
 	dir := copyOf(t, "testdata/routetree")
 	module := importPathOf(t, dir)
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	before := generated(t, dir)
 	routes, routesTime := fileState(t, filepath.Join(dir, "routes_templstack.go"))
 	writeFiles(t, dir, map[string]string{
@@ -75,28 +70,16 @@ func TestImportCycle(t *testing.T) {
 			t.Errorf("%s: %d files written for a package in the cycle", sub, len(files))
 		}
 	}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && isTemp(d.Name()) {
-			t.Errorf("temporary file left: %s", path)
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	noTemporaryFiles(t, dir)
 }
 
 // The second run over a tree generated in import order writes nothing.
 func TestSiblingTreeSecondRunWritesNothing(t *testing.T) {
 	dir := siblingTree(t)
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	first := generated(t, dir)
 	time.Sleep(10 * time.Millisecond)
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	sameFiles(t, generated(t, dir), first)
 }
 
@@ -109,10 +92,10 @@ func blogTree(t *testing.T) string {
 	writeFiles(t, dir, map[string]string{
 		"widgets/widgets.templ": "package widgets\n\n// Badge is a component.\ntempl Badge(text string) {\n\t<b>{ text }</b>\n}\n",
 		"lib/fmt.go":            "// Package lib is plain Go between two template packages.\npackage lib\n\nimport (\n\t\"github.com/a-h/templ\"\n\n\t\"" + module + "/widgets\"\n)\n\n// Label is a badge.\nfunc Label(text string) templ.Component { return widgets.Badge(text) }\n",
-		"blog/blog.templ":       "package blog\n\nimport \"" + module + "/lib\"\n\n// Blog reaches widgets only through lib.\n//\n//templstack:page\ntempl Blog() {\n\t@lib.Label(\"a\")\n}\n",
+		"blog/blog.templ":       "package blog\n\nimport \"" + module + "/lib\"\n\n// Blog reaches widgets only through lib.\n//\n//templstack:page\n//templstack:server lib.Label is written in Go\ntempl Blog() {\n\t@lib.Label(\"a\")\n}\n",
 		// zine imports lib and widgets, so it sees two versions of widgets
 		// if lib stays cached with old ones.
-		"zine/zine.templ": "package zine\n\nimport (\n\t\"" + module + "/lib\"\n\t\"" + module + "/widgets\"\n)\n\n// Zine uses both.\n//\n//templstack:page\ntempl Zine() {\n\t@lib.Label(\"a\")\n\t@widgets.Badge(\"b\")\n}\n",
+		"zine/zine.templ": "package zine\n\nimport (\n\t\"" + module + "/lib\"\n\t\"" + module + "/widgets\"\n)\n\n// Zine uses both.\n//\n//templstack:page\n//templstack:server lib.Label is written in Go\ntempl Zine() {\n\t@lib.Label(\"a\")\n\t@widgets.Badge(\"b\")\n}\n",
 	})
 	return dir
 }

@@ -14,17 +14,11 @@ import (
 //
 //templstack:page
 templ Steps() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<title>Steps</title>
-			@ui.Scripts()
-		</head>
-		<body>
-			@Stepper.Component()
-			@Pair.Component()
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Steps</title>
+	}
+	@Stepper.Component()
+	@Pair.Component()
 }
 
 // stepper shows its step, a signal of its own scope that starts at the

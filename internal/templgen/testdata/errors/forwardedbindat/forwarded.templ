@@ -1,0 +1,23 @@
+package forwardedbindat
+
+import (
+	"github.com/a-h/templ"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+type Row struct {
+	ID   int
+	Name string
+}
+
+// Page passes BindAt to a component, alone and in Join.
+templ Page() {
+	{{ rows := State(ctx, []Row{{ID: 1, Name: "a"}}) }}
+	@Box(BindAt(rows, 1, "Name"))
+	@Box(Join(BindAt(rows, 1, "Name")))
+}
+
+templ Box(attrs templ.Attributer) {
+	<input { attrs... }/>
+}

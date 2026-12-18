@@ -1,8 +1,6 @@
 package templgen
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -84,18 +82,9 @@ templ items(xs []string) {
 // row and no space after each: the function marks only those, and the
 // server writes RowsOpen and RowsClose around only those.
 func TestRowLists(t *testing.T) {
-	dir, err := os.MkdirTemp("testdata", "blockrows")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	if err := os.WriteFile(filepath.Join(dir, "rows.templ"), []byte(rowListsSource), 0o666); err != nil {
-		t.Fatal(err)
-	}
-	abs, _ := filepath.Abs(dir)
-	files, warnings, err := New().Package(abs)
-	if err != nil || len(warnings) > 0 {
-		t.Fatalf("%v %v", err, warnings)
+	_, files, warnings := generateSource(t, "rows.templ", rowListsSource)
+	if len(warnings) > 0 {
+		t.Fatal(warnings)
 	}
 	src := string(files["rows_templ.go"])
 	for _, want := range []struct {
@@ -127,10 +116,8 @@ func TestRowLists(t *testing.T) {
 }
 
 // rowKeyAfterStateSource holds rows whose key reads a variable declared
-// after the row's State: with :=, the key would be read before the variable
-// is declared, so the row is refused as a row without a key; with var, the
-// block stops earlier, at the statement (a block's {{ }} declares with :=
-// only), so no key reaches the function.
+// after the row's State, with := and with var: the key would be read before
+// the variable is declared, so the row is refused as a row without a key.
 const rowKeyAfterStateSource = `package rows
 
 import (
@@ -157,19 +144,7 @@ templ Later(xs []string) {
 `
 
 func TestRowKeyAfterState(t *testing.T) {
-	dir, err := os.MkdirTemp("testdata", "blockrows")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	if err := os.WriteFile(filepath.Join(dir, "rows.templ"), []byte(rowKeyAfterStateSource), 0o666); err != nil {
-		t.Fatal(err)
-	}
-	abs, _ := filepath.Abs(dir)
-	files, warnings, err := New().Package(abs)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, files, warnings := generateSource(t, "rows.templ", rowKeyAfterStateSource)
 	var got []string
 	for _, w := range warnings {
 		got = append(got, w.Error())
@@ -177,7 +152,7 @@ func TestRowKeyAfterState(t *testing.T) {
 	all := strings.Join(got, "\n")
 	for _, want := range []string{
 		"rows.templ:10:7: reads state but is rendered once on the server; the browser cannot render it again because its body " + stopRowState + " (at rows.templ:10:7)",
-		"rows.templ:17:7: reads state but is rendered once on the server; the browser cannot render it again because its body " + stopStatement + " (at rows.templ:19:7)",
+		"rows.templ:17:7: reads state but is rendered once on the server; the browser cannot render it again because its body " + stopRowState + " (at rows.templ:17:7)",
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("no warning %s in\n%s", want, all)

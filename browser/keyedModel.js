@@ -10,7 +10,7 @@
 import { check, decodeSignal, isIntText, isScalarType, signalInfo } from "./wire.js";
 import { untracked } from "./reactive.js";
 
-const zeros = { i: 0n, f: 0, t: "", b: false };
+export const zeros = { i: 0n, f: 0, t: "", b: false };
 const names = { i: "int", f: "float64", t: "string", b: "bool" };
 
 /**
@@ -46,6 +46,24 @@ const sharedView = (s, id, make, ctx) => {
 };
 
 /**
+ * rowOf returns the first row of list whose Key is key, or undefined. A list
+ * a signal holds is never changed in place (decoded values are frozen, and
+ * translated code and a view's write make a new one for every change), so
+ * its rows are indexed once, for every binding and render that reads it: a
+ * scan per read would be quadratic in the rows.
+ */
+const indexes = new WeakMap(); // list -> Key -> its first row
+export const rowOf = (list, key) => {
+  let index = indexes.get(list);
+  if (index === undefined) {
+    index = new Map();
+    for (const row of list) if (!index.has(row.Key)) index.set(row.Key, row);
+    indexes.set(list, index);
+  }
+  return index.get(key);
+};
+
+/**
  * rowView returns the signal-like object over the field of the first row of
  * rows with the key. Reads show the row's field, the field's zero value for a
  * key no row has. A write builds a new slice with that one row replaced and
@@ -53,7 +71,7 @@ const sharedView = (s, id, make, ctx) => {
  * layers are those of rows, the view's source.
  */
 const rowView = (rows, key, field, zero, ctx) => {
-  const find = (list) => list.find((row) => row.Key === key);
+  const find = (list) => rowOf(list, key);
   let reported = false;
   return {
     source: rows,
@@ -103,7 +121,7 @@ export const keyedTarget = ([entry, keyText, field], ctx) => {
   const key = keyType.kind === "i" ? BigInt(keyText) : keyText;
   const id = JSON.stringify([keyType.kind, keyText, field]);
   const zero = zeros[fieldType.kind];
-  const pick = (list) => list.find((row) => row.Key === key)?.[field] ?? zero;
+  const pick = (list) => rowOf(list, key)?.[field] ?? zero;
   return { s: sharedView(rows, id, () => rowView(rows, key, field, zero, ctx), ctx), root: rows, pick, kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
 };
 

@@ -1,0 +1,14 @@
+package allowed
+
+import "github.com/yspoof/templstack/ui"
+
+// Titled sets the title.
+//
+//templstack:page csr=false
+templ Titled() {
+	@ui.Head() {
+		<title>Titled</title>
+		<meta name="description" content="x"/>
+	}
+	<p>Titled</p>
+}

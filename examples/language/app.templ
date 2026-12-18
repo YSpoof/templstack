@@ -36,43 +36,45 @@ templ Layout() {
 // Profile is the page for /. Every bound control has an id, by which a
 // refresh finds it again: the name, a greeting the server writes in the
 // visitor's language, a details element with a checkbox, and a box per task,
-// its id from the task's key.
+// its id from the task's key. The texts, the tasks and the saved note come
+// from the resource profile, which reads the visitor's cookies.
 //
 //templstack:page
 templ Profile() {
+	{{ p := profile.Get(ctx) }}
 	{{ name := State(ctx, "") }}
-	{{ greeting := State(ctx, tr(ctx, "hello")) }}
+	{{ greeting := State(ctx, p.Hello) }}
 	{{ more := State(ctx, false) }}
 	{{ news := State(ctx, false) }}
-	{{ tasks := State(ctx, tasksOf(ctx)) }}
-	<h1>{ tr(ctx, "title") }</h1>
-	<p><label>{ tr(ctx, "name") } <input type="text" id="name" { Bind(name)... }/></label></p>
+	{{ tasks := State(ctx, p.Tasks) }}
+	<h1>{ p.Title }</h1>
+	<p><label>{ p.Name } <input type="text" id="name" { Bind(name)... }/></label></p>
 	<p><input type="text" id="greeting" { Bind(greeting)... }/></p>
 	<p class="greeting">{ greeting.Get() }, { name.Get() }!</p>
 	<details id="more" { Bind(more)... }>
-		<summary>{ tr(ctx, "more") }</summary>
-		<label><input type="checkbox" id="news" { Bind(news)... }/> { tr(ctx, "news") }</label>
+		<summary>{ p.More }</summary>
+		<label><input type="checkbox" id="news" { Bind(news)... }/> { p.News }</label>
 	</details>
-	<h2>{ tr(ctx, "tasks") }</h2>
+	<h2>{ p.TasksTitle }</h2>
 	<ul>
-		for _, task := range tasksOf(ctx) {
+		for _, task := range p.Tasks {
 			<li><label><input type="checkbox" id={ "task-" + strconv.Itoa(task.Key) } { BindAt(tasks, task.Key, "Done")... }/> { task.Name }</label></li>
 		}
 	</ul>
-	<button id="removeFirst" { on.Click(func() { removeFirst.Call() })... }>{ tr(ctx, "remove") }</button>
-	@NoteDialog()
+	<button id="removeFirst" { on.Click(func() { removeFirst.Call() })... }>{ p.Remove }</button>
+	@NoteDialog(p.Note, p.Save, p.SavedNote)
 }
 
 // NoteDialog is a modal dialog with a bound field: the note the server keeps
 // in a cookie. A refresh while it is open keeps it open, the text typed in
 // it and the focus; saving refreshes the page and closes it.
-templ NoteDialog() {
-	{{ note := State(ctx, ui.Cookie(ctx, "note")) }}
+templ NoteDialog(label, save, saved string) {
+	{{ note := State(ctx, saved) }}
 	{{ dialog := Ref(ctx) }}
-	<p id="savedNote">{ ui.Cookie(ctx, "note") }</p>
-	<button id="openNote" { on.Click(func() { dialog.ShowModal() })... }>{ tr(ctx, "note") }</button>
+	<p id="savedNote">{ saved }</p>
+	<button id="openNote" { on.Click(func() { dialog.ShowModal() })... }>{ label }</button>
 	<dialog id="noteDialog" { dialog.Attr()... }>
-		<p><label>{ tr(ctx, "note") } <input type="text" id="note" { Bind(note)... }/></label></p>
-		<button id="saveNote" { on.Click(func() { saveNote.Call(note.Get()); dialog.Close() })... }>{ tr(ctx, "save") }</button>
+		<p><label>{ label } <input type="text" id="note" { Bind(note)... }/></label></p>
+		<button id="saveNote" { on.Click(func() { saveNote.Call(note.Get()); dialog.Close() })... }>{ save }</button>
 	</dialog>
 }

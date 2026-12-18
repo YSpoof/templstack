@@ -150,12 +150,12 @@ test("signals of the instance's scope and of shards nested in it are sent", asyn
     reactive("c.0", [["10:0", "t", "other scope"]], "other scope"),
     reactive("c.0", [["1.1:0", "t", "nested scope"]], "nested scope"),
     reactive("c.0", [["1:2", "t", "mine"]], "mine"),
-    shard("a/b?", "1", [[0, "b", false], true]),
+    shard("A1.b-c_d", "1", [[0, "b", false], true]),
   );
   const { signals } = start(doc, table, { fetch });
   signals.get("0").set(true);
   await settle();
-  assert.equal(requests[0].url, serverUrl("/_templstack/shard/a%2Fb%3F"));
+  assert.equal(requests[0].url, serverUrl("/_templstack/shard/A1.b-c_d"));
   assert.deepEqual(requests[0].body, { instance: "1", args: [[0, "b", true], true], signals: { "1.1:0": ["t", "nested scope"], "1:2": ["t", "mine"] } });
 });
 

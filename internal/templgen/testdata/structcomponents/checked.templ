@@ -1,0 +1,10 @@
+package structcomponents
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/structcomponents/kit"
+
+// Checked calls kit.Checked, which compares a part with nil.
+//
+//templstack:page
+templ Checked() {
+	@kit.Checked(kit.ModalOptions{Title: "c", Actions: kit.Buttons("a"), Footer: kit.Buttons("b")})
+}

@@ -21,9 +21,7 @@ type fakeResource struct {
 // the test.
 func withFakeResources(t *testing.T) {
 	t.Helper()
-	tokens := MarkerTokens
-	MarkerTokens = false
-	t.Cleanup(func() { MarkerTokens = tokens })
+	withTokens(t, false)
 	old := ResourceOf
 	ResourceOf = func(c any) (string, []string, bool) {
 		q, ok := c.(fakeResource)

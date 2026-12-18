@@ -1,0 +1,28 @@
+package servermark
+
+import (
+	"context"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Comments renders on the server only: its body reads the request, which
+// the mark allows.
+//
+//templstack:server
+templ Comments(id string) {
+	<p>{ viewer(ctx) } { id }</p>
+}
+
+// Show calls the marked component in its page and in a block.
+//
+//templstack:page
+templ Show() {
+	{{ n := State(ctx, 0) }}
+	@Comments("x")
+	if n.Get() > 0 {
+		@Comments("y")
+	}
+}
+
+func viewer(ctx context.Context) string { return "ann" }

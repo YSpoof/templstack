@@ -15,41 +15,34 @@ templ Policies() {
 	{{ answer := State(ctx, "") }}
 	{{ next := State(ctx, 1) }}
 	{{ saved := State(ctx, "") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Procedure policies</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Procedure policies</h1>
-			<p>
-				<button class="like" { on.Click(func() { likes.Set(likes.Get() + like.Call()) })... }>Like</button>
-				<span class="likes">{ likes.Get() }</span> likes, every click counts (Overlap)
-			</p>
-			<p>
-				<button class="pay" { on.Click(func() { payments.Set(payments.Get() + pay.Call()) })... }>Pay</button>
-				<span class="payments">{ payments.Get() }</span> payments, a second click is dropped (Drop)
-				<span class="paying" hidden?={ !pay.Pending() }>paying…</span>
-			</p>
-			<p>
-				<input type="text" class="search" placeholder="Type quickly" { on.Input(func(e Event) { answer.Set(search.Call(e.Value())) })... }/>
-				<span class="answer">{ answer.Get() }</span> the latest query wins (Latest)
-			</p>
-			<p>
-				<button
-					class="save"
-					{ on.Click(func() {
-					n := next.Get()
-					next.Set(n + 1)
-					r := save.Call(n)
-					saved.Set(saved.Get() + Format(r) + " ")
-				})... }
-				>Save an edit</button>
-				<span class="saved">{ saved.Get() }</span> in the order they were made (Queue)
-			</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Procedure policies</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Procedure policies</h1>
+	<p>
+		<button class="like" { on.Click(func() { likes.Set(likes.Get() + like.Call()) })... }>Like</button>
+		<span class="likes">{ likes.Get() }</span> likes, every click counts (Overlap)
+	</p>
+	<p>
+		<button class="pay" { on.Click(func() { payments.Set(payments.Get() + pay.Call()) })... }>Pay</button>
+		<span class="payments">{ payments.Get() }</span> payments, a second click is dropped (Drop)
+		<span class="paying" hidden?={ !pay.Pending() }>paying…</span>
+	</p>
+	<p>
+		<input type="text" class="search" placeholder="Type quickly" { on.Input(func(e Event) { answer.Set(search.Call(e.Value())) })... }/>
+		<span class="answer">{ answer.Get() }</span> the latest query wins (Latest)
+	</p>
+	<p>
+		<button
+			class="save"
+			{ on.Click(func() {
+			n := next.Get()
+			next.Set(n + 1)
+			r := save.Call(n)
+			saved.Set(saved.Get() + Format(r) + " ")
+		})... }
+		>Save an edit</button>
+		<span class="saved">{ saved.Get() }</span> in the order they were made (Queue)
+	</p>
 }

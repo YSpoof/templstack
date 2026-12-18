@@ -14,3 +14,5 @@ forwarded.templ:28:26: a handler of package on can only be spread directly into 
 forwarded.templ:29:39: a trigger of package on can only be spread directly into an element, as <div { on.Visible(...)... }>, or passed to a component as an argument
 forwarded.templ:30:46: a handler of package on can only be spread directly into an element, as <button { on.Click(...)... }>, or passed to a component as an argument
 forwarded.templ:32:16: Bind cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; spread it directly on the element, and pass a component the signal
+forwarded.templ:34:7: BindField cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; spread it directly on the element, and pass a component the signal
+forwarded.templ:35:12: BindField cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; spread it directly on the element, and pass a component the signal

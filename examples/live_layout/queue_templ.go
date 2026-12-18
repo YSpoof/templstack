@@ -9,6 +9,10 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Queue is the page for /queue.
 //
 //templstack:page
@@ -29,6 +33,11 @@ func Queue() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/live_layout.Queue"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Queue</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -42,3 +51,8 @@ func Queue() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of queue.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/live_layout.Queue", "(() => {\nconst k0 = () => (b, v_page) => {\nlet o = \"\";\n{\n  const s1 = (80n);\n  for (let i1 = 0n; i1 < s1; i1++) {\n    const v_i = i1;\n    o += \"<p>\";\n    o += b.esc(((page) => page)(v_page));\n    o += \", line \";\n    o += b.esc(((i) => $.itoa($.add(i, 1n)))(v_i));\n  o += \"</p>\";\n  }\n}\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Queue</h1>\";\no += b.component(k0, (\"Queue\"));\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+}

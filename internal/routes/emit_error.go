@@ -125,12 +125,13 @@ func (c notFoundCase) condition() string {
 
 // pathCases returns the directories below the root, not groups, that a
 // switch on the path of an unknown page tests, each with chain, what serves
-// its paths, as key gives it: deeper directories
-// first, and among directories of one depth the more specific first, as
-// the mux prefers a literal segment to a parameter. A directory is left out
-// when what serves it is what serves the directory above and no other
-// directory tested before it could take its paths, so the generated code
-// holds no case that changes nothing.
+// its paths, as key gives it, in the order that makes the first case whose
+// test holds the directory that answers the path (caseOrder). A directory is
+// left out when what serves it is what serves the directory above and no
+// directory tested after it, served by something else, takes a path of its
+// own, so the generated code holds no case that changes nothing. Whatever
+// the key, the cases left pick what serves the same directory: the switch of
+// the error pages and that of the middleware never disagree on a path.
 func (e *emitter) pathCases(key func(*dir) string) []notFoundCase {
 	var all []notFoundCase
 	for _, d := range e.t.dirs[1:] {
@@ -139,41 +140,49 @@ func (e *emitter) pathCases(key func(*dir) string) []notFoundCase {
 			all = append(all, notFoundCase{d, segments, key(d)})
 		}
 	}
+	slices.SortStableFunc(all, caseOrder)
 	needed := map[*dir]bool{}
 	for _, c := range all {
 		needed[c.d] = c.chain != key(fallback(c.d))
 	}
 	for changed := true; changed; {
 		changed = false
-		for _, c := range all {
+		for i, c := range all {
 			if needed[c.d] {
 				continue
 			}
-			for _, o := range all {
-				if needed[o.d] && o.chain != c.chain && !isAncestor(o.d, c.d) && matchesPrefix(o.segments, c.segments) {
+			// Without its case, a path of c falls to the first case after
+			// it whose test holds: a directory above it, which serves it
+			// alike, or one beside it.
+			for _, o := range all[i+1:] {
+				if needed[o.d] && o.chain != c.chain && !isAncestor(o.d, c.d) && shareAPath(o.segments, c.segments) {
 					needed[c.d], changed = true, true
 					break
 				}
 			}
 		}
 	}
-	cases := slices.DeleteFunc(all, func(c notFoundCase) bool { return !needed[c.d] })
-	slices.SortStableFunc(cases, func(a, b notFoundCase) int {
-		if len(a.segments) != len(b.segments) {
-			return len(b.segments) - len(a.segments)
+	return slices.DeleteFunc(all, func(c notFoundCase) bool { return !needed[c.d] })
+}
+
+// caseOrder orders the directories whose URLs may start one path as the mux
+// prefers their patterns: at the first segment that is a literal in one and
+// a parameter in the other, the literal first; else the deeper first. So an
+// unknown path below a directory with a literal name is that directory's,
+// whatever parameter directories beside it reach as deep or deeper.
+func caseOrder(a, b notFoundCase) int {
+	for i := 0; i < len(a.segments) && i < len(b.segments); i++ {
+		switch aParam, bParam := isParam(a.segments[i]), isParam(b.segments[i]); {
+		case bParam && !aParam:
+			return -1
+		case aParam && !bParam:
+			return 1
 		}
-		for i := range a.segments {
-			aParam, bParam := isParam(a.segments[i]), isParam(b.segments[i])
-			switch {
-			case bParam && !aParam:
-				return -1
-			case aParam && !bParam:
-				return 1
-			}
-		}
-		return strings.Compare(strings.Join(a.segments, "/"), strings.Join(b.segments, "/"))
-	})
-	return cases
+	}
+	if len(a.segments) != len(b.segments) {
+		return len(b.segments) - len(a.segments)
+	}
+	return strings.Compare(strings.Join(a.segments, "/"), strings.Join(b.segments, "/"))
 }
 
 // fallback returns the directory whose case serves the paths of d when d
@@ -197,15 +206,12 @@ func isAncestor(a, d *dir) bool {
 	return false
 }
 
-// matchesPrefix reports whether the segments of pattern match the first
-// segments of the path that segments describes: a literal the same
-// literal, a parameter any segment.
-func matchesPrefix(pattern, segments []string) bool {
-	if len(pattern) > len(segments) {
-		return false
-	}
-	for i, s := range pattern {
-		if !isParam(s) && s != segments[i] {
+// shareAPath reports whether some path starts with the URLs of both
+// directories, given as segments: where both have a segment, they are the
+// same literal, or one is a parameter.
+func shareAPath(a, b []string) bool {
+	for i := 0; i < len(a) && i < len(b); i++ {
+		if !isParam(a[i]) && !isParam(b[i]) && a[i] != b[i] {
 			return false
 		}
 	}

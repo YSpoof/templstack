@@ -34,9 +34,10 @@ func BindAtContentRef[R any, K ~int | ~string](ctx context.Context, rows rx.Sign
 	return fieldContent(ctx, bindAt, rowField(rows.Get(), key, field), options, rows, key, field)
 }
 
-// fieldAttrs returns what BindAtRef and BindFieldRef write for the field
-// value v: its state, value with v's text form or checked for a bool, then
-// the marker over captures. call names the binding in the panics.
+// fieldAttrs returns what BindRef, BindAtRef and BindFieldRef write for the
+// bound value v: its state, value with v's text form or checked for a bool,
+// then the marker over captures, the signal first. call names the binding
+// in the panics.
 func fieldAttrs(ctx context.Context, call string, v reflect.Value, options []rx.BindOption, captures ...any) templ.Attributer {
 	var attrs templ.OrderedAttributes
 	if checkbox(call, v, options) {

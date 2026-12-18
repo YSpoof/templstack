@@ -17,32 +17,25 @@ templ Toggles() {
 	{{ highlight := State(ctx, true) }}
 	{{ percent := State(ctx, 40) }}
 	{{ more := State(ctx, true) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Toggles</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Toggles</h1>
-			<p>
-				<label><input type="checkbox" class="highlight" { Bind(highlight)... }/> highlight</label>
-				<span { Class("toggled", "on", highlight.Get())... } { Style("", "font-weight", If(highlight.Get(), "bold", ""))... }>toggled</span>
-			</p>
-			<p>
-				<input type="range" class="percent" min="0" max="100" { Bind(percent)... }/>
-				<span class="label">{ percent.Get() }%</span>
-			</p>
-			<div class="track" style="width: 200px; background: #ddd">
-				<div { Class("bar", "full", percent.Get() == 100)... } { Style("height: 1em; background: teal", "width", Format(percent.Get())+"%")... }></div>
-			</div>
-			<details class="more" { Bind(more)... }>
-				<summary>more</summary>
-				<button type="button" class="close" { on.Click(func() { more.Set(false) })... }>close</button>
-			</details>
-			<p class="state">open: { more.Get() }</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Toggles</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Toggles</h1>
+	<p>
+		<label><input type="checkbox" class="highlight" { Bind(highlight)... }/> highlight</label>
+		<span { Class("toggled", "on", highlight.Get())... } { Style("", "font-weight", If(highlight.Get(), "bold", ""))... }>toggled</span>
+	</p>
+	<p>
+		<input type="range" class="percent" min="0" max="100" { Bind(percent)... }/>
+		<span class="label">{ percent.Get() }%</span>
+	</p>
+	<div class="track" style="width: 200px; background: #ddd">
+		<div { Class("bar", "full", percent.Get() == 100)... } { Style("height: 1em; background: teal", "width", Format(percent.Get())+"%")... }></div>
+	</div>
+	<details class="more" { Bind(more)... }>
+		<summary>more</summary>
+		<button type="button" class="close" { on.Click(func() { more.Set(false) })... }>close</button>
+	</details>
+	<p class="state">open: { more.Get() }</p>
 }

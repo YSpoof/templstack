@@ -126,7 +126,7 @@ func pageForm(path []string) string {
 func notPages(routes []*route) []string {
 	var out []string
 	for _, h := range routes {
-		if h.page.kind != handlerKind || len(h.methods()) > 0 && !slices.Contains(h.methods(), "GET") {
+		if h.page.kind != handlerKind || !answersGet(h) {
 			continue
 		}
 		for _, hv := range h.variants() {
@@ -162,6 +162,7 @@ func (t *tree) check() []*route {
 	}
 	var routes []*route
 	for _, page := range t.pages {
+		t.checkMode(page)
 		if r := t.route(page); r != nil && !t.conflicts(r, routes) {
 			routes = append(routes, r)
 		}
@@ -191,9 +192,11 @@ func (t *tree) checkPublicCode(d *dir) {
 }
 
 // sharedURLs reports two directories that are not groups and have the same
-// URL, through a group or parameters of other names, but other error pages
-// for the paths below it: which one an unknown path reaches would depend
-// on the directories' names.
+// URL, through a group, parameters of other names or names that differ in
+// '_' and '-', but other error pages or other middleware for the paths
+// below it: which one an unknown path reaches would depend on the
+// directories' names, and an unknown path below a guarded directory could
+// be answered outside its guard.
 func (t *tree) sharedURLs() {
 	seen := map[string]*dir{}
 	for _, d := range t.dirs[1:] {
@@ -201,12 +204,7 @@ func (t *tree) sharedURLs() {
 			continue
 		}
 		segments, _ := t.dirURL(d.Rel)
-		for i, s := range segments {
-			if isParam(s) {
-				segments[i] = "{}"
-			}
-		}
-		url := "/" + strings.Join(segments, "/")
+		url := pageForm(segments)
 		other := seen[url]
 		if other == nil {
 			seen[url] = d
@@ -215,6 +213,10 @@ func (t *tree) sharedURLs() {
 		if !slices.Equal(errorChain(d), errorChain(other)) {
 			t.errorAt(d.Files[0].Syntax.Package, "directory "+d.Rel+" has the URL "+url+", as directory "+other.Rel+" has, but other error pages serve the paths below it, "+
 				"so which one an unknown path below "+url+" gets would depend on the directories' names: put the error page in a directory above both, or give one of them another URL")
+		}
+		if !slices.Equal(middlewareOf(d), middlewareOf(other)) {
+			t.errorAt(d.Files[0].Syntax.Package, "directory "+d.Rel+" has the URL "+url+", as directory "+other.Rel+" has, but other middleware serves it, "+
+				"so which one runs for an unknown path below "+url+" would depend on the directories' names: put the middleware in a directory above both, or give one of them another URL")
 		}
 	}
 }
@@ -455,6 +457,13 @@ func (t *tree) route(page *fn) *route {
 			t.errorAt(page.pos, "the URL of "+page.describe()+" would hold the segment "+s+": file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'")
 			return nil
 		}
+	}
+	// The whole name is checked too, also when a parameter stands for the
+	// file's segment and for what follows the last dot: the links file
+	// writes it in a comment, where a line break would end the comment.
+	if !validSegment(segment(page.file)) {
+		t.errorAt(page.pos, "file "+strconv.Quote(page.file)+" of "+page.describe()+": file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'")
+		return nil
 	}
 	for i := range r.params {
 		r.params[i].used = takes(page, r.params[i].name) || takenBy(r.layouts, r.params[i].name)

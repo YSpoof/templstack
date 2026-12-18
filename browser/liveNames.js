@@ -2,7 +2,8 @@
 // the live names of a page change while its connection is open (live.js),
 // a region swapped under kept layouts, the page sends the whole new set
 // with a random token, POST /_templstack/live/names, and the connection
-// writes ["names", [KEPT...], [EVENTS...], BOUND, TOKEN] at the point where
+// writes ["names", [KEPT...], [EVENTS...], BOUND, TOKEN] (and
+// [RESOURCES...] when the update listed live resources) at the point where
 // its frames change from the old names to the new. One update is under way
 // at a time; a names frame without its token is not the page's (whoever
 // holds the connection's id may send an update).
@@ -40,12 +41,14 @@ export const sendNames = async (fetch, mine, update, body, wait) => {
 
 /**
  * takeNames ends the update under way of mine whose names frame line is,
- * the one with its token, and returns it, { key, listed, token }; null for
- * a names frame mine did not ask for.
+ * the one with its token, of five elements, six when the update listed
+ * resources, and returns it, { key, listed, token }; null for a names
+ * frame mine did not ask for.
  */
 export const takeNames = (mine, line) => {
   const update = mine.pending;
-  if (update === null || line.length !== 5 || line[4] !== update.token) return null;
+  const length = (update?.listed.resources ?? []).length > 0 ? 6 : 5;
+  if (update === null || line.length !== length || line[4] !== update.token) return null;
   mine.pending = null;
   return update;
 };

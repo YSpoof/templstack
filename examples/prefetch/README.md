@@ -1,8 +1,9 @@
 # Prefetch
 
 A page can be fetched before its link is clicked, so the click shows it at
-once. It is off by default: `data-templstack-preload` on a link, or on any
-ancestor of it, chooses when.
+once. By default a link is fetched when the mouse button goes down on it:
+`data-templstack-preload` on a link, or on any ancestor of it, chooses an
+earlier moment (`hover`, `visible`) or none (`off`).
 
 Run it from the repository's root and open <http://127.0.0.1:8080>:
 

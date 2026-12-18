@@ -20,8 +20,10 @@ no page: it loads as a document and meets the server's redirect or 404. One
 final slash, not the root's, is left out before matching: `/posts/` and
 `/posts` are the page `/posts` in either form of tree (docs/routing.md,
 "Trailing slash"), the server redirects the other form, and the runtime
-follows that redirect in place, so the address bar ends at the tree's form.
-The browser need not know the form. Until the list
+follows that redirect in place, so the address bar ends at the tree's form
+(a destination the browser's rule refuses, a backslash or more than 4096
+bytes, is answered as a plain HTTP redirect, and the runtime loads it as a
+document). The browser need not know the form. Until the list
 has loaded, links load as documents. Before the page is ready
 (`data-templstack="ready"`, set once `navigate.js` is installed or failed to
 load), links and GET forms load as documents, and a redirect answer or
@@ -60,7 +62,7 @@ runtime's, then reloads the page once, when it is shown, under the same limit
 of one reload a minute per tab. A page rendered for a POST (a form's
 submission) has no such script, so a reload never sends the form again.
 Avoid the case instead: roll a framework upgrade out with session affinity
-or cut over at once (`docs/server.md`, Deploying).
+or cut over at once (`docs/deploying.md`).
 
 A click fetches the destination and replaces the document's head region (its
 title and description) and body (the page region alone, when the layouts are the
@@ -99,11 +101,27 @@ and reports nothing (`browser/test/workerRegister.test.mjs`: "a page on plain HT
 where the browser offers no service workers, registers nothing and reports
 nothing").
 
-Prefetch is off by default. `data-templstack-preload="hover"` on a link or an
-ancestor fetches the destination when the pointer rests on the link for 80 ms or
-on touch start; a click within 30 seconds uses it; nothing is fetched when the
+By default a link followed in place is fetched ahead on press: when the primary
+button of a mouse or a pen goes down on it without modifier keys. A click fires
+on release, 50 to 150 ms later for a mouse, and uses the page fetched meanwhile.
+A press that does not become a click (a drag, the pointer moved off the link, a
+handler that prevents the navigation) costs one request whose page is kept, as
+any prefetch, for 30 seconds. A touch start does not fetch by default: it cannot
+tell a tap from the start of a scroll. A link whose route the browser renders
+from a view (`views` in `pages.js`, experimental) is not fetched on press: its
+click sends the view's request, no `GET`. One marked `hover` or `visible` is
+fetched on those triggers (not on press), and its click takes that answer.
+Once `pages.js` names views, a link written in the other form of its page's
+address (`/y` in a tree whose addresses end in a slash, `/x/` in another) is
+fetched ahead at the address the server answers, `/y/` or `/x`, where its click
+asks too: one request for both, not the redirect and then the page.
+
+`data-templstack-preload="hover"` on a link or an ancestor also fetches the
+destination when the pointer rests on the link for 80 ms or on touch start; a
+click within 30 seconds uses it; nothing is fetched, on press either, when the
 visitor asked to save data. `data-templstack-preload="off"` on a link or any
-ancestor turns it off; a `hover` below it does not turn it on again. A procedure
+ancestor turns every prefetch off, the press's included (on `html` or `body`:
+for the whole page); a `hover` below it does not turn it on again. A procedure
 call or shard request empties the fetched pages, when sent and when answered,
 and so does the tab shown again (`visibilitychange`): a sign-in or sign-out,
 here or in another tab, is never hidden by a page fetched before it
@@ -114,8 +132,9 @@ it for 80 ms (`:focus-visible`; a focus a pointer gave does not count, its click
 follows anyway). `data-templstack-preload="visible"` fetches on all of those and
 also once the link has been in the viewport for 200 ms, at most once per page
 shown, with low request priority where the browser has it; links in a shard's
-new content are watched too. Any other value, empty included, fetches nothing.
-At most 2 prefetches are under way at once, those of a pointer, a touch or a
+new content are watched too. Any other value, empty included, fetches on press
+only, as no value does.
+At most 2 prefetches are under way at once, those of a pointer, a press, a touch or a
 focus before the waiting `visible` ones, and at most 8 `visible` ones per page
 shown; what still waits is dropped when a navigation starts. On a connection
 the browser reports as `slow-2g` or `2g`, `visible` acts as `hover`. Nothing is
@@ -127,7 +146,9 @@ page on the server as a click would, so pages must be safe to fetch (`GET`), and
 list of results.
 
 A prefetch carries `X-Templstack-Prefetch: 1` beside `X-Templstack-Navigate: 1`,
-so a server can leave it out of its page views, analytics and rate limits. It
+the press's included, so a server can leave it out of its analytics and rate
+limits. Most mouse navigations now arrive as one: their click sends no second
+request, so a page view counted only without the header misses them. It
 must not answer it differently: a prefetched answer is shown as the page when
 the visitor clicks. The one exception is `204 No Content` without
 `X-Templstack-Redirect`: "not fetched ahead". The runtime drops it, reports
@@ -143,8 +164,8 @@ with `visible` without any intent, and pages fetched ahead are kept for up to
 every other change are procedure calls or form submissions
 (`docs/sessions.md`). Whether a link is watched for `visible` is decided once,
 when its part of the page is bound: a `data-templstack-preload="visible"` that
-a binding sets later on the link or an ancestor is not watched; hover, focus
-and touch read the attribute when they happen.
+a binding sets later on the link or an ancestor is not watched; hover, press,
+focus and touch read the attribute when they happen.
 
 The destination loads as a document when the network fails, the response is not
 HTML, its body holds a `noscript` (parsed with scripting off, as navigation
@@ -539,58 +560,8 @@ swap it in place, keeping what the visitor entered: `docs/refresh.md`.
 
 ## View transitions
 
-A navigation in place can be animated from CSS alone. Opt in with
-`data-templstack-transition`:
-
-```templ
-<html lang="en" data-templstack-transition>
-```
-
-```css
-html:active-view-transition-type(forward)::view-transition-new(root) { animation: 250ms both from-right; }
-html:active-view-transition-type(back)::view-transition-new(root) { animation: 250ms both from-left; }
-@keyframes from-right { from { transform: translateX(2rem); opacity: 0; } }
-@keyframes from-left { from { transform: translateX(-2rem); opacity: 0; } }
-```
-
-- Who decides: a navigation started by a link or a GET form, the link (form)
-  and its ancestors, `html` included; one without (back, forward, `ui.Go`,
-  `ui.Replace`, `ui.Back`, a redirect), the `html` element. Any value but
-  `off` turns it on; `off` on the element or an ancestor wins. The page being
-  left decides; the destination's `html` decides its own later navigations.
-- The runtime runs the swap inside `document.startViewTransition` with the
-  type `back` for a traversal to an earlier entry (`ui.Back` included) and
-  `forward` for any other navigation, under both drivers (the History driver
-  records each entry's order in its mark). It names nothing but kept
-  elements; CSS names and animates (`view-transition-name`,
-  `::view-transition-*`, `:active-view-transition-type()`).
-- Nothing is animated without the API, when the visitor prefers reduced
-  motion, in a hidden tab, when the browser animated the traversal itself (a
-  swipe back), for moves that keep the page (a fragment), and for every
-  document load (a page of another build, a failed fetch, the reload of a
-  stale page). A transition the browser does not start within 500 ms (no
-  frame rendered: headless Chrome under a virtual time budget, a minimised
-  window) is abandoned, and the page is shown without it.
-- The leave guard asks before anything starts. Inside the transition's update
-  the runtime swaps the page, binds it, ends the loading marks and scrolls, so
-  the new state is captured complete. The navigation is done when the update
-  ran, not when the animation ends: `templstack:navigate` fires and the next
-  click may start at once, which skips the running animation.
-- The new page is live during the animation; `::view-transition` takes the
-  pointer's clicks meanwhile, so long animations want `::view-transition {
-  pointer-events: none; }`.
-- An element kept across the navigation (`data-templstack-keep`) gets a
-  temporary `view-transition-name`, `templstack-keep-N`, unless it has its own:
-  the browser moves it from its old place to its new one instead of fading it
-  with the page.
-- Browsers without transition types (Chrome 111 to 124, Safari 18.0 and
-  18.1) run the transition untyped: CSS under
-  `:active-view-transition-type()` does not apply and the browser's default
-  cross-fade plays.
-- A shard's update during the animation starts its own transition, which
-  cancels the navigation's animation.
-- Transitions between documents (a link that loads one) are the browser's own,
-  in CSS: `@view-transition { navigation: auto; }`.
+A navigation in place can be animated from CSS alone, with
+`data-templstack-transition`: `docs/transitions.md`.
 
 ## Loading and current-page marks
 
@@ -719,6 +690,28 @@ hand, keeps nothing.
   document (another head or build, not a page, an HTTP redirect, a network
   failure), on a reload, or by a navigation superseded before its swap. A
   page restored from the back-forward cache is the whole old document anyway.
+  An element is also not carried into a page rendered for another visitor (a
+  sign-in or sign-out shown in place): that page shows its own element, which
+  starts again.
+- An element kept inside a shard's content is kept when the shard is placed
+  with `Component`. The server writes that content into its page, so a
+  server navigation finds the element there. A navigation the browser
+  renders (`docs/pageviews.md`) writes the shard empty and loads its
+  content after the swap: the kept elements of the page left that the new
+  page does not hold yet wait, out of the document, until every `Component`
+  shard the view placed has loaded or failed; each shard's first answer
+  keeps those its content holds, and the rest are dropped then. An element
+  that waited was out of the document meanwhile, for longer than one task:
+  its own scroll offsets are written back, a frame in it reloads
+  (development mode says so) and the offsets of containers inside it
+  reset; whether a media element in it goes on playing is not measured.
+  The content of a `Defer` or `Lazy` shard is no part of the page a
+  navigation shows, the server's or the browser's: an element inside it is
+  not kept across a navigation, and a later answer of the shard keeps it
+  only as a shard's update does (`docs/shards.md`). `templstack generate`
+  cannot see into a shard's content, so it does not refuse such a page: put
+  an element that must survive navigations in a `Component` shard or
+  outside the shards.
 - Back and forward show the kept element as it is now, not as it was when
   that entry was left: it is the visitor's element, not the entry's.
 - Ids inside a kept element travel with it. When the destination renders an

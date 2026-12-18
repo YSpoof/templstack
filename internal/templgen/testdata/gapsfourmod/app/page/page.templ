@@ -1,0 +1,23 @@
+package page
+
+import (
+	"example.org/widgets"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Plain is a page without the runtime that calls a component of another
+// module.
+//
+//templstack:page csr=false
+templ Plain() {
+	@widgets.Badge("plain")
+}
+
+// Shown calls a component of another module in a block.
+templ Shown() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@widgets.Badge("shown")
+	}
+}

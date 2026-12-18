@@ -8,6 +8,7 @@ import "github.com/yspoof/templstack/ui"
 // update in place and focus moves to the first field in error.
 //
 //templstack:page
+//templstack:server fixture: a form page that reads ?welcome= from the request on the server
 templ SignUp() {
 	{{ v := signUp.Values(SignUpInput{}) }}
 	{{ welcome := ui.Request(ctx).URL.Query().Get("welcome") }}

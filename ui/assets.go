@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"maps"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -115,26 +116,53 @@ func exprsAsset() *asset {
 	return registry.exprs
 }
 
+// formsCall matches, in generated JavaScript, a call of what formRender.js
+// provides: the builder's methods that write forms and raw HTML, and
+// f.Values and f.At translated (browser/expr.js formMethods).
+var formsCall = regexp.MustCompile(`\bb\.(?:formAttrs|formField|errorFor|raw)\(|\$\.form(?:Values|At)\(`)
+
+// markersCall matches, in generated JavaScript, a call of what
+// blockMarkers.js provides: the builder's methods that write BindField,
+// BindAt and ConfirmLeave (browser/blockRender.js registerMarkers).
+var markersCall = regexp.MustCompile(`\bb\.(?:bindField|bindAt|guard)\(`)
+
+// builderImports returns the imports of the builder's modules loaded on
+// demand for a module of the generated code sources: formRender.js when
+// one of them calls it, then blockMarkers.js likewise, else "": an
+// application whose code writes no form, raw HTML, field binding or leave
+// guard in the browser never loads them.
+func builderImports(sources ...string) string {
+	imports := ""
+	if slices.ContainsFunc(sources, formsCall.MatchString) {
+		imports += "import \"./formRender.js\";\n"
+	}
+	if slices.ContainsFunc(sources, markersCall.MatchString) {
+		imports += "import \"./blockMarkers.js\";\n"
+	}
+	return imports
+}
+
 // exprsBody returns exprs.js holding the tables of keys, in order, from
 // sources; a key without a source is left out.
 func exprsBody(keys []string, sources map[string]string) []byte {
-	body := []byte("import * as $ from \"./expr.js\";\nexport default {")
-	first := true
+	var used []string
+	table := []byte("{")
 	for _, key := range keys {
 		source, ok := sources[key]
 		if !ok {
 			continue
 		}
-		if !first {
-			body = append(body, ", "...)
+		if len(used) > 0 {
+			table = append(table, ", "...)
 		}
-		first = false
+		used = append(used, source)
 		// Cannot fail: RegisterScript accepts only valid UTF-8 keys.
-		body, _ = jsontext.AppendQuote(body, key)
-		body = append(body, ": "...)
-		body = append(body, source...)
+		table, _ = jsontext.AppendQuote(table, key)
+		table = append(table, ": "...)
+		table = append(table, source...)
 	}
-	return append(body, "};\n"...)
+	// The addresses of the files the tables name (fileurls.go).
+	return []byte("import * as $ from \"./expr.js\";\n" + builderImports(used...) + "export default " + withFiles(string(table)+"}") + ";\n")
 }
 
 // staticAssets holds every embedded .js file, read once. Listing the
@@ -176,13 +204,13 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 // unless that middleware is marked publiccode: it is that directory's
 // module, code-ID.js in the runtime directory, served only through the
 // directory's whole middleware chain, private and revalidated on every use
-// (CodeRequest tells such a request). In development mode the view of a
-// page that passed the page check is served the same way, at view-X.js, X
-// named by its content, as the code of its package; elsewhere that name
-// answers 404. Another
-// HASH, an unknown name, or a name spelled with a percent-escape answers
-// 404 with Cache-Control: no-store. Files
-// go gzip-compressed to a browser that accepts it. In development mode it
+// (CodeRequest tells such a request). The view of a page that passed the
+// page check is a module there too, view-X.js, behind the middleware that
+// guards its package's code, if any: served in development mode, for an
+// ssr=false page, and for every page once ServerNavigation(false) turned
+// views on; any other view answers 404 (view.go). Another HASH, an unknown name, or a name spelled with a
+// percent-escape answers 404 with Cache-Control: no-store. Files go
+// gzip-compressed to a browser that accepts it. In development mode it
 // answers 403 to a request for a name other than a local one (see
 // TEMPLSTACK_DEV_HOSTS).
 //
@@ -191,7 +219,15 @@ var staticAssets = sync.OnceValue(func() map[string]*asset {
 // the browser sees: procedure calls and shard requests from browsers that
 // send no Sec-Fetch-Site header are checked by comparing their Origin with
 // Host, and are refused with 403 when the two differ.
+//
+// It panics, naming the page and the handle, for a registered page view
+// with a handle that was never created once every package's init ran, or
+// that the wire format cannot write (checkViews), and for generated code
+// that names a file of a set no package registered (checkFiles).
 func Assets() http.Handler {
+	checkViews()
+	checkFiles()
+	startForms()
 	calls, shards, streams, resources := newCallHandler(), newShardHandler(), newStreamHandler(), newResourceHandler()
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if refuseDevHost(rw, r) {
@@ -284,8 +320,7 @@ func Assets() http.Handler {
 			notFound(rw, r)
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			methodNotAllowed(rw, "GET, HEAD")
+		if !getOrHead(rw, r) {
 			return
 		}
 		serveFile(rw, r, name, file, "text/javascript; charset=utf-8", cache)
@@ -328,6 +363,24 @@ func namedFile(ctx context.Context, name string) *asset {
 var runtimeDir = sync.OnceValue(func() string {
 	return "runtime-" + contentHash(staticAssets(), func(a *asset) string { return a.etag })
 })
+
+// getOrHead reports whether r is a GET or a HEAD, the methods a file is
+// served to, and answers 405 to any other.
+func getOrHead(rw http.ResponseWriter, r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	methodNotAllowed(rw, "GET, HEAD")
+	return false
+}
+
+// runtimeFile returns the name of the file of the runtime directory that
+// the path of u addresses, and whether names matches it: AssetsPath, the
+// runtime directory, the name, spelled without escapes.
+func runtimeFile(u *url.URL, names *regexp.Regexp) (string, bool) {
+	name, ok := strings.CutPrefix(u.Path, AssetsPath+runtimeDir()+"/")
+	return name, ok && names.MatchString(name) && u.EscapedPath() == u.Path
+}
 
 // notFound answers 404 with Cache-Control: no-store, so no cache keeps the
 // 404 of a name that a newer server serves, such as another runtime

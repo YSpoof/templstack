@@ -1,0 +1,22 @@
+package slashed
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui/uitest/internal/slashed/items"
+)
+
+// Files is the page for /files/ and everything below it: one item for
+// each segment, and the detail of the item numbered by their count, so a
+// read's argument shows the value the page got.
+//
+//templstack:page
+templ Files(path []string) {
+	<ol>
+		for _, segment := range path {
+			<li>{ segment }</li>
+		}
+	</ol>
+	<p>{ items.Detail.Get(ctx, len(path)) }</p>
+	<p>{ strconv.Itoa(len(path)) } segments</p>
+}

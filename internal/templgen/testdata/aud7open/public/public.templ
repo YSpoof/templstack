@@ -1,0 +1,11 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/aud7open/admin/kit"
+
+// Static is a public page that renders the guarded package's static
+// component with its admin branch closed.
+//
+//templstack:page
+templ Static() {
+	@kit.Plain(false)
+}

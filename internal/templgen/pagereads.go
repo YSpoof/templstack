@@ -16,10 +16,10 @@ import (
 
 // Reads known before rendering: a page whose view navigates in the browser
 // sends the reads of its first render with the navigation's one request,
-// so the generator lists them from the page's parameters alone, as the
-// view module's reads export (ui/view.go):
+// so the generator lists them from the page's parameters and the URL's
+// query ($q, without "?"), as the view module's reads export (ui/view.go):
 //
-//	(c0, c1) => {
+//	(c0, c1, $q) => {
 //	const v_next = ((id) => $.add(id, 1n))(c0);
 //	return [[2, [c0, c1]], [2, [v_next, null]]];
 //	}
@@ -44,7 +44,9 @@ import (
 // server: its reads are null. The function literals handed to a function
 // of package on (handlers, triggers) or to Effect run once the page is
 // bound, never while rendering: their reads fetch then, as on a page the
-// server rendered, and the analysis leaves them out.
+// server rendered, and the analysis leaves them out. The reads of a
+// component rendered at page level join by the same rules
+// (componentreads.go).
 
 // The reasons a page with a view navigates through the server, as
 // -explain writes them after "server navigation: ".
@@ -59,6 +61,7 @@ const (
 	navState     = "reads %s with an argument that uses state %s otherwise than by Get"
 	navArgument  = "reads %s with an argument the browser cannot compute: %v"
 	navDefect    = "the reads of the view could not be written (a defect: please report)"
+	navChildren  = "reads %s in children, which the component renders where and as often as it chooses"
 )
 
 // handleMethods are the methods of a resource that a view may call: Get,
@@ -67,10 +70,12 @@ var handleMethods = []string{"Get", "Pending", "Failed", "Refresh"}
 
 // pageRead is a resource read of a page's function: the Get call and why
 // only rendering finds it, a format of the resource, or "" for a read at
-// page level.
+// page level; or a call of a component (componentreads.go), rendered where
+// it stands or made as a value.
 type pageRead struct {
-	call *ast.CallExpr
-	why  string
+	call            *ast.CallExpr
+	why             string
+	rendered, value bool
 }
 
 // readWalk finds the reads of a page's function, and the first resource
@@ -80,6 +85,68 @@ type readWalk struct {
 	reads  *[]pageRead
 	passed *ast.Expr
 	why    string // why only rendering finds a read here, "" at page level
+	// template tells that the walk is inside the template's function.
+	template bool
+	// head holds the children of the calls of ui.Head (headChildren).
+	head map[*ast.FuncLit]bool
+}
+
+// findReads returns the reads of the function fd, in the order its Go
+// makes them, and the first resource handle it passes on whole, or nil.
+func findReads(info *types.Info, fd *ast.FuncDecl) (found []pageRead, passed ast.Expr) {
+	readWalk{info: info, reads: &found, passed: &passed, head: headChildren(info, fd.Body)}.walk(fd.Body)
+	return found, passed
+}
+
+// headChildren returns the function literals of body that templ wrote for
+// the children of a call of ui.Head: ui.Head renders its children once,
+// where the call stands, so a read in them is the page's own, unlike a
+// read in the children of a component (navChildren).
+func headChildren(info *types.Info, body ast.Node) map[*ast.FuncLit]bool {
+	children := map[types.Object]*ast.FuncLit{}
+	head := map[*ast.FuncLit]bool{}
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			// templ_7745c5c3_VarN := templruntime.GeneratedTemplate(func…)
+			if len(n.Lhs) != 1 || len(n.Rhs) != 1 {
+				break
+			}
+			id, _ := n.Lhs[0].(*ast.Ident)
+			call, _ := n.Rhs[0].(*ast.CallExpr)
+			if id == nil || call == nil || len(call.Args) != 1 {
+				break
+			}
+			if lit, ok := call.Args[0].(*ast.FuncLit); ok && templFunc(lit) && info.Defs[id] != nil {
+				children[info.Defs[id]] = lit
+			}
+		case *ast.CallExpr:
+			// ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_VarN), …)
+			render, _ := n.Fun.(*ast.SelectorExpr)
+			if render == nil || render.Sel.Name != "Render" || len(n.Args) == 0 {
+				break
+			}
+			placed, _ := ast.Unparen(render.X).(*ast.CallExpr)
+			with, _ := n.Args[0].(*ast.CallExpr)
+			if placed == nil || with == nil || len(with.Args) != 2 {
+				break
+			}
+			callee, _ := placed.Fun.(*ast.SelectorExpr)
+			if callee == nil {
+				break
+			}
+			if fn, _ := info.Uses[callee.Sel].(*types.Func); fn == nil || !isFuncOf(fn, uiPath) || fn.Name() != "Head" {
+				break
+			}
+			if id, ok := with.Args[1].(*ast.Ident); ok {
+				if lit := children[info.Uses[id]]; lit != nil {
+					head[lit] = true
+				}
+			}
+		}
+		return true
+	})
+	return head
 }
 
 // within returns w for a part of the function that only some renders run;
@@ -120,7 +187,19 @@ func (w readWalk) Visit(n ast.Node) ast.Visitor {
 		w.walk(n.X)
 		w.within(navRow).walk(n.Body)
 	case *ast.FuncLit:
+		if templFunc(n) && w.template {
+			// The children of a call, which templ writes as a function
+			// inside the template's: ui.Head's are rendered once, where
+			// the call stands; a component's, where and as often as it
+			// chooses.
+			if w.head[n] {
+				return w
+			}
+			w.within(navChildren).walk(n.Body)
+			return nil
+		}
 		if templFunc(n) {
+			w.template = true
 			return w
 		}
 		w.why = navFunction // named so also in a row or a branch
@@ -141,13 +220,16 @@ func (w readWalk) Visit(n ast.Node) ast.Visitor {
 			}
 			return nil
 		}
+		if w.component(n) {
+			return nil
+		}
 		sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr)
 		s := w.info.Selections[sel]
 		if !ok || s == nil || s.Kind() != types.MethodVal || !transpile.IsResource(s.Recv()) || !slices.Contains(handleMethods, sel.Sel.Name) {
 			return w
 		}
 		if sel.Sel.Name == "Get" {
-			*w.reads = append(*w.reads, pageRead{n, w.why})
+			*w.reads = append(*w.reads, pageRead{call: n, why: w.why})
 		}
 		if handleOf(w.info, sel.X) == nil {
 			w.walk(sel.X) // a handle an expression gives is passed on
@@ -194,7 +276,7 @@ func handleOf(info *types.Info, e ast.Expr) *types.Var {
 		}
 	}
 	v, ok := info.Uses[id].(*types.Var)
-	if !ok || v.Pkg() == nil || v.Pkg().Scope().Lookup(v.Name()) != v {
+	if !ok || !packageLevel(v) {
 		return nil
 	}
 	return v
@@ -215,47 +297,27 @@ func readName(call *ast.CallExpr) string {
 // with its place. It runs after the view is written, whose captures and
 // locals it uses.
 func (bb *blockBuilder) pageReads(fd *ast.FuncDecl) (reads, why string) {
-	info := bb.r.pkg.Info
-	var found []pageRead
-	var passed ast.Expr
-	readWalk{info: info, reads: &found, passed: &passed}.walk(fd.Body)
-	at := token.NoPos
-	if passed != nil {
-		at, why = passed.Pos(), fmt.Sprintf(navHandle, types.ExprString(passed))
-	}
-	for _, read := range found {
-		if read.why != "" && (at == token.NoPos || read.call.Pos() < at) {
-			at, why = read.call.Pos(), fmt.Sprintf(read.why, readName(read.call))
-		}
-	}
+	a := newReadArgs(bb, fd)
+	body, _, why, at := a.list(fd)
 	if why != "" {
-		return "null", why + " (at " + bb.r.where(at) + ")"
-	}
-	a := &readArgs{bb: bb, decls: pageDecls(info, fd), params: map[types.Object]bool{}, needed: map[types.Object]bool{}}
-	var params []string
-	for _, field := range fd.Type.Params.List {
-		for _, id := range field.Names {
-			a.params[info.Defs[id]] = true
-			params = append(params, "c"+strconv.Itoa(len(params)))
+		if at != "" {
+			why += " (at " + at + ")"
 		}
-	}
-	entries := make([]string, len(found))
-	for i, read := range found {
-		if entries[i], why = a.entry(read.call); why != "" {
-			return "null", why + " (at " + bb.r.where(read.call.Pos()) + ")"
-		}
-	}
-	lines, why := a.locals()
-	if why != "" {
 		return "null", why
 	}
-	return "(" + strings.Join(params, ", ") + ") => {\n" + lines + "return [" + strings.Join(entries, ", ") + "];\n}", ""
+	bb.lifted = a.unread
+	var params []string
+	for i := range paramsOf(fd) {
+		params = append(params, "c"+strconv.Itoa(i))
+	}
+	return "(" + strings.Join(append(params, "$q"), ", ") + ") => {\n" + body + "}", ""
 }
 
 // pageDecls returns the page-level declarations of the page function fd,
 // each {{ x := expr }} of its template's body outside any structure, by
-// variable.
-func pageDecls(info *types.Info, fd *ast.FuncDecl) map[types.Object]*ast.AssignStmt {
+// variable, but those of variables a statement assigns later (written),
+// whose value only rendering gives.
+func pageDecls(info *types.Info, fd *ast.FuncDecl, written map[types.Object]bool) map[types.Object]*ast.AssignStmt {
 	decls := map[types.Object]*ast.AssignStmt{}
 	var body *ast.BlockStmt
 	ast.Inspect(fd.Body, func(n ast.Node) bool {
@@ -269,7 +331,7 @@ func pageDecls(info *types.Info, fd *ast.FuncDecl) map[types.Object]*ast.AssignS
 	}
 	for _, s := range body.List {
 		if a, ok := s.(*ast.AssignStmt); ok && a.Tok == token.DEFINE && len(a.Lhs) == 1 && len(a.Rhs) == 1 {
-			if obj := info.Defs[identOf(a.Lhs[0])]; obj != nil {
+			if obj := info.Defs[identOf(a.Lhs[0])]; obj != nil && !written[obj] {
 				decls[obj] = a
 			}
 		}
@@ -281,9 +343,18 @@ func pageDecls(info *types.Info, fd *ast.FuncDecl) map[types.Object]*ast.AssignS
 // declarations their arguments need.
 type readArgs struct {
 	bb     *blockBuilder
+	fd     *ast.FuncDecl // the page's or the component's function
 	decls  map[types.Object]*ast.AssignStmt
 	params map[types.Object]bool
 	needed map[types.Object]bool
+	// used are the parameters the entries use, first the first resource
+	// read, unread the reads of components whose results hold fields their
+	// functions never read, uses the field reads of a component
+	// (componentreads.go).
+	used   map[types.Object]bool
+	first  string
+	unread []unreadRead
+	uses   *fieldUse
 }
 
 // entry returns the entry [K, ARGS] of the read call, or why it is not
@@ -294,21 +365,27 @@ func (a *readArgs) entry(call *ast.CallExpr) (string, string) {
 	if h == nil {
 		return "", fmt.Sprintf(navHandle, name)
 	}
-	k, ok := a.bb.byKey[captureKey{h, ""}]
+	k, ok := a.handleRef(h)
 	if !ok {
 		return "", navDefect
 	}
 	args := make([]string, len(call.Args)-1)
 	for i, arg := range call.Args[1:] {
-		if why := a.check(name, arg); why != "" {
-			return "", why
-		}
 		var why string
-		if args[i], why = a.js(name, arg); why != "" {
+		if args[i], why = a.argument(name, arg); why != "" {
 			return "", why
 		}
 	}
-	return "[" + strconv.Itoa(k) + ", [" + strings.Join(args, ", ") + "]]", ""
+	return "[" + k + ", [" + strings.Join(args, ", ") + "]]", ""
+}
+
+// argument returns the JavaScript of e, an argument of a read of name, or
+// why it is not known before rendering.
+func (a *readArgs) argument(name string, e ast.Expr) (string, string) {
+	if why := a.check(name, e); why != "" {
+		return "", why
+	}
+	return a.js(name, e)
 }
 
 // check returns why e, an argument of a read of name or a value it
@@ -328,7 +405,9 @@ func (a *readArgs) check(name string, e ast.Expr) (why string) {
 				return false
 			}
 		case *ast.Ident:
-			if v, ok := info.Uses[n].(*types.Var); ok && !v.IsField() && !a.params[v] {
+			if v, ok := info.Uses[n].(*types.Var); ok && a.params[v] {
+				a.used[v] = true
+			} else if ok && !v.IsField() {
 				switch d := a.decls[v]; {
 				case d == nil:
 					why = fmt.Sprintf(navUnknown, name, n.Name)
@@ -369,23 +448,26 @@ func (a *readArgs) local(name string, obj types.Object) string {
 }
 
 // value returns the value of the page-level declaration of obj: its
-// expression, or the initial of state.
+// expression, or what the first render of state depends on: its initial,
+// and a page signal's key and initial.
 func (a *readArgs) value(obj types.Object) ast.Expr {
 	d := a.decls[obj]
 	if stateDecl(a.bb.r.pkg.Info, d) {
-		return ast.Unparen(d.Rhs[0]).(*ast.CallExpr).Args[1]
+		call := ast.Unparen(d.Rhs[0]).(*ast.CallExpr)
+		return call.Args[len(call.Args)-1]
 	}
 	return d.Rhs[0]
 }
 
 // stateDecl reports whether d declares state: State, or LiveState, which
-// is State in a page.
+// is State in a page, or a page signal (pagestate.go), whose first render
+// holds its initial, or for URL state the URL's (stateValue).
 func stateDecl(info *types.Info, d *ast.AssignStmt) bool {
 	if d == nil {
 		return false
 	}
 	call := rxCall(info, d.Rhs[0])
-	return call == "State" || call == "LiveState"
+	return call == "State" || call == "LiveState" || slices.Contains(pageSignals, call)
 }
 
 // js returns the JavaScript of e, a value a read of name depends on,
@@ -420,7 +502,7 @@ func (a *readArgs) locals() (string, string) {
 		case why != "":
 			return "", why
 		case stateDecl(a.bb.r.pkg.Info, a.decls[obj]):
-			b.WriteString("const " + local + " = ((v) => ({ get: () => v }))(" + value + ");\n")
+			b.WriteString("const " + local + " = ((v) => ({ get: () => v }))(" + a.stateValue(obj, value) + ");\n")
 		default:
 			b.WriteString("const " + local + " = " + value + ";\n")
 		}

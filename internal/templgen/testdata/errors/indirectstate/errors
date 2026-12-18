@@ -1,2 +1,3 @@
-state.templ:8:7: calling s.Count is not supported in a reactive expression
+state.templ:8:7: receiver of store.Count of type indirectstate.store with the unexported field count of indirectstate.store is not supported in a reactive expression
+state.templ:8:7: result of store.Count of type rx.Signal[int] is not supported in a reactive expression
 state.templ:9:7: indexing a []rx.Signal[int] is not supported in a reactive expression

@@ -10,4 +10,5 @@ import (
 // the redirect, 308 to /account.
 //
 //templstack:page
+//templstack:server fixture: a Go page that answers with ui.Moved
 func profile() templ.Component { return ui.Moved("/account") }

@@ -70,7 +70,9 @@ func serveResource(rw http.ResponseWriter, r *http.Request, protection *http.Cro
 			refuseBody(rw, err)
 			return
 		}
-		answerReads(rw, r, reads)
+		if items, _, ended := readItems(rw, r, reads); !ended {
+			writeItems(rw, items)
+		}
 	})
 }
 
@@ -92,6 +94,17 @@ type resourceRead struct {
 	args []reflect.Value
 }
 
+// readsOf returns the reads of the resource name among reads, sets, in
+// order, and the place of each in reads, at.
+func readsOf(reads []resourceRead, name string) (at []int, sets []resourceRead) {
+	for i, read := range reads {
+		if read.name == name {
+			at, sets = append(at, i), append(sets, read)
+		}
+	}
+	return at, sets
+}
+
 // decodeSets reads the body of a request of the resource p, called name: an
 // array of argument arrays, each decoded strictly into p's parameters as a
 // call's arguments are, at most maxResourceSets, none empty of sets and
@@ -108,10 +121,26 @@ func decodeSets(body io.Reader, p *proc, name string) ([]resourceRead, error) {
 
 // decodeReads reads an array of reads, called many (one each), each read by
 // decode, at most maxResourceSets, none empty of reads (errNoReads) and
-// none twice: the body of a resource request or of a page data request.
-// It reads as it goes and stops at the first read too many.
+// none twice (readReads): the body of a resource request or of a page data
+// request, with nothing after it.
 func decodeReads(body io.Reader, many, one string, decode func(dec *jsontext.Decoder) (resourceRead, error)) ([]resourceRead, error) {
 	dec := jsontext.NewDecoder(body)
+	reads, err := readReads(dec, many, one, decode)
+	if err != nil && !errors.Is(err, errNoReads) {
+		return nil, err
+	}
+	if end := bodyEnd(dec); end != nil {
+		return nil, end
+	}
+	return reads, err
+}
+
+// readReads reads from dec an array of reads, called many (one each), each
+// read by decode, at most maxResourceSets, none twice, and an error
+// wrapping errNoReads for an empty array: decodeReads, and the reads a
+// mutation carries (resourceride.go). It reads as it goes and stops at the
+// first read too many.
+func readReads(dec *jsontext.Decoder, many, one string, decode func(dec *jsontext.Decoder) (resourceRead, error)) ([]resourceRead, error) {
 	if err := expect(dec, '[', "an array of "+many); err != nil {
 		return nil, err
 	}
@@ -142,12 +171,9 @@ func decodeReads(body io.Reader, many, one string, decode func(dec *jsontext.Dec
 		return nil, err
 	}
 	if len(reads) == 0 {
-		if err := bodyEnd(dec); err != nil {
-			return nil, err
-		}
 		return nil, fmt.Errorf("the array of %s %w", many, errNoReads)
 	}
-	return reads, bodyEnd(dec)
+	return reads, nil
 }
 
 // errNoReads is the error of decodeReads for an empty array, which only a
@@ -165,14 +191,6 @@ func setKey(args []reflect.Value) (string, error) {
 	return string(key), err
 }
 
-// answerReads runs reads (readItems) and answers their items
-// (writeItems), or how the run ended.
-func answerReads(rw http.ResponseWriter, r *http.Request, reads []resourceRead) {
-	if items, _, ended := readItems(rw, r, reads); !ended {
-		writeItems(rw, items)
-	}
-}
-
 // readItems runs each of reads in order, with the request the middleware
 // handed on, and returns their items, and the results of those that gave
 // one (the zero Value for the others): the loop of a resource request and
@@ -185,10 +203,16 @@ func readItems(rw http.ResponseWriter, r *http.Request, reads []resourceRead) (i
 		cx := resourceCx(r.Context(), r, name)
 		value, err := runResource(cx, func(cx *Cx) (reflect.Value, error) { return callResource(read.p, cx, read.args) })
 		// Checked after each set, the last one too, before its outcome is
-		// written or logged: a deadline of the server's (a middleware's
+		// written: a deadline of the server's (a middleware's
 		// timeout) with the client still there is answered 503, as
 		// http.TimeoutHandler does; a client that went away reads nothing.
 		if ctxErr := r.Context().Err(); ctxErr != nil {
+			// A failure of the function's own (a panic, an error that is
+			// not the context's) is logged and told all the same, as a
+			// procedure's is; the context's own error is not (logFailure).
+			if _, chosen := errors.AsType[failStatus](err); err != nil && !chosen {
+				resourceEndpoint.logFailed(r, name, err)
+			}
 			if errors.Is(ctxErr, context.DeadlineExceeded) {
 				http.Error(rw, "503 service unavailable", http.StatusServiceUnavailable)
 			}
@@ -220,8 +244,8 @@ func writeItems(rw http.ResponseWriter, items [][]byte) {
 	_, _ = rw.Write(append(body, ']')) // the client went away; nothing to do
 }
 
-// itemsHeader sets the header of an answer of items in h: JSON, never
-// sniffed.
+// itemsHeader sets the header of an answer of items, or of an envelope
+// that carries them (writeEnvelope), in h: JSON, never sniffed.
 func itemsHeader(h http.Header) {
 	h.Set("Content-Type", "application/json")
 	h.Set("X-Content-Type-Options", "nosniff")
@@ -229,8 +253,9 @@ func itemsHeader(h http.Header) {
 
 // serveResourceChain serves r, a request of the resource name in the
 // endpoint's form, behind the resource's chain: the one way a resource's
-// middleware runs, for its endpoint (serveResource, through serveChecked)
-// and for each resource of a page data request (answerBatch).
+// middleware runs, for its endpoint (serveResource), for each resource of
+// a page data request (answerBatch) and for the reads that ride in a
+// mutation's answer (rideBatch).
 func serveResourceChain(rw http.ResponseWriter, r *http.Request, name string, serve http.HandlerFunc) {
 	serveBehind(rw, r, chainOf(resourceEndpoint.key, name), serve)
 }

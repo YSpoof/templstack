@@ -35,10 +35,10 @@ func (t *translator) isProcCall(sel *ast.SelectorExpr) bool {
 	return t.method(sel, isProc) == "Call"
 }
 
-// procState translates p.Pending() and p.Failed() of a procedure or a
-// shard, or returns false for any other selector. They read the state of
-// its calls or requests in the browser, so they are allowed in any
-// expression, are not awaited and order like a signal's Get.
+// procState translates p.Pending() and p.Failed() of a procedure, a shard,
+// a form or a resource (hasState), or returns false for any other selector.
+// They read the state of its calls or requests in the browser, so they are
+// allowed in any expression, are not awaited and order like a signal's Get.
 func (t *translator) procState(sel *ast.SelectorExpr) (string, bool) {
 	switch t.method(sel, hasState) {
 	case "Pending":
@@ -54,23 +54,32 @@ func (t *translator) procState(sel *ast.SelectorExpr) (string, bool) {
 // nested literal may not call a procedure: it would have to become async
 // too, and so would everything that calls it.
 func (t *translator) procCall(c *ast.CallExpr, sel *ast.SelectorExpr) string {
-	if _, ok := ast.Unparen(t.root).(*ast.FuncLit); !ok {
-		t.reject(c.Pos(), "calling a procedure outside a handler")
-		return ""
-	}
-	if t.literals > 1 {
-		t.reject(c.Pos(), "calling a procedure in a nested function literal")
+	if !t.procRoot(c) {
 		return ""
 	}
 	t.async = true
 	return "(await " + t.procReceiver(sel.X) + ".call(" + t.args(c.Args) + "))"
 }
 
-// procReceiver captures the procedure a call goes to, or the procedure or
-// shard whose state is read: a variable declared
-// outside the expression, in this package or, written pkg.Name, in another,
-// or a field path of one (path.go).
-// Anything else goes through expr, which rejects it.
+// procRoot reports whether c, a procedure's Call or a stream's Each, which
+// the browser awaits, stands in the root literal's own body, or rejects it.
+func (t *translator) procRoot(c *ast.CallExpr) bool {
+	switch {
+	case t.rootLit() == nil:
+		t.reject(c.Pos(), "calling a procedure outside a handler")
+	case t.literals > 1:
+		t.reject(c.Pos(), "calling a procedure in a nested function literal")
+	default:
+		return true
+	}
+	return false
+}
+
+// procReceiver captures the handle a method call goes to, a procedure, a
+// shard, a form, a resource or an element reference: a variable declared
+// outside the expression, in this package or, written pkg.Name, in
+// another, or a field path of one (path.go). Anything else goes through
+// expr, which rejects it.
 func (t *translator) procReceiver(x ast.Expr) string {
 	var id *ast.Ident
 	x = ast.Unparen(x)

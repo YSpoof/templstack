@@ -33,7 +33,7 @@ templ Layout() {
 //
 //templstack:page
 templ Home() {
-	{{ text := State(ctx, lastDraft()) }}
+	{{ text := State(ctx, lastDraft.Get(ctx)) }}
 	{{ publishing := State(ctx, false) }}
 	<h1>Note</h1>
 	<form class="note" { on.Leave(func() {

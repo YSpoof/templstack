@@ -49,6 +49,7 @@ new set and renders the rows again from the answer, with no page load.
 | Data a component shows, read on the server, following signals and refreshes, in markup the browser can render | a resource read in the template |
 | Markup the browser cannot render (another package's components, `templ.Component`, scripts, user HTML), a heavy list cheaper as HTML, or work whose result must not travel as data | a shard (`docs/shards.md`) |
 | A change on the server from a handler | a procedure or a form, with `cx.Refresh` (`docs/server.md`, `docs/forms.md`) |
+| Data that changes on the server, which every open page should show | a live resource (`ui.Live`, below) |
 | Markup that follows browser state with no server data | a block (`docs/structure.md`) |
 
 A resource moves data, a shard moves HTML. A shard can read a resource; its
@@ -60,8 +61,9 @@ answer then carries the result too.
 `func(cx *ui.Cx, a A, ...) (T, error)` and options. Declare them as
 package-level variables. Names are unique in a program across procedures,
 streams and resources; the arguments and the result have the types of
-procedures. `ui.Debounce(d)`, 1 ms to 10 s, is the one option: the browser
-waits for a pause of `d` in the changes of the arguments before it asks.
+procedures. `ui.Debounce(d)`, 1 ms to 10 s: the browser waits for a pause
+of `d` in the changes of the arguments before it asks. `ui.Live(...)` makes
+the resource live (below). `ui.Every` belongs to shards and panics here.
 
 A resource read in the Go function of a page mounted with `ui.Page` (not in
 its templates) runs once more per form POST to that page: the form's check
@@ -75,7 +77,10 @@ a status, `cx.Redirect(to)` redirects, as in a procedure. A resource only
 reads: `cx.Emit`, `cx.Refresh`, `cx.RefreshPage`, `cx.Stay`, `ui.SetCookie`,
 `ui.Flash`, `ui.Flashed`, `ui.StartSession`, `ui.EndSession` and
 `ui.SnapshotVisitor` panic in its function, in a render and on the wire
-alike. Reading cookies and the session is fine.
+alike. Reading cookies and the session is fine. A resource's function
+cannot call another resource's `Get`: its context carries no render, so the
+call panics (`ui: resource "NAME": Get needs the ctx of a component; outside
+a render call its function`); share a Go function between the two.
 
 ## Where Get may stand
 
@@ -197,15 +202,88 @@ shows is dropped.
 `cx.Refresh(res)` in a procedure or a form names the resource in the answer
 (`X-Templstack-Resources`); the browser asks again, once per name, for every
 set the page shows. A call or submission that fails or redirects refreshes
-nothing; `cx.RefreshPage` wins. `ui.Refreshes` (`docs/singleflight.md`)
-carries shards only: a resource always costs the second request.
+nothing; `cx.RefreshPage` wins. Declared with `ui.Refreshes(res)`
+(`docs/singleflight.md#resources`), the sets the page shows, 32 at most,
+go with the call or submission and its answer carries their new results:
+no second request. Only the sets that did not ride cost one.
+
+## Live
+
+```go
+var queue = ui.NewResource1("queue.rows", func(cx *ui.Cx, room string) ([]RowView, error) {
+	return rooms.Snapshot(cx, room), nil
+}, ui.Live()) // or ui.Live(ui.Audience(accountOf), ui.Reconnect(5*time.Second))
+
+ui.Invalidate(queue)               // every open page that shows queue asks again
+ui.InvalidateFor(queue, accountID) // only the pages of that audience
+```
+
+A page that shows a live resource where the browser follows it lists its
+name on the page's one live connection, beside its live shards and server
+events (`docs/liveshards.md`). `ui.Invalidate` and `ui.InvalidateFor`, the
+calls of live shards, write a frame that names the resource and a
+generation, never data; each page that shows it then sends one ordinary
+`POST /_templstack/resource/NAME` with every set it shows, through the
+resource's middleware and function with the visitor's current session. The
+first value rides in the page as for any followed read; the page's table
+also holds the generation read before the function ran (member `l`), so a
+change during the render is never missed. A hidden page holds no
+connection: shown again, it lists the generations it holds and asks once
+for each resource that moved.
+
+The refresh a frame causes is quiet: `Pending()` does not show it,
+`Failed()` and `templstack:error` report a failure. One is under way per
+name at a time; frames meanwhile ask once more after it, and so does a
+mutation's refresh of the name (`ui.Refreshes`): the newest request wins
+and no two of a name run at once. A frame while a mutation that rides the
+name is under way waits for its answer (below). A layout that shows a live resource stays
+on screen across a navigation on a page that names its visitor: its value
+counts in the frame digest by name and arguments only (`docs/layouts.md`),
+and a destination of another generation makes the page ask again for the
+sets its table did not bring.
+
+What an invalidation costs: one request per viewing page, through the
+middleware and the function. A queue that changes once a second with 500
+pages on it, without an audience, is 500 frames (about 22 KB/s), 500
+requests, 500 middleware runs and 500 function runs a second, and 500 times
+the result's size out: let the function return a snapshot it keeps in
+memory rather than query a database per run. The 100 ms rule of live shards
+holds per resource and per audience (10 requests a second per page at
+most). `ui.Audience` cuts the cost to the pages that care when the data
+belongs to the visitor (my inbox, the room of my session); the audience
+comes from the visitor, never from the arguments, so an invalidation asks
+every page for all the sets of the name it shows: a resource whose
+arguments select shared data (rooms chosen by URL) refetches on every
+page that shows any room. Code a visitor can trigger must not invalidate
+per call without its own rate limit; a connect runs the resource's
+middleware once per listed name with an empty body, so a rate limiter
+there counts connects too. `examples/live_resource` shows a shared counter.
+
+A mutation that does both, `cx.Refresh(res)` with `ui.Refreshes(res)` for
+the caller and `ui.Invalidate(res)` for everyone else, costs the caller no
+request: its answer carries the riding sets with the resource's generation
+read before they ran (`docs/singleflight.md#resources`), which the page
+then holds, so the frame of the mutation's own invalidation asks nothing.
+A frame that reaches the page while such a call or submission is under
+way waits for its answer: one of the answer's generation asks nothing,
+any other (another change, or one during the riding reads) asks once for
+every set shown, also after a failure. An invalidation held back by the
+100 ms rule frames after the riding reads: the caller asks once more,
+never keeps a stale value.
+
+A live shard is still the tool for markup the browser cannot render
+(another package's components, user HTML, scripts) and for a heavy list
+cheaper as HTML; both share the connection, the generations, audiences,
+rate rule and the limit of 64 names a page lists.
 
 ## The request a resource sees
 
-In a render, `cx.Request()` is the page's request; on the wire it is the
-endpoint's, `POST /_templstack/resource/NAME`, with another URL and no path
-values; a page data request is such a request too. Pass what the function
-needs of the page's URL as arguments. The
+In a render inside a page, `cx.Request()` is the page's request, its `GET`;
+on the wire it is the endpoint's, `POST /_templstack/resource/NAME`, with
+another URL and no path values. A page data request, which a view
+navigation sends (`docs/pageviews.md`), gives each read that endpoint
+request too, not the page's. Pass what the function needs of the page's URL
+as arguments. The
 middleware is the resource's own, that of the package that created it; a
 render never runs a second chain, so a page reads a guarded resource only
 when its own request ran that middleware.
@@ -222,11 +300,15 @@ body show it. The endpoint takes 1 to 32 argument sets per POST, runs them
 in order with a `Cx` each and logs each failing set once, so one POST may
 write 32 records; the body is limited to 1 MiB and a value to 100000
 elements, a result has no size limit. A render reads a resource of a guarded
-package only behind that package's middleware, so a page never shows what
-the endpoint refuses. The framework applies **no rate limit** of its own: put
+package only behind that package's middleware, which ran for the page's
+request, not the endpoint's: a middleware that decides by the path can admit
+one and refuse the other, so decide by the visitor. A check in the page or a
+layout covers no resource. The framework applies **no rate limit** of its own: put
 one in the resource's middleware. Do not call `ui.Invalidate` in a
-resource: a visitor could make every page of a live shard render again, 32
-times per request. `docs/security.md` lists the checks every endpoint has.
+resource: a visitor could make every page of a live shard or resource ask
+again, 32 times per request. A live resource's name on the connection tells
+whoever passes its middleware that it exists and when it changes; unknown,
+not live and refused names look alike. `docs/security.md` lists the checks every endpoint has.
 
 A POST to a page's URL with `X-Templstack-Data: 1`, the page data request
 (`docs/pageviews.md`), off until `ui.ServerNavigation(false)` turns it on, is a
@@ -265,8 +347,8 @@ that failed reads as its status on the answer (`c.Resource(r, "x").Status`).
 
 | Left out | Instead |
 | --- | --- |
-| A resource's result inside a mutation's answer (single flight) | `cx.Refresh`: one request per name after the answer |
-| A result that follows other visitors' changes (`ui.Invalidate`) | read it in a live shard, or refresh on `on.Interval` |
+| A resource's result inside a mutation's answer without `ui.Refreshes`, or beyond 32 sets | `cx.Refresh`: one request per name after the answer |
+| An invalidation of one set of arguments | `ui.InvalidateFor` by audience; each page asks again for all its sets of the name |
 | `Pending`/`Failed` per set | per name |
 | A cache that outlives the page | the page's cache, 256 unshown sets per name |
 | A read in a component a block calls | carried only when the block reads it itself |

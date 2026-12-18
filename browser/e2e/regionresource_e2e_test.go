@@ -106,7 +106,7 @@ func TestRegionSwapResources(t *testing.T) {
 	defer stop()
 	perfOpen(t, c, server.URL+"/one")
 	got := c.evaluate(`(async () => {
-  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await new Promise((r) => setTimeout(r, 10)); return done(); };
+  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); return promise; })(); return done(); };
   const text = (id) => document.getElementById(id).textContent;
   const before = [text("layout"), text("page")].join(", ");
   const layout = document.getElementById("layout");
@@ -125,7 +125,7 @@ func TestRegionSwapResources(t *testing.T) {
 		t.Errorf("%d resource requests after the swap, want 0", n)
 	}
 	got = c.evaluate(`(async () => {
-  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await new Promise((r) => setTimeout(r, 10)); return done(); };
+  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); return promise; })(); return done(); };
   const text = (id) => document.getElementById(id).textContent;
   document.getElementById("bump").click();
   await until(() => text("layout") === "posts layout v1" && text("page") === "posts two v1");

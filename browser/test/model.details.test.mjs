@@ -190,7 +190,7 @@ test("one signal on a named group ends closed", async () => {
 // A guess shown in the element (add-optimistic) is not taken for the
 // visitor's toggle: its layer stays.
 test("a guess shown in the element is not ended by its toggle", async () => {
-  const never = new Promise(() => {});
+  const never = Promise.withResolvers().promise;
   const open = [0, "b", false];
   const table = { c: [[(d) => async (e$, run$) => { d.optimistic(true, run$); await never; }, "s"]] };
   const button = h("button", on("click", "c.0", [open]));

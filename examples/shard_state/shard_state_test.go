@@ -12,14 +12,14 @@ import (
 
 // TestPage renders the page: the shard starts from the page's name, and its
 // counter at zero. The comments name the shard, its instance, the name as the
-// page's signal 0, and the counter as signal 0 of the instance ("1:0").
+// page's signal "0:0", and the counter as signal 0 of the instance ("0.1:0").
 func TestPage(t *testing.T) {
 	answer := uitest.New(t, Handler()).Get("/")
 	// The comments are the point, so they are read from Body.
-	name, count := rendertest.Signal(0, "t", "world"), rendertest.Signal("1:0", "i", "0")
+	name, count := rendertest.Signal("0:0", "t", "world"), rendertest.Signal("0.1:0", "i", "0")
 	body := rendertest.MaskTokens(answer.Body)
 	for _, want := range []string{
-		`shardstate.card 1 [` + name.Marker() + `]-->`,
+		`shardstate.card 0.1 [` + name.Marker() + `]-->`,
 		`[` + count.Marker() + `]-->0<!--`,
 		rendertest.Table(rendertest.Placeholder, name, count),
 	} {

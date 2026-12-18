@@ -21,23 +21,24 @@ import (
 	"github.com/yspoof/templstack/ui/internal/link"
 )
 
-// Page views (stage a of client pages): the body of a page that passed the
-// generator's page check as one browser function, which the generated file
-// registers from init (gen.RegisterView), with the handles it reads (the
-// resources and procedures after its parameters). A view serves the
-// development check on first load: Assets serves it in development mode,
-// at view-X.js in the runtime directory, behind the middleware that groups
-// its package's code (code.go), X named by the module's content, or for a
-// guarded view by its group and key (name). Once
-// ServerNavigation(false) turned it on (an experiment: navigations the
-// browser renders, viewnav.go), a view is served in production too, under
-// the rules of code modules, and pages.js names the views of a tree's
-// pages; with the default, a view answers 404 in production, and nothing
-// of it reaches exprs.js, pages.js, the build or a page.
+// Page views: the body of a page that passed the generator's page check as
+// one browser function, which the generated file registers from init
+// (gen.RegisterView), with the handles it reads (the resources and
+// procedures after its parameters). A view serves the development check on
+// first load: Assets serves it in development mode, at view-X.js in the
+// runtime directory, behind the middleware that groups its package's code
+// (code.go), X named by the module's content, or for a guarded view by its
+// group and key (name). In production a view is served, under the rules of
+// code modules, and named in its tree's pages.js, in two cases: the view
+// of an ssr=false page (pagemode.go), which the browser renders at a
+// document load, and every view once ServerNavigation(false) turned on
+// the navigations the browser renders (an experiment, viewnav.go). Any
+// other view answers 404 in production, and nothing of it reaches
+// exprs.js, pages.js, the build or a page.
 
-// dataServed reports that the page data request is served, and views with
-// it: set by ServerNavigation(false), read by isData (pagedata.go), the
-// serving of views and pages.js.
+// dataServed reports that the page data request is served for every page
+// with a view, and every view with it: set by ServerNavigation(false),
+// read by isData (pagedata.go), the serving of views and pages.js.
 var dataServed atomic.Bool
 
 // ServerNavigation sets whether navigations are the server's only: true,
@@ -49,8 +50,11 @@ var dataServed atomic.Bool
 // empty page region, viewnav.go), the views' modules in production, and
 // the views export of pages.js, which names them, so pages.js changes its
 // name; while true that header is ignored, such a POST is answered as
-// without it, and every file and page is the same as without views. The
-// development check does not depend on it.
+// without it, and every file and page is the same as without views, but
+// for the pages marked ssr=false, which the browser renders in either
+// case: their data request, view navigation and view modules are served,
+// and pages.js names their views. The development check does not depend on
+// it.
 //
 // Call it at start-up, before the handler serves; it is safe to call while
 // serving too, but the pages open in browsers then name another build.
@@ -71,41 +75,52 @@ const viewKind = "view"
 // (the captures after its parameters, render.Payload), and the packages of
 // the code that registered it, which give its route tree (viewServed).
 type view struct {
-	key, source, reads, handles string
-	pkgs, inits                 []string
+	key, source, reads string
+	pkgs, inits        []string
+	// handles are the payload of its handles and the names of the forms
+	// among them, read and written at first use (viewHandles): a generated
+	// init registers the view before the inits of the package's later
+	// files have assigned what the handles' declarations read.
+	handles func() (viewHandleSet, error)
 	// module is the module text as a file, built on first use.
 	module func() *asset
 }
 
+// viewHandleSet is what a view's handles give: their payload and the
+// forms among them, by name, sorted.
+type viewHandleSet struct {
+	payload string
+	forms   []string
+}
+
 // views holds the registered views by key, and by module name once a
-// request or render asked for one, under the chains of chains (a guarded
-// view's name follows its group); version counts the registrations.
+// request or render asked for one (views of equal text share a name),
+// under the chains of chains (a guarded view's name follows its group);
+// version counts the registrations.
 var views struct {
 	sync.Mutex
 	byKey   map[string]*view
-	byName  map[string]*view
+	byName  map[string][]*view
 	chains  uint64
 	version int
 }
 
 func init() {
-	link.RegisterView = registerView
+	link.RegisterView = addView
 	link.HasView = trees.hasView
 	link.RendersInBrowser = trees.rendersInBrowser
 	render.ViewFile = viewName
 }
 
-// registerView adds the page view key with source, reads and handles;
-// generated code calls it from init as gen.RegisterView. A key registered
-// twice with another source or reads panics, as an expression table's
-// does, and so does a handle the wire format cannot write.
-func registerView(key, source, reads string, handles []any) {
+// addView adds the page view key with source, reads and the handles
+// handles gives, named names (nil for unnamed); generated code calls it
+// from init as gen.RegisterView. A key registered twice with another
+// source or reads panics, as an expression table's does. The handles are
+// read at first use, a declaration still invalid then, at start-up
+// (checkViews).
+func addView(key, source, reads string, names []string, handles func() []any) {
 	if !utf8.ValidString(key) {
 		panic(fmt.Sprintf("ui/gen: RegisterView: key %q is not valid UTF-8", key))
-	}
-	payload, err := render.Payload(handles)
-	if err != nil {
-		panic(fmt.Sprintf("ui/gen: RegisterView: key %q: %v", key, err))
 	}
 	pkgs, inits, _ := callerOrigin()
 	views.Lock()
@@ -121,11 +136,28 @@ func registerView(key, source, reads string, handles []any) {
 	if views.byKey == nil {
 		views.byKey = map[string]*view{}
 	}
-	v := &view{key: key, source: source, reads: reads, handles: payload, pkgs: pkgs, inits: inits}
+	v := &view{key: key, source: source, reads: reads, pkgs: pkgs, inits: inits}
+	v.handles = sync.OnceValues(func() (viewHandleSet, error) { return viewHandles(key, names, handles) })
 	v.module = sync.OnceValue(v.text)
 	views.byKey[key] = v
 	views.byName = nil
 	views.version++
+}
+
+// checkViews panics, naming the view and the handle, for a registered view
+// whose handles are not what a view may carry once every package's init
+// ran: a handle never created, one the wire format cannot write (handles
+// are read at first use, so that a generated init reads no package-level
+// value). Assets calls it, when a tree's Handler builds its parts.
+func checkViews() {
+	views.Lock()
+	list := slices.SortedFunc(maps.Values(views.byKey), func(a, b *view) int { return strings.Compare(a.key, b.key) })
+	views.Unlock()
+	for _, v := range list {
+		if _, err := v.handles(); err != nil {
+			panic(err.Error())
+		}
+	}
 }
 
 // text returns the module of v, built once its chain is known: the view
@@ -143,11 +175,15 @@ func registerView(key, source, reads string, handles []any) {
 //	return [[1, [c0]]];
 //	};
 func (v *view) text() *asset {
+	set, err := v.handles()
+	if err != nil {
+		panic(err.Error()) // checkViews panicked at start-up with it
+	}
 	code := "null"
-	if group := codeGroupOf(chainOf(viewKind, v.key)); group != nil && groupHasCode(group.Package) {
+	if group := v.group(); group != nil && groupHasCode(group.Package) {
 		code = `"` + codeName(group.Package) + `"` // code-HEX.js: nothing to escape
 	}
-	return newAsset([]byte("import * as $ from \"./expr.js\";\nexport default " + v.source + ";\nexport const handles = " + v.handles + ";\nexport const code = " + code + ";\nexport const reads = " + v.reads + ";\n"))
+	return newAsset([]byte("import * as $ from \"./expr.js\";\n" + builderImports(v.source) + "export default " + withFiles(v.source) + ";\nexport const handles = " + set.payload + ";\nexport const code = " + code + ";\nexport const reads = " + v.reads + ";\n"))
 }
 
 // groupHasCode reports whether a registered expression table belongs to
@@ -173,69 +209,88 @@ func groupHasCode(pkg string) bool {
 // revalidated by its ETag, and its text goes into the build value
 // (guardedViews).
 func (v *view) name() string {
-	if group := codeGroupOf(chainOf(viewKind, v.key)); group != nil {
+	if group := v.group(); group != nil {
 		sum := sha256.Sum256([]byte(group.Package + "\x00" + v.key))
 		return "view-" + hex.EncodeToString(sum[:12]) + ".js"
 	}
 	return "view-" + strings.Trim(v.module().etag, `"`)[:24] + ".js"
 }
 
+// viewOf returns the registered view key, or nil.
+func viewOf(key string) *view {
+	views.Lock()
+	defer views.Unlock()
+	return views.byKey[key]
+}
+
+// group returns the code group of v: the chain of the innermost directory
+// whose middleware guards its package's code (codeGroupOf), nil for none.
+func (v *view) group() *link.Middleware { return codeGroupOf(chainOf(viewKind, v.key)) }
+
 // viewName returns the module name of the view key, "" for none: the
 // file of member v of a development render's table (render.ViewFile).
 func viewName(key string) string {
-	views.Lock()
-	v := views.byKey[key]
-	views.Unlock()
+	v := viewOf(key)
 	if v == nil {
 		return ""
 	}
 	return v.name()
 }
 
-// viewNamed returns the view whose module is name, or nil.
-func viewNamed(name string) *view {
+// viewsNamed returns the views whose module is name: more than one when
+// views of other route trees have the same text, a static page's say, so
+// the same content name; each tree serves its own (viewNamed).
+func viewsNamed(name string) []*view {
 	chains := chainsVersion.Load()
 	views.Lock()
 	defer views.Unlock()
 	if views.byName == nil || views.chains != chains {
-		views.byName, views.chains = map[string]*view{}, chains
+		views.byName, views.chains = map[string][]*view{}, chains
 		for _, v := range views.byKey {
-			views.byName[v.name()] = v
+			views.byName[v.name()] = append(views.byName[v.name()], v)
 		}
 	}
 	return views.byName[name]
 }
 
+// viewNamed returns the view whose module is name that the handler of
+// tree t serves (servesView), or nil.
+func (s *treeSet) viewNamed(t *link.Tree, name string) *view {
+	for _, v := range viewsNamed(name) {
+		if s.servesView(t, v) {
+			return v
+		}
+	}
+	return nil
+}
+
 // viewAddress returns the name of the view module the path of u addresses,
-// and whether it addresses one: AssetsPath, the runtime directory,
-// view-X.js, spelled without escapes.
+// and whether it addresses one: view-X.js in the runtime directory
+// (runtimeFile).
 func viewAddress(u *url.URL) (string, bool) {
-	name, ok := strings.CutPrefix(u.Path, AssetsPath+runtimeDir()+"/")
-	return name, ok && render.ViewModuleName.MatchString(name) && u.EscapedPath() == u.Path
+	return runtimeFile(u, render.ViewModuleName)
 }
 
 // serveView answers the request for the view module name, a view of the
 // route tree whose handler serves the request: once ServerNavigation(false)
-// turned views on, as a code module: public and immutable for a package of
+// turned views on, or for the view of an ssr=false page of the tree
+// (browserRenders), as a code module: public and immutable for a package of
 // no code group, else through the whole chain of its group as serveCode
 // serves one, private and revalidated; with the default, in development
 // mode only, always the latter. Anything else is an unknown file (404,
 // no-store).
 func serveView(rw http.ResponseWriter, r *http.Request, name string) {
-	var v *view
-	served := dataServed.Load()
-	if render.Dev || served {
-		v = viewNamed(name)
-	}
-	if v == nil || !trees.servesView(treeOf(r.Context()), v) {
+	t := treeOf(r.Context())
+	v := trees.viewNamed(t, name)
+	served := v != nil && (dataServed.Load() || browserRenders(t, v))
+	if v == nil || !render.Dev && !served {
 		notFound(rw, r)
 		return
 	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		methodNotAllowed(rw, "GET, HEAD")
+	if !getOrHead(rw, r) {
 		return
 	}
-	group := codeGroupOf(chainOf(viewKind, v.key))
+	group := v.group()
 	if served && group == nil {
 		serveFile(rw, r, name, v.module(), "text/javascript; charset=utf-8", immutableCache)
 		return
@@ -269,34 +324,42 @@ func (s *treeSet) servesView(t *link.Tree, v *view) bool {
 	return s.registered(t) && m.tree == t
 }
 
-// hasView reports whether a tree of s has a page of pattern, a route's
-// pattern without its method (/posts/{id}), and whether that page, the
-// first tree's that has it, has a registered view (uitest.HasView).
-// Parameters match whatever their names, as for the mux.
-func (s *treeSet) hasView(pattern string) (page, has bool) {
-	t, v := s.pageView(pageForm(pattern))
-	return t != nil, v != nil
+// hasView returns how many trees of s, only alone unless nil, have a page
+// of pattern, a route's pattern without its method (/posts/{id}), and
+// whether that page, the last such tree's, has a registered view
+// (uitest.HasView). Parameters match whatever their names, as for the
+// mux.
+func (s *treeSet) hasView(only *link.Tree, pattern string) (trees int, has bool) {
+	trees, _, v := s.pageView(only, pageForm(pattern))
+	return trees, v != nil
 }
 
-// pageView returns the first tree of s that has a page of pattern, in the
-// form the page list writes it, and that page's registered view, or nil.
-func (s *treeSet) pageView(pattern string) (*link.Tree, *view) {
+// pageView returns how many trees of s, only alone unless nil, have a page
+// of pattern, in the form the page list writes it, the last of them, and
+// that tree's registered view of the page, or nil.
+func (s *treeSet) pageView(only *link.Tree, pattern string) (trees int, t *link.Tree, v *view) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	for _, t := range s.list {
-		for p, key := range t.Spec.Views {
-			views.Lock()
-			v := views.byKey[key]
-			views.Unlock()
-			if pageForm(p) == pattern && v != nil {
-				return t, v
-			}
+	for _, each := range s.list {
+		if only != nil && each != only {
+			continue
 		}
-		if slices.Contains(t.Spec.Pages, pattern) {
-			return t, nil
+		if page, found := treePage(each, pattern); page {
+			trees, t, v = trees+1, each, found
 		}
 	}
-	return nil, nil
+	return trees, t, v
+}
+
+// treePage reports whether t has a page of pattern, in the form the page
+// list writes it, and returns that page's registered view, or nil.
+func treePage(t *link.Tree, pattern string) (bool, *view) {
+	for p, key := range t.Spec.Views {
+		if v := viewOf(key); pageForm(p) == pattern && v != nil {
+			return true, v
+		}
+	}
+	return slices.Contains(t.Spec.Pages, pattern), nil
 }
 
 // wideInts reports that int is 64 bits wide, as the browser reads an int
@@ -309,6 +372,7 @@ var wideInts = strconv.IntSize == 64
 type viewsFile struct {
 	version int
 	chains  uint64
+	all     bool // views on: every navigable page's (served)
 	file    *asset
 }
 
@@ -320,10 +384,23 @@ type viewsFile struct {
 //	export default ["/","/posts/{}"];
 //	export const views = {"/posts/{}":"view-0123456789abcdef01234567.js"};
 //
-// It is pages itself, byte for byte, for a tree without such a page, for a
-// tree whose addresses end in a slash (TreeSpec.Slash) and where int is
-// narrower than 64 bits (wideInts). Built on first use, once the views'
-// chains are known, and again after a view or a chain is registered.
+// For a tree whose addresses end in a slash (TreeSpec.Slash) the export
+// slash says so after views, for the browser to send a navigation to the
+// address the server answers (navigateView.js):
+//
+//	export const slash = true;
+//
+// It is pages itself, byte for byte, for a tree without such a page and
+// where int is narrower than 64 bits (wideInts). With the default ServerNavigation(true)
+// it names the views of the tree's ssr=false pages alone, and none for a
+// tree without one. The export csr, after views, lists the patterns of the
+// tree's ssr=false pages, whose views the browser renders at a document
+// load, sorted, and is absent without one:
+//
+//	export const csr = ["/report"];
+//
+// Built on first use, once the views' chains are known, and again after a
+// view or a chain is registered.
 func (s *treeSet) viewPages(t *link.Tree, pages *asset) *asset {
 	chains := chainsVersion.Load()
 	views.Lock()
@@ -332,7 +409,8 @@ func (s *treeSet) viewPages(t *link.Tree, pages *asset) *asset {
 	s.mu.RLock()
 	cached := s.withViews[t]
 	s.mu.RUnlock()
-	if cached.file != nil && cached.version == version && cached.chains == chains {
+	all := dataServed.Load()
+	if cached.file != nil && cached.version == version && cached.chains == chains && cached.all == all {
 		return cached.file
 	}
 	file := pages
@@ -341,69 +419,70 @@ func (s *treeSet) viewPages(t *link.Tree, pages *asset) *asset {
 		if err != nil {
 			panic(err) // patterns and module names are valid UTF-8
 		}
-		file = newAsset(append(slices.Clone(pages.body), "export const views = "+string(body)+";\n"...))
+		text := "export const views = " + string(body) + ";\n"
+		if t.Spec.Slash {
+			text += "export const slash = true;\n"
+		}
+		file = newAsset(append(slices.Clone(pages.body), text...))
+	}
+	if csr := slices.Sorted(maps.Keys(navigableViews(t, false))); len(csr) > 0 {
+		body, err := json.Marshal(csr, jsontext.EscapeForJS(true))
+		if err != nil {
+			panic(err)
+		}
+		file = newAsset(append(slices.Clone(file.body), "export const csr = "+string(body)+";\n"...))
 	}
 	s.mu.Lock()
 	if s.withViews == nil {
 		s.withViews = map[*link.Tree]viewsFile{}
 	}
-	s.withViews[t] = viewsFile{version, chains, file}
+	s.withViews[t] = viewsFile{version, chains, all, file}
 	s.mu.Unlock()
 	return file
 }
 
 // navigableViews returns the registered views of t's pages whose reads are
-// known before rendering, by page pattern as the list writes it, nil for
-// none: a view whose reads are null navigates through the server.
-func navigableViews(t *link.Tree) map[string]*view {
-	var found map[string]*view
+// known before rendering, by page pattern as the list writes it: a view
+// whose reads are null navigates through the server, and a csr=false page
+// has no view the browser could render. Without all, only the views of
+// ssr=false pages.
+func navigableViews(t *link.Tree, all bool) map[string]*view {
+	found := map[string]*view{}
 	for pattern, key := range t.Spec.Views {
-		views.Lock()
-		v := views.byKey[key]
-		views.Unlock()
-		if !navigable(t, v) {
-			continue
+		v := viewOf(key)
+		if navigable(v) && t.Spec.Modes[pattern] != link.CSROff && (all || t.Spec.Modes[pattern] == link.SSROff) {
+			found[pageForm(pattern)] = v
 		}
-		if found == nil {
-			found = map[string]*view{}
-		}
-		found[pageForm(pattern)] = v
 	}
 	return found
 }
 
-// navigable reports whether pages.js of the tree t names v, a registered
-// view or nil: t's addresses end without a slash (TreeSpec.Slash), int is
-// 64 bits wide (wideInts) and v's reads are known before rendering. Only
-// this package's tests ask without a tree (routeView).
-func navigable(t *link.Tree, v *view) bool {
-	return v != nil && v.reads != "null" && wideInts && (t == nil || !t.Spec.Slash)
+// navigable reports whether pages.js names v, a registered view or nil,
+// for its page: int is 64 bits wide (wideInts) and v's reads are known
+// before rendering.
+func navigable(v *view) bool {
+	return v != nil && v.reads != "null" && wideInts
 }
 
-// viewNames returns the module names of navigableViews(t), by page pattern
-// (viewPages), nil for none.
+// viewNames returns the module names of the views pages.js names, by page
+// pattern (viewPages): every navigable page's once ServerNavigation(false)
+// turned views on, else the ssr=false pages'.
 func viewNames(t *link.Tree) map[string]string {
-	var names map[string]string
-	for pattern, v := range navigableViews(t) {
-		if names == nil {
-			names = map[string]string{}
-		}
+	names := map[string]string{}
+	for pattern, v := range navigableViews(t, dataServed.Load()) {
 		names[pattern] = v.name()
 	}
 	return names
 }
 
-// guardedViews returns, once ServerNavigation(false) turned views on, the
-// content hash of the modules of t's guarded views that pages.js names, ""
-// for none: their names do not change with their text (name), so the build
-// value takes their content from here, as it takes the code modules'.
+// guardedViews returns the content hash of the modules of t's guarded views
+// that pages.js names (viewNames), "" for none: their names do not change
+// with their text (name), so the build value takes their content from here,
+// as it takes the code modules'.
 func guardedViews(t *link.Tree) string {
-	if !dataServed.Load() {
-		return ""
-	}
 	files := map[string]*asset{}
-	for _, v := range navigableViews(t) {
-		if codeGroupOf(chainOf(viewKind, v.key)) != nil {
+	for _, v := range navigableViews(t, dataServed.Load()) {
+		if v.group() != nil {
 			files[v.name()] = v.module()
 		}
 	}
@@ -413,12 +492,13 @@ func guardedViews(t *link.Tree) string {
 	return contentHash(files, func(a *asset) string { return a.etag })
 }
 
-// rendersInBrowser reports whether a tree of s has a page of pattern, a
-// route's pattern without its method, and whether the pages.js of the
-// first tree that has it names its view (uitest.RendersInBrowser).
-func (s *treeSet) rendersInBrowser(pattern string) (page, renders bool) {
-	t, v := s.pageView(pageForm(pattern))
-	return t != nil, dataServed.Load() && navigable(t, v)
+// rendersInBrowser returns how many trees of s, only alone unless nil,
+// have a page of pattern, a route's pattern without its method, and
+// whether the pages.js of the last such tree names its view
+// (uitest.RendersInBrowser).
+func (s *treeSet) rendersInBrowser(only *link.Tree, pattern string) (trees int, renders bool) {
+	trees, t, v := s.pageView(only, pageForm(pattern))
+	return trees, (dataServed.Load() || browserRenders(t, v)) && navigable(v)
 }
 
 // paramName matches a parameter of a route's pattern, {NAME} or

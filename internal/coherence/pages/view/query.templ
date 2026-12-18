@@ -1,0 +1,27 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageQuery declares URL state of each type and a flag, and reads a
+// resource whose arguments are URL state: its view starts each from the
+// URL's query as the server does, hostile queries included, and its reads
+// export lists the read from the query.
+//
+//templstack:page
+templ PageQuery() {
+	{{ q := Query(ctx, "q", "none") }}
+	{{ n := Query(ctx, "n", 1) }}
+	{{ f := Query(ctx, "f", 0.5) }}
+	{{ on := Query(ctx, "on", false) }}
+	{{ all := QueryFlag(ctx, "all") }}
+	{{ echo := Echo.Get(ctx, q.Get(), n.Get()) }}
+	<p>{ q.Get() } { strconv.Itoa(n.Get()) } { f.Get() } { on.Get() } { all.Get() }</p>
+	<p>{ echo }</p>
+	if all.Get() {
+		<p>all</p>
+	}
+}

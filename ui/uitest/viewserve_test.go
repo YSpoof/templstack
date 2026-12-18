@@ -12,14 +12,18 @@ import (
 	"github.com/yspoof/templstack/ui/uitest/internal/other"
 )
 
+// pagesList matches the runtime's script element and the page list it
+// names.
+var pagesList = regexp.MustCompile(`src="(/_templstack/runtime-[0-9a-f]+/)runtime\.js"[^>]* data-templstack-pages="(pages-[0-9a-f]+\.js)"`)
+
 // pagesFile returns the runtime directory and the text of the pages.js
-// that the fixture's home page loads.
-func pagesFile(t *testing.T, c *Client) (dir, text string) {
+// that the page at path loads.
+func pagesFile(t *testing.T, c *Client, path string) (dir, text string) {
 	t.Helper()
-	home := c.Get("/").Body
-	m := regexp.MustCompile(`src="(/_templstack/runtime-[0-9a-f]+/)runtime\.js"[^>]* data-templstack-pages="(pages-[0-9a-f]+\.js)"`).FindStringSubmatch(home)
+	page := c.Get(path).Body
+	m := pagesList.FindStringSubmatch(page)
 	if m == nil {
-		t.Fatalf("no pages.js in %s", home)
+		t.Fatalf("%s: no pages.js in %s", path, page)
 	}
 	a := c.Get(m[1] + m[2])
 	if a.Status != http.StatusOK {
@@ -36,24 +40,24 @@ func pagesFile(t *testing.T, c *Client) (dir, text string) {
 // RendersInBrowser follows pages.js.
 func TestViewsServedForNavigation(t *testing.T) {
 	c := New(t, fixture.App())
-	_, list := pagesFile(t, c)
+	_, list := pagesFile(t, c, "/")
 	if c.RendersInBrowser("/data") || strings.Contains(list, "views") {
 		t.Fatalf("views with the default: %s", list)
 	}
 	withPageData(t)
-	dir, text := pagesFile(t, c)
+	dir, text := pagesFile(t, c, "/")
 	rest, ok := strings.CutPrefix(text, list)
 	body, end := strings.CutSuffix(strings.TrimPrefix(rest, "export const views = "), ";\n")
 	var views map[string]string
 	if !ok || !end || json.Unmarshal([]byte(body), &views) != nil {
 		t.Fatalf("pages.js:\n%s\nthe list:\n%s", text, list)
 	}
-	for _, pattern := range []string{"/data", "/data/guarded", "/data/guarded/login", "/data/shares/{}"} {
+	for _, pattern := range []string{"/data", "/data/guarded", "/data/guarded/login", "/data/shares/{}", "/signin", "/signup", "/steps"} {
 		if !regexp.MustCompile(`^view-[0-9a-f]{24}\.js$`).MatchString(views[pattern]) {
 			t.Errorf("%s: %q", pattern, views[pattern])
 		}
 	}
-	if len(views) != 4 || !c.RendersInBrowser("/data/shares/{token}") || c.RendersInBrowser("/members") {
+	if len(views) != 7 || !c.RendersInBrowser("/data/shares/{token}") || c.RendersInBrowser("/members") {
 		t.Errorf("views %v", views)
 	}
 	public := c.Get(dir + views["/data"])
@@ -67,14 +71,14 @@ func TestViewsServedForNavigation(t *testing.T) {
 	c.SetCookie("member", "1")
 	guarded := c.Get(dir + views["/data/guarded"])
 	if guarded.Status != http.StatusOK || guarded.Header.Get("Cache-Control") != "private, no-cache" ||
-		!regexp.MustCompile(`\nexport const code = "code-[0-9a-f]{24}\.js";\nexport const reads = \(\) => \{\nreturn \[[^\n]*\];\n\};\n$`).MatchString(guarded.Body) {
+		!regexp.MustCompile(`\nexport const code = "code-[0-9a-f]{24}\.js";\nexport const reads = \(\$q\) => \{\nreturn \[[^\n]*\];\n\};\n$`).MatchString(guarded.Body) {
 		t.Errorf("guarded: %d %v\n%s", guarded.Status, guarded.Header, guarded.Body)
 	}
 	if a := New(t, other.Handler()).Get(dir + views["/data"]); a.Status != http.StatusNotFound {
 		t.Errorf("another tree: %d", a.Status)
 	}
 	ui.ServerNavigation(true)
-	if _, again := pagesFile(t, c); again != list || c.RendersInBrowser("/data") {
+	if _, again := pagesFile(t, c, "/"); again != list || c.RendersInBrowser("/data") {
 		t.Errorf("with the default again:\n%s", again)
 	}
 	if a := c.Get(dir + views["/data"]); a.Status != http.StatusNotFound {

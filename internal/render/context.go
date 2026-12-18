@@ -1,7 +1,13 @@
 // Package render is the machinery that packages rx and ui share: the render
-// context carried in a context.Context, signal identities, the text form of
-// values, the payload encoder of the wire format and the URL rule. It
-// exports nothing to applications; rx and ui wrap what they need.
+// context carried in a context.Context, signal identities and scopes, the
+// text form of values, the value codec and the payload encoder of the wire
+// format, the markers with the render's token and the signal table, the
+// frame digest's cuts, the rules both sides of the wire follow (URLs,
+// redirects, class and style, handler options, state and storage keys,
+// application events), the decoding of form submissions, the record of a
+// request's cookies and flash, and a reader of what a render wrote, for
+// test helpers. It exports nothing to applications; rx and ui wrap what
+// they need.
 package render
 
 import (
@@ -56,6 +62,11 @@ type Context struct {
 	// (package ui, from its route tree), "" for none: the one view the
 	// render records (RecordView).
 	RouteView string
+	// BrowserView is set by a page render of a route the browser renders
+	// the page of from its view whatever the program's setting (an ssr=false
+	// route, package ui): the table carries the descriptors of the forms the
+	// view reaches, as while FormsInBrowser.
+	BrowserView bool
 	// sent holds the values a shard request sent for the signals of its
 	// scope, by identity text (see Restore).
 	sent map[string]Sent

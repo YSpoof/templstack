@@ -1,0 +1,15 @@
+package allowed
+
+import . "github.com/yspoof/templstack/rx"
+
+// Search reads URL state by Get.
+//
+//templstack:page csr=false
+templ Search() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ all := QueryFlag(ctx, "all") }}
+	<p>{ q.Get() }</p>
+	if all.Get() {
+		<p>all</p>
+	}
+}

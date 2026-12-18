@@ -141,6 +141,11 @@ func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.
 		if r.URL.EscapedPath() != plain {
 			plain = ""
 		}
+		// The wrapper's own files are below AssetsPath, whose handler refuses
+		// another host's name in development mode before anything else.
+		if (plain == AssetsPath+workerFile && registered || plain == AssetsPath+workerBuildFile) && refuseDevHost(rw, r) {
+			return
+		}
 		switch plain {
 		case AssetsPath + workerFile:
 			if registered {
@@ -176,7 +181,7 @@ func badPublicFile(p string) string {
 		return "only letters, digits, / and -._~!$&'()*+,;=:@ may appear"
 	case path.Clean(p) != p:
 		return "not a clean path"
-	case p == strings.TrimSuffix(AssetsPath, "/") || strings.HasPrefix(p, AssetsPath):
+	case underAssets(p):
 		return "below " + AssetsPath + ", which the framework serves"
 	}
 	return ""
@@ -244,8 +249,7 @@ func workerBuild(public []string, exprs, pages *asset) *asset {
 // serveWorkerScript answers with a worker or its build module: revalidated
 // on every use, and, for a worker, allowed to control the whole site.
 func serveWorkerScript(rw http.ResponseWriter, r *http.Request, file *asset, worker bool) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		methodNotAllowed(rw, "GET, HEAD")
+	if !getOrHead(rw, r) {
 		return
 	}
 	header := rw.Header()

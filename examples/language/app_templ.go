@@ -161,7 +161,8 @@ func Layout() templ.Component {
 // Profile is the page for /. Every bound control has an id, by which a
 // refresh finds it again: the name, a greeting the server writes in the
 // visitor's language, a details element with a checkbox, and a box per task,
-// its id from the task's key.
+// its id from the task's key. The texts, the tasks and the saved note come
+// from the resource profile, which reads the visitor's cookies.
 //
 //templstack:page
 func Profile() templ.Component {
@@ -181,19 +182,25 @@ func Profile() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/language.Profile", profile, removeFirst, saveNote); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		p := profile.Get(ctx)
 		name := State(ctx, "")
-		greeting := State(ctx, tr(ctx, "hello"))
+		greeting := State(ctx, p.Hello)
 		more := State(ctx, false)
 		news := State(ctx, false)
-		tasks := State(ctx, tasksOf(ctx))
+		tasks := State(ctx, p.Tasks)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
-		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(tr(ctx, "title"))
+		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(p.Title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 48, Col: 23}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 50, Col: 14}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
@@ -204,9 +211,9 @@ func Profile() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
-		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(tr(ctx, "name"))
+		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(p.Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 49, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 51, Col: 19}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
@@ -311,9 +318,9 @@ func Profile() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var7 string
-		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(tr(ctx, "more"))
+		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(p.More)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 53, Col: 28}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 55, Col: 19}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 		if templ_7745c5c3_Err != nil {
@@ -350,9 +357,9 @@ func Profile() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var8 string
-		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(tr(ctx, "news"))
+		templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(p.News)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 54, Col: 79}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 56, Col: 70}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 		if templ_7745c5c3_Err != nil {
@@ -363,9 +370,9 @@ func Profile() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
-		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(tr(ctx, "tasks"))
+		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(p.TasksTitle)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 56, Col: 23}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 58, Col: 19}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 		if templ_7745c5c3_Err != nil {
@@ -375,7 +382,7 @@ func Profile() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, task := range tasksOf(ctx) {
+		for _, task := range p.Tasks {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<li><label>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -391,7 +398,7 @@ func Profile() templ.Component {
 				var templ_7745c5c3_Var10 string
 				templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression("task-" + strconv.Itoa(task.Key)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 59, Col: 74}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 61, Col: 74}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 				if templ_7745c5c3_Err != nil {
@@ -422,7 +429,7 @@ func Profile() templ.Component {
 			var templ_7745c5c3_Var11 string
 			templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(task.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 59, Col: 129}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 61, Col: 129}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 			if templ_7745c5c3_Err != nil {
@@ -464,9 +471,9 @@ func Profile() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var12 string
-		templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(tr(ctx, "remove"))
+		templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(p.Remove)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 62, Col: 92}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 64, Col: 83}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 		if templ_7745c5c3_Err != nil {
@@ -476,7 +483,7 @@ func Profile() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = NoteDialog().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = NoteDialog(p.Note, p.Save, p.SavedNote).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -487,7 +494,7 @@ func Profile() templ.Component {
 // NoteDialog is a modal dialog with a bound field: the note the server keeps
 // in a cookie. A refresh while it is open keeps it open, the text typed in
 // it and the focus; saving refreshes the page and closes it.
-func NoteDialog() templ.Component {
+func NoteDialog(label, save, saved string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -504,16 +511,16 @@ func NoteDialog() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		note := State(ctx, ui.Cookie(ctx, "note"))
+		note := State(ctx, saved)
 		dialog := Ref(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<p id=\"savedNote\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var14 string
-		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(ui.Cookie(ctx, "note"))
+		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(saved)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 72, Col: 43}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 74, Col: 26}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
@@ -550,9 +557,9 @@ func NoteDialog() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var15 string
-		templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(tr(ctx, "note"))
+		templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 73, Col: 87}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 75, Col: 77}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 		if templ_7745c5c3_Err != nil {
@@ -589,9 +596,9 @@ func NoteDialog() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var16 string
-		templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(tr(ctx, "note"))
+		templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 75, Col: 29}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 77, Col: 19}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 		if templ_7745c5c3_Err != nil {
@@ -654,9 +661,9 @@ func NoteDialog() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var17 string
-		templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(tr(ctx, "save"))
+		templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(save)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 76, Col: 111}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/language/app.templ`, Line: 78, Col: 100}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
 		if templ_7745c5c3_Err != nil {
@@ -676,4 +683,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("9dd995d8", "[[(setLanguage) => async () => { (await setLanguage.call(\"en\")); }, [\"p\"]], [(setLanguage) => async () => { (await setLanguage.call(\"pt\")); }, [\"p\"]], [(greeting) => greeting.get(), [\"st\"]], [(name) => name.get(), [\"st\"]], [(removeFirst) => async () => { (await removeFirst.call()); }, [\"p\"]], [(dialog) => () => { dialog.showModal(); }, [\"r\"]], [(saveNote, note, dialog) => async () => { (await saveNote.call(note.get())); dialog.close(); }, [\"p\", \"st\", \"r\"]]]")
 	templstackref.RegisterCaptures("9dd995d8", [][]string{{"p"}, {"p"}, {"st"}, {"st"}, {"p"}, {"r"}, {"p", "st", "r"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/language.Profile", "(() => {\nconst k0 = () => (b, v_saveNote, v_label, v_save, v_saved) => {\nlet o = \"\";\nconst v_note = b.state(\"t\", ((saved) => saved)(v_saved));\nconst v_dialog = b.ref();\no += \"<p id=\\\"savedNote\\\">\";\no += b.esc(((saved) => saved)(v_saved));\no += \"</p><button id=\\\"openNote\\\"\";\no += b.on(\"e\", \"click\", \"9dd995d8.5\", [v_dialog]);\no += \">\";\no += b.esc(((label) => label)(v_label));\no += \"</button> <dialog id=\\\"noteDialog\\\"\";\no += b.refAttr(v_dialog);\no += \"><p><label>\";\no += b.esc(((label) => label)(v_label));\no += \" <input type=\\\"text\\\" id=\\\"note\\\"\";\no += b.bind(\"value\", ((note) => note)(v_note), null, \"\");\no += \"></label></p><button id=\\\"saveNote\\\"\";\no += b.on(\"e\", \"click\", \"9dd995d8.6\", [v_saveNote, v_note, v_dialog]);\no += \">\";\no += b.esc(((save) => save)(v_save));\no += \"</button></dialog>\";\nreturn o;\n};\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_p = ((profile) => profile.get())(c0);\nconst v_name = b.state(\"t\", (\"\"));\nconst v_greeting = b.state(\"t\", ((p_Hello) => p_Hello)(v_p[\"Hello\"]));\nconst v_more = b.state(\"b\", (false));\nconst v_news = b.state(\"b\", (false));\nconst v_tasks = b.state(\"[{Key:i,Name:t,Done:b}]\", ((p_Tasks) => p_Tasks)(v_p[\"Tasks\"]));\no += \"<h1>\";\no += b.esc(((p_Title) => p_Title)(v_p[\"Title\"]));\no += \"</h1><p><label>\";\no += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\no += \" <input type=\\\"text\\\" id=\\\"name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"></label></p><p><input type=\\\"text\\\" id=\\\"greeting\\\"\";\no += b.bind(\"value\", ((greeting) => greeting)(v_greeting), null, \"\");\no += \"></p><p class=\\\"greeting\\\">\";\no += b.text(\"9dd995d8.2\", [v_greeting]);\no += \", \";\no += b.text(\"9dd995d8.3\", [v_name]);\no += \"!</p><details id=\\\"more\\\"\";\no += b.bind(\"open\", ((more) => more)(v_more), null, \"\");\no += \"><summary>\";\no += b.esc(((p_More) => p_More)(v_p[\"More\"]));\no += \"</summary> <label><input type=\\\"checkbox\\\" id=\\\"news\\\"\";\no += b.bind(\"checked\", ((news) => news)(v_news), null, \"\");\no += \"> \";\no += b.esc(((p_News) => p_News)(v_p[\"News\"]));\no += \"</label></details><h2>\";\no += b.esc(((p_TasksTitle) => p_TasksTitle)(v_p[\"TasksTitle\"]));\no += \"</h2><ul>\";\nb.enter(\"l0\");\n{\n  const s1 = ((p_Tasks) => p_Tasks)(v_p[\"Tasks\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_task = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<li><label><input type=\\\"checkbox\\\" id=\\\"\";\n    o += b.esc(((task_Key) => (\"task-\" + $.itoa(task_Key)))(v_task[\"Key\"]));\n    o += \"\\\"\";\n    o += b.bindAt(\"field\", ((tasks) => tasks)(v_tasks), ((task_Key) => task_Key)(v_task[\"Key\"]), (\"Done\"), \"\");\n    o += \"> \";\n    o += b.esc(((task_Name) => task_Name)(v_task[\"Name\"]));\n    o += \"</label></li>\";\n    b.leave();\n  }\n}\nb.leave();\no += \"</ul><button id=\\\"removeFirst\\\"\";\no += b.on(\"e\", \"click\", \"9dd995d8.4\", [c1]);\no += \">\";\no += b.esc(((p_Remove) => p_Remove)(v_p[\"Remove\"]));\no += \"</button>\";\nb.enter(\"c1\");\no += b.component(k0, c2, ((p_Note) => p_Note)(v_p[\"Note\"]), ((p_Save) => p_Save)(v_p[\"Save\"]), ((p_SavedNote) => p_SavedNote)(v_p[\"SavedNote\"]));\nb.leave();\nreturn o;\n}, [\"q\", \"p\", \"p\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"profile", "removeFirst", "saveNote"}, func() []any { return []any{profile, removeFirst, saveNote} })
 }

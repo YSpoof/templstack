@@ -1,0 +1,52 @@
+package slotnames
+
+import . "github.com/yspoof/templstack/rx"
+
+// frame places its children twice: inside an if, then after it.
+templ frame(open bool) {
+	if open {
+		<header>
+			{ children... }
+		</header>
+	}
+	<footer>
+		{ children... }
+	</footer>
+}
+
+// counter holds a state of its own.
+templ counter(start int) {
+	{{ n := State(ctx, start) }}
+	<em>{ n.Get() }</em>
+}
+
+// Scopes holds a switch beside an if, children with state that a component
+// places twice, and a component value beside a call of the same component.
+templ Scopes(mode0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ mode := State(ctx, mode0) }}
+	{{ on := State(ctx, true) }}
+	if shown.Get() {
+		if on.Get() {
+			{{ a := State(ctx, "a") }}
+			<i>{ a.Get() }</i>
+		} else if mode.Get() > 2 {
+			{{ e := State(ctx, "e") }}
+			<i>{ e.Get() }</i>
+		}
+		switch mode.Get() {
+			case 1:
+				{{ s := State(ctx, "s") }}
+				<s>{ s.Get() }</s>
+			default:
+				<p>none</p>
+		}
+		@frame(on.Get()) {
+			{{ c := State(ctx, 0) }}
+			<b>{ c.Get() }</b>
+		}
+		{{ v := counter(5) }}
+		@v
+		@counter(6)
+	}
+}

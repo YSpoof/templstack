@@ -1,12 +1,11 @@
 // When a shard instance asks the server (design of add-shard-options): the
 // load of a deferred or lazy shard, the delay of a debounced one, the timer
-// of a polled one. The request itself is bindShard's (runtime.js); this
-// module only decides when to queue it. Every timer, listener and observer
+// of a polled one. The request itself is shardSend.js's; this module only
+// decides when to queue it. Every timer, listener and observer
 // it creates is released with the instance's owner.
 
-import { get, listen, nextSibling, nodeType, ownerDocument, unlisten } from "./dom.js";
-
-const elementNode = 1;
+import { elementNode, get, listen, nextSibling, nodeType, ownerDocument, unlisten } from "./dom.js";
+import { finalStatus } from "./liveRetry.js";
 
 /**
  * lazyMargin is how near the viewport a lazy shard's fallback has to come.
@@ -111,8 +110,8 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   let spread = every === undefined ? 0 : Math.floor(Math.random() * (every / 10));
   let polling = false; // started: after binding, or after a load
   /**
-   * refused: the last request was answered with a 4xx other than 408 and
-   * 429 (signed out, gone): no poll until a change or a refresh.
+   * refused: the last request was answered with a final status
+   * (liveRetry.js finalStatus): no poll until a change or a refresh.
    */
   let refused = false;
   const hidden = () => doc !== null && get(doc, "visibilityState") === "hidden";
@@ -224,7 +223,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
     },
     /**
      * ride tells whether the instance sends its request inside a
-     * mutation's now (runtime.js ride): not a lazy one not seen yet; a
+     * mutation's now (shardSend.js ride): not a lazy one not seen yet; a
      * debounced change's wait ends without a request of its own.
      */
     ride: () => {
@@ -269,7 +268,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
       endPush();
       failures = ok ? 0 : failures + 1;
       if (ok && every !== undefined) takePoll(poll);
-      refused = status >= 400 && status < 500 && status !== 408 && status !== 429;
+      refused = finalStatus(status);
       polling = polling || (every !== undefined && observer === null);
       schedule();
       if (pushAfter !== null && !ctx.owner.disposed) {

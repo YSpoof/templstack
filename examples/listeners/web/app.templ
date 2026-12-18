@@ -9,20 +9,13 @@ import . "github.com/yspoof/templstack/rx"
 //templstack:page
 templ Home() {
 	{{ answer := State(ctx, "") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Site</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Site</h1>
-			<button class="hello" { on.Click(func() { answer.Set(hello.Call()) })... }>Hello</button>
-			<button class="signin" { on.Click(func() { answer.Set(signIn.Call()) })... }>Start a session</button>
-			<p class="answer">{ answer.Get() }</p>
-			<p><a href="/p/demo">/p/demo</a> is a page of the LAN listener: here it loads as a document and gets 404.</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Site</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Site</h1>
+	<button class="hello" { on.Click(func() { answer.Set(hello.Call()) })... }>Hello</button>
+	<button class="signin" { on.Click(func() { answer.Set(signIn.Call()) })... }>Start a session</button>
+	<p class="answer">{ answer.Get() }</p>
+	<p><a href="/p/demo">/p/demo</a> is a page of the LAN listener: here it loads as a document and gets 404.</p>
 }

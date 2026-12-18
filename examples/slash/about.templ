@@ -1,11 +1,9 @@
 package main
 
-import "github.com/yspoof/templstack/ui"
-
 // About is the page for /about/.
 //
 //templstack:page
 templ About() {
 	<h1>About</h1>
-	<p>Rendered for <code class="path">{ ui.Request(ctx).URL.Path }</code>, the address as sent.</p>
+	<p>Rendered for <code class="path">/about/</code>, the address as sent.</p>
 }

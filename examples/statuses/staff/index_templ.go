@@ -50,5 +50,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of index.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/statuses/staff.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"roomTitle\\\">Staff room</h1><p>Welcome, lead.</p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/statuses/staff.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"roomTitle\\\">Staff room</h1><p>Welcome, lead.</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

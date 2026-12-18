@@ -1,0 +1,55 @@
+package page
+
+import (
+	"fmt"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/generics/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// tag and boxed are tag and Boxed of kit, in the page's package.
+templ tag[T any](label string, v T) {
+	<i>{ label }</i>
+}
+
+templ boxed[T any](v T) {
+	<i>{ fmt.Sprint(v) }</i>
+}
+
+// wrap passes its value of the type parameter's type on, as it is.
+templ wrap[T any](v T) {
+	@tag("wrapped", v)
+}
+
+// Builds calls generic components whose bodies the browser runs: inferred
+// and explicit, of the package and of another, with two type arguments.
+templ Builds() {
+	{{ n := State(ctx, 1) }}
+	if n.Get() > 0 {
+		@tag("a", 1)
+		@tag[string]("b", "x")
+		@kit.Tag("c", 1)
+		@kit.Tag[string]("d", "x")
+		@wrap(2)
+		@wrap("y")
+	}
+}
+
+// Stops calls, in each block, a generic component whose body reads its
+// value of the type parameter's type: inferred and explicit, of the
+// package and of another.
+templ Stops() {
+	{{ n := State(ctx, 1) }}
+	if n.Get() > 0 {
+		@boxed(1)
+	}
+	if n.Get() > 1 {
+		@boxed[int](1)
+	}
+	if n.Get() > 2 {
+		@kit.Boxed(1)
+	}
+	if n.Get() > 3 {
+		@kit.Boxed[int](1)
+	}
+}

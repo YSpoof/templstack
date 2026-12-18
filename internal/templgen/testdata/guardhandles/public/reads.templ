@@ -1,0 +1,12 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/guardhandles/admin/kit"
+
+// Reads is outside admin: kit.Profile reads a resource of admin/kit, which
+// a request that did not pass admin's middleware may not read, so the page
+// has no view.
+//
+//templstack:page
+templ Reads() {
+	@kit.Profile()
+}

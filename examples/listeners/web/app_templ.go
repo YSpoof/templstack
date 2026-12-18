@@ -36,16 +36,35 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/listeners/web.Home", hello, signIn); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		answer := State(ctx, "")
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Site</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Site</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Site</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Site</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -105,7 +124,7 @@ func Home() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</p><p><a href=\"/p/demo\">/p/demo</a> is a page of the LAN listener: here it loads as a document and gets 404.</p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</p><p><a href=\"/p/demo\">/p/demo</a> is a page of the LAN listener: here it loads as a document and gets 404.</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -119,4 +138,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("fb805057", "[[(answer, hello) => async () => { answer.set((await hello.call())); }, [\"st\", \"p\"]], [(answer, signIn) => async () => { answer.set((await signIn.call())); }, [\"st\", \"p\"]], [(answer) => answer.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("fb805057", [][]string{{"st", "p"}, {"st", "p"}, {"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/listeners/web.Home", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_answer = b.state(\"t\", (\"\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Site</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Site</h1><button class=\\\"hello\\\"\";\no += b.on(\"e\", \"click\", \"fb805057.0\", [v_answer, c0]);\no += \">Hello</button> <button class=\\\"signin\\\"\";\no += b.on(\"e\", \"click\", \"fb805057.1\", [v_answer, c1]);\no += \">Start a session</button><p class=\\\"answer\\\">\";\no += b.text(\"fb805057.2\", [v_answer]);\no += \"</p><p><a href=\\\"/p/demo\\\">/p/demo</a> is a page of the LAN listener: here it loads as a document and gets 404.</p>\";\nreturn o;\n}, [\"p\", \"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"hello", "signIn"}, func() []any { return []any{hello, signIn} })
 }

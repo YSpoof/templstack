@@ -262,7 +262,7 @@ func Fields(plans []string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.Beside("input", templstackref.FormField(ctx, signup, "Password", "", ""), "class"))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.Beside("input", templstackref.FormField(ctx, signup, "Password", "password", ""), "class"))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -776,7 +776,7 @@ func Bound() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, signup, "Password", "", ""))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "input", templstackref.FormField(ctx, signup, "Password", "password", ""))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -886,4 +886,12 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("cf71d353", "[[(signup) => signup.error(\"Name\"), [\"F\"]], [(signup) => (signup.error(\"Password\") !== \"\"), [\"F\"]], [(signup) => signup.error(\"Plan\"), [\"F\"]], [(name) => name.get(), [\"st\"]], [(terms) => terms.get(), [\"sb\"]]]")
 	templstackref.RegisterCaptures("cf71d353", [][]string{{"F"}, {"F"}, {"F"}, {"st"}, {"sb"}})
+}
+
+// init registers the fields that the templates of fields.templ write as password inputs, by the type of their form's input,
+// which every form of that input never gives back.
+func init() {
+	templstackui.RegisterPasswords(map[any][]string{
+		(*Signup)(nil): {"Password"},
+	})
 }

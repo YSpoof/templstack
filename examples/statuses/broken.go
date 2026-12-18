@@ -18,6 +18,7 @@ const brokenDetail = "the stock service at 10.0.0.7 refused password hunter2"
 // page with status 500.
 //
 //templstack:page
+//templstack:server fails on purpose to show the error page
 func broken() templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		return errors.New(brokenDetail)

@@ -1,0 +1,36 @@
+package view
+
+import "github.com/yspoof/templstack/ui"
+
+// PageGenericForms uses fieldHelper, generic over its form's type, with
+// Profiles and Plans: its error, its error's attributes, Pending and
+// Failed after a failed submission of either; and passwordHelper, whose
+// password input a failed submission never gives back, in the page or in
+// its table, though no ui.Sensitive names it.
+//
+//templstack:page
+templ PageGenericForms() {
+	<form { Profiles.Attrs()... }>
+		<input type="text" { Profiles.Field("Name")... }/>
+		@fieldHelper(Profiles, HelperOptions{Name: "Name", Label: "Name & <b>"})
+		@fieldHelper(Profiles, HelperOptions{Name: "Role", Label: "Role"})
+	</form>
+	<form { Plans.Attrs()... }>
+		<input type="text" { Plans.Field("Plan")... }/>
+		@fieldHelper(Plans, HelperOptions{Name: "Plan", Label: "Plan"})
+		@passwordHelper(Plans, "Code")
+	</form>
+}
+
+templ passwordHelper[T any](f ui.Form[T], path string) {
+	<input type="password" { f.Field(path)... }/>
+}
+
+templ fieldHelper[T any](f ui.Form[T], o HelperOptions) {
+	<label>{ o.Label }</label>
+	<p { f.ErrorFor(o.Name)... }>{ f.Error(o.Name) }</p>
+	<button disabled?={ f.Pending() }>save</button>
+	if f.Failed() != "" {
+		<i>{ f.Failed() }</i>
+	}
+}

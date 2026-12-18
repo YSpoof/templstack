@@ -65,9 +65,11 @@ test("arguments are encoded by their JavaScript type", async () => {
   assert.deepEqual(request.body, ["9007199254740993", "-3", "1.5", "-0", "0", "NaN", "Infinity", "-Infinity", "1e+21", "5e-324", "x☃", true, false]);
 });
 
-test("the procedure name is encoded in the path", async () => {
-  const { request } = await call([], json(["b", true]), "a b/c?d");
-  assert.equal(request.url, serverUrl("/_templstack/call/a%20b%2Fc%3Fd"));
+// A name of the server's rule needs no encoding; one outside it is no
+// procedure's (runtime.policy.test.mjs), so none reaches the path.
+test("the procedure name is the last segment of the path", async () => {
+  const { request } = await call([], json(["b", true]), "A1.b-c_d");
+  assert.equal(request.url, serverUrl("/_templstack/call/A1.b-c_d"));
 });
 
 // Scenario "Large integer", and the other codes.

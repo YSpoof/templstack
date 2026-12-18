@@ -14,17 +14,21 @@ import (
 // derived value and form that the render's markers capture is written once,
 // in one comment the render places at its end,
 //
-//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...],"v":[FILE,PAYLOAD,[RESULT,...]]}-->
+//	<!--ts= TOKEN {"s":[ENTRY,...],"f":[[NAME,ERRORS],...],"m":[MODULE,...],"r":[RESULT,...],"l":[[NAME,GEN],...],"v":[FILE,PAYLOAD,[RESULT,...]],"d":[DESCRIPTOR,...],"o":[OUTCOME]}-->
 //
 // (m names the code modules whose expressions the markers use, which the
 // browser loads before it binds them: UseCode), and its markers refer to
 // them: a signal or derived value as [id], a form
 // by its name, an instance of a form with a key as [NAME, KEY], whose entry
 // is [NAME, KEY, ERRORS]. The member r holds the results of the render's
-// consumer reads of resources (resourceresult.go); v, in development mode
+// consumer reads of resources (resourceresult.go); l, the generation of each
+// live resource among them (liveGenEntries); v, in development mode
 // only, the page view the page region recorded and the region's reads, for
-// the browser's development check (RecordView). A signal entry is [id, TYPE, value] (with URL state's or a
-// snapshot's binding as a fourth member), a derived entry [id, "=", REF,
+// the browser's development check (RecordView); d, the descriptors of the
+// forms a render in the browser writes (formdesc.go); o, the failed
+// submission a 422 page shows (formoutcome.go). A signal entry is
+// [id, TYPE, value] (with the binding of URL state, a snapshot or a storage
+// signal as a fourth member), a derived entry [id, "=", REF,
 // PAYLOAD] whose payload refers to the entries it captures. Each entry holds
 // the value of the render's first capture, in order of first capture; after
 // them come the signals State created in a shard scope that no marker
@@ -71,6 +75,9 @@ type table struct {
 	// view is the page view the page region recorded (RecordView), nil
 	// for none.
 	view *viewRecord
+	// usedForms are the names of the forms UseForm noted, sorted
+	// (formdesc.go).
+	usedForms []string
 }
 
 // UseCode records that a marker of the render uses a table of the code
@@ -78,12 +85,15 @@ type table struct {
 // before it binds. A render without a table, or a paused one, records
 // nothing.
 func (rc *Context) UseCode(name string) {
-	t := rc.recording()
-	if t == nil {
-		return
+	if t := rc.recording(); t != nil {
+		noteSorted(&t.code, name)
 	}
-	if i, found := slices.BinarySearch(t.code, name); !found {
-		t.code = slices.Insert(t.code, i, name)
+}
+
+// noteSorted inserts name in *names, sorted, unless they hold it.
+func noteSorted(names *[]string, name string) {
+	if i, found := slices.BinarySearch(*names, name); !found {
+		*names = slices.Insert(*names, i, name)
 	}
 }
 
@@ -208,15 +218,17 @@ func (rc *Context) FrameTable() string {
 }
 
 // tableComment writes the table comment of signals, the render's forms and
-// the code modules it used and the results of its consumer reads of
-// resources, and in development mode its page view (viewMember).
+// the code modules it used, the results of its consumer reads of resources
+// and the generations of the live ones (liveGenEntries), in development
+// mode its page view (viewMember), the descriptors of its forms (formMember)
+// and the failed submission it shows (outcomeMember).
 func (rc *Context) tableComment(signals []jsontext.Value) string {
-	forms, resources, view := rc.table.formEntries, rc.resourceEntries(false), rc.viewMember()
+	forms, resources, live, view, descriptors, outcome := rc.table.formEntries, rc.resourceEntries(false), rc.liveGenEntries(), rc.viewMember(), rc.formMember(), rc.outcomeMember()
 	var code []jsontext.Value
 	for _, name := range rc.table.code {
 		code = append(code, jsontext.Value(`"`+name+`"`)) // code-HEX.js: nothing to escape
 	}
-	if len(signals)+len(forms)+len(code)+len(resources)+len(view) == 0 {
+	if len(signals)+len(forms)+len(code)+len(resources)+len(view)+len(descriptors)+len(outcome) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -230,7 +242,10 @@ func (rc *Context) tableComment(signals []jsontext.Value) string {
 	writeMember(&b, &sep, "f", forms)
 	writeMember(&b, &sep, "m", code)
 	writeMember(&b, &sep, "r", resources)
+	writeMember(&b, &sep, "l", live)
 	writeMember(&b, &sep, "v", view)
+	writeMember(&b, &sep, "d", descriptors)
+	writeMember(&b, &sep, "o", outcome)
 	b.WriteString("}-->")
 	return b.String()
 }

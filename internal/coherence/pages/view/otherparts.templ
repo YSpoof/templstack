@@ -1,0 +1,29 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Components that the pages of others.templ and otherstops.templ call
+// from another file of the package.
+
+// otherPanel has state, a handler and a block of its own, which a view
+// writes by reference into this file's table.
+templ otherPanel(label string) {
+	{{ open := State(ctx, false) }}
+	<button type="button" { on.Click(func() { open.Set(!open.Get()) })... }>{ label }</button>
+	if open.Get() {
+		<p>{ label } open</p>
+	}
+	@otherNote(label)
+}
+
+templ otherNote(s string) {
+	<small title={ s }>{ s }</small>
+}
+
+// otherGreeting reads ctx: a page that calls it has no view.
+templ otherGreeting() {
+	<p>{ viewer(ctx) }</p>
+}

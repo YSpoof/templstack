@@ -1,0 +1,66 @@
+== warnings
+app.templ:45:5: reads state but is rendered once on the server; the browser cannot render it again because its body calls saveButton, which reads save, a handle its package declares, which a variable of the same name hides here: rename one of them (at app.templ:47:4); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+== verdicts
+testdata/formhandles.Feed: stop= navigation=
+testdata/formhandles.Home: stop= navigation=
+testdata/formhandles/public.Status: stop=calls kit.Busy, whose expressions are behind the middleware of github.com/yspoof/templstack/internal/templgen/testdata/formhandles/admin, which is not the code group of the page's view (at public.templ:10:3) navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/formhandles.Feed
+(() => {
+const k0 = () => (b, v_count) => {
+let o = "";
+o += "<p>";
+o += b.text("92e36a30.0", [v_count]);
+o += "</p>";
+return o;
+};
+return [(c0) => (b) => {
+let o = "";
+o += b.component(k0, c0);
+return o;
+}, ["q"]];
+})();
+(($q) => {
+return [...((v_count, $q) => {
+return [[v_count, []]];
+})(0, $q)];
+});
+// github.com/yspoof/templstack/internal/templgen/testdata/formhandles.Home
+(() => {
+const k0 = () => (b, v_save, v_label) => {
+let o = "";
+o += "<div>";
+b.enter("c0");
+o += b.component("69e7a566.3", v_save, ((label) => label)(v_label));
+b.leave();
+o += "</div>";
+return o;
+};
+const k1 = () => (b, v_listen) => {
+let o = "";
+o += "<button type=\"button\"";
+o += b.on("e", "click", "a736da33.0", [v_listen]);
+o += ">listen</button>";
+return o;
+};
+return [(c0, c1) => (b) => {
+let o = "";
+b.enter("c0");
+o += b.component(k0, c0, ("a"));
+b.leave();
+b.enter("c1");
+o += b.component("69e7a566.3", c0, ("b"));
+b.leave();
+b.enter("c2");
+o += b.component(k1, c1);
+b.leave();
+return o;
+}, ["p", "p"]];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/formhandles.Home", save, templstackui.Handle("github.com/yspoof/templstack/internal/templgen/testdata/formhandles/kit.listen")); templ_7745c5c3_Err != nil {
+if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "69e7a566.4", shown, save); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/formhandles.Home", "(() => {\nconst k0 = () => (b, v_save, v_label) => {\nlet o = \"\";\no += \"<div>\";\nb.enter(\"c0\");\no += b.component(\"69e7a566.3\", v_save, ((label) => label)(v_label));\nb.leave();\no += \"</div>\";\nreturn o;\n};\nconst k1 = () => (b, v_listen) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"a736da33.0\", [v_listen]);\no += \">listen</button>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nb.enter(\"c0\");\no += b.component(k0, c0, (\"a\"));\nb.leave();\nb.enter(\"c1\");\no += b.component(\"69e7a566.3\", c0, (\"b\"));\nb.leave();\nb.enter(\"c2\");\no += b.component(k1, c1);\nb.leave();\nreturn o;\n}, [\"p\", \"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"save", "kit.listen"}, func() []any {

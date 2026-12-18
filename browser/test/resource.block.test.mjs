@@ -7,11 +7,9 @@ import { comment, h } from "./fakeDom.mjs";
 import { parsing } from "./blockFake.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { reactive } from "./testStart.mjs";
-import { button, item, page0, resourcePage, respond } from "./resourceFake.mjs";
+import { button, click, item, page0, posts, resourcePage, respond } from "./resourceFake.mjs";
 
-const posts = "posts.list";
 const price = "shop.price";
-const click = (p) => p.html.querySelectorAll("button")[0].dispatch("click");
 const rows = (p) => p.html.querySelectorAll("li").map((li) => li.textContent);
 
 // postsPage shows the block c.18 over posts at page (signal 0), as the

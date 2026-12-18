@@ -1,0 +1,28 @@
+package genericforms
+
+import "github.com/yspoof/templstack/ui"
+
+// Home uses OptionsField with two forms of different types.
+//
+//templstack:page
+templ Home() {
+	<form { signups.Attrs()... }>
+		<input type="text" { signups.Field("Name")... }/>
+		@OptionsField(signups, FieldOptions{Name: "Name", Label: "Name"})
+	</form>
+	<form { plans.Attrs()... }>
+		<input type="text" { plans.Field("Plan")... }/>
+		@OptionsField(plans, FieldOptions{Name: "Plan", Label: "Plan & <b>"})
+	</form>
+}
+
+// OptionsField shows a field's label, error and the form's state: none of
+// what it writes depends on T.
+templ OptionsField[T any](f ui.Form[T], o FieldOptions) {
+	<label>{ o.Label }</label>
+	<p { f.ErrorFor(o.Name)... }>{ f.Error(o.Name) }</p>
+	<button disabled?={ f.Pending() }>save</button>
+	if f.Failed() != "" {
+		<i>{ f.Failed() }</i>
+	}
+}

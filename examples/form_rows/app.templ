@@ -27,34 +27,26 @@ templ Page() {
 	{{ v := order.Values(fresh()) }}
 	{{ customer := State(ctx, v.Customer) }}
 	{{ keys := State(ctx, keysOf(v.Items)) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Form rows</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Styles()
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Service order</h1>
-			@lastOrder.Component()
-			<form { order.Attrs()... }>
-				<button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true" disabled?={ order.Pending() || orderRows.Pending() }></button>
-				<p role="alert" class="error formError">{ order.Error("") }</p>
-				@OptionsField(FieldOptions[Order]{Form: order, Name: "Customer", Label: "Customer", Value: customer})
-				@orderRows.Component(keys)
-				<p class="actions">
-					<button type="submit" class="add" name="Add" value="true" formnovalidate disabled?={ order.Pending() || orderRows.Pending() } { on.Click(func() {
-						if len(keys.Get()) < maxRows {
-							keys.Set(Append(keys.Get(), nextKey(keys.Get())))
-						}
-					}, on.Prevent)... }>Add a row</button>
-					<button type="submit" class="save" disabled?={ order.Pending() || orderRows.Pending() }>Save</button>
-				</p>
-			</form>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Form rows</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Service order</h1>
+	@lastOrder.Component()
+	<form { order.Attrs()... }>
+		<button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true" disabled?={ order.Pending() || orderRows.Pending() }></button>
+		<p role="alert" class="error formError">{ order.Error("") }</p>
+		@OptionsField(order, FieldOptions{Name: "Customer", Label: "Customer"}, customer)
+		@orderRows.Component(keys)
+		<p class="actions">
+			<button type="submit" class="add" name="Add" value="true" formnovalidate disabled?={ order.Pending() || orderRows.Pending() } { on.Click(func() {
+				if len(keys.Get()) < maxRows {
+					keys.Set(Append(keys.Get(), nextKey(keys.Get())))
+				}
+			}, on.Prevent)... }>Add a row</button>
+			<button type="submit" class="save" disabled?={ order.Pending() || orderRows.Pending() }>Save</button>
+		</p>
+	</form>
 }
 
 // Rows is the shard of the order's rows: one row per key of its argument,

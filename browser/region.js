@@ -6,8 +6,9 @@
 // stay with their owners, signals, handlers and nodes. Its identities are of
 // a scope of their own, "0:N" and shards "0.N" (render.RegionInstance).
 
+import { documentOf } from "./appEvents.js";
 import { createOwner } from "./reactive.js";
-import { call, get, nextSibling, nodeType, ownerDocument, parentNode } from "./dom.js";
+import { call, commentNode, get, nextSibling, nodeType, ownerDocument, parentNode } from "./dom.js";
 import { holdScoped, inScope, redeclaration } from "./wire.js";
 import { releaseTable } from "./signalTable.js";
 import { readShardMarker } from "./shardMarker.js";
@@ -18,8 +19,7 @@ import { readShardMarker } from "./shardMarker.js";
  * both sides.
  */
 export const regionMarker = "ts&";
-export const regionScope = "0";
-const commentNode = 8;
+const regionScope = "0";
 
 /**
  * regions holds, per document, the region of the page on screen: { start,
@@ -48,7 +48,7 @@ export const regionOf = (document) => {
 export const regionOwnerOf = (ctx) => {
   const root = ctx.root ?? null;
   if (root === null) return null;
-  return regionOf(nodeType(root) === 9 ? root : ownerDocument(root))?.owner ?? null;
+  return regionOf(documentOf(root))?.owner ?? null;
 };
 
 /**
@@ -292,7 +292,7 @@ const shardIn = (next, token, { name, instance }) => {
  * dropScope removes from the registry signals the identities declared in
  * the scope instance or in a shard nested in it.
  */
-export const dropScope = (signals, instance) => {
+const dropScope = (signals, instance) => {
   for (const key of [...signals.keys()]) {
     if (inScope(JSON.parse(key), instance)) signals.delete(key);
   }

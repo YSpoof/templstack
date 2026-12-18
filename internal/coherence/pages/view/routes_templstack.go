@@ -104,11 +104,71 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /argstate", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(ArgState()))
+	}, nil))
+	templstackPage(templstackMux, "GET /attrargs", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageAttrArgs()))
+	}, nil))
 	templstackPage(templstackMux, "GET /blocks", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageBlocks()))
 	}, nil))
+	templstackPage(templstackMux, "GET /children", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageChildren()))
+	}, nil))
 	templstackPage(templstackMux, "GET /components", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(ComponentBlocks()))
+	}, nil))
+	templstackPage(templstackMux, "GET /compreads", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(CompReads()))
+	}, nil))
+	templstackPage(templstackMux, "GET /files", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageFiles()))
+	}, nil))
+	templstackPage(templstackMux, "GET /foreignhandles", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageForeignHandles()))
+	}, nil))
+	templstackPage(templstackMux, "GET /formats", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageFormats()))
+	}, nil))
+	templstackPage(templstackMux, "GET /formhandles", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageFormHandles()))
+	}, nil))
+	templstackPage(templstackMux, "GET /forms", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(FormsPage()))
+	}, nil))
+	templstackPage(templstackMux, "GET /funcargs", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageFuncArgs()))
+	}, nil))
+	templstackPage(templstackMux, "GET /genericforms", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageGenericForms()))
+	}, nil))
+	templstackPage(templstackMux, "GET /head", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageHead()))
+	}, nil))
+	templstackPage(templstackMux, "GET /headtitle", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageHeadTitle()))
+	}, nil))
+	templstackPage(templstackMux, "GET /islands", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageIslands()))
+	}, nil))
+	templstackPage(templstackMux, "GET /latecapture", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(LateCapture()))
+	}, nil))
+	templstackPage(templstackMux, "GET /markers", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageMarkers()))
+	}, nil))
+	templstackPage(templstackMux, "GET /notfound", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(NotFoundCase()))
+	}, nil))
+	templstackPage(templstackMux, "GET /others", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(OtherComponents()))
+	}, nil))
+	templstackPage(templstackMux, "GET /otherstops", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(OtherStops()))
+	}, nil))
+	templstackPage(templstackMux, "GET /packages", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PackageComponents()))
 	}, nil))
 	templstackPage(templstackMux, "GET /params/{s}/{n}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		templstackP1, templstackOK := templstackString(templstackR.PathValue("s"))
@@ -139,6 +199,12 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /procedures", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageProcedures()))
 	}, nil))
+	templstackPage(templstackMux, "GET /query", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageQuery()))
+	}, nil))
+	templstackPage(templstackMux, "GET /raw", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(RawCase()))
+	}, nil))
 	templstackPage(templstackMux, "GET /reads", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageReads()))
 	}, nil))
@@ -160,11 +226,41 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /readsstate", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(ReadsState()))
 	}, nil))
+	templstackPage(templstackMux, "GET /refs", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageRefs()))
+	}, nil))
 	templstackPage(templstackMux, "GET /resources", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageResources()))
 	}, nil))
+	templstackPage(templstackMux, "GET /rowkeys", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageRowKeys()))
+	}, nil))
+	templstackPage(templstackMux, "GET /serverevents", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(ServerEvents()))
+	}, nil))
+	templstackPage(templstackMux, "GET /shardhandles", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageShardHandles()))
+	}, nil))
+	templstackPage(templstackMux, "GET /siblings", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageSiblings()))
+	}, nil))
+	templstackPage(templstackMux, "GET /spreads", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageSpreads()))
+	}, nil))
 	templstackPage(templstackMux, "GET /state", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageState()))
+	}, nil))
+	templstackPage(templstackMux, "GET /statements", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageStatements()))
+	}, nil))
+	templstackPage(templstackMux, "GET /storage", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageStorage()))
+	}, nil))
+	templstackPage(templstackMux, "GET /streams", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageStreams()))
+	}, nil))
+	templstackPage(templstackMux, "GET /structs", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageStructComponents()))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
@@ -312,10 +408,32 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Package: "view",
 	Pages: []string{
 		"/",
+		"/argstate",
+		"/attrargs",
 		"/blocks",
+		"/children",
 		"/components",
+		"/compreads",
+		"/files",
+		"/foreignhandles",
+		"/formats",
+		"/formhandles",
+		"/forms",
+		"/funcargs",
+		"/genericforms",
+		"/head",
+		"/headtitle",
+		"/islands",
+		"/latecapture",
+		"/markers",
+		"/notfound",
+		"/others",
+		"/otherstops",
+		"/packages",
 		"/params/{}/{}/{...}",
 		"/procedures",
+		"/query",
+		"/raw",
 		"/reads",
 		"/readsbranch",
 		"/readsdependent",
@@ -323,16 +441,48 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/readshandler",
 		"/readsrow",
 		"/readsstate",
+		"/refs",
 		"/resources",
+		"/rowkeys",
+		"/serverevents",
+		"/shardhandles",
+		"/siblings",
+		"/spreads",
 		"/state",
+		"/statements",
+		"/storage",
+		"/streams",
+		"/structs",
 	},
 	Imports: []string{},
 	Views: map[string]string{
+		"/argstate":                 "github.com/yspoof/templstack/internal/coherence/pages/view.ArgState",
+		"/attrargs":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PageAttrArgs",
 		"/blocks":                   "github.com/yspoof/templstack/internal/coherence/pages/view.PageBlocks",
+		"/children":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PageChildren",
 		"/components":               "github.com/yspoof/templstack/internal/coherence/pages/view.ComponentBlocks",
+		"/compreads":                "github.com/yspoof/templstack/internal/coherence/pages/view.CompReads",
+		"/files":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageFiles",
+		"/foreignhandles":           "github.com/yspoof/templstack/internal/coherence/pages/view.PageForeignHandles",
+		"/formats":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageFormats",
+		"/formhandles":              "github.com/yspoof/templstack/internal/coherence/pages/view.PageFormHandles",
+		"/forms":                    "github.com/yspoof/templstack/internal/coherence/pages/view.FormsPage",
+		"/funcargs":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PageFuncArgs",
+		"/genericforms":             "github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericForms",
+		"/head":                     "github.com/yspoof/templstack/internal/coherence/pages/view.PageHead",
+		"/headtitle":                "github.com/yspoof/templstack/internal/coherence/pages/view.PageHeadTitle",
+		"/islands":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslands",
+		"/latecapture":              "github.com/yspoof/templstack/internal/coherence/pages/view.LateCapture",
+		"/markers":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageMarkers",
+		"/notfound":                 "github.com/yspoof/templstack/internal/coherence/pages/view.NotFoundCase",
+		"/others":                   "github.com/yspoof/templstack/internal/coherence/pages/view.OtherComponents",
+		"/otherstops":               "github.com/yspoof/templstack/internal/coherence/pages/view.OtherStops",
+		"/packages":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PackageComponents",
 		"/params/{s}/{n}":           "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams",
 		"/params/{s}/{n}/{tags...}": "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams",
 		"/procedures":               "github.com/yspoof/templstack/internal/coherence/pages/view.PageProcedures",
+		"/query":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageQuery",
+		"/raw":                      "github.com/yspoof/templstack/internal/coherence/pages/view.RawCase",
 		"/reads":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageReads",
 		"/readsbranch":              "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsBranch",
 		"/readsdependent":           "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsDependent",
@@ -340,8 +490,18 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/readshandler":             "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsHandler",
 		"/readsrow":                 "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsRow",
 		"/readsstate":               "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsState",
+		"/refs":                     "github.com/yspoof/templstack/internal/coherence/pages/view.PageRefs",
 		"/resources":                "github.com/yspoof/templstack/internal/coherence/pages/view.PageResources",
+		"/rowkeys":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageRowKeys",
+		"/serverevents":             "github.com/yspoof/templstack/internal/coherence/pages/view.ServerEvents",
+		"/shardhandles":             "github.com/yspoof/templstack/internal/coherence/pages/view.PageShardHandles",
+		"/siblings":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PageSiblings",
+		"/spreads":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageSpreads",
 		"/state":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageState",
+		"/statements":               "github.com/yspoof/templstack/internal/coherence/pages/view.PageStatements",
+		"/storage":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageStorage",
+		"/streams":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageStreams",
+		"/structs":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageStructComponents",
 		"/{$}":                      "github.com/yspoof/templstack/internal/coherence/pages/view.Home",
 	},
 })

@@ -43,19 +43,38 @@ func Search() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/url_state.Search"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		q := Query(ctx, "q", "")
 		page := Query(ctx, "page", 1)
 		add := QueryFlag(ctx, "add")
 		dialog := Ref(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>URL state</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>URL state</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Search</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Search</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -141,10 +160,6 @@ func Search() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</body></html>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
 		return nil
 	})
 }
@@ -155,4 +170,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("928d8cde", "[[(add, dialog) => () => { if (add.get()) { dialog.showModal(); } }, [\"sb\", \"r\"]], [(add) => () => { add.set(false); }, [\"sb\"]], [(add) => add.get(), [\"sb\"]], [(dialog) => (open) => { if (open) { dialog.showModal(); } else { dialog.close(); } }, [\"r\"]]]")
 	templstackref.RegisterCaptures("928d8cde", [][]string{{"sb", "r"}, {"sb"}, {"sb"}, {"r"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/url_state.Search", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"));\nconst v_page = $.query(b, (\"page\"), \"i\", (1n));\nconst v_add = $.queryFlag(b, (\"add\"));\nconst v_dialog = b.ref();\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>URL state</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Search</h1><input type=\\\"search\\\" class=\\\"query\\\" placeholder=\\\"A fruit\\\"\";\no += b.bind(\"value\", ((q) => q)(v_q), null, \"\");\no += \">\";\no += b.island(\"component\", \"urlstate.results\", [((q) => q)(v_q), ((page) => page)(v_page)], null);\no += \"<p><a class=\\\"suggest\\\" href=\\\"/?add=\\\">Suggest a fruit</a></p><dialog class=\\\"suggest\\\"\";\no += b.refAttr(v_dialog);\no += b.on(\"t\", \"mount\", \"928d8cde.0\", [v_add, v_dialog]);\no += b.on(\"e\", \"close\", \"928d8cde.1\", [v_add]);\no += \"><p>Suggestions open soon.</p><form method=\\\"dialog\\\"><button class=\\\"close\\\">Close</button></form></dialog>\";\no += b.effect(\"928d8cde.2\", \"928d8cde.3\", [v_add], [v_dialog]);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

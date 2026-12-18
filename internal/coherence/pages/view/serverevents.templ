@@ -1,0 +1,24 @@
+package view
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ServerEvents listens to server events by their handles at page level and
+// in a block, with options: its view writes the markers the server writes,
+// so that a navigation the browser renders lists the events on the live
+// connection as the server's render does.
+//
+//templstack:page
+templ ServerEvents() {
+	{{ toast := State(ctx, "") }}
+	{{ open := State(ctx, true) }}
+	<p class="toast" { on.Window(on.Event(Arrived, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+	<p { on.Window(on.Event(lateArrived, func(e Event) { toast.Set("late " + e.Detail()) }, on.Debounce(250*time.Millisecond)))... }></p>
+	if open.Get() {
+		<p { on.Window(on.Event(Arrived, func(e Event) { toast.Set("again") }, on.Once, on.Throttle(time.Second)))... }>open</p>
+	}
+}

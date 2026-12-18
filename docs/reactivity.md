@@ -730,11 +730,11 @@ if open.Get() {
 ```
 
 A structure whose body the browser cannot render (a shard placed in it, a
-`<script>`, `class={ ... }`) is rendered once on the server, and the generator
+`<script>`, `style={ ... }`) is rendered once on the server, and the generator
 warns at its header with the construct that stops it (`golden/plainstate`):
 
 ```
-warning: reads state but is rendered once on the server; the browser cannot render it again because its body writes class={ ... } (at state.templ:10:6); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
+warning: reads state but is rendered once on the server; the browser cannot render it again because its body writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at state.templ:11:6); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument
 ```
 
 Inside a shard, structure that reads a signal argument is current after every

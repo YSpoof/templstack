@@ -85,10 +85,12 @@ byte (`docs/layouts.md`, The rule). [`ui/snapshot.go` `namesVisitor`,
 
 A `POST` to a page's URL with `X-Templstack-Data: 1` (`docs/pageviews.md`)
 is off by default: until `ui.ServerNavigation(false)` the header is ignored
-and the `POST` is answered as without it. Middleware wrapped around
+and the `POST` is answered as without it, but for an `ssr=false` page,
+whose data request is always served. Middleware wrapped around
 `Handler()` sees it at the page's URL, never in the endpoint's form: one that
 decides by path must treat it as `/_templstack/resource/` before turning it
-on (`docs/pageviews.md`). No runtime sends it yet. It is a batch of
+on (`docs/pageviews.md`). The runtime sends it to render a navigation, and
+at the first load of an `ssr=false` page. It is a batch of
 resource endpoint calls, `[[NAME, ARGS],...]` (1 to 32), answered only by a
 route tree's page with a view (404 `no-store` otherwise; the page function
 never runs). Before the page's middleware it passes the checks of a
@@ -301,7 +303,9 @@ development mode, the generated route handler answers 403 for every path
 `ui.Page` mounted on their own, for a `Host` (port ignored) that is not an IP
 address, `localhost`, a name ending in `.localhost` or a name in
 `TEMPLSTACK_DEV_HOSTS`: a page of another site under a rebound name reads
-neither an endpoint's answer nor `exprs.js`. A handler mounted beside the
+neither an endpoint's answer nor `exprs.js`. The service worker file and its
+build id (`serviceWorker.js`, `serviceWorkerBuild.js`) are refused the same way
+(`ui/serviceworker.go`). A handler mounted beside the
 generated one is the application's to check. Never set
 `TEMPLSTACK_DEV` in production: it opens the stream. [`ui/dev.go`,
 `docs/dev.md`]

@@ -1,0 +1,17 @@
+package page
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/kit"
+)
+
+// Renamer reads kit.Rename in an attribute and a handler.
+templ Renamer(s string) {
+	<button type="button" disabled?={ kit.Rename.Pending() } { on.Click(func() { _ = kit.Rename.Call(s) })... }>{ s }</button>
+}
+
+// Watcher reads kit.Feed's Pending.
+templ Watcher() {
+	<i aria-busy?={ kit.Feed.Pending() }>feed</i>
+}

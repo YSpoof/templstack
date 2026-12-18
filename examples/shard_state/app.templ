@@ -12,20 +12,13 @@ import (
 //templstack:page
 templ Greeting() {
 	{{ name := State(ctx, "world") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>State inside a shard</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>State inside a shard</h1>
-			<label>Name <input type="text" class="name" { Bind(name)... }/></label>
-			@card.Component(name)
-		</body>
-	</html>
+	@ui.Head() {
+		<title>State inside a shard</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>State inside a shard</h1>
+	<label>Name <input type="text" class="name" { Bind(name)... }/></label>
+	@card.Component(name)
 }
 
 // Card greets name and counts the likes. name is an argument: a change of it

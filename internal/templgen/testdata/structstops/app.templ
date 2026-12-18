@@ -1,0 +1,59 @@
+package structstops
+
+// Part is a component the structs hold.
+templ Part() {
+	<b>part</b>
+}
+
+templ show(o Options) {
+	<h2>{ o.Title }</h2>
+	@o.Body
+}
+
+templ showEmbedded(o Embedded) {
+	@o.Body
+}
+
+templ showHidden(o Hidden) {
+	<h2>{ o.Title }</h2>
+	@o.body
+}
+
+templ showMapped(o Mapped) {
+	@o.Body
+}
+
+// Home builds the options at the call: its view builds.
+//
+//templstack:page
+templ Home() {
+	@show(Options{Title: "ok", Body: Part()})
+}
+
+// Called passes options a function made.
+//
+//templstack:page
+templ Called() {
+	@show(options())
+}
+
+// Shaped builds a struct with an embedded field.
+//
+//templstack:page
+templ Shaped() {
+	@showEmbedded(Embedded{Body: Part()})
+}
+
+// Unexported builds a struct with an unexported field.
+//
+//templstack:page
+templ Unexported() {
+	@showHidden(Hidden{Title: "t", body: Part()})
+}
+
+// Fielded leaves out a field whose type the browser cannot hold.
+//
+//templstack:page
+templ Fielded() {
+	@showMapped(Mapped{Body: Part()})
+}

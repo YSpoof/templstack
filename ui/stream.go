@@ -201,18 +201,12 @@ func registerStream(name string, fn any, opts []StreamOption) {
 	params := make([]reflect.Type, t.NumIn()-2)
 	for i := range params {
 		params[i] = t.In(i + 1)
-		checkStreamType(name, fmt.Sprintf("argument %d", i+1), params[i])
+		checkProcType("stream", name, fmt.Sprintf("argument %d", i+1), params[i])
 	}
 	send := t.In(t.NumIn() - 1)
-	checkStreamType(name, "the value", send.In(0))
+	checkProcType("stream", name, "the value", send.In(0))
 	policy, limits, again := streamOptions(name, opts)
-	addProc(streamEndpoint.key, name, &proc{fn: v, params: params, policy: policy, refreshes: func() []string { return nil }, stream: &streamSpec{send: send, limits: limits, restart: again}})
-}
-
-func checkStreamType(name, what string, t reflect.Type) {
-	if _, err := render.Descriptor(t); err != nil {
-		panic(fmt.Sprintf("ui: stream %q: %s has type %s, which cannot travel between browser and server: %v", name, what, t, err))
-	}
+	addProc(streamEndpoint.key, name, &proc{fn: v, params: params, policy: policy, refreshes: func() declared { return declared{} }, stream: &streamSpec{send: send, limits: limits, restart: again}})
 }
 
 // streamOptions returns the policy, the limits, defaults filled in, and

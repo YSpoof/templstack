@@ -12,7 +12,8 @@ import (
 // shares the object instead, which nobody can tell apart from a copy as long
 // as no object is ever changed. A field assignment therefore builds a new
 // object ($.put) and rebinds the variable, and slices offer no assignment at
-// all: rx.Append, rx.With and rx.Without return new arrays.
+// all: rx.Append, rx.With and rx.Without return new arrays, and so does
+// append, in the forms slices.go accepts.
 
 // prop reads field name of a struct object.
 func prop(name string) string {
@@ -52,14 +53,21 @@ func (t *translator) fieldRead(sel *ast.SelectorExpr) (string, bool) {
 }
 
 // rejectType rejects a value of an unsupported type with construct
-// followed by the type, or names the unexported field that makes it
-// unsupported.
+// followed by the type (typeRefusal).
 func (t *translator) rejectType(pos token.Pos, construct string, typ types.Type) {
+	t.fail(pos, typeRefusal(construct, typ))
+}
+
+// typeRefusal is the message that refuses a value of an unsupported type:
+// construct followed by the type, naming the field that makes it
+// unsupported (whyNot) and what to write instead.
+func typeRefusal(construct string, typ types.Type) string {
 	construct += typeName(typ)
-	if u := unexported(typ); u != "" {
-		construct += " with " + u
+	hint := convertClause(typ)
+	if why, more := whyNot(typ); why != "" {
+		construct, hint = construct+" with "+why, hint+more
 	}
-	t.fail(pos, construct+notSupported+convertClause(typ))
+	return construct + notSupported + hint
 }
 
 // index translates s[i] on a slice. $.index panics with Go's message when
@@ -78,13 +86,24 @@ func (t *translator) compositeLit(e *ast.CompositeLit) string {
 				t.reject(kv.Pos(), "slice literal with indexes")
 				return ""
 			}
-			elts[i] = t.expr(elt)
+			elts[i] = t.valueAs(elt, elem(typ))
 		}
 		return "[" + strings.Join(elts, ", ") + "]"
 	case structKind:
 		return t.structLit(e, typ)
 	}
-	t.reject(e.Pos(), "composite literal of type "+typeName(typ))
+	hint := ""
+	switch typ.Underlying().(type) {
+	case *types.Map:
+		hint = "; build a slice of structs, as []Entry{{Key: k, Value: v}}"
+	case *types.Array:
+		hint = "; build a slice, as []int{1, 2}"
+	}
+	if hint != "" {
+		t.fail(e.Pos(), "composite literal of type "+typeName(typ)+notSupported+hint)
+		return ""
+	}
+	t.rejectType(e.Pos(), "composite literal of type ", typ)
 	return ""
 }
 
@@ -107,7 +126,13 @@ func (t *translator) structLit(e *ast.CompositeLit, typ types.Type) string {
 			name = all[i].Name()
 		}
 		given[name] = true
-		parts = append(parts, key(name)+": "+t.expr(value))
+		var want types.Type
+		for _, f := range all {
+			if f.Name() == name {
+				want = f.Type()
+			}
+		}
+		parts = append(parts, key(name)+": "+t.valueAs(value, want))
 	}
 	for _, f := range all {
 		if !given[f.Name()] {
@@ -117,6 +142,15 @@ func (t *translator) structLit(e *ast.CompositeLit, typ types.Type) string {
 	// Parenthesized, so an arrow function returns the object instead of
 	// reading a block.
 	return "({" + strings.Join(parts, ", ") + "})"
+}
+
+// ZeroValue returns the zero value of typ as translated code holds it, as
+// a struct literal fills a field left out; false for a type that is no value.
+func ZeroValue(typ types.Type) (string, bool) {
+	if !kindOf(typ).value() {
+		return "", false
+	}
+	return zeroValue(typ), true
 }
 
 // zeroValue writes the zero value of a value type. A nil slice is an empty
@@ -221,31 +255,4 @@ func (t *translator) fieldAssign(lhs *ast.SelectorExpr, value func(current strin
 		keys[i] = quote(p)
 	}
 	return name + " = $.put(" + value(current) + ", " + name + ", " + strings.Join(keys, ", ") + ")"
-}
-
-// rangeStmt translates a range loop over a slice. The slice is evaluated
-// once, as in Go; each iteration declares its own index and value, so a
-// closure keeps the values of its iteration and an assignment to them does
-// not change the loop.
-func (t *translator) rangeStmt(s *ast.RangeStmt) string {
-	if kindOf(t.typeOf(s.X)) != sliceKind {
-		t.reject(s.Pos(), "range loop over "+typeName(t.typeOf(s.X)))
-		return ""
-	}
-	if s.Tok == token.ASSIGN {
-		t.reject(s.Pos(), "range loop assigning to existing variables")
-		return ""
-	}
-	// Go keywords cannot be Go names, so these names meet no user name.
-	list, i := t.fresh("range$"), t.fresh("for$")
-	head := "for (let " + list + " = " + t.expr(s.X) + ", " + i + " = 0n; " +
-		i + " < " + list + ".length; " + i + "++) "
-	var decls []string
-	if id, ok := s.Key.(*ast.Ident); ok && id.Name != "_" {
-		decls = append(decls, "let "+t.declare(id)+" = "+i+";")
-	}
-	if id, ok := s.Value.(*ast.Ident); ok && id.Name != "_" {
-		decls = append(decls, "let "+t.declare(id)+" = "+list+"["+i+"];")
-	}
-	return head + "{ " + strings.Join(append(decls, t.block(s.Body.List)), " ") + " }"
 }

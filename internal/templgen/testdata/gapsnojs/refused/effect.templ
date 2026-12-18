@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Effected uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Effected() {
+	{{ q := Query(ctx, "q", "") }}
+	@Effect(q.Get(), func(string) {})
+}

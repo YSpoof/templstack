@@ -1,0 +1,14 @@
+package pagedocs
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/pagedocs/shell"
+
+// Offline is a page without a layout whose component of another package
+// writes the document: an error at the call, with the callee's place.
+//
+//templstack:page bare
+templ Offline() {
+	@shell.Document() {
+		<p>offline</p>
+	}
+	@shell.Plain()
+}

@@ -6,29 +6,18 @@ import (
 )
 
 // Home is the page for /, for a visitor who is signed in: anyone else is
-// redirected to /signin, which sends them back here once they are. The page's
-// HTML is never sent to them: it is rendered into memory first, and the
-// redirect drops it.
+// redirected to /signin, which sends them back here once they are. The
+// session is read in a resource, which makes the decision: its redirect ends
+// the render, so the page's HTML is never sent to them.
 //
 //templstack:page
 templ Home() {
-	{{ name := whoIs(ctx) }}
-	if name == "" {
-		@ui.Redirect(signInLink(returnTo(ui.Request(ctx))))
-	} else {
-		<!DOCTYPE html>
-		<html lang="en">
-			<head>
-				<meta charset="utf-8"/>
-				<title>Sessions</title>
-				<link rel="icon" href="data:,"/>
-				@ui.Scripts()
-			</head>
-			<body>
-				<h1>Sessions</h1>
-				<p>Signed in as <b class="who">{ name }</b>.</p>
-				<button class="signOut" { on.Click(func() { signOutProc.Call() })... } disabled?={ signOutProc.Pending() }>Sign out</button>
-			</body>
-		</html>
+	{{ me := viewer.Get(ctx) }}
+	@ui.Head() {
+		<title>Sessions</title>
+		<link rel="icon" href="data:,"/>
 	}
+	<h1>Sessions</h1>
+	<p>Signed in as <b class="who">{ me.Name }</b>.</p>
+	<button class="signOut" { on.Click(func() { signOutProc.Call() })... } disabled?={ signOutProc.Pending() }>Sign out</button>
 }

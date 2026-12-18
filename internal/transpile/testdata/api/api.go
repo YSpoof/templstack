@@ -51,7 +51,7 @@ var Cases = map[string]any{
 	"captureTwice":        n * n,
 	"constantNotCaptured": n + limit,
 	"functionCapture":     helper() + 1,
-	"twoProblems":         strings.ToUpper(name) + items[0][1:],
+	"twoProblems":         strings.ToTitle(name) + items[0][1:],
 	"noCaptures":          1 + 2,
 
 	"intAdd":          a + b,

@@ -13,13 +13,12 @@
 // navigations started by scripts.
 
 import { get, listen } from "./dom.js";
-import { navigateWith } from "./expr.js";
 import { createPages, remember } from "./navigatePage.js";
 import { submittedForm } from "./getForm.js";
 
 /**
- * goInfo marks the navigations go starts, which the driver intercepts like
- * those of a link.
+ * goInfo marks the navigations the driver starts for go (navigatePage.js
+ * serve), which it intercepts like those of a link.
  */
 const goInfo = Symbol("templstack go");
 /**
@@ -188,27 +187,6 @@ export const installApi = (document, startPage, patterns, options) => {
     return link === null ? null : { link: link.element, noscroll: link.noscroll };
   };
 
-  /**
-   * go is the navigation of ui.Go, ui.Replace and of the redirects of
-   * procedures and shards: a page of the list through a navigation the
-   * driver intercepts, anything else as a document. It resolves once the
-   * destination is shown or its load has started, to false when it was
-   * refused or the visitor kept the page at a leave guard's question; a
-   * redirect (redirect true) is never asked.
-   */
-  const go = async (to, { replace = false, external = false, redirect = false } = {}) => {
-    const route = pages.route(to, { external });
-    if (route === null) return false;
-    // A waiting write of URL state first, as in the History driver.
-    pages.urlState.flush();
-    if (!pages.mayGo(route.url, redirect)) return false;
-    if (!route.inPlace) {
-      pages.loadDocument(route.url, replace);
-      return;
-    }
-    // A failure is the navigation's own: it falls back to a document load.
-    await settled(navigation.navigate(route.url.href, { history: replace ? "replace" : "push", info: goInfo }));
-  };
   // backIfAny steps this frame's own history, where canGoBack looked;
   // history.back steps the joint history of every frame.
   const backIfAny = () => {
@@ -216,7 +194,11 @@ export const installApi = (document, startPage, patterns, options) => {
     settled(navigation.back());
     return true;
   };
-  navigateWith({ go, back: () => history.back(), backIfAny, reload: pages.reload, refresh: () => pages.refresh(go) });
+  // ui.Go, ui.Replace and the redirects of procedures and shards
+  // (navigatePage.js serve) reach a page of the list through a navigation
+  // the driver intercepts. A failure is the navigation's own: it falls
+  // back to a document load.
+  pages.serve((url, replace) => settled(navigation.navigate(url.href, { history: replace ? "replace" : "push", info: goInfo })), backIfAny);
 
   // URL state writes the address of the entry on screen (add-url-state):
   // a replace the driver does not intercept.
@@ -253,7 +235,7 @@ export const installApi = (document, startPage, patterns, options) => {
      */
     const asks = event.cancelable && event.info !== goInfo;
     if (leaves && traversal(event.destination) === "document") {
-      if (asks && !pages.mayGo(new URL(event.destination.url), false, "document")) {
+      if (asks && !pages.mayGo(destination, false, "document")) {
         event.preventDefault();
         return;
       }
@@ -289,7 +271,7 @@ export const installApi = (document, startPage, patterns, options) => {
     }
     // Back and forward ask every guard now, the layouts' too: their answer
     // cannot wait for the destination (navigatePage.js mayGo).
-    if (asks && !pages.mayGo(new URL(event.destination.url), false, event.navigationType === "traverse" ? "traverse" : "inPlace")) {
+    if (asks && !pages.mayGo(destination, false, event.navigationType === "traverse" ? "traverse" : "inPlace")) {
       event.preventDefault();
       return;
     }
@@ -313,7 +295,6 @@ export const installApi = (document, startPage, patterns, options) => {
     // A Stop ends the marks at once, also while a prefetched page, which
     // does not watch this signal, is still on its way.
     event.signal.addEventListener("abort", stopped, { once: true });
-    const url = new URL(event.destination.url);
     const from = location.href; // the address before this navigation
     /**
      * The view transition's type: back for a traversal to an earlier entry,
@@ -321,10 +302,10 @@ export const installApi = (document, startPage, patterns, options) => {
      */
     const type = event.navigationType === "traverse" && event.destination.index < (navigation.currentEntry?.index ?? -1) ? "back" : "forward";
     let prepared = null;
-    // A redirect answer leaves the entry at url until the navigation is
-    // done; then the entry gets the destination, as an HTTP redirect would
-    // have given it. With a precommit handler the browser takes the
-    // destination before it commits.
+    // A redirect answer leaves the entry at the address asked for until the
+    // navigation is done; then the entry gets the redirect's, as an HTTP
+    // redirect would have given it. With a precommit handler the browser
+    // takes the redirect's address before it commits.
     let redirected = false;
     const settleAddress = (address) => {
       if (!redirected) return;
@@ -354,7 +335,7 @@ export const installApi = (document, startPage, patterns, options) => {
       scroll: "manual",
       async handler() {
         try {
-          prepared ??= await pages.prepare(url, event.signal);
+          prepared ??= await pages.prepare(destination, event.signal);
         } catch (error) {
           if (event.signal.aborted) {
             abandoned();
@@ -366,8 +347,8 @@ export const installApi = (document, startPage, patterns, options) => {
             pages.loadDocument(null, false, navigation.currentEntry?.key ?? null);
             return;
           }
-          // Without a precommit handler the address shows url already. It
-          // goes back first: for a download the document stays, and the
+          // Without a precommit handler the address shows the destination
+          // already. It goes back first: for a download the document stays, and the
           // address must not claim otherwise; a refused redirect
           // destination stays on the page.
           history.replaceState(history.state, "", from);
@@ -383,7 +364,7 @@ export const installApi = (document, startPage, patterns, options) => {
             return;
           }
           console.warn("templstack: loading the page instead", error);
-          pages.loadDocument(error.target ?? url, event.navigationType === "replace");
+          pages.loadDocument(error.target ?? destination, event.navigationType === "replace");
           return;
         }
         redirected ||= prepared.redirected;
@@ -446,7 +427,7 @@ export const installApi = (document, startPage, patterns, options) => {
     if (precommit && event.cancelable && event.navigationType !== "traverse") {
       options.precommitHandler = async (controller) => {
         try {
-          prepared = await pages.prepare(url, event.signal);
+          prepared = await pages.prepare(destination, event.signal);
         } catch (error) {
           // A refused redirect destination cancels the navigation: the page
           // stays.
@@ -456,7 +437,7 @@ export const installApi = (document, startPage, patterns, options) => {
           console.warn("templstack: loading the page instead", error);
           // A new navigation from a script, which is not intercepted, ends
           // this one and loads the document.
-          pages.loadDocument(error.target ?? url, event.navigationType === "replace");
+          pages.loadDocument(error.target ?? destination, event.navigationType === "replace");
           throw Object.assign(error, { loadsAsDocument: true });
         }
         // The browser commits the destination of a redirect answer.

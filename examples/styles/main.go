@@ -1,6 +1,6 @@
 // Command styles shows Tailwind CSS: styles/app.css is the entry, templstack
-// generate builds the stylesheet with the standalone compiler, and
-// @ui.Styles() links it. Regenerate its Go and its stylesheet with
+// generate builds the stylesheet with the standalone compiler, and the
+// default document links it. Regenerate its Go and its stylesheet with
 //
 //	go run ./cmd/templstack generate examples/styles
 package main

@@ -57,13 +57,8 @@ func TestSnapshotPanics(t *testing.T) {
 		}, "declare it in the page and pass the signal as an argument"},
 		{"key", func() { rx.Snapshot(pageAt("/"), "_draft", "") }, `key "_draft" is not an ASCII letter`},
 	} {
-		func() {
-			defer func() {
-				if got, _ := recover().(string); !strings.Contains(got, c.want) {
-					t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
-				}
-			}()
-			c.f()
-		}()
+		if got := mustPanic(t, c.f); !strings.Contains(got, c.want) {
+			t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
+		}
 	}
 }

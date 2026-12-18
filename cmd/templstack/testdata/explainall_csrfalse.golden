@@ -1,0 +1,8 @@
+route tree internal/templgen/testdata/csrstops
+/plain  github.com/yspoof/templstack/internal/templgen/testdata/csrstops.Plain  SSR, csr=false: no runtime
+  csrFalse  csr=false: the page loads no runtime (at internal/templgen/testdata/csrstops/plain.templ:10:1)
+/{$}  github.com/yspoof/templstack/internal/templgen/testdata/csrstops.Home  SSR+CSR
+pages with a view: 1 of 2; marked: 0 (todo: 0)
+  csrFalse  on 1 pages
+{"tree":"internal/templgen/testdata/csrstops","pattern":"/plain","component":"github.com/yspoof/templstack/internal/templgen/testdata/csrstops.Plain","verdict":"SSR, csr=false: no runtime","reason":"","stops":[{"class":"csrFalse","text":"csr=false: the page loads no runtime","file":"internal/templgen/testdata/csrstops/plain.templ","line":10,"col":1}]}
+{"tree":"internal/templgen/testdata/csrstops","pattern":"/{$}","component":"github.com/yspoof/templstack/internal/templgen/testdata/csrstops.Home","verdict":"SSR+CSR","reason":"","stops":[]}

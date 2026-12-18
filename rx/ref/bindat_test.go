@@ -233,16 +233,6 @@ func TestBindAtPanics(t *testing.T) {
 	}
 }
 
-func recoverText(f func()) (message string) {
-	defer func() {
-		if p := recover(); p != nil {
-			message, _ = p.(string)
-		}
-	}()
-	f()
-	return ""
-}
-
 // The first row with the key counts, on the server too.
 func TestBindAtFirstRowCounts(t *testing.T) {
 	ctx := ui.NewContext(context.Background())

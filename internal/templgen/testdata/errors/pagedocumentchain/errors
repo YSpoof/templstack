@@ -1,0 +1,4 @@
+page.templ:9:3: calls outer, which calls inner, which writes <html> (at page.templ:19:2): pages do not write the document: the root layout or the framework's default document writes it; remove <!DOCTYPE>, <html>, <head> and <body> and set the title with ui.Head
+page.templ:26:3: calls wrapScripts, which calls withScripts, which calls ui.Scripts (at page.templ:34:3): the layout or the framework's document writes it: remove it
+page.templ:42:3: calls ui.Styles, which the layout or the framework's document writes: remove it
+page.templ:43:3: calls styles, which calls ui.Styles (at page.templ:48:4): the layout or the framework's document writes it: remove it

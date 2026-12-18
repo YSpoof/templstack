@@ -1,0 +1,10 @@
+package headkit
+
+import "github.com/yspoof/templstack/ui"
+
+// Title sets the page's title through ui.Head, from another package.
+templ Title(text string) {
+	@ui.Head() {
+		<title>{ text } · Kit</title>
+	}
+}

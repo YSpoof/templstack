@@ -1,0 +1,40 @@
+== few.templ
+package universal
+
+// Few has one construct that keeps the browser from rendering it.
+//
+//templstack:page
+//templstack:server todo: packageVar
+templ Few() {
+	<p>{ greeting }</p>
+}
+== gopage.go
+package universal
+
+import "github.com/a-h/templ"
+
+// GoPage is written in Go, without the mark.
+//
+//templstack:page
+//templstack:server todo: goPage
+func GoPage() templ.Component { return templ.NopComponent }
+== stops.templ
+package universal
+
+import "github.com/yspoof/templstack/ui"
+
+// Stops has five constructs of its own that keep the browser from
+// rendering it as the server does, a call of a component of another file
+// that stops, and a call of a component marked //templstack:server.
+//
+//templstack:page
+//templstack:server todo: stmt, ctxRead, packageVar, classItem, fail, callee, serverComponent
+templ Stops() {
+	{{ touch(1) }}
+	<p>{ viewer(ctx) }</p>
+	<p>{ greeting }</p>
+	<p class={ map[string]bool{greeting: true} }>class</p>
+	@ui.Fail(404)
+	@Widget()
+	@Secret()
+}

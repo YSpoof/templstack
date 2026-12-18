@@ -9,23 +9,17 @@ import . "github.com/yspoof/templstack/rx"
 // loads the runtime with @ui.Scripts(), as the root layout does.
 //
 //templstack:page bare
+//templstack:server fixture: a bare page that writes the whole document from the server's data
 templ Print() {
 	{{ hideDone := State(ctx, false) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Todo list</title>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Todo list</h1>
-			<label><input type="checkbox" class="hide-done" { Bind(hideDone)... }/> Hide finished entries</label>
-			<ul class="print-tasks">
-				for _, item := range currentTasks() {
-					<li hidden?={ item.Done && hideDone.Get() }>{ If(item.Done, "☑", "☐") } { item.Title }</li>
-				}
-			</ul>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Todo list</title>
+	}
+	<h1>Todo list</h1>
+	<label><input type="checkbox" class="hide-done" { Bind(hideDone)... }/> Hide finished entries</label>
+	<ul class="print-tasks">
+		for _, item := range currentTasks() {
+			<li hidden?={ item.Done && hideDone.Get() }>{ If(item.Done, "☑", "☐") } { item.Title }</li>
+		}
+	</ul>
 }

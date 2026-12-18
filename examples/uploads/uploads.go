@@ -21,11 +21,11 @@ type Upload struct {
 	Files []*multipart.FileHeader
 }
 
-// Stored is what the example keeps of a file: its name, size and SHA-256.
-// Nothing is written to disk.
-type Stored struct {
-	Title, Name, Sum string
-	Size             int64
+// Received is what the example keeps of a file, as the page shows it: its
+// title, name, size in KiB as ready text (an int64 does not travel to the
+// browser) and SHA-256. Nothing is written to disk.
+type Received struct {
+	Title, Name, Size, Sum string
 }
 
 const (
@@ -38,15 +38,20 @@ const (
 // stored is the list of files received, the newest first.
 var stored struct {
 	sync.Mutex
-	files []Stored
+	files []Received
 }
 
 // listed returns the files received.
-func listed() []Stored {
+func listed() []Received {
 	stored.Lock()
 	defer stored.Unlock()
 	return slices.Clone(stored.files)
 }
+
+// received is the list of files received, for the page.
+var received = ui.NewResource0("uploads.received", func(cx *ui.Cx) ([]Received, error) {
+	return listed(), nil
+})
 
 // upload takes up to 32 MiB of files and text together (ui.UploadLimit;
 // 8 MiB without it). A larger body is answered 413, and the runtime sends
@@ -70,13 +75,13 @@ var upload = ui.NewForm("uploads.upload", func(cx *ui.Cx, in Upload) error {
 	if len(errs) > 0 {
 		return errors.Join(errs...)
 	}
-	var added []Stored
+	var added []Received
 	for _, f := range in.Files {
 		sum, err := sha256Of(f)
 		if err != nil {
 			return err
 		}
-		added = append(added, Stored{Title: title, Name: f.Filename, Size: f.Size, Sum: sum})
+		added = append(added, Received{Title: title, Name: f.Filename, Size: kib(f.Size), Sum: sum})
 	}
 	stored.Lock()
 	stored.files = append(added, stored.files...)[:min(len(added)+len(stored.files), maxStored)]

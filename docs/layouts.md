@@ -11,10 +11,27 @@ clock survive navigation between the root's pages, and start again on
 
 ## The page region and the frame
 
-A page with layouts renders inside the page region,
+Every page renders inside the page region,
 `<!--ts& TOKEN page-->` ... `<!--/ts& TOKEN-->` around the page's output
-(`ui.PageRegion`, placed by the generated handler; a page without layouts has
-none). Its script element announces the frame digest,
+(`ui.PageRegion`, placed by the generated handler). A page without layouts (a
+tree without a root layout, a `bare` page) renders it in the framework's
+default document (`ui.Document`): the doctype, `<html lang="en-US">`, a head with the
+charset, the viewport, `ui.Styles()` in a program with a stylesheet and
+`ui.Scripts()`, and the region in `<body>`; no title (a page sets it with
+`ui.Head`) and `lang="en-US"` unless `ui.Lang("pt-BR")` is called at start-up
+(a BCP 47 tag, panics when malformed; `ui.Lang("")` restores the default; the
+document never goes without a `lang`; the frame digest counts it, the head
+digest does not). A page or an error page never writes the document
+itself: a template that writes a doctype, `<html>`, `<head>` or `<body>`, or
+calls `ui.Styles` or `ui.Scripts`, itself or through a component of its
+module, is an error at generation, at the call, naming the callee's place; a
+Go page whose output starts with one of those elements fails at render.
+`ui.Styles` and `ui.Scripts` write once per page render: a second call writes
+nothing, and the default document claims both before it renders the page.
+The old `//templstack:page bare` meant a page without the runtime: write
+`//templstack:page csr=false`. An application that needs
+a language per visitor, a stylesheet, a script or classes on the body writes a root layout.
+Its script element announces the frame digest,
 `data-templstack-frame`: 128 bits of SHA-256 of everything the document holds
 outside the head and the region (the doctype and `html` tag, the layouts'
 markup, texts, attributes and markers, the `body` tag), of the values the
@@ -66,7 +83,7 @@ are the same for every visitor stays on screen across a sign-out and a
 sign-in, with its signals and what its handlers loaded into them. Call
 `ui.SnapshotVisitor(ctx, id)` in the middleware, on every request that
 renders a page, with the session's id (random, new at each sign-in, never a
-user id or an email: `docs/security.md`, "Snapshots"), so that a change of
+user id or an email: `docs/securitystorage.md`, "Snapshots"), so that a change of
 visitor replaces the body. Without it, a layout that holds visitor data in
 signals clears it at sign-out, or the sign-out leaves the frame by a document
 load: a redirect to a path another handler serves (an HTTP 3xx of another
@@ -195,11 +212,14 @@ in the page redirects.
 A player bar, a notification count, a presence list: a layout whose values
 something on the page keeps current (a restarting stream, a server event, a
 timer) renders them differently on every request, yet the browser's are
-newer than any new render's. Two things leave them out of the frame, on a
+newer than any new render's. Three things leave them out of the frame, on a
 page that names its visitor (The rule):
 
 - A layout's live shard (`ui.Live`): its content and generation (A layout's
   shards, above).
+- A live resource read in a layout where the browser follows it
+  (`docs/resources.md`, "Live"): its value counts by name and arguments
+  only; a destination of another generation makes the page ask again.
 - Live state, `{{ pos := LiveState(ctx, liveAt(ctx)) }}`: `State` whose
   value something keeps current. It starts from the server's value, so the
   first paint is right; in the frame its table entry counts by identity and
@@ -270,6 +290,20 @@ value at once (`browser/region.js` `startRegion`, `wire.js` `readsKept`).
 keeps current, with a live shard and the page's scroll container in the
 layout, and the same bar under `State` for contrast.
 
+## A guard written in a layout
+
+A layout that refuses (`ui.Redirect`, `ui.Fail`, a branch that renders no page)
+decides what the server renders for that request, nothing else. The page's view
+module holds the markup of every branch of the page's template, also of one a
+visitor the layout refuses would not get, and is public code: a visitor loads
+it whenever views are served (once the application calls
+`ui.ServerNavigation(false)`, for a page with `ssr=false`), unless the page's
+package sits behind guarded middleware, which then serves it only to requests
+that passed it (`docs/pageviews.md`, "What a view publishes"). A page that
+refuses in its own template is the same. Put what only some visitors may read in
+a resource that checks the visitor, or the directory behind middleware
+(`examples/statuses/staff` and `TestStaffRoomMarkupIsPublicCode`).
+
 ## Leave work and guards
 
 A leave handler (`on.Leave`) and a leave guard (`rx.ConfirmLeave`) of the
@@ -286,6 +320,18 @@ layout is replaced. When they run:
 A visitor who stays at a layout's question keeps the page: the navigation
 ends as refused. The page's leave work has run by then. Once accepted, a
 second navigation during the same leave asks nothing again.
+
+## A page that is not an HTML document
+
+A layout marked `//templstack:layout bare` has no layout above it and no
+default document around it: `templ Layout() { { children... } }` in a
+directory serves its pages' output as written. Mark such a page
+`//templstack:page csr=false`: without it the page region's comments
+surround the output (an XML declaration is then not the first thing of the
+answer). The answer's Content-Type is always `text/html; charset=utf-8`,
+and a page cannot change it: a page always answers HTML. Serve a feed, a
+sitemap or plain text from a `//templstack:handler GET` in the tree, or an
+`http.Handler` beside it, which writes its own header.
 
 ## What an application sees
 

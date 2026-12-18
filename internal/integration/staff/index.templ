@@ -9,6 +9,7 @@ import . "github.com/yspoof/templstack/rx"
 // through join.Failed().
 //
 //templstack:page
+//templstack:server fixture: a procedure's 409 shown through Failed on a page the server renders from a package variable
 templ Index() {
 	{{ name := State(ctx, "") }}
 	{{ joined := State(ctx, false) }}

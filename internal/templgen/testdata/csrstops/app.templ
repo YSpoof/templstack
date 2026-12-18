@@ -1,0 +1,16 @@
+package csrstops
+
+import "context"
+
+// Home is universal.
+//
+//templstack:page
+templ Home() {
+	<p>home</p>
+}
+
+// viewer reads the request.
+func viewer(ctx context.Context) string { return "ann" }
+
+// greeting is a package variable.
+var greeting = "hello"

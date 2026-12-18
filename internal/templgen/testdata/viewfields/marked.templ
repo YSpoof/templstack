@@ -1,0 +1,14 @@
+package viewfields
+
+//templstack:page
+templ Marked() {
+	{{ a := ra.Get(ctx) }}
+	<p>{ a.Name }</p>
+}
+
+// adminRow is rendered by the server only, by no page of this file.
+//
+//templstack:server
+templ adminRow(a A) {
+	<i>{ a.Email }</i>
+}

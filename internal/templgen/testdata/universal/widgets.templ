@@ -1,0 +1,19 @@
+package universal
+
+// Widget reads the request: a universal page cannot call it.
+templ Widget() {
+	<p>{ viewer(ctx) }</p>
+}
+
+// Secret is kept on the server; a universal page places it as an island.
+//
+//templstack:server
+templ Secret() {
+	<p>{ viewer(ctx) }</p>
+}
+
+// Messages reads the request: it renders as a shard, on the server, so a
+// universal page may place it.
+templ Messages() {
+	<p>{ viewer(ctx) }</p>
+}

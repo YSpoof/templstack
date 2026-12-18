@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { setImmediate as settle } from "node:timers/promises";
+import { setImmediate as settle, setTimeout as sleep } from "node:timers/promises";
 import * as $ from "../expr.js";
 import { bindForm, form } from "../form.js";
 import { directLimits, uploadFailed } from "../formDirect.js";
@@ -38,7 +38,7 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 const flush = async () => {
   for (let i = 0; i < 20; i++) {
     await settle();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await sleep(0);
   }
 };
 
@@ -392,7 +392,7 @@ test("a stalled part is tried again, and fails after its tries", async (t) => {
   const p = page(t, { files: [["Cover", file("a.png", 4)]], put: () => null });
   directLimits.stallMs = 5;
   await p.send();
-  for (let i = 0; i < 20 && p.post.pending(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  for (let i = 0; i < 20 && p.post.pending(); i++) await sleep(10);
   assert.equal(p.puts().length, 4);
   assert.ok(p.puts().every((r) => r.init.signal.aborted));
   assert.equal(p.post.error("Cover"), uploadFailed);

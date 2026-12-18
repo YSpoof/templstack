@@ -1,0 +1,94 @@
+// When the module of a page's view loads (docs/pageviews.md): the first
+// navigation to a page whose view module is not loaded yet is the server's
+// and starts the module's load; every later one is the browser's. It holds
+// however the first navigation got the server's answer: a page fetched
+// ahead on hover or on a press, a press or a click before the runtime made
+// its view navigation, an address in either form of a slash tree. A module
+// that failed to load is not loaded again: its route stays the server's.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { h } from "./fakeDom.mjs";
+import { hover } from "./navigateHistoryFake.mjs";
+import { items, settle, setup, text, viewFile } from "./navigateViewFake.mjs";
+
+const press = (s, id) => s.doc.dispatchEvent({ type: "pointerdown", target: s.doc.getElementById(id), button: 0, pointerType: "mouse" });
+
+test("a press before the view navigation exists, the click after: the server renders it and the view's module loads; the next navigation is the browser's", async (t) => {
+  const gate = Promise.withResolvers();
+  const s = await setup(t, { loaded: false, gate: gate.promise });
+  press(s, "to/b");
+  await settle();
+  assert.deepEqual(s.methods(), ["GET /b"]);
+  gate.resolve();
+  await settle();
+  s.click("to/b");
+  await settle();
+  assert.deepEqual([s.methods(), s.renders, s.imports], [["GET /b"], ["server"], [s.view]]);
+  s.click("to/a");
+  await settle();
+  assert.deepEqual([s.methods(), s.renders, text(s.doc, "viewHeading")], [["GET /b", "POST /a"], ["server", "browser"], "a"]);
+});
+
+test("a press and its click before the view navigation exists: the server renders it and the view's module loads; the next navigation is the browser's", async (t) => {
+  const gate = Promise.withResolvers();
+  const s = await setup(t, { loaded: false, gate: gate.promise });
+  press(s, "to/b");
+  s.click("to/b");
+  await settle();
+  assert.deepEqual([s.methods(), s.renders, s.imports], [["GET /b"], ["server"], []]);
+  gate.resolve();
+  await settle();
+  assert.deepEqual(s.imports, [s.view]);
+  s.click("to/a");
+  await settle();
+  assert.deepEqual([s.methods(), s.renders, text(s.doc, "viewHeading")], [["GET /b", "POST /a"], ["server", "browser"], "a"]);
+});
+
+test("a link marked hover to a page whose view is not loaded: hover and click send one GET, the module loads; the next navigation is the browser's", async (t) => {
+  const s = await setup(t, { loaded: false });
+  s.doc.body.setAttribute("data-templstack-preload", "hover");
+  await hover(s.doc, "to/b");
+  s.click("to/b");
+  await settle();
+  assert.deepEqual([s.methods(), s.renders, s.imports], [["GET /b"], ["server"], [s.view]]);
+  s.click("to/a");
+  await settle();
+  assert.deepEqual([s.methods(), s.renders], [["GET /b", "POST /a"], ["server", "browser"]]);
+});
+
+test("a view module that fails to load after a page fetched ahead: imported once, every navigation the server's", async (t) => {
+  const s = await setup(t, { loaded: false, module: new Error("gone") });
+  s.doc.body.setAttribute("data-templstack-preload", "hover");
+  await hover(s.doc, "to/b");
+  s.click("to/b");
+  await settle();
+  assert.deepEqual(s.imports, [s.view]);
+  await hover(s.doc, "to/a");
+  s.click("to/a");
+  await settle();
+  s.click("to/b");
+  await settle();
+  assert.deepEqual([s.methods(), s.renders, s.imports], [["GET /b", "GET /a", "GET /b"], ["server", "server", "server"], [s.view]]);
+});
+
+for (const [id, address] of [["to/x/", "/x/"], ["to/y", "/y/"]]) {
+  test(`a slash tree: ${id} marked hover, whose view is not loaded: one GET of ${address}, the module loads; the next navigation is the browser's`, async (t) => {
+    const s = await setup(t, {
+      loaded: false,
+      slash: true,
+      patterns: ["/", "/{}", "/{}/{}"],
+      views: { "/{}": viewFile },
+      reads: (path) => [["posts.list", [path.split("/").filter(Boolean).join("/")], "[t]", items(path.split("/").filter(Boolean).join("/"))]],
+      answer: (path) => (path === "/" || path.endsWith("/") ? undefined : [204, "", "", "", { "X-Templstack-Redirect": `${path}/` }]),
+      extra: () => ({ layout: [h("a", { href: "/x/", id: "to/x/" }), h("a", { href: "/y", id: "to/y" }), h("a", { href: "/z", id: "to/z" })] }),
+    });
+    s.doc.body.setAttribute("data-templstack-preload", "hover");
+    await hover(s.doc, id);
+    s.click(id);
+    await settle();
+    assert.deepEqual([s.methods(), s.renders, s.imports], [[`GET ${address}`], ["server"], [s.view]]);
+    s.click("to/z");
+    await settle();
+    assert.deepEqual([s.methods(), s.renders, text(s.doc, "viewHeading")], [[`GET ${address}`, "POST /z/"], ["server", "browser"], "z"]);
+  });
+}

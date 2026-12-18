@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/yspoof/templstack/ui"
 )
 
 // words are what the search looks through.
@@ -16,30 +18,28 @@ redcurrant salak satsuma soursop starfruit strawberry tamarind tangerine waterme
 // perPage is how many words a page of results shows.
 const perPage = 10
 
-// search returns the words that contain q, the page-th page of them (from
-// 1), and the number of pages.
-func search(q string, page int) (found []string, pages int) {
+// Results is the page-th page of the words that contain the query, and the
+// number of pages.
+type Results struct {
+	Found []string
+	Pages int
+}
+
+// search finds the words that contain q (from page 1); page is clamped here,
+// since the resource never sees the page's URL.
+var search = ui.NewResource2("get_forms.search", func(cx *ui.Cx, q string, page int) (Results, error) {
 	var all []string
 	for _, w := range words {
 		if strings.Contains(w, strings.ToLower(q)) {
 			all = append(all, w)
 		}
 	}
-	pages = max(1, (len(all)+perPage-1)/perPage)
+	pages := max(1, (len(all)+perPage-1)/perPage)
 	page = min(max(page, 1), pages)
-	return all[min((page-1)*perPage, len(all)):min(page*perPage, len(all))], pages
-}
-
-// pageOf reads the page number of the query, 1 when absent or not one.
-func pageOf(text string) int {
-	n, err := strconv.Atoi(text)
-	if err != nil || n < 1 {
-		return 1
-	}
-	return n
-}
+	return Results{Found: all[min((page-1)*perPage, len(all)):min(page*perPage, len(all))], Pages: pages}, nil
+})
 
 // pageURL is the address of the page-th page of the results for q.
 func pageURL(q string, page int) string {
-	return "/?" + url.Values{"q": {q}, "page": {strconv.Itoa(page)}}.Encode()
+	return "/?q=" + url.QueryEscape(q) + "&page=" + strconv.Itoa(page)
 }

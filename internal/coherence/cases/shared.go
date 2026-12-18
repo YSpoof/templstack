@@ -25,12 +25,9 @@ var Shared = map[string]any{
 			}
 		}
 	},
-	// Two handlers of one component: the declaration is copied.
-	"sharedTwoHandlersA": func(chosen, typed rx.Signal[string]) func() {
-		choose := func() { chosen.Set(typed.Get()); typed.Set("") }
-		return func() { choose() }
-	},
-	"sharedTwoHandlersB": func(chosen, typed rx.Signal[string]) func(rx.Event) {
+	// Two handlers of one component, each with its copy of the declaration:
+	// sharedChoose is the first, this the second.
+	"sharedSecondHandler": func(chosen, typed rx.Signal[string]) func(rx.Event) {
 		choose := func() { chosen.Set(typed.Get()); typed.Set("") }
 		return func(e rx.Event) {
 			typed.Set(e.Value())

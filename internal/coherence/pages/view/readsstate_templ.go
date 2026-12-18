@@ -69,5 +69,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("4d08d133", "[[(Rows, s) => $.itoa($.length(Rows.get(s.get()))), [\"q\", \"si\"]]]")
 	templstackref.RegisterCaptures("4d08d133", [][]string{{"q", "si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsState", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_c = ((Count) => Count.get())(c0);\nconst v_s = b.state(\"i\", ((c) => $.rem(c, 3n))(v_c));\no += \"<p>\";\no += b.text(\"4d08d133.0\", [c1, v_s]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "null", Count, Rows)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsState", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_c = ((Count) => Count.get())(c0);\nconst v_s = b.state(\"i\", ((c) => $.rem(c, 3n))(v_c));\no += \"<p>\";\no += b.text(\"4d08d133.0\", [c1, v_s]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "null", []string{"Count", "Rows"}, func() []any { return []any{Count, Rows} })
 }

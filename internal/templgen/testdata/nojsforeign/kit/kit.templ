@@ -1,0 +1,40 @@
+package kit
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/nojsforeign/deep"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Plain needs nothing: plain markup and a component of another package
+// that needs nothing.
+templ Plain(s string) {
+	<p>{ s }</p>
+	@deep.Still()
+}
+
+// Counter has a handler.
+templ Counter() {
+	{{ n := State(ctx, 0) }}
+	<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>{ n.Get() }</button>
+}
+
+// Card calls Counter, of its own package, after plain markup.
+templ Card(title string) {
+	<h2>{ title }</h2>
+	@Plain(title)
+	@Counter()
+}
+
+// Framed calls Badge, written in Go.
+templ Framed() {
+	<div>
+		@Badge()
+	</div>
+}
+
+// Mounted calls deep.Deep, of a third package, which needs the runtime.
+templ Mounted() {
+	@deep.Still()
+	@deep.Deep()
+}

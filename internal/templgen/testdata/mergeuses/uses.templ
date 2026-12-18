@@ -1,0 +1,52 @@
+package mergeuses
+
+import (
+	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// HeadRaw writes templ.Raw among ui.Head's children, which hold elements
+// only: the view stops.
+//
+//templstack:page
+templ HeadRaw() {
+	@ui.Head() {
+		<title>Raw</title>
+		@templ.Raw(`<meta name="description" content="x">`)
+	}
+	<p>Raw</p>
+}
+
+// CtxAllowed gives ctx to the framework only: ui.Head, Query, a resource,
+// a shard's placement: the view builds.
+//
+//templstack:page
+templ CtxAllowed() {
+	@ui.Head() {
+		<title>Allowed</title>
+	}
+	{{ q := Query(ctx, "q", "") }}
+	<p>{ q.Get() } { count.Get(ctx) }</p>
+	@secretShard.Component(q.Get())
+}
+
+// BrowserForm is rendered by the browser on its first load too: its form
+// builds in the view.
+//
+//templstack:page ssr=false
+templ BrowserForm() {
+	<form { signup.Attrs()... }>
+		<input type="email" { signup.Field("Email")... }/>
+		<p { signup.ErrorFor("Email")... }>{ signup.Error("Email") }</p>
+	</form>
+}
+
+// ServerForm loads no runtime: its form is plain HTML, and it has no view.
+//
+//templstack:page csr=false
+templ ServerForm() {
+	<form { signup.Attrs()... }>
+		<input type="email" { signup.Field("Email")... }/>
+	</form>
+}

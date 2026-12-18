@@ -1,8 +1,6 @@
 package main
 
 import (
-	"cmp"
-
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
@@ -20,11 +18,11 @@ import (
 
 // Field is a text input whose value comes from the form's Values.
 templ Field(f ui.Form[SignUp], id, name, label, value string) {
-	{{ id = cmp.Or(id, name) }}
+	{{ eid := fieldID(id, name) }}
 	<p class="field">
-		<label for={ id }>{ label }</label>
-		<input id={ id } name={ name } value={ value } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ id + "-error" }/>
-		@fieldError(f, id, name)
+		<label for={ eid }>{ label }</label>
+		<input id={ eid } name={ name } value={ value } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ eid + "-error" }/>
+		@fieldError(f, eid, name)
 	</p>
 }
 
@@ -33,34 +31,34 @@ templ Field(f ui.Form[SignUp], id, name, label, value string) {
 // textarea has no value attribute: initial is its content, which must agree
 // with the signal's initial value; the content cannot read the signal.
 templ TextAreaField(f ui.Form[SignUp], id, name, label, initial string, value Signal[string]) {
-	{{ id = cmp.Or(id, name) }}
+	{{ eid := fieldID(id, name) }}
 	<p class="field">
-		<label for={ id }>{ label }</label>
-		<textarea id={ id } name={ name } { Bind(value)... } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ id + "-error" }>{ initial }</textarea>
-		@fieldError(f, id, name)
+		<label for={ eid }>{ label }</label>
+		<textarea id={ eid } name={ name } { Bind(value)... } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ eid + "-error" }>{ initial }</textarea>
+		@fieldError(f, eid, name)
 	</p>
 }
 
 // SelectField is a select of choices, the one equal to value selected.
 templ SelectField(f ui.Form[SignUp], id, name, label, value string, choices []string) {
-	{{ id = cmp.Or(id, name) }}
+	{{ eid := fieldID(id, name) }}
 	<p class="field">
-		<label for={ id }>{ label }</label>
-		<select id={ id } name={ name } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ id + "-error" }>
+		<label for={ eid }>{ label }</label>
+		<select id={ eid } name={ name } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ eid + "-error" }>
 			for _, c := range choices {
 				<option value={ c } selected?={ c == value }>{ If(c == "", "Choose…", c) }</option>
 			}
 		</select>
-		@fieldError(f, id, name)
+		@fieldError(f, eid, name)
 	</p>
 }
 
 // CheckboxField is a checkbox, checked when checked is true.
 templ CheckboxField(f ui.Form[SignUp], id, name, label string, checked bool) {
-	{{ id = cmp.Or(id, name) }}
+	{{ eid := fieldID(id, name) }}
 	<p class="field">
-		<label><input type="checkbox" id={ id } name={ name } checked?={ checked } { Class("checkbox", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ id + "-error" }/> { label }</label>
-		@fieldError(f, id, name)
+		<label><input type="checkbox" id={ eid } name={ name } checked?={ checked } { Class("checkbox", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ eid + "-error" }/> { label }</label>
+		@fieldError(f, eid, name)
 	</p>
 }
 
@@ -70,25 +68,23 @@ templ fieldError(f ui.Form[SignUp], id, name string) {
 	<span id={ id + "-error" } class="error" hidden?={ f.Error(name) == "" }>{ f.Error(name) }</span>
 }
 
-// FieldOptions are the options of OptionsField: a form, an id ("" for the
-// name), a name, a label and a signal the input is bound to. The struct
-// cannot be captured as a whole, so each expression captures the fields it
-// reads: o.Form, o.Name, o.Value.
+// FieldOptions are the options of OptionsField that are plain values: an id
+// ("" for the name), a name and a label. The form and the signal the input
+// is bound to are parameters of their own: a struct that holds a form or a
+// signal is no value the browser can build.
 type FieldOptions struct {
-	Form  ui.Form[SignUp]
 	ID    string
 	Name  string
 	Label string
-	Value Signal[string]
 }
 
 // OptionsField is Field with its options in one struct and the input bound
 // to a signal.
-templ OptionsField(o FieldOptions) {
-	{{ id := cmp.Or(o.ID, o.Name) }}
+templ OptionsField(f ui.Form[SignUp], o FieldOptions, value Signal[string]) {
+	{{ eid := fieldID(o.ID, o.Name) }}
 	<p class="field">
-		<label for={ id }>{ o.Label }</label>
-		<input id={ id } name={ o.Name } { Bind(o.Value)... } { Class("input", "input-error", o.Form.Error(o.Name) != "")... } aria-invalid={ If(o.Form.Error(o.Name) != "", "true", "false") } aria-describedby={ id + "-error" }/>
-		@fieldError(o.Form, id, o.Name)
+		<label for={ eid }>{ o.Label }</label>
+		<input id={ eid } name={ o.Name } { Bind(value)... } { Class("input", "input-error", f.Error(o.Name) != "")... } aria-invalid={ If(f.Error(o.Name) != "", "true", "false") } aria-describedby={ eid + "-error" }/>
+		@fieldError(f, eid, o.Name)
 	</p>
 }

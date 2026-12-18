@@ -23,9 +23,11 @@ server's values.
 
 - `language.go`: `setLanguage` and `removeFirst`, the procedures that set a
   cookie with `ui.SetCookie` and call `cx.RefreshPage()`; `langOf`, `tr` and
-  `tasksOf`, which read the cookies in a render.
+  `tasksOf`, which read the cookies; and the resource `profile`, which reads
+  them for the page and returns the texts, the tasks and the saved note, so
+  the browser renders the page as the server does.
 - `app.templ`: `Layout` sets `lang`, the title and the switch from the cookie;
-  `Profile` gives every bound control an `id` (a task's box takes its key):
+  `Profile` reads `profile.Get(ctx)` and gives every bound control an `id` (a task's box takes its key):
   a refresh carries what the visitor entered by those ids. `NoteDialog` is a
   modal dialog with a bound field.
 - `language_test.go`: the page in each language and the procedures' answers

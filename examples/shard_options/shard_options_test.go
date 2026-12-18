@@ -11,7 +11,7 @@ import (
 
 // marker finds a shard's start comment: its name, instance, words and
 // arguments, whatever the render's token.
-var marker = regexp.MustCompile(`<!--ts# \S+ (shardoptions\.\w+) (\d+) ((?:[a-z]+(?:=\d+)? )*)(\[[^>]*\])-->`)
+var marker = regexp.MustCompile(`<!--ts# \S+ (shardoptions\.\w+) ([\d.]+) ((?:[a-z]+(?:=\d+)? )*)(\[[^>]*\])-->`)
 
 // TestPageCarriesTheOptions checks the options in the shards' comments: the
 // debounce and the interval in milliseconds, the lazy part's placeholder in

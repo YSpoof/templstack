@@ -1,0 +1,38 @@
+package browsercases
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout writes the document, the links between the pages and the main
+// element that holds the page region.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Browser cases</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a id="toHome" href="/">Home</a> <a id="toHooks" href="/hooks">Hooks</a> <a id="toRaw" href="/raw">Raw</a></nav>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /: buttons whose calls flash and fail, with no
+// handler of its own for either.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+	<button type="button" id="cheer" { on.Click(func() { _ = cheer.Call() })... }>Cheer</button>
+	<button type="button" id="break" { on.Click(func() { _ = broken.Call() })... }>Break</button>
+}

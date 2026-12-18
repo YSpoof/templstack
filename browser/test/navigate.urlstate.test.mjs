@@ -3,17 +3,14 @@
 // writes keep the entry the runtime's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 import { bound, h } from "./fakeDom.mjs";
 import { follow } from "../expr.js";
 import { start } from "./testStart.mjs";
-import { origin, setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { origin, pageHeader, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { setup as setupApi } from "./navigateApiFake.mjs";
 import { queryWriteDelay } from "../urlState.js";
-
-const settle = async () => {
-  for (let i = 0; i < 5; i++) await setImmediate();
-};
+import { visibleDelay } from "../prefetch.js";
+import { fakeObservers } from "./prefetchFake.mjs";
 
 // declare binds, on the page on screen, page as URL state (an int, 1 at
 // first) and add as a presence flag (false at first), and adds links to
@@ -67,6 +64,25 @@ const api = async (t, options) => {
 };
 
 for (const [driver, setup] of [["history", history], ["api", api]]) {
+  // The visitor's last word is the change of URL state: the page asked for
+  // before it, answered later, must not replace the one they stayed on.
+  test(`${driver}: a change of URL state alone ends a navigation under way: its page, answered later, is not shown`, async (t) => {
+    const s = await setup(t, { answer: () => null });
+    const first = s.click("to/b");
+    Promise.resolve(first).catch(() => {});
+    await settle();
+    assert.equal(s.requests.length, 1);
+    await s.click("p2");
+    await settle();
+    assert.equal(s.requests[0].aborted, true, "the request of the navigation left is aborted");
+    s.requests[0].respond(200, "text/html", "/b", "", pageHeader);
+    t.mock.timers.tick(1000);
+    await settle();
+    assert.deepEqual([s.address(), s.page.get()], [`${origin}/a?page=2`, 2n]);
+    assert.notEqual(s.doc.getElementById("p2"), null, "the page stays");
+    assert.equal(s.doc.documentElement.hasAttribute("data-templstack-pending"), false, "no pending mark left");
+  });
+
   // Scenarios "Pager link" and "Back to the previous page number".
   test(`${driver}: a link that changes only URL state sets the signal, adds an entry and fetches nothing; back sets it again`, async (t) => {
     const s = await setup(t);
@@ -373,4 +389,34 @@ test("history: the mark keeps its key, index and scroll through a URL-state push
   follow("/a?page=7", { replace: true });
   await settle();
   assert.deepEqual([s.address(), mark().index, mark().key === key], [`${origin}/a?page=7`, first + 1, false], "a replace: the same index, a new key");
+});
+
+// history.pushState refuses a URL whose user or password differ from the
+// document's (SecurityError): such a link is the browser's.
+test("history: a link with credentials in its address is left to the browser, also one that would change only URL state", async (t) => {
+  const s = await history(t);
+  for (const href of ["https://user:secret@site.test/a?page=2", "https://user@site.test/b"]) {
+    const link = s.doc.body.appendChild(h("a", { href, id: href }));
+    const event = s.click(href);
+    await settle();
+    assert.equal(event.defaultPrevented, false, href);
+    link.remove?.();
+  }
+  assert.deepEqual([s.address(), s.entries(), s.requests.length], [`${origin}/a`, 1, 0]);
+});
+
+// The page stays on screen: nothing ends what waits to be fetched ahead on
+// it. (The Navigation API driver never cancelled it for such a change.)
+test("history: a change of URL state alone leaves the links in view armed: they are fetched ahead", async (t) => {
+  const io = fakeObservers();
+  const s = await history(t, { before: (window) => (window.IntersectionObserver = io.Observer) });
+  const link = h("a", { href: "/p/0" });
+  const list = s.doc.body.appendChild(h("ul", { "data-templstack-preload": "visible" }, link));
+  start(list, {});
+  io.show(link);
+  t.mock.timers.tick(visibleDelay / 2);
+  s.click("p2");
+  t.mock.timers.tick(visibleDelay / 2);
+  await settle();
+  assert.deepEqual(s.requests.map((r) => new URL(r.url).pathname), ["/p/0"]);
 });

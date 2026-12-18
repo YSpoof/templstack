@@ -24,8 +24,8 @@ func uniqueShardName(prefix string) string {
 }
 
 // mustPanic runs f and requires a panic whose message holds every one of
-// wants.
-func mustPanic(t *testing.T, what string, f func(), wants ...string) {
+// wants; it returns the message.
+func mustPanic(t *testing.T, what string, f func(), wants ...string) (message string) {
 	t.Helper()
 	defer func() {
 		t.Helper()
@@ -34,13 +34,15 @@ func mustPanic(t *testing.T, what string, f func(), wants ...string) {
 			t.Errorf("%s: no panic", what)
 			return
 		}
+		message = fmt.Sprint(p)
 		for _, want := range wants {
-			if !strings.Contains(fmt.Sprint(p), want) {
-				t.Errorf("%s: panic %q does not hold %q", what, p, want)
+			if !strings.Contains(message, want) {
+				t.Errorf("%s: panic %q does not hold %q", what, message, want)
 			}
 		}
 	}()
 	f()
+	return ""
 }
 
 type unexportedField struct{ n int }

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/yspoof/templstack/ui"
+	"github.com/yspoof/templstack/ui/gen"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture/data"
 	"github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded"
@@ -85,21 +86,7 @@ func TestPageDataRefused(t *testing.T) {
 		t.Errorf("%d requests sent", s.count())
 	}
 	a := New(t, fixture.App()).PageData("/data", Read(data.Posts, 1))
-	mustFail(t, func(ft testing.TB) {
-		b := *a
-		b.t = ft
-		b.Item(1)
-	}, "uitest.Item", "holds 1 items, not item 1")
-}
-
-// HasView reads the views of the route trees: a page of the fixture's
-// tree has none; a pattern of no page fails the test.
-func TestHasView(t *testing.T) {
-	c := New(t, fixture.App())
-	if c.HasView("/") {
-		t.Error("the fixture's home page has a view")
-	}
-	mustFail(t, func(ft testing.TB) { c.With(ft).HasView("/nowhere") }, "uitest.HasView", `no route tree has a page "/nowhere"`)
+	mustFail(t, func(ft testing.TB) { a.with(ft).Item(1) }, "uitest.Item", "holds 1 items, not item 1")
 }
 
 // A page data request never gives a visitor more than the resource
@@ -110,7 +97,15 @@ func TestHasView(t *testing.T) {
 // path does not open its resources through that page.
 func TestPageDataNeverMoreThanTheEndpoint(t *testing.T) {
 	withPageData(t)
-	c := New(t, fixture.App())
+	neverMoreThanTheEndpoint(t, New(t, fixture.App()))
+}
+
+// neverMoreThanTheEndpoint checks that the page data requests of c, a
+// visitor without a cookie, get no more than the endpoints give: not
+// another share through a valid token, not the secret through the page the
+// guard exempts, and the secret once c is a member.
+func neverMoreThanTheEndpoint(t *testing.T, c *Client) {
+	t.Helper()
 	if s := c.Resource(share.Files, "b").Status; s != http.StatusForbidden {
 		t.Fatalf("the share endpoint: %d", s)
 	}
@@ -129,6 +124,20 @@ func TestPageDataNeverMoreThanTheEndpoint(t *testing.T) {
 	}
 }
 
+// An ssr=false route's page data request is answered with the default
+// ServerNavigation(true), and is never more than the endpoint either: the
+// same checks, the same refusals. A page of the same tree that is not
+// marked is still asked in vain.
+func TestPageDataOfAMarkedRouteNeverMoreThanTheEndpoint(t *testing.T) {
+	c := New(t, fixture.App())
+	fixture.Mark(t, "/data/shares/{token}", gen.SSROff)
+	fixture.Mark(t, "/data/guarded/login", gen.SSROff)
+	if a := c.PageData("/data", Read(data.Posts, 1)); a.Status != http.StatusMethodNotAllowed {
+		t.Errorf("a page not marked: %d %q", a.Status, a.Body)
+	}
+	neverMoreThanTheEndpoint(t, c)
+}
+
 // A resource read by a page data request sees the endpoint's request, as
 // for every read after the first render: its path, no path values.
 func TestPageDataSeesTheEndpointsRequest(t *testing.T) {
@@ -138,4 +147,15 @@ func TestPageDataSeesTheEndpointsRequest(t *testing.T) {
 	if got := Value[string](a.Item(0)); got != "/_templstack/resource/data.where " {
 		t.Errorf("%d %q", a.Status, got)
 	}
+}
+
+// An answer of status 200 that is not of type application/json is no page
+// data answer, whatever its body: the status an item states is never read
+// as 200.
+func TestPageDataAnswerNotJSON(t *testing.T) {
+	c := New(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`[["s","a"],[404]]`))
+	}))
+	mustFail(t, func(ft testing.TB) { c.With(ft).PageData("/data", Read(data.Posts, 1), Read(data.Posts, 0)) }, "uitest.PageData", "application/json")
 }

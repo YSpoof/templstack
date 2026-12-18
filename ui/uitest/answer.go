@@ -12,9 +12,9 @@ import (
 )
 
 // Answer is what the handler answered a client's request: the status, the
-// headers and the body as the handler wrote them. Its methods and Value and
-// Frames read it; a failure reports to the t of the client that made the
-// request.
+// headers and the body as the handler wrote them. Its methods and Value,
+// Frames and Embedded read it; a failure reports to the t of the client
+// that made the request.
 type Answer struct {
 	Status int
 	Header http.Header
@@ -32,6 +32,9 @@ type Answer struct {
 	// item is the [TYPE, VALUE] of a resource's answer (Resource), which
 	// Value reads; nil for any other answer.
 	item []byte
+	// sent are the sets of ShowingResources the request carried, which
+	// Carried finds the answer's items by.
+	sent []readKey
 	// items are the items of a page data answer (PageData), which Item
 	// returns.
 	items []*Answer

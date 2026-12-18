@@ -8,12 +8,12 @@ import { setImmediate as settle } from "node:timers/promises";
 import { reactive, start } from "./testStart.mjs";
 import { optionLimits } from "../shardMarker.js";
 import { pollLimits } from "../shardTiming.js";
-import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
+import { fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { FakeIntersectionObserver } from "./fakeObservers.mjs";
+import { shard, withTimers } from "./liveFake.mjs";
 
 const shards = JSON.parse(readFileSync(new URL("../testdata/shards.json", import.meta.url), "utf8"));
 
-const shard = (name, instance, words, payload, ...content) => [comment(`ts# ${[name, instance, ...words].join(" ")} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
 
 const table = {
   a: [
@@ -21,14 +21,6 @@ const table = {
     [(list) => () => { list.refresh(); }, "h"], // a.1: a refresh
   ],
 };
-// withTimers enables fake setTimeout for the test, and a random source
-// that gives random (0 by default: no offset of the first poll).
-const withTimers = (t, random = 0) => {
-  mock.timers.enable({ apis: ["setTimeout"] });
-  t.mock.method(Math, "random", () => random);
-  t.after(() => mock.timers.reset());
-};
-
 // tick advances the fake clock by ms and lets the answers settle.
 const tick = async (ms) => {
   mock.timers.tick(ms);

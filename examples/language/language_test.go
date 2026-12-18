@@ -69,3 +69,19 @@ func TestRemoveFirst(t *testing.T) {
 		}
 	}
 }
+
+// TestSaveNoteBoundsTheNote: the note comes from the visitor and goes into a
+// cookie, which has a size limit ui.SetCookie enforces by panicking: a note
+// longer than maxNote is refused by the procedure, a 200 that changes
+// nothing, never a 500.
+func TestSaveNoteBoundsTheNote(t *testing.T) {
+	c := uitest.New(t, Handler())
+	if answer := c.Call(saveNote, "buy tea"); answer.Status != http.StatusOK || !answer.RefreshesPage() || c.Cookie("note") != "buy tea" {
+		t.Fatalf("a short note: %d, refreshes the page %v, cookie %q", answer.Status, answer.RefreshesPage(), c.Cookie("note"))
+	}
+	for _, long := range []string{strings.Repeat("a", maxNote+1), strings.Repeat("a", 5000), strings.Repeat("é", maxNote+1)} {
+		if answer := c.Call(saveNote, long); answer.Status != http.StatusOK || answer.RefreshesPage() || c.Cookie("note") != "buy tea" {
+			t.Errorf("a note of %d bytes: %d, refreshes the page %v, cookie of %d bytes", len(long), answer.Status, answer.RefreshesPage(), len(c.Cookie("note")))
+		}
+	}
+}

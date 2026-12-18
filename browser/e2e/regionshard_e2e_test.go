@@ -63,7 +63,7 @@ func TestLayoutShardAfterSignOut(t *testing.T) {
 	defer stop()
 	perfOpen(t, c, server.URL+"/one")
 	got := c.evaluate(`(async () => {
-  const until = async (done) => { for (let i = 0; i < 300 && !done(); i++) await new Promise((r) => setTimeout(r, 10)); };
+  const until = async (done) => { for (let i = 0; i < 300 && !done(); i++) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); return promise; })(); };
   await until(() => document.getElementById("menu").textContent === "signed in");
   const before = document.getElementById("menu").textContent;
   const { promise, resolve } = Promise.withResolvers();

@@ -1,0 +1,31 @@
+//templstack:slash
+package slashed
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout wraps every page of the tree: they have a page region, so a page
+// whose body qualifies has a view.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Slashed</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+}

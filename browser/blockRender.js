@@ -5,11 +5,26 @@
 // @N, entry N of the render's list of live values (wire.js liveEntry),
 // instead of JSON.
 
-import { text } from "./expr.js";
-import { isUrlAttribute, safeStyleValue, safeUrl } from "./bind.js";
-import { isNotYet, signal, untracked } from "./reactive.js";
-import { encodeArgument, encodeValue, lookup, parseValueType, signalInfo } from "./wire.js";
+import { formMethods, text } from "./expr.js";
+import { url } from "./format.js";
+import { attributeText, mayBind, safeStyleValue } from "./bind.js";
+import { browserRefId, decodeRef, refIdentity } from "./refs.js";
+import { computed, isNotYet, signal, untracked } from "./reactive.js";
+import { encodeArgument, encodeValue, lookup, parseValueType, registryKey, signalInfo } from "./wire.js";
 import { resourceName } from "./resource.js";
+
+/**
+ * markerMethods makes the builder's field bindings and leave guard
+ * (blockMarkers.js markerMethods) once that module loaded: a module of
+ * generated code that calls one imports it (ui/assets.go builderImports), so
+ * an application without them never loads it.
+ */
+let markerMethods = null;
+
+/** registerMarkers is called by blockMarkers.js as it loads. */
+export const registerMarkers = (methods) => {
+  markerMethods = methods;
+};
 
 const escapes = { "&": "&amp;", "'": "&#39;", "<": "&lt;", ">": "&gt;", '"': "&#34;" };
 
@@ -23,19 +38,7 @@ export const esc = (s) => s.replace(/[&'<>"]/g, (c) => escapes[c]);
  */
 const textEsc = (s) => s.replace(/[&<>]/g, (c) => escapes[c]);
 
-/**
- * url is templ.URL: a value whose part before the first colon holds no slash
- * and is not one of these schemes, compared as Go's strings.EqualFold does,
- * becomes templ's failed-sanitization URL. Simple case folding maps U+017F
- * (long s) to s, which toLowerCase leaves; the other folds that reach ASCII
- * (the Kelvin sign to k) meet no letter of these schemes beyond toLowerCase.
- */
-const schemes = new Set(["http", "https", "mailto", "tel", "ftp", "ftps"]);
-export const url = (s) => {
-  const colon = s.indexOf(":");
-  if (colon < 0 || s.slice(0, colon).includes("/")) return s;
-  return schemes.has(s.slice(0, colon).replace(/ſ/g, "s").toLowerCase()) ? s : "about:invalid#TemplFailedSanitizationURL";
-};
+export { url };
 
 /**
  * float writes a float64 as Go's fmt.Sprint does (%v): the shortest digits,
@@ -64,15 +67,27 @@ export const float = (x) => {
  * templ's RenderAttributes write it: a bool as present or absent, any other
  * value as its text, # where the framework's URL rule refuses it, sanitized
  * again by templ.URL when templURL (templ's classification of the attribute
- * on its element says URL), escaped.
+ * on its element says URL), escaped. A name the server's rx.Attr refuses
+ * (checkAttrName: bind.js mayBind) throws, as the server's render panics.
  */
 const attribute = (name, templURL, v) => {
+  if (!mayBind(name)) throw new Error(`rx.Attr: attribute ${JSON.stringify(name)} cannot be reactive`);
   if (v === true) return ` ${esc(name)}`;
   if (v === false) return "";
-  let value = text(v);
-  if (isUrlAttribute(name) && !safeUrl(value)) value = "#";
-  if (templURL) value = url(value);
-  return ` ${esc(name)}="${esc(value)}"`;
+  const value = attributeText(name, v);
+  return ` ${esc(name)}="${esc(templURL ? url(value) : value)}"`;
+};
+
+/**
+ * cls writes class={ ... } as templ does (templ.CSSClasses String, runtime.go
+ * cssProcessor): items are [name, on] pairs in order; the last flag of a
+ * name wins, and each name that is on is written once, at its first place,
+ * joined by one space. The attribute is written also when empty.
+ */
+export const cls = (items) => {
+  const on = new Map(items);
+  const names = new Set(items.map(([name]) => name).filter((name) => on.get(name)));
+  return ` class="${esc([...names].join(" "))}"`;
 };
 
 /**
@@ -95,6 +110,8 @@ export const renderContext = (ctx, slots, flat = false) => {
     current.push(entry);
     return `@${current.length - 1}`;
   };
+  /** pushExpr adds the live entry of the expression ref with its captures. */
+  const pushExpr = (ref, captures) => push({ ref, fn: fn(ref), captures });
   // Each function is looked up once per render.
   const functions = new Map();
   const fn = (ref) => {
@@ -118,17 +135,42 @@ export const renderContext = (ctx, slots, flat = false) => {
    * markerAttr writes data-ts-REF="TOKEN KIND TARGET @N" for the expression
    * ref with its live captures.
    */
-  const markerAttr = (kind, target, ref, captures) => ` data-ts-${ref}="${esc(marker(`${kind} ${target} ${push({ ref, fn: fn(ref), captures })}`))}"`;
+  const markerAttr = (kind, target, ref, captures) => ` data-ts-${ref}="${esc(marker(`${kind} ${target} ${pushExpr(ref, captures)}`))}"`;
+  /**
+   * modelAttr writes data-ts-model for a two-way binding whose live entry
+   * holds payload, the marker's, with option, Lazy's or Debounce's text or "".
+   */
+  const modelAttr = (payload, option) => {
+    const model = push({ ref: "model", model: payload });
+    return ` data-ts-model="${esc(marker(option === "" ? model : `${model} ${option}`))}"`;
+  };
+  const placed = new Set(); // the refs this render put on an element
+  let blocks = 0; // the blocks under way
+  /**
+   * part is the part name of a page view's slots (blockIsland.js viewSlots):
+   * an island, URL state, a storage or snapshot signal. Inside a block, or
+   * in a render without a page view's slots, it throws: a block renders
+   * again in the browser, so the generator stops such a page.
+   */
+  const part =
+    (name) =>
+    (...args) => {
+      if (blocks > 0 || slots.parts === undefined) throw new Error(`b.${name} inside a block, which renders again in the browser: the generator stops such a page`);
+      return slots.parts[name](b, ...args);
+    };
   const b = {
     live,
     lists,
+    /** head holds the view's ui.Head blocks, [[KEY, HTML], …] each (viewHead.js). */
+    head: [],
     esc,
     url,
     float,
+    cls,
     /** text writes a reactive text: TextRef's comments around its value. */
     text(ref, captures) {
       const shown = textEsc(text(value(ref, captures)));
-      return `<!--ts$ ${marker(`${ref} ${push({ ref, fn: fn(ref), captures })}`)}-->${shown}<!--/ts$ ${token}-->`;
+      return `<!--ts$ ${marker(`${ref} ${pushExpr(ref, captures)}`)}-->${shown}<!--/ts$ ${token}-->`;
     },
     /** plain writes a text that reads no state: StaticText. */
     plain: (v) => textEsc(text(v)),
@@ -137,7 +179,7 @@ export const renderContext = (ctx, slots, flat = false) => {
     /** attrValue writes an attribute that reads no state: StaticAttr. */
     attrValue: attribute,
     /** on writes a handler (kind e, w, d) or a trigger (t) on its field. */
-    on: (kind, field, ref, captures) => markerAttr(kind, field, ref, captures),
+    on: markerAttr,
     /**
      * classes writes ClassRef: the static names and the names that are on,
      * then a marker per toggle with a reference. A toggle is [name, ref,
@@ -187,8 +229,7 @@ export const renderContext = (ctx, slots, flat = false) => {
           attrs = attribute("value", false, radio) + attribute("checked", false, now === radio);
           break;
       }
-      const model = push({ ref: "model", model: form === "group" ? [s, radio] : [s] });
-      return `${attrs} data-ts-model="${esc(marker(option === "" ? model : `${model} ${option}`))}"`;
+      return attrs + modelAttr(form === "group" ? [s, radio] : [s], option);
     },
     /** effect writes EffectRef's comment. */
     effect(computeRef, applyRef, computeCaptures, applyCaptures) {
@@ -200,6 +241,14 @@ export const renderContext = (ctx, slots, flat = false) => {
     },
     /** keep writes KeepRef's attribute; names are joined by spaces. */
     keep: (names) => ` data-templstack-keep="${esc(marker(names).trimEnd())}"`,
+    /**
+     * headBlock keeps the elements of one ui.Head call, [[KEY, HTML], …], as a
+     * block of b.head; it writes nothing where the call stands.
+     */
+    headBlock(elements) {
+      b.head.push(elements);
+      return "";
+    },
     /**
      * component renders the component of the table entry ref, or the
      * component ref itself, a function: one a page view holds (blockPage.js).
@@ -213,13 +262,48 @@ export const renderContext = (ctx, slots, flat = false) => {
      */
     block(ref, captures) {
       const at = slots.ids().length;
-      const open = `<!--ts% ${marker(`${ref} ${push({ ref, fn: fn(ref), captures })}`)}-->`;
-      const body = fn(ref)(...captures)(b);
+      const open = `<!--ts% ${marker(`${ref} ${pushExpr(ref, captures)}`)}-->`;
+      let body;
+      blocks++;
+      try {
+        body = fn(ref)(...captures)(b);
+      } finally {
+        blocks--;
+      }
       const ids = slots.ids().slice(at);
       return `${open}${body}<!--/ts% ${ids.length === 0 ? token : marker(JSON.stringify(ids))}-->`;
     },
     /** state, enter and leave: the body's State (blockState). */
     state: (typeText, initial) => slots.state(typeText, initial),
+    /**
+     * derived is the body's Derived: the value of the expression ref over
+     * captures, recomputed as a server's derived entry is (wire.js
+     * decodeComputed), under the identity its slots give it, if any.
+     */
+    derived(ref, captures) {
+      const id = slots.derived();
+      const c = computed(() => fn(ref)(...captures), `computed ${ref}`);
+      if (id !== null) ctx.signals.set(registryKey(id), c);
+      return c;
+    },
+    /** ref is the body's Ref: an element reference with its slot's identity. */
+    ref: () => decodeRef(slots.ref(), ctx),
+    /**
+     * refAttr writes r.Attr(): data-ts-ref with the ref's identity, as the
+     * server writes it. A second placement of one ref in a render throws, as
+     * the server's panics.
+     */
+    refAttr(r) {
+      const id = String(r[refIdentity]);
+      if (placed.has(id)) throw new Error(`rx.Ref: ref ${id} is already on an element; a ref names one element, so create one per element`);
+      placed.add(id);
+      return ` data-ts-ref="${esc(marker(id))}"`;
+    },
+    island: part("island"),
+    query: part("query"),
+    queryFlag: part("queryFlag"),
+    stored: part("stored"),
+    snapshot: part("snapshot"),
     enter: (key) => slots.enter(key),
     leave: () => slots.leave(),
     /** list writes RowsOpen's comment and opens a list of rows. */
@@ -243,6 +327,11 @@ export const renderContext = (ctx, slots, flat = false) => {
       current = live;
     },
   };
+  // b.formAttrs, b.formField, b.errorFor and b.raw, once a module that
+  // writes them loaded formRender.js (expr.js formMethods).
+  Object.assign(b, formMethods(ctx, esc));
+  // b.bindField, b.bindAt and b.guard, once blockMarkers.js loaded.
+  if (markerMethods !== null) Object.assign(b, markerMethods(b, { marker, push, fn, modelAttr }));
   return b;
 };
 
@@ -271,26 +360,32 @@ const makeState = (ctx, id, typeText, initial) => {
   const type = parseValueType(typeText);
   const s = signal(initial);
   signalInfo.set(s, { id, type, typeText, initial: encodeValue(type, initial) });
-  if (id !== null) ctx.signals.set(JSON.stringify(id), s);
+  if (id !== null) ctx.signals.set(registryKey(id), s);
   return s;
 };
 
 /**
  * pageSlots keeps the state of a page view's render (blockPage.js): each
- * State call, of the page, a block or a row, takes the next identity of
- * the page region's scope in render order, "0:N" from 0, as the server's
- * region numbers them (internal/render/scope.go), so a region the view
- * renders binds as the server's does. enter and leave do nothing; ids
- * returns the identities made so far.
+ * State, Ref and Derived call, of the page, a block or a row, takes the
+ * next identity of the page region's scope in render order, "0:N" from 0,
+ * as the server's region numbers them (internal/render/scope.go), so a
+ * region the view renders binds as the server's does. enter and leave do
+ * nothing; ids returns the identities of the State and Ref calls so far,
+ * those a block's end comment lists.
  */
 export const pageSlots = (ctx) => {
   const ids = [];
+  let count = 0;
+  const next = () => `0:${count++}`;
+  const listed = () => {
+    const id = next();
+    ids.push(id);
+    return id;
+  };
   return {
-    state(typeText, initial) {
-      const id = `0:${ids.length}`;
-      ids.push(id);
-      return makeState(ctx, id, typeText, initial);
-    },
+    state: (typeText, initial) => makeState(ctx, listed(), typeText, initial),
+    ref: listed,
+    derived: next,
     enter() {},
     leave() {},
     ids: () => ids,
@@ -298,13 +393,18 @@ export const pageSlots = (ctx) => {
 };
 
 /**
- * blockState keeps the signals of the State calls of a block's body across
- * its renders. A slot is the path of the call, the key of each row and the
- * index of each branch around it, and its ordinal there. adopt holds the
- * identities the server's end comment listed, for the first render only:
- * each call then takes the signal the server's markers declared, or creates
- * it under that identity. A row first made in the browser gets a signal of
- * its own, with no identity; a slot no render reached is dropped.
+ * blockState keeps the signals of the State calls of a block's body, and
+ * the identities of its Ref calls, across its renders. A slot is the path
+ * of the call, the names of the scopes around it, and its ordinal there: a
+ * scope is a branch, a loop or a call site, named by the generator uniquely
+ * in its function (internal/templgen/blockjs.go scope), or a row of a loop,
+ * named by its key. adopt holds the identities the server's end
+ * comment listed, State's and Ref's in call order, for the first render
+ * only: each State then takes the signal the server's markers declared, or
+ * creates it under that identity, and each Ref the identity. A row first
+ * made in the browser gets a signal of its own, with no identity, and a ref
+ * identity of the browser's (refs.js browserRefId); a slot no render
+ * reached is dropped. A Derived takes no identity: nothing adopts one.
  */
 export const blockState = (ctx) => {
   let slots = new Map();
@@ -313,6 +413,14 @@ export const blockState = (ctx) => {
   let counts = new Map();
   let adopt = null;
   const make = (id, typeText, initial) => makeState(ctx, id, typeText, initial);
+  // nextSlot returns the slot of the next call: its path and ordinal there.
+  // The path as JSON: a row's key is data, and may hold any separator.
+  const nextSlot = () => {
+    const at = JSON.stringify(path);
+    const n = counts.get(at) ?? 0;
+    counts.set(at, n + 1);
+    return `${at}#${n}`;
+  };
   return {
     /** begin starts a run; ids are the identities to adopt, or null. */
     begin(ids) {
@@ -326,7 +434,7 @@ export const blockState = (ctx) => {
       slots = next;
     },
     /** signals returns the signals of the last run that completed. */
-    signals: () => [...slots.values()],
+    signals: () => [...slots.values()].filter((s) => signalInfo.has(s)),
     enter(key) {
       path.push(text(key));
     },
@@ -334,21 +442,27 @@ export const blockState = (ctx) => {
       path.pop();
     },
     state(typeText, initial) {
-      const at = path.join("\u0000");
-      const n = counts.get(at) ?? 0;
-      counts.set(at, n + 1);
-      const slot = `${at}#${n}`;
+      const slot = nextSlot();
       let s = slots.get(slot);
       if (adopt !== null) {
         const id = adopt.shift() ?? null;
-        const declared = id === null ? undefined : ctx.signals.get(JSON.stringify(id));
+        const declared = id === null ? undefined : ctx.signals.get(registryKey(id));
         s = declared !== undefined && signalInfo.get(declared)?.typeText === typeText ? declared : make(id, typeText, initial);
-      } else if (s === undefined || signalInfo.get(s).typeText !== typeText) {
+      } else if (signalInfo.get(s)?.typeText !== typeText) {
         s = make(null, typeText, initial);
       }
       next.set(slot, s);
       return s;
     },
+    ref() {
+      const slot = nextSlot();
+      let kept = slots.get(slot);
+      if (adopt !== null) kept = { ref: adopt.shift() ?? browserRefId(ctx) };
+      else if (kept?.ref === undefined) kept = { ref: browserRefId(ctx) };
+      next.set(slot, kept);
+      return kept.ref;
+    },
+    derived: () => null,
   };
 };
 

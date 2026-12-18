@@ -4,22 +4,24 @@ import (
 	"fmt"
 	"go/ast"
 	"go/types"
+	"maps"
 	"strings"
 
 	"github.com/a-h/templ/parser/v2"
 )
 
 // Page views: a page has a view when it is a templ component marked
-// //templstack:page whose route gives it a page region (at least one
-// layout, not bare), whose parameters are string, int or []string, that
-// carries no //templstack:server (on itself or above its package clause),
-// and whose body and the components of its file it calls follow the rules
-// of a block (docs/structure.md, "What a body may hold") with three
-// additions: state declared at page level, blocks of its own, and reads of
-// the package's resources and procedures. Everything it renders is then a
-// function of its parameters, constants, state initials and resource
-// results. Any other page is rendered by the server only; templstack
-// generate -explain says why.
+// //templstack:page (every page has a page region, inside its layouts or
+// the framework's default document), whose parameters are string, int or
+// []string, that carries no //templstack:server (on itself or above its
+// package clause), and whose body and the components of the module it calls
+// follow the rules of a block (docs/structure.md, "What a body may hold")
+// with the additions the construct table marks page (blockConstructs):
+// state declared at page level, blocks of its own, handles (resources,
+// procedures, streams, forms, shards), URL state, storage, islands and
+// ui.Head. Everything it renders is then a function of its parameters,
+// constants, state initials and resource results. Any other page is
+// rendered by the server only; templstack generate -explain says why.
 //
 // The generator judges the template (pageChecks): the directive, the
 // parameters, then the block builder in page mode (pageview.go), whose
@@ -34,13 +36,12 @@ const serverDirective = "templstack:server"
 // after "server: ".
 const (
 	StopServer       = "//" + serverDirective
-	StopGoFunction   = "a page function written in Go"
-	StopNoRegion     = "no page region (the page has no layout)"
+	StopGoFunction   = "a page function written in Go: write it as a templ page, or mark it //templstack:server"
 	stopParamText    = "parameter %s has type %s, whose UnmarshalText runs only on the server"
 	stopParamPointer = "parameter %s is optional (%s): pointers do not travel"
 	stopParamType    = "parameter %s has type %s; a view takes string, int or []string"
 	stopPageLocal    = "reads %s, which the view has no value for"
-	stopPackageVar   = "reads %s, a package variable: the browser has no value for it; read it through a resource"
+	stopPackageVar   = "reads %s, a package variable: the browser has no value for it; use a constant, a parameter or a resource"
 	stopHandle       = "uses %s, a %s, which a page view cannot hold yet"
 	stopFloatPage    = "multiplies floating-point values: a page's view does not change the Go of the page"
 	stopDefect       = "the view builder failed here (a defect: please report): %v"
@@ -56,15 +57,22 @@ type Verdict struct {
 	// view.
 	Stop string
 	// Notes are, for a page with a view, the resource reads its view
-	// evaluates itself, each "R (at FILE:L:C)": reads the server alone
-	// makes today, whose whole result a view would need when views
-	// navigate.
+	// evaluates itself, each "R (at FILE:L:C)": on a navigation the
+	// browser renders, the whole result of each reaches the browser.
 	Notes []string
 	// Navigation is, for a page with a view, why it navigates through the
 	// server, as -explain writes it after "server navigation: ", with its
 	// place; "" for a page whose view navigates in the browser, the reads
 	// of its first render known before rendering (pagereads.go).
 	Navigation string
+	// Reason is, for a page marked //templstack:server (Stop is
+	// StopServer), the words after the mark: the page's own, else its
+	// package's.
+	Reason string
+	// File, Line and Col are the place of the page's template: the
+	// template's absolute path and its templ line, 1-based.
+	File      string
+	Line, Col int
 }
 
 // pageChecks returns the verdict of every page template of the file, whose
@@ -78,18 +86,32 @@ func (r *rewriter) pageChecks(pkgPath string) (verdicts []Verdict, views []pageV
 			continue
 		}
 		fd := r.templateDecl(h)
+		if fd != nil && hasDirective(fd.Doc, "templstack:error") {
+			// An error page is placed inside the document as a page is.
+			r.pageDocumentErrors(h)
+		}
 		if fd == nil || !hasDirective(fd.Doc, "templstack:page") {
 			continue
 		}
-		v := Verdict{Component: pkgPath + "." + fd.Name.Name}
-		if hasDirective(fd.Doc, serverDirective) || r.serverPackage() {
-			v.Stop = StopServer
+		v := Verdict{Component: pkgPath + "." + fd.Name.Name, File: r.f.templPath, Line: int(h.Range.From.Line) + 1, Col: int(h.Range.From.Col) + 1}
+		r.pageDocumentErrors(h)
+		mode := pageMode(fd.Doc)
+		if mode == modeCSROff {
+			// Whatever marks the page: outside a route tree no check of
+			// the page modes refuses a mark beside csr=false.
+			r.noRuntimeChecks(fd)
+		}
+		if reason, ok := r.serverMark(fd); ok {
+			v.Stop, v.Reason = StopServer, reason
+		} else if mode == modeCSROff {
+			v.Stop = StopNoRuntime
 		} else if view, stop := r.pageView(h, fd, v.Component); stop != nil {
 			v.Stop = stop.what + " (at " + stop.where + ")"
 		} else {
 			v.Notes, v.Navigation = view.notes, view.navigation
 			views = append(views, view)
 		}
+		r.ssrChecks(h, mode, v)
 		verdicts = append(verdicts, v)
 	}
 	return verdicts, views
@@ -97,7 +119,11 @@ func (r *rewriter) pageChecks(pkgPath string) (verdicts []Verdict, views []pageV
 
 // buildPage runs the page builder bb over h; a variable so that a test can
 // stand in for a defect of the builder.
-var buildPage = func(bb *blockBuilder, h *parser.HTMLTemplate) *blockStop { return bb.build(h) }
+var buildPage func(bb *blockBuilder, h *parser.HTMLTemplate) *blockStop
+
+// init sets buildPage, which a package initializer may not: the builder
+// generates packages of other components (foreign.go), which build pages.
+func init() { buildPage = (*blockBuilder).build }
 
 // pageView returns the view, named key, of the page template h, whose
 // function is fd, or what keeps the page from having one. The builder runs
@@ -109,20 +135,40 @@ func (r *rewriter) pageView(h *parser.HTMLTemplate, fd *ast.FuncDecl, key string
 			view, stop = pageView{}, &blockStop{fmt.Sprintf(stopDefect, p), r.place(h.Range.From)}
 		}
 	}()
-	for _, field := range fd.Type.Params.List {
-		for _, id := range field.Names {
-			if what := r.paramStop(id.Name, r.pkg.Info.Defs[id].Type()); what != "" {
-				return pageView{}, &blockStop{what, r.where(id.Pos())}
-			}
-		}
+	if stops := r.paramStops(fd); len(stops) > 0 {
+		return pageView{}, &stops[0]
 	}
 	bb := r.pageBuilder(h, fd)
 	if stop := buildPage(bb, h); stop != nil {
 		return pageView{}, stop
 	}
 	source, args := bb.view()
+	maps.Copy(r.fileUses, bb.uses)
+	maps.Copy(r.fileUses, bb.forms)
 	reads, navigation := bb.pageReads(fd)
-	return pageView{key: key, source: source, args: args, fd: fd, notes: *bb.notes, reads: reads, navigation: navigation}, nil
+	return pageView{key: key, source: source, args: args, fd: fd, notes: *bb.notes, reads: reads, navigation: navigation, lifted: bb.lifted}, nil
+}
+
+// paramsOf returns the names of the parameters of the function fd, in
+// order.
+func paramsOf(fd *ast.FuncDecl) []*ast.Ident {
+	var ids []*ast.Ident
+	for _, field := range fd.Type.Params.List {
+		ids = append(ids, field.Names...)
+	}
+	return ids
+}
+
+// paramStops returns the stops of the parameters of the page function fd,
+// in order.
+func (r *rewriter) paramStops(fd *ast.FuncDecl) []blockStop {
+	var stops []blockStop
+	for _, id := range paramsOf(fd) {
+		if what := r.paramStop(id.Name, r.pkg.Info.Defs[id].Type()); what != "" {
+			stops = append(stops, blockStop{what, r.where(id.Pos())})
+		}
+	}
+	return stops
 }
 
 // paramStop returns the stop of the page parameter name of type t, or "".
@@ -157,7 +203,12 @@ func isPointer(t types.Type) bool {
 // templateDecl returns the Go function templ wrote for the template h, or
 // nil.
 func (r *rewriter) templateDecl(h *parser.HTMLTemplate) *ast.FuncDecl {
-	name := templateName(h)
+	return r.declNamed(templateName(h))
+}
+
+// declNamed returns the function, not a method, that the file's Go
+// declares as name, or nil.
+func (r *rewriter) declNamed(name string) *ast.FuncDecl {
 	for _, d := range r.ast.Decls {
 		if f, ok := d.(*ast.FuncDecl); ok && f.Recv == nil && f.Name.Name == name {
 			return f
@@ -166,30 +217,48 @@ func (r *rewriter) templateDecl(h *parser.HTMLTemplate) *ast.FuncDecl {
 	return nil
 }
 
-// serverPackage reports whether a file of the package carries
-// //templstack:server above its package clause.
-func (r *rewriter) serverPackage() bool {
+// serverMark reports whether //templstack:server keeps the page of fd on
+// the server, in its doc comment or above its package clause, and returns
+// the words after that mark, the page's own first.
+func (r *rewriter) serverMark(fd *ast.FuncDecl) (reason string, ok bool) {
+	reason, c := directive(fd.Doc, serverDirective)
+	if c == nil {
+		reason, c = r.packageMark()
+	}
+	return reason, c != nil
+}
+
+// packageMark returns the first //templstack:server above the package
+// clause of a file of the package, or nil, and the words after it.
+func (r *rewriter) packageMark() (reason string, mark *ast.Comment) {
 	for _, f := range r.pkg.Files {
 		for _, g := range f.Comments {
-			if g.Pos() < f.Package && hasDirective(g, serverDirective) {
-				return true
+			if reason, c := directive(g, serverDirective); c != nil && g.Pos() < f.Package {
+				return reason, c
 			}
 		}
 	}
-	return false
+	return "", nil
 }
 
 // hasDirective reports whether the comment group g holds the line comment
 // //name, with or without words after it.
 func hasDirective(g *ast.CommentGroup, name string) bool {
+	_, c := directive(g, name)
+	return c != nil
+}
+
+// directive returns the first line comment //name of the comment group g,
+// or nil, and the words after it, as written.
+func directive(g *ast.CommentGroup, name string) (words string, c *ast.Comment) {
 	if g == nil {
-		return false
+		return "", nil
 	}
 	for _, c := range g.List {
 		text, ok := strings.CutPrefix(c.Text, "//"+name)
 		if ok && (text == "" || text[0] == ' ' || text[0] == '\t') {
-			return true
+			return strings.TrimSpace(text), c
 		}
 	}
-	return false
+	return "", nil
 }

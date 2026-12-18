@@ -1,0 +1,16 @@
+package pageviews
+
+import (
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ReactiveTitle writes state in a meta's content.
+//
+//templstack:page
+templ ReactiveTitle() {
+	{{ n := State(ctx, "a") }}
+	@ui.Head() {
+		<meta name="description" content={ n.Get() }/>
+	}
+}

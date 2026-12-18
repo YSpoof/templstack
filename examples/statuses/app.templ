@@ -52,8 +52,8 @@ templ Home() {
 }
 
 // Missing is the error page. It renders inside the layout for a path that
-// names no page (404), a page that failed (500) and the status a page or a
-// layout chose with ui.Fail.
+// names no page (404), a page that failed (500) and the status a resource
+// chose with cx.Fail or a layout with ui.Fail.
 //
 //templstack:error
 templ Missing(status int) {

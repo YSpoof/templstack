@@ -1,0 +1,15 @@
+package pageviews
+
+import (
+	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/ui"
+)
+
+// NotFoundValue passes ui.NotFound a component written in Go.
+//
+//templstack:page
+templ NotFoundValue() {
+	@ui.NotFound(goMissing("x"))
+}
+
+func goMissing(what string) templ.Component { return templ.NopComponent }

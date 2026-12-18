@@ -15,30 +15,23 @@ templ Page() {
 	{{ v := signUp.Values(SignUp{}) }}
 	{{ email := State(ctx, v.Email) }}
 	{{ bio := State(ctx, v.Bio) }}
-	{{ welcome := ui.Request(ctx).URL.Query().Get("welcome") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Field component</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Styles()
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Sign up</h1>
-			if welcome != "" {
-				<p class="welcome">Welcome, { welcome }!</p>
-			}
-			<form { signUp.Attrs()... }>
-				@Field(signUp, "", "Name", "Name", v.Name)
-				@OptionsField(FieldOptions{Form: signUp, Name: "Email", Label: "Email", Value: email})
-				@Field(signUp, "signup-city", "Address.City", "City", v.Address.City)
-				@TextAreaField(signUp, "", "Bio", "About you", v.Bio, bio)
-				@SelectField(signUp, "", "Plan", "Plan", v.Plan, plans)
-				@CheckboxField(signUp, "", "Terms", "I accept the terms", v.Terms)
-				<button disabled?={ signUp.Pending() }>Sign up</button>
-			</form>
-		</body>
-	</html>
+	{{ choices := plans.Get(ctx) }}
+	{{ welcome := Query(ctx, "welcome", "") }}
+	@ui.Head() {
+		<title>Field component</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Sign up</h1>
+	if welcome.Get() != "" {
+		<p class="welcome">Welcome, { welcome.Get() }!</p>
+	}
+	<form { signUp.Attrs()... }>
+		@Field(signUp, "", "Name", "Name", v.Name)
+		@OptionsField(signUp, FieldOptions{Name: "Email", Label: "Email"}, email)
+		@Field(signUp, "signup-city", "Address.City", "City", v.Address.City)
+		@TextAreaField(signUp, "", "Bio", "About you", v.Bio, bio)
+		@SelectField(signUp, "", "Plan", "Plan", v.Plan, choices)
+		@CheckboxField(signUp, "", "Terms", "I accept the terms", v.Terms)
+		<button disabled?={ signUp.Pending() }>Sign up</button>
+	</form>
 }

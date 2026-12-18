@@ -37,6 +37,11 @@ func Searching() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/integration.Searching", "integration.slowSearch"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		query := State(ctx, "")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"card\" id=\"searching\"><h1>Search with state</h1>")
 		if templ_7745c5c3_Err != nil {
@@ -169,4 +174,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("c10aaf80", "[[(slowSearch) => (!slowSearch.pending()), [\"h\"]], [(slowSearch) => slowSearch.failed(), [\"h\"]]]")
 	templstackref.RegisterCaptures("c10aaf80", [][]string{{"h"}, {"h"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/integration.Searching", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_query = b.state(\"t\", (\"\"));\no += \"<section class=\\\"card\\\" id=\\\"searching\\\"><h1>Search with state</h1><input type=\\\"text\\\" class=\\\"query\\\" placeholder=\\\"Search the words\\\"\";\no += b.bind(\"value\", ((query) => query)(v_query), null, \"\");\no += \"> <span class=\\\"spinner\\\"\";\no += b.attr(\"hidden\", false, \"c10aaf80.0\", [c0]);\no += \">searching\\u2026</span> <span class=\\\"failed\\\">\";\no += b.text(\"c10aaf80.1\", [c0]);\no += \"</span>\";\no += b.island(\"component\", \"integration.slowSearch\", [((query) => query)(v_query)], null);\no += \"</section>\";\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"integration.slowSearch"}, func() []any { return []any{"integration.slowSearch"} })
 }

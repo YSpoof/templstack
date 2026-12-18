@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -38,7 +39,8 @@ type Proc3[A, B, C, R Value] struct{ name string }
 //
 // opts are at most one CallPolicy, which says what the browser does with a
 // call made while one is under way (without it calls overlap), and
-// Refreshes, the shards whose render the answer may carry.
+// Refreshes, the shards and resources whose new content the answer may
+// carry.
 func NewProc0[R Value](name string, fn func(cx *Cx) R, opts ...ProcOption) Proc0[R] {
 	registerProc(name, fn, opts)
 	return Proc0[R]{name: name}
@@ -113,30 +115,35 @@ type proc struct {
 	// policy is what the browser does with overlapping calls; the payload
 	// carries it.
 	policy CallPolicy
-	// refreshes returns the names of the shards the procedure declares
-	// (Refreshes), nil for none; a stream declares none.
-	refreshes func() []string
+	// refreshes returns the shards and resources the procedure declares
+	// (Refreshes); a stream declares none.
+	refreshes func() declared
 	// stream is set for a stream (stream.go), resource for a resource
 	// (resource.go): procedures, streams and resources share the table, so
 	// a name is unique across the three.
 	stream   *streamSpec
 	resource bool
+	// live marks a resource made with Live; audience is the function of
+	// its Audience, nil for none.
+	live     bool
+	audience func(ctx context.Context) string
 }
 
-// procs is the program-wide table of procedures, filled from package
-// initialization and read by the call endpoint.
+// procs is the program-wide table of procedures, streams and resources,
+// filled from package initialization and read by their endpoints.
 var procs struct {
 	sync.RWMutex
 	byName map[string]*proc
 }
 
-// namePattern is the form of a procedure or shard name. It keeps names safe
-// in a URL path, in a JSON string and in a shard's comment without any
-// escaping.
+// namePattern is the form of the name of a procedure, a stream, a resource
+// or a shard. It keeps names safe in a URL path, in a JSON string and in a
+// shard's comment without any escaping.
 var namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// namedFunc returns fn, the function of the procedure or shard (kind) name,
-// and panics when the name is not of the form or the function is nil.
+// namedFunc returns fn, the function of the procedure, stream, resource or
+// shard (kind) name, and panics when the name is not of the form or the
+// function is nil.
 func namedFunc(kind, name string, fn any) reflect.Value {
 	if !namePattern.MatchString(name) {
 		panic(fmt.Sprintf("ui: %s name %q is invalid: it must match %s", kind, name, namePattern))
@@ -150,7 +157,7 @@ func namedFunc(kind, name string, fn any) reflect.Value {
 
 // checkProcType panics when t, the type of what, cannot travel between
 // browser and server, so the mistake shows when the program starts rather
-// than at the first call. kind is "procedure" or "resource".
+// than at the first call. kind is "procedure", "stream" or "resource".
 func checkProcType(kind, name, what string, t reflect.Type) {
 	if _, err := render.Descriptor(t); err != nil {
 		panic(fmt.Sprintf("ui: %s %q: %s has type %s, which cannot travel between browser and server: %v", kind, name, what, t, err))
@@ -176,19 +183,19 @@ func checkedParams(kind, name string, fn reflect.Value) []reflect.Type {
 func registerProc(name string, fn any, opts []ProcOption) {
 	v := namedFunc("procedure", name, fn)
 	var policies []CallPolicy
-	var refreshes []RefreshOption
+	var refreshOpts []RefreshOption
 	for _, o := range opts {
 		switch o := o.(type) {
 		case CallPolicy:
 			policies = append(policies, o)
 		case RefreshOption:
-			refreshes = append(refreshes, o)
+			refreshOpts = append(refreshOpts, o)
 		}
 	}
 	pol := onePolicy(name, policies)
-	declared := declaredShards("procedure", name, refreshes)
+	refreshes := declaredItems("procedure", name, refreshOpts)
 	params := checkedParams("procedure", name, v)
-	addProc(procEndpoint.key, name, &proc{fn: v, params: params, policy: pol, refreshes: declared})
+	addProc(procEndpoint.key, name, &proc{fn: v, params: params, policy: pol, refreshes: refreshes})
 }
 
 // addProc records p, a procedure, a stream or a resource (kind: the key of

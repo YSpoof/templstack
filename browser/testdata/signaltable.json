@@ -261,6 +261,14 @@
    "data": "{\"s\":[[0,\"i\",\"2\"]],\"r\":[[\"posts.list\",[\"1\"],\"[{ID:i,Title:t}]\",[{\"ID\":\"21\",\"Title\":\"Hello\"}]],[\"posts.list\",[\"2\"],\"[{ID:i,Title:t}]\",[]],[\"shop.quote\",[{\"Items\":[{\"ID\":\"4\",\"Qty\":\"2\"}]}],\"{Total:f}\",{\"Total\":\"19.9\"}]]}"
   },
   {
+   "name": "live resources: the generation of each, read before its results",
+   "table": {
+    "r": [["queue.rows", ["a"], "i", "3"], ["queue.rows", ["b"], "i", "4"], ["clock.now", [], "i", "1"]],
+    "l": [["queue.rows", 9007199254740991], ["clock.now", 0]]
+   },
+   "data": "{\"r\":[[\"queue.rows\",[\"a\"],\"i\",\"3\"],[\"queue.rows\",[\"b\"],\"i\",\"4\"],[\"clock.now\",[],\"i\",\"1\"]],\"l\":[[\"queue.rows\",9007199254740991],[\"clock.now\",0]]}"
+  },
+  {
    "name": "page view: its module, the payload of its captures and the region's resource reads (development only)",
    "table": {
     "r": [["posts.list", ["3"], "[t]", ["a"]]],
@@ -274,7 +282,11 @@
     "v": ["view-0123456789abcdef01234567.js", [], []]
    },
    "data": "{\"v\":[\"view-0123456789abcdef01234567.js\",[],[]]}"
-  }
+  },
+  {"name": "form descriptors", "table": {"d": [["shop.order", false, 0, null, null, null, null], ["upload", true, 1048576, ["Cover"], ["Password"], ["list"], ["posts.list"]]]}, "data": "{\"d\":[[\"shop.order\",false,0,null,null,null,null],[\"upload\",true,1048576,[\"Cover\"],[\"Password\"],[\"list\"],[\"posts.list\"]]]}"},
+  {"name": "form descriptor with empty lists", "table": {"f": [["f", {}]], "d": [["f", false, 0, [], [], [], []]]}, "data": "{\"f\":[[\"f\",{}]],\"d\":[[\"f\",false,0,[],[],[],[]]]}"},
+  {"name": "failed submission a 422 page shows", "table": {"f": [["f", {"Title": "bad"}]], "o": [["f", "", {"Title": ["a"], "Tags": ["x", "y"]}, {"Title": "a", "Tags": ["x", "y"]}]]}, "data": "{\"f\":[[\"f\",{\"Title\":\"bad\"}]],\"o\":[[\"f\",\"\",{\"Title\":[\"a\"],\"Tags\":[\"x\",\"y\"]},{\"Title\":\"a\",\"Tags\":[\"x\",\"y\"]}]]}"},
+  {"name": "failed submission of an instance, input that does not travel", "table": {"o": [["f", "k", {}, null]]}, "data": "{\"o\":[[\"f\",\"k\",{},null]]}"}
  ],
  "refused": [
   {
@@ -434,6 +446,38 @@
    "data": "{\"r\":{}}"
   },
   {
+   "name": "live member not an array",
+   "data": "{\"l\":{}}"
+  },
+  {
+   "name": "live generation of three",
+   "data": "{\"l\":[[\"queue.rows\",1,2]]}"
+  },
+  {
+   "name": "live generation without a name",
+   "data": "{\"l\":[[\"\",1]]}"
+  },
+  {
+   "name": "live generation negative",
+   "data": "{\"l\":[[\"queue.rows\",-1]]}"
+  },
+  {
+   "name": "live generation not whole",
+   "data": "{\"l\":[[\"queue.rows\",1.5]]}"
+  },
+  {
+   "name": "live generation over 2^53 - 1",
+   "data": "{\"l\":[[\"queue.rows\",9007199254740992]]}"
+  },
+  {
+   "name": "live generation a string",
+   "data": "{\"l\":[[\"queue.rows\",\"1\"]]}"
+  },
+  {
+   "name": "live generation of one name twice",
+   "data": "{\"l\":[[\"queue.rows\",1],[\"queue.rows\",2]]}"
+  },
+  {
    "name": "page view member not an array",
    "data": "{\"v\":{}}"
   },
@@ -472,7 +516,24 @@
   {
    "name": "page view read twice",
    "data": "{\"v\":[\"view-0123456789abcdef01234567.js\",[],[[\"posts.list\",[\"1\"],\"t\",\"a\"],[\"posts.list\",[\"1\"],\"t\",\"b\"]]]}"
-  }
+  },
+  {"name": "form descriptor of six", "data": "{\"d\":[[\"f\",false,0,null,null,null]]}"},
+  {"name": "form descriptor named twice", "data": "{\"d\":[[\"f\",false,0,null,null,null,null],[\"f\",true,1,null,null,null,null]]}"},
+  {"name": "form descriptor without a name", "data": "{\"d\":[[\"\",false,0,null,null,null,null]]}"},
+  {"name": "form descriptor's multipart not a bool", "data": "{\"d\":[[\"f\",0,0,null,null,null,null]]}"},
+  {"name": "form descriptor's negative limit", "data": "{\"d\":[[\"f\",false,-1,null,null,null,null]]}"},
+  {"name": "form descriptor's limit a string", "data": "{\"d\":[[\"f\",false,\"1\",null,null,null,null]]}"},
+  {"name": "form descriptor's list of a number", "data": "{\"d\":[[\"f\",false,0,[1],null,null,null]]}"},
+  {"name": "form descriptor's list an object", "data": "{\"d\":[[\"f\",false,0,null,{},null,null]]}"},
+  {"name": "form descriptor's list holding null", "data": "{\"d\":[[\"f\",false,0,null,null,[null],null]]}"},
+  {"name": "form descriptors not an array", "data": "{\"d\":{\"f\":[]}}"},
+  {"name": "two failed submissions", "data": "{\"o\":[[\"f\",\"\",{},null],[\"g\",\"\",{},null]]}"},
+  {"name": "failed submission of three", "data": "{\"o\":[[\"f\",\"\",{}]]}"},
+  {"name": "failed submission without a name", "data": "{\"o\":[[\"\",\"\",{},null]]}"},
+  {"name": "failed submission's key a number", "data": "{\"o\":[[\"f\",1,{},null]]}"},
+  {"name": "failed submission's texts an array", "data": "{\"o\":[[\"f\",\"\",[],null]]}"},
+  {"name": "failed submission's text not a list", "data": "{\"o\":[[\"f\",\"\",{\"Title\":\"a\"},null]]}"},
+  {"name": "failed submission's text a number", "data": "{\"o\":[[\"f\",\"\",{\"Title\":[1]},null]]}"}
  ],
  "comments": [
   {

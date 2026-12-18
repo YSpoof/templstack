@@ -127,12 +127,12 @@ func lastStart(out string) (s start) {
 	return s
 }
 
-// devRun is a templstack dev run in the background, for the tests of this file.
+// devRun is a templstack dev run in the background.
 type devRun struct {
 	t              *testing.T
 	dir            string
 	cancel         context.CancelFunc
-	done           chan int
+	done           chan int // the command's exit status, then closed
 	stdout, stderr syncBuffer
 	pids           []int // every process the application had, to check them gone
 }
@@ -143,7 +143,10 @@ func startDev(t *testing.T, dir string, args ...string) *devRun {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	d := &devRun{t: t, dir: dir, cancel: cancel, done: make(chan int, 1)}
-	go func() { d.done <- run(ctx, append([]string{"dev"}, args...), dir, &d.stdout, &d.stderr) }()
+	go func() {
+		d.done <- run(ctx, append([]string{"dev"}, args...), dir, &d.stdout, &d.stderr)
+		close(d.done) // the cleanup does not wait when the test took the status
+	}()
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -169,15 +172,20 @@ func (d *devRun) waitFor(what string, check func() bool) {
 	}
 }
 
+// record notes pid, a process the application reported, for the cleanup.
+func (d *devRun) record(pid int) {
+	if pid != 0 && !slices.Contains(d.pids, pid) {
+		d.pids = append(d.pids, pid)
+	}
+}
+
 // page waits for the application to report page, records its process id and
 // returns the report.
 func (d *devRun) page(want string) start {
 	d.t.Helper()
 	d.waitFor("the application reports "+want, func() bool {
 		s := lastStart(d.stdout.String())
-		if s.pid != 0 && !slices.Contains(d.pids, s.pid) {
-			d.pids = append(d.pids, s.pid)
-		}
+		d.record(s.pid)
 		return s.page == want
 	})
 	return lastStart(d.stdout.String())

@@ -1,13 +1,13 @@
 package implicitrejected
 
 import (
-	"strings"
+	"fmt"
 
 	. "github.com/yspoof/templstack/rx"
 )
 
 templ Shout(label string) {
 	{{ name := State(ctx, "x") }}
-	<p>{ strings.ToUpper(label) }</p>
-	<p>{ strings.ToUpper(name.Get()) }</p>
+	<p>{ fmt.Sprint(label) }</p>
+	<p>{ fmt.Sprint(name.Get()) }</p>
 }

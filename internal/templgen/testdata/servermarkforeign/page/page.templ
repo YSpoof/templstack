@@ -1,0 +1,19 @@
+package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/servermarkforeign/kit"
+)
+
+// Show calls kit.Comments, marked //templstack:server, in its page and in
+// a block.
+//
+//templstack:page
+templ Show() {
+	{{ n := State(ctx, 0) }}
+	@kit.Comments("x")
+	if n.Get() > 0 {
+		@kit.Comments("y")
+	}
+}

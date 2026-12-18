@@ -10,20 +10,13 @@ import (
 //
 //templstack:page
 templ Home() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Kept elements</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Kept elements</h1>
-			<button class="again" { on.Click(func() { panel.Refresh() })... }>Render the panel again</button>
-			@panel.Component()
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Kept elements</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Kept elements</h1>
+	<button class="again" { on.Click(func() { panel.Refresh() })... }>Render the panel again</button>
+	@panel.Component()
 }
 
 // Panel is the shard. The count follows every render. The notes are kept

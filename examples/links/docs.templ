@@ -4,6 +4,7 @@ package main
 // and nil gives /docs.
 //
 //templstack:page
+//templstack:server its optional *string parameter does not travel to a view
 templ Docs(lang *string) {
 	if lang == nil {
 		<h1 class="docs">Docs</h1>

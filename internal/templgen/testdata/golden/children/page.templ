@@ -1,0 +1,108 @@
+package children
+
+import . "github.com/yspoof/templstack/rx"
+
+// Children passes children to components of another file: with state, in
+// a loop, forwarded, to a component that never writes them, and none to
+// one that does.
+templ Children(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@card(s) {
+			{{ m := State(ctx, 2) }}
+			<i>{ m.Get() } { s }</i>
+		}
+		@twice() {
+			<u>{ s }</u>
+		}
+		@panel() {
+			<p>forwarded</p>
+		}
+		@plain(s) {
+			<p>never</p>
+		}
+		@card("none")
+	}
+}
+
+// Rows calls a component with children in each keyed row.
+templ Rows(xs []string) {
+	{{ list := State(ctx, xs) }}
+	<ul>
+		for _, x := range list.Get() {
+			<li data-templstack-key={ x }>
+				@card(x) {
+					<b>{ x }</b>
+				}
+			</li>
+		}
+	</ul>
+}
+
+// Values makes component values: passed, declared, rendered with @, and
+// templ.NopComponent.
+templ Values(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ ic := icon(s) }}
+		@box(icon("a"))
+		@box(ic)
+		@ic
+		@templ.NopComponent
+	}
+}
+
+// Outside renders a component value from outside the block: it stops.
+templ Outside(c templ.Component) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@c
+	}
+}
+
+// Written passes a component written in Go: it stops.
+templ Written() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@box(goIcon())
+	}
+}
+
+// ValueChildren renders a component value with children: it stops.
+templ ValueChildren() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ ic := icon("x") }}
+		@ic {
+			<b>c</b>
+		}
+	}
+}
+
+// Shown shows the email of each person in children card renders: the
+// block builds.
+templ Shown() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, p := range people {
+			<li data-templstack-key={ p.Name }>
+				@card(p.Name) {
+					<i>{ p.Email }</i>
+				}
+			</li>
+		}
+	}
+}
+
+// Unshown reads the email only in children plain never renders: the block
+// stops, the email is not shown.
+templ Unshown() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, p := range people {
+			@plain(p.Name) {
+				<i>{ p.Email }</i>
+			}
+		}
+	}
+}

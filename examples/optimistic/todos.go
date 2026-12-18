@@ -2,13 +2,14 @@ package main
 
 import (
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/yspoof/templstack/ui"
 )
 
-// todo is one item of the list.
+// todo is one item of the list: all of it is what the page shows.
 type todo struct {
 	ID    int
 	Title string
@@ -33,17 +34,35 @@ var store = struct {
 	{3, "Fix the bike (fails on the server)", false},
 }}
 
-// items returns a copy of the list.
-func items() []todo {
-	store.Lock()
-	defer store.Unlock()
-	return append([]todo(nil), store.items...)
+// Tally is what the server counts.
+type Tally struct {
+	Done, Total int
 }
 
+// todos is the list, for every visitor of this process.
+var todos = ui.NewResource0("optimistic.todos", func(cx *ui.Cx) ([]todo, error) {
+	store.Lock()
+	defer store.Unlock()
+	return slices.Clone(store.items), nil
+})
+
+// tally is the count of items done, as the server knows it.
+var tally = ui.NewResource0("optimistic.tally", func(cx *ui.Cx) (Tally, error) {
+	store.Lock()
+	defer store.Unlock()
+	t := Tally{Total: len(store.items)}
+	for _, item := range store.items {
+		if item.Done {
+			t.Done++
+		}
+	}
+	return t, nil
+})
+
 // toggle flips an item on the server and returns its new state. The answer
-// names the summary, which the browser renders again: the layer on the
-// button ends when both have landed. ui.Queue sends quick clicks one after
-// the other, so their answers arrive in order and the page ends on the
+// carries the tally, which the browser shows again (ui.Refreshes): the layer
+// on the button ends when both have landed. ui.Queue sends quick clicks one
+// after the other, so their answers arrive in order and the page ends on the
 // server's state.
 var toggle = ui.NewProc1("optimistic.toggle", func(cx *ui.Cx, id int) bool {
 	time.Sleep(delay)
@@ -56,26 +75,10 @@ var toggle = ui.NewProc1("optimistic.toggle", func(cx *ui.Cx, id int) bool {
 	for i := range store.items {
 		if store.items[i].ID == id {
 			store.items[i].Done = !store.items[i].Done
-			cx.Refresh(summary)
+			cx.Refresh(tally)
 			return store.items[i].Done
 		}
 	}
 	cx.Fail(http.StatusNotFound)
 	return false
-}, ui.Queue)
-
-// summary is a shard: the count of items done, as the server knows it.
-var summary ui.Shard0
-
-func init() { summary = ui.NewShard0("optimistic.summary", Summary) }
-
-// doneCount counts the items done.
-func doneCount() int {
-	n := 0
-	for _, item := range items() {
-		if item.Done {
-			n++
-		}
-	}
-	return n
-}
+}, ui.Queue, ui.Refreshes(tally))

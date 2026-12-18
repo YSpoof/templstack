@@ -27,7 +27,9 @@ Open <http://127.0.0.1:8080> and <http://127.0.0.1:8081/p/demo>. Try:
 - `ui.PlainHTTP` declares the LAN listener plain HTTP in production: bind
   the machine's LAN address, as `-lan 192.168.1.5:8081 -lan-host
   192.168.1.5:8081`, open the LAN page from another machine, press "Start a
-  session" and reload: it says "A session is here.". Its cookie is `session`
+  session" and reload: it says "A session is here.", read by the resource
+  `lan.sessionState`, so the browser renders that line as the server does.
+  Its cookie is `session`
   without `Secure`; behind `ui.Hosts` it would be `__Host-session` with
   `Secure`, which a browser drops on `http://` to a LAN address. Use it only
   on a network you trust (`docs/security.md`).

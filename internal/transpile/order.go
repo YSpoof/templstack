@@ -241,8 +241,9 @@ func (t *translator) seen(n ast.Node) bool {
 
 // panickingFunc reports a call of a package function that can panic: its
 // body, a literal in it, or a function it calls holds a slice index, an
-// integer division whose divisor is not a constant, rx.With or rx.Without.
-// It cannot change a variable of the caller, which takes only values.
+// integer division whose divisor is not a constant, a panicking helper
+// (panickingHelper) or a call of a parameter of a function type. It cannot
+// change a variable of the caller, which takes only values.
 func (t *translator) panickingFunc(c *ast.CallExpr) bool {
 	fn, ok := t.callee(ast.Unparen(c.Fun)).(*types.Func)
 	if !ok {
@@ -271,7 +272,7 @@ func (t *translator) panickingFunc(c *ast.CallExpr) bool {
 		case *ast.BinaryExpr:
 			can = can || t.isDivision(n) && t.info.Types[n.Y].Value == nil
 		case *ast.CallExpr:
-			can = can || t.panickingHelper(n) || t.panickingFunc(n)
+			can = can || t.panickingHelper(n) || t.panickingFunc(n) || t.paramCall(n)
 		}
 		return !can
 	})
@@ -334,11 +335,31 @@ func (t *translator) valueCall(c *ast.CallExpr) bool {
 	return false
 }
 
-// panickingHelper reports rx.With and rx.Without, which panic on a bad
-// index.
+// panickingHelper reports a call of rx.With or rx.Without, which panic on a
+// bad index, of make with a length or capacity that is not constant, which
+// panics on a negative one, and of panic.
 func (t *translator) panickingHelper(c *ast.CallExpr) bool {
+	if b, ok := t.callee(ast.Unparen(c.Fun)).(*types.Builtin); ok {
+		switch b.Name() {
+		case "make":
+			return slices.ContainsFunc(c.Args[1:], func(a ast.Expr) bool { return t.info.Types[a].Value == nil })
+		case "panic":
+			return true
+		}
+	}
 	fn, ok := t.callee(ast.Unparen(c.Fun)).(*types.Func)
-	return ok && (inPackage(fn, rxPath, "With") || inPackage(fn, rxPath, "Without"))
+	return ok && inPackage(fn, rxPath, "With", "Without")
+}
+
+// paramCall reports a call of a parameter of a function type: the value
+// given (funcvalue.go) may panic.
+func (t *translator) paramCall(c *ast.CallExpr) bool {
+	id, ok := ast.Unparen(c.Fun).(*ast.Ident)
+	if !ok {
+		return false
+	}
+	v, ok := t.info.Uses[id].(*types.Var)
+	return ok && v.Kind() == types.ParamVar && isFunc(v.Type())
 }
 
 func within(pos token.Pos, n ast.Node) bool {

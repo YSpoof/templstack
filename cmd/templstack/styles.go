@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -75,23 +74,4 @@ var templstackStylesheet string
 func init() { templstackgen.RegisterStyles(templstackStylesheet) }
 `)
 	return files, nil
-}
-
-// removeStaleStyles removes the stylesheet files of dir, which were not
-// generated now, when each starts with its header, so a hand-written file
-// of that name is never lost.
-func (c *command) removeStaleStyles(dir string) {
-	for name, header := range map[string]string{stylesCSS: stylesCSSHeader, stylesGo: stylesGoHeader} {
-		path := filepath.Join(dir, name)
-		content, err := os.ReadFile(path)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-		case err != nil:
-			c.fail(err)
-		case bytes.HasPrefix(content, []byte(header)):
-			if err := os.Remove(path); err != nil {
-				c.fail(err)
-			}
-		}
-	}
 }

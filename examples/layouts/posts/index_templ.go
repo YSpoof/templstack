@@ -11,8 +11,9 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "strconv"
 
-// titles are the posts of the example.
-var titles = map[int]string{1: "Signals", 2: "Shards", 3: "Routes"}
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Index is the page for /posts, inside the posts layout and the root's.
 //
@@ -34,19 +35,30 @@ func Index() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/layouts/posts.Index", list); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for id := 1; id <= len(titles); id++ {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "59a7d1c5.0", list); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, p := range list.Get(templstackref.Consumed(ctx)) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<li><a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL("/posts/" + strconv.Itoa(id))).ResolveURL(ctx)
+			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL("/posts/" + strconv.Itoa(p.ID))).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/layouts/posts/index.templ`, Line: 14, Col: 60}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/layouts/posts/index.templ`, Line: 11, Col: 62}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 			if templ_7745c5c3_Err != nil {
@@ -57,9 +69,9 @@ func Index() templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(titles[id])
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(p.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/layouts/posts/index.templ`, Line: 14, Col: 75}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/layouts/posts/index.templ`, Line: 11, Col: 74}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -70,6 +82,12 @@ func Index() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -79,3 +97,10 @@ func Index() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of index.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("59a7d1c5", "[[(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((list) => list.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li><a href=\\\"\";\n    o += b.esc(((p_ID) => (\"/posts/\" + $.itoa(p_ID)))(v_p[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((p_Title) => p_Title)(v_p[\"Title\"]));\n    o += \"</a></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]]]")
+	templstackref.RegisterCaptures("59a7d1c5", [][]string{{"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/layouts/posts.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<ul>\";\no += b.block(\"59a7d1c5.0\", [c0]);\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"list"}, func() []any { return []any{list} })
+}

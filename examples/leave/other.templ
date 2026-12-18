@@ -5,5 +5,5 @@ package main
 //templstack:page
 templ Other() {
 	<h1 class="other">Another page</h1>
-	<p class="published">Published: { lastPublished() }</p>
+	<p class="published">Published: { lastPublished.Get(ctx) }</p>
 }

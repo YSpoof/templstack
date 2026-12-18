@@ -11,6 +11,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/yspoof/templstack/ui"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // NoSuch is a page whose data does not exist. ui.NotFound answers 404 with
 // the HTML of its own component, not the error page's.
 //
@@ -32,6 +36,11 @@ func NoSuch() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/statuses.NoSuch"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = ui.NotFound(noSuch()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -66,3 +75,8 @@ func noSuch() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of notfound.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/statuses.NoSuch", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"noSuch\\\">No such thing</h1><p>This page chose its 404 and its words.</p>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\no += b.component(k0);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+}

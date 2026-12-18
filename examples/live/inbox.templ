@@ -18,34 +18,27 @@ import (
 templ Inbox() {
 	{{ toast := State(ctx, "") }}
 	{{ percent := State(ctx, 0) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Inbox</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Inbox</h1>
-			<form { signIn.Attrs()... }>
-				<select name="Account">
-					for _, account := range accounts {
-						<option value={ account }>{ account }</option>
-					}
-				</select>
-				<button class="sign-in">Sign in</button>
-			</form>
-			<button class="sign-out" { on.Click(func() { signOut.Call() })... }>Sign out</button>
-			<button class="send-ann" { on.Click(func() { send.Call("ann") })... }>Send to ann</button>
-			<button class="send-bob" { on.Click(func() { send.Call("bob") })... }>Send to bob</button>
-			<div class="inbox">
-				@inbox.Component()
-			</div>
-			<p class="toast" role="status" { on.Window(on.Event(arrived, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
-			<p class="progress" { on.Mount(func() { progress.Each(func(p int) { percent.Set(p) }) })... }>Job: { strconv.Itoa(percent.Get()) }%</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Inbox</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Inbox</h1>
+	<form { signIn.Attrs()... }>
+		<select name="Account">
+			for _, account := range accountNames.Get(ctx) {
+				<option value={ account }>{ account }</option>
+			}
+		</select>
+		<button class="sign-in">Sign in</button>
+	</form>
+	<button class="sign-out" { on.Click(func() { signOut.Call() })... }>Sign out</button>
+	<button class="send-ann" { on.Click(func() { send.Call("ann") })... }>Send to ann</button>
+	<button class="send-bob" { on.Click(func() { send.Call("bob") })... }>Send to bob</button>
+	<div class="inbox">
+		@inbox.Component()
+	</div>
+	<p class="toast" role="status" { on.Window(on.Event(arrived, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+	<p class="progress" { on.Mount(func() { progress.Each(func(p int) { percent.Set(p) }) })... }>Job: { strconv.Itoa(percent.Get()) }%</p>
 }
 
 // Messages is the inbox's content: the messages of the signed-in account,

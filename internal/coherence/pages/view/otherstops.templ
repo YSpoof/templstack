@@ -1,0 +1,10 @@
+package view
+
+// OtherStops calls a component of another file that reads ctx: the page
+// has no view, and the server renders it.
+//
+//templstack:page
+//templstack:server fixture: a page that stops on a component of another file reading ctx
+templ OtherStops() {
+	@otherGreeting()
+}

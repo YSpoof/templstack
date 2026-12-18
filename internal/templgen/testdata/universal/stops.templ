@@ -1,0 +1,18 @@
+package universal
+
+import "github.com/yspoof/templstack/ui"
+
+// Stops has five constructs of its own that keep the browser from
+// rendering it as the server does, a call of a component of another file
+// that stops, and a call of a component marked //templstack:server.
+//
+//templstack:page
+templ Stops() {
+	{{ touch(1) }}
+	<p>{ viewer(ctx) }</p>
+	<p>{ greeting }</p>
+	<p class={ map[string]bool{greeting: true} }>class</p>
+	@ui.Fail(404)
+	@Widget()
+	@Secret()
+}

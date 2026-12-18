@@ -1,0 +1,18 @@
+package hostile
+
+// Ping and Pong render each other.
+templ Ping(n int) {
+	if n > 0 {
+		@Pong(n - 1)
+	}
+}
+
+templ Pong(n int) {
+	<i>pong</i>
+	@Ping(n)
+}
+
+//templstack:page
+templ Rec() {
+	@Ping(3)
+}

@@ -36,56 +36,49 @@ templ Expressions() {
 	{{ b := State(ctx, 10.0) }}
 	{{ c := State(ctx, 1.0) }}
 	{{ text := State(ctx, "héllo😀") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Expressions</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Expressions</h1>
-			<h2>Integers are 64 bits</h2>
-			<p>
-				<code class="big">{ big.Get() }</code>
-				<button class="bigPlus" { on.Click(func() { big.Set(big.Get() + 1) })... }>+1</button>
-				wraps around like an int64.
-			</p>
-			<p>
-				<code class="exact">{ exact.Get() }</code>
-				<button class="exactPlus" { on.Click(func() { exact.Set(exact.Get() + 1) })... }>+1</button>
-				is above 2^53 and stays exact.
-			</p>
-			<h2>Division truncates toward zero</h2>
-			<p>
-				<button class="less" { on.Click(func() { quantity.Set(quantity.Get() - 1) })... }>-</button>
-				<span class="quantity">{ quantity.Get() }</span>
-				<button class="more" { on.Click(func() { quantity.Set(quantity.Get() + 1) })... }>+</button>
-				<span class="halves">{ quantity.Get() } / 2 = { quantity.Get() / 2 }, remainder { quantity.Get() % 2 }, as a float { float64(quantity.Get()) / 2 }</span>
-				<span class="parity">{ parity(quantity.Get()) }</span>
-			</p>
-			<h2>Floats are written as JavaScript writes them</h2>
-			<p>
-				<code class="price">{ price.Get() }</code> × { quantity.Get() } =
-				<strong class="total">{ price.Get() * float64(quantity.Get()) }</strong>
-			</p>
-			<p>
-				<button class="smaller" { on.Click(func() { small.Set(small.Get() / 10) })... }>÷ 10</button>
-				<code class="small">{ small.Get() }</code>
-				<button class="larger" { on.Click(func() { small.Set(small.Get() * 10) })... }>× 10</button>
-				has an exponent below 0.000001.
-			</p>
-			<p>
-				{ a.Get() } × { b.Get() } − { c.Get() } =
-				<strong class="fused">{ a.Get()*b.Get() - c.Get() }</strong>
-				<button class="seven" { on.Click(func() { a.Set(0.7) })... }>a = 0.7</button>
-			</p>
-			<h2>Text is measured in bytes</h2>
-			<p>
-				<input type="text" class="text" { Bind(text)... }/>
-				<span class="bytes">{ len(text.Get()) }</span> bytes in UTF-8
-			</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Expressions</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Expressions</h1>
+	<h2>Integers are 64 bits</h2>
+	<p>
+		<code class="big">{ big.Get() }</code>
+		<button class="bigPlus" { on.Click(func() { big.Set(big.Get() + 1) })... }>+1</button>
+		wraps around like an int64.
+	</p>
+	<p>
+		<code class="exact">{ exact.Get() }</code>
+		<button class="exactPlus" { on.Click(func() { exact.Set(exact.Get() + 1) })... }>+1</button>
+		is above 2^53 and stays exact.
+	</p>
+	<h2>Division truncates toward zero</h2>
+	<p>
+		<button class="less" { on.Click(func() { quantity.Set(quantity.Get() - 1) })... }>-</button>
+		<span class="quantity">{ quantity.Get() }</span>
+		<button class="more" { on.Click(func() { quantity.Set(quantity.Get() + 1) })... }>+</button>
+		<span class="halves">{ quantity.Get() } / 2 = { quantity.Get() / 2 }, remainder { quantity.Get() % 2 }, as a float { float64(quantity.Get()) / 2 }</span>
+		<span class="parity">{ parity(quantity.Get()) }</span>
+	</p>
+	<h2>Floats are written as JavaScript writes them</h2>
+	<p>
+		<code class="price">{ price.Get() }</code> × { quantity.Get() } =
+		<strong class="total">{ price.Get() * float64(quantity.Get()) }</strong>
+	</p>
+	<p>
+		<button class="smaller" { on.Click(func() { small.Set(small.Get() / 10) })... }>÷ 10</button>
+		<code class="small">{ small.Get() }</code>
+		<button class="larger" { on.Click(func() { small.Set(small.Get() * 10) })... }>× 10</button>
+		has an exponent below 0.000001.
+	</p>
+	<p>
+		{ a.Get() } × { b.Get() } − { c.Get() } =
+		<strong class="fused">{ a.Get()*b.Get() - c.Get() }</strong>
+		<button class="seven" { on.Click(func() { a.Set(0.7) })... }>a = 0.7</button>
+	</p>
+	<h2>Text is measured in bytes</h2>
+	<p>
+		<input type="text" class="text" { Bind(text)... }/>
+		<span class="bytes">{ len(text.Get()) }</span> bytes in UTF-8
+	</p>
 }

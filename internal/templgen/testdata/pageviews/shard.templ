@@ -1,13 +1,32 @@
 package pageviews
 
+import . "github.com/yspoof/templstack/rx"
+
 // Later is a shard's component.
 templ Later() {
 	<p>Later</p>
 }
 
-// Shard places a shard.
+// Results is a live shard's component.
+templ Results(q Signal[string]) {
+	<p>{ q.Get() }</p>
+}
+
+// Loading is a fallback.
+templ Loading(what string) {
+	<p>Loading { what }</p>
+}
+
+// Shard has a view: shards placed with Component, Defer and Lazy, with
+// option words, a signal argument and fallbacks.
 //
 //templstack:page
 templ Shard() {
+	{{ q := State(ctx, "go") }}
 	@later.Component()
+	@initLater.Component()
+	@results.Defer(q, nil)
+	if true {
+		@results.Lazy(q, Loading("results"))
+	}
 }

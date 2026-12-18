@@ -7,12 +7,13 @@ import { setImmediate as settle } from "node:timers/promises";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { boot } from "../runtime.js";
 import { runtimeUrl } from "../bind.js";
+import { isShardName } from "../policy.js";
 import { readShardMarker } from "../shardMarker.js";
 import { comment, fakeFetch, h, makeDocument, testToken, withToken } from "./fakeDom.mjs";
+import { shard } from "./liveFake.mjs";
 
 const shards = JSON.parse(readFileSync(new URL("../testdata/shards.json", import.meta.url), "utf8"));
 
-const shard = (name, instance, words, payload, ...content) => [comment(`ts# ${[name, instance, ...words].join(" ")} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
 // fallbackReads counts the runs of the fallback's reactive text.
 let fallbackReads = 0;
 const table = {
@@ -40,6 +41,24 @@ test("the runtime reads the start comments of the shared table", () => {
   }
   assert.ok(shards.starts.some((row) => row.words.includes("defer")));
   for (const malformed of shards.malformed) assert.throws(() => readShardMarker(spec(malformed)), malformed);
+});
+
+// The name is the last segment of the shard request's address: one outside
+// the server's rule of names is no shard's.
+test("a start comment whose name is outside the rule of names is malformed", () => {
+  assert.equal(readShardMarker("app.cards 1 []").name, "app.cards");
+  for (const name of ["..", ".", "a/b", "-a", "a?b"]) assert.throws(() => readShardMarker(`${name} 1 []`), /name/, name);
+  // The marker's rule and policy.js's are one rule, written twice.
+  for (const name of ["a", "A1.b-c_d", "0", "a.", ".a", "_a", "a:b", "a%2F", "é", ""]) {
+    const read = (() => {
+      try {
+        return readShardMarker(`${name} 1 []`).name === name;
+      } catch {
+        return false;
+      }
+    })();
+    assert.equal(read, isShardName(name), JSON.stringify(name));
+  }
 });
 
 // Scenarios "Page load with a deferred shard", "Three deferred shards" and

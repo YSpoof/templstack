@@ -1,0 +1,17 @@
+package pageviews
+
+import "context"
+
+// CtxUse passes ctx to a function of its own package.
+//
+//templstack:page
+templ CtxUse() {
+	<p>{ viewerOf(ctx) }</p>
+}
+
+type viewerKey struct{}
+
+func viewerOf(ctx context.Context) string {
+	name, _ := ctx.Value(viewerKey{}).(string)
+	return name
+}

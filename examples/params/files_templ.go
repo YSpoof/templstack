@@ -87,5 +87,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of files.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/params.Files", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Files</h1><ol class=\\\"segments\\\">\";\n{\n  const s1 = ((path) => path)(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_segment = s1[i1];\n    o += \"<li>\";\n    o += b.esc(((segment) => segment)(v_segment));\n  o += \"</li>\";\n  }\n}\no += \"</ol><p class=\\\"count\\\">\";\no += b.esc(String(((path) => $.length(path))(c0)));\no += \" segments</p>\";\nreturn o;\n}, [\"[t]\"]];\n})()", "(c0) => {\nreturn [];\n}")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/params.Files", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Files</h1><ol class=\\\"segments\\\">\";\n{\n  const s1 = ((path) => path)(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_segment = s1[i1];\n    o += \"<li>\";\n    o += b.esc(((segment) => segment)(v_segment));\n  o += \"</li>\";\n  }\n}\no += \"</ol><p class=\\\"count\\\">\";\no += b.esc(String(((path) => $.length(path))(c0)));\no += \" segments</p>\";\nreturn o;\n}, [\"[t]\"]];\n})()", "(c0, $q) => {\nreturn [];\n}", nil, nil)
 }

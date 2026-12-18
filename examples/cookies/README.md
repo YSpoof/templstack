@@ -1,8 +1,8 @@
 # Cookies
 
 A preference that needs no server state goes in a plain cookie: a procedure
-sets it with `ui.SetCookie`, and a render reads it with `ui.Cookie`. The
-framework gives the cookie its flags; they are not options.
+sets it with `ui.SetCookie`, and a resource the page reads gets it with
+`ui.Cookie`. The framework gives the cookie its flags; they are not options.
 
 Run it from the repository's root and open <http://127.0.0.1:8080>:
 
@@ -20,9 +20,10 @@ as secure.
 - `theme.go`: `setTheme`, the procedure that calls `ui.SetCookie(cx, ...)` for
   `light` or `dark`, deletes it for `""` (a negative `maxAge`) and checks what
   it is given; `themeOf` reads `ui.Cookie(ctx, ...)` and treats any other value
-  as the default, since the cookie comes from the browser.
-- `app.templ`: `Preference` starts its `theme` signal from `themeOf(ctx)` and
-  buttons call the procedure; the answer is the theme in force.
+  as the default, since the cookie comes from the browser; `preferred`, the
+  resource that reads it for the page.
+- `app.templ`: `Preference` starts its `theme` signal from the `preferred` resource
+  (so the browser can render the page as the server does) and buttons call the procedure; the answer is the theme in force.
 - `cookies_test.go`: the page for each cookie, and the `Set-Cookie` header the
   procedure sends.
 

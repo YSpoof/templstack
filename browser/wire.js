@@ -38,14 +38,17 @@ export const reference = /^[0-9a-f]+\.[0-9]+$/;
 //         | "{" [ field { "," field } ] "}"  struct, fields in declaration order
 //         | "s" type                         signal or derived value holding type
 //         | "p"                              procedure
+//         | "r"                              element reference (refs.js)
 //         | "h"                              shard
+//         | "F"                              form (form.js)
 //         | "q"                              resource (resource.js)
 //   field = name ":" type
 //
 // Parsed, a type is { kind } with kind one of i f t b, or { kind: "slice",
 // element }, { kind: "struct", fields: [[name, type], ...] }, { kind:
 // "signal", value } (value null: the payload entry says), { kind:
-// "procedure" }, { kind: "shard" }, { kind: "resource" }.
+// "procedure" }, { kind: "ref" }, { kind: "shard" }, { kind: "form" },
+// { kind: "resource" }.
 
 const scalarKinds = new Set(["i", "f", "t", "b"]);
 export const isScalarType = (type) => scalarKinds.has(type.kind);
@@ -69,9 +72,9 @@ export const maxDepth = 8;
 
 /**
  * parseAt reads one type of text from index i and returns it with the index
- * after it. Signals, procedures and shards exist only at the top of a
- * capture's type.
- * depth counts the slices and structs around it.
+ * after it. Signals, procedures, element references, shards, forms and
+ * resources exist only at the top of a capture's type. depth counts the
+ * slices and structs around it.
  */
 const parseAt = (text, i, top, depth = 0) => {
   const c = text[i];
@@ -126,7 +129,7 @@ const parse = (text, top) => {
 
 /**
  * parseCaptureType reads the type of a capture; parseValueType the type of a
- * value, which cannot be a signal, a procedure or a shard.
+ * value, which is a scalar, a slice or a struct only.
  */
 export const parseCaptureType = (text) => parse(text, true);
 export const parseValueType = (text) => parse(text, false);
@@ -152,7 +155,8 @@ const intForm = /^(0|-?[1-9][0-9]*)$/;
 export const isIntText = (v) => intForm.test(v) && BigInt.asIntN(64, BigInt(v)) === BigInt(v);
 export const isFloatText = (v) => v !== "" && numberText(Number(v)) === v;
 
-const isPlainObject = (v) => {
+/** isPlainObject reports whether v is a plain object: of Object.prototype or of no prototype. */
+export const isPlainObject = (v) => {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
   const proto = Object.getPrototypeOf(v);
   return proto === Object.prototype || proto === null;
@@ -310,7 +314,7 @@ export const signalInfo = new WeakMap();
  * registryKey keys the registry by the identity's JSON text, so the number 2
  * and the string "2" stay apart.
  */
-const registryKey = (id) => JSON.stringify(id);
+export const registryKey = (id) => JSON.stringify(id);
 
 /**
  * A signal's identity (isIdentity, signalTable.js). A shard instance is its
@@ -372,7 +376,7 @@ const redeclares = (ctx, id) => {
  * sameEncoded compares two encoded values. Encodings write struct fields in
  * declaration order, so equal values have equal JSON text.
  */
-const sameEncoded = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const sameEncoded = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * decodeSignal reads [id, TYPE, value]. The first occurrence of an identity

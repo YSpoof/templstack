@@ -9,29 +9,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as settle, setTimeout as sleep } from "node:timers/promises";
 import { h, on } from "./fakeDom.mjs";
+import { SubmitEvent } from "./formFake.mjs";
 import { start } from "./testStart.mjs";
 import { origin, pageHeader, setup } from "./navigateHistoryFake.mjs";
 import { releaseDelay } from "../documentLoad.js";
 
 const wait = () => sleep(5);
-
-// SubmitEvent stands for the browser's: members on the prototype, as the
-// runtime reads them.
-class SubmitEvent {
-  #prevented = false;
-  get type() {
-    return "submit";
-  }
-  get defaultPrevented() {
-    return this.#prevented;
-  }
-  get submitter() {
-    return null;
-  }
-  preventDefault() {
-    this.#prevented = true;
-  }
-}
 
 // The translated form of a click handler `save.Call()`.
 const table = { c: [[(save) => async () => { await save.call(); }, "p"]] };

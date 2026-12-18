@@ -95,6 +95,7 @@ func TestSignedOut(t *testing.T) {
 	for what, answer := range map[string]*uitest.Answer{
 		"page fetch": c.Navigate("/admin"),
 		"procedure":  c.Do(fromRuntime("/_templstack/call/middleware.purge", `[]`)),
+		"resource":   c.Do(fromRuntime("/_templstack/resource/middleware.user", `[[]]`)),
 		"shard":      c.Do(fromRuntime("/_templstack/shard/middleware.stats", statsBody)),
 	} {
 		header := answer.Header
@@ -127,6 +128,9 @@ func TestSignedIn(t *testing.T) {
 	}
 	if answer := c.Do(fromRuntime("/_templstack/call/middleware.purge", `[]`)); answer.Status != http.StatusOK || uitest.Value[string](answer) != "purged by ada" {
 		t.Errorf("procedure: %d %q", answer.Status, answer.Body)
+	}
+	if answer := c.Do(fromRuntime("/_templstack/resource/middleware.user", `[[]]`)); answer.Status != http.StatusOK || !strings.Contains(answer.Body, `"ada"`) {
+		t.Errorf("resource: %d %q", answer.Status, answer.Body)
 	}
 	answer = c.Do(fromRuntime("/_templstack/shard/middleware.stats", statsBody))
 	if page := answer.Clean(); answer.Status != http.StatusOK || page != `<p class="stats">Stats for ada, refreshed 2 times.</p>` {

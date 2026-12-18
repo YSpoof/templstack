@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,32 +22,20 @@ func TestDevUsage(t *testing.T) {
 // on waiting for a change, and it ends when its context does.
 func TestDevGenerateErrorKeepsLooping(t *testing.T) {
 	dir := copyOf(t, "testdata/routetree")
-	broken := []byte("package posts\n\ntempl Post(id int) {\n\t<p>{ missing }</p>\n}\n")
-	if err := os.WriteFile(filepath.Join(dir, "posts/post.templ"), broken, 0o666); err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	var stdout, stderr syncBuffer
-	done := make(chan int, 1)
-	go func() { done <- run(ctx, []string{"dev", ".", "--", "-addr", "127.0.0.1:0"}, dir, &stdout, &stderr) }()
-
-	deadline := time.Now().Add(60 * time.Second)
-	for !strings.Contains(stderr.String(), "templstack dev: generate failed") && time.Now().Before(deadline) {
-		time.Sleep(20 * time.Millisecond)
-	}
-	got := stderr.String()
-	if !strings.Contains(got, "posts/post.templ:4:7: undefined: missing") || !strings.Contains(got, "templstack dev: generate failed") {
-		t.Fatalf("standard error %q, want the template error and the failed generate", got)
-	}
+	writeFiles(t, dir, map[string]string{"posts/post.templ": "package posts\n\ntempl Post(id int) {\n\t<p>{ missing }</p>\n}\n"})
+	d := startDev(t, dir, ".", "--", "-addr", "127.0.0.1:0")
+	d.waitFor("the template error and the failed generation are printed", func() bool {
+		got := d.stderr.String()
+		return strings.Contains(got, "posts/post.templ:4:7: undefined: missing") && strings.Contains(got, "templstack dev: generate failed")
+	})
 	select {
-	case status := <-done:
+	case status := <-d.done:
 		t.Fatalf("the loop stopped after a generation error, status %d", status)
 	case <-time.After(300 * time.Millisecond):
 	}
-	cancel()
+	d.cancel()
 	select {
-	case status := <-done:
+	case status := <-d.done:
 		if status != 0 {
 			t.Errorf("status %d after the cancellation, want 0", status)
 		}

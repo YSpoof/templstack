@@ -58,6 +58,9 @@ var (
 		case "wait error":
 			<-cx.Done()
 			return "", cx.Err()
+		case "wait panic":
+			<-cx.Done()
+			panic("secret late panic")
 		case "fail and error":
 			cx.Fail(http.StatusGone)
 			return "", errors.New("store down")
@@ -151,8 +154,8 @@ func TestResourceDeclarationPanics(t *testing.T) {
 		{"procedure with a resource's name", func() {
 			NewProc0("uiResourceTest.how", func(cx *Cx) int { return 0 })
 		}, []string{`procedure "uiResourceTest.how" is created twice`}},
-		{"Every", func() { NewResource1("uiResourceTest.every", ok, Every(time.Second)) }, []string{`resource "uiResourceTest.every"`, "ui.Debounce is the one option"}},
-		{"Live", func() { NewResource1("uiResourceTest.live", ok, Live()) }, []string{`resource "uiResourceTest.live"`, "ui.Debounce is the one option"}},
+		{"Every", func() { NewResource1("uiResourceTest.every", ok, Every(time.Second)) }, []string{`resource "uiResourceTest.every"`, "ui.Every belongs to shards", "ui.Invalidate"}},
+		{"Live twice", func() { NewResource1("uiResourceTest.live", ok, Live(), Live()) }, []string{`resource "uiResourceTest.live"`, "given twice"}},
 		{"Debounce twice", func() {
 			NewResource1("uiResourceTest.twice", ok, Debounce(time.Second), Debounce(time.Second))
 		}, []string{`resource "uiResourceTest.twice"`, "given twice"}},

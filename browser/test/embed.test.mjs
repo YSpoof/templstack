@@ -17,8 +17,9 @@ const embedded = () => {
 };
 
 // The modules boot loads by name (load("…")); every name must be one of
-// these, and each must be a literal.
-const loadable = new Set(["exprs.js", "pages.js", "navigate.js", "dev.js", "workerRegister.js"]);
+// these, and each must be a literal. bootView.js loads, as a code module
+// does, only for a page the browser renders at boot (ssr=false).
+const loadable = new Set(["exprs.js", "pages.js", "navigate.js", "dev.js", "workerRegister.js", "bootView.js"]);
 
 // withoutComments removes block comments and whole-line comments, so that
 // prose about imports is not read as one. Strings stay as they are.

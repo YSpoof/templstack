@@ -10,9 +10,14 @@ import (
 
 // A reader of the markers this package writes (token.go), for the test
 // helpers of ui/uitest: the token a page announces, the shards it places,
-// and the page without what the framework owns. The browser's runtime is
-// the other reader; both follow browser/testdata/shards.json and
-// protocol.json.
+// the server events it listens to, and the page without what the framework
+// owns. The browser's runtime is the other reader; both follow
+// browser/testdata/shards.json and protocol.json. The cut of a document
+// into text, comments and tags (segments) also serves PlaceTable, which a
+// page render calls: every reader and PlaceTable cut a document alike. The
+// runtime walks the document's nodes, so what it cannot reach is nothing to
+// a reader either: the text of a raw text element (rawText) and the content
+// of a template element, which is no part of the document's tree.
 
 // AssetsPath is where the framework serves its own files and endpoints;
 // package ui exports it as ui.AssetsPath.
@@ -45,10 +50,13 @@ const (
 	StylesheetStart = `<link rel="stylesheet" href="` + AssetsPath
 )
 
-// InstanceForm is a shard instance: its place among the shards of each
-// enclosing scope, from 1, at most 8 levels deep, such as "2" or "2.1",
-// after "0." inside the page region (RegionInstance).
-var InstanceForm = regexp.MustCompile(`^(0\.)?[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}$`)
+// instancePattern is the pattern of a shard instance: its place among the
+// shards of each enclosing scope, from 1, at most 8 levels deep, such as
+// "2" or "2.1", after "0." inside the page region (RegionInstance).
+const instancePattern = `(0\.)?[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}`
+
+// InstanceForm is a shard instance (instancePattern).
+var InstanceForm = regexp.MustCompile(`^` + instancePattern + `$`)
 
 // attributePrefix starts the name of every attribute of the framework
 // that carries no token (browser/testdata/protocol.json); markerPrefix
@@ -100,7 +108,7 @@ type ShardStart struct {
 // none.
 func PageToken(html string) string {
 	for seg := range segments(html) {
-		if seg.kind != tagSegment || !runtimeScript(seg.text) {
+		if seg.kind != tagSegment || seg.templates > 0 || !runtimeScript(seg.text) {
 			continue
 		}
 		for _, a := range attributes(seg.text) {
@@ -125,7 +133,7 @@ func ShardStarts(html, token string) []ShardStart {
 	scoped := scopedSignals(entries)
 	var starts []ShardStart
 	for seg := range segments(html) {
-		if seg.kind != commentSegment {
+		if seg.kind != commentSegment || seg.templates > 0 {
 			continue
 		}
 		spec, ok := strings.CutPrefix(seg.text, "ts# "+tokenField(token))
@@ -216,7 +224,7 @@ func wordRank(field string, earlier []string) (int, bool) {
 func ServerEvents(html, token string) []string {
 	var events []string
 	for seg := range segments(html) {
-		if seg.kind != tagSegment {
+		if seg.kind != tagSegment || seg.templates > 0 {
 			continue
 		}
 		for _, a := range attributes(seg.text) {
@@ -244,7 +252,10 @@ func ServerEvents(html, token string) []string {
 // one), the runtime's script element (in the runtime directory or at the
 // plain path) and recover.js's, the preload links of ui.Scripts and the
 // stylesheet's link element. Everything else stays as written: a marker of
-// another token is data.
+// another token is data, and so is what stands in raw text (rawText), which
+// the browser reads as text and may show. A template's content is cleaned as
+// the rest: the runtime binds none of it, but its comments and attributes
+// are markup, which no visitor reads.
 func StripFramework(html, token string) string {
 	var b strings.Builder
 	skipScript := false
@@ -391,23 +402,30 @@ type segment struct {
 	text string
 	raw  string // the segment as written: a comment with its delimiters
 	at   int    // where the segment starts in html
+	// name is a tag's element name, lower-case; templates how many template
+	// elements' contents the segment stands in, a template's own tags
+	// counted outside it.
+	name      string
+	templates int
 }
 
-// rawText are the elements whose content is text up to their end tag.
-var rawText = []string{"script", "style", "textarea", "title"}
+// rawText are the elements whose content a browser with scripting on, as
+// the runtime's is, parses as text up to their end tag; plaintext holds the
+// rest of the document. A marker, a table or an end tag inside one is text
+// to the runtime, so to every reader here and to PlaceTable.
+var rawText = []string{"script", "style", "textarea", "title", "noscript", "xmp", "noembed", "noframes", "iframe", "plaintext"}
 
 // segments returns html cut into text, comments and tags, in order; joined,
-// they give html back.
+// they give html back. A template's content is counted by its tags alone, as
+// PlaceTable always counted it: one in foreign content (svg, math), which is
+// no template to the HTML parser, counts as one too.
 func segments(html string) func(yield func(segment) bool) {
-	return segmentsWith(html, rawText)
-}
-
-// segmentsWith is segments with raw the elements whose content is text up
-// to their end tag; plaintext among them holds the rest of html.
-func segmentsWith(html string, raw []string) func(yield func(segment) bool) {
 	return func(yield func(segment) bool) {
+		templates := 0
 		// plain is a segment of kind whose text is html[i:i+n].
-		plain := func(kind, i, n int) segment { return segment{kind, html[i : i+n], html[i : i+n], i} }
+		plain := func(kind, i, n int) segment {
+			return segment{kind: kind, text: html[i : i+n], raw: html[i : i+n], at: i, templates: templates}
+		}
 		for i := 0; i < len(html); {
 			lt := strings.IndexByte(html[i:], '<')
 			if lt != 0 {
@@ -429,24 +447,35 @@ func segmentsWith(html string, raw []string) func(yield func(segment) bool) {
 					yield(plain(textSegment, i, len(rest)))
 					return
 				}
-				if !yield(segment{commentSegment, data, rest[:size], i}) {
+				if !yield(segment{kind: commentSegment, text: data, raw: rest[:size], at: i, templates: templates}) {
 					return
 				}
 				i += size
 			case len(rest) > 2 && rest[1] == '/' && isLetter(rest[2]):
 				end := tagEnd(rest)
-				if !yield(plain(endTagSegment, i, end)) {
+				name := tagName(rest[2:end])
+				if name == "template" && templates > 0 {
+					templates--
+				}
+				seg := plain(endTagSegment, i, end)
+				seg.name = name
+				if !yield(seg) {
 					return
 				}
 				i += end
 			case len(rest) > 1 && isLetter(rest[1]):
 				end := tagEnd(rest)
-				if !yield(plain(tagSegment, i, end)) {
+				seg := plain(tagSegment, i, end)
+				seg.name = tagName(rest[1:end])
+				if !yield(seg) {
 					return
 				}
 				i += end
-				name := tagName(rest[1:end])
-				if !slices.Contains(raw, name) {
+				name := seg.name
+				if name == "template" {
+					templates++
+				}
+				if !slices.Contains(rawText, name) {
 					continue
 				}
 				stop := rawTextEnd(html[i:], name)

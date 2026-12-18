@@ -143,7 +143,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		templstackr_p__token__photos__photo.File(templstackW, templstackR, templstackP1, templstackP2)
 	})
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
+		return templstackui.Document(templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })

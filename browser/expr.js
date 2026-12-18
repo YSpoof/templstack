@@ -1,11 +1,68 @@
-// Helpers called by translated reactive expressions. Each one reproduces a Go
-// rule that plain JavaScript does not follow. A Go int is a BigInt here,
-// always inside the signed 64-bit range.
+// Helpers called by translated Go: reactive expressions, handlers, a
+// template's statements and function values. Each one reproduces a Go rule
+// that plain JavaScript does not follow. A Go integer of any type is a BigInt
+// here, always inside its type's range (intN, uintN).
 
 export { dispatch } from "./appEvents.js";
 export { byID } from "./refs.js";
 export { after, afterKeyed, copyText, exitFullscreen, postToWorker, vibrate } from "./device.js";
+export { date, decimal, fixed, money, number, pathEscape, plural, queryEscape, toLower, toUpper, upperFirst, url } from "./format.js";
+// URL state in a page view (blockIsland.js) and in its reads ($q, the query).
+export { readFlag, readQuery } from "./urlState.js";
+export const query = (b, key, typeText, initial) => b.query(key, typeText, initial);
+export const queryFlag = (b, key) => b.queryFlag(key);
 import { documentLoadPending } from "./documentLoad.js";
+
+/**
+ * forms holds the forms and raw HTML of renders in the browser
+ * (formRender.js) once it loaded: a module of generated code that writes a
+ * form or raw HTML imports it (ui/assets.go builderImports), so an application
+ * without them never loads it.
+ */
+let forms = null;
+
+/** registerForms is called by formRender.js as it loads. */
+export const registerForms = (methods) => {
+  forms = methods;
+};
+
+/**
+ * formMethods returns the builder's methods of a render with ctx that write
+ * forms and raw HTML (formRender.js formMethods), none before it loaded.
+ */
+export const formMethods = (ctx, esc) => forms?.formMethods(ctx, esc) ?? {};
+
+/** formValues is f.Values(initial) translated (formRender.js formValues). */
+export const formValues = (form, initial, typeText) => forms.formValues(form, initial, typeText);
+
+/** formAt is f.At(key) translated (formRender.js formAt). */
+export const formAt = (form, key) => forms.formAt(form, key);
+
+/**
+ * fileURLs holds, by identity, the addresses of the files of sets that the
+ * loaded modules of generated code registered ($.files).
+ */
+const fileURLs = new Map();
+
+/**
+ * files records the addresses of table, { ID: URL }: a module of generated
+ * code that names files calls it as it loads, with the addresses the server
+ * wrote of those files alone (ui/fileurls.go).
+ */
+export const files = (table) => {
+  for (const [id, url] of Object.entries(table)) fileURLs.set(id, url);
+};
+
+/**
+ * file is SET.URL(NAME) translated: the address of the file whose identity
+ * is id, as the server's URL gives it. An identity no module registered
+ * throws: the code was generated against another program.
+ */
+export const file = (id) => {
+  const url = fileURLs.get(id);
+  if (url === undefined) throw new Error(`templstack: the file ${id} is not registered: generate every package in one run`);
+  return url;
+};
 
 /**
  * Panic is thrown where Go panics. Its message is the Go panic message.
@@ -13,6 +70,13 @@ import { documentLoadPending } from "./documentLoad.js";
 export class Panic extends Error {
   name = "Panic";
 }
+
+/**
+ * panic(msg) of a string: the statement throws, so it is a function.
+ */
+export const panic = (msg) => {
+  throw new Panic(msg);
+};
 
 /**
  * Go integers wrap around at 64 bits in two's complement.
@@ -23,6 +87,13 @@ export const add = (a, b) => wrap(a + b);
 export const sub = (a, b) => wrap(a - b);
 export const mul = (a, b) => wrap(a * b);
 export const neg = (a) => wrap(-a);
+
+/**
+ * The other integer types: a result of the 64-bit helpers, or a converted
+ * value, reduced to a signed or unsigned type of bits bits, as Go wraps.
+ */
+export const intN = (bits, x) => BigInt.asIntN(bits, x);
+export const uintN = (bits, x) => BigInt.asUintN(bits, x);
 
 /**
  * Go panics on integer division by zero. BigInt would throw a RangeError.
@@ -80,7 +151,7 @@ export const cmp = (a, b) => {
 export const cond = (c, a, b) => (c ? a : b);
 
 /**
- * ui.Text: the text shown for a value. For a float64 the form is defined as
+ * rx.Format: the text shown for a value. For a float64 the form is defined as
  * what JavaScript prints, and Go reproduces it; a BigInt prints in decimal.
  */
 export const text = (v) => String(v);
@@ -130,7 +201,8 @@ export const put = (value, object, key, ...rest) => ({
 });
 
 /**
- * rx.Append, rx.With and rx.Without.
+ * rx.Append and the builtin append (both give a new array), rx.With and
+ * rx.Without.
  */
 export const append = (s, values) => [...s, ...values];
 export const replace = (s, i, value) => s.with(checkIndex(s, i), value);
@@ -158,8 +230,9 @@ let navigation = null;
  * question, back(), backIfAny(), which goes back when the page's session
  * has an earlier entry and reports whether it did, reload({ ask }), which
  * reloads the page as a document after the guard's question (none with ask
- * false) and returns whether it goes, and refresh(), which fetches the page on screen again and swaps it
- * in place keeping what the visitor entered (add-refresh-page). redirect is
+ * false) and returns whether it goes, refresh(), which fetches the page on screen again and swaps it
+ * in place keeping what the visitor entered (add-refresh-page), and
+ * scrollToFragment(url), which scrolls to the element url's fragment names. redirect is
  * true for every caller that follows a server's redirect answer (a
  * procedure, a shard, a form): such a navigation never asks the leave guard
  * (add-navigation-hooks).
@@ -205,6 +278,13 @@ export const go = (to, replace, external = false) => {
 export const reloadPage = (options) => (navigation?.reload ? navigation.reload(options) : null);
 
 /**
+ * scrollToFragment scrolls the page on screen to the element the fragment
+ * of url names, as a navigation in place does after it showed the page. It
+ * reports whether there was one.
+ */
+export const scrollToFragment = (url) => navigation?.scrollToFragment?.(url) ?? false;
+
+/**
  * refreshPage is ui.RefreshPage() and the answer of a procedure or a form
  * that called cx.RefreshPage. Nothing waits for it: a failure is reported.
  */
@@ -242,6 +322,17 @@ export const backOr = (to, external = false) => {
 export const hasPrefix = (s, prefix) => s.startsWith(prefix);
 export const hasSuffix = (s, suffix) => s.endsWith(suffix);
 export const contains = (s, sub) => s.includes(sub);
+
+/**
+ * strings.ContainsAny: whether s holds any code point of chars.
+ */
+export const containsAny = (s, chars) => {
+  for (const c of chars) if (s.includes(c)) return true;
+  return false;
+};
+
+/** strings.TrimPrefix: s without prefix, when it starts with it. */
+export const trimPrefix = (s, prefix) => (s.startsWith(prefix) ? s.slice(prefix.length) : s);
 
 /**
  * strings.Index: the offset of the first match in UTF-8 bytes, or -1.
@@ -342,4 +433,63 @@ export const parseDecimal = (s, places) => {
   const n = minus === undefined ? BigInt(digits) : -BigInt(digits);
   if (n < minInt || n > maxInt) return none;
   return { Value: n, OK: true };
+};
+
+/**
+ * make([]T, n) and make([]T, n, c): n zero values, with Go's panics for a
+ * negative length and a capacity below it. The array has no capacity:
+ * translated code never writes past a slice's length (transpile/slices.go).
+ */
+export const make = (n, zero, cap = n) => {
+  if (n < 0n) throw new Panic("runtime error: makeslice: len out of range");
+  if (cap < n) throw new Panic("runtime error: makeslice: cap out of range");
+  return new Array(Number(n)).fill(zero);
+};
+
+/**
+ * min and max: Math.min and Math.max follow Go's rules for floats (a
+ * not-a-number argument wins, -0 is below 0); integers compare as BigInts,
+ * strings by byte order (cmp).
+ */
+const before = (a, b) => (typeof a === "string" ? cmp(a, b) < 0 : a < b);
+const pick = (xs, wins) => xs.reduce((m, x) => (wins(x, m) ? x : m));
+export const min = (...xs) => {
+  if (typeof xs[0] === "number") return Math.min(...xs);
+  return pick(xs, before);
+};
+export const max = (...xs) => {
+  if (typeof xs[0] === "number") return Math.max(...xs);
+  return pick(xs, (x, m) => before(m, x));
+};
+
+/**
+ * for i, r := range s: each rune of s with the offset in UTF-8 bytes where
+ * it starts, as BigInts. A lone surrogate, which only a value from the
+ * page can hold, is U+FFFD of three bytes: the wire and len see it so too.
+ */
+const utf8Width = (r) => {
+  if (r < 0x80) return 1n;
+  if (r < 0x800) return 2n;
+  if (r < 0x10000) return 3n;
+  return 4n;
+};
+export const runes = (s) => {
+  const out = [];
+  let at = 0n;
+  for (const ch of s) {
+    let r = ch.codePointAt(0);
+    if (r >= 0xd800 && r <= 0xdfff) r = 0xfffd;
+    out.push([at, BigInt(r)]);
+    at += utf8Width(r);
+  }
+  return out;
+};
+
+/**
+ * string(r) of an integer: the rune's UTF-8 text, U+FFFD for a surrogate
+ * or a value outside Unicode, as in Go.
+ */
+export const fromRune = (r) => {
+  if (r < 0n || r > 0x10ffffn || (r >= 0xd800n && r <= 0xdfffn)) return "�";
+  return String.fromCodePoint(Number(r));
 };

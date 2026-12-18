@@ -8,9 +8,8 @@ import { NotYet, computed, effect, isNotYet, observed, signal } from "../reactiv
 import { comment, h } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { captureErrors } from "./testStart.mjs";
-import { button, item, page0, resourcePage, respond, seen, text } from "./resourceFake.mjs";
+import { button, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";
 
-const posts = "posts.list";
 const filled = { r: [[posts, ["1"], "t", "first"]] };
 
 // wait throws a NotYet, as a read of a resource without a value does.

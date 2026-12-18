@@ -135,6 +135,15 @@ var addTask = ui.NewProc1("todos.add", func(cx *ui.Cx, title string) string {
 
   func init() { todoList = ui.NewShard0("todos.list", TodoList) }
   ```
+
+  A page's view reads the shard's name and options from that assignment:
+  one among the top-level statements of an `init`, its name a constant
+  string, each option `ui.Debounce` or `ui.Every` with a constant duration,
+  or `ui.Live`. Taking its address for `ui.Refreshes(&todoList)`,
+  `ui.Invalidate` or `cx.Refresh` is fine; handing the address to any other
+  function, or assigning it in an `if`, a loop or a function literal, stops
+  the view as a declaration the generator cannot read; a name or an option
+  that is not a constant stops it naming that part (class `shardDecl`).
 - Declared with `ui.Refreshes(todoList)` (by address, `&todoList`, for one
   assigned in `init`), the call's own answer carries the new content of each
   instance: one round trip instead of two ([singleflight.md](singleflight.md)).
@@ -354,57 +363,9 @@ and the server's side.
 
 ## View transitions
 
-A shard's update can be animated from CSS alone: put
-`data-templstack-transition` on an element around the shard.
-
-```templ
-<section data-templstack-transition>
-	@results.Component(query)
-</section>
-```
-
-```css
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 150ms; }
-html:active-view-transition-type(shard) .results { view-transition-name: results; }
-```
-
-- The runtime puts the new content in place inside
-  `document.startViewTransition`, with the type `shard`; it names nothing but
-  kept elements (below). CSS chooses what is named and how it moves
-  (`view-transition-name`, `::view-transition-*`,
-  `:active-view-transition-type(shard)`).
-- Any value but `off` turns it on; `off` on the element or an ancestor wins.
-  `data-templstack-transition` on the `html` element does not animate shards:
-  a page-wide setting would animate every pause in a search field.
-- The mark only decides whether a transition runs. The browser captures the
-  whole document, so the default animation of `root` fades every element of
-  the page, also outside the marked one, unless the element has its own
-  `view-transition-name`. To animate the shard alone, name it (`.results`
-  above) and turn off the animation of `root`
-  (`::view-transition-old(root), ::view-transition-new(root) { animation: none; }`).
-- Nothing is animated without the API, when the visitor prefers reduced
-  motion, in a hidden tab, and when the answer is the content the shard
-  already got (a poll that brings the same rows); a deferred or lazy part's
-  first load is animated.
-- Focus and the caret are put back inside the update, before the new state is
-  captured: typing in a shard is not interrupted. The new content is bound and
-  live while the animation runs; `::view-transition` takes the pointer's
-  clicks meanwhile, so long animations want `::view-transition {
-  pointer-events: none; }`.
-- A whole kept element in the shard gets a temporary `view-transition-name`,
-  `templstack-keep-N`, for the transition, unless it has one of its own: it is
-  captured on its own and not faded with the rest (a playing video would
-  stutter). Give it your own name to animate it otherwise.
-- An answer that arrives while an animation runs starts a new transition,
-  which skips the running one's animation. A shard's update also cancels a
-  navigation's animation still running.
-- A poll whose content changes animates on every tick. Put
-  `data-templstack-transition="off"` on an element nearer the shard (or
-  around the poll's shard alone) to update it without one.
-- Browsers without transition types (Chrome 111 to 124, Safari 18.0 and
-  18.1) run the transition untyped: CSS under
-  `:active-view-transition-type(shard)` does not apply and the browser's
-  default cross-fade of the whole page plays.
+A shard's update can be animated from CSS alone, with
+`data-templstack-transition` on an element around the shard:
+`docs/transitions.md`, "Shards".
 
 ## Elements that keep the visitor's version
 

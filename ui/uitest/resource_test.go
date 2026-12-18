@@ -84,16 +84,8 @@ func TestResourceRefused(t *testing.T) {
 	mustFail(t, func(ft testing.TB) { c.With(ft).Resource(fixture.Posts) }, "uitest.Resource", "takes 1 argument, got 0")
 	mustFail(t, func(ft testing.TB) { c.With(ft).Resource(fixture.Posts, "1") }, "uitest.Resource", "argument 1")
 	mustFail(t, func(ft testing.TB) { c.With(ft).Resource(fixture.List) }, "uitest.Resource", "is no resource")
-	mustFail(t, func(ft testing.TB) {
-		p := *page
-		p.t = ft
-		Embedded[[]string](&p, fixture.Posts, 1)
-	}, "uitest.Embedded", "not []string")
-	mustFail(t, func(ft testing.TB) {
-		p := *page
-		p.t = ft
-		Embedded[[]fixture.PostRow](&p, fixture.Posts, 1, 2)
-	}, "uitest.Embedded", "takes 1 argument")
+	mustFail(t, func(ft testing.TB) { Embedded[[]string](page.with(ft), fixture.Posts, 1) }, "uitest.Embedded", "not []string")
+	mustFail(t, func(ft testing.TB) { Embedded[[]fixture.PostRow](page.with(ft), fixture.Posts, 1, 2) }, "uitest.Embedded", "takes 1 argument")
 	if s.count() != 0 {
 		t.Errorf("%d requests sent", s.count())
 	}

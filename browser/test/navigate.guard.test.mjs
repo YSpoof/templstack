@@ -3,20 +3,15 @@
 // suspension of every document load the runtime starts and its end.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 import { h } from "./fakeDom.mjs";
 import { follow } from "../expr.js";
 import { start } from "./testStart.mjs";
-import { origin, paths, setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { origin, paths, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
 
 // The pages of the fakes announce no token of their own: the runtime says so.
 const quiet = console.error;
 console.error = (...args) => String(args[0]).includes("did not find its own script element") || quiet(...args);
-
-const settle = async () => {
-  for (let i = 0; i < 5; i++) await setImmediate();
-};
 
 // guarded adds two guards to the page on screen, binds them and makes them
 // true, and answers window.confirm with the answers in turn, recording the

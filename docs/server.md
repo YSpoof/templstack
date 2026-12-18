@@ -114,9 +114,9 @@ is kept per procedure and page, not per arguments: a delete button on each
 row of a list keeps `ui.Overlap`, or a click on one row is dropped while
 another row's delete is under way.
 
-`ui.Refreshes(shards...)` beside a policy declares the shards whose new
-content the answer carries when the function names them with `cx.Refresh`:
-one round trip instead of two ([singleflight.md](singleflight.md)).
+`ui.Refreshes(items...)` beside a policy declares the shards and resources
+whose new content the answer carries when the function names them with
+`cx.Refresh`: one round trip instead of two ([singleflight.md](singleflight.md)).
 
 The policy is a browser behaviour; the server serves every call it receives.
 A call that `ui.Latest` replaced may already have run, or may still run to its
@@ -157,7 +157,8 @@ var save = ui.NewProc1("todo.save", func(cx *ui.Cx, t todo) int {
   `templstack:navigate`. The detail is one text of at
   most 256 bytes; a call emits at most 8 events. A refused name, a second
   detail or a broken limit makes the call fail with a 500, logged without
-  the detail.
+  the detail. Bound a detail that comes from a visitor before the call
+  (`docs/security.md`, "Cookies and sessions").
 - On the wire: `X-Templstack-Emit: [["app:toast","saved"]]`, JSON in printable
   ASCII (`\uXXXX` for the rest), on the 200 and the 204 redirect answer.
 - A form's function emits too: the events come with a redirect, dispatched
@@ -222,7 +223,10 @@ var feed = ui.NewStream1("app.feed", func(cx *ui.Cx, q string, send func(Row) er
   browser sees `stream failed`, the log has the details. Before the first
   value a stream answers as a call: `cx.Redirect` redirects, a panic is a
   500. After it, `cx.Redirect` is refused and logged, and the stream fails.
-  `cx.Emit` is not supported in a stream and fails it.
+  `cx.Emit`, `cx.Refresh` (of a shard or a resource) and `cx.RefreshPage`
+  are not supported in a stream, whose answer carries values only: when
+  the function returns, the stream ends as failed and the log says which
+  was asked.
 - Limits, set with `ui.StreamLimits{Duration, Values, ValueBytes}` among the
   options: 5 minutes, 10000 values, 1 MiB per value's frame (also the
   maximum). Zero keeps the default; `ui.NoLimit` lifts `Duration` or
@@ -347,7 +351,7 @@ struct with a string and an `[]int`.
 | 403 | no `X-Templstack-Request: 1`, or a cross-site or cross-origin request |
 | 404 | an unknown procedure name |
 | 405 | not `POST` |
-| 412 | the page that made the call is of another build than the server's; the page reloads once (Deploying) |
+| 412 | the page that made the call is of another build than the server's; the page reloads once (`docs/deploying.md`) |
 | 413 | a body over 1 MiB |
 | 415 | not `application/json` |
 | 500 | the function panicked; no detail is sent, the stack goes to the server's log |
@@ -387,7 +391,9 @@ after their eager work: check in the page function too, or keep the work lazy
 (inside the component).
 
 A procedure redirects with `cx.Redirect(to)`; its result is ignored, and a
-later call replaces the destination (`examples/sessions/procs.go`):
+later call replaces the destination; one over 4096 bytes answers 414, so a
+destination from a visitor is checked with `ui.LocalPath` first
+(`docs/security.md`, "Cookies and sessions"; `examples/sessions/procs.go`):
 
 ```go
 var signInProc = ui.NewProc3("sessions.signIn", func(cx *ui.Cx, name, given, next string) bool {
@@ -670,6 +676,10 @@ the client left is logged at debug level too), a stream the server's
 shutdown ended (`["shutdown"]`, logged at debug level, also when its function
 outlives the grace), a panic in a middleware (net/http logs it).
 
+A navigation the browser renders (`docs/pageviews.md`) whose read fails tells
+the hook once, what the page's GET tells (kind `page`), not once per failed
+read: the failures of its reads are dropped and the page renders again.
+
 The hook runs after the whole answer is written, in the request's goroutine,
 before the handler returns, once per failure in the order of the log. It
 gets no writer and cannot change the answer: `ui.SetCookie` panics in it. The
@@ -727,67 +737,5 @@ in `main`, after `srv.Shutdown(ctx)`, `afterWork.Wait()`. [`ui/failure_example_t
 
 ## Deploying
 
-A page remembers the build that rendered it, and every request its runtime
-makes carries that build: a server of another build answers 412, and the page
-reloads once (`docs/shards.md`, `docs/security.md`). The build is a hash of
-the browser's files and of the executable, so:
-
-- Every server behind one address runs the byte-identical executable. Two
-  binaries built separately from the same source differ (paths without
-  `-trimpath`, VCS stamps, another Go version): pages of one server would be
-  refused by the other. Build once, copy the binary.
-- Give every server the same `ui.Secret`, or a flash set before a redirect
-  is lost when the destination lands on another server (`docs/sessions.md`,
-  "Several instances"), and no other program the same secret.
-- During a rollout, use session affinity, or cut over at once. With servers of
-  two builds taking turns, a page meets the other build on its next request;
-  a tab reloads at most twice within a minute, then its requests fail as
-  `stale page` until the visitor reloads.
-- A server that cannot read its executable logs a warning once; its build then
-  covers the browser's files only.
-
-Serve with an `http.Server` that has timeouts, as every example's `main.go`
-does: `http.ListenAndServe` has none, so a client that sends its header a byte
-at a time, or keeps idle connections open, holds a connection and a goroutine
-as long as it likes.
-
-```go
-server := &http.Server{Addr: *addr, Handler: ui.Hosts(Handler(), *addr), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
-log.Fatal(server.ListenAndServe())
-```
-
-`ui.Hosts` is needed when the server speaks plain HTTP, on any address, a
-loopback one included: it answers 403 to a `Host` it does not list, so a page
-of another site under a name that resolves to the listener's address (DNS
-rebinding) reaches nothing. List the host name browsers use, with the port as
-they send it. Behind a proxy that passes `Host` on, list the public name.
-Behind a proxy that rewrites `Host` (to `localhost`, to an internal name),
-`ui.Hosts` sees only the rewritten value: check the host on the proxy instead
-(`docs/listeners.md`, Plain HTTP listeners and host names). A server that
-terminates TLS itself needs no `ui.Hosts`. A handler served over plain HTTP in
-production on purpose, as a LAN console, takes `ui.PlainHTTP` instead, so
-its cookies work there (`docs/listeners.md`, `docs/security.md`).
-
-`ReadHeaderTimeout` bounds the wait for a request's header; `IdleTimeout` how
-long a kept-alive connection waits for its next request. Leave `ReadTimeout`
-and `WriteTimeout` unset: they cover the whole body and the whole answer, so
-they would cut a slow upload, and a handler that reads a body bounds it with
-`http.MaxBytesReader` or a deadline of its own (`http.ResponseController`).
-A stream has its own limits. Its body is read before its function runs, so
-`ReadTimeout` does not cut it, however long it stays open
-(`ui/streamtimeout_test.go`); a stream clears `WriteTimeout` when it starts
-and bounds each frame's write instead, over HTTP/1.1 and HTTP/2
-(`ui/streamh2_test.go`), so `WriteTimeout` cuts a stream only behind a
-writer that hides deadlines (Streams, above; `docs/streams.md`).
-
-A form with a file field (`docs/forms.md`) reads a body of up to its
-`ui.UploadLimit`, 8 MiB by default, and stores what is above 1 MiB of file
-content in temporary files while its function runs. A reverse proxy in front
-has its own body limit (nginx: `client_max_body_size`, 1 MiB by default) and
-timeouts: raise them for the forms that take files, or the proxy answers
-413 or cuts a slow upload before the application sees it. The answers the
-server writes before it reads a body (403, 404, 412, 415) reach the browser
-during an upload: Go closes the connection about half a second after such an
-answer, which on a link with a round trip above that can reach the browser
-before the answer, so the runtime shows `network` instead of reloading a
-stale page or showing `status 413`.
+Builds behind one address, the `http.Server` and its timeouts, `ui.Hosts`
+and body limits for uploads: `docs/deploying.md`.

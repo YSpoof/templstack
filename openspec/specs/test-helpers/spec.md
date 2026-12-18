@@ -525,12 +525,7 @@ it SHALL need no connection and no goroutine, and work in a
 - **THEN** `Taken()` is `[{Name: "tool:jobDone", Audience: "a1", Detail: "ok"}]`
 
 ### Requirement: Observing a live connection
-`Client.Live(page)` SHALL open the live connection the answer `page` would
-hold while shown, listing each live shard it places with its marker's
-generation and each server event a handler of it listens to, with the
-client's cookies; `Shards()` and `Events()` SHALL return what the open
-frame kept and `Next()` the next frame other than a ping, waiting for it.
-The connection SHALL end with the test or `Close()`.
+`Client.Live(page, resources...)` SHALL open the live connection the answer `page` would hold while shown, listing each live shard it places with its marker's generation, each server event a handler of it listens to, and the live resources given as `Listening(res)` or `ListeningAt(res, gen)`, with the client's cookies; `Shards()`, `Resources()` and `Events()` SHALL return what the open frame kept and `Next()` the next frame other than a ping, waiting for it. The connection SHALL end with the test or `Close()`.
 
 #### Scenario: The wake alone brings the rows
 - **WHEN** a test opens `Client.Live` for a page with live shard `tool.cards` and calls `ui.Invalidate(cards)`
@@ -554,7 +549,11 @@ the stream's frames SHALL then come from `Next()`, a value frame decoded by
 `c.PageData(path, uitest.Read(res, args...)...)` SHALL send the page data
 request of the page at path and return its answer, whose `Item(i)` reads
 read i as `Resource`'s answer does; `c.HasView(pattern)` SHALL report
-whether that page has a view, and fail the test for a pattern no tree has.
+whether that page has a view, and `c.RendersInBrowser(pattern)` whether the
+browser renders it on navigation, both in the route tree the client's handler
+hands an address of that page to, so that with two trees that both have the
+pattern each tree's client answers for its own. Both SHALL fail the test for a
+pattern that tree does not have.
 
 #### Scenario: Items
 - **WHEN** a test reads a page's resource through `PageData`
@@ -567,3 +566,241 @@ whether that page has a view, and fail the test for a pattern no tree has.
 #### Scenario: The root page
 - **WHEN** `HasView` gets `/` or `/{$}` for a root page with a view
 - **THEN** both are true
+
+#### Scenario: Two trees with one pattern
+- **WHEN** two route trees of one binary both have the pages `/` and `/members`, the second with views, and a client of each tree's handler asks `HasView` and `RendersInBrowser`
+- **THEN** the first tree's client gets false for both patterns, the second's true, and each tree's `pages.js` names no view of the other
+
+### Requirement: Listening to live resources in a test
+`Listening(res)` SHALL list the live resource declared as `res` with the generation the page's table carries for it, and `ListeningAt(res, gen)` with the generation stated (`0`, or an old one, to be told at once). `Live.Resources()` SHALL return the names of the resources the connection kept, a resource the visitor's middleware refuses left out, an empty non-nil list when all are refused and nil when none was listed. `ui.Invalidate(res)` and `ui.InvalidateFor(res, audience)` SHALL reach it as a frame of kind `resource` with `Name` and no data, an invalidation of another audience not at all; a resource listed with a generation other than the current one SHALL be answered with one such frame at once, and one listed with the current one with none.
+
+#### Scenario: Kept and invalidated
+- **WHEN** a test lists `Listening(Visits)` and `Listening(Mine)` for the page `/live`, a visitor with the cookie `acct` of `ann`, then calls `ui.Invalidate(Visits)`, `ui.InvalidateFor(Mine, "bob")` and `ui.InvalidateFor(Mine, "ann")`
+- **THEN** `Resources()` is `fixture.mine`, `fixture.visits`; no frame waits at connect; the frames are `resource` `fixture.visits` and `resource` `fixture.mine`, and no more
+
+#### Scenario: A stale generation
+- **WHEN** the page's table is read, `ui.Invalidate(Visits)` is called, and a connection lists `Listening(Visits)`
+- **THEN** one `resource` frame for `fixture.visits` follows the open frame, and no more
+
+#### Scenario: A current generation
+- **WHEN** a connection lists `Listening(Visits)` for a page loaded after the last invalidation
+- **THEN** no frame waits
+
+#### Scenario: Generation zero
+- **WHEN** a connection lists `ListeningAt(Visits, 0)` for the page
+- **THEN** one `resource` frame for `fixture.visits` follows
+
+#### Scenario: A refused resource
+- **WHEN** a connection lists `ListeningAt(guarded.Tally, 0)` as a visitor the middleware refuses, and then as a member (cookie `member` of `1`)
+- **THEN** the first `Resources()` is an empty list and no frame waits; the member's is `guarded.tally` and a `resource` frame follows
+
+#### Scenario: No resource listed
+- **WHEN** a connection lists no resource
+- **THEN** `Resources()` is nil
+
+### Requirement: Listing refused
+`Client.Live` SHALL fail the test, naming `uitest.Live`, for: `Listening(res)` of a resource the page's table carries no generation for (a page shows a live resource only where a reactive read follows it), the message naming the resource and `ListeningAt`; a resource listed twice; a value that is no resource; and an empty `LiveResource`.
+
+#### Scenario: A page that does not show it
+- **WHEN** `Live(home, Listening(Visits))` is called for a page that shows none
+- **THEN** the test fails with `uitest.Live`, `fixture.visits` and `ListeningAt`
+
+#### Scenario: Twice
+- **WHEN** `Live(page, ListeningAt(Visits, 1), Listening(Visits))` is called
+- **THEN** the test fails with `uitest.Live` and `twice`
+
+#### Scenario: Not a resource
+- **WHEN** `Live(page, Listening(List))` is called with a shard
+- **THEN** the test fails with `uitest.Live` and `no resource`
+
+#### Scenario: Empty
+- **WHEN** `Live(page, LiveResource{})` is called
+- **THEN** the test fails with `uitest.Live` and `empty`
+
+### Requirement: Sending the sets a page shows
+`c.ShowingResources(uitest.Shown(res, args...)...)` SHALL return a client that is the same visitor and sends, with its next calls and submissions in place, the argument sets a page shows of the resources a procedure or form declares with `ui.Refreshes`, as the runtime does, and shows the `Showing` placements too; other clients SHALL send none. It SHALL fail the test, before any request is sent, for: a set of a resource the procedure or form does not declare (naming the resource and `ui.Refreshes`), arguments that do not fit the resource's parameters, a set twice, a value that is no resource, more than 32 sets, an empty set (`ResourceSet{}`), and a submission without `InPlace()`.
+
+#### Scenario: Placements and sets together
+- **WHEN** a client with `Showing(list)` and `ShowingResources(Shown(Posts, 1), Shown(Visits))` calls a procedure that refreshes `visits`
+- **THEN** both ride in one request, and a client without `ShowingResources` that makes the same call sends none
+
+#### Scenario: A resource the procedure does not declare
+- **WHEN** `ShowingResources(Shown(Posts, 1)).Call(Add, "x")` is called, `Add` declaring no `Refreshes`, or `Call(Greet, "x")`
+- **THEN** the test fails with `uitest.Call` and `fixture.posts`, the first also with `ui.Refreshes`
+
+#### Scenario: Arguments that do not fit
+- **WHEN** a set is `Shown(Posts, "one")` or `Shown(Posts)` for a resource that takes an `int`
+- **THEN** the test fails with `uitest.Call` and `argument 1` or `argument`
+
+#### Scenario: A set twice and a non-resource
+- **WHEN** `Shown(Posts, 1)` is given twice, or `Shown(List)` of a shard
+- **THEN** the test fails with `uitest.Call` and `twice`, or `no resource`
+
+#### Scenario: Too many sets
+- **WHEN** 33 sets are given
+- **THEN** the test fails naming `33` and `32`
+
+#### Scenario: An empty set
+- **WHEN** `ShowingResources(ResourceSet{})` is called
+- **THEN** the test fails with `uitest.ShowingResources` and `empty`
+
+#### Scenario: A submission
+- **WHEN** a submission is sent without `InPlace()`, or in place for a form that does not declare the resource
+- **THEN** the test fails with `uitest.Submit` and `InPlace`, or `fixture.posts`
+
+#### Scenario: Nothing is sent for a refusal
+- **WHEN** any of these calls is refused
+- **THEN** the handler received no request for it
+
+### Requirement: Reading what rode
+`answer.Carried(res, args...)` SHALL return the item the answer carries for the set, as the answer of the resource's own request (as `Client.Resource` returns it): `Value` reads its result as the caller's type, `Status` is 200 or the status the resource chose (`cx.Fail`), and `Value` fails the test for a status that is not 2xx and for a type other than the result's. It SHALL return nil when nothing rides for the set: the function did not refresh the resource, failed, redirected or refreshed the page. It SHALL fail the test for a set the request did not carry (naming the resource and `ShowingResources`), for arguments that do not fit (`argument`), and for a value that is no resource (`no resource`).
+
+#### Scenario: Two sets ride
+- **WHEN** a client shows `Posts` for pages 2 and 1 and calls a procedure that returns `posts` and refreshes it
+- **THEN** `Value[string]` is `posts`, `answer.Refreshes(Posts)` is true, each page's `Carried` has status 200 and the rows of that page, and equals `c.Resource(Posts, 2)`'s value
+
+#### Scenario: A type other than the result's
+- **WHEN** `Value[[]string]` reads a carried item whose result is rows
+- **THEN** the test fails with `uitest.Value`
+
+#### Scenario: Not refreshed
+- **WHEN** the procedure refreshes `visits` and the client shows `Posts` and `Visits`
+- **THEN** `Carried(Posts, 1)` is nil, `Carried(Visits)` has `c.Resource(Visits)`'s value, and the shard of `Showing` that was not refreshed renders nothing
+
+#### Scenario: Nothing refreshed
+- **WHEN** the procedure answers `none` and refreshes nothing
+- **THEN** its value is `none` and `Carried` is nil
+
+#### Scenario: The resource's status
+- **WHEN** the client shows `Posts` for pages 0 and 1, and page 0 is a 404
+- **THEN** `Carried(Posts, 0).Status` is 404, `Value` of it fails the test with `uitest.Value` and `404`, and page 1 rides beside it
+
+#### Scenario: Failure, redirect and a page refresh
+- **WHEN** the procedure fails with 409, redirects to `/signin` or refreshes the page
+- **THEN** `Carried` is nil, the status is 409, `Redirect()` is `/signin`, or `RefreshesPage()` is true
+
+#### Scenario: A submission in place
+- **WHEN** a client shows `Posts` for page 3 and submits a form declared with `ui.Refreshes(Posts)` with `InPlace()`
+- **THEN** the answer stayed and `Carried(Posts, 3)` has the rows of page 3
+
+#### Scenario: A set the request did not carry
+- **WHEN** `Carried(Posts, 2)`, `Carried(Posts)` or `Carried(List, 1)` is called for a request that carried only `Posts` page 1
+- **THEN** the test fails with `uitest.Carried` and respectively `fixture.posts` and `ShowingResources`, `argument`, `no resource`
+
+### Requirement: Sending the view navigation from a page on screen
+`c.ViewNavigate(from, path, uitest.Read(res, args...)...)` SHALL send the view
+navigation of `path` from the page `from` (an answer on screen) as the runtime
+sends it for a navigation in place the browser renders: the page data request of
+`PageData` with `X-Templstack-Navigate: 1` and the frame digest in
+`X-Templstack-Frame`, the visitor's tag in `X-Templstack-Visitor` (`""` for none)
+and the build in `X-Templstack-Page`, each read from the runtime's own script
+element of `from` and from no other element. `a.Viewed()` SHALL report whether the
+answer is the frame document (the page rendered with its region empty), whose
+`Item(i)` reads the result of read i as `PageData`'s answer does; any other answer
+SHALL be the one the runtime gets: the page's answer to its navigation in place,
+whole, when the frame digest or the visitor's tag differ from the page's, a read
+failed, a flash waits, or the page fails, redirects or places a form behind
+middleware that did not run; a redirect answer, which `Redirect` reads; a refusal
+as its status, as the page's navigation gets it; or `412` with the server's build
+in `X-Templstack-Page` for a page on screen of another build. The helper SHALL
+send the request whether or not the runtime would make it. A `from` that is nil,
+announces no build, or a path that is no path SHALL fail the test. While
+navigations are the server's (the default of `ui.ServerNavigation`) the page
+SHALL answer the request as a `POST` without `X-Templstack-Data`.
+
+#### Scenario: The same frame
+- **WHEN** a client navigates from `/data/guarded/login` to `/data` with `Read(data.Posts, 1)` while views are on
+- **THEN** the answer is `200`, `Viewed()` is true, its `X-Templstack-Page` is the build of `from`, `Item(0)` equals the resource's endpoint answer, the frame document holds no `<li>`, and `Item(1)` fails the test with `holds 1 items` (`ui/uitest` `TestViewNavigate`)
+
+#### Scenario: Another frame
+- **WHEN** the page on screen is `/signin`, of another frame
+- **THEN** the answer is `200`, `Viewed()` is false, its clean body equals `Navigate("/data")`'s, and `Item(0)` fails the test with `holds 0 items` (`TestViewNavigateOtherFrame`)
+
+#### Scenario: A guarded page
+- **WHEN** a client without the cookie `member` navigates to `/data/guarded`, then with it, and a read answers with a redirect
+- **THEN** the first answer is `403` as its navigation's, with no secret and `Viewed()` false; the second is the frame document with `the members' secret`; the redirect is `204` with `Redirect()` equal to `/signin` (`TestViewNavigateGuarded`)
+
+#### Scenario: Another build, another visitor, no build
+- **WHEN** the page on screen announces build `0`, or the tag of another visitor, or no build
+- **THEN** the first answer is `412` with the server's build, the second is `200` with the whole page, and the third, a nil `from` and a path without a slash fail the test with `no build`, `nil` and `not a path` (`TestViewNavigateStale`)
+
+#### Scenario: Navigations are the server's
+- **WHEN** `ui.ServerNavigation` has its default
+- **THEN** the answer is `405` with `Allow: GET, HEAD`, `Viewed()` is false and `RendersInBrowser("/data")` is false (`TestViewNavigateServerNavigation`)
+
+#### Scenario: The request
+- **WHEN** a page on screen holds, besides the runtime's script element, an element with `data-templstack-frame="forged"` and `data-templstack-visitor="forged"`
+- **THEN** the request is a `POST` to `/data` with `Content-Type: application/json`, `X-Templstack-Request`, `X-Templstack-Data`, `X-Templstack-Navigate` equal to `1`, the frame digest and build of the runtime's element, an empty `X-Templstack-Visitor`, `Origin: https://localhost` and `Sec-Fetch-Site: same-origin` (`TestViewNavigateRequest`)
+
+### Requirement: A client that forges a request from another origin
+`c.From(origin)` SHALL return a client that shares everything with `c`, the
+cookie jar included, whose helpers send their requests as a page of `origin` would
+in a browser: `Origin: origin` where a browser sends `Origin` (a `POST`, a fetch
+of a page from another origin; not a document load) and the `Sec-Fetch-Site` a
+browser computes: `same-origin` for the client's own origin, `same-site` for its
+host on another port, `cross-site` for any other host or scheme and for `null`.
+A client of `NewPlain` on a host outside the local machine SHALL send no
+`Sec-Fetch-Site`, so `Origin` alone tells; a loopback address is `same-site` for
+another port of the host and `cross-site` for `localhost`. `Do` SHALL NOT change.
+An origin a browser never sends (empty, no scheme, a path, a query, another
+scheme than http or https, credentials, upper case, the default port written,
+`nul`) SHALL fail the test before any request, and so SHALL a host under
+`.localhost` of which the client's is a subdomain, or the reverse, since the site
+depends on the browser's list of public suffixes. `Live` SHALL name the status of
+a refused connection.
+
+#### Scenario: Another site or an opaque origin
+- **WHEN** a client `From("https://evil.example")`, `From("null")` or `From("https://localhost:8443")` calls a procedure, a stream, `Submit` (also in place), `Refresh`, `Resource`, `PageData`, `ViewNavigate`, a `Showing` call and a `ShowingResources` call
+- **THEN** every answer is `403`, the function did not run (no event emitted, no note recorded), `Live` fails the test with `status 403`, a page from there still answers `200`, and the client it was made of, with its cookies, is not refused (`ui/uitest` `TestFromRefused`)
+
+#### Scenario: Its own origin
+- **WHEN** a client `From` its own origin calls a procedure
+- **THEN** the call passes (`TestFromOwnOrigin`)
+
+#### Scenario: The headers
+- **WHEN** clients `From` `https://evil.example`, `http://localhost`, `https://app.localhost`, `https://localhost:8443`, `null` and their own origin, and plain clients `From` `http://evil.example`, `null`, `http://127.0.0.1:3000` and `http://localhost:47600`, call `Get`, `Navigate`, a procedure and `Do`
+- **THEN** `Sec-Fetch-Site` is `cross-site`, `cross-site`, `cross-site`, `same-site`, `cross-site` and `same-origin` for the first six, none, none, `same-site` and `cross-site` for the plain ones; `Get` sends no `Origin`, `Navigate` sends it except from the client's own origin, the call sends it, and `Do` sends neither (`TestFromHeaders`)
+
+#### Scenario: An origin that fails
+- **WHEN** `From` gets `""`, `evil.example`, `https://evil.example/`, `https://evil.example/x`, `https://evil.example?q`, `ftp://evil.example`, `https://user@evil.example`, `https://Evil.example`, `https://localhost:443`, `https://` or `nul`, or a plain client on `app.localhost:3000` gets `http://x.app.localhost:3000`
+- **THEN** each fails the test (`uitest.From` and the origin, or `public suffixes`) and no request reaches the handler (`TestFromRefusesOrigins`)
+
+### Requirement: The readers read a page as a browser parses it
+`Shard`, `Clean`, the page token, the server events and the table readers SHALL
+cut a document by the browser's ten raw text elements (`script`, `style`,
+`textarea`, `title`, `xmp`, `noembed`, `noframes`, `noscript`, `iframe` and the
+text after `plaintext`) and SHALL skip the content of a `<template>` element
+(nested, with an end tag shown as text, unclosed, in any case), which the
+runtime's walk of the document does not reach: a marker there is bound by nothing,
+so no reader SHALL report a shard, a handler, a table or a script element there.
+`Clean` SHALL leave what a visitor reads as text as written, with its framework
+attributes, marker comments and script element; the template element itself, with
+its attributes, SHALL stay in the document. A script start tag shown as text before
+the runtime's script element SHALL announce no token: the markers of the page are
+of another token, `Shard` finds none and `Clean` keeps them all.
+
+#### Scenario: A marker inside a raw text element
+- **WHEN** a shard's start comment, a handler attribute, a table comment or the runtime's script element is written inside `<xmp>`, `<noscript>`, `<noembed>`, `<noframes>`, `<iframe>` or after `<plaintext>`
+- **THEN** `ShardStarts`, `ServerEvents`, `PageToken`, `TableEntries` and `TableLive` report none, `StripFramework` leaves the text as written, and `PlaceTable` sees no end tag in the text (`internal/render` `TestReadersSkipWhatTheBrowserReadsAsText`); `Shard` fails with `the answer holds 0` (`ui/uitest` `TestRawTextShardIsNoPlacement`)
+
+#### Scenario: Text a visitor reads
+- **WHEN** markup is shown as text in `<xmp>`
+- **THEN** `Clean` keeps its framework attributes, its script element and its marker comments (`ui/uitest` `TestRawTextCleanKeepsVisibleText`)
+
+#### Scenario: A template's content
+- **WHEN** the runtime's script element, a shard, a handler and a table are inside `<template>`, `<template><template></template>`, a template with `</template>` in a comment and in a script, an unclosed template, or `<TEMPLATE>`
+- **THEN** no reader reports any of them (`internal/render` `TestReadersSkipTemplateContent`)
+
+#### Scenario: A token shown as text
+- **WHEN** a script start tag with another token is written as text before the runtime's script element
+- **THEN** the page's token is the runtime element's, and every marker reads as of another token (`ui/uitest` `TestRawTextTokenIsNotThePagesToken`)
+
+### Requirement: A page data answer must be JSON
+`Item(i)` of an answer of status 200 to a page data request SHALL fail the test with
+`the answer is of type "T", not application/json` when its content type is not
+`application/json`, whatever its body: the status an item states (`[404]`) SHALL
+NEVER be read as 200 from an answer of another type.
+
+#### Scenario: HTML that looks like items
+- **WHEN** `PageData` is answered `200` `text/html` with the body `[["s","a"],[404]]`
+- **THEN** the test fails, naming `uitest.PageData` and `application/json` (`ui/uitest` `TestPageDataAnswerNotJSON`)

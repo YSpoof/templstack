@@ -1,0 +1,16 @@
+package refused
+
+import "github.com/yspoof/templstack/on"
+
+// Pressed calls a component whose handler calls a procedure of its
+// package, a hidden handle of its browser form: the handler needs the
+// runtime.
+//
+//templstack:page csr=false
+templ Pressed() {
+	@saveButton()
+}
+
+templ saveButton() {
+	<button { on.Click(func() { _ = save.Call() })... }>save</button>
+}

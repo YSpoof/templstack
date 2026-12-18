@@ -6,12 +6,10 @@
 // The server's side: ui/streamattach.go.
 
 import { liveStreams } from "./live.js";
-import { failure, post, redirectOf } from "./procedure.js";
-import { staleAnswer, staleText } from "./stale.js";
-import { streamRequest } from "./stream.js";
+import { failure } from "./procedure.js";
+import { streamPost, streamRead, streamRedirect, streamRequest } from "./stream.js";
 import { check, decodeValue, parseValueType } from "./wire.js";
 
-const streamPath = "/_templstack/stream/";
 const attachHeader = "X-Templstack-Attach";
 
 /**
@@ -69,27 +67,17 @@ const attach = async (conn, fetch, name, body, signal, fn, halted, opened) => {
   signal.addEventListener("abort", stopped);
   let refused = false; // answered without the stream: nothing to stop there
   try {
-    let response;
-    try {
-      response = await post(fetch, streamPath + encodeURIComponent(name), JSON.stringify(body), signal, false, { [attachHeader]: `${conn.id}.${id}` });
-    } catch (error) {
-      throw failure(name, "network error", "network", error);
-    }
+    const response = await streamPost(fetch, name, body, signal, { [attachHeader]: `${conn.id}.${id}` });
     const { status } = response;
     refused = status !== 200;
     const state = response.headers.get(attachHeader);
     if (status === 409 && (state === "stale" || state === "full")) return state;
-    if (status !== 200 && status !== 204) throw failure(name, `status ${status}`, staleAnswer(response) ? staleText : `status ${status}`, undefined, status);
-    const to = redirectOf(response);
-    if (to !== null) return { redirect: to, events: [] };
+    const redirect = streamRedirect(name, response);
+    if (redirect !== null) return redirect;
     if (status !== 200 || state !== "attached") throw failure(name, `status ${status} without the attach`, "malformed stream", undefined, status);
     route.opened();
-    // A failure once attached came with the attach answer's status, as a
-    // direct stream's with its answer's.
-    await route.done.catch((error) => {
-      throw error?.short === undefined ? error : Object.assign(error, { status });
-    });
-    return { value: undefined, events: [], flash: null };
+    // The attach answer's status, as a direct stream's answer's.
+    return await streamRead(route.done, status);
   } catch (error) {
     // A stream that may run on the server, and did not end there, is
     // stopped there, once.

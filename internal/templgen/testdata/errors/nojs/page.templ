@@ -1,0 +1,43 @@
+package nojs
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+var later = ui.NewShard0("nojs.later", Later)
+
+var live = ui.NewShard0("nojs.live", Later, ui.Every(2*time.Second))
+
+templ Later() {
+	<p>later</p>
+}
+
+// Plain has no runtime and uses what needs it.
+//
+//templstack:page csr=false
+templ Plain() {
+	{{ n := State(ctx, 0) }}
+	{{ q := Query(ctx, "q", "") }}
+	@ui.Head() {
+		<title>Plain</title>
+	}
+	<p>{ q.Get() }</p>
+	<button type="button" { on.Click(func() { n.Set(1) })... }>Add</button>
+	<div id="kept" { Keep()... }></div>
+	@later.Component()
+	@later.Defer(nil)
+	@live.Component()
+	@field()
+	@field()
+}
+
+// Again is another csr=false page that calls field.
+//
+//templstack:page csr=false
+templ Again() {
+	@field()
+}

@@ -1,0 +1,22 @@
+package rowunkeyed
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// List reads state, so it is a block, and each row declares state of its
+// own, but the row's element has neither data-templstack-key nor id: the
+// browser could not tell the rows' state apart, so the block stops.
+templ List() {
+	{{ ids := State(ctx, []string{"a", "b"}) }}
+	for _, id := range ids.Get() {
+		<p>
+			{{ open := State(ctx, false) }}
+			<button { on.Click(func() { open.Set(!open.Get()) })... }>{ id }</button>
+			if open.Get() {
+				<span>open</span>
+			}
+		</p>
+	}
+}

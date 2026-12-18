@@ -216,10 +216,11 @@ func templstackURL(s string) templstackc.SafeURL {
 
 // templstackAssets returns the path p, escaped. It panics when p starts
 // with the segment _templstack: the handler gives such a path to the
-// framework's browser files.
+// framework's browser files. p is escaped: quoted, it holds no character
+// Go would escape.
 func templstackAssets(link, param, p string) string {
 	if p == "/_templstack" || strings.HasPrefix(p, "/_templstack/") {
-		panic(link + ": parameter " + param + " gives the URL " + strconv.Quote(p) + ", which the framework's browser files serve: a first segment may not be _templstack")
+		panic(link + ": parameter " + param + " gives the URL \"" + p + "\", which the framework's browser files serve: a first segment may not be _templstack")
 	}
 	return p
 }
@@ -253,17 +254,17 @@ func templstackOptional[T any](link, param string, v *T, write func(string, stri
 
 // templstackRest writes the values of a rest parameter, each after a slash.
 func templstackRest(link, param string, v []string) string {
-	var b strings.Builder
+	p := ""
 	for _, s := range v {
-		b.WriteString("/" + templstackString(link, param, s))
+		p += "/" + templstackString(link, param, s)
 	}
-	return b.String()
+	return p
 }
 
 // templstackShadow returns the path p. It panics when a more specific route
 // serves p: shadows are pairs of a parameter's name and that route's URL,
 // {} standing for one segment and {...} for one or more, or none at the
-// root.
+// root. p is escaped: quoted, it holds no character Go would escape.
 func templstackShadow(link, p string, shadows ...string) string {
 	segments := func(p string) []string {
 		if p = strings.TrimPrefix(p, "/"); p == "" {
@@ -285,7 +286,7 @@ func templstackShadow(link, p string, shadows ...string) string {
 			}
 		}
 		if match {
-			panic(link + ": parameter " + shadows[i] + " gives the URL " + strconv.Quote(p) + ", which the more specific route " +
+			panic(link + ": parameter " + shadows[i] + " gives the URL \"" + p + "\", which the more specific route " +
 				shadows[i+1] + " serves")
 		}
 	}
@@ -294,11 +295,12 @@ func templstackShadow(link, p string, shadows ...string) string {
 
 // templstackString escapes a string path value. It panics for a value the
 // page refuses: empty, . or .., or holding a slash, a backslash or a NUL
-// byte.
+// byte. The message shows the value escaped, as the browser, which runs
+// the links too, writes it alike.
 func templstackString(link, param, v string) string {
 	if v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") {
-		panic(link + ": parameter " + param + " is " + strconv.Quote(v) +
-			", which names no page: a value may not be empty, . or .., or hold /, \\ or a NUL byte")
+		panic(link + ": parameter " + param + " is \"" + url.PathEscape(v) +
+			"\" (escaped), which names no page: a value may not be empty, . or .., or hold /, \\ or a NUL byte")
 	}
 	return url.PathEscape(v)
 }

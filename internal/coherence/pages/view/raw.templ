@@ -1,0 +1,16 @@
+package view
+
+import "github.com/a-h/templ"
+
+// RawCase writes raw HTML from a resource's field, from constants with
+// entities, a comment and a void element, and an unclosed element inside
+// an element.
+//
+//templstack:page
+templ RawCase() {
+	{{ rows := Rows.Get(ctx, 4) }}
+	for _, r := range rows {
+		<li id={ r.ID }>@templ.Raw(r.Title)</li>
+	}
+	<p>@templ.Raw("&amp;&nbsp;<!-- c --><br><b>open") after</p>
+}

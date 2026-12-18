@@ -24,11 +24,7 @@ type fieldInput struct {
 // whose input is in.
 func shownOutcome(t *testing.T, in fieldInput) *FormOutcome {
 	t.Helper()
-	fields, err := FormFields(reflect.TypeFor[fieldInput]())
-	if err != nil {
-		t.Fatal(err)
-	}
-	withSpec(t, fields)
+	withOutcomeSpec[fieldInput](t)
 	return &FormOutcome{Name: "f", Input: reflect.ValueOf(in), Errors: map[string]string{}}
 }
 
@@ -45,16 +41,7 @@ func withSpec(t *testing.T, fields map[string]FormField) {
 // marks for paths.
 func submitted(t *testing.T, values url.Values, sensitive ...string) *FormOutcome {
 	t.Helper()
-	fields, err := FormFields(reflect.TypeFor[fieldInput]())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(sensitive) > 0 {
-		if err := SetSensitive(fields, sensitive); err != nil {
-			t.Fatal(err)
-		}
-	}
-	withSpec(t, fields)
+	fields := withOutcomeSpec[fieldInput](t, sensitive...)
 	decoded, err := decodePairs(values, reflect.TypeFor[fieldInput](), fields)
 	if err != nil {
 		t.Fatal(err)

@@ -37,16 +37,35 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/redirects.Home", visit); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		next := State(ctx, "/account")
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Redirects</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Redirects</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Redirects</h1><ul><li><a href=\"/profile\">/profile</a> moved for good to /account</li><li><a href=\"/checkout\">/checkout</a> redirects to another site that the program admitted</li></ul><label>Go to ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Redirects</h1><ul><li><a href=\"/profile\">/profile</a> moved for good to /account</li><li><a href=\"/checkout\">/checkout</a> redirects to another site that the program admitted</li></ul><label>Go to ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -102,7 +121,7 @@ func Home() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, ">Go</button></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, ">Go</button>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -116,4 +135,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("64fd0f5e", "[[(visit, next) => async () => { (await visit.call(next.get())); }, [\"p\", \"st\"]], [(visit) => visit.pending(), [\"p\"]]]")
 	templstackref.RegisterCaptures("64fd0f5e", [][]string{{"p", "st"}, {"p"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/redirects.Home", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_next = b.state(\"t\", (\"/account\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Redirects</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Redirects</h1><ul><li><a href=\\\"/profile\\\">/profile</a> moved for good to /account</li><li><a href=\\\"/checkout\\\">/checkout</a> redirects to another site that the program admitted</li></ul><label>Go to <input type=\\\"text\\\" class=\\\"next\\\"\";\no += b.bind(\"value\", ((next) => next)(v_next), null, \"\");\no += \"></label> <button class=\\\"visit\\\"\";\no += b.on(\"e\", \"click\", \"64fd0f5e.0\", [c0, v_next]);\no += b.attr(\"disabled\", false, \"64fd0f5e.1\", [c0]);\no += \">Go</button>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"visit"}, func() []any { return []any{visit} })
 }

@@ -13,6 +13,7 @@ const slowRender = time.Second
 // a page waiting for a slow service would.
 //
 //templstack:page
+//templstack:server fixture: a Go page that renders slowly, for the loading mark
 func Slow() templ.Component {
 	time.Sleep(slowRender)
 	return slowPage()

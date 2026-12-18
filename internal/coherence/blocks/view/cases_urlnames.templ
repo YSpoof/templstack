@@ -1,0 +1,32 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// Cases of the URL rule by attribute name (internal/render/url.go URLAttr,
+// browser/bind.js isUrlAttribute), on the attributes the framework writes:
+// reactive ones and Attr's. A name is a URL attribute by the list, after its
+// data- or namespace prefix is cut, or because it holds src, uri or url, in
+// any case; a srcset is none.
+
+// URLNames writes s into attributes that hold a URL by each part of the
+// rule, and into ones that do not.
+templ URLNames(s string) {
+	{{ u := State(ctx, s) }}
+	if u.Get() == s {
+		<svg><a xlink:href={ u.Get() } { Attr("data-src", s)... }></a></svg>
+		<p data-uri={ u.Get() } data-my-url={ u.Get() } cite={ u.Get() } data-cite={ u.Get() } data-surly={ u.Get() }></p>
+		<video poster={ u.Get() } { Attrs("data-source", s, "DATA-HREF", s, "xml:base", s, "data-poster", s)... }></video>
+		<q { Attr("cite", s)... } { Attr("data-imgSrc", s)... } { Attr("data-label", s)... } { Attr("xmlns:x", s)... }></q>
+	}
+}
+
+// StyleText writes s as the value of a property and of a custom property:
+// one the rule refuses (a function, a second declaration, an escape, a
+// comment) is left out by both renderers.
+templ StyleText(s string) {
+	{{ v := State(ctx, s) }}
+	if v.Get() == s {
+		<p { Style("margin: calc(1px + 2px)", "color", v.Get(), "--x", s)... }>s</p>
+		<p { Style("", "width", s, "background", v.Get())... }>s</p>
+	}
+}

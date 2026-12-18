@@ -1,0 +1,52 @@
+package view
+
+import (
+	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Forms is a block that writes a form's attributes and controls of every
+// kind, a row's field, an instance and a form passed to a component; a
+// form and an instance's in a component's children, and a field beside a
+// class and a templ.Attributes literal on one element.
+templ Forms(key string, rows int) {
+	{{ n := State(ctx, rows) }}
+	if n.Get() >= 0 {
+		<form { Signups.Attrs()... }>
+			<input type="email" { Signups.Field("Email")... }/>
+			<p { Signups.ErrorFor("Email")... }>{ Signups.Error("Email") }</p>
+			<input type="checkbox" value="true" { Signups.Field("Agree")... }/>
+			<input type="hidden" { Signups.Field("Agree")... }/>
+			<input type="text" { Signups.Field("Tags")... }/>
+			<input type="checkbox" value={ key } { Signups.Field("Tags")... }/>
+			for i := range n.Get() {
+				<input type="text" data-templstack-key={ Signups.Name("Items", i, "Title") } { Signups.Field(Signups.Name("Items", i, "Title"))... }/>
+			}
+			@signupField(Signups)
+			<button disabled?={ Signups.Pending() }>Go</button>
+		</form>
+		{{ rf := Signups.At(key) }}
+		<form { rf.Attrs()... }>
+			<input type="text" { rf.Field("Tags")... }/>
+			<b role="status" { rf.ErrorFor("Tags")... }>{ rf.Error("Tags") }</b>
+		</form>
+		@formBox() {
+			<form { Signups.Attrs()... }>
+				<input class={ "f", templ.KV("on", n.Get() > 0) } { templ.Attributes{"data-k": key, "title": key}... } type="text" { Signups.Field("Email")... } placeholder="e"/>
+			</form>
+			<form { rf.Attrs()... }>
+				<input type="text" { rf.Field("Tags")... }/>
+			</form>
+		}
+	}
+}
+
+// formBox renders the forms its caller passes as children.
+templ formBox() {
+	<section class="box">{ children... }</section>
+}
+
+templ signupField(f ui.Form[Signup]) {
+	<textarea { f.Field("Email")... }></textarea>
+}

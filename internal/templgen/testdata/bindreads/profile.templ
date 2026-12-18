@@ -1,0 +1,12 @@
+package bindreads
+
+import . "github.com/yspoof/templstack/rx"
+
+// Edit binds the profile's Email and shows its Name.
+//
+//templstack:page
+templ Edit() {
+	{{ p := State(ctx, profile.Get(ctx)) }}
+	<p>{ p.Get().Name }</p>
+	<input type="email" { BindField(p, "Email")... }/>
+}

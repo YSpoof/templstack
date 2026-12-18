@@ -103,16 +103,16 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /inbox", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Inbox()
+		return templstackui.Document(templstackui.PageRegion(Inbox()))
 	}, nil))
 	templstackPage(templstackMux, "GET /plans", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Plans()
+		return templstackui.Document(templstackui.PageRegion(Plans()))
 	}, nil))
 	templstackPage(templstackMux, "GET /stopped", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Stopped()
+		return templstackui.Document(templstackui.PageRegion(Stopped()))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
+		return templstackui.Document(templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })
@@ -262,6 +262,12 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/stopped",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/inbox":   "github.com/yspoof/templstack/examples/live.Inbox",
+		"/plans":   "github.com/yspoof/templstack/examples/live.Plans",
+		"/stopped": "github.com/yspoof/templstack/examples/live.Stopped",
+		"/{$}":     "github.com/yspoof/templstack/examples/live.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

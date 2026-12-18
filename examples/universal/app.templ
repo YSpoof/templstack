@@ -1,0 +1,83 @@
+package main
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/examples/universal/kit"
+	"github.com/yspoof/templstack/examples/universal/store"
+	"github.com/yspoof/templstack/format"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout writes the document and a menu, the same on every page.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a id="toList" href="/">Products</a></nav>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// List is the page for /: one page of the products, by the URL's page, its
+// title from the resource; a block over the resource, read in the if's
+// initializer: each row a card of package kit, with its stars counted by a
+// loop, its price and date formatted, its class following the URL's
+// selected; a form-less adder whose answer carries the list.
+//
+//templstack:page
+templ List() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ selected := Query(ctx, "selected", 0) }}
+	{{ name := State(ctx, "") }}
+	{{ added := State(ctx, "") }}
+	{{ listing := store.Products.Get(ctx, page.Get()) }}
+	@ui.Head() {
+		<title>{ "Products · " + listing.Shop }</title>
+	}
+	<h1>Products</h1>
+	if l := store.Products.Get(ctx, page.Get()); l.Pages > 0 {
+		<p id="total">{ l.Total } { format.Plural(l.Total, "product", "products") } at { l.Shop }</p>
+		<ul id="products">
+			for _, p := range l.Items {
+				<li data-templstack-key={ p.ID } class={ "row", templ.KV("selected", selected.Get() == p.ID) }>
+					@kit.Card(p.Name, templ.Attributes{"id": "card" + strconv.Itoa(p.ID), "data-stars": p.Stars}) {
+						{{ stars := "" }}
+						for i := 0; i < p.Stars; i++ {
+							{{ stars += "★" }}
+						}
+						<span class="stars">{ stars }</span>
+						<span class="price">{ format.Money(p.Price, format.USD) }</span>
+						<time class="added">{ format.Date(p.Added, format.DateLongEN, 0) }</time>
+						<a class="open" href={ templ.SafeURL("/items/" + strconv.Itoa(p.ID)) }>Open</a>
+						<button type="button" class="pick" { on.Click(func() { selected.Set(p.ID) })... }>Pick</button>
+					}
+				</li>
+			}
+		</ul>
+		<p>
+			<a id="next" href={ templ.SafeURL("/?page=" + strconv.Itoa(l.Page%l.Pages+1)) }>Next page</a>
+			<span id="page">Page { l.Page } of { l.Pages }</span>
+		</p>
+	}
+	<p>
+		<input id="name" placeholder="A new product's name" aria-label="Name" { Bind(name)... }/>
+		<button type="button" id="add" { on.Click(func() {
+			added.Set(store.Add.Call(name.Get()))
+			name.Set("")
+		})... }>Add</button>
+		<span id="added">{ added.Get() }</span>
+	</p>
+}

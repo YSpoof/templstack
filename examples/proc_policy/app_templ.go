@@ -38,20 +38,39 @@ func Policies() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/proc_policy.Policies", like, pay, search, save); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		likes := State(ctx, 0)
 		payments := State(ctx, 0)
 		answer := State(ctx, "")
 		next := State(ctx, 1)
 		saved := State(ctx, "")
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Procedure policies</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Procedure policies</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Procedure policies</h1><p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Procedure policies</h1><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -218,7 +237,7 @@ func Policies() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</span> in the order they were made (Queue)</p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</span> in the order they were made (Queue)</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -232,4 +251,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("aa169ee1", "[[(likes, like) => async () => { likes.set($.add(likes.get(), (await like.call()))); }, [\"si\", \"p\"]], [(likes) => likes.get(), [\"si\"]], [(payments, pay) => async () => { payments.set($.add(payments.get(), (await pay.call()))); }, [\"si\", \"p\"]], [(payments) => payments.get(), [\"si\"]], [(pay) => (!pay.pending()), [\"p\"]], [(answer, search) => async (e) => { answer.set((await search.call(e.value()))); }, [\"st\", \"p\"]], [(answer) => answer.get(), [\"st\"]], [(next, save, saved) => async () => { let n = next.get(); next.set($.add(n, 1n)); let r = (await save.call(n)); saved.set(((saved.get() + $.text(r)) + \" \")); }, [\"si\", \"p\", \"st\"]], [(saved) => saved.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("aa169ee1", [][]string{{"si", "p"}, {"si"}, {"si", "p"}, {"si"}, {"p"}, {"st", "p"}, {"st"}, {"si", "p", "st"}, {"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/proc_policy.Policies", "(() => {\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nconst v_likes = b.state(\"i\", (0n));\nconst v_payments = b.state(\"i\", (0n));\nconst v_answer = b.state(\"t\", (\"\"));\nconst v_next = b.state(\"i\", (1n));\nconst v_saved = b.state(\"t\", (\"\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Procedure policies</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Procedure policies</h1><p><button class=\\\"like\\\"\";\no += b.on(\"e\", \"click\", \"aa169ee1.0\", [v_likes, c0]);\no += \">Like</button> <span class=\\\"likes\\\">\";\no += b.text(\"aa169ee1.1\", [v_likes]);\no += \"</span> likes, every click counts (Overlap)</p><p><button class=\\\"pay\\\"\";\no += b.on(\"e\", \"click\", \"aa169ee1.2\", [v_payments, c1]);\no += \">Pay</button> <span class=\\\"payments\\\">\";\no += b.text(\"aa169ee1.3\", [v_payments]);\no += \"</span> payments, a second click is dropped (Drop) <span class=\\\"paying\\\"\";\no += b.attr(\"hidden\", false, \"aa169ee1.4\", [c1]);\no += \">paying\\u2026</span></p><p><input type=\\\"text\\\" class=\\\"search\\\" placeholder=\\\"Type quickly\\\"\";\no += b.on(\"e\", \"input\", \"aa169ee1.5\", [v_answer, c2]);\no += \"> <span class=\\\"answer\\\">\";\no += b.text(\"aa169ee1.6\", [v_answer]);\no += \"</span> the latest query wins (Latest)</p><p><button class=\\\"save\\\"\";\no += b.on(\"e\", \"click\", \"aa169ee1.7\", [v_next, c3, v_saved]);\no += \">Save an edit</button> <span class=\\\"saved\\\">\";\no += b.text(\"aa169ee1.8\", [v_saved]);\no += \"</span> in the order they were made (Queue)</p>\";\nreturn o;\n}, [\"p\", \"p\", \"p\", \"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"like", "pay", "search", "save"}, func() []any { return []any{like, pay, search, save} })
 }

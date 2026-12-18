@@ -1,0 +1,16 @@
+package genericforms
+
+import "github.com/yspoof/templstack/ui"
+
+// Input uses InputField, whose input's kind depends on the field's type.
+//
+//templstack:page
+templ Input() {
+	<form { signups.Attrs()... }>
+		@InputField(signups, "Name")
+	</form>
+}
+
+templ InputField[T any](f ui.Form[T], name string) {
+	<input type="text" { f.Field(name)... }/>
+}

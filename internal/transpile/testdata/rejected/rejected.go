@@ -59,7 +59,7 @@ var Types = []any{
 	func() bool { return list.Get() == nil },         // want "nil"
 	func(a, b rx.Signal[int]) bool { return a == b }, // want "operator == on rx.Signal[int]"
 	func() { var p *int; _ = p },                     // want "var of type *int"
-	func() { _ = 'a' },                               // want "a constant of type rune"
+	func() { _ = float32(1) },                        // want "a constant of type float32 is not supported in a reactive expression; use float64"
 	func() [1]int { return [1]int{1} },               // want "result of type [1]int"
 	func(g func()) bool { return g == nil },          // want "nil"
 	// Nine levels of slices and structs, an empty struct the ninth: the
@@ -77,7 +77,12 @@ var Operators = []any{
 	func(a int) int { return a >> n },    // want "operator >> on int"
 	func(a int) int { return ^a },        // want "operator ^ on int"
 	func(a int) { a <<= 1 },              // want "operator <<="
-	func(a int) { _ = &a },               // want "operator & on int"
+	func(a int) { _ = &a },               // want "taking the address of a value"
+	// Go may fuse the product of x *= y with an addition after it, also in
+	// a later statement, where the server runs the literal too (a derived
+	// value); a handler's runs in the browser only (api: handlerTimes).
+	func(a, b, c float64) float64 { x := a; x *= b; return x + c },              // want "x *= on float64 is not supported in a reactive expression: Go may fuse the product with an addition after it; write x = x * b"
+	func(u struct{ X float64 }, k float64) float64 { u.X *= k + 1; return u.X }, // want "u.X *= on float64 is not supported in a reactive expression: Go may fuse the product with an addition after it; write u.X = u.X * (k + 1)"
 }
 
 // Conversions lists conversions outside float64(int) and same-representation.
@@ -89,8 +94,8 @@ var Conversions = []any{
 
 // Strings lists string operations outside the vocabulary.
 var Strings = []any{
-	func() bool { return s[0] == 'a' }, // want "indexing a string"
-	func() string { return s[1:] },     // want "slicing a string"
+	func() bool { return s[0] == 'a' }, // want "indexing a string is not supported in a reactive expression: Go reads a byte"
+	func() string { return s[1:] },     // want "slicing a string is not supported in a reactive expression: Go cuts bytes, and a cut inside a character makes a text the browser cannot hold; take it apart with strings.Split"
 	func() string { return "\xff" },    // want "a string constant that is not valid UTF-8"
 }
 
@@ -134,8 +139,8 @@ var Statements = []any{
 			}
 		}
 	},
-	func() { // want "range loop"
-		for range 3 {
+	func() { // want "capturing id64 of type int64"
+		for range id64 {
 		}
 	},
 	func() { defer count.Set(1) }, // want "defer statement"
@@ -151,23 +156,23 @@ var Statements = []any{
 		goto end
 	end:
 	},
-	func() { type T int },                                             // want "type declaration"
-	func() { var g func(); _ = g },                                    // want "var of function type without a value"
-	func() { var sig rx.Signal[int]; sig.Set(1) },                     // want "var of signal type without a value"
-	func() (int, int) { return 1, 2 },                                 // want "function with multiple results"
-	func() (r int) { return },                                         // want "named result"
-	func(xs ...int) {},                                                // want "variadic function literal"
-	func() { a, b := 1, 2; _, _ = a, b },                              // want "multiple assignment"
-	func() { var a, b = 1, 2; _, _ = a, b },                           // want "multiple assignment"
-	func() { v := 1; v, w := 2, 3; _, _ = v, w },                      // want "multiple assignment"
-	func() int { a, b := func() int { return 1 }(), 2; return a + b }, // want "multiple assignment"
+	func() { type T int },                                           // want "type declaration"
+	func() { var g func(); _ = g },                                  // want "var of function type without a value"
+	func() { var sig rx.Signal[int]; sig.Set(1) },                   // want "var of signal type without a value"
+	func() (int, int) { return 1, 2 },                               // want "function with multiple results"
+	func() (r int) { return },                                       // want "named result"
+	func(xs ...int) {},                                              // want "variadic function literal"
+	func() { a, b := table["x"]; _, _ = a, b },                      // want "assigning several values from one call is not supported in a reactive expression: every function the browser calls has one result; return a struct"
+	func() { var a, b = 1, 2; _, _ = a, b },                         // want "multiple assignment"
+	func() { u := User{}; v := 1; u.Name, v = "x", 2; _, _ = u, v }, // want "assigning to u.Name among several values is not supported in a reactive expression; assign it in its own statement"
+	func() { a, b := 1, 2; n, b = a, b },                            // want "assigning to captured variable n"
 }
 
 // Calls lists calls of functions and methods outside the vocabulary.
 var Calls = []any{
-	func() string { return strings.ToUpper(s) },      // want "calling strings.ToUpper"
+	func() string { return strings.ToTitle(s) },      // want "calling strings.ToTitle"
 	func() int { return strings.NewReader(s).Len() }, // want "calling strings.NewReader(s).Len"
-	func() int { return min(n, 2) },                  // want "calling min"
+	func() bool { return min(single, 1) > 0 },        // want "calling min on float32"
 	func() { println(n) },                            // want "calling println"
 	func() func() int { return count.Get },           // want "selector count.Get"
 	func() int { return helper() },                   // want "capturing helper of type func() int"
@@ -298,7 +303,6 @@ var Shards = []any{
 
 // Forms lists form uses other than Error, Pending and Failed.
 var Forms = []any{
-	signup.Values(struct{ Email string }{}),                         // want "signup.Values, which runs on the server only,"
 	func() { _ = signup.Attrs() },                                   // want "signup.Attrs, which runs on the server only,"
 	func() { f := signup; _ = f },                                   // want "using the form signup except to read Error, Pending, Failed, Progress, Sent or Total or to call Reset or Cancel"
 	func() func() bool { return signup.Pending },                    // want "selector signup.Pending"
@@ -337,6 +341,14 @@ var Procs = []any{
 		f()
 		return a + double.Call(1)
 	},
+}
+
+// Sets lists writes of a signal in a reactive value: the server computes
+// the value once, and the browser again whenever a signal it read changes,
+// so a value that writes state shows another text there.
+var Sets = []any{
+	rx.Format(func() int { count.Set(count.Get() + 1); return count.Get() }()), // want "setting a signal outside a handler"
+	rx.If(func() bool { count.Set(1); return true }(), "a", "b"),               // want "setting a signal outside a handler"
 }
 
 // Navs lists navigation calls outside a handler and constant destinations

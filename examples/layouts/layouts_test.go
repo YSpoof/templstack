@@ -48,12 +48,12 @@ func TestLayouts(t *testing.T) {
 		{"/info", 404, `<h1 class="missing">`, []string{root}},
 		{"/info/about", 404, `<h1 class="missing">`, []string{root}},
 		// A bare page, and a bare layout, have no root layout around them.
-		{"/print", 200, `<body class="print">`, nil},
+		{"/print", 200, `<div class="print">`, nil},
 		{"/admin", 200, `<h1>Admin</h1>`, []string{admin}},
 	} {
 		answer := client.Get(c.path)
 		status, page := answer.Status, answer.Body
-		if status != c.status || !strings.Contains(page, c.want) {
+		if status != c.status || !strings.Contains(answer.Clean(), c.want) {
 			t.Errorf("GET %s: status %d, want %d with %s:\n%s", c.path, status, c.status, c.want, page)
 		}
 		for _, layout := range []string{root, posts, help, admin, info} {
@@ -69,11 +69,11 @@ func TestLayouts(t *testing.T) {
 	}
 }
 
-// TestBarePage checks that /print writes the whole document itself, with the
-// runtime in its head, and holds no navigation.
+// TestBarePage checks that /print, with no layout, is rendered in the default
+// document, with the runtime in its head, and holds no navigation.
 func TestBarePage(t *testing.T) {
 	page := uitest.New(t, Handler()).Get("/print").Body
-	if !strings.Contains(page, "<!doctype html>") || !regexp.MustCompile(render.RuntimeScriptPattern).MatchString(page) {
+	if !strings.Contains(page, "<!DOCTYPE html>") || !regexp.MustCompile(render.RuntimeScriptPattern).MatchString(page) {
 		t.Errorf("GET /print lacks the doctype or the runtime's script element:\n%s", page)
 	}
 	if strings.Contains(page, "<nav>") {
@@ -88,7 +88,7 @@ var frame = regexp.MustCompile(`data-templstack-frame="([0-9a-f]{32})"`)
 // TestFrames: the pages inside the root layout alone share a frame, which
 // the browser keeps on screen between them with the sidebar's state;
 // /posts, inside the posts layout too, has another; /print, without
-// layouts, none.
+// layouts, has the default document's, the root's own it does not share.
 func TestFrames(t *testing.T) {
 	client := uitest.New(t, Handler())
 	digest := func(path string) string {
@@ -105,7 +105,7 @@ func TestFrames(t *testing.T) {
 	if other := digest("/posts"); other == "" || other == home || digest("/posts/2") != other {
 		t.Errorf("/posts: frame %q, the root's %q", other, home)
 	}
-	if digest("/print") != "" {
-		t.Error("/print, without layouts, announces a frame")
+	if bare := digest("/print"); bare == "" || bare == home {
+		t.Errorf("/print: frame %q, the root's %q", bare, home)
 	}
 }

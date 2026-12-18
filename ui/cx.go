@@ -17,8 +17,9 @@ import (
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// Cx is what a procedure receives as its first argument: the context and
-// the HTTP request of the call.
+// Cx is what the function of a procedure, a stream, a resource or a form
+// receives as its first argument: the context and the HTTP request of the
+// call.
 type Cx struct {
 	ctx     context.Context
 	request *http.Request
@@ -31,8 +32,9 @@ type Cx struct {
 	emits emits
 	// failure is the failure Fail recorded, nil for none.
 	failure error
-	// refresh holds the names of the shards Refresh named, in order.
-	refresh []string
+	// refresh holds the names of the shards Refresh named, in order;
+	// refreshResources those of the resources.
+	refresh, refreshResources []string
 	// refreshPage marks a call of RefreshPage.
 	refreshPage bool
 	// form marks the Cx of a form's function, the only one Stay accepts.
@@ -40,9 +42,6 @@ type Cx struct {
 	// stay marks a call of Stay not replaced by a later Redirect, keep
 	// its option KeepValues.
 	stay, keep bool
-	// refreshResources holds the names of the resources Refresh named, in
-	// order.
-	refreshResources []string
 	// resource is the name of the resource whose function the Cx is of, ""
 	// for none: such a Cx only reads (writes).
 	resource string

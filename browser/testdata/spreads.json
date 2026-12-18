@@ -1,0 +1,12 @@
+{
+  "cases": [
+    {"name": "sorted", "entries": [{"key": "tabindex", "kind": "int", "value": 3}, {"key": "aria-label", "kind": "string", "value": "Close <x> & \"y\" 'z'"}, {"key": "required", "kind": "bool", "value": true}], "server": "<div aria-label=\"Close &lt;x&gt; &amp; &#34;y&#34; &#39;z&#39;\" required tabindex=\"3\"></div>"},
+    {"name": "boolOff", "entries": [{"key": "hidden", "kind": "bool", "value": false}, {"key": "id", "kind": "string", "value": "a"}], "server": "<div id=\"a\"></div>"},
+    {"name": "kv", "entries": [{"key": "role", "kind": "kv", "value": ["button", true]}, {"key": "title", "kind": "kv", "value": ["no", false]}], "server": "<div role=\"button\"></div>"},
+    {"name": "url", "entries": [{"key": "href", "kind": "string", "value": "javascript:alert(1)"}, {"key": "src", "kind": "string", "value": "/a?b=1&c=2"}, {"key": "action", "kind": "string", "value": "HTTPS://x.y"}], "server": "<div action=\"HTTPS://x.y\" href=\"about:invalid#TemplFailedSanitizationURL\" src=\"/a?b=1&amp;c=2\"></div>"},
+    {"name": "urlByName", "entries": [{"key": "data-src", "kind": "string", "value": "vbscript:x"}, {"key": "xlink:href", "kind": "string", "value": "javascript:x"}, {"key": "imgurl", "kind": "string", "value": "data:x"}, {"key": "HREF", "kind": "string", "value": "javascript:x"}, {"key": "data-title", "kind": "string", "value": "javascript:x"}], "server": "<div HREF=\"about:invalid#TemplFailedSanitizationURL\" data-src=\"about:invalid#TemplFailedSanitizationURL\" data-title=\"javascript:x\" imgurl=\"about:invalid#TemplFailedSanitizationURL\" xlink:href=\"about:invalid#TemplFailedSanitizationURL\"></div>"},
+    {"name": "safeURL", "entries": [{"key": "href", "kind": "safeURL", "value": "javascript:void(0)&x"}], "server": "<div href=\"javascript:void(0)&amp;x\"></div>"},
+    {"name": "numbers", "entries": [{"key": "data-a", "kind": "int", "value": -42}, {"key": "data-b", "kind": "float", "value": 0.5}, {"key": "data-c", "kind": "float", "value": 1e+21}, {"key": "data-d", "kind": "float", "value": 1e-05}, {"key": "data-e", "kind": "float", "value": 100}], "server": "<div data-a=\"-42\" data-b=\"0.5\" data-c=\"1e+21\" data-d=\"1e-05\" data-e=\"100\"></div>"},
+    {"name": "empty", "entries": [], "server": "<div></div>"}
+  ]
+}

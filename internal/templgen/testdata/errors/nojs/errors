@@ -1,0 +1,7 @@
+field.templ:6:10: csr=false page: LocalStorage needs the browser runtime, which this page does not load
+field.templ:7:11: csr=false page: Bind needs the browser runtime, which this page does not load
+page.templ:23:10: csr=false page: State needs the browser runtime, which this page does not load
+page.templ:29:26: csr=false page: on.Click needs the browser runtime, which this page does not load
+page.templ:30:19: csr=false page: Keep needs the browser runtime, which this page does not load
+page.templ:32:3: csr=false page: later.Defer needs the browser runtime, which this page does not load
+page.templ:33:3: csr=false page: the shard live, with Live, Every or Debounce, needs the browser runtime, which this page does not load

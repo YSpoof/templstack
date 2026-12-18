@@ -107,7 +107,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return P(templstackP1)
+		return templstackui.Document(templstackui.PageRegion(P(templstackP1)))
 	}, nil))
 	return templstackMux
 })

@@ -1,0 +1,31 @@
+// Package kit holds components that the pages of package view, another
+// package of the module, call.
+package kit
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Panel has state, a handler and a block of its own, which a view writes
+// by reference into this file's table.
+templ Panel(label string) {
+	{{ open := State(ctx, false) }}
+	<button type="button" { on.Click(func() { open.Set(!open.Get()) })... }>{ label }</button>
+	if open.Get() {
+		<p>{ label } open</p>
+	}
+	@Note(label)
+}
+
+// Note writes plain values.
+templ Note(s string) {
+	<small title={ s }>{ s }</small>
+}
+
+// Fav calls the procedure it is given in its handler.
+templ Fav(p ui.Proc1[string, string]) {
+	{{ out := State(ctx, "") }}
+	<button type="button" { on.Click(func() { out.Set(p.Call("x")) })... }>fav { out.Get() }</button>
+}

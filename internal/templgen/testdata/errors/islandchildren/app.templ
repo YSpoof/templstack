@@ -1,0 +1,18 @@
+package islandchildren
+
+import "github.com/yspoof/templstack/ui"
+
+var later = ui.NewShard0("islandchildren.later", Later)
+
+templ Later() {
+	<p>Later</p>
+}
+
+templ Page() {
+	@later.Component() {
+		<p>lost</p>
+	}
+	@later.Defer(nil) {
+		<p>lost</p>
+	}
+}

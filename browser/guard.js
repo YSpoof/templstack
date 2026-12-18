@@ -7,7 +7,7 @@
 
 import { get, ownerDocument, precedes } from "./dom.js";
 import { isNotYet, untracked } from "./reactive.js";
-import { bind, check, own } from "./wire.js";
+import { bind, check, liveEntry, own } from "./wire.js";
 
 /**
  * registries holds the guards of each document: guards, each { el, message,
@@ -80,16 +80,14 @@ export const mayLeave = (document, counts) => {
   return message === null || get(document, "defaultView").confirm(message) === true;
 };
 
+const wakeEvents = ["pointerdown", "keydown"];
+
 /**
  * suspendGuard stops the beforeunload dialog of document until resumeGuard:
  * the runtime starts a document load the visitor confirmed already, or one
  * that must happen because the address moved or the server redirected.
- */
-const wakeEvents = ["pointerdown", "keydown"];
-
-/**
- * Trusted input on the page (a pointer press, a key) resumes it: the
- * document stayed, after a download, a 204 or a load the visitor stopped.
+ * Trusted input on the page (wakeEvents: a pointer press, a key) resumes it:
+ * the document stayed, after a download, a 204 or a load the visitor stopped.
  */
 export const suspendGuard = (document) => {
   const registry = registryOf(document);
@@ -100,7 +98,6 @@ export const suspendGuard = (document) => {
   registry.wake = (event) => event.isTrusted === true && resumeGuard(document);
   for (const type of wakeEvents) window.addEventListener(type, registry.wake, true);
 };
-
 
 /**
  * resumeGuard lifts suspendGuard: a navigation in place starts, or the page
@@ -119,23 +116,32 @@ export const resumeGuard = (document) => {
 
 /**
  * bindGuard binds the marker data-ts-REF="g leave PAYLOAD" of el: the
- * payload holds the condition's captures and, last, the message.
+ * payload holds the condition's captures and, last, the message; in a
+ * render in the browser it is @N, a live entry (blockMarkers.js guard) that
+ * holds the message beside the captures.
  */
 export const bindGuard = (el, name, payload, ref, ctx) => {
-  let entries;
+  let message, spec;
   try {
     check(name === "leave", `a guard is named leave, not ${JSON.stringify(name)}`);
-    entries = JSON.parse(payload);
-    check(Array.isArray(entries) && typeof entries.at(-1) === "string", "the guard's payload does not end with its message");
+    if (payload.startsWith("@")) {
+      message = liveEntry(ctx, ref, payload).message;
+      spec = `${ref} ${payload}`;
+    } else {
+      const entries = JSON.parse(payload);
+      check(Array.isArray(entries) && typeof entries.at(-1) === "string", "the guard's payload does not end with its message");
+      message = entries.at(-1);
+      spec = `${ref} ${JSON.stringify(entries.slice(0, -1))}`;
+    }
   } catch (error) {
     console.error(`templstack: binding ${ref} skipped`, error);
     return;
   }
   const document = ownerDocument(el);
   if (document === null) return;
-  bind(`${ref} ${JSON.stringify(entries.slice(0, -1))}`, ctx, (ref, fn, captures) => {
+  bind(spec, ctx, (ref, fn, captures) => {
     const registry = registryOf(document);
-    const guard = { el, owner: ctx.owner, message: entries.at(-1), read: () => fn(...captures), on: false };
+    const guard = { el, owner: ctx.owner, message, read: () => fn(...captures), on: false };
     registry.guards.add(guard);
     own(
       ctx,

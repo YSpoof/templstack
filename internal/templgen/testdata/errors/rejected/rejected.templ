@@ -1,12 +1,12 @@
 package rejected
 
 import (
-	"strings"
+	"fmt"
 
 	. "github.com/yspoof/templstack/rx"
 )
 
 templ Shout() {
 	{{ name := State(ctx, "x") }}
-	<p>@Text(strings.ToUpper(name.Get()))</p>
+	<p>@Text(fmt.Sprint(name.Get()))</p>
 }

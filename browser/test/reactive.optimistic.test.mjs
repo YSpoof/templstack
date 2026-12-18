@@ -14,7 +14,11 @@ const keys = (object, want) => assert.deepEqual(Object.keys(object).sort(), want
 
 const stepKeys = { layer: ["do", "run", "to"], set: ["do", "to"], end: ["do", "run"], clear: ["do"] };
 
-const settle = () => new Promise((resolve) => whenFlushed(resolve));
+const settle = () => {
+  const { promise, resolve } = Promise.withResolvers();
+  whenFlushed(resolve);
+  return promise;
+};
 
 test("the table names the method and the run's parameter", () => {
   keys(table, ["method", "runParameter", "cases"]);

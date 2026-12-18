@@ -22,7 +22,7 @@ import (
 	"github.com/yspoof/templstack/internal/templgen"
 )
 
-const usage = "usage: templstack generate [-explain] [directory...]\n       templstack dev [package] [-- args...]\n       templstack daisyui [directory]\nenvironment: TEMPLSTACK_TAILWIND, TEMPLSTACK_TAILWIND_SHA256 (see docs/styles.md)\n"
+const usage = "usage: templstack generate [-explain | -explain=all [-json] | -mark] [directory...]\n       templstack dev [package] [-- args...]\n       templstack daisyui [directory]\nenvironment: TEMPLSTACK_TAILWIND, TEMPLSTACK_TAILWIND_SHA256 (see docs/styles.md)\n"
 
 // run runs the command with args, the arguments after the program name, as
 // if started in the directory wd; ctx ends templstack dev and interrupts templstack
@@ -36,11 +36,11 @@ func run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 	}
 	switch args[0] {
 	case "generate":
-		return runGenerate(ctx, args[1:], wd, stdout, stderr)
+		return runGenerate(ctx, args[1:], wd, plain{stdout}, plain{stderr})
 	case "dev":
 		return runDev(ctx, args[1:], wd, stdout, stderr)
 	case "daisyui":
-		return runDaisyui(ctx, args[1:], wd, stdout, stderr)
+		return runDaisyui(ctx, args[1:], wd, plain{stdout}, plain{stderr})
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
@@ -50,87 +50,48 @@ func runGenerate(ctx context.Context, args []string, wd string, stdout, stderr i
 	flags := flag.NewFlagSet("generate", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprint(stderr, usage) }
-	explain := flags.Bool("explain", false, "")
+	var explain explainFlag
+	flags.Var(&explain, "explain", "")
+	asJSON := flags.Bool("json", false, "")
+	mark := flags.Bool("mark", false, "")
 	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if *mark && explain != "" || *asJSON && explain != "all" {
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	roots := flags.Args()
 	if len(roots) == 0 {
 		roots = []string{"."}
 	}
+	if *mark {
+		return markPages(ctx, roots, wd, stderr)
+	}
 	c := newCommand(wd, stderr)
+	if explain == "all" {
+		c.gen.CollectStops()
+	}
 	written, ok := c.generateAll(ctx, roots)
+	if c.failed {
+		return 1
+	}
+	if ok {
+		warnIgnored(ctx, written, stderr)
+	}
+	// Violations of the universal rule alone leave every tree generated
+	// in memory: the explanation says what to rewrite.
+	switch explain {
+	case "first":
+		c.explain(stdout)
+		c.explainComponents(stdout)
+	case "all":
+		c.explainAll(stdout, *asJSON)
+	}
 	if !ok {
 		return 1
 	}
-	warnIgnored(ctx, written, stderr)
-	if *explain {
-		c.explain(stdout)
-	}
 	return 0
-}
-
-// explain prints, for each route tree generated, one line per page, sorted
-// by pattern, PATTERN  COMPONENT  VERDICT (pageVerdict), and then how many
-// pages have each verdict. A page whose view navigates in the browser gets
-// a note line for each resource read its view evaluates itself
-// (Verdict.Notes), whose whole result then reaches the browser.
-func (c *command) explain(w io.Writer) {
-	verdicts := c.gen.Verdicts()
-	for _, tree := range c.gen.Trees() {
-		fmt.Fprintf(w, "route tree %s\n", c.rel(tree.Root))
-		navigable, views := 0, 0
-		for _, p := range tree.Pages {
-			verdict := pageVerdict(p, verdicts)
-			if strings.HasPrefix(verdict, "view") {
-				views++
-			}
-			if verdict == viewNavigable {
-				navigable++
-			}
-			fmt.Fprintf(w, "%s  %s  %s\n", p.Pattern, p.Component, verdict)
-			if verdict == viewNavigable {
-				for _, note := range verdicts[p.Component].Notes {
-					fmt.Fprintf(w, "  note: the view reads %s: its whole result and every branch that depends on it reach the browser on a navigation\n", note)
-				}
-			}
-		}
-		fmt.Fprintf(w, "pages: %d; view, navigable: %d; view, server navigation: %d; server: %d (views navigate after ui.ServerNavigation(false) only)\n",
-			len(tree.Pages), navigable, views-navigable, len(tree.Pages)-views)
-	}
-}
-
-// viewNavigable is the verdict of a page whose view navigates in the
-// browser.
-const viewNavigable = "view; navigable"
-
-// pageVerdict returns the verdict of the page p: "view; navigable" for a
-// page whose view navigates in the browser, its reads known before
-// rendering; "view; server navigation: " and why, for a page whose view
-// serves the development check while its navigations go through the
-// server; or "server: " and what keeps the server rendering it alone. A
-// page without a verdict is no template: the page check judges every page
-// template of a package generated.
-func pageVerdict(p routes.Page, verdicts map[string]templgen.Verdict) string {
-	v, templ := verdicts[p.Component]
-	switch {
-	case !templ:
-		return "server: " + templgen.StopGoFunction
-	case v.Stop == templgen.StopServer:
-		return "server: " + v.Stop
-	case !p.Region:
-		return "server: " + templgen.StopNoRegion
-	case v.Stop != "":
-		return "server: " + v.Stop
-	case v.Navigation != "":
-		return "view; server navigation: " + v.Navigation
-	}
-	return viewNavigable
-}
-
-// generateAll is command.generateAll for a new command.
-func generateAll(ctx context.Context, roots []string, wd string, stderr io.Writer) (written []string, ok bool) {
-	return newCommand(wd, stderr).generateAll(ctx, roots)
 }
 
 // newCommand returns a command run as if started in the directory wd,
@@ -140,7 +101,11 @@ func newCommand(wd string, stderr io.Writer) *command {
 	if resolved, err := filepath.EvalSymlinks(wd); err == nil {
 		wd = resolved
 	}
-	return &command{wd: wd, stderr: stderr, gen: templgen.NewRun()}
+	c := &command{wd: wd, stderr: stderr, gen: templgen.NewRun(), strict: universalRule}
+	if c.strict {
+		c.gen.UniversalRule()
+	}
+	return c
 }
 
 // generateAll generates the templates and route handlers below roots, and
@@ -157,24 +122,15 @@ func newCommand(wd string, stderr io.Writer) *command {
 // unwritten. When ctx ends, generation stops between packages and nothing
 // more is written.
 func (c *command) generateAll(ctx context.Context, roots []string) (written []string, ok bool) {
-	dirs := c.packageDirs(roots)
-	links, linkImports := c.treeLinks(dirs)
-	for dir := range links {
-		if !slices.Contains(dirs, dir) {
-			dirs = append(dirs, dir)
-		}
-	}
-	slices.Sort(dirs)
-	g, err := newGraph(dirs, linkImports)
-	if err != nil {
-		c.fail(err)
+	dirs, g, results, failed := c.generateOnly(ctx, roots)
+	if g == nil {
 		return nil, false
 	}
-	results, failed := c.generate(ctx, g, links)
 	if ctx.Err() != nil {
 		c.fail(errors.New("templstack: interrupted; nothing written"))
 		return nil, false
 	}
+	defer c.summarize()
 	unwritten := c.unwritten(g, failed)
 	for _, dir := range dirs {
 		if unwritten[dir] {
@@ -194,17 +150,44 @@ func (c *command) generateAll(ctx context.Context, roots []string) (written []st
 			written = append(written, path)
 		}
 		c.removeStale(dir, results[dir])
+		// What the directory no longer is leaves no file behind: the root
+		// of a tree (its route handler), the links package of one, a root
+		// with styles/app.css.
 		if !isRoot(dir) {
-			c.removeStaleRoutes(dir)
+			c.removeGenerated(filepath.Join(dir, routes.FileName), routes.Header)
 		}
 		if results[dir][routes.LinksFileName] == nil {
-			c.removeStaleLinks(dir)
+			c.removeGenerated(filepath.Join(dir, routes.LinksFileName), routes.Header)
 		}
 		if results[dir][stylesCSS] == nil {
-			c.removeStaleStyles(dir)
+			c.removeGenerated(filepath.Join(dir, stylesCSS), stylesCSSHeader)
+			c.removeGenerated(filepath.Join(dir, stylesGo), stylesGoHeader)
 		}
 	}
-	return written, !c.failed
+	return written, !c.failed && !c.violated
+}
+
+// generateOnly generates the packages below roots in memory, as
+// generateAll does before it writes, and returns their directories, the
+// graph of their imports (nil when it cannot be made: the run failed), the
+// files of every package that succeeded, by directory, and the directories
+// that failed.
+func (c *command) generateOnly(ctx context.Context, roots []string) (dirs []string, g *graph, results map[string]map[string][]byte, failed map[string]bool) {
+	dirs = c.packageDirs(roots)
+	links, linkImports := c.treeLinks(dirs)
+	for dir := range links {
+		if !slices.Contains(dirs, dir) {
+			dirs = append(dirs, dir)
+		}
+	}
+	slices.Sort(dirs)
+	g, err := newGraph(dirs, linkImports)
+	if err != nil {
+		c.fail(err)
+		return dirs, nil, nil, nil
+	}
+	results, failed = c.generate(ctx, g, links)
+	return dirs, g, results, failed
 }
 
 // treeLinks computes the typed links of every route tree among dirs, by
@@ -297,6 +280,10 @@ func (c *command) generate(ctx context.Context, g *graph, links map[string][]byt
 			failed[dir] = true
 			continue
 		}
+		if isRoot(dir) && c.treeViolations(dir) {
+			failed[dir] = true // the tree is not written
+			continue
+		}
 		results[dir] = files
 	}
 	return results, failed
@@ -339,6 +326,12 @@ type command struct {
 	stderr io.Writer
 	gen    *templgen.Generator
 	failed bool
+	// strict refuses a route tree with a page that breaks the universal
+	// rule (universalRule); violations are those of the trees generated,
+	// and violated tells that strict refused one (violations.go).
+	strict     bool
+	violations []templgen.Violation
+	violated   bool
 	// noStyles leaves the stylesheet files out: withStyles returns the
 	// files unchanged, so the run needs no compiler (current_test.go).
 	noStyles bool
@@ -373,7 +366,13 @@ func (c *command) packageDirs(roots []string) []string {
 				return filepath.SkipDir
 			case d.Type()&fs.ModeSymlink != 0:
 				// A link is not followed: not a file to generate from, and
-				// not a directory to walk (WalkDir does not enter it).
+				// not a directory to walk (WalkDir does not enter it). A
+				// linked app.templ would still make its directory the root
+				// of a route tree (isRoot), one that gets no handler and
+				// whose pages nothing checks: refused.
+				if d.Name() == templgen.RootFile {
+					c.fail(fmt.Errorf("%s is a symbolic link, and links are not read: its route tree would get no handler and its pages no check; make it a file", c.rel(path)))
+				}
 				return nil
 			case !d.IsDir() && (strings.HasSuffix(d.Name(), templgen.TemplateExt) || templgen.IsOutput(d.Name()) || d.Name() == routes.FileName ||
 				d.Name() == routes.LinksFileName || d.Name() == stylesGo || d.Name() == stylesCSS):
@@ -412,7 +411,7 @@ func isRoot(dir string) bool {
 // temporary name starts with a dot: the walk and the watcher of templstack dev
 // ignore it.
 func (c *command) write(path string, content []byte) {
-	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, content) {
+	if old, err := readRegular(path); err == nil && bytes.Equal(old, content) {
 		return
 	}
 	if err := writeFile(path, content); err != nil {
@@ -497,40 +496,44 @@ func (c *command) removeLeftovers(dir string) {
 	}
 }
 
-// rel returns dir relative to the working directory, for messages.
+// rel returns dir relative to the working directory, for messages: a
+// control character in a name is written as text (visible), the line feed
+// too, so no name starts a line of its own.
 func (c *command) rel(dir string) string {
 	if r, err := filepath.Rel(c.wd, dir); err == nil {
-		return r
+		dir = r
 	}
-	return dir
+	return visible(dir, "")
 }
 
-// removeStaleRoutes removes the route handler of a directory that is no
-// longer the root of a tree, when it starts with the header the generator
-// writes, so a hand-written file is never lost.
-func (c *command) removeStaleRoutes(dir string) {
-	c.removeGenerated(filepath.Join(dir, routes.FileName))
-}
-
-// removeStaleLinks removes the links file of a directory that is no longer
-// the links package of a tree, as removeStaleRoutes does.
-func (c *command) removeStaleLinks(dir string) {
-	c.removeGenerated(filepath.Join(dir, routes.LinksFileName))
-}
-
-// removeGenerated removes the file at path when it starts with the header
-// of the route generator.
-func (c *command) removeGenerated(path string) {
-	content, err := os.ReadFile(path)
+// removeGenerated removes the file at path when it starts with header, the
+// one its generator writes, so a hand-written file is never lost.
+func (c *command) removeGenerated(path, header string) {
+	content, err := readRegular(path)
 	switch {
-	case errors.Is(err, os.ErrNotExist):
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errIrregular):
 	case err != nil:
 		c.fail(err)
-	case bytes.HasPrefix(content, []byte(routes.Header)):
+	case bytes.HasPrefix(content, []byte(header)):
 		if err := os.Remove(path); err != nil {
 			c.fail(err)
 		}
 	}
+}
+
+// errIrregular is readRegular's error for what is no regular file.
+var errIrregular = errors.New("not a regular file")
+
+// readRegular reads the file at path, also through a link, when it is a
+// regular file. A named pipe or a device at a generated file's name is not
+// read, which might never end: the command did not write it.
+func readRegular(path string) ([]byte, error) {
+	if info, err := os.Stat(path); err != nil {
+		return nil, err
+	} else if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: %w", path, errIrregular)
+	}
+	return os.ReadFile(path)
 }
 
 // below returns a function that reports whether a directory lies below dir.

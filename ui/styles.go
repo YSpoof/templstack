@@ -67,20 +67,30 @@ var errNoStylesheet = errors.New("ui.Styles: no stylesheet in this program; add 
 // development mode (TEMPLSTACK_DEV=1) the href is /_templstack/styles.css,
 // the same across rebuilds. In a program without a stylesheet the render
 // fails.
+//
+// A render writes it once, as Scripts (firstCall).
 func Styles() templ.Component {
-	return templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
-		stylesheet.Lock()
-		name := stylesheet.name
-		stylesheet.Unlock()
-		switch {
-		case name == "":
-			return errNoStylesheet
-		case render.Dev:
-			name = stylesFile
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		if !firstCall(ctx, func(hs *headState) *bool { return &hs.styles }) {
+			return nil
 		}
-		_, err := io.WriteString(w, render.StylesheetStart+name+`">`)
-		return err
+		return writeStyles(w)
 	})
+}
+
+// writeStyles writes what Styles writes.
+func writeStyles(w io.Writer) error {
+	stylesheet.Lock()
+	name := stylesheet.name
+	stylesheet.Unlock()
+	switch {
+	case name == "":
+		return errNoStylesheet
+	case render.Dev:
+		name = stylesFile
+	}
+	_, err := io.WriteString(w, render.StylesheetStart+name+`">`)
+	return err
 }
 
 // serveStyles answers a request for name, the path below AssetsPath, when
@@ -99,8 +109,7 @@ func serveStyles(rw http.ResponseWriter, r *http.Request, name string) bool {
 		notFound(rw, r)
 		return true
 	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		methodNotAllowed(rw, "GET, HEAD")
+	if !getOrHead(rw, r) {
 		return true
 	}
 	rw.Header().Set("X-Content-Type-Options", "nosniff")

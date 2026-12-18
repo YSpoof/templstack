@@ -9,22 +9,22 @@ explains them. Every entry was checked against the code.
 | --- | --- |
 | `X-Templstack-Page: BUILD` | response: a page the framework rendered, for `GET` and `HEAD`, with `Vary: X-Templstack-Navigate`; `docs/navigation.md`. Request: the build of the page on every request the runtime makes with `X-Templstack-Request: 1`; another build is answered 412 with the server's build, and the page reloads once; `docs/shards.md` |
 | `X-Templstack-Request: 1` | request: required on procedure calls, shard requests, resource requests and page data requests; `docs/server.md` |
-| `X-Templstack-Data: 1` | request, on a `POST` to a page's URL, ignored unless `ui.ServerNavigation(false)`: the page data request, `[[NAME, ARGS],...]` (1 to 32 reads), answered by a route tree's page with a view (else 404) with the resource endpoint's items and nothing of the page: a batch of endpoint calls, behind the checks of a resource request, the page's middleware, then each resource's own run against its endpoint's request; `docs/pageviews.md` |
+| `X-Templstack-Data: 1` | request, on a `POST` to a page's URL, ignored unless `ui.ServerNavigation(false)` or the page is `ssr=false`: the page data request, `[[NAME, ARGS],...]` (1 to 32 reads), answered by a route tree's page with a view (else 404) with the resource endpoint's items and nothing of the page: a batch of endpoint calls, behind the checks of a resource request, the page's middleware, then each resource's own run against its endpoint's request; `docs/pageviews.md` |
 | `X-Templstack-Frame`, `X-Templstack-Visitor` | request, beside `X-Templstack-Data: 1` and `X-Templstack-Navigate: 1`: a view navigation, with the frame digest and the visitor's tag of the page on screen; answered for a page whose view `pages.js` names, else as the page data request; `docs/pageviews.md` |
 | `X-Templstack-View: 1` | response of a view navigation: the page's layouts around an empty page region and the reads' results, which the view fills; without it, the page as its `GET` navigation answers it; `docs/pageviews.md` |
 | `X-Templstack-Token` | response of a shard request: the token of that render; `docs/security.md` |
 | `X-Templstack-Navigate: 1` | request: the runtime's fetch of a page; a page that redirects answers it with 204 and `X-Templstack-Redirect` in place of a 3xx, and a page answers without the module preload links; `docs/navigation.md`, `docs/redirects.md` |
 | `X-Templstack-Emit` | response of a procedure call, status 200 or 204: the events `cx.Emit` sent, `[["name","detail"],...]`; `docs/server.md` |
-| `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, which no click may ever use; a server may leave it out of its page views, but must answer it as any page fetch; `docs/navigation.md` |
+| `X-Templstack-Prefetch: 1` | request, beside `X-Templstack-Navigate: 1`: a page fetched ahead, on press by default, which a click may use or never; a server may leave it out of its analytics, not of its page views (most mouse clicks use one), and must answer it as any page fetch; `docs/navigation.md` |
 | `X-Templstack-Refresh: NAME,NAME` | response of a successful procedure call: the shards `cx.Refresh` named, which the browser renders again; those of `ui.Refreshes` whose render the answer carries too; `docs/shards.md`, `docs/singleflight.md` |
 | `X-Templstack-Refresh-Page: 1` | response of a successful procedure call, or the stay answer of a form submission of the runtime: `cx.RefreshPage` asks the browser to refresh the page in place, instead of the shards the answer names; `docs/refresh.md` |
-| `X-Templstack-Resources: NAME,NAME` | response of a successful procedure call, or the stay answer of a form submission of the runtime: the resources `cx.Refresh` named, which the browser asks for again for every set of arguments the page shows; `docs/resources.md` |
+| `X-Templstack-Resources: NAME,NAME` | response of a successful procedure call, or the stay answer of a form submission of the runtime: the resources `cx.Refresh` named, which the browser asks for again for every set of arguments the page shows that the answer does not carry (`ui.Refreshes`): a call's answer `{"result": ..., "shards": [...], "resources": [...], "live": [[NAME, GEN],...]}`, `live` the generation of each live resource that rode, read before its reads, each member only when it carries something; `docs/resources.md`, `docs/singleflight.md` |
 | `X-Templstack-Poll: MS` | response of a shard request, 200 or unchanged 204: the wait before the next poll that `ui.PollIn` asked for, 0 (stop) or 1000 to 86400000; `docs/shardoptions.md` |
 | `X-Templstack-Digest` | response of a successful shard request: the digest of its content, 22 characters of base64url. Request: the digest of the content the page shows, sent while the instance's values are those it was rendered for; the same digest is answered 204 without a body; `docs/shards.md` |
 | `X-Templstack-Redirect` | response, status 204: the destination of a redirect, for a page fetched with `X-Templstack-Navigate: 1`, a procedure call, a shard or resource request or a form submission; `docs/server.md` |
 | `X-Templstack-Live: reconnect` | response, any status, whose request started a session (`ui.StartSession`) or ended one it carried (`ui.EndSession`): the page makes its live connection again, which keeps the audience it started with; not acted on for the live connection's own answer; the other live connections of the session the request carried, in this process, get `["reconnect"]`; `docs/liveshards.md`, "Audiences" |
 | `X-Templstack-Attach` | request of a stream declared with `ui.Restart`: `CONN.ID`, the page's live connection and the stream's id, from 1 to 2^31 - 1; its values then arrive on the connection. Response: `attached` (200, empty body), or with 409 `stale` (connection unknown, ended or of another session) or `full` (32 streams); `docs/streams.md`, `docs/liveshards.md` |
-| `X-Templstack-Stay` | response of a form submission of the runtime, status 204: `1` after `cx.Stay()`, `keep` after `cx.Stay(ui.KeepValues)`; the page stays; status 200 `application/json` `{"shards": [...]}` when it carries the render of shards (`ui.Refreshes`, `docs/singleflight.md`); `docs/forms.md` |
+| `X-Templstack-Stay` | response of a form submission of the runtime, status 204: `1` after `cx.Stay()`, `keep` after `cx.Stay(ui.KeepValues)`; the page stays; status 200 `application/json` `{"shards": [...], "resources": [...], "live": [[NAME, GEN],...]}` when it carries the render of shards or the results of resources (`ui.Refreshes`, `docs/singleflight.md`), `live` the generations of the live resources among them, each member only when it carries something; `docs/forms.md` |
 | `X-Templstack-Flash` | response of a procedure call or a form submission of the runtime, status 2xx or 422, that does not redirect: the flash of `ui.Flash`: `kind:text` form-encoded as Go's `url.QueryEscape` writes it (a space as `+`, every byte but `A-Z a-z 0-9 - _ . ~` as `%XX`); the runtime decodes it and dispatches `templstack:flash` with `detail: { kind, text }`, which a page script reads instead of the header; `docs/sessions.md` |
 
 ## Attributes and markers
@@ -40,17 +40,17 @@ explains them. Every entry was checked against the code.
 | `data-templstack-exprs`, `data-templstack-pages` | on the script element: the content names of the two code files, `exprs-X.js` and `pages-X.js`, that the runtime loads; `docs/middleware.md` |
 | `data-templstack-dev` | on the script element with `TEMPLSTACK_DEV=1`: the start; `docs/dev.md` |
 | `data-templstack-worker` | on the script element of a page under the tree's `ServiceWorker`: the runtime registers the service worker; `docs/serviceworker.md` |
-| `data-templstack-visitor` | on the script element of a page with a session (or a name `ui.SnapshotVisitor` gave): the visitor's tag, under which the runtime keeps snapshots and by which it decides that a layout stays on screen and whether the layout's live shards and `LiveState` values leave the frame comparison; `docs/security.md`, "Snapshots", `docs/layouts.md` |
+| `data-templstack-visitor` | on the script element of a page with a session (or a name `ui.SnapshotVisitor` gave): the visitor's tag, under which the runtime keeps snapshots and by which it decides that a layout stays on screen and whether the layout's live shards and `LiveState` values leave the frame comparison; `docs/securitystorage.md`, "Snapshots", `docs/layouts.md` |
 | `data-templstack-reload` | on a link or ancestor: always a normal load; `docs/navigation.md` |
 | `data-templstack-replace` | on a link, GET form or ancestor: the navigation in place replaces the current entry; `docs/navigation.md` |
 | `data-templstack-noscroll` | on a link, GET form or ancestor: the destination keeps the scroll position; `docs/navigation.md` |
-| `data-templstack-preload` | `hover`, `visible` or `off`: prefetch; `docs/navigation.md` |
+| `data-templstack-preload` | `hover`, `visible` or `off`: prefetch; without it a link is fetched on press, `off` stops that too; `docs/navigation.md` |
 | `data-templstack-pending` | set by the runtime: on the link being followed in place, and on the `html` element once a navigation in place has lasted 200 ms; `docs/navigation.md` |
 | `data-templstack-stored` | set by the runtime on the `html` element once a page is bound, after it read storage signals (`LocalStorage`, `SessionStorage`): CSS hides until then what would show the server's initial value; `docs/storedstate.md` |
 | `data-templstack-busy` | set by the runtime on the `html` element once procedure calls, streams, shard or resource requests or form submissions have been under way without a break for 200 ms, removed when none is; not for a shard's poll (`Every`) or live refresh, a live connection, or the first load of a deferred or lazy shard, nor for a navigation in place (`data-templstack-pending`); see below |
 | `data-templstack-current` | `exact`, `prefix` or `off` on a link or ancestor: how links to the page on screen get `aria-current`; `docs/navigation.md` |
 | `aria-current="page"` | set by the runtime on links to the page on screen, unless the link has `aria-current` already; `docs/navigation.md` |
-| `data-templstack-transition` | on `html`, a link, a form or an ancestor: navigations in place run in a view transition of type `forward` or `back`; on an element around a shard (not `html`): its updates, of type `shard`; `off` wins; `docs/navigation.md`, `docs/shards.md` |
+| `data-templstack-transition` | on `html`, a link, a form or an ancestor: navigations in place run in a view transition of type `forward` or `back`; on an element around a shard (not `html`): its updates, of type `shard`; `off` wins; `docs/transitions.md` |
 | `data-templstack-keep` | written by `{ Keep()... }` (the render's token) or `{ Keep("class", ...)... }` (the token, then the names; package `rx`) on an element with an `id` or `data-templstack-key`: the whole element, or those attributes, keep the visitor's version when a shard renders again or a navigation in place leads to a page that marks the same element; a mark without the token of its render is ignored; `docs/shards.md`, `docs/navigation.md` |
 | `data-templstack-key` | on an element in a shard: its key among its siblings when the shard renders again (else its `id`); `docs/shards.md` |
 | `data-templstack-live` | set by the runtime on the `html` element of a page that holds a live connection (live shards, server events, restarting streams): `connecting`, `open`, or the cause of the last end, `reconnect`, `hidden`, `shutdown`, `lost`, `capped` or `refused`: the documented signal of the connection's state for styles and scripts, with no event; `docs/liveshards.md` |
@@ -105,17 +105,17 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | `runtime-HASH/NAME` | the runtime directory, which `@ui.Scripts()` loads: HASH names the runtime's modules (24 hexadecimal digits, the same in every mode and in every build of one framework version); its modules are cached for a year (`Cache-Control: public, max-age=31536000, immutable`); `exprs.js` and `pages.js` there are those of the plain paths, revalidated; another HASH, a deeper path or an unknown name answers 404 with `Cache-Control: no-store` |
 | `runtime-HASH/exprs-X.js`, `runtime-HASH/pages-X.js` | the handler's `exprs.js` and `pages.js` under the names a page loads them by (X: the first 24 hexadecimal digits of the SHA-256 of the file, its ETag), cached for a year like the modules; an X of other content (an older build's, another tree's) answers 404 with `no-store`; a `ui.Page` mounted outside the tree's handler, in a program with trees, loads the plain names instead |
 | `runtime-HASH/code-ID.js` | `GET`: the code of the packages behind a directory's middleware, unless the middleware is marked `publiccode` (ID: 24 hexadecimal digits of the SHA-256 of the directory's import path), only through that directory's whole chain; `Cache-Control: private, no-cache` (a `no-store` the middleware set stays); `ui.CodeRequest(r)` tells such a request; a name of no module of the handler's tree answers 404 with `no-store`; `docs/middleware.md`, Code behind middleware |
-| `runtime-HASH/view-X.js` | the view of a page, with `TEMPLSTACK_DEV=1` or `ui.ServerNavigation(false)`, else 404 with `no-store`: of a package outside guarded middleware, public and immutable once views navigate (X: 24 hexadecimal digits of the SHA-256 of the module); of a guarded one, through that chain, `Cache-Control: private, no-cache`, revalidated by its ETag (X: of the directory and the view's key, as a code module's: no hash of its text); with `TEMPLSTACK_DEV=1` alone every view is served `private, no-cache`; `docs/pageviews.md` |
+| `runtime-HASH/view-X.js` | the view of a page, with `TEMPLSTACK_DEV=1`, `ui.ServerNavigation(false)` or for an `ssr=false` page's view, else 404 with `no-store`: of a package outside guarded middleware, public and immutable once views navigate (X: 24 hexadecimal digits of the SHA-256 of the module); of a guarded one, through that chain, `Cache-Control: private, no-cache`, revalidated by its ETag (X: of the directory and the view's key, as a code module's: no hash of its text); with `TEMPLSTACK_DEV=1` alone every view is served `private, no-cache`; `docs/pageviews.md` |
 | `runtime-HASH/recover.js` | a classic script, cached for a year like the modules, that `@ui.Scripts()` writes deferred before the runtime's element, but in the answer to a POST: it reloads the page once when the runtime fails to load; `docs/navigation.md` |
 | `runtime.js` and the other modules | the browser runtime, from `browser/`, revalidated on every use |
 | `exprs.js` | the JavaScript of the reactive expressions the handler's route tree serves, but those behind middleware not marked `publiccode`, which are in code modules (`docs/trees.md`, "What a handler serves"); in a program without trees every one; `docs/security.md` |
-| `pages.js` | the page list of the handler's route tree for navigation, with `!` entries for paths never a page; `docs/navigation.md` |
+| `pages.js` | the page list of the handler's route tree for navigation, with `!` entries for paths never a page; `docs/navigation.md`; `export const views` (with `ui.ServerNavigation(false)`, else only the `ssr=false` pages' views), `export const slash = true` after it for a tree whose addresses end in a slash, and `export const csr`, the patterns of the `ssr=false` pages, absent when none; `docs/pageviews.md` |
 | `call/NAME` | `POST`: procedure NAME; `docs/server.md` |
 | `shard/NAME` | `POST`: shard NAME renders again; `docs/shards.md` |
 | `resource/NAME` | `POST`: resource NAME for 1 to 32 argument sets, `[[ARGS...],...]`, answered `[[TYPE, VALUE] or [STATUS],...]`; `docs/resources.md` |
-| `live` | `POST`: the live connection of a visible page with live shards, server event handlers or restarting streams, answered by `application/x-ndjson` frames; `docs/liveshards.md` |
+| `live` | `POST`: the live connection of a visible page with live shards, live resources, server event handlers or restarting streams, answered by `application/x-ndjson` frames (`["resource", NAME, GEN]` for a live resource; the open and names frames end with the live resources kept when the body listed `resources`); `docs/liveshards.md`, `docs/resources.md` |
 | `live/detach` | `POST` `{"conn": CONN, "streams": [ID]}`: stops attached streams of that connection, 204; `docs/liveshards.md` |
-| `live/names` | `POST` `{"conn": CONN, "token": TOKEN, "shards": {...}, "events": [...]}`: changes that connection's names in place, each checked as at its start; 204 and a `names` frame with TOKEN on the connection, 409 for a connection unknown, ended, of another session or with an update under way; `docs/liveshards.md` |
+| `live/names` | `POST` `{"conn": CONN, "token": TOKEN, "shards": {...}, "resources": {...}, "events": [...]}`: changes that connection's names in place, each checked as at its start; 204 and a `names` frame with TOKEN on the connection, 409 for a connection unknown, ended, of another session or with an update under way; `docs/liveshards.md` |
 | `stream/NAME` | `POST`: stream NAME, answered by `application/x-ndjson` frames; `docs/server.md` |
 | `dev/events` | event stream, only with `TEMPLSTACK_DEV=1`; `docs/dev.md` |
 | `styles-HASH.css` | the built stylesheet, cached for a year; another `HASH` answers 404; `docs/styles.md` |
@@ -124,8 +124,9 @@ and `ui.Assets()` answers it with 404 (`docs/routing.md`, Requests).
 | `serviceWorkerBuild.js` | under the tree's `ServiceWorker` (`ui.ServiceWorker` without trees) only: `version`, `buildFiles` (the stylesheet, the tree's own `exprs-X.js` and `pages-X.js`), `publicFiles`, `runtimeFiles` (the runtime's modules, never a code module), `integrity`; `docs/serviceworker.md` |
 
 A submission in place of a form declared with `ui.Refreshes` adds the pair
-`_shards` to its body, the requests of the shards' instances
-(`docs/singleflight.md`); a field's name never starts with `_`.
+`_shards` to its body, the requests of the shards' instances, and
+`_resources`, the resources' sets the page shows (`docs/singleflight.md`);
+a field's name never starts with `_`.
 A form's submission is a `POST` to its page's own URL with `_form` (and
 `_key` for an instance); the hooks of direct uploads add
 `_upload=begin|sign|complete|abort` with a JSON body, so `_upload` is a
@@ -168,12 +169,15 @@ behind a load balancer needs session affinity or a cut-over
 
 ## Directives
 
-Each stands in the comment block above a declaration (`docs/routing.md`).
+Each stands in the comment block above a declaration (`docs/routing.md`),
+but for `//templstack:static`. In a route tree, a comment that starts with
+`//templstack:` and another word is an error of `templstack generate`
+(`unknown directive //templstack:WORD`).
 
 | Directive | Words |
 | --- | --- |
-| `//templstack:page` | none, `root` or `bare` |
-| `//templstack:server` | none; beside `//templstack:page`, or above the package clause for that directory's pages: no view (`docs/pageviews.md`) |
+| `//templstack:page` | none, `root` or `bare`, and none, `ssr=false` or `csr=false` (the page mode, `docs/pageviews.md`), in any order |
+| `//templstack:server` | its reason, free words, optional (`todo:` starts the one `-mark` writes); beside `//templstack:page`, or above the package clause for that directory's pages: no view (`docs/pageviews.md`); a page that is not universal needs it (`docs/structure.md`, "The universal rule"); in the doc comment of a component: the browser never renders it, and a universal page that calls it stops |
 | `//templstack:layout` | none, `root` or `bare` |
 | `//templstack:error` | none; `func(status int)` |
 | `//templstack:param NAME TYPE` | a line of its own, in a file of the directory |
@@ -182,25 +186,86 @@ Each stands in the comment block above a declaration (`docs/routing.md`).
 | `//templstack:handler` | `METHODS [open]`: upper-case methods, `open` last: `POST open` |
 | `//templstack:links` | none; above the package clause of a package without pages, which gets `links_templstack.go` |
 | `//templstack:slash` | none; above the package clause of a file of the root package, once per tree: the tree's page addresses end in `/`, the other form answers 308 (`docs/routing.md`, Trailing slash) |
+| `//templstack:static` | none; inside a template, alone on the line before an `if`, `for` or `switch`: the structure is rendered once, on the server (`docs/structure.md`, "Opt-out") |
 | `//templstack:middleware` | none, or `publiccode`; above `func(next http.Handler) http.Handler`, one per directory: runs before what the directory and those below serve, the code module of their packages included; `publiccode` leaves their code in the public `exprs.js` (no module) for a middleware that guards nothing, refused below a middleware that guards code (`docs/middleware.md`, Code behind middleware) |
 
 ## `templstack generate -explain`
 
 After generating, prints for each route tree one line per page, sorted by
-pattern: `PATTERN  COMPONENT  view` for a page with a view
-(`docs/pageviews.md`), or `PATTERN  COMPONENT  server: WHAT (at FILE:L:C)`, the
-first thing that keeps it rendered by the server only; then `pages with a
-view: N of M (used by the development check only)`. Under a page with a view,
-one line per resource read its view evaluates itself: `note: the view reads R
-(at FILE:L:C), which the server alone reads today: ...`. The stops beyond a
+pattern, `PATTERN  COMPONENT  MODE`: `SSR+CSR` for a page whose view navigates
+in the browser (`docs/pageviews.md`), `SSR+CSR; CSR navigation through the
+server: WHY` for one whose view navigates through the server, `CSR,
+ssr=false: the browser renders the first load`, `SSR, csr=false: no runtime`,
+or `SSR: WHAT (at FILE:L:C)`, the first thing that keeps it rendered by the
+server only (`SSR: //templstack:server REASON` for a marked page); then `pages: N;
+SSR+CSR: N (N navigate through the server); ssr=false: N; csr=false: N;
+server: N (views navigate after ui.ServerNavigation(false) only); marked
+//templstack:server: N (todo: N); not universal: N`. After every tree:
+`universal rule: N of N pages universal; N marked //templstack:server (N
+todo); N not universal; components marked //templstack:server: N`.
+Under a navigable page, one line per resource read its view evaluates
+itself: `note: the view reads R (at FILE:L:C): its whole result and every
+branch that depends on it reach the browser on a navigation`. The stops beyond a
 block's (`docs/structure.md`): `//templstack:server`; `a page function written
-in Go`; `no page region (the page has no layout)`; `parameter X has type T,
+in Go`; `parameter X has type T,
 whose UnmarshalText runs only on the server`; `parameter X is optional (*T):
 pointers do not travel`; `parameter X has type T; a view takes string, int or
-[]string`; `reads X, a package variable: the browser has no value for it; read
-it through a resource`; `uses X, a T, which a page view cannot hold yet`;
+[]string`; `reads X, a package variable: the browser has no value for it; use
+a constant, a parameter or a resource`; `uses X, a T, which a page view cannot hold yet`;
+`holds the shard X, whose declaration the generator cannot read: declare it
+in its package as var X = ui.NewShardN("name", Component, options), or assign
+it so once in a func init`;
 `multiplies floating-point values: a page's view does not change the Go of the
 page`; `the view builder failed here (a defect: please report): ...`.
+
+`-explain=all` lists, under each page, every stop instead of the first:
+`CLASS  WHAT (at FILE:L:C)`, with `in A > B` for a stop in the body of a
+component of another file or package of the module the page calls (each
+followed once; one of another module is not), then, per tree,
+`pages with a view: N of N; marked: N (todo: N)` and on how many pages each
+class stands. `-explain=all -json` prints one JSON object per page instead:
+`tree`, `pattern`, `component`, `verdict`, `reason` (the words after the
+page's `//templstack:server`) and `stops`, each with `class`, `text`,
+`file`, `line`, `col`, `calls` (the component a call names) and `under`. `-json` without `-explain=all` is a usage error (exit status 2, nothing
+generated). Names, reasons and messages are printed with control characters as
+`\u00XX` and invalid bytes as `\xXX` (`docs/dev.md`). The classes are in `internal/templgen/pagestops.go`: `callee` (a
+call of a component of another file or package whose body stops; the
+callee's own stops are listed below it), `goComponent` (a component written
+in Go), `unresolved` (its package does not generate), `guarded` (behind
+middleware the caller is not behind), `uiHead` (`ui.Scripts` or `ui.Styles`
+in a block), `headBlock` (`ui.Head` in a block), `headChild` (a child of `ui.Head`
+the server refuses, a key that is not a constant, a reactive value), `shard`
+(a placement in a block), `shardDecl` (a shard whose declaration the
+generator cannot read), `eventName` (a server event whose name the
+generator cannot read), `shardFallback`, `query`, `storage` and `snapshot`
+(declared in a block), `csrFalse` (a csr=false page, which has no view),
+among others; `docs/migration.md`, section 2, lists every class with what
+stops it and what to write instead. Stops in the arguments
+of a call of a component of another file are listed too.
+
+After the route trees, `-explain` prints a section per package generated,
+whether blocks and views of other files and packages render each of its
+components in the browser:
+
+```
+components of example.com/app/kit
+Badge  browser
+Greet  server: has an expression the browser cannot run: ... (at kit/kit.templ:29:7)
+Names  browser (views only: has a block)
+components rendered in the browser: 5 of 6
+```
+
+## `templstack generate -mark`
+
+`templstack generate -mark [directory...]` generates in memory, and when
+the only problems are pages that break the universal rule
+(`docs/structure.md`), writes `//templstack:server todo: CLASSES` on the
+line above each such page's declaration (`templ Name(` or `func Name(`),
+CLASSES being the page's stop classes in source order (`goPage` for a page
+written in Go). It prints `marked FILE:LINE NAME: todo: CLASSES` per page and
+`templstack: marked N pages; generating again`, then generates as
+`templstack generate` does, whose exit status it returns. Any other problem:
+printed, exit status 1, no file edited. With `-explain` it is a usage error.
 
 ## Files the tools write
 
@@ -208,6 +273,13 @@ page`; `the view builder failed here (a defect: please report): ...`.
   a route tree, which declares `Handler()`, `Serves(r)` (whether the tree has
   something of its own for r's path, `docs/routing.md`) and
   `ServiceWorker(next, ui.Worker)` (`docs/serviceworker.md`): commit both (`docs/dev.md`).
+- `templstack_forms_templ.go` in each package other than a `main` with a
+  component whose browser form builds: it registers each such form's
+  fingerprint (`RegisterForms`). A block or a view that copied a component of
+  another package records the fingerprint in its `RegisterUses`; start-up
+  panics with "generate both packages in one run" when the two differ, so a
+  markup change of a component with only its own package generated again is
+  refused. No template may be named `templstack_forms.templ`. Commit it.
 - `.templstack/dev/app`, and `app.new` while building: `templstack dev`'s binary.
 - `.templstack-*.tmp`: a file being written, gone after the rename.
 - `styles_templstack.css` and `styles_templstack.go` in the root of a route tree
@@ -245,7 +317,7 @@ content security policy (`docs/security.md`); it does not change the head
 digest.
 
 - `github.com/yspoof/templstack/ui`, only what an application writes by hand: `Assets`, `AssetsPath`,
-  `Cx`, `Head` (`docs/templates.md`), `NewContext`, `NewProc0` to `NewProc3`, `NewShard0` to `NewShard3`,
+  `Cx`, `Head` (`docs/templates.md`), `Lang(tag)`, the language of the default document, `en-US` by default (`docs/layouts.md`), `NewContext`, `NewProc0` to `NewProc3`, `NewShard0` to `NewShard3`,
   `NewResource0` to `NewResource3` and `Resource0` to `Resource3` (`docs/resources.md`),
   `NotFound`, `Page`, `Proc0` to `Proc3`, `RegisterPages`, `Request`, `Script` (`docs/files.md`), `Scripts`,
   `ServerNavigation(only bool)`, experimental, `true` by default; `false`
@@ -265,20 +337,22 @@ digest.
   `Shard0` to `Shard3` have `Defer(args..., fallback)`, which places the shard
   and loads it once the page is bound, `Lazy(args..., fallback)`, which loads
   it when its fallback nears the viewport, and `Refresh`, in event handlers and `Effect`
-  functions; `Shard` is any of them, what `Refreshes` takes, and `Refreshable` is
-  a `Shard` or a resource, what `Cx.Refresh` takes in a procedure
-  (`docs/shardoptions.md`). `ResourceOption`, made by `Debounce(d)`, is passed
-  after the function to `NewResource0` to `NewResource3` (`docs/resources.md`). `ShardOption`, made by `Debounce(d)`, `Every(d)` and
+  functions; `Shard` is any of them, and `Refreshable` is
+  a `Shard` or a resource, what `Cx.Refresh` and `Refreshes` take in a procedure
+  (`docs/shardoptions.md`). `ResourceOption`, made by `Debounce(d)` and
+  `Live(...LiveOption)`, is passed after the function to `NewResource0` to
+  `NewResource3` (`docs/resources.md`, "Live"). `ShardOption`, made by `Debounce(d)`, `Every(d)` and
   `Live(...LiveOption)`, is passed after the function to `NewShard0` to
   `NewShard3` (`docs/shardoptions.md`); `Reconnect(d) LiveOption`, `d` from 1 s
   to 30 s, bounds the wait of a page after a lost live connection (default
   30 s).
-  `Invalidate(s Shard)` renders a live shard again on every visible page
-  that shows it, from any goroutine, whatever the page's audience
-  (`docs/liveshards.md`). `Audience(fn func(ctx context.Context) string)
-  LiveOption` scopes a live shard's frames: `fn` names whom a page belongs to
-  (an account's id), `""` for no one; `InvalidateFor(s Shard, audience
-  string)` renders it again only on the pages of that audience
+  `Invalidate(it Refreshable)` renders a live shard again, or makes a live
+  resource asked for again, on every visible page that shows it, from any
+  goroutine, whatever the page's audience (`docs/liveshards.md`,
+  `docs/resources.md`). `Audience(fn func(ctx context.Context) string)
+  LiveOption` scopes a live shard's or resource's frames: `fn` names whom a
+  page belongs to (an account's id), `""` for no one; `InvalidateFor(it
+  Refreshable, audience string)` reaches only the pages of that audience
   (`docs/liveshards.md`, "Audiences"). `PollIn(d)` in a
   polled shard's render sets the wait before its next poll (`docs/shardoptions.md`).
   `TrustOrigin(origin string) error` covers procedures, shards and protected
@@ -305,8 +379,8 @@ digest.
   `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
   Browser calls: `CopyText` (awaited, a `bool`), `After`, `AfterKeyed` (one timer per key for the page's handlers), `Vibrate`, `PostToWorker`, `ExitFullscreen` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
   Procedure options (`ProcOption`) of `NewProc0` to `NewProc3`: `Refreshes`
-  (a `RefreshOption`, also a `FormOption`), the shards whose render the
-  answer may carry (`docs/singleflight.md`), and the call policy, `CallPolicy`
+  (a `RefreshOption`, also a `FormOption`), the shards and resources whose
+  new content the answer may carry (`docs/singleflight.md`), and the call policy, `CallPolicy`
   with `Overlap` (default), `Drop`, `Latest`, `Queue` (`docs/server.md`).
   Events: `Cx.Emit` (`docs/server.md`). Server events: `Event` (a string
   type), `NewEvent(name string, options ...LiveOption) Event`, with at most
@@ -384,9 +458,18 @@ digest.
   (`docs/reactivity.md`).
   A reactive expression may also call `strings.HasPrefix`, `HasSuffix`,
   `Contains`, `Index`, `ReplaceAll`, `Split`, `TrimSpace`, `Join`,
-  `strconv.Itoa`, the functions of its own package and the exported
-  functions of the other packages of its module
+  `ToUpper`, `ToLower`, `strconv.Itoa`, `url.QueryEscape`,
+  `url.PathEscape`, `templ.URL`, the functions of its own package and the
+  exported functions of the other packages of its module
   (`docs/expressions.md`).
+- `github.com/yspoof/templstack/format`, imported by name: `Date(ms, layout,
+  offset)` with the layouts `ISODate`, `ISODateTime`, `DMY`, `DMYHM`, `MDY`,
+  `HM`, `HMS`, `DateLongPT`, `DateShortPT`, `MonthYearPT`, `WeekdayPT`,
+  `DateLongEN`, `DateShortEN`, `MonthYearEN`, `WeekdayEN`; `Number(n, style)`,
+  `Decimal(units, places, style)`, `Fixed(f, places, style)` with the styles
+  `PT`, `EN`, `Plain`; `Money(cents, currency)` with `BRL`, `USD`;
+  `Plural(n, one, other)`; `UpperFirst(s)`. The same text on the server and
+  in a reactive expression, `""` outside the domain (`docs/format.md`).
 - `github.com/yspoof/templstack/on`, imported by name: `on.Click`, one function per standard event,
   named after it in Go's mixed caps (`DblClick`, `KeyDown`, `FocusIn`);
   `on.Event("my-event", h)` for a custom event, `on.Window(on.Event(ev, h))`
@@ -427,7 +510,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | `Client.Refresh(p, args...) *Answer` | a shard's placement rendered again, with its arguments or new ones; scoped signals sent empty |
 | `Client.Resource(resource, args...) *Answer` | one set of the declared resource read through its endpoint; `Value` reads the result, `Status` is the set's status for `[STATUS]` |
 | `Client.PageData(path, reads...) *Answer`, `Read(resource, args...)`, `Answer.Item(i)` | the page data request of the page at path with the reads, and its item i, read as `Resource`'s answer (`docs/pageviews.md`) |
-| `Client.HasView(pattern) bool` | whether the page of that route pattern (`/posts/{id}`, `/`) has a view; a pattern no tree has fails the test |
+| `Client.HasView(pattern) bool` | whether the page of that route pattern (`/posts/{id}`, `/`) has a view, in the tree the client's handler serves it from; a pattern that tree does not have fails the test |
 | `Embedded[T](page, resource, args...) (T, bool)` | the result a page or shard answer carries for the resource and arguments, and whether it carries one (only for a read the browser follows) |
 | `Client.Submit(page, form, values, options...) *Answer` | a form submitted from `page`, without JavaScript or with `InPlace()` |
 | `Client.Do(r) *Answer` | any other request, made to the client's origin (HTTPS to `localhost` for `New`) |
@@ -455,6 +538,7 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | request body, procedure or shard | 1 MiB, 1048576 bytes (`docs/server.md`) |
 | shard instances a call or a submission in place carries | 16, rendered for one POST, which middleware that limits by request counts once; their ids and values are the visitor's (`browser/testdata/procedures.json`, `docs/singleflight.md`) |
 | argument sets in one resource request | 32, each once, run in order with a Cx each; the body is limited as a procedure's (`docs/resources.md`) |
+| resource sets a call or a submission in place carries | 32 in all, each once, of resources it declares with `ui.Refreshes`, run behind each resource's own middleware, once per resource (`browser/testdata/procedures.json`, `docs/singleflight.md`) |
 | argument sets of a resource kept in the browser that no template shows | 256 per resource name, the oldest dropped first (`maxUnshown` of `browser/resource.js`) |
 | elements and fields in one value | 100000 |
 | nesting of slices and structs | 8 levels |
@@ -488,11 +572,11 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | a shard's debounce | 1 ms to 10 s (`browser/testdata/shards.json`) |
 | a shard's polling interval | 1 s to 24 h; after failures at most 8 times it |
 | a wait `ui.PollIn` asks for | 0, or 1 s to 24 h, clamped (`pollMinMs`, `pollMaxMs` of `browser/testdata/shards.json`) |
-| a live shard's generation in its marker, `live=GEN` | 0 to 2^53 - 1 (`liveGenMax`) |
-| live connections, names per connection (shards and events), body | 1000, 64 (`liveNames`), 64 KiB (`docs/liveshards.md`) |
+| a live shard's generation in its marker, `live=GEN`, and a live resource's in the signal table's member `l`, `[NAME, GEN]` | 0 to 2^53 - 1 (`liveGenMax`) |
+| live connections, names per connection (shards, resources and events together), body | 1000, 64 (`liveNames`), 64 KiB (`docs/liveshards.md`) |
 | server events: a detail, frames queued per connection | 256 bytes, 64 (`liveQueued`; beyond, the connection ends as lost) (`docs/serverevents.md`) |
 | attached streams per connection, a detach, a value line | 32 (`liveStreams`), 32 ids and 1 KiB, the stream frame limit and 32 bytes (`docs/streams.md`) |
-| live frames: per shard, a line, ping, maximum age | one per 100 ms (`liveFrameMs`), the same per audience, 4 KiB (`liveLineBytes`), 15 s, 10 min plus up to a tenth |
+| live frames: per shard or resource, a line, ping, maximum age | one per 100 ms (`liveFrameMs`), the same per audience, 4 KiB (`liveLineBytes`), 15 s, 10 min plus up to a tenth |
 | updates of a live connection's names | one checked at a time, 409 beyond; the page waits 15 s for the answer (`docs/liveshards.md`, `namesWait` of `browser/live.js`) |
 | a live shard's audience, generations of its audiences | 256 bytes, 100 000 per shard (`docs/liveshards.md`, "Audiences") |
 | frame-caused shard requests under way per page | 4 (`liveRequests`) |
@@ -502,7 +586,19 @@ Package `github.com/yspoof/templstack/ui/uitest`, for an application's tests;
 | snapshots: a record, records per tab | 65 536 characters, 50 (`browser/testdata/limits.json`) |
 | storage signals: the JSON text of a key | 65 536 characters (`browser/testdata/limits.json`) |
 
-The numbers of the rows for the request body and for elements, nesting, signals and the type descriptor are those of `browser/testdata/limits.json`; the single-flight row's is that of `browser/testdata/procedures.json`.
+The numbers of the rows for the request body and for elements, nesting, signals and the type descriptor are those of `browser/testdata/limits.json`; the single-flight rows' are those of `browser/testdata/procedures.json`.
+
+## What stops
+
+| Construct | Where and how |
+| --- | --- |
+| `{ v }` of a value whose type has a `Format(fmt.State, rune)` method | a page's view or block stops at generation: the server prints it through `fmt`, the browser cannot; `writes { v }, whose type T has no text the browser writes as fmt does` (`internal/templgen/blockjs.go`) |
+| a reactive attribute named `srcdoc`, also with a prefix (`data-srcdoc`, `x:srcdoc`) | `templstack generate` where the element is known (`a reactive srcdoc would load a document the browser does not check`); `Attr` panics at run time (`internal/templgen/check.go` `attrProblem`, `rx/ref/forms.go` `checkAttrName`) |
+| a reactive attribute name that is no attribute name (a space, control character, quote, backtick, `<`, `>`, `/`, `=` or `&`) | `it is no attribute name` at generation; `Attr` panics at run time (`rx: ... is not a valid attribute name`) |
+| a handler or trigger option that holds a comma | refused, in a block at generation and elsewhere by a panic of `rx/ref` naming the event: `option "a,b" is not one option`; joined, it would stand as two options (`internal/render/options.go`) |
+| a trigger name that is none | refused the same way: `unknown trigger "name"` (`internal/render/options.go`) |
+| a component of another package whose code middleware guards (a static one too) called by a block or a page's view whose requests that middleware does not guard | the block stays on the server, the page has no view (class `guardedCode`): `calls X of the package P, whose code is behind the middleware of M, ...: its markup would be public; mark the page //templstack:server REASON to render it on the server only, move the component to a package outside that middleware, or put this package behind it` (`internal/templgen/guards.go`); the server renders it anywhere |
+| `<input type="password" { f.Field(path)... }>` whose path or form's input type the generator cannot follow (a path that is no constant and no parameter, an input type without a name of its package) | the block or the page's view stops at generation: `writes a password input with ..., whose path the generator cannot follow to keep it from ever being given back` (`internal/templgen/passwords.go`); the server renders it, and keeps a password it renders out of the page's table |
 
 ## For contributors
 

@@ -1,0 +1,163 @@
+package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit"
+)
+
+// Local is a row of this package keyed by data-templstack-key.
+templ Local(p kit.Item) {
+	<li data-templstack-key={ p.ID }><input type="text"/>{ p.Name }</li>
+}
+
+// LocalForward forwards its row to Local.
+templ LocalForward(p kit.Item) {
+	@Local(p)
+}
+
+// SameKeyed: rows of a component of this package.
+templ SameKeyed(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@Local(p)
+			}
+		</ul>
+	}
+}
+
+// SameForward: rows of a component of this package that forwards.
+templ SameForward(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@LocalForward(p)
+			}
+		</ul>
+	}
+}
+
+// ForeignKeyed: rows of kit.Card.
+templ ForeignKeyed(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@kit.Card(p)
+			}
+		</ul>
+	}
+}
+
+// ForeignID: rows of kit.IDCard, keyed by id.
+templ ForeignID(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@kit.IDCard(p)
+			}
+		</ul>
+	}
+}
+
+// ForeignForward: rows of kit.Forward, which forwards to kit.Card.
+templ ForeignForward(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@kit.Forward(p)
+			}
+		</ul>
+	}
+}
+
+// ForeignChildren: rows of kit.Framed, given children.
+templ ForeignChildren(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@kit.Framed(p) {
+					<b>{ p.Name }</b>
+				}
+			}
+		</ul>
+	}
+}
+
+// ForeignState: rows of kit.Counter, which holds state.
+templ ForeignState(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@kit.Counter(p)
+			}
+		</ul>
+	}
+}
+
+// ForeignStateForward: rows of kit.CounterForward, which forwards to
+// kit.Counter.
+templ ForeignStateForward(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@kit.CounterForward(p)
+			}
+		</ul>
+	}
+}
+
+// ForeignLocalKey: rows of kit.LocalKey, whose key is a local of its own.
+templ ForeignLocalKey(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@kit.LocalKey(p)
+			}
+		</ul>
+	}
+}
+
+// ForeignLocalKeyState: rows of kit.LocalKeyCounter, with state, whose key
+// is a local of its own.
+templ ForeignLocalKeyState(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@kit.LocalKeyCounter(p)
+			}
+		</ul>
+	}
+}
+
+// LocalKeyState is a row of this package with state whose key is a local
+// it computes.
+templ LocalKeyState(p kit.Item) {
+	{{ k := p.ID + "!" }}
+	<li data-templstack-key={ k }>
+		{{ n := State(ctx, 0) }}
+		{ n.Get() }
+	</li>
+}
+
+// SameLocalKeyState: rows of LocalKeyState.
+templ SameLocalKeyState(items []kit.Item) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, p := range items {
+				@LocalKeyState(p)
+			}
+		</ul>
+	}
+}

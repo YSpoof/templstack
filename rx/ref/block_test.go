@@ -99,6 +99,25 @@ func TestBlockStateRecords(t *testing.T) {
 	}
 }
 
+// A Ref records its identity in the open block as State does, in call
+// order, so that the browser's render of the body adopts both; a Derived
+// does not (the browser recomputes it).
+func TestBlockRefRecords(t *testing.T) {
+	render.MarkerTokens = false
+	defer func() { render.MarkerTokens = true }()
+	ctx := ui.NewContext(context.Background())
+	rx.Ref(ctx) // 0, outside
+	got := renderBlock(t, ctx, func() {
+		rx.Ref(ctx)        // 1
+		rx.State(ctx, 0)   // 2
+		rx.Derived(ctx, 0) // 3
+		rx.Ref(ctx).Attr() // 4
+	})
+	if want := "<!--ts% 0000000b.0 []--><!--/ts% [1,2,4]-->"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 // A capture the payload cannot carry fails the block's render.
 func TestBlockBadCapture(t *testing.T) {
 	ctx := ui.NewContext(context.Background())

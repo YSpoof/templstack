@@ -16,7 +16,7 @@ import (
 // The construct table is the one list of what a block may hold: the
 // builder asks it for each construct it writes (allow), every allowed row
 // names cases of the coherence suite that exist
-// (internal/coherence/blocks/view), and every stopping row is named by a
+// (internal/coherence/blocks/view, its templates), and every stopping row is named by a
 // warning of testdata/golden/blockstops.
 func TestBlockConstructsCovered(t *testing.T) {
 	dir, _ := filepath.Abs("testdata/golden/blockstops")
@@ -24,9 +24,14 @@ func TestBlockConstructsCovered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases, err := os.ReadFile("../coherence/blocks/view/cases.templ")
-	if err != nil {
-		t.Fatal(err)
+	var cases []byte
+	names, _ := filepath.Glob("../coherence/blocks/view/*.templ")
+	for _, name := range names {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cases = append(cases, data...)
 	}
 	// A page's rows have their cases in the pages suite, its subdirectories
 	// included.
@@ -44,7 +49,7 @@ func TestBlockConstructsCovered(t *testing.T) {
 	}
 	// The keys the builder asks for (allow) are exactly the allowed rows'.
 	var source []byte
-	for _, name := range []string{"blockjs.go", "blockcapture.go", "blockmarkers.go", "blockcalls.go", "pageview.go"} {
+	for _, name := range []string{"blockjs.go", "blockcapture.go", "blockmarkers.go", "blockbind.go", "blockcalls.go", "blockstmts.go", "blockloops.go", "blockclass.go", "pageview.go", "blockchildren.go", "blockref.go", "blockspread.go", "blockgeneric.go", "blockhead.go", "pagestate.go", "blockisland.go", "blockform.go", "blocknotfound.go", "blockraw.go", "formhandles.go", "blockattrargs.go", "funcargs.go", "structargs.go"} {
 		data, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -89,6 +94,27 @@ func TestBlockConstructsCovered(t *testing.T) {
 	}
 }
 
+// generateSource generates a package of the one template file name with the
+// source src, in a directory under testdata that goes with the test, and
+// returns the directory, the generated files and the warnings.
+func generateSource(t *testing.T, name, src string) (string, map[string][]byte, ErrorList) {
+	t.Helper()
+	dir, err := os.MkdirTemp("testdata", "blocksource")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	abs, _ := filepath.Abs(dir)
+	files, warnings, err := New().Package(abs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir, files, warnings
+}
+
 // blockStatements matches the statements the rewrite writes around a block
 // and around its lists of rows.
 var blockStatements = regexp.MustCompile(`(?m)^\s*if templ_7745c5c3_Err = templstackref\.(Block|Rows)(Open|Close)\(.*\n.*\n.*\}\n`)
@@ -106,21 +132,12 @@ func TestBlockEditsOnly(t *testing.T) {
 	// before the first template keep theirs.
 	head, templates, _ := strings.Cut(strings.ReplaceAll(string(src), "\t//templstack:static\n", ""), "\ntempl ")
 	static := head + "\ntempl " + regexp.MustCompile(`(?m)^(\t+)(if|for|switch) `).ReplaceAllString(templates, "$1//templstack:static\n$1$2 ")
-	dir, err := os.MkdirTemp("testdata", "blocksstatic")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	if err := os.WriteFile(filepath.Join(dir, "blocks.templ"), []byte(static), 0o666); err != nil {
-		t.Fatal(err)
-	}
-	abs, _ := filepath.Abs(dir)
-	files, warnings, err := New().Package(abs)
+	dir, files, warnings := generateSource(t, "blocks.templ", static)
 	// The opt-out stands before every structure, also those that read no
 	// state, which it then warns about.
 	warnings = slices.DeleteFunc(warnings, func(w Error) bool { return w.Msg == staticUseless })
-	if err != nil || len(warnings) > 0 {
-		t.Fatalf("%v %v", err, warnings)
+	if len(warnings) > 0 {
+		t.Fatal(warnings)
 	}
 	golden, err := os.ReadFile("testdata/golden/blocks/blocks_templ.go.golden")
 	if err != nil {
@@ -194,12 +211,12 @@ func TestBlockRowArgumentsWrappedOnce(t *testing.T) {
 func TestBlockWritesAskTheTable(t *testing.T) {
 	structural := map[string]bool{
 		"line": true, "flush": true, "write": true, "literal": true, // the primitives
-		"nodes":  true, // the space templ writes between nodes (text)
-		"body":   true, // a branch's slot
+		"nodes": true,                // the space templ writes between nodes (text)
+		"enter": true, "leave": true, // a scope's slot name (scope)
 		"finish": true,
 	}
 	fset := token.NewFileSet()
-	for _, name := range []string{"blockjs.go", "blockmarkers.go", "blockcalls.go"} {
+	for _, name := range []string{"blockjs.go", "blockmarkers.go", "blockbind.go", "blockcalls.go"} {
 		f, err := parser.ParseFile(fset, name, nil, 0)
 		if err != nil {
 			t.Fatal(err)

@@ -17,6 +17,12 @@ var (
 	refreshesAdd  = NewProc1("uiRefreshesTest.add", func(cx *Cx, s string) string { return s }, Refreshes(refreshesList, refreshesSummary))
 	refreshesDrop = NewProc0("uiRefreshesTest.drop", func(cx *Cx) int { return 0 }, Drop, Refreshes(refreshesList))
 
+	// refreshesPosts is a resource the declarations below name, beside a
+	// shard or alone.
+	refreshesPosts = NewResource1("uiRefreshesTest.posts", func(cx *Cx, page int) (string, error) { return "", nil })
+	refreshesBoth  = NewProc0("uiRefreshesTest.both", func(cx *Cx) int { return 0 }, Refreshes(refreshesPosts, refreshesList))
+	refreshesRes   = NewProc0("uiRefreshesTest.res", func(cx *Cx) int { return 0 }, Queue, Refreshes(&refreshesPosts))
+
 	// refreshesLate is assigned in init, as a shard whose component calls
 	// a procedure that refreshes it must be: the declaration takes its
 	// address.
@@ -44,6 +50,8 @@ func TestRefreshesInPayload(t *testing.T) {
 		{refreshesDrop, `[["uiRefreshesTest.drop","drop",["uiRefreshesTest.list"]]]`},
 		{refreshesLateProc, `[["uiRefreshesTest.late","overlap",["uiRefreshesTest.lateList"]]]`},
 		{policyDrop, `[["uiPolicyTest.drop","drop"]]`},
+		{refreshesBoth, `[["uiRefreshesTest.both","overlap",["uiRefreshesTest.list"],["uiRefreshesTest.posts"]]]`},
+		{refreshesRes, `[["uiRefreshesTest.res","queue",[],["uiRefreshesTest.posts"]]]`},
 	} {
 		got, err := render.Payload([]any{c.proc})
 		if err != nil {
@@ -53,7 +61,7 @@ func TestRefreshesInPayload(t *testing.T) {
 			t.Errorf("payload %s, want %s", got, c.want)
 		}
 	}
-	if got := lookupProc("uiRefreshesTest.drop"); got.policy != Drop || !slices.Equal(got.refreshes(), []string{"uiRefreshesTest.list"}) {
+	if got := lookupProc("uiRefreshesTest.drop"); got.policy != Drop || !slices.Equal(got.refreshes().shards, []string{"uiRefreshesTest.list"}) {
 		t.Errorf("drop: policy %v, refreshes %v", got.policy, got.refreshes())
 	}
 }
@@ -80,6 +88,12 @@ func TestRefreshesRefused(t *testing.T) {
 		{"uiRefreshesTest.zero", func() { NewProc0("uiRefreshesTest.zero", func(*Cx) int { return 0 }, Refreshes(zero)) }, []string{`procedure "uiRefreshesTest.zero"`, "not created yet", "ui.Refreshes(&list)"}},
 		{"uiRefreshesTest.formTwice", func() { NewForm("uiRefreshesTest.formTwice", ok, Refreshes(refreshesList), Refreshes(refreshesList)) }, []string{`form "uiRefreshesTest.formTwice"`, "given 2 times"}},
 		{"uiRefreshesTest.formNone", func() { NewForm("uiRefreshesTest.formNone", ok, Refreshes()) }, []string{`form "uiRefreshesTest.formNone"`, "names no shard"}},
+		{"uiRefreshesTest.zeroResource", func() {
+			NewProc0("uiRefreshesTest.zeroResource", func(*Cx) int { return 0 }, Refreshes(Resource0[int]{}))
+		}, []string{`procedure "uiRefreshesTest.zeroResource"`, "a resource that is not created yet"}},
+		{"uiRefreshesTest.resourceTwice", func() {
+			NewForm("uiRefreshesTest.resourceTwice", ok, Refreshes(refreshesPosts, refreshesList, refreshesPosts))
+		}, []string{`form "uiRefreshesTest.resourceTwice"`, `names resource "uiRefreshesTest.posts" twice`}},
 		{"uiRefreshesTest.policies", func() {
 			NewProc0("uiRefreshesTest.policies", func(*Cx) int { return 0 }, Drop, Refreshes(refreshesList), Queue)
 		}, []string{"2 policies"}},
@@ -95,7 +109,7 @@ func TestRefreshesRefused(t *testing.T) {
 // first use; one still not created then panics there, naming the
 // procedure.
 func TestRefreshesResolvedLate(t *testing.T) {
-	if got := lookupProc("uiRefreshesTest.late").refreshes(); !slices.Equal(got, []string{"uiRefreshesTest.lateList"}) {
+	if got := lookupProc("uiRefreshesTest.late").refreshes().shards; !slices.Equal(got, []string{"uiRefreshesTest.lateList"}) {
 		t.Errorf("late: %v", got)
 	}
 	mustPanic(t, "never", func() { lookupProc("uiRefreshesTest.never").refreshes() }, `procedure "uiRefreshesTest.never"`, "not created yet")
@@ -107,8 +121,8 @@ func TestRefreshesResolvedLate(t *testing.T) {
 // entry of browser/testdata/procedures.json.
 func TestSharedSingleFlight(t *testing.T) {
 	table := readProcedures(t)
-	if table.SingleFlight.MaxRiders != maxRiders {
-		t.Errorf("maxRiders %d, the server's %d", table.SingleFlight.MaxRiders, maxRiders)
+	if table.SingleFlight.MaxRiders != maxRiders || table.SingleFlight.MaxResourceSets != maxResourceSets {
+		t.Errorf("maxRiders %d and maxResourceSets %d, the server's %d and %d", table.SingleFlight.MaxRiders, table.SingleFlight.MaxResourceSets, maxRiders, maxResourceSets)
 	}
 	if len(table.SingleFlight.Entries) < 8 {
 		t.Errorf("%d entries", len(table.SingleFlight.Entries))

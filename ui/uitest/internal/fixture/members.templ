@@ -6,22 +6,17 @@ import "github.com/yspoof/templstack/ui"
 // signed in is redirected to the sign-in page. It places the shard Secret.
 //
 //templstack:page
+//templstack:server fixture: a guard that redirects while the server renders
 templ Members() {
 	{{ name := whoIs(ctx) }}
 	if name == "" {
 		@ui.Redirect("/signin")
 	} else {
-		<!DOCTYPE html>
-		<html lang="en">
-			<head>
-				<title>Members</title>
-				@ui.Scripts()
-			</head>
-			<body>
-				<p class="who">{ name }</p>
-				@Secret.Component()
-			</body>
-		</html>
+		@ui.Head() {
+			<title>Members</title>
+		}
+		<p class="who">{ name }</p>
+		@Secret.Component()
 	}
 }
 

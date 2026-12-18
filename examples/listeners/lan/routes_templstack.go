@@ -109,7 +109,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackr_p.Page(templstackP1)
+		return templstackui.Document(templstackui.PageRegion(templstackr_p.Page(templstackP1)))
 	}, nil))
 	return templstackMux
 })
@@ -256,6 +256,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/p/{}",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/p/{token}": "github.com/yspoof/templstack/examples/listeners/lan/p.Page",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

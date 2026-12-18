@@ -2,6 +2,7 @@ package templgen
 
 import (
 	"go/ast"
+	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,4 +154,10 @@ func TestHandlersTypeCheckUnrewritten(t *testing.T) {
 			t.Errorf("%s: templ's own Go does not type-check:\n%v", name, err)
 		}
 	}
+}
+
+// rewrite rewrites the file alone, a package of one template: the three
+// phases and assemble.
+func (f *file) rewrite(pkg *gosrc.Package, pkgPath, key string, where func(token.Pos) string) (src []byte, errs, warns ErrorList) {
+	return rewriteAll([]*file{f}, pkg, pkgPath, func(*file) string { return key }, where)[0].assemble()
 }

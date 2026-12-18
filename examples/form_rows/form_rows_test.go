@@ -436,3 +436,24 @@ func TestRowsLinear(t *testing.T) {
 		t.Errorf("the amount of key 37 occurs %d times, want once", n)
 	}
 }
+
+// TestSaveBoundsTexts: the customer's name is the detail of formrows:saved,
+// which holds at most 256 bytes, and it and each description are kept and
+// shown to every visitor: a text over maxName is a field error, never a
+// failed call (500), and nothing is saved.
+func TestSaveBoundsTexts(t *testing.T) {
+	forget(t)
+	long := strings.Repeat("a", maxName+1)
+	for field, body := range map[string]string{
+		"Customer":            strings.Replace(rows("Pump"), "Customer=Ann", "Customer="+long, 1),
+		"Items.0.Description": rows(long),
+	} {
+		a := submit(t, body, true)
+		if errs := a.FormErrors(); a.Status != http.StatusUnprocessableEntity || errs[field] != "is at most 80 characters" {
+			t.Errorf("%s: %d %v", field, a.Status, errs)
+		}
+	}
+	if _, _, ok := lastSaved(); ok {
+		t.Error("saved")
+	}
+}

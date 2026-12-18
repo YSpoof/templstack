@@ -12,6 +12,7 @@ import (
 
 	templstackc "github.com/a-h/templ"
 	templstackr_staff "github.com/yspoof/templstack/examples/statuses/staff"
+	templstackr_thing "github.com/yspoof/templstack/examples/statuses/thing"
 	templstackui "github.com/yspoof/templstack/ui/gen"
 )
 
@@ -120,6 +121,15 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	}))
 	templstackPage(templstackMux, "GET /staff", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_staff.Layout(), templstackui.PageRegion(templstackr_staff.Index())))
+	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
+		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
+	}))
+	templstackPage(templstackMux, "GET /thing/{name}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		templstackP1, templstackOK := templstackString(templstackR.PathValue("name"))
+		if !templstackOK {
+			return templstackui.NoPage()
+		}
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_thing.Thing(templstackP1)))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
@@ -275,14 +285,16 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/gone",
 		"/notfound",
 		"/staff",
+		"/thing/{}",
 	},
 	Imports: []string{},
 	Views: map[string]string{
-		"/broken":   "github.com/yspoof/templstack/examples/statuses.broken",
-		"/gone":     "github.com/yspoof/templstack/examples/statuses.Gone",
-		"/notfound": "github.com/yspoof/templstack/examples/statuses.NoSuch",
-		"/staff":    "github.com/yspoof/templstack/examples/statuses/staff.Index",
-		"/{$}":      "github.com/yspoof/templstack/examples/statuses.Home",
+		"/broken":       "github.com/yspoof/templstack/examples/statuses.broken",
+		"/gone":         "github.com/yspoof/templstack/examples/statuses.Gone",
+		"/notfound":     "github.com/yspoof/templstack/examples/statuses.NoSuch",
+		"/staff":        "github.com/yspoof/templstack/examples/statuses/staff.Index",
+		"/thing/{name}": "github.com/yspoof/templstack/examples/statuses/thing.Thing",
+		"/{$}":          "github.com/yspoof/templstack/examples/statuses.Home",
 	},
 })
 

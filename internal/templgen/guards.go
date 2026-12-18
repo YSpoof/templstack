@@ -1,0 +1,197 @@
+package templgen
+
+import (
+	"io/fs"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/yspoof/templstack/internal/gosrc"
+	"github.com/yspoof/templstack/internal/routes"
+)
+
+// The middleware rule of components of other packages: the code of a
+// package below middleware that guards code is served only to requests that
+// passed that middleware (code modules, ui/code.go). A block renders a
+// component of another package in the browser only when every request that
+// renders the block passed the middleware that guards the component's
+// tables: the block's package is served at or below the directory of that
+// middleware, in the same route tree, so its own tables are guarded by the
+// same chain or a longer one. A page's view, whose module names one code
+// module, only when the component's tables are guarded by the view's own
+// code group or by none. Otherwise the call stops the block or the view,
+// which stays rendered on the server, as before components of other
+// packages rendered in the browser. A package that belongs to no route
+// tree, neither in its directories nor attached by one, is guarded by
+// none.
+
+// treeGuards is a route tree read for the middleware of its packages, or
+// the error that kept it from being read.
+type treeGuards struct {
+	out *routes.Output
+	err error
+}
+
+// guardStop returns why the tables that the form f of another package
+// refers to, or the handles of their own packages that it and the forms it
+// calls read (a read that is no marker is no entry of a table), keep a
+// block of the file, or a view when page, from rendering f in the browser:
+// the middleware and the reason, for stopGuarded; or "".
+func (r *rewriter) guardStop(f *componentForm, page bool) string {
+	here := filepath.Dir(r.f.templPath)
+	dirs := map[string]bool{}
+	for _, dir := range f.tables {
+		if dir != here {
+			dirs[dir] = true
+		}
+	}
+	for _, h := range f.handles {
+		if h.dir != "" && h.dir != here {
+			dirs[h.dir] = true
+		}
+	}
+	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
+		if why := r.f.gen.guardOf(dir, r.pkgPath, page, false); why != "" {
+			return why
+		}
+	}
+	return ""
+}
+
+// guardOf returns why a block of the package caller, or a view when page,
+// may not render the code of the package in dir: the middleware and the
+// reason, for stopGuarded, or for stopGuardedCode when markup, the code a
+// component's markup is; or "". A block's package must be served at or
+// below the guard's directory. A view loads the tables of its own code
+// group only, which the guard must be; markup it holds itself, served
+// through its group's whole chain, which runs the guard when the guard's
+// directory is at or above its group's.
+func (g *Generator) guardOf(dir, caller string, page, markup bool) string {
+	callee, err := importPath(dir)
+	if err != nil {
+		return "a package the generator cannot place: " + err.Error()
+	}
+	for _, root := range g.treesOf(dir) {
+		t := g.tree(root)
+		switch {
+		case t.err != nil && root != routeRoot(dir) && !g.attachedBy(root, callee):
+			continue // provably outside the tree: not below it, not attached
+		case t.err != nil:
+			return "the route tree " + root + ", which does not generate: " + firstLine(t.err)
+		}
+		_, guard, in := t.out.CodeGuard(callee)
+		if !in || guard == "" {
+			continue
+		}
+		served, own, ok := t.out.CodeGuard(caller)
+		switch {
+		case page && markup && !routes.Under(own, guard):
+			return guard + ", which does not guard the view of this page"
+		case page && !markup && own != guard:
+			return guard + ", which is not the code group of the page's view"
+		case !ok || !routes.Under(served, guard):
+			return guard + ", which does not run for every page of this package"
+		}
+	}
+	return ""
+}
+
+// treesOf returns the roots of the route trees the package in dir may
+// belong to: the tree of its directory, and every tree of its module with
+// a file that attaches packages.
+func (g *Generator) treesOf(dir string) []string {
+	roots := slices.Collect(maps.Keys(g.attachesOf(dir)))
+	if root := routeRoot(dir); root != "" && !slices.Contains(roots, root) {
+		roots = append(roots, root)
+	}
+	slices.Sort(roots)
+	return roots
+}
+
+// attachesOf returns the trees of the module of dir that attach packages,
+// with the import paths they attach (attachRoots), read once.
+func (g *Generator) attachesOf(dir string) map[string][]string {
+	module := moduleRoot(dir)
+	if g.attaches[module] == nil {
+		g.attaches[module] = attachRoots(module)
+	}
+	return g.attaches[module]
+}
+
+// attachedBy reports whether a //templstack:attach directive of the tree at
+// root names the package callee or a package above it, which attaches it
+// too.
+func (g *Generator) attachedBy(root, callee string) bool {
+	return slices.ContainsFunc(g.attachesOf(root)[root], func(p string) bool { return routes.Under(callee, p) })
+}
+
+// tree returns the route tree at root, read once.
+func (g *Generator) tree(root string) *treeGuards {
+	if t, ok := g.guards[root]; ok {
+		return t
+	}
+	t := &treeGuards{}
+	t.out, t.err = routesSource(root)
+	g.guards[root] = t
+	return t
+}
+
+// routeRoot returns the root of the route tree of the directory dir: the
+// nearest directory at or above it that holds RootFile, within its
+// module; "" for none.
+func routeRoot(dir string) string {
+	for d := dir; ; d = filepath.Dir(d) {
+		if exists(filepath.Join(d, RootFile)) {
+			return d
+		}
+		if IsModuleRoot(d) || filepath.Dir(d) == d {
+			return ""
+		}
+	}
+}
+
+// attachRoots returns the roots of the route trees of the module at root
+// with a Go file or template that attaches packages, each with the import
+// paths its //templstack:attach directives name (attachPaths).
+func attachRoots(root string) map[string][]string {
+	roots := map[string][]string{}
+	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return nil
+		case d.IsDir() && path != root && (SkipDir(d.Name()) || IsModuleRoot(path)):
+			return filepath.SkipDir
+		case d.IsDir() || !strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, TemplateExt):
+			return nil
+		}
+		content, err := gosrc.ReadRegular(path)
+		if err != nil {
+			return nil
+		}
+		if paths, ok := attachPaths(content); ok {
+			if r := routeRoot(filepath.Dir(path)); r != "" {
+				roots[r] = append(roots[r], paths...)
+			}
+		}
+		return nil
+	})
+	return roots
+}
+
+// attachPaths returns the import paths that the //templstack:attach
+// directives of content, a Go file or a template, name, and whether it has
+// one: line comments above its package clause, as the routes package reads
+// them; the bytes elsewhere (in a string, after the clause) are none.
+func attachPaths(content []byte) (paths []string, ok bool) {
+	for line := range strings.Lines(string(content)) {
+		text := strings.TrimSpace(line)
+		if strings.HasPrefix(text, "package ") {
+			break
+		}
+		if rest, found := strings.CutPrefix(text, "//templstack:attach"); found && (rest == "" || rest[0] == ' ' || rest[0] == '\t') {
+			paths, ok = append(paths, strings.Fields(rest)...), true
+		}
+	}
+	return paths, ok
+}

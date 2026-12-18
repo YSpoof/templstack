@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"sync/atomic"
 )
@@ -67,4 +68,10 @@ func derivedKey(secret []byte, purpose string) []byte {
 	mac := hmac.New(sha256.New, secret)
 	mac.Write([]byte(purpose))
 	return mac.Sum(nil)
+}
+
+// sealTag returns the tag of text under key, one of the derived keys: its
+// HMAC-SHA256, computed as derivedKey computes one, in unpadded base64url.
+func sealTag(key []byte, text string) string {
+	return base64.RawURLEncoding.EncodeToString(derivedKey(key, text))
 }

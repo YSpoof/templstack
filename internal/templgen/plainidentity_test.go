@@ -11,6 +11,8 @@ import (
 	"github.com/a-h/templ"
 	templgenerator "github.com/a-h/templ/generator"
 	"github.com/a-h/templ/parser/v2"
+
+	"github.com/yspoof/templstack/internal/templgen"
 )
 
 // stockGenerate generates the template at path as templ's own generator
@@ -53,7 +55,8 @@ func stockGenerate(t *testing.T, path string) []byte {
 // <style>, <textarea> and <title> with static content. A plain element whose
 // content calls a component is not among them: its content is wrapped in
 // PlainChildren (testdata/golden/plaintext), since the component may write
-// markers.
+// markers. The package has one generated file more, FormsFile, which
+// registers the fingerprints of its components' browser forms.
 func TestPlainTemplatesAsTempl(t *testing.T) {
 	const dir = "testdata/plain"
 	files, _, err := generator.Package(dir)
@@ -61,7 +64,7 @@ func TestPlainTemplatesAsTempl(t *testing.T) {
 		t.Fatal(err)
 	}
 	paths, _ := filepath.Glob(filepath.Join(dir, "*.templ"))
-	if len(paths) != 5 || len(files) != len(paths) {
+	if len(paths) != 5 || len(files) != len(paths)+1 || files[templgen.FormsFile] == nil {
 		t.Fatalf("%d templates, %d generated files", len(paths), len(files))
 	}
 	for _, path := range paths {

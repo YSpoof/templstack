@@ -14,9 +14,7 @@ import (
 // and what is on disk still builds.
 func TestTreeWrittenWholeOrNotAtAll(t *testing.T) {
 	dir := siblingTree(t)
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	before := generated(t, dir)
 	routes, routesTime := fileState(t, filepath.Join(dir, "routes_templstack.go"))
 	writeFiles(t, dir, map[string]string{
@@ -61,9 +59,7 @@ func TestRollbackReachesDependentsOutsideTree(t *testing.T) {
 		"site/card/card.templ": "package card\n\n// Card is a component.\ntempl Card(title string) {\n\t<p>{ title }</p>\n}\n",
 		"outside/out.templ":    "package outside\n\nimport \"" + module + "/site/card\"\n\ntempl Out() {\n\t@card.Card(\"x\")\n}\n",
 	})
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	before := generated(t, dir)
 	writeFiles(t, dir, map[string]string{
 		"site/card/card.templ": "package card\n\n// Card is a component.\ntempl Card(title string, n int) {\n\t<p>{ title } { n }</p>\n}\n",
@@ -118,9 +114,7 @@ func TestTreeUnwrittenThroughImportFresh(t *testing.T) {
 // With generated files present, tree b keeps all of them.
 func TestTreeUnwrittenThroughImportExisting(t *testing.T) {
 	dir := twoTrees(t, "<p>other</p>")
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	before := generated(t, filepath.Join(dir, "b"))
 	routes, routesTime := fileState(t, filepath.Join(dir, "b", "routes_templstack.go"))
 	writeFiles(t, dir, map[string]string{

@@ -1,0 +1,11 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/formhandles/admin/kit"
+
+// Status is outside admin: kit.Busy reads a procedure of admin, whose
+// middleware does not run for its pages, so the page has no view.
+//
+//templstack:page
+templ Status() {
+	@kit.Busy()
+}

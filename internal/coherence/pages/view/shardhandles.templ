@@ -1,0 +1,41 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+)
+
+// PageShardHandles holds shard handles: Pending and Failed read before and
+// after the islands it places, Refresh in a handler, echoes passed to
+// shardBusy, shardSpinner reading echoes as a hidden handle, a block
+// reading later's Failed, an init-assigned shard by the name of its
+// assignment, and kit.Feed reading kit's unexported shard through the
+// registry kit's forms file fills.
+//
+//templstack:page
+templ PageShardHandles() {
+	{{ q := State(ctx, "go & <b>") }}
+	{{ n := State(ctx, 1) }}
+	<span hidden?={ !echoes.Pending() }>loading</span>
+	<button type="button" { on.Click(func() { later.Refresh(); echoes.Refresh(); initShard.Refresh() })... }>again</button>
+	@echoes.Defer(q, 2, Waiting("echoes"))
+	@later.Component()
+	<p class="failed">{ echoes.Failed() } { initShard.Failed() }</p>
+	@shardBusy(echoes, "busy & <b>")
+	@shardSpinner()
+	if n.Get() > 0 {
+		<i aria-busy?={ later.Pending() }>{ later.Failed() }</i>
+	}
+	@kit.Feed()
+}
+
+templ shardBusy(s ui.Shard2[Signal[string], int], label string) {
+	<b aria-busy?={ s.Pending() }>{ label } { s.Failed() }</b>
+}
+
+templ shardSpinner() {
+	<em hidden?={ !echoes.Pending() } { on.Click(func() { echoes.Refresh() })... }>spinner</em>
+}

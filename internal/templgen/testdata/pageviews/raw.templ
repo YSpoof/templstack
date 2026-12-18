@@ -1,0 +1,24 @@
+package pageviews
+
+import "github.com/a-h/templ"
+
+// RawPage writes raw HTML the browser computes: a resource's field, a
+// constant, a package function of constants.
+//
+//templstack:page
+templ RawPage() {
+	{{ stats := statsRes.Get(ctx) }}
+	<p>@templ.Raw(icon("trash"))</p>
+	@templ.Raw("<b>bold</b> &amp; <br>")
+	if stats.Posts > 1 {
+		@templ.Raw(icon("more"))
+	}
+}
+
+func icon(name string) string {
+	switch name {
+	case "trash":
+		return `<svg viewBox="0 0 2 2"><path d="M0 0h2"/></svg>`
+	}
+	return ""
+}

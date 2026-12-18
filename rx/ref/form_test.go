@@ -59,12 +59,9 @@ func TestFormRefAction(t *testing.T) {
 			t.Errorf("%q: marker %q", target, marker)
 		}
 	}
-	defer func() {
-		if recover() == nil {
-			t.Error("FormRef of a string did not panic")
-		}
-	}()
-	ref.FormRef(renderCtx(""), "refForm.signup")
+	if recoverText(func() { ref.FormRef(renderCtx(""), "refForm.signup") }) == "" {
+		t.Error("FormRef of a string did not panic")
+	}
 }
 
 func TestFormCapture(t *testing.T) {

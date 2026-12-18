@@ -1,0 +1,11 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/admin/reader"
+
+// Status is outside admin: reader.Busy's form is code of admin, whose
+// middleware does not run for its pages, so the page has no view.
+//
+//templstack:page
+templ Status() {
+	@reader.Busy()
+}

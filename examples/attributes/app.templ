@@ -9,27 +9,20 @@ import . "github.com/yspoof/templstack/rx"
 //
 //templstack:page
 templ Attributes() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Attributes</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Attributes</h1>
-			@Details("the feature list") {
-				<ul class="features">
-					<li>reactive attributes</li>
-					<li>boolean attributes</li>
-					<li>URL attributes</li>
-				</ul>
-			}
-			@Zoom()
-			@Picture("/pictures/small.png")
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Attributes</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Attributes</h1>
+	@Details("the feature list") {
+		<ul class="features">
+			<li>reactive attributes</li>
+			<li>boolean attributes</li>
+			<li>URL attributes</li>
+		</ul>
+	}
+	@Zoom()
+	@Picture("/pictures/small.png")
 }
 
 // Details hides its children until the button is pressed. They are rendered

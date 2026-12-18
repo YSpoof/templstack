@@ -41,17 +41,36 @@ func Lists() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/lists.Lists"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		todos := State(ctx, []todo{{Title: "write", Done: true}, {Title: "test", Done: false}})
 		count := templstackref.DerivedRef(ctx, "0f29cc30.0", len(todos.Get()), todos)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Lists</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Lists</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Lists</h1><p><span class=\"count\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Lists</h1><p><span class=\"count\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -188,12 +207,12 @@ func Lists() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(t.Title)
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(t.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/lists/app.templ`, Line: 44, Col: 51}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/lists/app.templ`, Line: 39, Col: 49}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -208,7 +227,7 @@ func Lists() templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</ul></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -222,4 +241,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("0f29cc30", "[[(todos) => $.length(todos.get()), [\"s[{Title:t,Done:b}]\"]], [(count) => count.get(), [\"si\"]], [(todos, count) => () => { todos.set($.append(todos.get(), [({Title: (\"item \" + $.text($.add(count.get(), 1n))), Done: false})])); }, [\"s[{Title:t,Done:b}]\", \"si\"]], [(todos) => () => { todos.set($.remove(todos.get(), 0n)); }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(todos) => () => { if (($.length(todos.get()) > 0n)) { let first = $.index(todos.get(), 0n); first = $.put((!first.Done), first, \"Done\"); todos.set($.replace(todos.get(), 0n, first)); } }, [\"s[{Title:t,Done:b}]\"]], [(count) => (count.get() === 0n), [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((todos) => todos.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_t = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li\";\n    o += b.classes(\"\", [[\"done\", null, ((t_Done) => t_Done)(v_t[\"Done\"])]]);\n    o += \">\";\n    o += b.esc(((t_Title) => t_Title)(v_t[\"Title\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"s[{Title:t,Done:b}]\"]]]")
 	templstackref.RegisterCaptures("0f29cc30", [][]string{{"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]", "si"}, {"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]"}, {"si"}, {"s[{Title:t,Done:b}]"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/lists.Lists", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_todos = b.state(\"[{Title:t,Done:b}]\", ([({Title: \"write\", Done: true}), ({Title: \"test\", Done: false})]));\nconst v_count = b.derived(\"0f29cc30.0\", [v_todos]);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Lists</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Lists</h1><p><span class=\\\"count\\\">\";\no += b.text(\"0f29cc30.1\", [v_count]);\no += \"</span> todos <button class=\\\"add\\\"\";\no += b.on(\"e\", \"click\", \"0f29cc30.2\", [v_todos, v_count]);\no += \">Add</button> <button class=\\\"removeFirst\\\"\";\no += b.on(\"e\", \"click\", \"0f29cc30.3\", [v_todos]);\no += b.attr(\"disabled\", false, \"0f29cc30.4\", [v_count]);\no += \">Remove the first</button></p><p><button class=\\\"toggleFirst\\\"\";\no += b.on(\"e\", \"click\", \"0f29cc30.5\", [v_todos]);\no += b.attr(\"disabled\", false, \"0f29cc30.6\", [v_count]);\no += \">Toggle the first</button></p><ul class=\\\"todos\\\">\";\no += b.block(\"0f29cc30.7\", [v_todos]);\no += \"</ul>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

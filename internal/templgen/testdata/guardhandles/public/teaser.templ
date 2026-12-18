@@ -1,0 +1,15 @@
+package public
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/guardhandles/admin/kit"
+)
+
+// Teaser's block stays on the server for the same reason.
+templ Teaser() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Profile()
+	}
+}

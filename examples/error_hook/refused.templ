@@ -1,15 +1,9 @@
 package main
 
-import (
-	"net/http"
-
-	"github.com/yspoof/templstack/ui"
-)
-
-// Refused is a page that chose its status with ui.Fail: an answer of the
-// application, not a failure, so the hook is not told.
+// Refused is a page that chose its status: it reads refusal, which fails
+// the render with 403.
 //
 //templstack:page
 templ Refused() {
-	@ui.Fail(http.StatusForbidden)
+	<p>{ refusal.Get(ctx) }</p>
 }

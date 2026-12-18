@@ -1,0 +1,14 @@
+package pageviews
+
+import "strconv"
+
+// Assigned has a view that navigates through the server: a read's argument
+// is a local that a statement assigns after its declaration, whose value
+// only rendering gives.
+//
+//templstack:page
+templ Assigned() {
+	{{ query := "a" }}
+	{{ query += "!" }}
+	<p>{ strconv.Itoa(len(listRows.Get(ctx, query))) }</p>
+}

@@ -165,7 +165,7 @@ func TestLiveEventQueue(t *testing.T) {
 // on an event, 65 more emits return at once, and the connection ends as
 // lost with the events it did not write dropped; in a bubble.
 func TestLiveEventQueueFull(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	liveBubble(t, func(t *testing.T) {
 		gate := make(chan struct{})
 		c := openBlocking(gate, eventBody("uiEventTest:public"))
 		synctest.Wait()
@@ -187,6 +187,7 @@ func TestLiveEventQueueFull(t *testing.T) {
 // openBlocking opens a live connection in the process whose writes after
 // the open frame wait until gate is closed.
 func openBlocking(gate <-chan struct{}, body string) *bubbleConn {
+	drainRealTrailing()
 	ctx, cancel := context.WithCancel(context.Background())
 	r := liveRequest(ctx, "http://example.com", body, nil)
 	c := &bubbleConn{header: http.Header{}, cancel: cancel, done: make(chan struct{})}

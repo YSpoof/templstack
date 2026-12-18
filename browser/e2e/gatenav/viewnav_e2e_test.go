@@ -151,7 +151,7 @@ func viewNavRun(t *testing.T, c *cdp, s *viewNavServer, step viewNavStep) {
 func viewNavLoaded(t *testing.T, c *cdp) {
 	t.Helper()
 	if loaded := c.evaluate(`(async () => {
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const wait = (ms) => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ms); return promise; };
   for (let i = 0; i < 500; i++) {
     if (performance.getEntriesByType("resource").some((e) => e.name.includes("/view-") && e.responseEnd > 0)) {
       await wait(100);

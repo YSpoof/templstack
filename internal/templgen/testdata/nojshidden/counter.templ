@@ -1,0 +1,9 @@
+package nojshidden
+
+// Counter declares state through a Go function.
+//
+//templstack:page csr=false
+templ Counter() {
+	{{ n := counter(ctx) }}
+	<p>{ n.Get() }</p>
+}

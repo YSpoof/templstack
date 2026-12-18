@@ -1,0 +1,50 @@
+package initassign
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Part is the shards' component.
+templ Part() {
+	<p>part</p>
+}
+
+//templstack:page
+templ ShardLocal() {
+	@shardLocal.Component()
+}
+
+//templstack:page
+templ ShardTuple() {
+	@shardTwo.Component()
+}
+
+//templstack:page
+templ ShardPair() {
+	@shardQ.Component()
+}
+
+//templstack:page
+templ EventLocal() {
+	{{ toast := State(ctx, "") }}
+	<p { on.Window(on.Event(eventLocal, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+}
+
+//templstack:page
+templ EventTuple() {
+	{{ toast := State(ctx, "") }}
+	<p { on.Window(on.Event(eventTwo, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+}
+
+//templstack:page
+templ EventPair() {
+	{{ toast := State(ctx, "") }}
+	<p { on.Window(on.Event(eventQ, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+}
+
+//templstack:page
+templ EventPlus() {
+	{{ toast := State(ctx, "") }}
+	<p { on.Window(on.Event(eventPlus, func(e Event) { toast.Set(e.Detail()) }))... }>{ toast.Get() }</p>
+}

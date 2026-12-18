@@ -1,0 +1,11 @@
+package kit
+
+// Card is a product's card: its title, then what its caller writes inside
+// it, on an article that takes the caller's attributes, a templ.Attributes
+// literal, beside its own class.
+templ Card(title string, attrs templ.Attributes) {
+	<article class="card" { attrs... }>
+		<h2>{ title }</h2>
+		{ children... }
+	</article>
+}

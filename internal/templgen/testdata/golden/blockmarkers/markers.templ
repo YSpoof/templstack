@@ -1,0 +1,24 @@
+package blockmarkers
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+templ Markers(c Car, parts []Part) {
+	{{ car := State(ctx, c) }}
+	{{ rows := State(ctx, parts) }}
+	{{ dirty := State(ctx, false) }}
+	if car.Get().Used {
+		<input { BindField(car, "Model", Debounce(300*time.Millisecond))... }/>
+		<textarea { BindField(car, "Model")... }></textarea>
+		<details { BindField(car, "Used")... }></details>
+		<form { ConfirmLeave(dirty.Get(), "Leave "+c.Model+"?")... }></form>
+		<div { on.Leave(func() { dirty.Set(false) }, on.BeforeFetch)... } { on.Flash(func(f on.FlashMessage) { dirty.Set(f.Text != "") })... } { on.Failure(func(f on.RequestFailure) { dirty.Set(true) })... }></div>
+	}
+	for _, p := range rows.Get() {
+		<p id={ p.Key }><input { BindAt(rows, p.Key, "Name", Lazy)... }/></p>
+	}
+}

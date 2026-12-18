@@ -1,0 +1,64 @@
+package shardinit
+
+import "github.com/yspoof/templstack/on"
+
+// List is the shards' component; it refreshes its own shard.
+templ List() {
+	<button { on.Click(func() { list.Refresh() })... }>Refresh</button>
+}
+
+// Listed places list.
+//
+//templstack:page
+templ Listed() {
+	@list.Defer(nil)
+}
+
+// Board places board.
+//
+//templstack:page
+templ Board() {
+	@board.Component()
+}
+
+// Named places named, whose name is not a constant.
+//
+//templstack:page
+templ Named() {
+	@named.Defer(nil)
+}
+
+// Slowly places slowly, whose Debounce is not a constant.
+//
+//templstack:page
+templ Slowly() {
+	@slowly.Defer(nil)
+}
+
+// Optioned places optioned, whose option a helper makes.
+//
+//templstack:page
+templ Optioned() {
+	@optioned.Defer(nil)
+}
+
+// Nested places nested, set inside an if.
+//
+//templstack:page
+templ Nested() {
+	@nested.Defer(nil)
+}
+
+// Handed places handed, whose address a function of the package takes.
+//
+//templstack:page
+templ Handed() {
+	@handed.Defer(nil)
+}
+
+// Late places late, set by a function literal.
+//
+//templstack:page
+templ Late() {
+	@late.Defer(nil)
+}

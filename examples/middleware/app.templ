@@ -10,19 +10,12 @@ import (
 //
 //templstack:page
 templ Home() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Middleware</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Middleware</h1>
-			<p>The pages below <a href="/admin">/admin</a> are for a visitor who named themselves.</p>
-			<button class="ada" { on.Click(func() { identify.Call("ada") })... } disabled?={ identify.Pending() }>I am ada</button>
-			<button class="forget" { on.Click(func() { identify.Call("") })... } disabled?={ identify.Pending() }>Forget me</button>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Middleware</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Middleware</h1>
+	<p>The pages below <a href="/admin">/admin</a> are for a visitor who named themselves.</p>
+	<button class="ada" { on.Click(func() { identify.Call("ada") })... } disabled?={ identify.Pending() }>I am ada</button>
+	<button class="forget" { on.Click(func() { identify.Call("") })... } disabled?={ identify.Pending() }>Forget me</button>
 }

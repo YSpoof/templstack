@@ -1,0 +1,29 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+	"github.com/yspoof/templstack/ui"
+)
+
+// PageHeadTitle sets its title from a read inside ui.Head's children,
+// after a title component of another package and one of its own.
+//
+//templstack:page
+templ PageHeadTitle() {
+	@kit.HeadTitle("kit")
+	@pageTitle("own")
+	@ui.Head() {
+		{{ rows := Rows.Get(ctx, 2) }}
+		<title>{ rows[1].Title } · { strconv.Itoa(rows[1].N) }</title>
+	}
+	<p>Title</p>
+}
+
+templ pageTitle(text string) {
+	@ui.Head() {
+		<title>{ text }</title>
+		<meta itemprop="name" content={ text }/>
+	}
+}

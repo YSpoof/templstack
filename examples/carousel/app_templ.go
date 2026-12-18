@@ -53,10 +53,15 @@ func Carousel() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/carousel.Carousel", slides, lyricLines); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		track := Ref(ctx)
 		at := State(ctx, 0)
 		paused := State(ctx, false)
-		n := len(slides)
+		n := len(slides.Get(ctx))
 		stage := Ref(ctx)
 		stopped := State(ctx, false)
 		full := State(ctx, false)
@@ -69,16 +74,30 @@ func Carousel() templ.Component {
 		more := Ref(ctx)
 		lyrics := Ref(ctx)
 		line := State(ctx, 0)
-		m := len(lyricLines)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Carousel</title><link rel=\"icon\" href=\"data:,\"><style>\n\t\t\t\t.track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; width: 20rem; }\n\t\t\t\t.slide { flex: 0 0 100%; scroll-snap-align: start; margin: 0; height: 8rem; display: grid; place-items: center; background: #eee; }\n\t\t\t\t.current { background: black; }\n\t\t\t\t.carousel:fullscreen { background: white; display: grid; place-content: center; }\n\t\t\t\t.menu { margin: 0; padding: 0.25rem; list-style: none; background: white; border: 1px solid #888; }\n\t\t\t\t@media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }\n\t\t\t\t.more { position-anchor: auto; position-area: bottom span-right; margin: 0; padding: 0.25rem; list-style: none; }\n\t\t\t\t.lyrics { height: 6rem; width: 20rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; }\n\t\t\t\t.lyrics li { height: 2rem; }\n\t\t\t</style>")
+		m := len(lyricLines.Get(ctx))
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Carousel</title>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Carousel</h1><p class=\"state\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Carousel</h1><p class=\"state\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -201,17 +220,23 @@ func Carousel() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, slide := range slides {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "3f20ea25.28", slides); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, slide := range slides.Get(templstackref.Consumed(ctx)) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<figure class=\"slide\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(slide)
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(slide)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 88, Col: 35}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 71, Col: 33}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -219,6 +244,12 @@ func Carousel() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div>")
 		if templ_7745c5c3_Err != nil {
@@ -250,25 +281,41 @@ func Carousel() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for i := range slides {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "3f20ea25.29", slides, at, track); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for i := range slides.Get(templstackref.Consumed(ctx)) {
 			{
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
 				var templ_7745c5c3_ElementScripts []templ.ComponentScript
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<button aria-label=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<button data-templstack-key=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var3 string
-				templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression("Slide " + strconv.Itoa(i+1)).Resolve(ctx)
+				var templ_7745c5c3_Var4 string
+				templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression("dot" + strconv.Itoa(i)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 93, Col: 54}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 76, Col: 56}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" aria-label=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var5 string
+				templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression("Slide " + strconv.Itoa(i+1)).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 76, Col: 100}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -290,29 +337,32 @@ func Carousel() templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(i + 1))
+			var templ_7745c5c3_Var6 string
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(i + 1))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 93, Col: 186}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 76, Col: 232}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</button> ")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</button> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<button class=\"next\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<button class=\"next\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -330,7 +380,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, ">Next</button> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, ">Next</button> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -338,7 +388,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<button class=\"fullscreen\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<button class=\"fullscreen\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -360,7 +410,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, ">Fullscreen</button> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, ">Fullscreen</button> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -368,7 +418,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<button class=\"exit\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<button class=\"exit\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -390,7 +440,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, ">Exit fullscreen</button></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, ">Exit fullscreen</button></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -398,7 +448,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<menu class=\"menu\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<menu class=\"menu\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -432,7 +482,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "><li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "><li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -440,7 +490,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<button class=\"centre\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<button class=\"centre\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -458,7 +508,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, ">Centre on the screen</button></li><li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, ">Centre on the screen</button></li><li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -466,7 +516,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "<button class=\"first\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<button class=\"first\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -484,7 +534,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, ">First slide</button></li></menu><section class=\"playlist\"><h2>Playlist</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, ">First slide</button></li></menu><section class=\"playlist\"><h2>Playlist</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -492,7 +542,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<ul class=\"tracks\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<ul class=\"tracks\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -510,43 +560,68 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, slide := range slides {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<li data-track=\"")
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "3f20ea25.30", slides); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, slide := range slides.Get(templstackref.Consumed(ctx)) {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<li data-templstack-key=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var5 string
-			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(slide).Resolve(ctx)
+			var templ_7745c5c3_Var7 string
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(slide).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 117, Col: 28}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 100, Col: 35}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\"><button>Play <b>")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var6 string
-			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(slide)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 117, Col: 54}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "\" data-track=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</b></button></li>")
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(slide).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 100, Col: 56}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\"><button>Play <b>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(slide)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 100, Col: 82}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</b></button></li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</ul><p class=\"picked\">")
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</ul><p class=\"picked\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -554,7 +629,7 @@ func Carousel() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -562,7 +637,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<button class=\"opener\" aria-label=\"More\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<button class=\"opener\" aria-label=\"More\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -584,7 +659,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, ">⋮</button> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, ">⋮</button> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -592,7 +667,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<menu class=\"more\" popover")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<menu class=\"more\" popover")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -610,7 +685,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "><li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "><li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -618,7 +693,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<button")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<button")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -636,7 +711,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, ">Close</button></li></menu>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, ">Close</button></li></menu>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -644,7 +719,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "<ol class=\"lyrics\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<ol class=\"lyrics\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -662,30 +737,42 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, text := range lyricLines {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<li>")
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "3f20ea25.31", lyricLines); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, text := range lyricLines.Get(templstackref.Consumed(ctx)) {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var7 string
-			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(text)
+			var templ_7745c5c3_Var10 string
+			templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(text)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 127, Col: 16}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/carousel/app.templ`, Line: 110, Col: 14}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "</li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</ol>")
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</ol>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -693,7 +780,7 @@ func Carousel() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<button class=\"line\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<button class=\"line\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -711,7 +798,7 @@ func Carousel() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, ">Next line</button></section></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, ">Next line</button></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -723,6 +810,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("3f20ea25", "[[(stopped) => $.cond(stopped.get(), \"Stopped: press space to play\", \"Playing: press space to stop\"), [\"sb\"]], [(paused) => () => { paused.set(true); }, [\"sb\"]], [(paused) => () => { paused.set(false); }, [\"sb\"]], [(stopped) => () => { stopped.set((!stopped.get())); }, [\"sb\"]], [(full) => () => { full.set((!full.get())); }, [\"sb\"]], [(paused, stopped, at, n$1, track) => { const step = (at$1, by, n) => { return $.rem($.add($.rem($.add(at$1, by), n), n), n); }; return () => { if (((!paused.get()) && (!stopped.get()))) { at.set(step(at.get(), 1n, n$1)); track.scrollToChild(at.get()); } }; }, [\"sb\", \"sb\", \"si\", \"i\", \"r\"]], [(at) => { const slideAt = (left, width) => { if ((width <= 0n)) { return 0n; } if ((left < 0n)) { left = $.neg(left); } return $.div($.add(left, $.div(width, 2n)), width); }; return (e) => { at.set(slideAt(e.scrollLeft(), e.clientWidth())); }; }, [\"si\"]], [(menuX, menuY, menu) => (e) => { menuX.set(e.clientX()); menuY.set(e.clientY()); menu.set(true); }, [\"si\", \"si\", \"sb\"]], [(at, n$1, track) => { const step = (at$1, by, n) => { return $.rem($.add($.rem($.add(at$1, by), n), n), n); }; return () => { at.set(step(at.get(), (-1n), n$1)); track.scrollToChild(at.get()); }; }, [\"si\", \"i\", \"r\"]], [(at, i) => (at.get() === i), [\"si\", \"i\"]], [(at, i, track) => () => { at.set(i); track.scrollToChild(i); }, [\"si\", \"i\", \"r\"]], [(at, n$1, track) => { const step = (at$1, by, n) => { return $.rem($.add($.rem($.add(at$1, by), n), n), n); }; return () => { at.set(step(at.get(), 1n, n$1)); track.scrollToChild(at.get()); }; }, [\"si\", \"i\", \"r\"]], [(full) => full.get(), [\"sb\"]], [(stage) => () => { stage.requestFullscreen(); }, [\"r\"]], [(full) => (!full.get()), [\"sb\"]], [() => () => { $.exitFullscreen(); }, []], [(menu) => (!menu.get()), [\"sb\"]], [(menuX) => ($.text(menuX.get()) + \"px\"), [\"si\"]], [(menuY) => ($.text(menuY.get()) + \"px\"), [\"si\"]], [(menu) => () => { menu.set(false); }, [\"sb\"]], [(menu) => (e) => { if (e.targetMatches(\"button\")) { menu.set(false); } }, [\"sb\"]], [(stage) => () => { stage.scrollIntoView(\"center\", \"smooth\"); }, [\"r\"]], [(at, track) => () => { at.set(0n); track.scrollToChild(0n); }, [\"si\", \"r\"]], [(picked) => (e) => { picked.set(e.targetData(\"li\", \"track\")); }, [\"st\"]], [(picked) => (\"Picked: \" + picked.get()), [\"st\"]], [(more, opener) => () => { more.showPopoverAt(opener); }, [\"r\", \"r\"]], [(more) => () => { more.hidePopover(); }, [\"r\"]], [(line, m, lyrics) => { const step = (at, by, n) => { return $.rem($.add($.rem($.add(at, by), n), n), n); }; return () => { line.set(step(line.get(), 1n, m)); lyrics.scrollToChild(line.get(), \"center\", \"smooth\"); }; }, [\"si\", \"i\", \"r\"]]]")
-	templstackref.RegisterCaptures("3f20ea25", [][]string{{"sb"}, {"sb"}, {"sb"}, {"sb"}, {"sb"}, {"sb", "sb", "si", "i", "r"}, {"si"}, {"si", "si", "sb"}, {"si", "i", "r"}, {"si", "i"}, {"si", "i", "r"}, {"si", "i", "r"}, {"sb"}, {"r"}, {"sb"}, {}, {"sb"}, {"si"}, {"si"}, {"sb"}, {"sb"}, {"r"}, {"si", "r"}, {"st"}, {"st"}, {"r", "r"}, {"r"}, {"si", "i", "r"}})
+	templstackui.RegisterScript("3f20ea25", "[[(stopped) => $.cond(stopped.get(), \"Stopped: press space to play\", \"Playing: press space to stop\"), [\"sb\"]], [(paused) => () => { paused.set(true); }, [\"sb\"]], [(paused) => () => { paused.set(false); }, [\"sb\"]], [(stopped) => () => { stopped.set((!stopped.get())); }, [\"sb\"]], [(full) => () => { full.set((!full.get())); }, [\"sb\"]], [(paused, stopped, at, n$1, track) => { const step = (at$1, by, n) => { return $.rem($.add($.rem($.add(at$1, by), n), n), n); }; return () => { if (((!paused.get()) && (!stopped.get()))) { at.set(step(at.get(), 1n, n$1)); track.scrollToChild(at.get()); } }; }, [\"sb\", \"sb\", \"si\", \"i\", \"r\"]], [(at) => { const slideAt = (left, width) => { if ((width <= 0n)) { return 0n; } if ((left < 0n)) { left = $.neg(left); } return $.div($.add(left, $.div(width, 2n)), width); }; return (e) => { at.set(slideAt(e.scrollLeft(), e.clientWidth())); }; }, [\"si\"]], [(menuX, menuY, menu) => (e) => { menuX.set(e.clientX()); menuY.set(e.clientY()); menu.set(true); }, [\"si\", \"si\", \"sb\"]], [(at, n$1, track) => { const step = (at$1, by, n) => { return $.rem($.add($.rem($.add(at$1, by), n), n), n); }; return () => { at.set(step(at.get(), (-1n), n$1)); track.scrollToChild(at.get()); }; }, [\"si\", \"i\", \"r\"]], [(at, i) => (at.get() === i), [\"si\", \"i\"]], [(at, i, track) => () => { at.set(i); track.scrollToChild(i); }, [\"si\", \"i\", \"r\"]], [(at, n$1, track) => { const step = (at$1, by, n) => { return $.rem($.add($.rem($.add(at$1, by), n), n), n); }; return () => { at.set(step(at.get(), 1n, n$1)); track.scrollToChild(at.get()); }; }, [\"si\", \"i\", \"r\"]], [(full) => full.get(), [\"sb\"]], [(stage) => () => { stage.requestFullscreen(); }, [\"r\"]], [(full) => (!full.get()), [\"sb\"]], [() => () => { $.exitFullscreen(); }, []], [(menu) => (!menu.get()), [\"sb\"]], [(menuX) => ($.text(menuX.get()) + \"px\"), [\"si\"]], [(menuY) => ($.text(menuY.get()) + \"px\"), [\"si\"]], [(menu) => () => { menu.set(false); }, [\"sb\"]], [(menu) => (e) => { if (e.targetMatches(\"button\")) { menu.set(false); } }, [\"sb\"]], [(stage) => () => { stage.scrollIntoView(\"center\", \"smooth\"); }, [\"r\"]], [(at, track) => () => { at.set(0n); track.scrollToChild(0n); }, [\"si\", \"r\"]], [(picked) => (e) => { picked.set(e.targetData(\"li\", \"track\")); }, [\"st\"]], [(picked) => (\"Picked: \" + picked.get()), [\"st\"]], [(more, opener) => () => { more.showPopoverAt(opener); }, [\"r\", \"r\"]], [(more) => () => { more.hidePopover(); }, [\"r\"]], [(line, m, lyrics) => { const step = (at, by, n) => { return $.rem($.add($.rem($.add(at, by), n), n), n); }; return () => { line.set(step(line.get(), 1n, m)); lyrics.scrollToChild(line.get(), \"center\", \"smooth\"); }; }, [\"si\", \"i\", \"r\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((slides) => slides.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_slide = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<figure class=\\\"slide\\\">\";\n    o += b.esc(((slide) => slide)(v_slide));\n    o += \"</figure>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]], [(c0, c1, c2) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((slides) => slides.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_i = BigInt(i1);\n    o += \"<button data-templstack-key=\\\"\";\n    o += b.esc(((i) => (\"dot\" + $.itoa(i)))(v_i));\n    o += \"\\\" aria-label=\\\"\";\n    o += b.esc(((i) => (\"Slide \" + $.itoa($.add(i, 1n))))(v_i));\n    o += \"\\\"\";\n    o += b.classes(\"dot\", [[\"current\", \"3f20ea25.9\", [c1, v_i]]]);\n    o += b.on(\"e\", \"click\", \"3f20ea25.10\", [c1, v_i, c2]);\n    o += \">\";\n    o += b.esc(((i) => $.itoa($.add(i, 1n)))(v_i));\n  o += \"</button> \";\n  }\n}\nreturn o;\n}, [\"q\", \"si\", \"r\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((slides) => slides.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_slide = s1[i1];\n    b.row(o.length, ((slide) => slide)(v_slide));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((slide) => slide)(v_slide));\n    o += \"\\\" data-track=\\\"\";\n    o += b.esc(((slide) => slide)(v_slide));\n    o += \"\\\"><button>Play <b>\";\n    o += b.esc(((slide) => slide)(v_slide));\n    o += \"</b></button></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]], [(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((lyricLines) => lyricLines.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_text = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li>\";\n    o += b.esc(((text) => text)(v_text));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]]]")
+	templstackref.RegisterCaptures("3f20ea25", [][]string{{"sb"}, {"sb"}, {"sb"}, {"sb"}, {"sb"}, {"sb", "sb", "si", "i", "r"}, {"si"}, {"si", "si", "sb"}, {"si", "i", "r"}, {"si", "i"}, {"si", "i", "r"}, {"si", "i", "r"}, {"sb"}, {"r"}, {"sb"}, {}, {"sb"}, {"si"}, {"si"}, {"sb"}, {"sb"}, {"r"}, {"si", "r"}, {"st"}, {"st"}, {"r", "r"}, {"r"}, {"si", "i", "r"}, {"q"}, {"q", "si", "r"}, {"q"}, {"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/carousel.Carousel", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_track = b.ref();\nconst v_at = b.state(\"i\", (0n));\nconst v_paused = b.state(\"b\", (false));\nconst v_n = ((slides) => $.length(slides.get()))(c0);\nconst v_stage = b.ref();\nconst v_stopped = b.state(\"b\", (false));\nconst v_full = b.state(\"b\", (false));\nconst v_menu = b.state(\"b\", (false));\nconst v_menuX = b.state(\"i\", (0n));\nconst v_menuY = b.state(\"i\", (0n));\nconst v_note = b.state(\"t\", (\"\"));\nconst v_picked = b.state(\"t\", (\"\"));\nconst v_opener = b.ref();\nconst v_more = b.ref();\nconst v_lyrics = b.ref();\nconst v_line = b.state(\"i\", (0n));\nconst v_m = ((lyricLines) => $.length(lyricLines.get()))(c1);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Carousel</title>\";\n    hd.push([\"title\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Carousel</h1><p class=\\\"state\\\">\";\no += b.text(\"3f20ea25.0\", [v_stopped]);\no += \"</p><label>Note <input class=\\\"note\\\"\";\no += b.bind(\"value\", ((note) => note)(v_note), null, \"\");\no += \"></label><section class=\\\"carousel\\\"\";\no += b.refAttr(v_stage);\no += b.on(\"e\", \"pointerenter\", \"3f20ea25.1\", [v_paused]);\no += b.on(\"e\", \"pointerleave\", \"3f20ea25.2\", [v_paused]);\no += b.on(\"w\", \"keydown/prevent,keys:space,notEditable\", \"3f20ea25.3\", [v_stopped]);\no += b.on(\"d\", \"fullscreenchange\", \"3f20ea25.4\", [v_full]);\no += b.on(\"t\", \"interval/every:3500\", \"3f20ea25.5\", [v_paused, v_stopped, v_at, v_n, v_track]);\no += \"><div class=\\\"track\\\"\";\no += b.refAttr(v_track);\no += b.on(\"e\", \"scrollend\", \"3f20ea25.6\", [v_at]);\no += b.on(\"e\", \"contextmenu/prevent\", \"3f20ea25.7\", [v_menuX, v_menuY, v_menu]);\no += \">\";\no += b.block(\"3f20ea25.28\", [c0]);\no += \"</div><button class=\\\"previous\\\"\";\no += b.on(\"e\", \"click\", \"3f20ea25.8\", [v_at, v_n, v_track]);\no += \">Previous</button> \";\no += b.block(\"3f20ea25.29\", [c0, v_at, v_track]);\no += \"<button class=\\\"next\\\"\";\no += b.on(\"e\", \"click\", \"3f20ea25.11\", [v_at, v_n, v_track]);\no += \">Next</button> <button class=\\\"fullscreen\\\"\";\no += b.attr(\"hidden\", false, \"3f20ea25.12\", [v_full]);\no += b.on(\"e\", \"click\", \"3f20ea25.13\", [v_stage]);\no += \">Fullscreen</button> <button class=\\\"exit\\\"\";\no += b.attr(\"hidden\", false, \"3f20ea25.14\", [v_full]);\no += b.on(\"e\", \"click\", \"3f20ea25.15\", []);\no += \">Exit fullscreen</button></section><menu class=\\\"menu\\\"\";\no += b.attr(\"hidden\", false, \"3f20ea25.16\", [v_menu]);\no += b.styles(\"position:fixed;\", [[\"left\", \"3f20ea25.17\", [v_menuX]], [\"top\", \"3f20ea25.18\", [v_menuY]]]);\no += b.on(\"e\", \"click/outside\", \"3f20ea25.19\", [v_menu]);\no += b.on(\"e\", \"click\", \"3f20ea25.20\", [v_menu]);\no += \"><li><button class=\\\"centre\\\"\";\no += b.on(\"e\", \"click\", \"3f20ea25.21\", [v_stage]);\no += \">Centre on the screen</button></li><li><button class=\\\"first\\\"\";\no += b.on(\"e\", \"click\", \"3f20ea25.22\", [v_at, v_track]);\no += \">First slide</button></li></menu><section class=\\\"playlist\\\"><h2>Playlist</h2><ul class=\\\"tracks\\\"\";\no += b.on(\"e\", \"click\", \"3f20ea25.23\", [v_picked]);\no += \">\";\no += b.block(\"3f20ea25.30\", [c0]);\no += \"</ul><p class=\\\"picked\\\">\";\no += b.text(\"3f20ea25.24\", [v_picked]);\no += \"</p><button class=\\\"opener\\\" aria-label=\\\"More\\\"\";\no += b.refAttr(v_opener);\no += b.on(\"e\", \"click\", \"3f20ea25.25\", [v_more, v_opener]);\no += \">\\u22ee</button> <menu class=\\\"more\\\" popover\";\no += b.refAttr(v_more);\no += \"><li><button\";\no += b.on(\"e\", \"click\", \"3f20ea25.26\", [v_more]);\no += \">Close</button></li></menu><ol class=\\\"lyrics\\\"\";\no += b.refAttr(v_lyrics);\no += \">\";\no += b.block(\"3f20ea25.31\", [c1]);\no += \"</ol><button class=\\\"line\\\"\";\no += b.on(\"e\", \"click\", \"3f20ea25.27\", [v_line, v_m, v_lyrics]);\no += \">Next line</button></section>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "($q) => {\nreturn [[0, []], [1, []], [0, []], [0, []], [0, []], [1, []]];\n}", []string{"slides", "lyricLines"}, func() []any { return []any{slides, lyricLines} })
 }

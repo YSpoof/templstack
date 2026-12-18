@@ -3,7 +3,7 @@
 // limits. The numbers and the rules of the values are pinned by
 // testdata/preload.json.
 
-import { call, get, getAttribute, hasAttribute, listen, localName, ownerDocument } from "./dom.js";
+import { call, get, getAttribute, hasAttribute, listen, localName, ownerDocument, parseUrl } from "./dom.js";
 
 const preloadAttribute = "data-templstack-preload";
 export const prefetchDelay = 80; // ms a pointer or a keyboard focus rests on a link
@@ -30,15 +30,19 @@ export const preloadOf = (el) => {
   return found === null ? null : getAttribute(found, preloadAttribute);
 };
 
-const intent = ["pointer", "touch", "focus"];
+const intent = ["pointer", "press", "touch", "focus"];
 const slowConnections = ["slow-2g", "2g"];
 
 /**
  * triggersOf returns what fetches a link with the preload value ahead on
  * connection (navigator.connection, which only some browsers have): a
- * resting pointer, a touch start and a keyboard focus for hover; those and
- * the viewport for visible, except on a slow connection; nothing for any
- * other value, nor when the visitor asked to save data.
+ * resting pointer, a press, a touch start and a keyboard focus for hover;
+ * those and the viewport for visible, except on a slow connection; nothing
+ * for off, nor when the visitor asked to save data; a press for any other
+ * value, none included. A press is the primary button of a mouse or a pen
+ * going down: its click follows on release, so its page is fetched that
+ * much earlier. A touch start is not one: it may begin a scroll, so only a
+ * link marked for it fetches on touch.
  */
 export const triggersOf = (value, connection) => {
   if (connection?.saveData === true) return [];
@@ -47,8 +51,10 @@ export const triggersOf = (value, connection) => {
       return intent;
     case "visible":
       return slowConnections.includes(connection?.effectiveType) ? intent : [...intent, "viewport"];
-    default:
+    case "off":
       return [];
+    default:
+      return ["press"];
   }
 };
 
@@ -136,14 +142,20 @@ export const observeLink = (el, owner) => {
  * createPrefetch fetches links of document ahead and keeps what it fetched.
  * active resolves once links are followed in place at all; linkOf(target)
  * returns the link an event happened in, or null; prefetchable(link) whether
- * it may be fetched ahead; fetchPage(url, signal, priority) fetches a page.
+ * it may be fetched ahead; pressable(link) whether a press may fetch it, when
+ * prefetchable (a link whose route the browser renders from a view is not:
+ * a press is not asked for, and its click sends the view's request);
+ * addressOf(url) the form of url the server answers without a redirect, as
+ * the navigation asks for it (navigateView.js address): a link is fetched
+ * and kept at that URL, where the click's take finds it; fetchPage(url,
+ * signal, priority) fetches a page.
  * It returns take(url, signal), the prefetched page of url or else a fetch
  * of it; prefetched(url), whether take has a page of url fetched ahead,
  * under way or fresh; cancel(), for a navigation that starts: nothing waiting is fetched;
  * rearm(), for one that ended with the page still on screen; and reset(),
  * for a new page on screen.
  */
-export const createPrefetch = (document, { active, linkOf, prefetchable, fetchPage }) => {
+export const createPrefetch = (document, { active, linkOf, prefetchable, pressable = () => true, addressOf = (url) => url, fetchPage }) => {
   const window = get(document, "defaultView");
   const cache = createCache();
   caches.set(document, cache);
@@ -156,7 +168,7 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, fetchPa
   let hoverTimer = 0;
   let focusTimer = 0;
   const visibleTimers = new Map(); // link element -> its timer in the viewport
-  let waiting = []; // { element, visible }: intent first, then visible
+  let waiting = []; // { element, trigger, visible }: intent first, then visible
   const running = new Set(); // { page, visible, controller, taken }, oldest first
   const visibleFetched = new Set(); // URLs fetched for visible on this page
   const inView = new Set(); // watched links in the viewport
@@ -164,11 +176,17 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, fetchPa
   /**
    * allowed returns the link of element when trigger may fetch it ahead now,
    * or null. Checked when a trigger arms and again when it fires: an href
-   * may change, the page list may load, the connection may change.
+   * may change, the page list may load, the connection may change. Its
+   * href is in the form addressOf gives. A link whose address is no URL
+   * (linkOf gives it an empty href) is never fetched.
    */
   const allowed = (element, trigger) => {
-    const link = linkOf(element);
-    if (link === null || !prefetchable(link)) return null;
+    const found = linkOf(element);
+    const url = found === null ? null : parseUrl(found.href);
+    if (url === null) return null;
+    const link = { ...found, href: addressOf(url).href };
+    if (!prefetchable(link)) return null;
+    if (trigger === "press" && !pressable(link)) return null;
     return triggersOf(link.preload, window.navigator.connection).includes(trigger) ? link : null;
   };
 
@@ -203,10 +221,8 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, fetchPa
    */
   const pump = () => {
     while (running.size < prefetchConcurrent && waiting.length > 0) {
-      const { element, visible } = waiting.shift();
-      // The triggers from intent are allowed together: pointer stands for
-      // them.
-      const link = allowed(element, visible ? "viewport" : "pointer");
+      const { element, trigger, visible } = waiting.shift();
+      const link = allowed(element, trigger);
       if (link !== null && !cache.has(withoutHash(new URL(link.href))) && !(visible && spent(link))) start(link, visible);
     }
   };
@@ -236,11 +252,12 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, fetchPa
     if (queued !== undefined && (visible || !queued.visible)) return;
     waiting = waiting.filter((w) => w !== queued);
     const at = visible ? -1 : waiting.findIndex((w) => w.visible);
-    waiting.splice(at === -1 ? waiting.length : at, 0, { element: link.element, visible });
-    // A touch is about to become a click: when visible prefetches take
-    // every slot, the oldest makes room, unless a navigation uses it.
+    waiting.splice(at === -1 ? waiting.length : at, 0, { element: link.element, trigger, visible });
+    // A touch or a press is about to become a click: when visible
+    // prefetches take every slot, the oldest makes room, unless a
+    // navigation uses it.
     const [oldest] = running;
-    if (trigger === "touch" && running.size >= prefetchConcurrent && [...running].every((r) => r.visible && !r.taken)) {
+    if ((trigger === "touch" || trigger === "press") && running.size >= prefetchConcurrent && [...running].every((r) => r.visible && !r.taken)) {
       running.delete(oldest);
       visibleFetched.delete(oldest.key); // never fetched: it does not count
       oldest.controller.abort();
@@ -289,6 +306,20 @@ export const createPrefetch = (document, { active, linkOf, prefetchable, fetchPa
     clearTimeout(hoverTimer);
     hovered = null;
   });
+
+  // A press of a mouse's or a pen's primary button without modifier keys is
+  // about to become a click, on release: no delay. A touch's is the touch
+  // start below.
+  listen(
+    document,
+    "pointerdown",
+    (event) => {
+      if (event.button !== 0 || !["mouse", "pen"].includes(event.pointerType)) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      fire(event.target, "press");
+    },
+    { passive: true },
+  );
 
   // A touch is about to become a click: no delay.
   listen(document, "touchstart", (event) => fire(event.target, "touch"), { passive: true });

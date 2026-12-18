@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/constant"
@@ -29,6 +30,14 @@ type nestedMarker struct {
 	text string
 	refs []string
 	js   []transpile.JS
+}
+
+// refForm returns the name of the generated form the rewrite wrote for the
+// marker, without its type arguments: BindRef of templstackref.BindRef[T](.
+func (m *nestedMarker) refForm() string {
+	form, _, _ := strings.Cut(strings.TrimPrefix(m.text, refAlias+"."), "(")
+	form, _, _ = strings.Cut(form, "[")
+	return form
 }
 
 // attributes writes the attributes of element as templ's
@@ -96,7 +105,7 @@ func (bb *blockBuilder) expressionAttribute(element string, a *parser.Expression
 	context := templContext(element, key.Name)
 	switch {
 	case strings.EqualFold(key.Name, "class"):
-		bb.fail(a.Range.From, stopClass)
+		bb.classAttribute(key.Name, a)
 		return
 	case context == "style":
 		bb.fail(a.Range.From, stopStyle)
@@ -164,7 +173,8 @@ func lowerASCII(s string) string {
 	}, s)
 }
 
-// spread writes a spread attribute: a marker of the framework only.
+// spread writes a spread attribute: a marker of the framework, attributes
+// the builder makes (blockspread.go), or a form's (blockform.go).
 func (bb *blockBuilder) spread(element string, a *parser.SpreadAttributes) {
 	expr := bb.expr(a.Expression)
 	call, _ := ast.Unparen(expr).(*ast.CallExpr)
@@ -172,16 +182,17 @@ func (bb *blockBuilder) spread(element string, a *parser.SpreadAttributes) {
 		bb.marker(element, m, call, a.Expression.Range.From)
 		return
 	}
-	what := stopSpread
+	if v, key, ok := bb.attributesValue(expr); ok {
+		bb.allow(key)
+		bb.write(v)
+		return
+	}
+	what := cmp.Or(bb.attributesFuncStop(call), stopSpread)
 	if call != nil {
 		if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok {
-			if s := bb.r.pkg.Info.Selections[sel]; s != nil && s.Kind() == types.MethodVal {
-				switch {
-				case isNamed(s.Recv(), uiPath, "Form"):
-					what = stopFormSpread
-				case isNamed(s.Recv(), rxPath, "ElementRef"):
-					what = stopRefAttr
-				}
+			if s := bb.r.pkg.Info.Selections[sel]; s != nil && s.Kind() == types.MethodVal && isNamed(s.Recv(), uiPath, "Form") {
+				bb.formSpread(call, sel, s.Recv(), a.Expression.Range.From)
+				return
 			}
 		}
 	}
@@ -191,6 +202,7 @@ func (bb *blockBuilder) spread(element string, a *parser.SpreadAttributes) {
 // marker writes the marker call m on element ("" for one at the place of a
 // node), written at at in the template.
 func (bb *blockBuilder) marker(element string, m *nestedMarker, call *ast.CallExpr, at parser.Position) {
+	bb.tables(m)
 	args := call.Args
 	pos := call.Pos()
 	entry := func(i int) string {
@@ -199,11 +211,6 @@ func (bb *blockBuilder) marker(element string, m *nestedMarker, call *ast.CallEx
 	switch m.m.kind {
 	case textKind:
 		bb.allow("valueMarker")
-	case effectKind, keepKind:
-		bb.allow("effectKeep")
-	}
-	switch m.m.kind {
-	case textKind:
 		if len(m.refs) == 1 {
 			bb.write("b.text(" + entry(0) + ")")
 			return
@@ -218,16 +225,22 @@ func (bb *blockBuilder) marker(element string, m *nestedMarker, call *ast.CallEx
 			bb.attrPart(element, args[i], args[i+1], m, &k, pos)
 		}
 	case onKind, wrapKind:
-		bb.handler(m, call, at)
+		if text := bb.handlerText(m, call, at); text != "" {
+			bb.write(text)
+		}
 	case triggerKind:
-		bb.trigger(m, call, at)
+		if text := bb.triggerText(m, call, at); text != "" {
+			bb.write(text)
+		}
 	case classKind, styleKind:
 		bb.toggles(m, call)
 	case bindKind:
 		bb.bind(m, call, at)
 	case effectKind:
+		bb.allow("effectKeep")
 		bb.write("b.effect(" + transpile.Quote(m.refs[0]) + ", " + transpile.Quote(m.refs[1]) + ", " + bb.captureList(m.js[0], pos) + ", " + bb.captureList(m.js[1], pos) + ")")
 	case keepKind:
+		bb.allow("effectKeep")
 		names := make([]string, len(args))
 		for i, a := range args {
 			names[i] = constant.StringVal(bb.r.pkg.Info.Types[a].Value)
@@ -236,7 +249,7 @@ func (bb *blockBuilder) marker(element string, m *nestedMarker, call *ast.CallEx
 	case derivedKind:
 		bb.fail(at, stopDerived)
 	case leaveKind:
-		bb.fail(at, fmt.Sprintf(stopMarker, "ConfirmLeave"))
+		bb.guard(m, call, at)
 	}
 }
 
@@ -245,6 +258,8 @@ func (bb *blockBuilder) marker(element string, m *nestedMarker, call *ast.CallEx
 func (bb *blockBuilder) attrPart(element string, name, value ast.Expr, m *nestedMarker, k *int, pos token.Pos) {
 	bb.allow("valueMarker")
 	n := constant.StringVal(bb.r.pkg.Info.Types[name].Value)
+	// The rewrite refused a name templ writes in another context than the
+	// default and the URL one (attrProblem).
 	url := strconv.FormatBool(templContext(element, n) == "url")
 	js, ok := bb.translate(value)
 	switch {
@@ -257,8 +272,9 @@ func (bb *blockBuilder) attrPart(element string, name, value ast.Expr, m *nested
 	}
 }
 
-// handler writes a handler of package on.
-func (bb *blockBuilder) handler(m *nestedMarker, call *ast.CallExpr, at parser.Position) {
+// handlerText returns the JavaScript of a handler of package on, or "" when
+// it stops the builder.
+func (bb *blockBuilder) handlerText(m *nestedMarker, call *ast.CallExpr, at parser.Position) string {
 	bb.allow("handler")
 	t, inner, mm := target(0), call, m.m
 	if m.m.kind == wrapKind {
@@ -270,11 +286,19 @@ func (bb *blockBuilder) handler(m *nestedMarker, call *ast.CallExpr, at parser.P
 	kind := handlerKind(t)
 	event, options := mm.event, inner.Args[1:]
 	if event == "" {
-		event, options = constant.StringVal(bb.r.pkg.Info.Types[inner.Args[0]].Value), inner.Args[2:]
+		name, ok := bb.r.eventName(inner.Args[0])
+		if !ok {
+			bb.fail(at, eventStop(inner.Args[0]))
+			return ""
+		}
+		event, options = name, inner.Args[2:]
 	}
 	var texts []string
-	if strings.HasPrefix(m.text, refAlias+".ActiveHandlerRef") {
+	switch m.refForm() {
+	case "ActiveHandlerRef":
 		texts = append(texts, "active")
+	case "ServerEventRef":
+		texts = append(texts, "server") // serverevent.go
 	}
 	for _, o := range options {
 		texts = append(texts, bb.optionText(o, at))
@@ -287,37 +311,29 @@ func (bb *blockBuilder) handler(m *nestedMarker, call *ast.CallExpr, at parser.P
 		}
 		field += "/" + text
 	}
-	bb.write("b.on(" + transpile.Quote(kind) + ", " + transpile.Quote(field) + ", " + transpile.Quote(m.refs[0]) + ", " + bb.captureList(m.js[0], call.Pos()) + ")")
+	return "b.on(" + transpile.Quote(kind) + ", " + transpile.Quote(field) + ", " + transpile.Quote(m.refs[0]) + ", " + bb.captureList(m.js[0], call.Pos()) + ")"
 }
 
-// trigger writes on.Mount, on.Visible, on.SizeChange or on.Interval.
-func (bb *blockBuilder) trigger(m *nestedMarker, call *ast.CallExpr, at parser.Position) {
+// triggerText returns the JavaScript of a trigger of package on (triggers),
+// or "" when it stops the builder.
+func (bb *blockBuilder) triggerText(m *nestedMarker, call *ast.CallExpr, at parser.Position) string {
 	bb.allow("trigger")
 	name := triggers[m.m.form]
-	options := call.Args[1:]
 	var texts []string
-	switch name {
-	case "interval":
-		options = nil
+	if name == "interval" { // on.Interval(d, f) takes no options
 		ns, _ := constant.Int64Val(constant.ToInt(bb.r.pkg.Info.Types[call.Args[0]].Value))
 		ms, _ := render.IntervalText(time.Duration(ns))
 		texts = append(texts, "every:"+ms)
-	case "mount", "visible", "size":
-	default:
-		bb.fail(at, fmt.Sprintf(stopMarker, "on."+m.m.form))
-		return
+	} else {
+		for _, o := range call.Args[1:] {
+			texts = append(texts, bb.optionText(o, at))
+		}
 	}
-	for _, o := range options {
-		texts = append(texts, bb.optionText(o, at))
+	field, err := render.TriggerField(name, texts)
+	if err != nil {
+		bb.fail(at, fmt.Sprintf(stopMarker, "trigger options the browser cannot write"))
 	}
-	order := render.TriggerOptions(name)
-	optionName := func(o string) string { n, _, _ := strings.Cut(o, ":"); return n }
-	slices.SortStableFunc(texts, func(a, b string) int { return slices.Index(order, optionName(a)) - slices.Index(order, optionName(b)) })
-	field := name
-	if len(texts) > 0 {
-		field += "/" + strings.Join(texts, ",")
-	}
-	bb.write("b.on(\"t\", " + transpile.Quote(field) + ", " + transpile.Quote(m.refs[0]) + ", " + bb.captureList(m.js[0], call.Pos()) + ")")
+	return "b.on(\"t\", " + transpile.Quote(field) + ", " + transpile.Quote(m.refs[0]) + ", " + bb.captureList(m.js[0], call.Pos()) + ")"
 }
 
 // optionText returns the text of the option o of package on, which the
@@ -390,12 +406,14 @@ func (bb *blockBuilder) toggles(m *nestedMarker, call *ast.CallExpr) {
 
 // bind writes Bind or BindGroup in the form the rewrite chose.
 func (bb *blockBuilder) bind(m *nestedMarker, call *ast.CallExpr, at parser.Position) {
+	if m.m.form == "BindFieldRef" || m.m.form == "BindAtRef" {
+		bb.fieldBind(m, call, at)
+		return
+	}
 	bb.allow("bind")
 	args := call.Args
-	form, _, _ := strings.Cut(strings.TrimPrefix(m.text, refAlias+"."), "(")
-	form, _, _ = strings.Cut(form, "[")
-	radio, options := "null", args[1:]
-	switch form {
+	form, radio, options := "", "null", args[1:]
+	switch m.refForm() {
 	case "OpenRef":
 		form = "open"
 	case "BindRef":

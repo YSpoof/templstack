@@ -94,7 +94,7 @@ func TestPerfRegionInTheBrowser(t *testing.T) {
     document.getElementById(ids[i % 2]).click();
     swap = await promise;
     samples.push(performance.now() - t0);
-    await new Promise((r) => setTimeout(r, 30));
+    await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 30); return promise; })();
   }
   return { samples, swap };
 })`

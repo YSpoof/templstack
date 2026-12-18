@@ -4,10 +4,8 @@
 // wrapper, whoever fills the swap: a shard's update here, a navigation's
 // swap in the navigation half.
 
-import { call, firstChild, get, getAttribute, has, localName, nextSibling, nodeType, parentNode } from "./dom.js";
+import { call, elementNode, firstChild, get, getAttribute, has, localName, nextSibling, nodeType, parentNode } from "./dom.js";
 import { keepsWhole } from "./keep.js";
-
-const elementNode = 1;
 
 const transitionAttribute = "data-templstack-transition";
 

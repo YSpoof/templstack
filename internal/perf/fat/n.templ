@@ -12,6 +12,7 @@ import (
 // variable r, the whole row, where the handler of Rows captures an id.
 //
 //templstack:page
+//templstack:server fixture: the server render of rows whose handler keeps the whole row, for the benchmarks
 templ Fat(n int) {
 	{{ sel := State(ctx, view.Row{}) }}
 	<table class="rows">

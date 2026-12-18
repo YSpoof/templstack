@@ -2,10 +2,27 @@ package pageviews
 
 import . "github.com/yspoof/templstack/rx"
 
-// QueryPage declares URL state.
+// QueryPage has a view: URL state, a storage signal of each kind, one
+// under a computed key, and a snapshot at page level; a read whose argument
+// is URL state stays known before rendering.
 //
 //templstack:page
 templ QueryPage() {
 	{{ q := Query(ctx, "q", "") }}
-	<p>{ q.Get() }</p>
+	{{ all := QueryFlag(ctx, "all") }}
+	{{ theme := LocalStorage(ctx, "theme", "light") }}
+	{{ size := SessionStorage(ctx, "size", 3) }}
+	{{ open := Snapshot(ctx, "open", false) }}
+	{{ id := "a" }}
+	{{ seen := SessionStorage(ctx, "seen:"+id, false) }}
+	<p>{ q.Get() } { theme.Get() }</p>
+	if all.Get() || open.Get() {
+		<p>all</p>
+	}
+	<ul>
+		for _, r := range listRows.Get(ctx, q.Get()) {
+			<li data-templstack-key={ r.ID }>{ r.Title }</li>
+		}
+	</ul>
+	<p>{ size.Get() } { seen.Get() }</p>
 }

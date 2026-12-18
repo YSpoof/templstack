@@ -1,0 +1,34 @@
+package kit
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Label writes plain values.
+templ Label(s string) {
+	<span title={ s }>{ s }</span>
+}
+
+// Counter declares state and a handler: its markers are entries of this
+// file's table.
+templ Counter(s string) {
+	{{ clicks := State(ctx, len(s)) }}
+	<button type="button" { on.Click(func() { clicks.Set(clicks.Get() + 1) })... }>{ s } { clicks.Get() }</button>
+}
+
+// Card shows every field of the person.
+templ Card(p Person) {
+	<b>{ p.Name }</b> <i>{ p.Email }</i>
+}
+
+// Name shows the name only.
+templ Name(p Person) {
+	<b>{ p.Name }</b>
+}
+
+// Fav calls the procedure it is given in its handler.
+templ Fav(p ui.Proc1[string, string], out Signal[string]) {
+	<button type="button" { on.Click(func() { out.Set(p.Call("x")) })... }>{ out.Get() }</button>
+}

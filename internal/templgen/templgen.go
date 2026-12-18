@@ -103,6 +103,37 @@ type Generator struct {
 	trees    []Tree
 	// views are the pages' views, by key (pageview.go).
 	views map[string]viewText
+	// stops are the stops of the templates of every file generated with a
+	// stopped or marked page, and after CollectStops (collectAll) of every
+	// template generated, by component; loaded the packages generated, by
+	// directory, with the error of those that failed (pagestops.go).
+	stops      map[string][]Stop
+	collectAll bool
+	loaded     map[string]error
+	// universal turns on the warnings of the universal rule
+	// (violations.go).
+	universal bool
+	// forms are the forms of the templates of the packages generated, and
+	// tables the sources of their tables, by key, for blocks and views of
+	// other packages (foreign.go); guards are the route trees read for
+	// the middleware of packages, by root (guards.go).
+	forms  map[formKey]*componentForm
+	tables map[string]string
+	guards map[string]*treeGuards
+	// attaches are the roots of the route trees that attach packages,
+	// each with the import paths it attaches, by module root (attachesOf).
+	attaches map[string]map[string][]string
+
+	// documents are the parts of the document that the templates of the
+	// packages generated write, by qualified name (pagedocs.go).
+	documents map[string]*documentPart
+	// runtimeFacts are what each template of the packages generated needs
+	// that a csr=false page lacks, by qualified name (nojs.go).
+	runtimeFacts map[string]runtimeFact
+	// passwords are the password inputs that each component of the
+	// packages generated leaves to its callers, by qualified name
+	// (passwords.go).
+	passwords map[string][]passwordField
 }
 
 // viewText is a page's view as the generator registers it: its source and
@@ -111,7 +142,9 @@ type viewText struct{ source, reads string }
 
 // New returns a generator with an empty cache of imports.
 func New() *Generator {
-	return &Generator{loader: gosrc.NewLoader(), verdicts: map[string]Verdict{}, views: map[string]viewText{}}
+	return &Generator{loader: gosrc.NewLoader(), verdicts: map[string]Verdict{}, views: map[string]viewText{}, stops: map[string][]Stop{}, loaded: map[string]error{},
+		forms: map[formKey]*componentForm{}, tables: map[string]string{}, documents: map[string]*documentPart{}, guards: map[string]*treeGuards{}, attaches: map[string]map[string][]string{},
+		passwords: map[string][]passwordField{}}
 }
 
 // file is one template and what templ generated from it.
@@ -135,7 +168,12 @@ type file struct {
 	// views the views of those that have one.
 	verdicts []Verdict
 	views    []pageView
-	errs     ErrorList
+	// stops are every stop of each template of the file, by component,
+	// when collect is set or a page of the file stops or is marked
+	// (pagestops.go).
+	collect bool
+	stops   map[string][]Stop
+	errs    ErrorList
 	// warns are the warnings of the template's tree, which the walk finds.
 	warns ErrorList
 	// aliased holds the paths the tree imports under the generator's alias.
@@ -146,6 +184,11 @@ type file struct {
 	// sources gives its expressions the functions of other packages of the
 	// module (Generator.sources); nil gives none.
 	sources func(*types.Package) (*types.Info, []*ast.File, error)
+	// gen is the generator of the run, for the components of other
+	// packages (foreign.go); table is the source of the file's table once
+	// assembled, "" for none.
+	gen   *Generator
+	table string
 }
 
 // position is a 0-based line and byte column in a template.
@@ -173,6 +216,11 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	}
 	if hidden := hiddenTemplates(paths); len(hidden) > 0 {
 		return nil, nil, hidden.sorted()
+	}
+	if i := slices.IndexFunc(paths, func(p string) bool {
+		return filepath.Base(p) == strings.TrimSuffix(FormsFile, OutputSuffix)+TemplateExt
+	}); i >= 0 {
+		return nil, nil, ErrorList{{File: paths[i], Msg: "the generator writes " + FormsFile + ": rename the template"}}
 	}
 	var (
 		list    []*file
@@ -205,7 +253,7 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	root := moduleRoot(dir)
 	sources := g.sources(root)
 	for _, f := range list {
-		f.sources = sources
+		f.sources, f.gen, f.collect = sources, g, g.collectAll
 	}
 
 	// Plain templ expressions that read state become markers; the files
@@ -243,10 +291,15 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	rewritten := gosrc.Overlay{Files: map[string][]byte{}, Skip: overlay.Skip}
 	maps.Copy(rewritten.Files, g.extra)
 	where = places(pkg.Fset, dir, root, list)
-	for _, f := range list {
-		src, ferrs, fwarns := f.rewrite(pkg, importPath, scriptKey(importPath, filepath.Base(f.templPath)), where)
+	key := func(f *file) string { return scriptKey(importPath, filepath.Base(f.templPath)) }
+	rs := rewriteAll(list, pkg, importPath, key, where)
+	if g.universal {
+		warnings = append(warnings, ruleWarnings(rs)...)
+	}
+	for _, r := range rs {
+		src, ferrs, fwarns := r.assemble()
 		errs, warnings = append(errs, ferrs...), append(warnings, fwarns...)
-		rewritten.Files[f.goName] = src
+		rewritten.Files[r.f.goName] = src
 	}
 	warnings = warnings.sorted()
 	if len(errs) > 0 {
@@ -276,7 +329,14 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 		for _, v := range f.views {
 			g.views[v.key] = viewText{v.source, v.reads}
 		}
+		maps.Copy(g.stops, f.stops)
 	}
+	if forms := g.formsRegistration(pkg.Types.Name(), g.keepForms(rs, dir)); forms != nil {
+		if files[FormsFile], err = format.Source(forms); err != nil {
+			return nil, warnings, err
+		}
+	}
+	g.loaded[dir] = nil
 	return files, warnings, nil
 }
 
@@ -578,7 +638,7 @@ func Stale(path string) (bool, error) {
 	if _, err := os.Stat(template); !errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}
-	content, err := os.ReadFile(path)
+	content, err := gosrc.ReadRegular(path)
 	if err != nil {
 		return false, err
 	}

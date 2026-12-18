@@ -17,7 +17,7 @@ digits past the eleventh are ignored. `/profile` masks the same way, and
 starts with values the server masked with the same functions.
 
 - `internal/masks/masks.go`: `CPF` and `Phone`, plain Go, which share the
-  unexported `digits`; `masks_test.go` tests them as Go.
+  unexported `digits`; `masks_test.go` beside it tests them as Go.
 - `signup/index.templ` and `profile/index.templ`: two page packages whose
   input handlers call `masks.CPF` and `masks.Phone`. Each handler carries its
   own translated copy of the functions it reaches, named `masks$CPF`,

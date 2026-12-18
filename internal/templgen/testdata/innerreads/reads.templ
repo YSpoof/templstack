@@ -1,0 +1,65 @@
+package innerreads
+
+import "strconv"
+
+// box renders its children.
+templ box() {
+	<div>
+		{ children... }
+	</div>
+}
+
+// rowCard reads in a row.
+templ rowCard() {
+	for _, q := range []string{"a", "b"} {
+		<p>{ listRows.Get(ctx, q)[0] }</p>
+	}
+}
+
+// childrenCard reads in a component's children.
+templ childrenCard() {
+	@box() {
+		<p>{ listRows.Get(ctx, "a")[0] }</p>
+	}
+}
+
+// funcCard reads in a function literal that rendering calls.
+templ funcCard() {
+	<p>{ strconv.Itoa(func() int { return len(listRows.Get(ctx, "a")) }()) }</p>
+}
+
+// operandCard reads in the second operand of &&.
+templ operandCard() {
+	{{ k := 1 }}
+	<p hidden?={ k > 2 && len(listRows.Get(ctx, "a")) > 0 }>operand</p>
+}
+
+// tags reads with its variadic parameter.
+templ tags(names ...string) {
+	<p>{ listRows.Get(ctx, names[0])[0] }</p>
+}
+
+//templstack:page
+templ Row() {
+	@rowCard()
+}
+
+//templstack:page
+templ Children() {
+	@childrenCard()
+}
+
+//templstack:page
+templ Function() {
+	@funcCard()
+}
+
+//templstack:page
+templ Operand() {
+	@operandCard()
+}
+
+//templstack:page
+templ Variadic() {
+	@tags("a", "b")
+}

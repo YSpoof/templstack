@@ -5,6 +5,7 @@ import "github.com/yspoof/templstack/internal/perf/view"
 // Plain is view.RichTable of n rows, no bindings.
 //
 //templstack:page
+//templstack:server fixture: the server render of a plain table, for the benchmarks
 templ Plain(n int) {
 	@view.RichTable(view.MakeRows(n))
 }

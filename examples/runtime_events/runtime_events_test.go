@@ -17,7 +17,7 @@ func TestPage(t *testing.T) {
 		t.Fatalf("GET /: status %d", response.Status)
 	}
 	page := response.Body
-	for _, want := range []string{`<script type="module" src="/events.js"></script>`, `<p class="trouble" hidden></p>`, ` runtimeevents.stamp 1 []-->`, `data-stamp`, `<div class="ticker">`, ` runtimeevents.ticker 2 every=1000 []-->`, `class="press"`} {
+	for _, want := range []string{`<script type="module" src="/events.js"></script>`, `<p class="trouble" hidden></p>`, ` runtimeevents.stamp 0.1 []-->`, `data-stamp`, `<div class="ticker">`, ` runtimeevents.ticker 0.2 every=1000 []-->`, `class="press"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %s:\n%s", want, page)
 		}

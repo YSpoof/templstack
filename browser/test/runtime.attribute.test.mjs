@@ -219,3 +219,77 @@ test("checked and selected set the property too", async () => {
     assert.equal(el[name], false);
   }
 });
+
+// The server writes a reactive attribute through templ, which sanitizes a
+// URL attribute's value again by its own rule (templ.URL: a colon before any
+// slash needs one of its schemes), after the framework's (rx's
+// TestURLNeutralizing: "ui reads these as relative or as http, templ
+// refuses them"). An update shows what the server would render for the new
+// value, and what a block's render writes (b.attr): never another link.
+test("an update of a URL attribute is sanitized as templ sanitizes the server's", async () => {
+  const failed = "about:invalid#TemplFailedSanitizationURL";
+  const cases = [
+    ["1http:x", failed],
+    [":x", failed],
+    ["  https://example.com/", failed],
+    ["?q=a:b", failed],
+    ["#a:b", failed],
+    ["java script:x", failed],
+    ["12:30/details", failed],
+    ["/a?q=a:b", "/a?q=a:b"],
+    ["HTTPS://x", "HTTPS://x"],
+    ["ftp://host/file", "#"],
+    ["javascript:x", "#"],
+  ];
+  for (const name of ["href", "SrC", "data-src", "xlink:href", "xmlns:x", "iconurl"]) {
+    const [el, s] = bindAttribute("a", name, "");
+    for (const [url, want] of cases) {
+      s.set(url);
+      await settle();
+      assert.equal(el.getAttribute(name), want, `${name}=${JSON.stringify(url)}`);
+    }
+  }
+  // ping is the framework's URL attribute alone: templ leaves its value.
+  const [ping, s] = bindAttribute("a", "ping", "");
+  s.set("1http:x");
+  await settle();
+  assert.equal(ping.getAttribute("ping"), "1http:x");
+  // templ lowers ASCII letters only: a Kelvin sign is no k to it.
+  const [kelvin, k] = bindAttribute("a", "bacKground", "");
+  k.set("1http:x");
+  await settle();
+  assert.equal(kelvin.getAttribute("bacKground"), "1http:x");
+  k.set("javascript:x");
+  await settle();
+  assert.equal(kelvin.getAttribute("bacKground"), "#", "the framework's rule lowers it as Go's ToLower does");
+});
+
+test("a block's render and an update write a URL attribute alike", async () => {
+  const { renderContext } = await import("../blockRender.js");
+  const b = renderContext({ table: {}, token: "T", signals: new Map() }, null);
+  const [el, s] = bindAttribute("a", "href", "");
+  for (const url of ["1http:x", "?q=a:b", "/x", "mailto:a@b", "javascript:x", "ftp://h", "a b:c", ""]) {
+    s.set(url);
+    await settle();
+    assert.equal(b.attrValue("href", true, url), ` href="${b.esc(el.getAttribute("href"))}"`, JSON.stringify(url));
+  }
+});
+
+// The server lowers a name with Go's strings.ToLower, which maps U+0130 to
+// i; toLowerCase gives i and a combining dot. The URL rule reads the name
+// as the server does.
+test("the URL rule lowers an attribute's name as the server does", async () => {
+  const { renderContext } = await import("../blockRender.js");
+  const b = renderContext({ table: {}, token: "T", signals: new Map() }, null);
+  for (const name of ["İcon", "cİte", "data-actİon", "x:profİle"]) {
+    const [el, s] = bindAttribute("a", name, "");
+    s.set("javascript:x");
+    await settle();
+    assert.equal(el.getAttribute(name), "#", name);
+    assert.equal(b.attrValue(name, false, "javascript:x"), ` ${name}="#"`, name);
+    // templ lowers ASCII letters only: no URL to it.
+    s.set("1http:x");
+    await settle();
+    assert.equal(el.getAttribute(name), "1http:x", name);
+  }
+});

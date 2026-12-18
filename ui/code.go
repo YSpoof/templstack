@@ -36,8 +36,7 @@ var codeFile = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
 // module at, AssetsPath, the runtime directory, code-ID.js, spelled
 // without escapes. Assets and CodeRequest share it.
 func codeAddress(u *url.URL) (string, bool) {
-	name, ok := strings.CutPrefix(u.Path, AssetsPath+runtimeDir()+"/")
-	return name, ok && codeFile.MatchString(name) && u.EscapedPath() == u.Path
+	return runtimeFile(u, codeFile)
 }
 
 // CodeRequest reports whether r asks for a code module of a route tree:
@@ -140,8 +139,7 @@ func serveCode(rw http.ResponseWriter, r *http.Request, name string) {
 		notFound(rw, r)
 		return
 	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		methodNotAllowed(rw, "GET, HEAD")
+	if !getOrHead(rw, r) {
 		return
 	}
 	serveChain(rw, r, module.chain, func(rw http.ResponseWriter, r *http.Request) {
@@ -220,7 +218,7 @@ func placeCodeLinks(html []byte, links *codeLinks, rc *render.Context) []byte {
 	}
 	var b strings.Builder
 	for _, name := range rc.Code() {
-		b.WriteString(`<link rel="modulepreload" href="` + AssetsPath + runtimeDir() + "/" + name + `"` + links.nonce + `>`)
+		b.WriteString(modulePreload(name, links.nonce))
 	}
 	return bytes.ReplaceAll(html, []byte(links.mark), []byte(b.String()))
 }

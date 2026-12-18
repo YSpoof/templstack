@@ -40,6 +40,11 @@ func Favorites() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/stored.Favorites", syncFavorites); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		favs := LocalStorage(ctx, "favorites", []string{})
 		saved := State(ctx, "")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Favourites</h1>")
@@ -227,4 +232,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("756275f0", "[[(saved, syncFavorites, favs) => async () => { saved.set((await syncFavorites.call(favs.get()))); favs.set([]); }, [\"st\", \"p\", \"s[t]\"]], [(favs) => ($.length(favs.get()) === 0n), [\"s[t]\"]], [() => () => { $.refreshPage(); }, []], [(saved) => saved.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("756275f0", [][]string{{"st", "p", "s[t]"}, {"s[t]"}, {}, {"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/stored.Favorites", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<p class=\\\"loading\\\">Loading favourites\\u2026</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"favorites\"), \"[t]\", ([]));\nconst v_saved = b.state(\"t\", (\"\"));\no += \"<h1>Favourites</h1>\";\no += b.island(\"defer\", \"stored.grid\", [((favs) => favs)(v_favs)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0);\n  b.leave();\n  return o;\n});\no += \"<button type=\\\"button\\\" class=\\\"sync\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.0\", [v_saved, c0, v_favs]);\no += b.attr(\"disabled\", false, \"756275f0.1\", [v_favs]);\no += \">Save to my account</button> <button type=\\\"button\\\" class=\\\"refresh\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.2\", []);\no += \">Refresh</button><p class=\\\"saved\\\">\";\no += b.text(\"756275f0.3\", [v_saved]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"syncFavorites"}, func() []any { return []any{syncFavorites} })
 }

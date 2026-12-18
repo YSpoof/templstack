@@ -12,7 +12,9 @@
 //     template, a block's render (block.js, through parseRendered). It
 //     passes the text unchanged too: its safety rests on the translated
 //     template, which writes every dynamic value through esc or url
-//     (blockRender.js), as templ escapes it on the server.
+//     (blockRender.js), as templ escapes it on the server, except the
+//     string of a templ.Raw, written unescaped as on the server
+//     (formRender.js raw).
 //   - workerUrl: the service worker's one address on the runtime's origin,
 //     the built-in worker or the application's own (ui.Worker's Source).
 //     The policy refuses every other script URL, and has no createScript:
@@ -63,7 +65,8 @@ export const answerHtml = (html) => (policy === null ? html : policy.createHTML(
  * renderedHtml returns html, markup the runtime built in the browser from a
  * translated template (a block's render), as the policy's TrustedHTML. Its
  * safety rests on the template's escaping: every dynamic value in it went
- * through esc or url (blockRender.js).
+ * through esc or url (blockRender.js), except the string of a templ.Raw,
+ * written unescaped as on the server (formRender.js raw).
  */
 export const renderedHtml = (html) => (policy === null ? html : policy.createHTML(html));
 

@@ -110,8 +110,8 @@ func TestLayoutLiveShardAcrossPageSwap(t *testing.T) {
 	defer stop()
 	perfOpen(t, c, server.URL+"/one")
 	got := c.evaluate(`(async () => {
-  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await new Promise((r) => setTimeout(r, 10)); return done(); };
-  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); return promise; })(); return done(); };
+  const pause = (ms) => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ms); return promise; };
   const $ = (id) => document.getElementById(id);
   const value = () => Number($("value").textContent || "-1");
   const text = async (path) => (await fetch(path)).text();

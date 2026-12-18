@@ -2,22 +2,13 @@
 // (add-framework-event-handlers, add-lasting-streams): a failure handler
 // runs when, and only when, templstack:error is dispatched: once per run of
 // failures, none for the quiet restart after a ["shutdown"] frame.
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
 import { captureErrors, start } from "./testStart.mjs";
 import { h, makeDocument, on } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
+import { flush, tick, withClock } from "./liveFake.mjs";
 import { trigger } from "./frameworkEventsFake.mjs";
-
-const flush = async () => {
-  for (let i = 0; i < 8; i++) await settle();
-};
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
 
 let handled = [];
 const table = {
@@ -30,9 +21,7 @@ const table = {
 // page binds a button that reads the restarting stream feed, and a
 // failure handler; events are the reasons of templstack:error.
 const page = (t) => {
-  mock.timers.enable({ apis: ["setTimeout", "Date"] });
-  t.mock.method(Math, "random", () => 0);
-  t.after(() => mock.timers.reset());
+  withClock(t);
   captureErrors(t);
   handled = [];
   const { fetch, requests } = streamFetch();

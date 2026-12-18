@@ -2,7 +2,7 @@
 // state (runtime.js): the arguments and scope signals a request carries, the
 // answer's media type, token and HTML, and the focus kept across an update.
 
-import { call, get, getAttribute, localName, nodeType, ownerDocument, precedes, set, setAttribute } from "./dom.js";
+import { call, elementNode, get, getAttribute, localName, nodeType, ownerDocument, precedes, set, setAttribute } from "./dom.js";
 import { check, decodeSignal, encodeValue, inScope, signalInfo } from "./wire.js";
 import { storedOf } from "./storageState.js";
 import { answerHtml, renderedHtml } from "./trusted.js";
@@ -90,7 +90,7 @@ const parse = (html, doc, parent, rendered) => {
  * refuses. There the template parses as before.
  */
 const foreignContext = (parent, template) => {
-  if (parent === null || nodeType(parent) !== 1 || !foreignNamespaces.includes(get(parent, "namespaceURI"))) return null;
+  if (parent === null || nodeType(parent) !== elementNode || !foreignNamespaces.includes(get(parent, "namespaceURI"))) return null;
   const name = localName(parent);
   if (name.includes(":")) return null;
   let context;

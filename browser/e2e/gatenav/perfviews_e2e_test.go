@@ -178,6 +178,7 @@ func perfViewsClick(c *cdp, id string) {
 // returns what the driver saw.
 func perfViewsNavigate(c *cdp, id, target string) perfViewsSample {
 	c.t.Helper()
+	perfPressPreload(c, "off") // the press would fetch the page ahead
 	c.evaluate(fmt.Sprintf(`perfArm(%q)`, target))
 	perfViewsClick(c, id)
 	var s perfViewsSample
@@ -249,7 +250,7 @@ func perfViewsRun(t *testing.T, c *cdp, base string, cell perfViewsCell, mode pe
 func perfViewsInstalled(t *testing.T, c *cdp) {
 	t.Helper()
 	if loaded := c.evaluate(`(async () => {
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const wait = (ms) => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ms); return promise; };
   for (let i = 0; i < 1000; i++) {
     if (performance.getEntriesByType("resource").some((e) => e.name.endsWith("/navigateView.js") && e.responseEnd > 0)) {
       await wait(200);
@@ -268,7 +269,7 @@ func perfViewsInstalled(t *testing.T, c *cdp) {
 func perfViewsLoaded(t *testing.T, c *cdp, routes int) {
 	t.Helper()
 	if loaded := c.evaluate(fmt.Sprintf(`(async () => {
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const wait = (ms) => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, ms); return promise; };
   for (let i = 0; i < 1000 && perfViews.size < %d; i++) await wait(10);
   await wait(200);
   return perfViews.size;

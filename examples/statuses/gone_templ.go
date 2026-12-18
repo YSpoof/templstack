@@ -9,14 +9,12 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import (
-	"net/http"
+import templstackref "github.com/yspoof/templstack/rx/ref"
 
-	"github.com/yspoof/templstack/ui"
-)
+import templstackui "github.com/yspoof/templstack/ui/gen"
 
-// Gone is a page that chose its status: ui.Fail stops the render, and the
-// error page answers with 410.
+// Gone is a page that chose its status: the resource it reads fails with
+// cx.Fail, which stops the render, and the error page answers with 410.
 //
 //templstack:page
 func Gone() templ.Component {
@@ -36,7 +34,20 @@ func Gone() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = ui.Fail(http.StatusGone).Render(ctx, templ_7745c5c3_Buffer)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/statuses.Gone", gone); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("171cbe04.0", gone.Get(templstackref.Consumed(ctx)), gone).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -45,3 +56,10 @@ func Gone() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of gone.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("171cbe04", "[[(gone) => gone.get(), [\"q\"]]]")
+	templstackref.RegisterCaptures("171cbe04", [][]string{{"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/statuses.Gone", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"171cbe04.0\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"gone"}, func() []any { return []any{gone} })
+}

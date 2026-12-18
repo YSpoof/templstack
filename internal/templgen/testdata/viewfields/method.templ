@@ -1,0 +1,7 @@
+package viewfields
+
+//templstack:page
+templ Method() {
+	{{ b := rb.Get(ctx) }}
+	<p>{ b.Display() }</p>
+}

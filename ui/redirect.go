@@ -160,9 +160,10 @@ func answerPageRedirect(rw http.ResponseWriter, r *http.Request, to string, stat
 	rw.WriteHeader(status)
 }
 
-// answerEndpointRedirect answers a procedure call or a shard request that
-// redirected to to: the redirect answer without the page header. The
-// caller has set Cache-Control: no-store.
+// answerEndpointRedirect answers a request of the endpoint e (a procedure
+// call, a stream, a shard or resource request) that redirected to to: the
+// redirect answer without the page header. The caller has set
+// Cache-Control: no-store.
 func answerEndpointRedirect(rw http.ResponseWriter, r *http.Request, to string, e endpoint, name string) {
 	if !redirectAllowed(to) {
 		refuseRedirect(rw, r, to, e.key, name)

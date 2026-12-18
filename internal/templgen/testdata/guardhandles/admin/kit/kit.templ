@@ -1,0 +1,21 @@
+package kit
+
+// Plain refers to no table and reads no handle: the server renders it
+// anywhere; a view or a block copies it only behind admin's middleware.
+templ Plain(label string) {
+	<i>{ label }</i>
+}
+
+// Profile reads a resource of its package where it declares a variable:
+// no marker, so no entry of this file's table.
+templ Profile() {
+	{{ p := Viewer.Get(ctx) }}
+	<p>{ p.Name } { p.Email }</p>
+}
+
+// Card renders Profile: its form takes Profile's handle in turn.
+templ Card() {
+	<section>
+		@Profile()
+	</section>
+}

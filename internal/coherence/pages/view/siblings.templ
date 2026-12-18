@@ -1,0 +1,70 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// pageToggle holds a state in an if of its own.
+templ pageToggle(open bool, start int) {
+	if open {
+		{{ n := State(ctx, start) }}
+		<input type="number" { Bind(n)... }/>
+		<em>{ n.Get() }</em>
+	}
+}
+
+// PageSiblings holds a block with stateful siblings: two ifs, two lists
+// whose rows may have the same keys, and two calls of one component, the
+// first given the first if's condition. The query sets the values the
+// visitor may give the states (steps_test.go): a, the first if's
+// condition; y, the second if's state; todo and done, the lists' keys
+// (RowNames);
+// editing, the todo row that starts on; n, the second call's state.
+//
+//templstack:page
+templ PageSiblings() {
+	{{ qa := Query(ctx, "a", true) }}
+	{{ qy := Query(ctx, "y", 2) }}
+	{{ qn := Query(ctx, "n", 40) }}
+	{{ qt := Query(ctx, "todo", "5 6") }}
+	{{ qd := Query(ctx, "done", "") }}
+	{{ qe := Query(ctx, "editing", "") }}
+	{{ y0 := qy.Get() }}
+	{{ n0 := qn.Get() }}
+	{{ editing := qe.Get() }}
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, qa.Get()) }}
+	{{ b := State(ctx, true) }}
+	{{ todo := State(ctx, RowNames.Get(ctx, qt.Get())) }}
+	{{ done := State(ctx, RowNames.Get(ctx, qd.Get())) }}
+	if shown.Get() {
+		if a.Get() {
+			{{ x := State(ctx, 1) }}
+			<input type="number" { Bind(x)... }/>
+			<i>{ x.Get() }</i>
+		}
+		if b.Get() {
+			{{ y := State(ctx, y0) }}
+			<input type="number" { Bind(y)... }/>
+			<u>{ y.Get() }</u>
+		}
+		<ul>
+			for _, k := range todo.Get() {
+				<li id={ "t-" + k } data-templstack-key={ k }>
+					{{ on := State(ctx, k == editing) }}
+					<input type="checkbox" { Bind(on)... }/>
+					{ on.Get() }
+				</li>
+			}
+		</ul>
+		<ol>
+			for _, k := range done.Get() {
+				<li id={ "d-" + k } data-templstack-key={ k }>
+					{{ on := State(ctx, false) }}
+					<input type="checkbox" { Bind(on)... }/>
+					{ on.Get() }
+				</li>
+			}
+		</ol>
+		@pageToggle(a.Get(), 30)
+		@pageToggle(true, n0)
+	}
+}

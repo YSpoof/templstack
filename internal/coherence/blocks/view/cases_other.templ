@@ -1,0 +1,56 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Components that cases of cases.templ call from another file of the
+// package: the blocks build them as if they were in the caller's file.
+
+templ otherLabel(s string) {
+	<span title={ s }>{ s }</span>
+}
+
+// otherPair calls thirdLabel, of cases_third.templ: a call across three
+// files.
+templ otherPair(a, b string) {
+	@thirdLabel(a)
+	<i>and</i>
+	@thirdLabel(b)
+}
+
+// otherRow is a keyed row with state of its own and a handler.
+templ otherRow(x string) {
+	<li id={ "other-" + x }>
+		{{ n := State(ctx, len(x)) }}
+		<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>{ n.Get() }</button>
+	</li>
+}
+
+// otherMember shows every field of a member.
+templ otherMember(m Member) {
+	<li>{ m.Name } <i>{ m.Email }</i></li>
+}
+
+// otherMemberName shows a member's name only.
+templ otherMemberName(m Member) {
+	<li>{ m.Name }</li>
+}
+
+// otherSignal takes the block's signal: its handler writes it, its text
+// reads it.
+templ otherSignal(name Signal[string]) {
+	<button type="button" { on.Click(func() { name.Set(name.Get() + "!") })... }>{ name.Get() }</button>
+}
+
+// otherProc takes a procedure, which its handler calls.
+templ otherProc(p ui.Proc1[string, string], out Signal[string]) {
+	<button type="button" { on.Click(func() { out.Set(p.Call("x")) })... }>go</button>
+}
+
+// otherViewer reads ctx: a block that calls it stays on the server.
+templ otherViewer() {
+	<p>{ viewer(ctx) }</p>
+}

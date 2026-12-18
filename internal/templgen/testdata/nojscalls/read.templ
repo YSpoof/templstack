@@ -1,0 +1,22 @@
+package nojscalls
+
+import (
+	"context"
+	"io"
+)
+
+// Read is what the check reads: templ.Join of calls by name, a function
+// literal converted to a component whose body renders a component by
+// name, and a map literal converted to attributes.
+//
+//templstack:page csr=false
+templ Read() {
+	@templ.Join(Plain(), Plain())
+	@templ.ComponentFunc(func(ctx context.Context, w io.Writer) error { return Plain().Render(ctx, w) })
+	<p { templ.Attributes(map[string]any{"data-z": "3"})... }>z</p>
+}
+
+// Plain needs no runtime.
+templ Plain() {
+	<i>plain</i>
+}

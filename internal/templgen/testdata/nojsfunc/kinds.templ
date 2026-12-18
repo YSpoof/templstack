@@ -1,0 +1,34 @@
+package nojsfunc
+
+// Pointer renders a component whose Render has a pointer receiver.
+//
+//templstack:page csr=false
+templ Pointer() {
+	@card
+}
+
+// Field renders a field of a concrete component type.
+//
+//templstack:page csr=false
+templ Field() {
+	@holder.Body
+}
+
+// Spread spreads attributes of a type of their own.
+//
+//templstack:page csr=false
+templ Spread() {
+	<p { pairs... }>x</p>
+}
+
+// Called calls a template by name, which the check reads.
+//
+//templstack:page csr=false
+templ Called() {
+	@Plain()
+}
+
+// Plain is a plain component.
+templ Plain() {
+	<p>plain</p>
+}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json/jsontext"
 	"maps"
 	"net/http"
 	"slices"
@@ -112,11 +113,18 @@ type proceduresTable struct {
 		Valid bool  `json:"valid"`
 	} `json:"restartEntries"`
 	SingleFlight struct {
-		MaxRiders int `json:"maxRiders"`
-		Entries   []struct {
+		MaxRiders       int `json:"maxRiders"`
+		MaxResourceSets int `json:"maxResourceSets"`
+		Entries         []struct {
 			Value []any `json:"value"`
 			Valid bool  `json:"valid"`
 		} `json:"entries"`
+		// LiveRiders are answers of a mutation with riders, and whether the
+		// browser takes their member "live" (resourceridelive_test.go).
+		LiveRiders []struct {
+			Value jsontext.Value `json:"value"`
+			Valid bool           `json:"valid"`
+		} `json:"liveRiders"`
 	} `json:"singleFlight"`
 }
 

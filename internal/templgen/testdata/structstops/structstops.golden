@@ -1,0 +1,38 @@
+== warnings
+
+== verdicts
+testdata/structstops.Called: stop=passes options(), a struct holding components, which the browser builds only at the call: write the struct literal in the call, as Options{...} (at app.templ:37:8) navigation=
+testdata/structstops.Fielded: stop=builds Mapped, whose field Counts has a type the browser cannot hold: give the component a struct of values and components (at app.templ:58:14) navigation=
+testdata/structstops.Home: stop= navigation=
+testdata/structstops.Shaped: stop=passes Embedded{...}, a struct holding components with an embedded or unexported field: give the component a struct of exported fields (at app.templ:44:16) navigation=
+testdata/structstops.Unexported: stop=passes Hidden{...}, a struct holding components with an embedded or unexported field: give the component a struct of exported fields (at app.templ:51:14) navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/structstops.Home
+(() => {
+const k0 = () => (b, v_o) => {
+let o = "";
+o += "<h2>";
+o += b.esc(((o_Title) => o_Title)(v_o["Title"]));
+o += "</h2>";
+b.enter("c0");
+o += v_o["Body"](b);
+b.leave();
+return o;
+};
+const k1 = () => (b) => {
+let o = "";
+o += "<b>part</b>";
+return o;
+};
+return [() => (b) => {
+let o = "";
+o += b.component(k0, ({"Title": ("ok"), "Body": (() => (b) => b.component(k1))()}));
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/structstops.Home"); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/structstops.Home", "(() => {\nconst k0 = () => (b, v_o) => {\nlet o = \"\";\no += \"<h2>\";\no += b.esc(((o_Title) => o_Title)(v_o[\"Title\"]));\no += \"</h2>\";\nb.enter(\"c0\");\no += v_o[\"Body\"](b);\nb.leave();\nreturn o;\n};\nconst k1 = () => (b) => {\nlet o = \"\";\no += \"<b>part</b>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\no += b.component(k0, ({\"Title\": (\"ok\"), \"Body\": (() => (b) => b.component(k1))()}));\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)

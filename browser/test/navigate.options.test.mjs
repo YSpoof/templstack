@@ -3,13 +3,8 @@
 // to a document load; data-templstack-noscroll keeps the scroll position.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
-import { origin, setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { origin, settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
-
-const settle = async () => {
-  for (let i = 0; i < 5; i++) await setImmediate();
-};
 
 // Scenario "Tab bar".
 test("history: a link inside data-templstack-replace replaces the entry", async (t) => {

@@ -38,19 +38,21 @@ var Cases = map[string]any{
 	"crossHandler":        func() { label.Set(masks.CPF(label.Get())) },
 	"crossStruct":         masks.Tag(masks.Item{Name: s, Kind: masks.Bold}),
 	"crossCapturedStruct": masks.Tag(item),
+	"crossMethod":         m.Apply(s),
+	"crossMethodExpr":     masks.Mask.Apply(m, s),
+	"crossMethodItem":     item.Label(),
 }
 
 // Rejected are refused with the message after want.
 var Rejected = []any{
-	masks.Even(n),          // want "recursive call of masks.Even through masks.Odd is not supported"
-	masks.Table(),          // want "in function masks.Table: using package variable table is not supported"
-	masks.Pick(1, 2),       // want "calling generic function masks.Pick is not supported"
-	pick(1, 2),             // want "calling generic function pick is not supported"
-	pick[int](1, 2),        // want "calling generic function pick is not supported"
-	m.Apply(s),             // want "calling m.Apply is not supported"
-	masks.Mask.Apply(m, s), // want "calling masks.Mask.Apply is not supported"
+	masks.Even(n),    // want "recursive call of masks.Even through masks.Odd is not supported"
+	masks.Table(),    // want "in function masks.Table: using package variable table is not supported"
+	masks.Pick(1, 2), // want "calling generic function masks.Pick is not supported"
+	pick(1, 2),       // want "calling generic function pick is not supported"
+	pick[int](1, 2),  // want "calling generic function pick is not supported"
+	m.Grow(),         // want "the method masks.Mask.Grow has a pointer receiver: a template calls methods with value receivers only; declare it on Mask, or write a function"
 	func() { f := masks.CPF; label.Set(f(s)) }, // want "using function masks.CPF except to call it is not supported"
-	strings.ToUpper(s),                         // want "calling strings.ToUpper is not supported"
+	strings.ToTitle(s),                         // want "calling strings.ToTitle is not supported"
 	templ.EscapeString(s),                      // want "calling templ.EscapeString is not supported"
 	ui.LocalPath(s),                            // want "calling ui.LocalPath is not supported"
 	badhelper.F(),                              // want "calling badhelper.F, whose package does not type-check: "

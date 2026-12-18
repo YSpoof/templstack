@@ -1,9 +1,6 @@
 package transpile
 
-import (
-	"go/ast"
-	"go/types"
-)
+import "go/ast"
 
 // Optimistic values (add-optimistic): browser/testdata/optimistic.json pins
 // the method and the run's parameter for both sides.
@@ -14,7 +11,7 @@ const (
 
 // isSetOptimistic reports a SetOptimistic on a signal.
 func (t *translator) isSetOptimistic(sel *ast.SelectorExpr) bool {
-	return t.method(sel, func(recv types.Type) bool { return kindOf(recv) == signalKind }) == "SetOptimistic"
+	return t.method(sel, isSignal) == "SetOptimistic"
 }
 
 // setOptimistic translates x.SetOptimistic(v) to x.optimistic(v, run$),
@@ -23,8 +20,7 @@ func (t *translator) isSetOptimistic(sel *ast.SelectorExpr) bool {
 // handler, a trigger or an Effect function, which has no result, may set
 // one. It has no value: it stands only as a statement.
 func (t *translator) setOptimistic(c *ast.CallExpr, sel *ast.SelectorExpr) string {
-	root, ok := ast.Unparen(t.root).(*ast.FuncLit)
-	if !ok || t.literals > 1 || t.typeOf(root).(*types.Signature).Results().Len() > 0 {
+	if !t.handlerRoot() || t.literals > 1 {
 		t.reject(c.Pos(), "setting an optimistic value outside a handler")
 		return ""
 	}

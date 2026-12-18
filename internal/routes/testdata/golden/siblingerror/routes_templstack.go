@@ -105,17 +105,17 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /docs", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr_docs.Index()
+		return templstackui.Document(templstackui.PageRegion(templstackr_docs.Index()))
 	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
+		return templstackui.Document(templstackui.PageRegion(Home()))
 	}, nil))
 	templstackPage(templstackMux, "GET /{name}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		templstackP1, templstackOK := templstackString(templstackR.PathValue("name"))
 		if !templstackOK {
 			return templstackui.NoPage()
 		}
-		return templstackr_user.Profile(templstackP1)
+		return templstackui.Document(templstackui.PageRegion(templstackr_user.Profile(templstackP1)))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_user)
 	}))
@@ -318,7 +318,7 @@ func templstackSegments(r *http.Request) []string {
 
 // templstackE_user renders the error page of user inside its layouts.
 func templstackE_user(templstackS []string, templstackStatus int) templstackc.Component {
-	return templstackr_user.Oops(templstackStatus)
+	return templstackui.Document(templstackui.PageRegion(templstackr_user.Oops(templstackStatus)))
 }
 
 // templstackString reads a string path value: any but . and .., which would

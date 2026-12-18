@@ -1,0 +1,17 @@
+[
+  ["/", "/", "/", []],
+  ["/posts", "/posts/", "/posts/", []],
+  ["/posts", "/posts", "/posts/", []],
+  ["/posts/{}", "/posts/7/", "/posts/7/", ["7"]],
+  ["/posts/{}", "/posts/7", "/posts/7/", ["7"]],
+  ["/posts/{}", "/posts/caf%C3%A9/", "/posts/caf%C3%A9/", ["café"]],
+  ["/posts/{}/{}", "/posts/7/2/", "/posts/7/2/", ["7", "2"]],
+  ["/posts/{}/{}", "/posts/7/2", "/posts/7/2/", ["7", "2"]],
+  ["/v1.2/{}", "/v1.2/x/", "/v1.2/x/", ["x"]],
+  ["/files/{...}", "/files/a/b/", "/files/a/b/", [["a", "b"]]],
+  ["/files/{...}", "/files/a/b", "/files/a/b/", [["a", "b"]]],
+  ["/files/{...}", "/files/", "/files/", [[]]],
+  ["/files/{...}", "/files", "/files/", [[]]],
+  ["/feed.xml", "/feed.xml", null, null],
+  ["/feed.xml", "/feed.xml/", null, null]
+]

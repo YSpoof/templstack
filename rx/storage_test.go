@@ -64,26 +64,19 @@ func TestStorageDeclarations(t *testing.T) {
 			rx.LocalStorage(irender.ShardScope(ctx, "1", "x.s"), "k", map[string]int{})
 		}, `LocalStorage: key "k": `},
 	} {
-		func() {
-			defer func() {
-				if got, _ := recover().(string); !strings.Contains(got, c.want) {
-					t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
-				}
-			}()
-			c.f(pageAt("/"))
-		}()
+		if got := mustPanic(t, func() { c.f(pageAt("/")) }); !strings.Contains(got, c.want) {
+			t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 
 // A key computed from a request can be of any length: the panic prints only
 // its start.
 func TestStorageLongKeyMessage(t *testing.T) {
-	defer func() {
-		if got, _ := recover().(string); !strings.HasPrefix(got, `LocalStorage: key "aaaa`) || len(got) >= 400 {
-			t.Errorf("panic of %d bytes: %.200s", len(got), got)
-		}
-	}()
-	rx.LocalStorage(pageAt("/"), strings.Repeat("a", 100_000), 0)
+	got := mustPanic(t, func() { rx.LocalStorage(pageAt("/"), strings.Repeat("a", 100_000), 0) })
+	if !strings.HasPrefix(got, `LocalStorage: key "aaaa`) || len(got) >= 400 {
+		t.Errorf("panic of %d bytes: %.200s", len(got), got)
+	}
 }
 
 // Requirement "Storage signals as shard arguments": a storage signal of a

@@ -5,8 +5,12 @@
 // after every change, while the browser reloads the page. A route tree
 // with styles/app.css also gets its stylesheet built with the pinned
 // Tailwind CSS compiler; templstack daisyui vendors daisyUI into it.
+// templstack generate fails for a page that the browser cannot render as
+// the server does (the universal rule): -explain prints each page's
+// verdict, -explain=all every construct that stops one (-json: a page per
+// line), and -mark writes //templstack:server todo: above each such page.
 //
-//	templstack generate [directory...]
+//	templstack generate [-explain | -explain=all [-json] | -mark] [directory...]
 //	templstack dev [package] [-- args...]
 //	templstack daisyui [directory]
 //

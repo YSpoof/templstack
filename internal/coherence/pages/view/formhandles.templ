@@ -1,0 +1,51 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+)
+
+// PageFormHandles calls renameButton, which reads the procedure Rename of
+// this package, alone and through renameRow, and kit.Shout, which reads
+// kit's unexported procedure shout: the view captures Rename by its name
+// and shout through the registry kit's forms file fills. renameFrame reads
+// Rename and takes children; renameButton is an island's fallback;
+// profileOwn reads the form Profiles of this package, alone and as
+// children.
+//
+//templstack:page
+templ PageFormHandles() {
+	@renameRow("a")
+	@renameButton(`b & "c"`)
+	@kit.Shout("d")
+	@renameFrame("e") {
+		<i>child</i>
+		@renameButton("f")
+		@profileOwn()
+	}
+	@later.Lazy(renameButton("fallback"))
+	@profileOwn()
+}
+
+templ renameFrame(s string) {
+	<section aria-busy?={ Rename.Pending() } title={ s }>{ children... }</section>
+}
+
+templ profileOwn() {
+	<form { Profiles.Attrs()... }>
+		<input type="text" { Profiles.Field("Name")... }/>
+		<p { Profiles.ErrorFor("Name")... }>{ Profiles.Error("Name") }</p>
+		<button disabled?={ Rename.Pending() }>save</button>
+	</form>
+}
+
+templ renameRow(s string) {
+	<div>
+		@renameButton(s)
+	</div>
+}
+
+templ renameButton(s string) {
+	<button type="button" disabled?={ Rename.Pending() } { on.Click(func() { _ = Rename.Call(s) })... }>{ s }</button>
+}

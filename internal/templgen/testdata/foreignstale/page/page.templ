@@ -1,0 +1,15 @@
+package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignstale/kit"
+)
+
+// Badges calls kit.Badge, whose generated file on disk is stale.
+templ Badges() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Badge("new")
+	}
+}

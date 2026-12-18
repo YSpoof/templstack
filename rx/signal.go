@@ -1,7 +1,12 @@
-// Package rx is the vocabulary of templ files: signals, the markers for
-// reactive text and attributes, the conditional helper If,
-// the text form Format and the Event a handler receives. It is made to be
-// imported with a dot, so that templates read without a prefix:
+// Package rx is the vocabulary of templ files: signals (State, LiveState,
+// Query, QueryFlag, Snapshot, LocalStorage, SessionStorage) and derived
+// values, the markers for reactive text and attributes (Text, Attr, Attrs,
+// Class, Style), the two-way bindings (Bind, BindAt, BindField, BindGroup),
+// Effect, element references (Ref, ElementByID), Keep, ConfirmLeave and
+// Join, the helpers a reactive expression calls (If, Format, Append, With,
+// Without, ParseInt, ParseDecimal, Dispatch) and the Event a handler
+// receives. It is made to be imported with a dot, so that templates read
+// without a prefix:
 //
 //	import (
 //		"github.com/yspoof/templstack/on"

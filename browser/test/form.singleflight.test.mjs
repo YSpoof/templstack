@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { captureErrors, start } from "./testStart.mjs";
 import { h, makeDocument, testToken, withWindow } from "./fakeDom.mjs";
-import { FakeFormData, SubmitEvent } from "./formFake.mjs";
+import { FakeFormData, SubmitEvent, json } from "./formFake.mjs";
 import { flush, shard } from "./liveFake.mjs";
 
 const marker = (limit = 0) => JSON.stringify(["items.add", limit, "", [], [], ["items.list"]]);
@@ -20,7 +20,6 @@ const reply = (status, headers = {}, body = "") => ({
   json: async () => JSON.parse(body),
 });
 
-const json = { "Content-Type": "application/json" };
 const stay = { ...json, "X-Templstack-Stay": "1", "X-Templstack-Refresh": "items.list" };
 const digest = "D".repeat(22);
 

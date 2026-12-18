@@ -1,0 +1,11 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/foreignwrap/wrap"
+
+// ResourceView gives wrap.Frame a component a resource returns.
+//
+//templstack:page
+templ ResourceView() {
+	{{ c := secrets.Get(ctx) }}
+	@wrap.Frame(c)
+}

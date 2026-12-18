@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Grouped uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Grouped() {
+	{{ q := Query(ctx, "q", "a") }}
+	<input type="radio" name="q" { BindGroup(q, "a")... }/>
+}

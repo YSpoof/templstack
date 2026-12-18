@@ -33,12 +33,9 @@ func TestRefOnTwoElements(t *testing.T) {
 	ctx := ui.NewContext(context.Background())
 	r := Ref(ctx)
 	r.Attr()
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "a ref names one element") {
-			t.Errorf("panic %q", msg)
-		}
-	}()
-	r.Attr()
+	if msg := mustPanic(t, func() { r.Attr() }); !strings.Contains(msg, "a ref names one element") {
+		t.Errorf("panic %q", msg)
+	}
 }
 
 // The methods do nothing on the server.
@@ -80,11 +77,8 @@ func TestElementByID(t *testing.T) {
 	if _, ok := irender.RefOf(r); ok {
 		t.Error("RefOf takes an element found by its id for a ref")
 	}
-	defer func() {
-		want := `rx.ElementByID: an element found by its id has no Attr; write id="..." on it`
-		if msg, _ := recover().(string); msg != want {
-			t.Errorf("panic %q", msg)
-		}
-	}()
-	r.Attr()
+	want := `rx.ElementByID: an element found by its id has no Attr; write id="..." on it`
+	if msg := mustPanic(t, func() { r.Attr() }); msg != want {
+		t.Errorf("panic %q", msg)
+	}
 }

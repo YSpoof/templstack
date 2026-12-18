@@ -9,13 +9,20 @@ import { withoutHash } from "./prefetch.js";
 /**
  * segments returns the segments of a path: none for the root.
  */
-const segments = (path) => (path === "/" ? [] : path.slice(1).split("/"));
+export const segments = (path) => (path === "/" ? [] : path.slice(1).split("/"));
+
+/**
+ * formless returns pathname without its final slash, the root's aside: the
+ * route handler serves the other form of a page's address as the route's,
+ * or redirects it to the tree's form (navigateView.js addressOf).
+ */
+export const formless = (pathname) => (pathname !== "/" && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname);
 
 /**
  * decoded returns text (a path segment, a fragment) percent-decoded, or as
  * written when its escapes are malformed.
  */
-const decoded = (text) => {
+export const decoded = (text) => {
   try {
     return decodeURIComponent(text);
   } catch {
@@ -115,17 +122,16 @@ const moreSpecific = (length) => (a, b) => {
  * (paths that are never pages: an endpoint beside a page pattern, say
  * /posts/feed beside /posts/{}), the most specific decides, as the server's
  * mux serves the most specific pattern. One final slash, not the root's, is
- * left out: the patterns have none, and the server answers a page's address
- * in the form its tree chose, redirecting the other, so /posts/ and /posts
- * are both the page /posts. A path in another spelling than its canonical
+ * left out (formless): the patterns have none, and the server answers a
+ * page's address in the form its tree chose, redirecting the other, so
+ * /posts/ and /posts are both the page /posts. A path in another spelling than its canonical
  * one, which the server redirects, and one with a segment that is an
  * escaped slash alone, which names nothing there (the mux would take it for
  * the end of the path), are no page: they load as documents.
  */
 export const matchesPage = (pathname, patterns) => {
   if (canonicalPath(pathname) !== pathname || segments(pathname).includes("%2F")) return false;
-  const formless = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-  const path = segments(formless).map(decoded);
+  const path = segments(formless(pathname)).map(decoded);
   const covering = patterns.filter((p) => covers(path, p.replace(/^!/, "")));
   if (covering.length === 0) return false;
   const [decides] = covering.sort(moreSpecific(path.length));
@@ -161,6 +167,14 @@ const isPattern = (p) => {
 export const isPageList = (value) => value === null || (Array.isArray(value) && value.every(isPattern));
 
 /**
+ * namesViews reports whether a page list names pages a navigation renders
+ * in the browser: pages, its patterns, are a list, and views, the pages.js
+ * export of that name (pattern -> view module name), holds one at least.
+ * Only then the view navigation (navigateView.js) is made.
+ */
+export const namesViews = (pages, views) => Array.isArray(pages) && views !== null && typeof views === "object" && Object.keys(views).length > 0;
+
+/**
  * followsInPlace reports whether a navigation to link is shown in place,
  * whatever started it. link holds href (an absolute URL), reload (whether
  * the link or an ancestor carries data-templstack-reload), preload ("off" when
@@ -183,6 +197,9 @@ export const followsInPlace = (link, location, patterns) => {
   const current = parseUrl(location.href);
   if (!url || !current || url.origin !== current.origin) return false;
   if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  // The origin leaves the user and password out, and the browser refuses to
+  // give an entry an address in which they differ (pushState throws).
+  if (url.username !== current.username || url.password !== current.password) return false;
   if (differsOnlyInFragment(url, current)) return false;
   return matchesPage(url.pathname, patterns);
 };
@@ -200,13 +217,15 @@ export const shouldHandle = (event, link, location, patterns) => {
 
 /**
  * prefetches reports whether link may be fetched ahead (prefetch.js decides
- * on which trigger): its preload is hover or visible, it is followed in
- * place, and it does not lead to the URL on screen, whose click must get a
- * fresh page. createPages also leaves out a link that changes only URL
- * state (add-url-state), for which nothing is fetched.
+ * on which trigger): its preload is not off, it is followed in place, and
+ * it does not lead to the URL on screen, whose click must get a fresh page.
+ * createPages also leaves out a link that changes only URL state
+ * (add-url-state), for which nothing is fetched, and does not fetch on a
+ * press one whose route a view may render (navigateView.js covers), whose
+ * click sends the view's request.
  */
 export const prefetches = (link, location, patterns) =>
-  (link.preload === "hover" || link.preload === "visible") &&
+  link.preload !== "off" &&
   followsInPlace(link, location, patterns) &&
   withoutHash(new URL(link.href)) !== withoutHash(new URL(location.href));
 
@@ -253,9 +272,14 @@ export const destinationForm = (to) => {
  * says so: a redirect answer, whose origin the server admitted, or a
  * constant of the application's code. A destination of an accepted form
  * that the browser does not parse (an IPv6 host the form admits, say) is
- * refused too, so this never throws.
+ * refused too, so this never throws. A URL in place of the text is an
+ * address the runtime read itself (the page's own, at the boot of an
+ * ssr=false page), not one the application or the server names: of base's
+ * origin, it is a path, whatever the form rule makes of its text (a
+ * backslash in its query, its length).
  */
 export const checkDestination = (to, base, external) => {
+  if (to instanceof URL && to.origin === parseUrl(base)?.origin) return { url: to, form: "path" };
   const form = destinationForm(to);
   const url = parseUrl(to, base);
   if (form !== "refused" && url !== null && (form !== "absolute" || external)) return { url, form };

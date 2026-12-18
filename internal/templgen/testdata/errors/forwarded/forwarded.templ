@@ -30,6 +30,9 @@ templ Page() {
 	{{ give := func() templ.Attributer { return on.Click(func() {}) } }}
 	@Box(give())
 	<input { Join(Bind(name))... }/>
+	{{ person := State(ctx, Signup{}) }}
+	@Box(BindField(person, "Email"))
+	@Box(Join(BindField(person, "Email")))
 }
 
 templ Box(attrs templ.Attributer) {

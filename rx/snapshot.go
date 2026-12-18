@@ -1,11 +1,6 @@
 package rx
 
-import (
-	"context"
-	"fmt"
-
-	"github.com/yspoof/templstack/internal/render"
-)
+import "context"
 
 // Snapshot returns a signal of the render, like State, whose value is kept
 // with the history entry: {{ draft := Snapshot(ctx, "draft", "") }}. When
@@ -18,17 +13,7 @@ import (
 // argument. Never keep a password or a secret in one: the tab's storage is
 // readable by any script of the origin.
 func Snapshot[T any](ctx context.Context, key string, initial T) Signal[T] {
-	if !render.ValidStateKey(key) {
-		panic(fmt.Sprintf("Snapshot: key %q is not an ASCII letter followed by ASCII letters, digits, -, _ and ., at most 32 bytes", key))
-	}
-	s := State(ctx, initial)
-	rc := s.state.rc
-	if s.state.id.InShard() || rc.ShardRender {
-		panic(fmt.Sprintf("Snapshot declares snapshot state %q inside shard instance %s; declare it in the page and pass the signal as an argument", key, s.state.id.Instance))
-	}
-	if !rc.DeclareState("s", key) {
-		panic(fmt.Sprintf("Snapshot: key %q declared twice in this page; declare it once and pass the signal", key))
-	}
+	s := pageState(ctx, "Snapshot", "snapshot state", "s", key, initial)
 	s.state.binding = []any{"s", key}
 	return s
 }

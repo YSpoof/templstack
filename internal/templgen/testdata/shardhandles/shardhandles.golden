@@ -1,0 +1,82 @@
+== warnings
+
+== verdicts
+testdata/shardhandles.Blocked: stop= navigation=
+testdata/shardhandles.Home: stop= navigation=
+testdata/shardhandles.Wrapped: stop=holds the shard wrapped, whose declaration the generator cannot read: declare it in its package as var wrapped = ui.NewShardN("name", Component, options), or assign it so once in a func init (at wrapped.templ:8:7) navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Blocked
+(() => {
+return [(c0) => (b) => {
+let o = "";
+const v_n = b.state("i", (0n));
+o += b.block("70feacba.1", [v_n, c0]);
+return o;
+}, ["h"]];
+})();
+(($q) => {
+return [];
+});
+// github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Home
+(() => {
+const k0 = () => (b, v_s) => {
+let o = "";
+o += "<i";
+o += b.attr("aria-busy", false, "ade62325.7", [v_s]);
+o += ">busy</i>";
+return o;
+};
+const k1 = () => (b, v_results) => {
+let o = "";
+o += "<b";
+o += b.attr("hidden", false, "ade62325.8", [v_results]);
+o += b.on("e", "click", "ade62325.9", [v_results]);
+o += ">spinner</b>";
+return o;
+};
+const k2 = () => (b, v_feed) => {
+let o = "";
+o += "<p";
+o += b.attr("aria-busy", false, "6efbcd69.0", [v_feed]);
+o += ">";
+o += b.text("6efbcd69.1", [v_feed]);
+o += "</p>";
+return o;
+};
+return [(c0, c1, c2, c3) => (b) => {
+let o = "";
+const v_q = b.state("t", ("go"));
+o += "<button class=\"again\"";
+o += b.on("e", "click", "ade62325.3", [c0]);
+o += ">again</button> <span";
+o += b.attr("hidden", false, "ade62325.4", [c1]);
+o += ">searching</span> <span class=\"failed\">";
+o += b.text("ade62325.5", [c1]);
+o += "</span> <em>";
+o += b.text("ade62325.6", [c2]);
+o += "</em>";
+o += b.island("defer", "shardhandles.results", [((q) => q)(v_q)], null);
+o += b.island("component", "shardhandles.panel", [], null);
+b.enter("c0");
+o += b.component(k0, c1);
+b.leave();
+b.enter("c1");
+o += b.component(k1, c1);
+b.leave();
+b.enter("c2");
+o += b.component(k2, c3);
+b.leave();
+return o;
+}, ["h", "h", "h", "h"]];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Home", "shardhandles.panel", "shardhandles.results", "shardhandles.rows", templstackui.Handle("github.com/yspoof/templstack/internal/templgen/testdata/shardhandles/kit.feed")); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Home", "(() => {\nconst k0 = () => (b, v_s) => {\nlet o = \"\";\no += \"<i\";\no += b.attr(\"aria-busy\", false, \"ade62325.7\", [v_s]);\no += \">busy</i>\";\nreturn o;\n};\nconst k1 = () => (b, v_results) => {\nlet o = \"\";\no += \"<b\";\no += b.attr(\"hidden\", false, \"ade62325.8\", [v_results]);\no += b.on(\"e\", \"click\", \"ade62325.9\", [v_results]);\no += \">spinner</b>\";\nreturn o;\n};\nconst k2 = () => (b, v_feed) => {\nlet o = \"\";\no += \"<p\";\no += b.attr(\"aria-busy\", false, \"6efbcd69.0\", [v_feed]);\no += \">\";\no += b.text(\"6efbcd69.1\", [v_feed]);\no += \"</p>\";\nreturn o;\n};\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nconst v_q = b.state(\"t\", (\"go\"));\no += \"<button class=\\\"again\\\"\";\no += b.on(\"e\", \"click\", \"ade62325.3\", [c0]);\no += \">again</button> <span\";\no += b.attr(\"hidden\", false, \"ade62325.4\", [c1]);\no += \">searching</span> <span class=\\\"failed\\\">\";\no += b.text(\"ade62325.5\", [c1]);\no += \"</span> <em>\";\no += b.text(\"ade62325.6\", [c2]);\no += \"</em>\";\no += b.island(\"defer\", \"shardhandles.results\", [((q) => q)(v_q)], null);\no += b.island(\"component\", \"shardhandles.panel\", [], null);\nb.enter(\"c0\");\no += b.component(k0, c1);\nb.leave();\nb.enter(\"c1\");\no += b.component(k1, c1);\nb.leave();\nb.enter(\"c2\");\no += b.component(k2, c3);\nb.leave();\nreturn o;\n}, [\"h\", \"h\", \"h\", \"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"shardhandles.panel", "shardhandles.results", "shardhandles.rows", "kit.feed"}, func() []any {
+== blocked_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Blocked", "shardhandles.results"); templ_7745c5c3_Err != nil {
+if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "70feacba.1", n, results); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/shardhandles.Blocked", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_n = b.state(\"i\", (0n));\no += b.block(\"70feacba.1\", [v_n, c0]);\nreturn o;\n}, [\"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"shardhandles.results"}, func() []any { return []any{"shardhandles.results"} })
+== wrapped_templ.go

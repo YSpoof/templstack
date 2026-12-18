@@ -1,0 +1,10 @@
+package refused
+
+import "github.com/yspoof/templstack/on"
+
+// Windowed uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Windowed() {
+	<div { on.Window(on.KeyDown(func() {}, on.Keys("escape")))... }></div>
+}

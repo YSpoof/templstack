@@ -2,13 +2,13 @@
 // fields end optimistic values".
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate as settle } from "node:timers/promises";
+import { setImmediate as settle, setTimeout as sleep } from "node:timers/promises";
 import { start } from "./testStart.mjs";
 import { h, makeDocument, on } from "./fakeDom.mjs";
 
 // func() { title.SetOptimistic("Draft"); wait.Call() }: a guess whose run
 // waits for an answer that never comes.
-const never = new Promise(() => {});
+const never = Promise.withResolvers().promise;
 const table = { c: [[(title) => async (e$, run$) => { title.optimistic("Draft", run$); await never; }, "s"]] };
 
 const title = [0, "t", "a"];
@@ -59,14 +59,14 @@ test("a click on a bound checkbox ends the layers", async () => {
   box.checked = false;
   box.dispatch("click", { defaultPrevented: false });
   box.dispatch("change");
-  await new Promise((resolve) => setTimeout(resolve, 5)); // past the runtime's task after a click
+  await task();
   assert.deepEqual([s.get(), s.value(), box.checked], [false, false, false]);
 });
 
 // A click the page cancels while a guess shows: the browser puts the box or
 // radio back to the guess, and the guess must not become the value.
 const later = () => Promise.withResolvers();
-const task = () => new Promise((resolve) => setTimeout(resolve, 5)); // past the runtime's task after a click
+const task = () => sleep(5); // past the runtime's task after a click
 
 test("a cancelled click on a bound checkbox or radio leaves the value, and the guess goes when its run fails", async () => {
   for (const kind of ["checkbox", "radio"]) {

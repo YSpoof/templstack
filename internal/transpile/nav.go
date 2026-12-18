@@ -2,7 +2,6 @@ package transpile
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/types"
 	"strconv"
 
@@ -21,14 +20,14 @@ import (
 // a handler: a value computed in the browser has to be a path.
 func (t *translator) navCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 	fn, ok := obj.(*types.Func)
-	if !ok || fn.Signature().Recv() != nil || !(inPackage(fn, uiPath, "Go") || inPackage(fn, uiPath, "Replace") || inPackage(fn, uiPath, "Back") || inPackage(fn, uiPath, "BackOr") || inPackage(fn, uiPath, "RefreshPage")) {
+	if !ok || fn.Signature().Recv() != nil || !inPackage(fn, uiPath, "Go", "Replace", "Back", "BackOr", "RefreshPage") {
 		return "", false
 	}
 	if t.current() != nil {
 		t.reject(c.Pos(), "navigating")
 		return "", true
 	}
-	if _, ok := ast.Unparen(t.root).(*ast.FuncLit); !ok {
+	if t.rootLit() == nil {
 		t.reject(c.Pos(), "navigating outside a handler")
 		return "", true
 	}
@@ -41,8 +40,7 @@ func (t *translator) navCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 	replace := strconv.FormatBool(fn.Name() == "Replace")
 	arg := c.Args[0]
 	external := ""
-	if v := t.info.Types[arg].Value; v != nil && v.Kind() == constant.String {
-		to := constant.StringVal(v)
+	if to, ok := constString(t.info, arg); ok {
 		switch form, _ := render.RedirectForm(to); form {
 		case render.Refused:
 			t.fail(arg.Pos(), "ui."+fn.Name()+" to "+strconv.Quote(to)+

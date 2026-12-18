@@ -1,0 +1,27 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// Cases of templ.Attributes literals (blockspread.go): compiled to the
+// attribute text templ writes, keys sorted by their bytes, values escaped
+// and sanitized by the key's context.
+
+// spreadTarget spreads the attributes it is given beside its own.
+templ spreadTarget(attrs templ.Attributes, s string) {
+	<a title={ s } { attrs... }>link</a>
+}
+
+// Spreads spreads literals with every kind of value, URL keys by name and
+// in upper case, awkward values, a local spread and passed on, a literal
+// passed on, and an empty one.
+templ Spreads(s string, n int, f float64, on bool) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<div { templ.Attributes{"aria-label": s, "required": on, "tabindex": n, "data-f": f, "hidden": false, "role": templ.KV(s, on), "zz": nil, "href": s, "data-src": s, "xlink:href": s, "HREF": s, "data-title": s, "imgurl": s, "src": templ.SafeURL("/x?a=1&b=2"), "action": templ.KV(s, !on)}... }></div>
+		{{ local := templ.Attributes{"data-x": s, "B": n} }}
+		<p { local... }></p>
+		@spreadTarget(templ.Attributes{"href": s, "data-on": on}, s)
+		@spreadTarget(local, "twice")
+		<i { templ.Attributes{}... }></i>
+	}
+}

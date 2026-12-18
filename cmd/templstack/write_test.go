@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,15 +25,7 @@ func TestInterruptedRunWritesNothing(t *testing.T) {
 	if status, out := runIn(t, dir, "generate"); status != 0 {
 		t.Fatalf("status %d, standard error:\n%s", status, out)
 	}
-	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err == nil && strings.HasPrefix(d.Name(), ".templstack-") {
-			t.Errorf("temporary file left: %s", path)
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	noTemporaryFiles(t, dir)
 }
 
 // A temporary file left by a killed run is removed; files that only
@@ -49,9 +40,7 @@ func TestLeftoverTemporaryFilesRemoved(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "posts", ".templstack-7.tmp"), 0o777); err != nil {
 		t.Fatal(err)
 	}
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	if _, err := os.Stat(filepath.Join(dir, "posts/.templstack-123456.tmp")); !os.IsNotExist(err) {
 		t.Errorf("the leftover is still there (%v)", err)
 	}
@@ -76,9 +65,7 @@ func TestFileModes(t *testing.T) {
 	if err := os.Remove(probe); err != nil {
 		t.Fatal(err)
 	}
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	post := filepath.Join(dir, "posts/post_templ.go")
 	if got := modeOf(t, post); got != created {
 		t.Errorf("new file mode %v, want %v", got, created)
@@ -87,9 +74,7 @@ func TestFileModes(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFiles(t, dir, map[string]string{"posts/post.templ": "package posts\n\n//templstack:page\ntempl Post(id int) {\n\t<p>post number { id }</p>\n}\n"})
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	if got := modeOf(t, post); got != 0o600 {
 		t.Errorf("rewritten file mode %v, want 0600", got)
 	}
@@ -114,9 +99,7 @@ func TestLinkedGeneratedFileReplaced(t *testing.T) {
 	if err := os.Symlink(filepath.Join(target, "post_templ.go"), post); err != nil {
 		t.Fatal(err)
 	}
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	if info, err := os.Lstat(post); err != nil || !info.Mode().IsRegular() {
 		t.Errorf("generated file is not a regular file: %v, %v", info, err)
 	}
@@ -150,15 +133,7 @@ func TestInterruptedDuringWritePhase(t *testing.T) {
 	if len(partial) != 1 {
 		t.Fatalf("%d files written before the interruption, want 1", len(partial))
 	}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && isTemp(d.Name()) {
-			t.Errorf("temporary file left: %s", path)
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	noTemporaryFiles(t, dir)
 	// A full run leaves the file written before the interruption as it is:
 	// it was whole.
 	if status, out := runIn(t, dir, "generate"); status != 0 {
@@ -178,9 +153,7 @@ func TestInterruptedDuringWritePhase(t *testing.T) {
 // there fails.
 func TestWriteFailureKeepsOldFile(t *testing.T) {
 	dir := copyOf(t, "testdata/routetree")
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	posts := filepath.Join(dir, "posts")
 	old, oldTime := fileState(t, filepath.Join(posts, "post_templ.go"))
 	writeFiles(t, dir, map[string]string{"posts/post.templ": "package posts\n\n//templstack:page\ntempl Post(id int) {\n\t<p>post number { id }</p>\n}\n"})
@@ -201,13 +174,5 @@ func TestWriteFailureKeepsOldFile(t *testing.T) {
 	if again, againTime := fileState(t, filepath.Join(posts, "post_templ.go")); !bytes.Equal(again, old) || !againTime.Equal(oldTime) {
 		t.Error("the old generated file changed")
 	}
-	entries, err := os.ReadDir(posts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, entry := range entries {
-		if isTemp(entry.Name()) {
-			t.Errorf("temporary file left: %s", entry.Name())
-		}
-	}
+	noTemporaryFiles(t, posts)
 }

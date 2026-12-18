@@ -49,14 +49,9 @@ func TestClassNameRoundTrip(t *testing.T) {
 	var valid strings.Builder
 	for _, c := range table.ClassNames {
 		if !c.Valid {
-			func() {
-				defer func() {
-					if recover() == nil {
-						t.Errorf("%q: no panic for an invalid name", c.Value)
-					}
-				}()
-				ref.ClassRef(ctx, "", ref.Toggle(c.Value, "0000000a.0", true))
-			}()
+			if recoverText(func() { ref.ClassRef(ctx, "", ref.Toggle(c.Value, "0000000a.0", true)) }) == "" {
+				t.Errorf("%q: no panic for an invalid name", c.Value)
+			}
 			continue
 		}
 		valid.WriteString(c.Value)

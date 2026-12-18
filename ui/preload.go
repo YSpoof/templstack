@@ -80,15 +80,19 @@ func startupModules(files map[string]*asset) []string {
 // preloads is the start-up graph of the embedded modules, read once.
 var preloads = sync.OnceValue(func() []string { return startupModules(staticAssets()) })
 
-// preloadLinks returns a modulepreload link in the runtime directory for
-// each start-up module, each with nonce, the attribute or "". No
-// crossorigin: the modules are same-origin, fetched as a module script's
-// imports are, so the browser uses the preloaded answers.
+// modulePreload returns the modulepreload link of the module name of the
+// runtime directory, with nonce, the attribute or "". No crossorigin: the
+// modules are same-origin, fetched as a module script's imports are, so the
+// browser uses the preloaded answers.
+func modulePreload(name, nonce string) string {
+	return `<link rel="modulepreload" href="` + AssetsPath + runtimeDir() + "/" + name + `"` + nonce + `>`
+}
+
+// preloadLinks returns the modulePreload of each start-up module.
 func preloadLinks(nonce string) string {
 	var b strings.Builder
-	dir := AssetsPath + runtimeDir() + "/"
 	for _, name := range preloads() {
-		b.WriteString(`<link rel="modulepreload" href="` + dir + name + `"` + nonce + `>`)
+		b.WriteString(modulePreload(name, nonce))
 	}
 	return b.String()
 }

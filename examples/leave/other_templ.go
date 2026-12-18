@@ -9,6 +9,10 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Other is the page for /other: the note published last.
 //
 //templstack:page
@@ -29,16 +33,16 @@ func Other() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/leave.Other", lastPublished); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"other\">Another page</h1><p class=\"published\">Published: ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var2 string
-		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(lastPublished())
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/leave/other.templ`, Line: 8, Col: 50}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		templ_7745c5c3_Err = templstackref.TextRef("1fad26a7.0", lastPublished.Get(templstackref.Consumed(ctx)), lastPublished).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -51,3 +55,10 @@ func Other() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of other.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("1fad26a7", "[[(lastPublished) => lastPublished.get(), [\"q\"]]]")
+	templstackref.RegisterCaptures("1fad26a7", [][]string{{"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave.Other", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"other\\\">Another page</h1><p class=\\\"published\\\">Published: \";\no += b.text(\"1fad26a7.0\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"lastPublished"}, func() []any { return []any{lastPublished} })
+}

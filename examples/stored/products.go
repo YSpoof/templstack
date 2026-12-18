@@ -19,6 +19,11 @@ var products = []product{
 	{"p4", "Grinder"}, {"p5", "Scale"}, {"p6", "Filter"},
 }
 
+// catalogue is the products, for the listing page.
+var catalogue = ui.NewResource0("stored.catalogue", func(cx *ui.Cx) ([]product, error) {
+	return products, nil
+})
+
 // grid is the favourites page's shard. Its argument is a storage signal,
 // whose value only the browser knows, so the page places it with Defer: the
 // browser's request carries the stored ids.

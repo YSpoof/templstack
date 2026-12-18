@@ -18,8 +18,8 @@ import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
-// Preference is the page for /: it reads the theme from the cookie when it
-// renders, and buttons call the procedure that sets it. A real page would
+// Preference is the page for /: it reads the theme from the cookie, in a resource,
+// when it renders, and buttons call the procedure that sets it. A real page would
 // style itself by the theme; this one only says it.
 //
 //templstack:page
@@ -40,16 +40,35 @@ func Preference() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		theme := State(ctx, themeOf(ctx))
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Cookies</title><link rel=\"icon\" href=\"data:,\">")
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/cookies.Preference", preferred, setTheme); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		theme := State(ctx, preferred.Get(ctx))
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Cookies</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Cookies</h1><p class=\"theme\">The theme is ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Cookies</h1><p class=\"theme\">The theme is ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -135,7 +154,7 @@ func Preference() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">Forget</button></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">Forget</button>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -149,4 +168,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("6229ac36", "[[(theme) => theme.get(), [\"st\"]], [(theme, setTheme) => async () => { theme.set((await setTheme.call(\"light\"))); }, [\"st\", \"p\"]], [(theme, setTheme) => async () => { theme.set((await setTheme.call(\"dark\"))); }, [\"st\", \"p\"]], [(theme, setTheme) => async () => { theme.set((await setTheme.call(\"\"))); }, [\"st\", \"p\"]]]")
 	templstackref.RegisterCaptures("6229ac36", [][]string{{"st"}, {"st", "p"}, {"st", "p"}, {"st", "p"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/cookies.Preference", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_theme = b.state(\"t\", ((preferred) => preferred.get())(c0));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Cookies</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Cookies</h1><p class=\\\"theme\\\">The theme is \";\no += b.text(\"6229ac36.0\", [v_theme]);\no += \".</p><button class=\\\"light\\\"\";\no += b.on(\"e\", \"click\", \"6229ac36.1\", [v_theme, c1]);\no += \">Light</button> <button class=\\\"dark\\\"\";\no += b.on(\"e\", \"click\", \"6229ac36.2\", [v_theme, c1]);\no += \">Dark</button> <button class=\\\"forget\\\"\";\no += b.on(\"e\", \"click\", \"6229ac36.3\", [v_theme, c1]);\no += \">Forget</button>\";\nreturn o;\n}, [\"q\", \"p\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"preferred", "setTheme"}, func() []any { return []any{preferred, setTheme} })
 }

@@ -1,0 +1,9 @@
+package allstops
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/allstops/widgets"
+
+// Other calls Card again: its stops are listed once.
+templ Other() {
+	<p>Other</p>
+	@widgets.Card("other")
+}

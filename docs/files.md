@@ -131,6 +131,43 @@ follows in place only paths its page list covers. Under a catch-all page
 `data-templstack-preload`), sees no page, and loads it as a document, so the
 file is requested twice: put `data-templstack-reload` on such a link.
 
+## Files in blocks and views
+
+`SET.URL(NAME)` renders in the browser too, in a block, a page's view and a
+component they call, when SET is a package-level `*ui.FileSet` variable (of
+the template's package or another) and NAME a constant string:
+
+	<img src={ assets.Static.URL("logo.png") } alt=""/>
+
+The address names the content of the whole set, which the server reads at
+run time, so the browser cannot compute it: the generated code registers
+each file its browser code names (from an init of the template's file, as
+`templstackui.RegisterFile`), and the server writes the address of each
+file into the module that holds the code that names it: `exprs.js`, the
+code module of a package behind middleware that guards code (served through
+that middleware only), or the page's view. A module never lists a file its
+code does not name, so the set's other names are not published. The
+registration calls `URL` at start-up: a file the set does not have panics
+there, naming the template's position, where it used to fail the page's
+render with 500. So does a set whose variable is still nil when that init
+runs (one created in `main`, or in an `init` function that runs after it):
+create it where its variable is declared, `var Static = ui.Files(...)`, or
+return the URL from a resource. Code that names a file no file set registered
+(generated against another program, or a package not generated in the same
+run) fails at start-up too: `ui.Assets()`, which a tree's `Handler()` builds,
+panics, `ui: the view of page P names the file ID, which no package
+registered: generate every package in one run (templstack generate ./...)`.
+
+A name that is not a constant stops the block or the view (the set of a
+set's names is never sent to the browser, which would publish the
+directory's listing):
+
+	assets.Static.URL(post.Image): the file's name is not a constant: return the URL from the resource (Static.URL(name) in the resource's function), or write the constant name
+
+Calling `URL` inside a function the template calls is refused too ("calling
+assets.Static.URL inside a called function: write it in the template"), and
+so is `URL` on a set that no package-level variable holds.
+
 ## Development mode
 
 Under `templstack dev` (`TEMPLSTACK_DEV=1`), `URL` returns the plain address

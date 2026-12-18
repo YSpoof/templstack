@@ -1,0 +1,29 @@
+package landing
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout writes the document and the links between the pages.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Landing</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<nav><a id="home" href="/">Home</a> <a id="moved" href="/moved">Moved</a> <a id="gone" href="/gone">Gone</a> <a id="stamp" href="/stamp">Stamp</a></nav>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Index is the page for /: static.
+//
+//templstack:page
+templ Index() {
+	<h1>Home</h1>
+}

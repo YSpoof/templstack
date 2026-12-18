@@ -4,7 +4,7 @@ shared.templ:21:30: sharing function variable twice, which is assigned again, is
 shared.templ:23:11: label is a shared handler function: only handlers may use it; a reactive value may call a package function instead
 shared.templ:24:23: label is a shared handler function: only handlers may use it; a reactive value may call a package function instead
 shared.templ:29:22: in function shadow: chosen names another variable at this handler; rename one of them (at shared.templ:26:24)
-shared.templ:32:21: in function upper: calling strings.ToUpper is not supported in a reactive expression (at shared.templ:31:34)
-shared.templ:33:30: in function upper: calling strings.ToUpper is not supported in a reactive expression (at shared.templ:31:34)
-shared.templ:36:30: in function clearUp: calling strings.ToUpper is not supported in a reactive expression (at shared.templ:34:35)
+shared.templ:32:21: in function upper: calling fmt.Sprint is not supported in a reactive expression (at shared.templ:31:34)
+shared.templ:33:30: in function upper: calling fmt.Sprint is not supported in a reactive expression (at shared.templ:31:34)
+shared.templ:36:30: in function clearUp: calling fmt.Sprint is not supported in a reactive expression (at shared.templ:34:35)
 shared.templ:38:28: in function submit: e.Value() reads the element a handler is on, but a handler of on.Window listens on the window, which has no element to read; keep what it needs in state (at shared.templ:37:42)

@@ -1,0 +1,23 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+)
+
+// FuncArgs passes kit.Pager a function of the module, a literal over the
+// block's value s, and kit.FramedPager a literal that FramedPager passes on.
+templ FuncArgs(s string) {
+	{{ page := State(ctx, len(s)%4) }}
+	if page.Get() >= 0 {
+		@kit.Pager(3, page.Get(), pageLink)
+		@kit.Pager(2, page.Get(), func(p int) string { return "/q?s=" + s + "&p=" + strconv.Itoa(p) })
+		@kit.FramedPager(len(s)%3, func(p int) string { return s + strconv.Itoa(p*2) })
+	}
+}
+
+// pageLink is the address of page p.
+func pageLink(p int) string { return "/list?page=" + strconv.Itoa(p) }

@@ -7,7 +7,7 @@
 // it read changes, the new markup is morphed into the region and bound
 // again, as a shard's answer is, with no request.
 
-import { attributeList, get, localName, nextSibling, nodeType, ownerDocument, parentNode } from "./dom.js";
+import { attributeList, commentNode, elementNode, get, htmlNamespace, localName, nextSibling, nodeType, ownerDocument, parentNode, textNode } from "./dom.js";
 import { blockState, renderContext, segment } from "./blockRender.js";
 import { createOwner, isNotYet, untracked } from "./reactive.js";
 import { parseRendered } from "./shardRequest.js";
@@ -17,11 +17,7 @@ import { reportSkipped } from "./signalTable.js";
 import { asRendered, attach, rowsInPlace, rowsRecord, updateRows } from "./blockRows.js";
 
 export const blockStart = "ts% ";
-const elementNode = 1;
-const htmlNamespace = "http://www.w3.org/1999/xhtml";
 const foreign = { "http://www.w3.org/2000/svg": "svg", "http://www.w3.org/1998/Math/MathML": "math" };
-const textNode = 3;
-const commentNode = 8;
 
 /**
  * blockEndOf returns the comment that closes the block opened by start, and

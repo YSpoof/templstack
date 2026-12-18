@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -90,6 +91,10 @@ func TestTwoListeners(t *testing.T) {
 	}
 }
 
+// sessionHere matches the page's session line: the resource's text between
+// the markers the browser binds to.
+var sessionHere = regexp.MustCompile(`<p class="session"><!--ts\$[^>]*-->A session is here\.<!--/ts\$[^>]*--></p>`)
+
 // TestLANSession starts a session on the LAN listener as main serves it,
 // over plain HTTP to a LAN address: ui.PlainHTTP sends the cookie session
 // without Secure, which a browser keeps there, and the page reads it.
@@ -109,7 +114,7 @@ func TestLANSession(t *testing.T) {
 	r.Header.Set("Cookie", strings.Split(cookie, ";")[0])
 	rec = httptest.NewRecorder()
 	lanServer.Handler.ServeHTTP(rec, r)
-	if !strings.Contains(rec.Body.String(), `<p class="session">A session is here.</p>`) {
+	if !sessionHere.MatchString(rec.Body.String()) {
 		t.Errorf("the page after the sign-in: %d\n%s", rec.Code, rec.Body)
 	}
 }

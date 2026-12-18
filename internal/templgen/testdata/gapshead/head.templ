@@ -1,0 +1,103 @@
+package gapshead
+
+import "github.com/yspoof/templstack/ui"
+
+// PreloadStyle preloads a stylesheet, which counts toward the digest.
+//
+//templstack:page
+templ PreloadStyle() {
+	@ui.Head() {
+		<link rel="preload" as="style" href="/a.css"/>
+	}
+}
+
+// PreloadStyleSpaced writes as in capitals between spaces.
+//
+//templstack:page
+templ PreloadStyleSpaced() {
+	@ui.Head() {
+		<link rel="preload" as=" STYLE " href="/a.css"/>
+	}
+}
+
+// LinkOnload has an event attribute, which counts toward the digest.
+//
+//templstack:page
+templ LinkOnload() {
+	@ui.Head() {
+		<link rel="icon" href="/i.png" onload="this.rel='stylesheet'"/>
+	}
+}
+
+// LinkOnloadCapitals writes the event attribute in capitals.
+//
+//templstack:page
+templ LinkOnloadCapitals() {
+	@ui.Head() {
+		<link rel="icon" href="/i.png" ONLOAD="x()"/>
+	}
+}
+
+// MetaViewport has a meta name that is not descriptive.
+//
+//templstack:page
+templ MetaViewport() {
+	@ui.Head() {
+		<meta name="viewport" content="width=device-width"/>
+	}
+}
+
+// MetaThemeProperty has a meta property that is not descriptive after a
+// descriptive name.
+//
+//templstack:page
+templ MetaThemeProperty() {
+	@ui.Head() {
+		<meta name="description" property="theme-color" content="x"/>
+	}
+}
+
+// MetaCharset has a meta without name, property or itemprop.
+//
+//templstack:page
+templ MetaCharset() {
+	@ui.Head() {
+		<meta charset="utf-8"/>
+	}
+}
+
+// MetaContentOnly has a meta with content alone.
+//
+//templstack:page
+templ MetaContentOnly() {
+	@ui.Head() {
+		<meta content="x"/>
+	}
+}
+
+// MetaItemprop has a meta with an itemprop, which is descriptive.
+//
+//templstack:page
+templ MetaItemprop() {
+	@ui.Head() {
+		<meta itemprop="name" content="x"/>
+	}
+}
+
+// PreloadScript preloads a script, which does not count.
+//
+//templstack:page
+templ PreloadScript() {
+	@ui.Head() {
+		<link rel="preload" as="script" href="/a.js"/>
+	}
+}
+
+// MetaDescribedTwice has two descriptive names.
+//
+//templstack:page
+templ MetaDescribedTwice() {
+	@ui.Head() {
+		<meta name="Description " property="og:title" content="x"/>
+	}
+}

@@ -1,0 +1,22 @@
+package view
+
+import "github.com/yspoof/templstack/ui"
+
+// NotFoundCase decides from its read that the row it shows is gone: the
+// server answers 404 with the body; the view writes the body alone.
+//
+//templstack:page
+templ NotFoundCase() {
+	{{ rows := Rows.Get(ctx, 4) }}
+	if len(rows) > 3 {
+		@ui.NotFound(goneRow(rows[3].Title, len(rows)))
+	} else {
+		<p>found</p>
+	}
+	<p>after</p>
+	@ui.NotFound(nil)
+}
+
+templ goneRow(title string, n int) {
+	<p class="gone">No row { title } of { n }</p>
+}

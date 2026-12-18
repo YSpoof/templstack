@@ -1,0 +1,9 @@
+# Tasks
+
+- [x] 1 Field bindings written by the builder: the three forms, the values, the refusals (`browser/test/blockMarkers.twins.test.mjs`: "BindField", "BindFieldForms", "BindFieldAwkward", "BindAt", "BindAtAwkward", "BindAtRows", "BindFieldRows" and "a binding the server refuses throws in the browser too"; `rx/ref` `TestMarkersTwins`)
+- [x] 2 The bound fields behave as the server's (`browser/test/blockMarkers.bind.test.mjs`: "BindField: typing writes the field...", "BindField with Lazy writes on change only...", "BindAt: typing writes the row's field...")
+- [x] 3 A block rendered again keeps the field in use bound and binds the rows it adds (`blockMarkers.bind.test.mjs`: "a block rendered again keeps the field in use bound...", "a row the block adds binds its own state...")
+- [x] 4 The leave guard written by the builder and read by `guard.js` (`blockMarkers.twins.test.mjs`: "ConfirmLeave", "ConfirmLeaveTwo"; `blockMarkers.leave.test.mjs`: "the guard asks before a navigation with its message...", "the guard asks no longer once the block removed it", both sides)
+- [x] 5 The leave, flash and failure triggers (`blockMarkers.twins.test.mjs`: "Triggers", "Mixed", "Block"; `blockMarkers.leave.test.mjs`: "on.Leave runs when the page is left in place...", "on.Flash and on.Failure run for what the runtime announces...", both sides)
+- [x] 6 The twins (`blockMarkers.twins.test.mjs`: "every case of the table has a view, and every view a case", "the payloads are the only difference: the bytes outside them are equal", "the comparison sees a binding to another field and a guard's other kind", "the block adopts the server's identities", "rows the browser adds write the server's form, their state without an identity"; `rx/ref` `TestMarkersTwins`)
+- [x] 7 The module loads only where used (`ui` `TestMarkersImportOnlyWhereUsed`; `browser/test/blockMarkers.lazy.test.mjs`)

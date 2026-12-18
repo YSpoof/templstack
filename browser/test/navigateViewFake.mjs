@@ -56,6 +56,9 @@ table.e5 = [
 /** items gives the posts.list result of a page's name. */
 export const items = (name) => [`${name}1`, `${name}2`];
 
+/** pageRequest is the last request of the handle s that is a page's. */
+export const pageRequest = (s) => s.requests.filter((r) => !String(r.url).includes("/_templstack/")).at(-1);
+
 /**
  * emptied removes the content of the page region of doc, as the frame
  * document of a view answer holds it.
@@ -95,7 +98,8 @@ const filled = (doc, html) => {
 
 /**
  * setup shows /a as the region fake does, with the view navigation
- * installed. options: views, the pages.js export (null for none); module,
+ * installed. options: views, the pages.js export (null for none); slash,
+ * its export slash (the tree's addresses end in a slash); module,
  * what the import of the view gives (an Error rejects it); post(path,
  * request), the answer to a page data request, undefined for the server's
  * (the frame document, or the full page for another frame); a page's
@@ -103,14 +107,20 @@ const filled = (doc, html) => {
  * "raw TEXT" a document of TEXT alone, no page; reads(path), the table's resource results of path's page;
  * loaded, the view module imported before the test starts, by a server
  * navigation to /b, the first to the route, which the test starts on then;
+ * gate, a promise the import of pages.js waits for: the view navigation is
+ * created once it settles;
  * the rest the region fake's. It returns the region fake's handle with
  * imports, the names imported so far, view, the view's name, renders,
  * each navigation's detail.render since the test started, and methods(),
  * each page request's "METHOD path" since then.
  */
-export const setup = async (t, { module = viewRegion, views = { "/{}": nameOf(module) }, post = () => undefined, reads = (path) => [["posts.list", [path.slice(1)], "[t]", items(path.slice(1))]], loaded = true, ...options } = {}) => {
+export const setup = async (t, { module = viewRegion, views = { "/{}": nameOf(module) }, slash = false, post = () => undefined, reads = (path) => [["posts.list", [path.slice(1)], "[t]", items(path.slice(1))]], loaded = true, gate = null, ...options } = {}) => {
   const imports = [];
   const importView = async (name) => {
+    if (name === "pages.js") {
+      await gate;
+      return { slash };
+    }
     imports.push(name);
     if (module instanceof Error) throw module;
     return module;

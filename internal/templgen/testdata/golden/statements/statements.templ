@@ -1,0 +1,156 @@
+package statements
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+type person struct {
+	Name string
+}
+
+// Counts assigns, increments and declares with var, in one {{ }} and in
+// several, and branches inside a statement.
+templ Counts(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ n := len(s) }}
+		{{ n = n * 2 }}
+		{{ n++ }}
+		{{ var size string }}
+		{{
+			if n > 4 {
+				size = "big"
+			} else {
+				size = "small"
+			}
+		}}
+		<p>{ n } { size }</p>
+	}
+}
+
+// Across assigns a local of the block in a branch and in a loop's rows.
+templ Across(words []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ label := "none" }}
+		{{ total := 0 }}
+		if len(words) > 0 {
+			{{ label = words[0] }}
+		}
+		for _, w := range words {
+			{{ total += len(w) }}
+			{{ w = w + "!" }}
+			<i>{ w }</i>
+		}
+		<p>{ label } { total }</p>
+	}
+}
+
+// Loops runs a loop inside a statement, and declares in one.
+templ Loops(n int) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ acc := "" }}
+		{{
+			for len(acc) < n && len(acc) < 3 {
+				acc += "x"
+			}
+		}}
+		{{ kind := "" }}
+		{{
+			if n > 1 {
+				kind = "many"
+			} else {
+				kind = "one"
+			}
+		}}
+		<p>{ acc } { kind }</p>
+	}
+}
+
+// Field reads a field inside a statement: Name counts as shown.
+templ Field(people []person) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, p := range people {
+			{{ name := "" }}
+			{{ name = p.Name }}
+			<b>{ name }</b>
+		}
+	}
+}
+
+// Inits declares in the initializers of an if chain and of a switch: the
+// else if's own initializer opens one more scope, and x shadows the
+// block's x there.
+templ Inits(n int) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ x := "outer" }}
+		if x := n * 2; x > 10 {
+			<b>{ x }</b>
+		} else if y := x + 1; y < 0 {
+			<i>{ y }</i>
+		} else {
+			<u>{ x } { y }</u>
+		}
+		switch k := n % 3; k {
+			case 0:
+				zero
+			default:
+				<s>{ k } { x }</s>
+		}
+	}
+}
+
+// Counted loops over an int, with a condition and with three clauses;
+// each iteration's handler captures its own i.
+templ Counted(n int) {
+	{{ picked := State(ctx, 0) }}
+	if picked.Get() >= 0 {
+		for range n {
+			<i>x</i>
+		}
+		for i := range n {
+			<b>{ i }</b>
+		}
+		for i := 0; i < n; i++ {
+			<button { on.Click(func() { picked.Set(i) })... }>{ i }</button>
+		}
+		{{ k := n }}
+		for k > 0 {
+			{{ k-- }}
+			<s>{ k }</s>
+		}
+	}
+}
+
+// Stops: each block stops with the translator's message.
+templ Stops(p person, s string) {
+	{{ shown := State(ctx, true) }}
+	{{ outer := s }}
+	if shown.Get() {
+		{{ a, b := 1, 2 }}
+		<p>{ a } { b }</p>
+	}
+	if shown.Get() {
+		{{ p.Name = "x" }}
+		<p>{ p.Name }</p>
+	}
+	if shown.Get() {
+		{{ outer = "y" }}
+		<p>{ outer }</p>
+	}
+	if shown.Get() {
+		{{ s = "z" }}
+		<p>{ s }</p>
+	}
+	if shown.Get() {
+		{{ shown.Set(false) }}
+		<p>x</p>
+	}
+	if a, b := 1, 2; shown.Get() {
+		<p>{ a } { b }</p>
+	}
+}

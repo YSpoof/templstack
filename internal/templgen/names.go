@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/yspoof/templstack/internal/gosrc"
 )
 
 // scriptKey names the expression table of one generated file in the
@@ -27,7 +29,7 @@ func importPath(dir string) (string, error) {
 	}
 	for root := abs; ; root = filepath.Dir(root) {
 		gomod := filepath.Join(root, "go.mod")
-		data, err := os.ReadFile(gomod)
+		data, err := gosrc.ReadRegular(gomod)
 		switch {
 		case err == nil:
 			module, err := modulePath(gomod, data)

@@ -18,14 +18,9 @@ import (
 func KeepRef(ctx context.Context, names ...string) templ.Attributer {
 	for _, name := range names {
 		if !render.KeepName(name) {
-			panic("rx.Keep: " + keepRefusal(name))
+			panic("rx.Keep: the attribute " + name + " cannot be kept: Keep keeps class, hidden, open, aria-* but aria-current, and data-* but the framework's")
 		}
 	}
 	value := strings.TrimSuffix(render.Marker(ctx, strings.Join(names, " ")), " ")
 	return templ.OrderedAttributes{{Key: render.KeepAttribute, Value: value}}
-}
-
-// keepRefusal says why name cannot be kept.
-func keepRefusal(name string) string {
-	return "the attribute " + name + " cannot be kept: Keep keeps class, hidden, open, aria-* but aria-current, and data-* but the framework's"
 }

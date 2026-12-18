@@ -7,31 +7,25 @@ import (
 	. "github.com/yspoof/templstack/rx"
 )
 
-// Home is the page for /. It writes the whole document: @ui.Styles() links
-// the stylesheet that templstack generate built from styles/app.css, before
-// the runtime. The classes are Tailwind's utility classes, found in this file
-// as text.
+// Home is the page for /. The default document around it links the
+// stylesheet that templstack generate built from styles/app.css, before the
+// runtime. The classes are Tailwind's utility classes, found in this file as
+// text.
 //
 //templstack:page
 templ Home() {
 	{{ framed := State(ctx, false) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Styles</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Styles()
-			@ui.Scripts()
-		</head>
-		<body class="mx-auto max-w-2xl p-4">
-			<section id="styled" class="rounded-lg bg-sky-100 p-4 text-sky-900">
-				<h1 class="text-2xl font-bold">Styles</h1>
-				// Class toggles a class with a signal; a name with an arbitrary value is
-				// found like any other, as the template holds it as a constant.
-				<p id="box" { Class("mt-2 border-4 p-2", "border-[#e8590c]", framed.Get())... }>A box with a frame that follows a signal.</p>
-				<button id="frame" class="mt-2 rounded bg-sky-700 px-3 py-1 text-white" { on.Click(func() { framed.Set(!framed.Get()) })... }>frame</button>
-			</section>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Styles</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<div class="mx-auto max-w-2xl p-4">
+		<section id="styled" class="rounded-lg bg-sky-100 p-4 text-sky-900">
+			<h1 class="text-2xl font-bold">Styles</h1>
+			// Class toggles a class with a signal; a name with an arbitrary value is
+			// found like any other, as the template holds it as a constant.
+			<p id="box" { Class("mt-2 border-4 p-2", "border-[#e8590c]", framed.Get())... }>A box with a frame that follows a signal.</p>
+			<button id="frame" class="mt-2 rounded bg-sky-700 px-3 py-1 text-white" { on.Click(func() { framed.Set(!framed.Get()) })... }>frame</button>
+		</section>
+	</div>
 }

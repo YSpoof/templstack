@@ -4,30 +4,17 @@
 // policy's turn are procedure.js's; this module decides when to ask again.
 
 import { get, listen, unlisten } from "./dom.js";
+import { backoff, finalStatus } from "./liveRetry.js";
 
 /**
- * restartTiming: the first wait, the ceiling it doubles up to, how long an
- * answer has to stay open to bring the wait back to the first, and the
- * span the wait after the server's end is spread over, so the pages of a
- * restarted server do not all come back in the same second.
+ * restartTiming: the first wait and the ceiling it doubles up to, with a
+ * random part of at most a tenth (liveRetry.js backoff), so the pages a
+ * server's restart cut off do not come back in step; how long an answer
+ * has to stay open to bring the wait back to the first; and the span the
+ * wait after the server's end is spread over, so the pages of a restarted
+ * server do not all come back in the same second.
  */
-const restartTiming = { firstMs: 1000, ceilingMs: 30_000, openMs: 30_000, downMs: 5000 };
-
-/**
- * refused reports an answer status that asking again will not change: a
- * 4xx other than 408 and 429, the rule of a polled shard (shardTiming.js).
- */
-const refused = (status) => status >= 400 && status < 500 && status !== 408 && status !== 429;
-
-/**
- * waitAfter returns the wait after n attempts in a row that did not stay
- * open, with a random part of at most a tenth, so the pages a server's
- * restart cut off do not come back in step.
- */
-const waitAfter = (n) => {
-  const wait = Math.min(restartTiming.firstMs * 2 ** n, restartTiming.ceilingMs);
-  return wait + Math.floor(Math.random() * (wait / 10));
-};
+const restartTiming = { wait: { first: 1000, max: 30_000 }, openMs: 30_000, downMs: 5000 };
 
 /**
  * pause resolves after ms, and not before doc is shown when it is hidden
@@ -93,7 +80,7 @@ export const restarting = async ({ attempt, halted, signal, doc, busy, failed, a
       if (answer.redirect !== undefined) return answer;
     } catch (error) {
       if (error?.short === undefined || halted()) throw error;
-      if (refused(error.status)) throw Object.assign(error, { announced: quiet });
+      if (finalStatus(error.status)) throw Object.assign(error, { announced: quiet });
       down = error.serverEnded === true;
       planned = error.planned === true;
       if (!down && !planned) {
@@ -110,7 +97,7 @@ export const restarting = async ({ attempt, halted, signal, doc, busy, failed, a
     // each attach) would loop.
     let wait = 0;
     if (down) wait = Math.floor(Math.random() * restartTiming.downMs);
-    else if (!planned || !lasted) wait = waitAfter(n++);
+    else if (!planned || !lasted) wait = backoff(restartTiming.wait, n++);
     await pause(wait, doc, signal);
     const stop = halted();
     if (stop) throw stop;

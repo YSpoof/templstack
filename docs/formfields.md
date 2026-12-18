@@ -56,7 +56,7 @@ instance that the page shows, what the visitor sent there:
 | --- | --- |
 | `<input>` of a text-like type (`text`, `email`, `number`, `hidden`, none...) | `value`: the text sent, as typed (`0`, `042`, and `abc` beside `is not a whole number`); nothing for a sensitive field |
 | `<input type="checkbox">`, `type="radio"` | `checked` when the field's name was sent with its own `value` (`on` without one); in a checkbox group over a slice, each box sent |
-| `<input type="password">`, `type="file"` | no value: a password is never written back, sensitive or not, and a file input always comes back empty |
+| `<input type="password">`, `type="file"` | no value: a password is never written back, sensitive or not (below), and a file input always comes back empty |
 | `<select>`, `<textarea>` | no value: write the selected `<option>` (`selected?={ v.Plan == "pro" }`) or the text (`{ v.Notes }`) from `f.Values` |
 
 After `ui.Again` the input is the function's, not what was sent: a
@@ -64,9 +64,25 @@ text-like input shows the field's value (a number in its shortest form,
 nothing for the zero value), and a checkbox or radio is checked when its
 own value decodes to the field's value other than the zero value.
 
+A field written with `<input type="password">` and `Field` is sensitive
+without `ui.Sensitive`, in every form of its input type: `templstack
+generate` registers its path, also through a generic helper whose call
+passes a constant path, or a row's field through `f.Name`, so the server
+treats it as sensitive from start-up, also on a page that does not render
+that input. The rule goes by input type: two forms of one input type share
+it, so a field one form writes as a password input is never given back by
+the other either; give a form whose field is no secret an input type of
+its own. A type declared inside a function is another type than the
+package's of the same name. A path the generator cannot follow (no
+constant, no parameter), or an unexported input type of another package,
+stops the block or view that holds it; the server still keeps a password
+it renders out of the page's table.
+
 After a 422 in place or a stay that keeps the values, the runtime empties a
-control of a sensitive field (`ui.Sensitive`, `docs/forms.md`) that still
-holds what was submitted. One written again while the request was in
+control of a sensitive field (`ui.Sensitive`, `docs/forms.md`), and every
+password input (also one a show-password toggle made a text input: it goes
+by the type the control had when it was bound), that still holds what was
+submitted. One written again while the request was in
 flight, by the visitor or by a script (a challenge widget renewing its
 token), is left, and so is one added since. A field a script fills that is
 no secret, such as a challenge token, needs no `ui.Sensitive`.
@@ -96,7 +112,13 @@ prefers to carry `aria-invalid`, is the author's.
 - The path is named as for `f.Error`: `Address.City`, a row's field with its
   index (`f.Name("Items", i, "Qty")`), and `f.At(key)` for an instance. A
   constant path that names no field fails generation, as for `Error`; on
-  the server `Field` and `ErrorFor` panic for one, naming the form.
+  the server `Field` and `ErrorFor` panic for one, naming the form. In a
+  view or a block, on a form with a concrete input type, every `Field` kind
+  and `ErrorFor` need a constant path, or `f.Name` with constant rows and
+  field; anything else stops it (`spreads f.Field(path) with a path the
+  generator cannot follow: write a constant path, or f.Name with constant
+  parts`). A generic helper `Field[T]` still takes the path as a parameter;
+  its call passes a constant.
 - An element's own `value` (a text-like input) or `checked` wins: `Field`
   writes none then. So do a binding spread on it (`Bind`, `BindAt`,
   `BindField`, with or without `Lazy` or `Debounce`, and `BindGroup`) and a

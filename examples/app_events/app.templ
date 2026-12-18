@@ -14,27 +14,22 @@ templ Events() {
 	{{ saved := State(ctx, "") }}
 	{{ toast := State(ctx, "") }}
 	{{ picked := State(ctx, "") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Events of the application</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body { on.Window(on.Event("app:toast", func(e Event) { toast.Set(e.Detail()) }))... }>
-			<h1>Events of the application</h1>
-			<p>
-				<input type="text" class="note" placeholder="A note" { Bind(note)... }/>
-				<button class="save" { on.Click(func() { saved.Set(save.Call(note.Get())) })... }>Save</button>
-			</p>
-			<p class="toast">{ toast.Get() }</p>
-			<p class="saved">{ saved.Get() }</p>
-			<ul class="colours" { on.Event("colour:picked", func(e Event) { picked.Set(e.Detail()) })... }>
-				<li><button class="red" { on.Click(func() { Dispatch("colour:picked", "red") })... }>red</button></li>
-				<li><button class="blue" { on.Click(func() { Dispatch("colour:picked", "blue") })... }>blue</button></li>
-			</ul>
-			<p class="picked">{ picked.Get() }</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Events of the application</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<div { on.Window(on.Event("app:toast", func(e Event) { toast.Set(e.Detail()) }))... }>
+		<h1>Events of the application</h1>
+		<p>
+			<input type="text" class="note" placeholder="A note" { Bind(note)... }/>
+			<button class="save" { on.Click(func() { saved.Set(save.Call(note.Get())) })... }>Save</button>
+		</p>
+		<p class="toast">{ toast.Get() }</p>
+		<p class="saved">{ saved.Get() }</p>
+		<ul class="colours" { on.Event("colour:picked", func(e Event) { picked.Set(e.Detail()) })... }>
+			<li><button class="red" { on.Click(func() { Dispatch("colour:picked", "red") })... }>red</button></li>
+			<li><button class="blue" { on.Click(func() { Dispatch("colour:picked", "blue") })... }>blue</button></li>
+		</ul>
+		<p class="picked">{ picked.Get() }</p>
+	</div>
 }

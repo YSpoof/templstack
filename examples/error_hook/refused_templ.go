@@ -9,14 +9,12 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import (
-	"net/http"
+import templstackref "github.com/yspoof/templstack/rx/ref"
 
-	"github.com/yspoof/templstack/ui"
-)
+import templstackui "github.com/yspoof/templstack/ui/gen"
 
-// Refused is a page that chose its status with ui.Fail: an answer of the
-// application, not a failure, so the hook is not told.
+// Refused is a page that chose its status: it reads refusal, which fails
+// the render with 403.
 //
 //templstack:page
 func Refused() templ.Component {
@@ -36,7 +34,20 @@ func Refused() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = ui.Fail(http.StatusForbidden).Render(ctx, templ_7745c5c3_Buffer)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/error_hook.Refused", refusal); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("e3d4e99c.0", refusal.Get(templstackref.Consumed(ctx)), refusal).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -45,3 +56,10 @@ func Refused() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of refused.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("e3d4e99c", "[[(refusal) => refusal.get(), [\"q\"]]]")
+	templstackref.RegisterCaptures("e3d4e99c", [][]string{{"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/error_hook.Refused", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"e3d4e99c.0\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"refusal"}, func() []any { return []any{refusal} })
+}

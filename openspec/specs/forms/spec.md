@@ -1149,3 +1149,303 @@ decided by its type where the generator knows it: a bool binding writes
 #### Scenario: Bool binding on a text input
 - **WHEN** a template writes `<input { f.Field("Name")... } { Bind(on)... }/>` with `on` a `Signal[bool]`
 - **THEN** `Field` writes the text sent as `value` after a failed submission
+
+### Requirement: A form's action in a render the browser makes
+`formAction.js` SHALL build the action of a form from the address the page is
+at (`location.pathname` and `location.search`, or a view navigation's
+destination) as the server's `FormAction` writes it for the request of the
+same address, byte for byte: the path as the request holds it, as Go escapes
+it again; the query's pairs as written, empty pairs and the pairs of keys
+`_form` and `_key` (compared unescaped, a plus a space) removed; then
+`_form=NAME` and, for an instance, `_key=KEY`, the key query-escaped; a
+fragment never. A target that would name another host (`//...`) or a shard's
+own request (a decoded path that starts with `/_templstack/`) SHALL give an
+action of the query alone, `?_form=NAME`. A malformed escape SHALL never
+throw. The cases are `browser/testdata/formaction.json`, read by both sides.
+
+#### Scenario: Every case of the table
+- **WHEN** each case of `formaction.json` runs through the server's `FormAction` and the browser's `formAction`
+- **THEN** both give the case's action
+
+#### Scenario: A browser's location
+- **WHEN** a target is not marked raw
+- **THEN** it is what a browser's `location` holds for that address
+
+#### Scenario: An empty search
+- **WHEN** the address has an empty search
+- **THEN** it has no query
+
+### Requirement: Forms and raw HTML in a render the browser makes
+The builder of a render in the browser SHALL write, once `formRender.js` is
+loaded, `{ f.Attrs()... }` (`formAttrs`: `method="post"`, the action, the
+`enctype` of a multipart form and the marker `data-ts-form`), `{ f.Field(path)...
+}` (`formField`, with the generator's kind: `value`, `hidden`, `checked`, `name`
+or empty), `{ f.ErrorFor(path)... }` (`errorFor`: `aria-live="polite"` and the
+id, the id alone when quiet) and `@templ.Raw(s)` (`raw`: `s` unescaped), byte
+for byte as the server's templ code writes them, and the translated
+`f.Values(initial)` (`$.formValues`) and `f.At(key)` (`$.formAt`). A form
+without a descriptor in the page's table SHALL fail the render. A field SHALL
+show, while its instance shows an error for its path, `aria-invalid` and
+`aria-describedby`; on a page that shows a failed submission (member `o`) it
+SHALL give back what was sent: `value` from the first text sent (a hidden
+input only when it is not empty), `checked` where the texts sent hold the
+element's own value; `f.Values` SHALL give back the input of that submission,
+decoded as the type, else the initial values. `f.At` SHALL refuse, with a
+panic naming the form, a key that is not 1 to 128 bytes of UTF-8 without
+control characters, and an instance that has a key already. A `<script>`
+element in `templ.Raw` SHALL be reported once in development, never in
+production: it runs on a first load, never after a render in the browser. The
+marker of a form SHALL grow only as far as the form needs, as the server's
+`FormDescriptor.Marker` writes it. The generator writes `b.formAttrs`,
+`b.formField`, `b.errorFor`, `b.raw`, `$.formValues` and `$.formAt` for the
+constructs of "Forms in a view or a block" and "templ.Raw in a view or a
+block" (`page-views`).
+
+#### Scenario: The server's markup
+- **WHEN** the browser writes `f.Attrs()`, `f.Field(path)` of each kind and `f.ErrorFor(path)` for the forms of `formrender.json`
+- **THEN** each equals the server's, which `ui/formrender_test.go` writes (`UPDATE_GOLDEN=1`)
+
+#### Scenario: A view navigation's address
+- **WHEN** a form's attributes are written in a view navigation to `/next?a=1` while `/on/screen` is shown
+- **THEN** the action is `/next?a=1&_form=NAME`
+
+#### Scenario: A form without a descriptor
+- **WHEN** a render writes the attributes of a form the table carries no descriptor of
+- **THEN** it fails with `no descriptor`
+
+#### Scenario: Errors shown
+- **WHEN** the instance shows errors for `Title`
+- **THEN** its field has `aria-invalid="true"`, `aria-describedby` and a marker that carries the errors, and a field with no error has none of them
+
+#### Scenario: A failed submission's controls
+- **WHEN** the page shows a failed submission that sent `Title`, `Agree=on` and `Tags=x,y`
+- **THEN** the controls give back `value`, `checked` and `checked` for the matching own values, a hidden input without a text has none, and `f.Values` gives back the input
+
+#### Scenario: f.At and its refusals
+- **WHEN** `f.At` is given `a b/é` or 128 bytes, or `""`, 129 bytes, a control character, `U+0085` or a lone surrogate, or an instance with a key
+- **THEN** the first two bind the instance, and each of the others panics naming the form; `U+2028` is no control character
+
+#### Scenario: Raw HTML
+- **WHEN** `templ.Raw` writes markup with a script element, in production and in development, twice
+- **THEN** the markup is written as it is, production says nothing, and development reports it once
+
+#### Scenario: The marker's growth
+- **WHEN** a form has no direct fields, no sensitive fields, no shards and no resources, is multipart, has an instance key, or declares shards or resources
+- **THEN** its marker is `[NAME]`, `[NAME, LIMIT]`, `[NAME, LIMIT, KEY]` or the longer form up to `[NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES]`, as the server's
+
+### Requirement: formRender.js loads only where used
+A module of generated code SHALL import `formRender.js` only when its source
+calls `b.formAttrs`, `b.formField`, `b.errorFor`, `b.raw`, `$.formValues` or
+`$.formAt`, once per table, counting only the tables of the keys served: an
+application that writes none never loads it, and before it loads the builder
+has none of those methods.
+
+#### Scenario: Import only where used
+- **WHEN** `exprs.js` is written for tables without and with those calls
+- **THEN** it imports `formRender.js` once after `expr.js` for the second and not for the first
+
+#### Scenario: Lazy methods
+- **WHEN** the builder is created before and after `formRender.js` loads
+- **THEN** it has no form method before; after, it has each, `b.raw` writes unescaped, and `$.formValues` and `$.formAt` run
+
+### Requirement: Descriptors of the forms of a page in its table
+A page's signal table SHALL carry member `d`, the descriptors of the forms
+the render used and, while the browser renders views (in development, or
+when the page data request is served, or for a route the browser renders
+whatever the setting), of the forms the route's view reaches that are placed for
+the render's request (the check of the server's render, `FormPlaced`, and of a
+view navigation, `viewFormsPlaced`), each once, sorted by name, as `[NAME,
+MULTIPART, LIMIT, DIRECT, SENSITIVE, SHARDS, RESOURCES]` with `null` for a list
+the form does not declare; the table's reader SHALL read it back. A form of a
+package behind middleware that did not run for the request, written in a branch
+the render does not take, SHALL have no descriptor, in the document and in the
+page a refused view navigation falls back to, so its name, upload limit, stored
+and sensitive field paths and what it refreshes stay behind its middleware. An
+error page's table, the one of a page that refused its visitor (`ui.Fail`),
+failed or named no page, SHALL carry nothing of its route's view: no descriptor
+of the forms that page's view reaches. A form noted while the table is paused
+SHALL not count. The first load of a page and the frame document of a view
+navigation SHALL hold it while views navigate, and no page SHALL hold `d` with
+the default setting. A view's handles SHALL name each form as its capture,
+`[NAME, {}]` or `[NAME, KEY, {}]`, which the browser decodes as a form's, and
+the view's forms SHALL be recorded, each once, sorted.
+
+#### Scenario: Forms noted and the view's
+- **WHEN** a render notes forms `b`, `a`, `b` and the route's view reaches `c` and `a`
+- **THEN** member `d` holds `a` and `b` while the browser renders no view, and `a`, `b` and `c` with its descriptors while it does; a render with no form noted holds none
+
+#### Scenario: A route the browser renders
+- **WHEN** the render's route is one the browser renders whatever the setting
+- **THEN** the view's forms are written in member `d`
+
+#### Scenario: The first load and the frame answer
+- **WHEN** a view that holds `uiFormRender.plain` and `uiFormRender.upload` is loaded and navigated to, and then the default is set
+- **THEN** both answers hold `"d":[["uiFormRender.plain",false,0,null,null,null,null],["uiFormRender.upload",true,1048576,null,null,null,null]]`, and a page under the default holds none
+
+#### Scenario: A view's handles
+- **WHEN** a view's handles are an instance of a form, a resource, and two forms
+- **THEN** the payload is `[["uiFormRender.secret","x",{}],"uiResourceTest.how",["uiFormRender.plain",{}],["uiFormRender.secret",{}]]` and the view's forms are `uiFormRender.plain` and `uiFormRender.secret`
+
+#### Scenario: The table's members together
+- **WHEN** a page reads a live resource, has a view with a form and shows a failed submission
+- **THEN** one table holds `r`, `l`, `d` and `o`, the reader reads each back, and it matches `browser/testdata/tablemembers.json`
+
+#### Scenario: A form behind middleware that did not run
+- **WHEN** a view reaches a guarded form `secret` whose middleware did not run for the request, and a form `plain` that is placed
+- **THEN** the document's table holds `"d":[["uiFormRender.plain",false,0,null,null,null,null]]` and no `uiFormRender.secret`, also in the page a refused view navigation falls back to, and a form whose middleware ran keeps its descriptor (`ui` `TestViewFormDescriptorNeedsPlacement`, `TestPageCarriesNoDescriptorOfAnUnplacedForm`)
+
+#### Scenario: An error page
+- **WHEN** a page whose view reaches `uiFormRender.secret` answers with `ui.Fail` or names no page, while the browser renders views
+- **THEN** the error page's table holds no descriptor of `uiFormRender.secret`, and the page itself, rendered, holds it (`ui` `TestErrorPageCarriesNothingOfTheRoutesView`)
+
+### Requirement: The outcome of a failed submission in the page's table
+While the browser renders views, the page of a failed submission SHALL carry
+member `o`, `[NAME, KEY, TEXTS, INPUT]`: the texts sent for the fields the
+form declares (a field or row that is not declared, and a row beyond the ones
+the input holds, left out), as the controls show them, and the input with the
+sensitive fields blank; a stored file field SHALL be in neither (its input
+`null`). After `ui.Again` the texts SHALL be the input's values as `Format`
+writes them. The sensitive fields' values SHALL appear nowhere in the page.
+Under the default setting no page SHALL carry `o`.
+
+#### Scenario: A failed submission
+- **WHEN** `f` fails with `Title` `t<`, `Password` `hunter2`, `Count` `3x`, `Agree`, `Tags` and an item
+- **THEN** the table holds the texts of `Title`, `Count`, `Agree`, `Tags` and `Items.0.Name`, the input with `Password` `""`, the reader reads it back, and `hunter2` appears nowhere; with the default, nothing
+
+#### Scenario: Again
+- **WHEN** the outcome has no texts, as after `ui.Again`
+- **THEN** the texts are the input's values formatted
+
+#### Scenario: A stored file
+- **WHEN** the form has a stored file field
+- **THEN** its reference is in no text, and the input is `null`
+
+#### Scenario: A 422 page
+- **WHEN** a sign-in form fails with the email `a@b` and the password `hunter2`, with the default and with views on
+- **THEN** the first page holds no `"o":`; the second holds `"o":[["uiFormField.signIn","",{"Email":["a@b"]},{"Email":"a@b","Password":"","Again":false}]]` and no `hunter2`
+
+### Requirement: Forms in a view or a block
+A block or a view SHALL build with `{ f.Attrs()... }`, `{ f.Field(path)... }` and `{ f.ErrorFor(path)... }` of a form `f` that is a variable (a package form, a local `{{ rf := f.At(key) }}` or a parameter of a component), written by `b.formAttrs(f)`, `b.formField(f, path, kind, own)` and `b.errorFor(f, path, quiet)`, with `kind` and `own` as the server's `FormField` writes them for the element and `quiet` for an `ErrorFor` beside a `role` or `aria-live`. The path SHALL be a constant, or `f.Name(rows, i, field)` with constant rows and field. The browser's render SHALL equal the server's, payloads aside, on a normal render and on the page of a failed submission (the errors of the form and of an instance, the texts sent for each control, `f.Values` after `ui.Again`), for a control of every kind: text-like input, number, checkbox and radio with an own value, hidden input, select, textarea, a sensitive field and a password input, a row of a list by `f.Name`, and a form passed to a component. A block that writes a form's attributes, or calls a component that does, SHALL note the form's descriptor before it opens (`ref.UseForm`), so that the page's table carries it. A view's forms SHALL be captured as payloads are. The form's module (`formRender.js`) SHALL load only for a page whose view or blocks write a form.
+
+#### Scenario: A block at several addresses
+- **WHEN** a block that writes a form's attributes, controls, an error, a row's field, an instance and a form passed to a component renders at `/`, `/a/b?x=1&_form=old&y=%20`, `/a%7Cb/%C3%A9?q` and `//evil.example/x`
+- **THEN** the browser's render equals the server's at each address (`Forms`)
+
+#### Scenario: A page with forms, normally and after a failed submission
+- **WHEN** a page writes a form with a control of every kind, the rows of one, an instance in a block, a form passed to a component and a form shown again with its input, and is rendered normally, after a failed submission of the form, of an instance, and after `ui.Again`
+- **THEN** the view's render of the page region equals the server's each time (`/forms`)
+
+#### Scenario: A descriptor for a block
+- **WHEN** `ref.UseForm` gets a form, and when it gets anything else
+- **THEN** the page's table carries the form's descriptor, and the second call panics
+
+#### Scenario: In a browser
+- **WHEN** a visitor navigates in place to `/join` (a page with a form), submits it with errors, then correctly
+- **THEN** the form's action is `/join?_form=forms.join`, its module is loaded once, and only for `/join`; the errors show in place with `aria-invalid` and `aria-describedby`; the valid submission redirects with its flash
+
+### Requirement: A view navigation writes a form's action for its destination
+While a view navigation renders, the page's address for `formAction` SHALL be the destination's, not the address of the page left. An instance of a form (`f.At(key)`) in the browser SHALL start from the errors the page's table holds for it.
+
+#### Scenario: A navigation to a page with a form
+- **WHEN** the visitor navigates in place from `/` to `/join`
+- **THEN** the form's action is `/join?_form=forms.join`
+
+#### Scenario: An instance with errors
+- **WHEN** a failed submission of the instance `x y` of a form is shown, and the view renders the page
+- **THEN** the instance shows the errors of the table, as the server's page does (`POST /forms?q=1&_form=pages.profile&_key=x+y`)
+
+### Requirement: What a form's spreads refuse in a view or a block
+A block or a view that writes a form construct the browser cannot reproduce SHALL stop, naming the rewrite: a spread of `Attrs`, `Field` or `ErrorFor` of a form that is no variable, as `spreads the attributes of HELD.FORM, which is no variable: bind the form first, {{ rf := f.At(key) }}, or pass it as a parameter`; `Field` with a path the generator cannot follow, as `spreads f.Field(path) with a path the generator cannot follow: write a constant path, or f.Name with constant parts`; `Field` on a checkbox or radio whose constant value its field reads differently, as `spreads f.Field("X") on a checkbox or radio whose value "V" its field reads as C: write value="C", as a failed submission writes it back`; one whose value is of a type its field may read in another form, as `... whose value, of type T, its field of type U may read in another form: write a value of the field's type`; one of a `float64` field, as `... on a checkbox or radio of a field of type float64, whose values a failed submission writes back in a form the browser does not compare: use a string or an int field`. A page that stops so SHALL have no view and its verdict SHALL name the construct and its place.
+
+#### Scenario: Each stop
+- **WHEN** a block spreads `answers.Field("Agree")` on a checkbox with no value, `Field("Score")` on a checkbox of a `float64` field, `Field("Count")` on a checkbox of an `int` field whose value is a string, `Field(path)` with a variable path, the attributes of `held.Form`, and `Field("Picks")` on a checkbox of value `"01"` for an `int` field
+- **THEN** the structure is rendered once on the server, each warning with the stop above, in that order (`forms.templ` of `TestWarnings`)
+
+#### Scenario: A page's verdict
+- **WHEN** a page writes a checkbox of a `bool` field without a value
+- **THEN** `-explain` says `server: spreads profile.Field("Agree") on a checkbox or radio whose value "on" its field reads as true: write value="true", as a failed submission writes it back (at profilestop.templ:9:28)`
+
+### Requirement: A password input is never given back
+A field written on an `<input type="password" { f.Field(path)... }/>` SHALL
+take the kind `password` (in Go and in the browser's `b.formField`, which write
+for it what the kind `""` writes: no `value`, whether anything was sent), and be
+sensitive in every form of that input, with `ui.Sensitive` or without. Each
+generated file's `init` SHALL register, by the form's input type
+(`gen.RegisterPasswords`), the paths of the password inputs its templates
+write, also through components that take the form or the path as parameters,
+resolved at their calls and also for a branch the render does not take and for a
+row's field in every row. A form of that input, created before or after the
+registration, SHALL treat them as sensitive from start-up: member `o` of a 422
+page's table, `f.Values` and the form's descriptor SHALL follow. A registered
+path the input lacks SHALL panic telling to generate again. The render SHALL
+still keep out of member `o` a password input it writes that no registration
+names (`FormOutcome.NotePassword`). A password input the generator cannot
+follow (a path from a call it cannot resolve) SHALL stop its block or view. The
+runtime SHALL empty every password input, the type in any case, after a 422 in
+place or a stay that keeps the values, `ui.Sensitive` or not, and not a control
+whose type a visitor made text.
+
+#### Scenario: An unmarked password in the 422 page
+- **WHEN** a form whose `Password` no `ui.Sensitive` names, written as `<input type="password" { f.Field("Password")... }/>`, is submitted with `Email=a@b&Password=hunter2` and fails
+- **THEN** the server-rendered 422 page has `name="Email" value="a@b"` and no `hunter2`, and, while the browser renders views, member `o` holds no `hunter2` either (`ui` `TestAud3OutcomeEchoesAnUnmarkedPassword`)
+
+#### Scenario: A registered path, before and after
+- **WHEN** `gen.RegisterPasswords` names `Password` and `Users.0.Pin` for an input type, one form of it is created before the registration and one after, and the page writes no password input at all
+- **THEN** each 422 page holds neither `hunter2` nor `pin0` in member `o`, the descriptor lists `Password` among the sensitive fields, and a field `ui.Sensitive` names stays as it is (`ui` `TestRegisteredPasswordsAreSensitive`)
+
+#### Scenario: A path the input lacks
+- **WHEN** a registration names `Nope` for an input type that has no such field
+- **THEN** it panics with a message that holds `generate again` (`ui` `TestRegisteredPasswordsAreSensitive`)
+
+#### Scenario: The outcome's member
+- **WHEN** an outcome of a form with a password in its rows is written, with the passwords noted by the render (`NotePassword`, `Password` and `Users.1.Pin`) or registered (`SetPassword`), or again with no texts
+- **THEN** the member holds the texts of the other fields and the input with the passwords `""` in every row, the input the outcome holds is unchanged, and a path that names no field is refused by `SetPassword` (`internal/render` `TestOutcomeMemberLeavesPasswordsOut`)
+
+#### Scenario: What the generator registers
+- **WHEN** a package writes password inputs in a branch not rendered, through `f.Name` with a row, in a helper of its own package and one of another, and in a helper whose path it cannot follow
+- **THEN** its file registers `Login: Password` and `SignUp: Code, Password, Secret, Users.0.Pin`, four spreads take the kind `password`, the helper's own file registers none, and the view of the page that cannot follow the path stops with `writes a password input with secretField(signUp, computed()), whose path the generator cannot follow` (`internal/templgen` `TestPasswordInputsRegistered`)
+
+#### Scenario: After a 422 in place
+- **WHEN** a form whose `Password` no `ui.Sensitive` names is answered 422 in place, the control's type written `PassWord`
+- **THEN** the password input is empty and the email input keeps its text; a control whose type is `text` keeps its text (`browser` `form.field.test.mjs`: `a password input is emptied after a 422 in place without ui.Sensitive`)
+
+#### Scenario: Nowhere, end to end
+- **WHEN** a password is submitted and refused, in place and by a document submission, while the browser renders views
+- **THEN** the 422 page holds it in no control and no table, the input is empty after the answer in place, and no history state or snapshot holds it (`browser/e2e` `TestPasswordNeverGivenBack`)
+
+### Requirement: formField and errorFor refuse a path outside the grammar
+`b.formField(f, path, kind, value)` and `b.errorFor(f, path, bool)` of the
+browser's builder SHALL throw, as the server's `Field` and `ErrorFor` panic, for
+a path that is no field path (the grammar the server's `ValidFieldPath` reads):
+an empty path, one with a colon, a space or a trailing dot, a digits-only row
+without a field, a name that begins with a digit, `__proto__`, `constructor`,
+a path with a control character, one longer than 256 bytes, or a quote. The
+message SHALL read `Field: PATH is no field of the input` (or `ErrorFor:`), and no
+name, id or marker SHALL be written from it, so a path that is data (a
+component's parameter) never writes the id of another instance's field. A
+nested path with a row (`Items.1.Title`) SHALL give the id `ts:NAME:Items.1.Title`.
+
+#### Scenario: Paths outside the grammar
+- **WHEN** `formField` of kind `value` or `checked`, and `errorFor`, are given `""`, `title`, `K:Title`, `Title `, `a b`, `Title.`, `Items.1`, `1.Title`, `__proto__`, `constructor`, `Title\u0000`, a path of 257 bytes or `T"x`
+- **THEN** each throws `Field: ... is no field of the input` or `ErrorFor: ... is no field of the input`, and `errorFor` of `Items.1.Title` writes ` id="ts:uiFormRender.plain:Items.1.Title"` (`browser` `formRender.test.mjs`: `a path that is no field path fails the render, as the server's panics`)
+
+### Requirement: Password inputs of method components and of controls shown as text
+A password input written in a method component SHALL be registered as one
+written in a function component. The registration SHALL name the input type
+itself, so a type declared inside a function is not marked by the package-level
+type of the same name, and a registration made once `ui.Assets` ran SHALL
+panic. The runtime SHALL remember, when it binds a form, which controls are
+password inputs, and empty them after a 422 in place or a stay that keeps the
+values whatever their `type` is at submission.
+
+#### Scenario: A method component
+- **WHEN** a method component writes `<input type="password" { f.Field("Password")... }/>` in a branch the render does not take, and the form's handler refuses a submission
+- **THEN** the outcome holds no value of the field (`internal/templgen/pagetest` `TestMethodPasswordsRegistered`)
+
+#### Scenario: A local type and a late registration
+- **WHEN** a function declares a type named as a registered package-level input type, and when passwords are registered after `ui.Assets` ran
+- **THEN** the local type's form is not marked (`ui` `TestRegisteredPasswordsLocalType`) and the late registration panics (`ui` `TestRegisterPasswordsAfterStart`)
+
+#### Scenario: A password shown as text
+- **WHEN** a control bound as a password input has its type switched to `text` and the submission is answered 422 in place, or stays keeping the values
+- **THEN** the control is emptied and `input` and `change` fire (`browser` `form.field.test.mjs`: `a password input shown as text is emptied after …`)

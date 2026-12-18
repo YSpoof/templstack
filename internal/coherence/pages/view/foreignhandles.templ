@@ -1,0 +1,23 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+)
+
+// PageForeignHandles calls loudButton, which reads kit's exported
+// procedure Loud as a hidden handle of its form: the view
+// passes it by an import of kit of its own.
+//
+//templstack:page
+templ PageForeignHandles() {
+	@loudButton("a & <b>")
+	<div>
+		@loudButton("c")
+	</div>
+}
+
+templ loudButton(s string) {
+	<button type="button" aria-busy?={ kit.Loud.Pending() } { on.Click(func() { _ = kit.Loud.Call(s) })... }>{ s }</button>
+}

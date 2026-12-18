@@ -27,7 +27,7 @@ templ Carousel() {
 	{{ track := Ref(ctx) }}
 	{{ at := State(ctx, 0) }}
 	{{ paused := State(ctx, false) }}
-	{{ n := len(slides) }}
+	{{ n := len(slides.Get(ctx)) }}
 	{{ stage := Ref(ctx) }}
 	{{ stopped := State(ctx, false) }}
 	{{ full := State(ctx, false) }}
@@ -40,95 +40,76 @@ templ Carousel() {
 	{{ more := Ref(ctx) }}
 	{{ lyrics := Ref(ctx) }}
 	{{ line := State(ctx, 0) }}
-	{{ m := len(lyricLines) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Carousel</title>
-			<link rel="icon" href="data:,"/>
-			<style>
-				.track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; width: 20rem; }
-				.slide { flex: 0 0 100%; scroll-snap-align: start; margin: 0; height: 8rem; display: grid; place-items: center; background: #eee; }
-				.current { background: black; }
-				.carousel:fullscreen { background: white; display: grid; place-content: center; }
-				.menu { margin: 0; padding: 0.25rem; list-style: none; background: white; border: 1px solid #888; }
-				@media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
-				.more { position-anchor: auto; position-area: bottom span-right; margin: 0; padding: 0.25rem; list-style: none; }
-				.lyrics { height: 6rem; width: 20rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
-				.lyrics li { height: 2rem; }
-			</style>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Carousel</h1>
-			<p class="state">{ If(stopped.Get(), "Stopped: press space to play", "Playing: press space to stop") }</p>
-			<label>Note <input class="note" { Bind(note)... }/></label>
-			<section
-				class="carousel"
-				{ stage.Attr()... }
-				{ on.PointerEnter(func() { paused.Set(true) })... }
-				{ on.PointerLeave(func() { paused.Set(false) })... }
-				{ on.Window(on.KeyDown(func() { stopped.Set(!stopped.Get()) }, on.Keys("space"), on.Prevent, on.NotEditable))... }
-				{ on.Document(on.FullscreenChange(func() { full.Set(!full.Get()) }))... }
-				{ on.Interval(3500*time.Millisecond, func() {
-					if !paused.Get() && !stopped.Get() {
-						at.Set(step(at.Get(), 1, n))
-						track.ScrollToChild(at.Get())
-					}
-				})... }
-			>
-				<div
-					class="track"
-					{ track.Attr()... }
-					{ on.ScrollEnd(func(e Event) { at.Set(slideAt(e.ScrollLeft(), e.ClientWidth())) })... }
-					{ on.ContextMenu(func(e Event) { menuX.Set(e.ClientX()); menuY.Set(e.ClientY()); menu.Set(true) }, on.Prevent)... }
-				>
-					for _, slide := range slides {
-						<figure class="slide">{ slide }</figure>
-					}
-				</div>
-				<button class="previous" { on.Click(func() { at.Set(step(at.Get(), -1, n)); track.ScrollToChild(at.Get()) })... }>Previous</button>
-				for i := range slides {
-					<button aria-label={ "Slide " + strconv.Itoa(i+1) } { Class("dot", "current", at.Get() == i)... } { on.Click(func() { at.Set(i); track.ScrollToChild(i) })... }>{ strconv.Itoa(i + 1) }</button>
-				}
-				<button class="next" { on.Click(func() { at.Set(step(at.Get(), 1, n)); track.ScrollToChild(at.Get()) })... }>Next</button>
-				<button class="fullscreen" hidden?={ full.Get() } { on.Click(func() { stage.RequestFullscreen() })... }>Fullscreen</button>
-				<button class="exit" hidden?={ !full.Get() } { on.Click(func() { ui.ExitFullscreen() })... }>Exit fullscreen</button>
-			</section>
-			<menu
-				class="menu"
-				hidden?={ !menu.Get() }
-				{ Style("position: fixed", "left", Format(menuX.Get())+"px", "top", Format(menuY.Get())+"px")... }
-				{ on.Click(func() { menu.Set(false) }, on.Outside)... }
-				{ on.Click(func(e Event) {
-					if e.TargetMatches("button") {
-						menu.Set(false)
-					}
-				})... }
-			>
-				<li><button class="centre" { on.Click(func() { stage.ScrollIntoView(AlignCenter, Smooth) })... }>Centre on the screen</button></li>
-				<li><button class="first" { on.Click(func() { at.Set(0); track.ScrollToChild(0) })... }>First slide</button></li>
-			</menu>
-			<section class="playlist">
-				<h2>Playlist</h2>
-				<ul class="tracks" { on.Click(func(e Event) { picked.Set(e.TargetData("li", "track")) })... }>
-					for _, slide := range slides {
-						<li data-track={ slide }><button>Play <b>{ slide }</b></button></li>
-					}
-				</ul>
-				<p class="picked">{ "Picked: " + picked.Get() }</p>
-				<button class="opener" aria-label="More" { opener.Attr()... } { on.Click(func() { more.ShowPopoverAt(opener) })... }>⋮</button>
-				<menu class="more" popover { more.Attr()... }>
-					<li><button { on.Click(func() { more.HidePopover() })... }>Close</button></li>
-				</menu>
-				<ol class="lyrics" { lyrics.Attr()... }>
-					for _, text := range lyricLines {
-						<li>{ text }</li>
-					}
-				</ol>
-				<button class="line" { on.Click(func() { line.Set(step(line.Get(), 1, m)); lyrics.ScrollToChild(line.Get(), AlignCenter, Smooth) })... }>Next line</button>
-			</section>
-		</body>
-	</html>
+	{{ m := len(lyricLines.Get(ctx)) }}
+	@ui.Head() {
+		<title>Carousel</title>
+	}
+	<h1>Carousel</h1>
+	<p class="state">{ If(stopped.Get(), "Stopped: press space to play", "Playing: press space to stop") }</p>
+	<label>Note <input class="note" { Bind(note)... }/></label>
+	<section
+		class="carousel"
+		{ stage.Attr()... }
+		{ on.PointerEnter(func() { paused.Set(true) })... }
+		{ on.PointerLeave(func() { paused.Set(false) })... }
+		{ on.Window(on.KeyDown(func() { stopped.Set(!stopped.Get()) }, on.Keys("space"), on.Prevent, on.NotEditable))... }
+		{ on.Document(on.FullscreenChange(func() { full.Set(!full.Get()) }))... }
+		{ on.Interval(3500*time.Millisecond, func() {
+			if !paused.Get() && !stopped.Get() {
+				at.Set(step(at.Get(), 1, n))
+				track.ScrollToChild(at.Get())
+			}
+		})... }
+	>
+		<div
+			class="track"
+			{ track.Attr()... }
+			{ on.ScrollEnd(func(e Event) { at.Set(slideAt(e.ScrollLeft(), e.ClientWidth())) })... }
+			{ on.ContextMenu(func(e Event) { menuX.Set(e.ClientX()); menuY.Set(e.ClientY()); menu.Set(true) }, on.Prevent)... }
+		>
+			for _, slide := range slides.Get(ctx) {
+				<figure class="slide">{ slide }</figure>
+			}
+		</div>
+		<button class="previous" { on.Click(func() { at.Set(step(at.Get(), -1, n)); track.ScrollToChild(at.Get()) })... }>Previous</button>
+		for i := range slides.Get(ctx) {
+			<button data-templstack-key={ "dot" + strconv.Itoa(i) } aria-label={ "Slide " + strconv.Itoa(i+1) } { Class("dot", "current", at.Get() == i)... } { on.Click(func() { at.Set(i); track.ScrollToChild(i) })... }>{ strconv.Itoa(i + 1) }</button>
+		}
+		<button class="next" { on.Click(func() { at.Set(step(at.Get(), 1, n)); track.ScrollToChild(at.Get()) })... }>Next</button>
+		<button class="fullscreen" hidden?={ full.Get() } { on.Click(func() { stage.RequestFullscreen() })... }>Fullscreen</button>
+		<button class="exit" hidden?={ !full.Get() } { on.Click(func() { ui.ExitFullscreen() })... }>Exit fullscreen</button>
+	</section>
+	<menu
+		class="menu"
+		hidden?={ !menu.Get() }
+		{ Style("position: fixed", "left", Format(menuX.Get())+"px", "top", Format(menuY.Get())+"px")... }
+		{ on.Click(func() { menu.Set(false) }, on.Outside)... }
+		{ on.Click(func(e Event) {
+			if e.TargetMatches("button") {
+				menu.Set(false)
+			}
+		})... }
+	>
+		<li><button class="centre" { on.Click(func() { stage.ScrollIntoView(AlignCenter, Smooth) })... }>Centre on the screen</button></li>
+		<li><button class="first" { on.Click(func() { at.Set(0); track.ScrollToChild(0) })... }>First slide</button></li>
+	</menu>
+	<section class="playlist">
+		<h2>Playlist</h2>
+		<ul class="tracks" { on.Click(func(e Event) { picked.Set(e.TargetData("li", "track")) })... }>
+			for _, slide := range slides.Get(ctx) {
+				<li data-templstack-key={ slide } data-track={ slide }><button>Play <b>{ slide }</b></button></li>
+			}
+		</ul>
+		<p class="picked">{ "Picked: " + picked.Get() }</p>
+		<button class="opener" aria-label="More" { opener.Attr()... } { on.Click(func() { more.ShowPopoverAt(opener) })... }>⋮</button>
+		<menu class="more" popover { more.Attr()... }>
+			<li><button { on.Click(func() { more.HidePopover() })... }>Close</button></li>
+		</menu>
+		<ol class="lyrics" { lyrics.Attr()... }>
+			for _, text := range lyricLines.Get(ctx) {
+				<li>{ text }</li>
+			}
+		</ol>
+		<button class="line" { on.Click(func() { line.Set(step(line.Get(), 1, m)); lyrics.ScrollToChild(line.Get(), AlignCenter, Smooth) })... }>Next line</button>
+	</section>
 }

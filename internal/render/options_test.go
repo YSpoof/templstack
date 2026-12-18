@@ -95,3 +95,36 @@ func TestDelayText(t *testing.T) {
 		}
 	}
 }
+
+// TestOneOptionIsOneItem: an option's text is one item of the marker's
+// list. One that holds a comma (on.Keys keeps the names it was given when
+// they are no keys) would stand as two options, the second never checked as
+// an option of its own.
+func TestOneOptionIsOneItem(t *testing.T) {
+	for _, options := range [][]string{
+		{"keys:a,notEditable"},
+		{"keys:ctrl+s,notEditable"},
+		{"prevent,stop"},
+		{"debounce:5,keys:a"},
+	} {
+		if text, err := HandlerOptionsText("e", options); err == nil {
+			t.Errorf("HandlerOptionsText(%q) = %q, want an error", options, text)
+		}
+	}
+	for _, c := range []struct {
+		name    string
+		options []string
+	}{
+		{"size", []string{"debounce:5,"}},
+		{"leave", []string{"beforeFetch,"}},
+		{"visible", []string{",once"}},
+	} {
+		if field, err := TriggerField(c.name, c.options); err == nil {
+			t.Errorf("TriggerField(%q, %q) = %q, want an error", c.name, c.options, field)
+		}
+	}
+	// A trigger's name is a name: its options are given apart.
+	if field, err := TriggerField("visible/once", nil); err == nil {
+		t.Errorf(`TriggerField("visible/once") = %q, want an error`, field)
+	}
+}

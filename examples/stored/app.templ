@@ -56,10 +56,11 @@ templ Heart(id string) {
 //
 //templstack:page
 templ Products() {
+	{{ all := catalogue.Get(ctx) }}
 	<h1>Products</h1>
-	<p class="featured">Featured: { products[0].Name } @Heart(products[0].ID)</p>
+	<p class="featured">Featured: { all[0].Name } @Heart(all[0].ID)</p>
 	<ul class="cards">
-		for _, p := range products {
+		for _, p := range all {
 			<li class="card">{ p.Name } @Heart(p.ID) @Seen(p.ID)</li>
 		}
 	</ul>

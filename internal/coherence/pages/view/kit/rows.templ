@@ -1,0 +1,27 @@
+package kit
+
+import . "github.com/yspoof/templstack/rx"
+
+// KeyedRow is a row keyed by data-templstack-key, with a field and state:
+// views of other packages list it.
+templ KeyedRow(s string) {
+	<li data-templstack-key={ s }>
+		{{ n := State(ctx, len(s)) }}
+		<input type="text"/>{ s } { n.Get() }
+	</li>
+}
+
+// PlainRow is a keyed row with a field.
+templ PlainRow(s string) {
+	<li data-templstack-key={ s }><input type="text"/>{ s }</li>
+}
+
+// ForwardRow forwards its row to PlainRow.
+templ ForwardRow(s string) {
+	@PlainRow(s)
+}
+
+// IDRow is a row keyed by its id.
+templ IDRow(s string) {
+	<li id={ "row-" + s }>{ s }</li>
+}

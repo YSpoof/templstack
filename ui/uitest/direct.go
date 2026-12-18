@@ -3,10 +3,8 @@ package uitest
 import (
 	"bytes"
 	"encoding/json/v2"
-	"mime"
 	"net/http"
 	"net/url"
-	"path"
 	"slices"
 
 	"github.com/yspoof/templstack/ui/internal/link"
@@ -40,11 +38,7 @@ type stored struct {
 // bubble does not reach. Give it several times for a field of several
 // files.
 func Direct(field, filename string, content []byte) SubmitOption {
-	contentType := mime.TypeByExtension(path.Ext(filename))
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-	f := stored{field: field, file: &upload{field: field, filename: filename, contentType: contentType, content: content}}
+	f := stored{field: field, file: &upload{field: field, filename: filename, contentType: typeOf(filename), content: content}}
 	return SubmitOption{func(s *submission) { s.stored = append(s.stored, f) }}
 }
 

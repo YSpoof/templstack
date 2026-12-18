@@ -1,5 +1,5 @@
 // Command cookies shows a preference kept in a cookie: a procedure sets it,
-// and the next render reads it. Regenerate its Go with
+// and a resource the page reads gets it. Regenerate its Go with
 //
 //	go run ./cmd/templstack generate examples/cookies
 package main

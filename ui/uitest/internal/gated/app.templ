@@ -14,22 +14,15 @@ import (
 templ Search() {
 	{{ q := Query(ctx, "q", "") }}
 	{{ count := State(ctx, 3) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Gated</title>
-			@ui.Scripts()
-		</head>
-		<body>
-			<p class="query">{ q.Get() }</p>
-			@Recent.Component(q)
-			@Results.Component(q)
-			@Tally.Component(count)
-			@Tally.Component(count)
-			@Outer.Component(q)
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Gated</title>
+	}
+	<p class="query">{ q.Get() }</p>
+	@Recent.Component(q)
+	@Results.Component(q)
+	@Tally.Component(count)
+	@Tally.Component(count)
+	@Outer.Component(q)
 }
 
 templ recent(q Signal[string]) {

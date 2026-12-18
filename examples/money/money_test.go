@@ -79,3 +79,12 @@ func TestConfirm(t *testing.T) {
 		}
 	}
 }
+
+// TestLang: the pages are in the default document, whose html element
+// carries the language main.go sets.
+func TestLang(t *testing.T) {
+	page := uitest.New(t, Handler()).Get("/").Clean()
+	if !strings.Contains(page, `<html lang="pt-BR">`) {
+		t.Errorf("no lang in the document:\n%s", page)
+	}
+}

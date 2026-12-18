@@ -2,7 +2,6 @@ package ui
 
 import (
 	"crypto/hmac"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json/v2"
 	"fmt"
@@ -196,11 +195,7 @@ func openToken(key []byte, scope, raw string) (t uploadToken, ok, expired bool) 
 }
 
 // tokenTag returns the tag of body, a token without its tag, for scope.
-func tokenTag(key []byte, scope, body string) string {
-	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(scope + "\n" + body))
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-}
+func tokenTag(key []byte, scope, body string) string { return sealTag(key, scope+"\n"+body) }
 
 // openStored fills the stored file fields of values, a decoded submission
 // of the form's instance of scope (tokenScope), from their tokens: each

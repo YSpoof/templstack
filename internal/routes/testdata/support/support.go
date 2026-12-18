@@ -23,12 +23,6 @@ func Assets() http.Handler {
 	})
 }
 
-// Page serves the text of the component render returns, with status 404
-// when it is a NotFound component. A panic gives a plain 500.
-func Page(render func(*http.Request) templ.Component) http.Handler {
-	return Route(render, nil)
-}
-
 // Route serves the text of the page's component. When the page panics,
 // or returns NoPage, the error pages are tried in turn with status 500 or
 // 404, and the text of the first that renders is served with that status;
@@ -46,9 +40,6 @@ func Route(render func(*http.Request) templ.Component, errorPages func(*http.Req
 			text, ok = renderText(c)
 		}
 		if ok {
-			if _, nf := c.(notFoundComponent); nf {
-				w.WriteHeader(http.StatusNotFound)
-			}
 			_, _ = io.WriteString(w, text)
 			return
 		}
@@ -119,28 +110,12 @@ func Wrap(outer, inner templ.Component) templ.Component {
 // PageRegion renders page as it is.
 func PageRegion(page templ.Component) templ.Component { return page }
 
-type notFoundComponent struct{ c templ.Component }
+// Document renders children as they are: the stand-in writes no document.
+func Document(children templ.Component) templ.Component { return children }
 
-func (n notFoundComponent) Render(templ.Component) string {
-	if n.c == nil {
-		return ""
-	}
-	return n.c.Render(nil)
-}
-
-// NotFound renders c, and makes Page answer 404.
-func NotFound(c templ.Component) templ.Component { return notFoundComponent{c} }
-
-// registered holds the patterns of each RegisterPages call, by the file of
-// the caller, so a test binary with several route trees can tell their
-// lists apart.
+// registered holds the pages of each Tree call, by the file of the caller,
+// so a test binary with several route trees can tell their lists apart.
 var registered = map[string][]string{}
-
-// RegisterPages records patterns under the file of its caller.
-func RegisterPages(patterns ...string) {
-	_, file, _, _ := runtime.Caller(1)
-	registered[file] = append(registered[file], patterns...)
-}
 
 // Pages returns the patterns registered from files whose path contains
 // part, in the order they were registered.
@@ -184,35 +159,42 @@ func RouteRedirect(w http.ResponseWriter, r *http.Request, to string, status int
 // RefuseDevHost refuses nothing: the stand-in has no development mode.
 func RefuseDevHost(w http.ResponseWriter, r *http.Request) bool { return false }
 
-// RootPackage proves nothing: the stand-in attributes nothing.
-func RootPackage(name, path string) {}
-
 // TreeSpec describes a route tree, as the real one does.
 type TreeSpec struct {
 	Name, Path, Package string
 	Pages, Imports      []string
+	Modes               map[string]PageMode
 	Slash               bool
 }
 
-// RouteTree is a registered tree.
-type RouteTree struct{ Spec TreeSpec }
+// PageMode is a page's mode, as the real one is.
+type PageMode string
 
-// Tree records the tree's pages under the file of its caller, as
-// RegisterPages does, and returns the tree.
+// The page modes.
+const (
+	CSROff PageMode = "csr=false"
+	SSROff PageMode = "ssr=false"
+)
+
+// CheckModes checks nothing: the stand-in renders no views.
+func CheckModes(t *RouteTree) {}
+
+// RouteTree is a registered tree.
+type RouteTree struct{}
+
+// Tree records the tree's pages under the file of its caller, and returns
+// the tree.
 func Tree(spec TreeSpec) *RouteTree {
 	_, file, _, _ := runtime.Caller(1)
 	registered[file] = append(registered[file], spec.Pages...)
-	return &RouteTree{Spec: spec}
+	return &RouteTree{}
 }
 
 // InTree returns r: the stand-in serves no procedures.
 func InTree(r *http.Request, t *RouteTree) *http.Request { return r }
 
 // Worker configures TreeWorker.
-type Worker struct {
-	PublicFiles []string
-	Source      string
-}
+type Worker struct{}
 
 // TreeWorker returns next: the stand-in has no service worker.
 func TreeWorker(t *RouteTree, next http.Handler, w Worker) http.Handler { return next }

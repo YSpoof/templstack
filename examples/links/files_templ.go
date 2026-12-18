@@ -66,5 +66,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of files.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/links.Files", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"files\\\">Files \";\no += b.esc(((path) => $.join(path, \" / \"))(c0));\no += \"</h1>\";\nreturn o;\n}, [\"[t]\"]];\n})()", "(c0) => {\nreturn [];\n}")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/links.Files", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"files\\\">Files \";\no += b.esc(((path) => $.join(path, \" / \"))(c0));\no += \"</h1>\";\nreturn o;\n}, [\"[t]\"]];\n})()", "(c0, $q) => {\nreturn [];\n}", nil, nil)
 }

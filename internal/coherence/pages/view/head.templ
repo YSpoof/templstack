@@ -1,0 +1,32 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// PageHead calls ui.Head twice: constant elements, a link whose rel has
+// spaces and capitals, meta elements from a read in a for and an if that
+// read no state, which the layout's block after the region replaces in
+// part, and a second block that replaces the layout's description.
+//
+//templstack:page
+templ PageHead() {
+	{{ rows := Rows.Get(ctx, 4) }}
+	@ui.Head() {
+		<title>Head</title>
+		<link rel="Icon  SHORTCUT" href="/icon?a=1&b=2"/>
+		for _, r := range rows {
+			<meta property="og:see_also" content={ r.Title }/>
+			<meta name="keywords" content={ strconv.Itoa(r.N) }/>
+		}
+		if len(rows) > 2 {
+			<meta name="robots" content="noindex"/>
+		}
+	}
+	<p>Head</p>
+	@ui.Head() {
+		<meta name="Description" content="the page's"/>
+	}
+}

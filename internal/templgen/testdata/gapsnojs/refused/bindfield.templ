@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// BoundField uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ BoundField() {
+	{{ p := State(ctx, Person{}) }}
+	<input { BindField(p, "Name")... }/>
+}

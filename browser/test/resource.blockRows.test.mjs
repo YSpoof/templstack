@@ -9,9 +9,8 @@ import { comment, h, on, testToken } from "./fakeDom.mjs";
 import { parsing } from "./blockFake.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { reactive } from "./testStart.mjs";
-import { button, item, page0, resourcePage, respond } from "./resourceFake.mjs";
+import { button, item, page0, posts, resourcePage, respond } from "./resourceFake.mjs";
 
-const posts = "posts.list";
 const price = "shop.price";
 const postType = "[{ID:t,Title:t}]";
 const picked = () => [1, "t", ""];

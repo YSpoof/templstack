@@ -10,6 +10,13 @@ server events its handlers listen to (`docs/serverevents.md`) and the
 values of its restarting streams (`docs/streams.md`), so a visible page
 holds one lasting request whatever it shows.
 
+Data the browser can render takes a live resource instead
+(`docs/resources.md`, Live): `ui.Live()` given to a resource, the same
+`ui.Invalidate` and `ui.InvalidateFor`, which take a shard or a resource,
+and the same connection, generations, audiences, rate rule and 64-name
+limit; a frame then makes the page ask again for the resource's sets, data
+instead of HTML. A shard and a resource of one name are apart.
+
 ```go
 var cards = ui.NewShard0("tool.cards", Cards, ui.Live())
 
@@ -105,13 +112,14 @@ generation and the content are not part of the frame digest (`docs/layouts.md`,
 
 `POST /_templstack/live`, with `X-Templstack-Request: 1`, the page's build
 in `X-Templstack-Page`, `Content-Type: application/json` and the body
-`{"shards": {"tool.cards": 4294967300}, "events": ["player:toast"]}`, the
-events only when the page listens to one. The checks are those of a shard
+`{"shards": {"tool.cards": 4294967300}, "resources": {"queue.rows": 7},
+"events": ["player:toast"]}`, the live resources and the events only when
+the page shows or listens to one. The checks are those of a shard
 request: 405, 403 (header, cross-site, origin), 412 for a page of another
 build, 415. Then at most 1000 connections in the program (503,
 `Retry-After: 60`, one warning a minute), counted before the body is read
 and before any middleware runs; then the body, read within 10 s: at most 64
-names, shards and events together, each shard with a generation from 0 to
+names, shards, resources and events together, each shard and resource with a generation from 0 to
 2^53 - 1, at most 64 KiB; another
 body, or one late, gets 400, a larger one 413.
 
@@ -125,6 +133,7 @@ one JSON array per line:
 | `["refresh", "tool.cards", 4294967301]` | a name and its new generation |
 | `["event", "player:toast", "Saved"]` | a server event the connection kept, and its detail (`docs/serverevents.md`) |
 | `["names", ["tool.log"], [], 30000, "Zm9v…"]` | after an update of the names (below): the shards and server events kept of the new names, the bound and the update's token; every frame before it is of the old names, every one after of the new |
+| `["resource", "queue.rows", 9]` | a live resource and its new generation; the open and names frames then end with the live resources kept, `[..., "k3J9…", ["queue.rows"]]`, when the body listed `resources` |
 | `["attach", 3, "{Pos:i}"]`, `["value", 3, {"Pos":"1"}]`, `["end", 3]`, `["fail", 3]` | the frames of a restarting stream the page attached as id 3: its type once, then each value without it, then its end (`docs/streams.md`) |
 | `["ping"]` | every 15 s, whatever other frames were written |
 | `["reconnect"]` | at the maximum age, 10 min plus up to a tenth, or when the session the connection's request carried was ended or started anew; the server closes |

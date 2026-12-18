@@ -1,0 +1,121 @@
+route tree internal/templgen/testdata/allstops
+/rows  github.com/yspoof/templstack/internal/templgen/testdata/allstops.Rows  SSR: declares state in a row whose element has no data-templstack-key or id (at rows.templ:14:6)
+  rowState  declares state in a row whose element has no data-templstack-key or id (at internal/templgen/testdata/allstops/rows.templ:14:6)
+/{$}  github.com/yspoof/templstack/internal/templgen/testdata/allstops.Mixed  SSR: has a {{ }} statement the browser cannot run: _, _ = name, name assigns several values in one statement: write one assignment per statement (at app.templ:29:5)
+  stmt  has a {{ }} statement the browser cannot run: _, _ = name, name assigns several values in one statement: write one assignment per statement (at internal/templgen/testdata/allstops/app.templ:29:5)
+  classItem  writes class item map[string]bool{…} of type map[string]bool: write templ.KV(name, on) per class (at internal/templgen/testdata/allstops/app.templ:30:13)
+  fail  calls ui.Fail: decide in the resource, with cx.Fail(status) or cx.Redirect(to), and read it; ui.NotFound(c) may stay in a template; or mark the page //templstack:server (at internal/templgen/testdata/allstops/app.templ:31:3)
+  callee  calls widgets.Card, whose body has a {{ }} statement the browser cannot run: _, _ = title, title assigns several values in one statement: write one assignment per statement (at internal/templgen/testdata/allstops/app.templ:32:3)
+  stmt  has a {{ }} statement the browser cannot run: _, _ = title, title assigns several values in one statement: write one assignment per statement (at internal/templgen/testdata/allstops/widgets/card.templ:5:5) in github.com/yspoof/templstack/internal/templgen/testdata/allstops/widgets.Card
+  styleExpr  writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at internal/templgen/testdata/allstops/widgets/card.templ:6:6) in github.com/yspoof/templstack/internal/templgen/testdata/allstops/widgets.Card
+  callee  calls Other, whose body calls widgets.Card, whose body has a {{ }} statement the browser cannot run: _, _ = title, title assigns several values in one statement: write one assignment per statement (at internal/templgen/testdata/allstops/app.templ:33:3)
+  callee  calls widgets.Card, whose body has a {{ }} statement the browser cannot run: _, _ = title, title assigns several values in one statement: write one assignment per statement (at internal/templgen/testdata/allstops/other.templ:8:3) in github.com/yspoof/templstack/internal/templgen/testdata/allstops.Other
+pages with a view: 0 of 2; marked: 0 (todo: 0)
+  callee  on 1 pages
+  classItem  on 1 pages
+  fail  on 1 pages
+  rowState  on 1 pages
+  stmt  on 1 pages
+  styleExpr  on 1 pages
+route tree internal/templgen/testdata/pageviews
+/assigned  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Assigned  SSR+CSR; CSR navigation through the server: reads listRows with an argument that depends on query, which only rendering gives (at assigned.templ:13:24)
+/branch  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Branch  SSR+CSR; CSR navigation through the server: reads countRows in a branch (at branch.templ:16:21)
+/browseronly  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.BrowserOnly  CSR, ssr=false: the browser renders the first load
+/called  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Called  SSR+CSR; CSR navigation through the server: reads countRows in a function literal, which rendering may call (at called.templ:10:40)
+/classy/{name}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews/classy.Classy  SSR+CSR
+/colours/{hex}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews/colours.Colour  SSR: parameter hex has type Hex, whose UnmarshalText runs only on the server (at colour.templ:6:14)
+  paramType  parameter hex has type Hex, whose UnmarshalText runs only on the server (at internal/templgen/testdata/pageviews/colours/colour.templ:6:14)
+/component  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Component  SSR+CSR; CSR navigation through the server: passes listRows on whole: a component or a function may read it while rendering (at component.templ:19:10)
+/cookieuse  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.CookieUse  SSR: ui.Cookie(ctx, "theme") reads the request: take the path from the page's parameters, the query from URL state (Query), cookies, headers, the session or the viewer from a resource; or mark the component //templstack:server (at cookieuse.templ:9:7)
+  requestRead  ui.Cookie(ctx, "theme") reads the request: take the path from the page's parameters, the query from URL state (Query), cookies, headers, the session or the viewer from a resource; or mark the component //templstack:server (at internal/templgen/testdata/pageviews/cookieuse.templ:9:7)
+/counted  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Counted  SSR+CSR
+/counter  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Counter  SSR+CSR
+/ctxuse  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.CtxUse  SSR: viewerOf(ctx) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server (at ctxuse.templ:9:7)
+  ctxRead  viewerOf(ctx) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server (at internal/templgen/testdata/pageviews/ctxuse.templ:9:7)
+/ctxvalue  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.CtxValue  SSR: ctx.Value(viewerKey{}) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server (at ctxvalue.templ:7:7)
+  ctxRead  ctx.Value(viewerKey{}) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server (at internal/templgen/testdata/pageviews/ctxvalue.templ:7:7)
+/dependent  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Dependent  SSR+CSR; CSR navigation through the server: reads listRows with an argument that depends on the read of countRows (at dependent.templ:16:24)
+/derived  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.DerivedPage  SSR+CSR
+/docs/{lang}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Docs  SSR: parameter lang is optional (*string): pointers do not travel (at docs.templ:6:12)
+  paramType  parameter lang is optional (*string): pointers do not travel (at internal/templgen/testdata/pageviews/docs.templ:6:12)
+/effect  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.EffectPage  SSR+CSR
+/fail  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Fail  SSR: calls ui.Fail: decide in the resource, with cx.Fail(status) or cx.Redirect(to), and read it; ui.NotFound(c) may stay in a template; or mark the page //templstack:server (at fail.templ:10:3)
+  fail  calls ui.Fail: decide in the resource, with cx.Fail(status) or cx.Redirect(to), and read it; ui.NotFound(c) may stay in a template; or mark the page //templstack:server (at internal/templgen/testdata/pageviews/fail.templ:10:3)
+/float  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Float  SSR: multiplies floating-point values: a page's view does not change the Go of the page (at float.templ:10:15)
+  float  multiplies floating-point values: a page's view does not change the Go of the page (at internal/templgen/testdata/pageviews/float.templ:10:15)
+/foreign  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Foreign  SSR+CSR
+/form  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.FormHandle  SSR+CSR
+/gofunc  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.GoPage  SSR: a page function written in Go: write it as a templ page, or mark it //templstack:server
+  goPage  a page function written in Go: write it as a templ page, or mark it //templstack:server
+/handler  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.HandlerPage  SSR+CSR
+/head  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Headed  SSR+CSR
+/headblock  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.TitleBlock  SSR: calls ui.Head inside a block, which renders again in the browser: call it at page level, outside an if, a for or a switch over state (at headblock.templ:14:4)
+  headBlock  calls ui.Head inside a block, which renders again in the browser: call it at page level, outside an if, a for or a switch over state (at internal/templgen/testdata/pageviews/headblock.templ:14:4)
+/headequiv  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Equiv  SSR: calls ui.Head with <meta http-equiv>, which counts toward the head digest, so pages would load as documents; put it in the layout's head (at headequiv.templ:10:3)
+  headChild  calls ui.Head with <meta http-equiv>, which counts toward the head digest, so pages would load as documents; put it in the layout's head (at internal/templgen/testdata/pageviews/headequiv.templ:10:3)
+/headkey  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.MetaKey  SSR: calls ui.Head with <meta name> whose name is not a constant: write it as a constant, which decides the element's key (at headkey.templ:11:3)
+  headChild  calls ui.Head with <meta name> whose name is not a constant: write it as a constant, which decides the element's key (at internal/templgen/testdata/pageviews/headkey.templ:11:3)
+/headreactive  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ReactiveTitle  SSR: calls ui.Head with a reactive value, which the head does not update; pass a plain value (at headreactive.templ:14:3)
+  headChild  calls ui.Head with a reactive value, which the head does not update; pass a plain value (at internal/templgen/testdata/pageviews/headreactive.templ:14:3)
+/headsheet  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Sheet  SSR: calls ui.Head with <link rel="stylesheet">, which counts toward the head digest, so pages would load as documents; put it in the layout's head (at headsheet.templ:10:3)
+  headChild  calls ui.Head with <link rel="stylesheet">, which counts toward the head digest, so pages would load as documents; put it in the layout's head (at internal/templgen/testdata/pageviews/headsheet.templ:10:3)
+/items/{id}/{tags...}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews/items/item.Item  SSR+CSR
+/live  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Live  SSR+CSR
+/marked  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Marked  SSR: //templstack:server
+  server  //templstack:server (at internal/templgen/testdata/pageviews/marked.templ:7:1)
+/notfound  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.NotFoundPage  SSR+CSR
+/notfoundstop  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.NotFoundValue  SSR: calls goMissing, a component written in Go (at notfoundstop.templ:12:3)
+  goComponent  calls goMissing, a component written in Go (at internal/templgen/testdata/pageviews/notfoundstop.templ:12:3)
+/operand  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Operand  SSR+CSR; CSR navigation through the server: reads countRows in the second operand of && or ||, which may not run (at operand.templ:9:24)
+/otherfile  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.OtherFile  SSR+CSR
+/pkgvar  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.PkgVar  SSR: reads greeting, a package variable: the browser has no value for it; use a constant, a parameter or a resource (at pkgvar.templ:7:7)
+  packageVar  reads greeting, a package variable: the browser has no value for it; use a constant, a parameter or a resource (at internal/templgen/testdata/pageviews/pkgvar.templ:7:7)
+/plainpage  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.PlainPage  SSR, csr=false: no runtime
+  csrFalse  csr=false: the page loads no runtime (at internal/templgen/testdata/pageviews/plainpage.templ:14:1)
+/posts  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Posts  SSR+CSR
+/profile  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ProfilePage  SSR+CSR
+/profilestop  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ProfileAgree  SSR: spreads profile.Field("Agree") on a checkbox or radio whose value "on" its field reads as true: write value="true", as a failed submission writes it back (at profilestop.templ:9:28)
+  form  spreads profile.Field("Agree") on a checkbox or radio whose value "on" its field reads as true: write value="true", as a failed submission writes it back (at internal/templgen/testdata/pageviews/profilestop.templ:9:28)
+/query  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.QueryPage  SSR+CSR
+/queryblock  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.QueryBlock  SSR: declares Query inside a block, which renders again in the browser: declare it at page level (at queryblock.templ:11:6)
+  query  declares Query inside a block, which renders again in the browser: declare it at page level (at internal/templgen/testdata/pageviews/queryblock.templ:11:6)
+/raw  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.RawPage  SSR+CSR
+/rawstop  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.RawStop  SSR: writes templ.Raw of HTML the browser cannot compute (calling fmt.Sprint is not supported in a reactive expression): return the HTML from a resource, or place it through a shard (at rawstop.templ:13:13)
+  rawHtml  writes templ.Raw of HTML the browser cannot compute (calling fmt.Sprint is not supported in a reactive expression): return the HTML from a resource, or place it through a shard (at internal/templgen/testdata/pageviews/rawstop.templ:13:13)
+/request  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Request  SSR: ui.Request(ctx).URL.Path reads the request: take the path from the page's parameters, the query from URL state (Query), cookies, headers, the session or the viewer from a resource; or mark the component //templstack:server (at request.templ:9:7)
+  requestRead  ui.Request(ctx).URL.Path reads the request: take the path from the page's parameters, the query from URL state (Query), cookies, headers, the session or the viewer from a resource; or mark the component //templstack:server (at internal/templgen/testdata/pageviews/request.templ:9:7)
+/row  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.RowPage  SSR+CSR; CSR navigation through the server: reads countRows in a row (at row.templ:11:33)
+/serverpkg  github.com/yspoof/templstack/internal/templgen/testdata/pageviews/serverpkg.Index  SSR: //templstack:server
+  server  //templstack:server (at internal/templgen/testdata/pageviews/serverpkg/index.templ:9:1)
+/shard  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Shard  SSR+CSR
+/shardblock  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ShardBlock  SSR: places a shard inside a block, which renders again in the browser: place it at page level (at shardblock.templ:11:4)
+  shard  places a shard inside a block, which renders again in the browser: place it at page level (at internal/templgen/testdata/pageviews/shardblock.templ:11:4)
+/shardfallback  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ShardFallback  SSR: places a shard whose fallback is not nil or a call of a component: write nil or @Component(args) there (at shardfallback.templ:7:3)
+  shardFallback  places a shard whose fallback is not nil or a call of a component: write nil or @Component(args) there (at internal/templgen/testdata/pageviews/shardfallback.templ:7:3)
+/statement  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Statement  SSR+CSR
+/stats  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.StatsPage  SSR+CSR
+/twice  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Twice  SSR+CSR
+/unread  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Unread  SSR: reads people, whose field person.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static (at unread.templ:11:21)
+  unread  reads people, whose field person.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static (at internal/templgen/testdata/pageviews/unread.templ:11:21)
+  packageVar  reads people, a package variable: the browser has no value for it; use a constant, a parameter or a resource (at internal/templgen/testdata/pageviews/unread.templ:11:21)
+/{$}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Home  SSR+CSR
+/{q}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Titled  SSR+CSR
+pages with a view: 31 of 56; marked: 2 (todo: 0)
+  csrFalse  on 1 pages
+  ctxRead  on 2 pages
+  fail  on 1 pages
+  float  on 1 pages
+  form  on 1 pages
+  goComponent  on 1 pages
+  goPage  on 1 pages
+  headBlock  on 1 pages
+  headChild  on 4 pages
+  packageVar  on 2 pages
+  paramType  on 2 pages
+  query  on 1 pages
+  rawHtml  on 1 pages
+  requestRead  on 2 pages
+  server  on 2 pages
+  shard  on 1 pages
+  shardFallback  on 1 pages
+  unread  on 1 pages

@@ -1,0 +1,2 @@
+forwarded.templ:17:7: BindAt cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; spread it directly on the element, and pass a component the signal
+forwarded.templ:18:12: BindAt cannot stand in Join or be passed to a component: its form depends on the element it is spread on, which the generator does not see there; spread it directly on the element, and pass a component the signal

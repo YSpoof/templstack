@@ -2,8 +2,11 @@
 // package rx to: the referenced forms, which carry the reference of a
 // translated expression and its captures. Generated code imports it under
 // its own alias; a template never writes these names. Go code outside a
-// template may call BindRef and BindGroupRef by hand; the other forms need
-// an entry of the expression table that only the generator writes.
+// template may call by hand the forms that take no reference: the bindings
+// (BindRef, BindAtRef, BindFieldRef, BindGroupRef, their Content forms and
+// OpenRef) and a form's (FormRef, FormError, FormField, FormValues); the
+// other forms need an entry of the expression table that only the generator
+// writes.
 package ref
 
 import (
@@ -12,7 +15,6 @@ import (
 	"io"
 	"log/slog"
 	"reflect"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -189,14 +191,8 @@ func TriggerRef(ctx context.Context, name, ref string, every time.Duration, opti
 		}
 		texts = append(texts, "every:"+ms)
 	}
-	order := render.TriggerOptions(name)
-	optionName := func(o string) string { n, _, _ := strings.Cut(o, ":"); return n }
-	slices.SortStableFunc(texts, func(a, b string) int { return slices.Index(order, optionName(a)) - slices.Index(order, optionName(b)) })
-	field := name
-	if len(texts) > 0 {
-		field += "/" + strings.Join(texts, ",")
-	}
-	if err := render.ValidTrigger(field); err != nil {
+	field, err := render.TriggerField(name, texts)
+	if err != nil {
 		panic("ref.TriggerRef: " + err.Error())
 	}
 	return deferredMarker(ctx, "t", field, ref, captures)
@@ -247,14 +243,16 @@ func attr[T render.Scalar](name string, v T) templ.OrderedAttributes {
 	return templ.OrderedAttributes{{Key: name, Value: text}}
 }
 
-// refusedAttrs are reactive attribute names the browser would treat as a
-// document or an animation target, and style and class, which go through
+// refusedAttrs are reactive attribute names the browser would treat as an
+// animation target, and style and class, which go through
 // Style and Class and their checks. to, from, values and by matter only on SVG's set and animate,
 // but the element is not known here, so they are refused everywhere.
-var refusedAttrs = map[string]bool{"srcdoc": true, "to": true, "from": true, "values": true, "by": true, "style": true, "class": true}
+var refusedAttrs = map[string]bool{"to": true, "from": true, "values": true, "by": true, "style": true, "class": true}
 
 // checkAttrName panics on a name that a reactive attribute may not have:
-// an invalid name, one of refusedAttrs, a srcset attribute
+// an invalid name, one of refusedAttrs, a document attribute
+// (render.SrcdocAttr: srcdoc behind data- or a prefix too, which templ
+// escapes twice), a srcset attribute
 // (render.SrcsetAttr: a list of URLs, which templ sanitizes one by one and
 // SafeURL does not), an event handler attribute (on..., hx-on... or
 // data-hx-on..., which templ treats as script) or the framework's own
@@ -264,7 +262,7 @@ func checkAttrName(name string) {
 	switch {
 	case !validName(name):
 		panic(fmt.Sprintf("rx.Attr: %q is not a valid attribute name", name))
-	case refusedAttrs[lower], render.SrcsetAttr(name), strings.HasPrefix(lower, "on"), strings.HasPrefix(lower, "hx-on"),
+	case refusedAttrs[lower], render.SrcdocAttr(name), render.SrcsetAttr(name), strings.HasPrefix(lower, "on"), strings.HasPrefix(lower, "hx-on"),
 		strings.HasPrefix(lower, "data-hx-on"), strings.HasPrefix(lower, "data-ts-"):
 		panic(fmt.Sprintf("rx.Attr: attribute %q cannot be reactive", name))
 	}
@@ -307,6 +305,11 @@ func checkBinding(ctx context.Context, ref string, captures []any) error {
 	}
 	if err := scriptServed(ctx, ref); err != nil {
 		return err
+	}
+	for _, key := range render.ScriptUses(ref) {
+		if err := render.ScriptServed(ctx, key); err != nil {
+			return fmt.Errorf("rx: block %s renders components of another package: %w", ref, err)
+		}
 	}
 	if err := foreign(ctx, captures); err != nil {
 		return fmt.Errorf("rx: binding %s: %w", ref, err)

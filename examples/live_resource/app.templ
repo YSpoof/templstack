@@ -1,0 +1,35 @@
+package main
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps the page.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Live resource</title>
+			<link rel="icon" href="data:,"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Counter is the page for /: the shared count, read from the live
+// resource counter where the browser follows it, and a button that adds
+// one.
+//
+//templstack:page
+templ Counter() {
+	<h1>Shared counter</h1>
+	<p>The count is <strong id="count">{ counter.Get(ctx) }</strong>.</p>
+	<button type="button" id="add" { on.Click(func() { increment.Call() })... }>Add one</button>
+}

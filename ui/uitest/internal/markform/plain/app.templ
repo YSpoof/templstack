@@ -1,0 +1,13 @@
+package plain
+
+// Home holds the form Join.
+//
+//templstack:page
+templ Home() {
+	{{ v := Join.Values(JoinInput{}) }}
+	<form { Join.Attrs()... }>
+		<p class="form-error">{ Join.Error("") }</p>
+		<input name="Name" value={ v.Name }/>
+		<span class="name-error">{ Join.Error("Name") }</span>
+	</form>
+}

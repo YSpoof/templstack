@@ -40,6 +40,7 @@ func component(rows []sharedRow) map[string]any {
 	var empty = func() {}
 	push := func(text string) { label.Set(text); signup.Reset() }
 	refocus := func() { rx.ElementByID("loadButton").Focus() }
+	tally := func(xs []int) { last.Set(len(xs)) }
 	cases := map[string]any{
 		"sharedCall": func() { choose() },
 		"sharedTwice": func(e rx.Event) {
@@ -74,6 +75,13 @@ func component(rows []sharedRow) map[string]any {
 		"sharedEmpty":     func() { empty() },
 		"sharedByID":      func() { done.Set(false); refocus() },
 		"sharedOwnLocal":  func() { chosen := 1; _ = chosen; choose() },
+		// A handler runs in the browser only: nothing compares its x *= y.
+		"handlerTimes": func() { v := fa.Get(); v *= fb.Get(); fx.Set(v + 1) },
+		// An untyped nil for a slice parameter is an empty slice at every
+		// call of a translated function, as at a package function's.
+		"sharedNil":    func() { tally(nil) },
+		"literalNil":   func() { last.Set(func(xs []int) int { return len(xs) }(nil)) },
+		"localFuncNil": func() { size := func(xs []int) int { return len(xs) }; last.Set(size(nil)) },
 		// The handlers of on.Flash and on.Failure (transpile.ValueHandler)
 		// call shared functions as any handler does.
 		"sharedInFlash":         func(f on.FlashMessage) { push(f.Text) },

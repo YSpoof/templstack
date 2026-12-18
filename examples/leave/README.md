@@ -44,10 +44,13 @@ leave saves.
 - `steps.templ`: `Steps`, a step whose leave handler saves before the next
   page is fetched, and which offers the kept name.
 - `draft.go`: the procedures that keep the draft and the step and publish
-  the note, in memory.
+  the note, in memory, and the resources that read them back: the pages read
+  those, so the browser renders them as the server does.
 - `leave_test.go`: the leave handlers' markers, the procedures as the pages
   call them, the note starting from the draft, the steps page offering the
   kept name, and the guard in the translated leave handler.
+- `differ_e2e_test.go`: every page renders alike on the server and in the
+  browser (`internal/differ`).
 
 The browser side is tested in `browser/e2e/leave_e2e_test.go` and
 `browser/e2e/leavefirst_e2e_test.go`.

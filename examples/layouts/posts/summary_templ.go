@@ -9,6 +9,10 @@ package posts
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Summary is the page for /posts/summary. Marked root, it renders inside the
 // root layout only: the posts layout around its neighbours is left out.
 //
@@ -30,16 +34,16 @@ func Summary() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/layouts/posts.Summary", count); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h2 class=\"summary\">Summary</h2><p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var2 string
-		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(len(titles))
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/layouts/posts/summary.templ`, Line: 9, Col: 17}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		templ_7745c5c3_Err = templstackref.TextRef("919a34e6.0", count.Get(templstackref.Consumed(ctx)), count).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -52,3 +56,10 @@ func Summary() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of summary.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("919a34e6", "[[(count) => count.get(), [\"q\"]]]")
+	templstackref.RegisterCaptures("919a34e6", [][]string{{"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/layouts/posts.Summary", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h2 class=\\\"summary\\\">Summary</h2><p>\";\no += b.text(\"919a34e6.0\", [c0]);\no += \" posts.</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"count"}, func() []any { return []any{count} })
+}

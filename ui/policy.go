@@ -65,11 +65,12 @@ func init() {
 		}
 		return ""
 	}
-	render.ProcRefreshes = func(name string) []string {
+	render.ProcRefreshes = func(name string) (shards, resources []string) {
 		if p := lookupEntry(name); p != nil {
-			return p.refreshes()
+			d := p.refreshes()
+			return d.shards, d.resources
 		}
-		return nil
+		return nil, nil
 	}
 	render.StreamRestarts = func(name string) bool {
 		p := lookupEntry(name)

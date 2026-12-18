@@ -1,0 +1,12 @@
+package shardheld
+
+import "github.com/yspoof/templstack/ui/uitest/internal/shardheld/kit"
+
+// Home calls kit.Status, so its view holds kit's unexported shard through
+// the registry kit's forms file fills.
+//
+//templstack:page
+templ Home() {
+	<h1>held</h1>
+	@kit.Status()
+}

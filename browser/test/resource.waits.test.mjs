@@ -9,11 +9,9 @@ import assert from "node:assert/strict";
 import { guardMessage } from "../guard.js";
 import { comment, h } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
-import { button, item, page0, resourcePage, respond, seen, text } from "./resourceFake.mjs";
+import { button, click, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";
 
-const posts = "posts.list";
 const stats = "site.stats";
-const click = (p, i = 0) => p.html.querySelectorAll("button")[i].dispatch("click");
 
 // captureWarnings replaces console.warn for the rest of the test.
 const captureWarnings = (t) => {

@@ -1,0 +1,150 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Cases of children and component values (blockchildren.go): the children
+// of a call are the caller's, rendered where the component writes them.
+
+// frameCard writes a title, state of its own and its children.
+templ frameCard(title string) {
+	{{ own := State(ctx, len(title)) }}
+	<section title={ title }>
+		<h2>{ title } { own.Get() }</h2>
+		{ children... }
+	</section>
+}
+
+// repeat writes its children n times, zero included.
+templ repeat(n int) {
+	for i := range n {
+		<b data-i={ i }>
+			{ children... }
+		</b>
+	}
+}
+
+// maybe writes its children only when show.
+templ maybe(show bool) {
+	if show {
+		{ children... }
+	}
+}
+
+// outerFrame forwards its children to frameCard's.
+templ outerFrame(s string) {
+	@frameCard("outer " + s) {
+		<em>
+			{ children... }
+		</em>
+		{ s }
+	}
+}
+
+// mark is a component made as a value.
+templ mark(s string) {
+	{{ seen := State(ctx, s) }}
+	<mark>{ s } { seen.Get() }</mark>
+}
+
+// holder renders the component value it is given, twice.
+templ holder(c templ.Component, label string) {
+	<span>{ label }@c</span>
+	@c
+}
+
+// Children passes children with text, an expression and a handler; one call
+// without children to a component that writes them.
+templ Children(s string) {
+	{{ shown := State(ctx, true) }}
+	{{ n := State(ctx, 0) }}
+	if shown.Get() {
+		@frameCard(s) {
+			<p>{ s } and { n.Get() }</p>
+			<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>+</button>
+		}
+		@frameCard("empty")
+		@kit.Panel(s) {
+			{{ inKit := State(ctx, 7) }}
+			<p>{ s } { inKit.Get() }</p>
+		}
+		<i>after</i>
+	}
+}
+
+// ChildrenInRows calls a component with children in each keyed row.
+templ ChildrenInRows(xs []string) {
+	{{ list := State(ctx, xs) }}
+	<ul>
+		for _, x := range list.Get() {
+			<li data-templstack-key={ x }>
+				@frameCard(x) {
+					{{ picked := State(ctx, x) }}
+					<b>{ picked.Get() }</b>
+				}
+			</li>
+		}
+	</ul>
+}
+
+// ChildrenTwice renders children zero, one or more times, and not at all.
+templ ChildrenTwice(n int) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@repeat(n) {
+			{{ k := State(ctx, n) }}
+			<i>{ k.Get() }</i>
+		}
+		@maybe(n > 1) {
+			<u>{ n }</u>
+		}
+		{{ last := State(ctx, "last") }}
+		{ last.Get() }
+	}
+}
+
+// ChildrenForwarded forwards children through two components.
+templ ChildrenForwarded(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@outerFrame(s) {
+			<q>{ s }</q>
+		}
+	}
+}
+
+// ChildrenState nests children with state inside children with state.
+templ ChildrenState(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ before := State(ctx, 1) }}
+		@frameCard(s) {
+			{{ mid := State(ctx, 2) }}
+			@frameCard("inner") {
+				{{ deep := State(ctx, s) }}
+				<i>{ before.Get() } { mid.Get() } { deep.Get() }</i>
+			}
+		}
+		{{ after := State(ctx, 3) }}
+		{ after.Get() }
+	}
+}
+
+// ComponentValues makes values of templates and templ.NopComponent: passed,
+// declared, rendered with @; the arguments are evaluated where the value is
+// made.
+templ ComponentValues(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		{{ m := mark(s) }}
+		@holder(m, "one")
+		@holder(mark("lit"), s)
+		@m
+		@templ.NopComponent
+		@holder(templ.NopComponent, "nop")
+		@holder(kit.Badge(s), "kit")
+	}
+}

@@ -84,6 +84,11 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/leave_guard.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		text := State(ctx, "")
 		saved := State(ctx, "")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1>Note</h1>")
@@ -186,4 +191,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("d9deedd2", "[[(text, saved) => (text.get() !== saved.get()), [\"st\", \"st\"]], [(saved, text) => () => { saved.set(text.get()); }, [\"st\", \"st\"]], [(text, saved) => $.cond((text.get() === saved.get()), \"Saved\", \"Not saved\"), [\"st\", \"st\"]]]")
 	templstackref.RegisterCaptures("d9deedd2", [][]string{{"st", "st"}, {"st", "st"}, {"st", "st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/leave_guard.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_text = b.state(\"t\", (\"\"));\nconst v_saved = b.state(\"t\", (\"\"));\no += \"<h1>Note</h1><form class=\\\"note\\\"\";\no += b.guard(\"d9deedd2.0\", [v_text, v_saved], (\"Discard your unsaved note?\"));\no += \"><textarea class=\\\"text\\\"\";\no += b.bind(\"content\", ((text) => text)(v_text), null, \"\");\no += \"></textarea> <button type=\\\"button\\\" class=\\\"save\\\"\";\no += b.on(\"e\", \"click\", \"d9deedd2.1\", [v_saved, v_text]);\no += \">Save</button> <span class=\\\"state\\\">\";\no += b.text(\"d9deedd2.2\", [v_text, v_saved]);\no += \"</span></form>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

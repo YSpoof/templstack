@@ -20,6 +20,7 @@ Types:
 | Type | Notes |
 | --- | --- |
 | `bool`, `int`, `float64`, `string` | `int` is always 64 bits |
+| `int8` to `int64`, `uint` to `uint64` | in translated code; only `int` travels (`docs/values.md`) |
 | named types over those four | behave as the underlying type |
 | structs, slices | of these types; see "Structs and slices" |
 | `Signal[T]`, `Computed[T]` | `T` as above; `Computed` is read-only |
@@ -29,7 +30,7 @@ Operators:
 
 | Operand type | Operators |
 | --- | --- |
-| `int` | `+ - * / %`, unary `-`, `== != < <= > >=` |
+| integers | `+ - * / %`, unary `-`, `== != < <= > >=`, wrapping at the type's width |
 | `float64` | `+ - * /`, unary `-`, `== != < <= > >=` |
 | `string` | `+`, `== != < <= > >=` |
 | `bool` | `&& \|\| !`, `== !=` |
@@ -44,7 +45,10 @@ Calls:
 | --- | --- |
 | `len(s)` | `int`, the length of a string in UTF-8 bytes, or of a slice |
 | `Append`, `With`, `Without` | a new slice; see "Structs and slices" |
-| `float64(i)` | nearest `float64` to an `int`, ties to even |
+| `append(s, v...)`, `make([]T, n)` | in the forms whose result does not depend on capacity; see `docs/values.md` |
+| `min(a, b, ...)`, `max(a, b, ...)` | Go's result for integers, floats and strings |
+| `float64(i)` | nearest `float64` to an integer, ties to even |
+| `int8(i)`, `uint64(i)`, ... | Go's conversion between integer types; see `docs/values.md` |
 | `T(x)` | conversion between types with the same underlying type |
 | `If(cond, a, b)` | `a` when `cond` is true, else `b`; both are evaluated, see "`If` evaluates both values" |
 | `Format(v)` | `string`, the text form of a scalar; see "Text form" |
@@ -74,7 +78,9 @@ Calls:
 | `f(args)` | call of a function value declared inside the expression |
 | `lineTotal(a, b)` | call of a function of the same package; see "Package functions" in `docs/functions.md` |
 | `masks.CPF(s)` | call of an exported function of another package of the same module, under the same rules; see "Functions of other packages" in `docs/functions.md` |
-| `strings.HasPrefix`, `HasSuffix`, `Contains`, `Index`, `ReplaceAll`, `Split`, `TrimSpace`, `Join`, `strconv.Itoa` | Go's result; see "Strings and parsing" in `docs/functions.md` |
+| `strings.HasPrefix`, `HasSuffix`, `Contains`, `ContainsAny`, `Index`, `ReplaceAll`, `Split`, `TrimSpace`, `TrimPrefix`, `Join`, `strconv.Itoa` | Go's result; see "Strings and parsing" in `docs/functions.md` |
+| `format.Date`, `Number`, `Decimal`, `Money`, `Fixed`, `Plural`, `UpperFirst` | `string`, the same text on both sides, `""` for an argument out of the domain; see `docs/format.md` |
+| `strings.ToUpper`, `strings.ToLower`, `url.QueryEscape`, `url.PathEscape`, `templ.URL` | Go's result, from twins on Go's own tables (Go's Unicode case mapping, not JavaScript's); see `docs/format.md` |
 | `ParseInt(s)` | a `ParsedInt{Value int; OK bool}`; see "Strings and parsing" in `docs/functions.md` |
 | `ParseDecimal(s, places)` | a `ParsedInt`: the decimal text `s` times 10^`places`; see "Strings and parsing" in `docs/functions.md` |
 | `func() T { ... }()` | a function literal called in place |
@@ -84,13 +90,35 @@ A library call outside this table is refused: `cmp.Or(f.Error(""), other)` gives
 `If(f.Error("") != "", f.Error(""), other)`.
 
 Statements inside a function literal: declaration with `:=` or `var` (a `var`
-without a value starts at the zero value), assignment with `=`, `+=`, `-=`,
+without a value starts at the zero value), assignment with `=` (also of
+several values, `a, b = b, a`), `+=`, `-=`,
 `*=`, `/=`, `%=`, `++` and `--`, `if` with optional initializer and `else`,
 `for` in three forms (`for {}`, `for cond {}` and `for init; cond; post {}`),
-`for` over a slice, `switch`, `break`, `continue`, `return`, nested blocks and
-call statements. A function
+`for` over a slice, an `int` (`for i := range n` and `for range n`, as in Go
+1.22: the operand is evaluated once, `i` counts from 0 to n-1, and changing `i`
+in the body does not change the loop) or a string's runes (`docs/values.md`), `switch`, `break`, `continue`,
+`return`, nested blocks and call statements, `panic` of a `string` among
+them: the browser throws a panic with the same message, and a panic of
+another type is refused (`panic of a value of type int`). A function
 literal has any number of parameters and at most one result. It sees and
 changes the local variables of the literals around it.
+
+Three things are refused in a function literal, because the server runs the
+code and compares it with the browser:
+
+- `x *= y` on floats, where the server runs the code (a value's literal, a
+  function value, a template's statements): Go may fuse the product with a
+  later addition and the browser cannot. The message is `x *= on float64 is not
+  supported in a reactive expression: Go may fuse the product with an addition
+  after it; write x = x * y`. In a handler `*=` stays.
+- `return append(s, x)` of a variable `s` of the function around the literal:
+  each call may write into the same array. Copy first, `s := append([]T{},
+  x...)` (the message: `append to s, a variable of the function around the one
+  that returns the result, is not supported in a reactive expression`).
+- `Set` of a signal in a reactive expression whose root is not a handler,
+  trigger, `Effect` or `Derived` function literal: `setting a signal outside a
+  handler`. A value is computed on the server and again in the browser, and one
+  that wrote state would show another text there.
 
 `switch` runs as in Go: with a tag (compared as `==` compares, the tag
 evaluated once) or without one, with an optional initializer, cases tried top
@@ -99,6 +127,27 @@ ends the switch, also inside a `for`. `fallthrough` is rejected (repeat the
 statements, or list several values in one case), and so is the type switch
 (switch on a value, or use `if`).
 
+### Statements in templates
+
+A template's `{{ }}`, and the initializer and post statements of its `if`,
+`switch` and `for`, allow what a function literal allows, but write only the
+template's own locals: declared at template level in the same component and,
+in a block, inside the block. Refused, with the message's advice:
+
+- `a, err := f()`, `v, ok := m[k]`, `var a, b = f()`: takes two values from
+  one expression; load the data in a resource, whose errors are `cx.Fail`;
+- `a, b := x, y`: write one assignment per statement;
+- a call for its effect (`f(x)`, `s.Set(v)`): a render has no effects; compute
+  a value with it, or call it in a handler or an effect;
+- `p.Name = …`, `xs[i] = …`: a template writes only whole locals; declare a
+  local with the new value;
+- writing a package variable (declare a local), a parameter (declare a local,
+  as `x := p`, and write it), a state (call its `Set` in a handler or an
+  effect), a capture from outside the block (declare a local);
+- `return`, `goto`, labels (use `if` and `else`), `defer`, `go` (use an
+  effect), `break` or `continue` of the template's own loop (wrap the markup in
+  `if`), a function literal among other statements (declare a handler alone).
+
 ## Values in JavaScript
 
 | Go | JavaScript |
@@ -106,7 +155,7 @@ statements, or list several values in one case), and so is the type switch
 | `bool` | boolean |
 | `float64` | number |
 | `string` | string |
-| `int` | `BigInt`, always inside the signed 64-bit range |
+| `int`, other integer types | `BigInt`, always inside the type's range |
 | struct | object with the same field names |
 | slice | array |
 | `Signal[T]` | object with `get()` and `set(value)` |
@@ -116,8 +165,9 @@ The output is one arrow function. Every variable the expression uses but does
 not declare is a capture, and becomes one parameter in order of first use. A
 constant is never a capture. A capture must be a `bool`, `int`, `float64`,
 `string`, struct, slice, `Signal[T]` or `Computed[T]` (or a named type over the
-scalars). Only `int` and `float64` are numbers: `int32`, `uint` and `float32`
-are rejected. The translator returns the capture list next to the source.
+scalars). Only `int` and `float64` travel as numbers: a capture of another
+integer type, or of `float32`, is rejected (`docs/values.md`). The translator
+returns the capture list next to the source.
 
 ```templ
 <p>{ count.Get() + step }</p>
@@ -145,9 +195,12 @@ each path is taken at render, where the variable's was; the other fields of
 the struct do not travel. So a struct that cannot be captured as a whole,
 because a field is a form, a signal, a procedure, a `time.Time` or another
 non-value, or is unexported, embedded or tagged, still works through the
-fields it reads: `o.Form.Error(o.Name)` with `o FieldOptions` captures
-`o.Form`, a form, and `o.Name`, a string; deeper paths work alike
-(`o.Inner.Form`).
+fields it reads: `o.Form.Error(o.Name)`, with `o` a struct that holds a form
+and a name, captures `o.Form`, a form, and `o.Name`, a string; deeper paths
+work alike (`o.Inner.Form`). That is so where the server renders the
+template and a marker binds the expression; a view or a block cannot build
+a struct that holds a form or a signal, so the page that passes one is not
+universal (`docs/templates.md`, "Shared field components").
 
 ```js
 (pick, r_ID) => () => { pick.set(r_ID); }
@@ -166,7 +219,7 @@ expression, nothing else: a method call, an index or a function result in the
 chain is rejected (`reading options().Form, which is no field path of a
 variable`), and so is a variable of another package (`reading pkg.Opts.Form,
 a field of a variable of another package`), which is never captured as a
-value. So is a path through a pointer (`o *FieldOptions`), which would
+value. So is a path through a pointer (`o *Options`), which would
 be read once on the server while Go reads it at each run: `reading o.Form
 through a pointer`; pass the struct by value or the field itself. A path whose
 own type cannot be captured is rejected naming it, its type and the field
@@ -225,45 +278,10 @@ If(n != 0, 10/n, 0) // panics when n is 0, on both sides
 To skip a branch, compute the value in a statement of a function literal
 with `if`, or keep it in a signal.
 
-### `int(f)` is rejected
+### Numbers, strings, structs and slices
 
-Go leaves the result of `int(f)` to the implementation when `f` is not a
-number or out of range. It differs between processor architectures, so no
-single JavaScript result can match.
-
-```go
-int(f) // rejected, f is float64
-```
-
-Only `float64(i)` is allowed.
-
-### Strings: no indexing, no slicing, bytes for `len`
-
-`len` counts UTF-8 bytes, as in Go. JavaScript counts UTF-16 units, so the
-translation does not use `.length`. Strings compare by code point, which is
-Go's byte order.
-
-```go
-len(s) // 10 for "héllo😀" on both sides (coherence input, inputs_test.go)
-s[0]   // rejected
-s[1:]  // rejected: slicing a string
-```
-
-To take a string apart, use the mapped calls of "Strings and parsing" in
-`docs/functions.md`:
-`strings.Split`, `strings.Index` (an offset in bytes), `strings.TrimSpace`.
-
-### `int` is 64 bits and wraps
-
-`+`, `-`, `*` and unary `-` wrap in two's complement. `/` and `%` truncate
-toward zero. A zero divisor panics with
-`runtime error: integer divide by zero`. Values above 2^53 stay exact.
-
-```go
-a + b // a = 9223372036854775807, b = 1 gives -9223372036854775808
-```
-
-32-bit servers are not supported: `ui` does not compile there.
+How integers wrap, which conversions exist, what `len` of a string counts
+and how structs and slices behave are in `docs/values.md`.
 
 ### Constants are folded with Go's rules
 
@@ -529,32 +547,8 @@ same type. `Dispatch` is refused there:
 
 ## Structs and slices
 
-A struct is a value type when all its fields are exported, none is embedded or
-tagged, and each field is a value type. So is a slice of a value type. They
-nest up to 8 levels. A struct is copied when assigned, passed, returned,
-captured or read from a signal, as in Go; a slice inside it is shared by the
-copies. A field of a struct variable declared in the expression can be assigned
-(`p.Home.City = name`, `p.Age++`). A struct literal takes keys or positions; a
-field left out is zero. `==` compares structs without a slice field, field by
-field: a not-a-number field makes them unequal.
-
-A slice is read-only. Allowed: literals, `len`, `s[i]`, `for i, v := range s`
-(each `v` a copy), and `Append`, `With(s, i, v)` and `Without(s, i)`, which
-return a new slice that shares nothing with the old. A nil slice and an empty
-one behave alike, so comparing with `nil` is rejected. An index out of range
-panics on both sides with Go's message, `runtime error: index out of range [5]
-with length 3` (`[-1]` for a negative index); `With` and `Without` do too.
-
-Refused, with the message as the translator prints it after the position:
-
-```
-assigning to s[0] is not supported in a reactive expression
-calling u.Shout is not supported in a reactive expression
-parameter of type *rejected.User is not supported in a reactive expression
-```
-
-Slicing, maps, arrays, `append` and unexported fields are refused in the same
-form (`internal/transpile/testdata/rejected/composite.go`).
+Structs, slices and their literals, `append`, `rx.Append`, `With` and
+`Without`: `docs/values.md`.
 
 ## Derived values and procedure state
 
@@ -678,7 +672,7 @@ function, the call or the name, in the form of package functions
 (`internal/templgen/testdata/errors/sharedhandlers`):
 
 ```
-shared.templ:32:21: in function upper: calling strings.ToUpper is not supported in a reactive expression (at shared.templ:31:34)
+shared.templ:32:21: in function upper: calling fmt.Sprint is not supported in a reactive expression (at shared.templ:31:34)
 ```
 
 The rejections, with their tests in
@@ -706,16 +700,24 @@ in function bad: reading a next to a call that may change it
 ## What is rejected
 
 Anything not named above is rejected, including:
-- types: arrays, maps, pointers, interfaces, channels, other integer and float
-  types, structs with unexported, embedded or tagged fields, and functions
-  captured from outside;
+- types: arrays, maps, pointers, interfaces, channels, `uintptr`, `float32`,
+  integer types other than `int` where a value travels (`docs/values.md`),
+  function values except as arguments of function parameters
+  (`docs/values.md`, "Function values"), structs with unexported, embedded
+  or tagged fields;
 - operators: bit operators on non-constant values, `%` on `float64`;
 - statements: the type switch, `fallthrough`, `range` over anything but a
-  slice, `defer`, `go`, labels, `goto`, multiple assignment, multiple results,
-  assignment to a captured variable or to a function variable;
-- expressions: indexing and slicing a string, slicing a slice, `append`,
-  `copy`, `make`, conversions other than the ones listed, calls to any function
-  or method not listed (`strings.ToUpper(name)`) and functions of the package
+  slice, an `int` or a string (a map: "a map's order differs between runs;
+  range a slice in the order wanted"; a string in a template's own loop:
+  "range strings.Split(s, \"\")"; a channel: "load the values
+  in a resource"; a function iterator: "collect its values into a slice where
+  the data is loaded"), `defer`, `go`,
+  labels, `goto`, several values from one call (`a, b := f()`; `a, b = x, y`
+  is allowed, `docs/values.md`), multiple results, assignment to a
+  captured variable or to a function variable;
+- expressions: indexing and slicing a string, slicing a slice, `append` and
+  `make` outside the forms of `docs/values.md`, `copy`, conversions other than the ones listed, calls to any function
+  or method not listed (`fmt.Sprint(name)`) and functions of the package
   that break the rules of "Package functions" in `docs/functions.md`;
 - function variables: one that is not set once to a function literal of its
   component (a parameter, a call result, a package variable, two names in one
@@ -730,7 +732,7 @@ source position and a message that names the construct. Example:
 
 ```
 indexing a string is not supported in a reactive expression
-calling strings.ToUpper is not supported in a reactive expression
+calling fmt.Sprint is not supported in a reactive expression
 ```
 
 Each is printed after its `file.templ:line:column:` position

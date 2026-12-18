@@ -24,6 +24,13 @@
 //   guard that keeps the name from being a handler, script text or a URL
 //   (`computed`); a new one fails until it is added here.
 //
+// - A module loaded from a computed address (import(x)), and a document
+//   navigation (location.assign, location.replace, location = x, x.href
+//   of a location written, navigation.navigate), which runs a javascript:
+//   URL, are no Trusted Types sinks, so no policy guards them: each kind
+//   stands only in the module `loads` names, whose callers check the name
+//   or the destination; a new one fails until it is added here.
+//
 // Not seen: a sink reached through a variable holding the element or the
 // name from elsewhere (const w = document.write), an index written on a
 // variable not named as a node (nodeNames), a property assignment of a
@@ -46,7 +53,7 @@ const allowed = {
   "shardRequest.js": { innerHTML: { line: 'set(context ?? template, "innerHTML", rendered ? renderedHtml(html) : answerHtml(html));' } }, // parse
   "parsePage.js": { parseFromString: { calls: "answerHtml" } }, // parsePage
   "morph.js": { srcdoc: { line: 'const frameAttributes = ["sandbox", "allow", "allowfullscreen", "referrerpolicy", "credentialless", "src", "srcdoc"];' } },
-  "bind.js": { srcdoc: { line: 'const forbiddenAttributes = new Set(["srcdoc", "to", "from", "values", "by", "style", "class"]);' } },
+  "bind.js": { srcdoc: { line: 'const isDocumentAttribute = (name) => localAttributeName(name) === "srcdoc";' } },
 };
 const registers = { "workerRegister.js": { calls: "workerUrl" } };
 
@@ -67,6 +74,19 @@ const computed = {
   "runtime.js": ["document[started] = true;"], // a symbol
   "navigateSwap.js": ["if (copiesAttribute(name) && getAttribute(html, name) !== value) setAttribute(html, name, value);"], // copiesAttribute leaves on... out
 };
+
+// loads gives the kinds of computed import and document navigation a module
+// may hold: code.js imports a module by a name its callers check against a
+// form (isCodeName, isViewName, readContentName); navigateDocument.js and
+// navigateApi.js load a destination the navigation's rules passed.
+const loads = {
+  "code.js": ["import of a computed address"],
+  "navigateApi.js": ["navigation.navigate("],
+  "navigateDocument.js": ["location.assign(", "location.replace("],
+};
+// The names a window or document is reached by: location written on one of
+// them, or on nothing, is the window's.
+const windowNames = new Set(["window", "globalThis", "self", "top", "parent", "document", "doc", "view"]);
 
 const isPunct = (token, text) => token?.kind === "punct" && token.text === text;
 // The variable names the runtime gives a node or a window: an index written
@@ -111,12 +131,19 @@ export const scan = (source) => {
   const lines = source.split("\n");
   const text = (token) => lines[token.line - 1].trim();
   const callsOn = (line) => new Set(tokens.filter((t, i) => t.line === line && t.kind === "name" && isPunct(tokens[i + 1], "(")).map((t) => t.text));
-  const found = { html: [], script: [], computed: [] };
+  const found = { html: [], script: [], computed: [], loads: [] };
   tokens.forEach((t, i) => {
     const before = tokens[i - 1];
     const after = tokens[i + 1];
     const member = isPunct(before, ".");
     const called = isPunct(after, "(");
+    const assigned = isPunct(after, "=") && !isPunct(tokens[i + 2], "=") && !isPunct(tokens[i + 2], ">");
+    const owner = member ? tokens[i - 2] : undefined;
+    // import(x) with anything but one string literal.
+    if (t.kind === "name" && t.text === "import" && !member && called && !(tokens[i + 2]?.kind === "string" && isPunct(tokens[i + 3], ")"))) found.loads.push("import of a computed address");
+    if (t.kind === "name" && member && called && owner?.kind === "name" && ((owner.text === "location" && (t.text === "assign" || t.text === "replace")) || (owner.text === "navigation" && t.text === "navigate"))) found.loads.push(`${owner.text}.${t.text}(`);
+    if (t.kind === "name" && t.text === "location" && assigned && (!member || windowNames.has(owner?.text))) found.loads.push("location =");
+    if (t.kind === "name" && t.text === "href" && assigned && owner?.text === "location") found.loads.push("location.href =");
     if ((t.kind === "name" || t.kind === "string") && htmlSinks.has(t.text)) found.html.push({ name: t.text, line: t.line, text: text(t), calls: callsOn(t.line) });
     if ((t.kind === "name" || t.kind === "string") && scriptSinks.has(t.text)) found.script.push(`${t.line}: ${t.text}`);
     if (t.kind === "string" && (t.text === "write" || t.text === "writeln")) found.script.push(`${t.line}: ${t.text}`);
@@ -221,6 +248,16 @@ test("the block modules parse through parseRendered alone, and only they call it
   );
 });
 
+test("a computed import and a document navigation stand only in the modules that check them", () => {
+  const found = Object.fromEntries(Object.entries(scanned).filter(([, s]) => s.loads.length > 0).map(([file, s]) => [file, [...new Set(s.loads)].sort()]));
+  assert.deepEqual(found, loads);
+  // code.js imports by a name of the runtime's directory, and its loader
+  // refuses a name that is no code module's before any import.
+  const code = read("code.js");
+  assert.ok(code.includes("export const importCode = (name) => import(new URL(name, import.meta.url));"));
+  assert.ok(code.includes("const bad = names.find((name) => !isCodeName(name));"));
+});
+
 test("every write under a computed name is pinned to its guarded line", () => {
   const found = Object.fromEntries(Object.entries(scanned).filter(([, s]) => s.computed.length > 0).map(([file, s]) => [file, s.computed]));
   assert.deepEqual(found, computed);
@@ -307,6 +344,25 @@ test("the scan sees sinks in code, and nothing in comments or strings", () => {
     "8: setAttributeNS of onerror",
     "8: set of onclick",
     "9: .register( without workerUrl",
+  ]);
+  const loaded = scan(
+    [
+      'import("./a.js"); import(name); import(new URL(name, base)); import(`./${x}.js`);',
+      "location.assign(u); window.location.replace(u); navigation.navigate(u); list.assign(u); text.replace(a, b);",
+      "location = u; window.location = u; prepared.location = u; location.href = u; link.href = u; if (location === u) f();",
+      'const s = "location.assign(u)"; // location = u',
+    ].join("\n"),
+  ).loads;
+  assert.deepEqual(loaded, [
+    "import of a computed address",
+    "import of a computed address",
+    "import of a computed address",
+    "location.assign(",
+    "location.replace(",
+    "navigation.navigate(",
+    "location =",
+    "location =",
+    "location.href =",
   ]);
   const writes = scan(
     [

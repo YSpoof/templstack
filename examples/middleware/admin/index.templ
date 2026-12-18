@@ -14,23 +14,16 @@ import (
 templ Index() {
 	{{ result := State(ctx, "") }}
 	{{ refreshes := State(ctx, 0) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Admin</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Admin</h1>
-			<p>For <b class="who">{ User(ctx) }</b>.</p>
-			<button class="purge" disabled?={ purge.Pending() } { on.Click(func() { result.Set(purge.Call()) })... }>Purge</button>
-			<p class="result">{ result.Get() }</p>
-			<button class="refresh" { on.Click(func() { refreshes.Set(refreshes.Get() + 1) })... }>Refresh</button>
-			@stats.Component(refreshes)
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Admin</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Admin</h1>
+	<p>For <b class="who">{ user.Get(ctx) }</b>.</p>
+	<button class="purge" disabled?={ purge.Pending() } { on.Click(func() { result.Set(purge.Call()) })... }>Purge</button>
+	<p class="result">{ result.Get() }</p>
+	<button class="refresh" { on.Click(func() { refreshes.Set(refreshes.Get() + 1) })... }>Refresh</button>
+	@stats.Component(refreshes)
 }
 
 // Stats shows the user of its request: the page's when placed, the shard

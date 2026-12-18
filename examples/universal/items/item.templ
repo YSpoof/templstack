@@ -1,0 +1,56 @@
+// Package items is the directory /items of the route tree.
+package items
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/examples/universal/store"
+	"github.com/yspoof/templstack/format"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Item is the page for /items/{id}: a product, its name in the head as
+// the navigation found it and in the heading as the resource follows; an
+// editor without a form, bound field by field to a draft, with a preview
+// derived from it and a guard while the draft differs from the product; a
+// button that focuses the name; Save, whose answer carries the product;
+// and the stock, an island the browser asks for after the page shows.
+//
+//templstack:page
+templ Item(id int) {
+	{{ p := store.Detail.Get(ctx, id) }}
+	{{ draft := State(ctx, store.Draft{Name: p.Name, Note: p.Note}) }}
+	{{ current := Derived(ctx, store.Detail.Get(ctx, id)) }}
+	{{ dirty := Derived(ctx, draft.Get().Name != current.Get().Name || draft.Get().Note != current.Get().Note) }}
+	{{ preview := Derived(ctx, "Preview: "+draft.Get().Name) }}
+	{{ field := Ref(ctx) }}
+	{{ status := State(ctx, "") }}
+	@ui.Head() {
+		<title>{ p.Name + " · Products" }</title>
+	}
+	<h1 id="title">{ current.Get().Name }</h1>
+	<p id="price">{ format.Money(p.Price, format.USD) } · { strconv.Itoa(p.Stars) } stars</p>
+	<div id="editor" { ConfirmLeave(dirty.Get(), "Discard your changes?")... }>
+		<label>Name <input id="name" { field.Attr()... } { BindField(draft, "Name")... }/></label>
+		<label>Note <textarea id="note" { BindField(draft, "Note", Lazy)... }></textarea></label>
+		<p id="preview">{ preview.Get() }</p>
+		<button type="button" id="focus" { on.Click(func() { field.Focus() })... }>Edit the name</button>
+		<button type="button" id="save" { on.Click(func() { status.Set(store.Save.Call(id, draft.Get())) })... }>Save</button>
+		<span id="saved">{ status.Get() }</span>
+	</div>
+	@stock.Defer(id, Counting())
+	<p><a id="back" href="/">Back to the list</a></p>
+}
+
+// Stock is the island's content, which the server renders for each
+// request.
+templ Stock(id int) {
+	<p id="stock">{ strconv.Itoa(id * 3 % 7) } in stock</p>
+}
+
+// Counting is the island's fallback.
+templ Counting() {
+	<p id="counting">Counting the stock…</p>
+}

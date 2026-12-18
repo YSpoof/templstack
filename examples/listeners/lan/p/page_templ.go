@@ -37,25 +37,44 @@ func Page(token string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/listeners/lan/p.Page", token, share.Open, signIn, sessionState); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		answer := State(ctx, "")
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>LAN</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>LAN</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Shared ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Shared ")
+		var templ_7745c5c3_Var3 string
+		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(token)
 		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/listeners/lan/p/page.templ`, Line: 17, Col: 19}
 		}
-		var templ_7745c5c3_Var2 string
-		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(token)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/listeners/lan/p/page.templ`, Line: 22, Col: 21}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -123,16 +142,11 @@ func Page(token string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var3 string
-		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(sessionState(ctx))
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/listeners/lan/p/page.templ`, Line: 26, Col: 41}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+		templ_7745c5c3_Err = templstackref.TextRef("873d6803.3", sessionState.Get(templstackref.Consumed(ctx)), sessionState).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -144,6 +158,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of page.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("873d6803", "[[(answer, Open, token) => async () => { answer.set((await Open.call(token))); }, [\"st\", \"p\", \"t\"]], [(answer, signIn) => async () => { answer.set((await signIn.call())); }, [\"st\", \"p\"]], [(answer) => answer.get(), [\"st\"]]]")
-	templstackref.RegisterCaptures("873d6803", [][]string{{"st", "p", "t"}, {"st", "p"}, {"st"}})
+	templstackui.RegisterScript("873d6803", "[[(answer, Open, token) => async () => { answer.set((await Open.call(token))); }, [\"st\", \"p\", \"t\"]], [(answer, signIn) => async () => { answer.set((await signIn.call())); }, [\"st\", \"p\"]], [(answer) => answer.get(), [\"st\"]], [(sessionState) => sessionState.get(), [\"q\"]]]")
+	templstackref.RegisterCaptures("873d6803", [][]string{{"st", "p", "t"}, {"st", "p"}, {"st"}, {"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/listeners/lan/p.Page", "(() => {\nreturn [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nconst v_answer = b.state(\"t\", (\"\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>LAN</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Shared \";\no += b.esc(((token) => token)(c0));\no += \"</h1><button class=\\\"open\\\"\";\no += b.on(\"e\", \"click\", \"873d6803.0\", [v_answer, c1, c0]);\no += \">Open</button> <button class=\\\"signin\\\"\";\no += b.on(\"e\", \"click\", \"873d6803.1\", [v_answer, c2]);\no += \">Start a session</button><p class=\\\"answer\\\">\";\no += b.text(\"873d6803.2\", [v_answer]);\no += \"</p><p class=\\\"session\\\">\";\no += b.text(\"873d6803.3\", [c3]);\no += \"</p>\";\nreturn o;\n}, [\"t\", \"p\", \"p\", \"q\"]];\n})()", "(c0, $q) => {\nreturn [[3, []]];\n}", []string{"share.Open", "signIn", "sessionState"}, func() []any { return []any{share.Open, signIn, sessionState} })
 }

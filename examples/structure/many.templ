@@ -13,6 +13,8 @@ import (
 //
 //templstack:page
 templ Many() {
+	{{ many := manyRows.Get(ctx, 1000) }}
+	{{ hundred := manyRows.Get(ctx, 100) }}
 	{{ rows := State(ctx, many) }}
 	{{ tick := State(ctx, 0) }}
 	{{ picked := State(ctx, "") }}

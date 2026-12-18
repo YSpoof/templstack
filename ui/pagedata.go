@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
-	"strings"
+	"sync"
+
+	"github.com/yspoof/templstack/ui/internal/link"
 )
 
 // The page data request: a POST to a page's URL with X-Templstack-Data: 1,
@@ -27,7 +29,8 @@ import (
 // (serveData, from servePage). No page function, layout or render runs;
 // a view navigation, the same request for a navigation, renders the
 // layouts (viewnav.go). It is off by default: only ServerNavigation(false)
-// (view.go) turns it on; until then the header is ignored (isData).
+// (view.go) turns it on, and an ssr=false page's route (pagemode.go) asks
+// it of its own; until then the header is ignored (isData).
 
 // dataHeader, set to 1 on a POST to a page's URL, marks a page data
 // request.
@@ -51,9 +54,13 @@ func entered(r *http.Request) *http.Request { return r.Clone(r.Context()) }
 var dataEndpoint = endpoint{refused: "ui: page data request refused", key: "page"}
 
 // isData reports whether r is a page data request: never while navigations
-// are the server's only (ServerNavigation), which ignores the header.
+// are the server's only (ServerNavigation), which ignores the header, but
+// for the route of an ssr=false page, whose view the browser renders at a
+// document load: its data request is answered whatever ServerNavigation
+// says, with the same checks. It runs inside the route (formPost, servePage),
+// where the request knows its pattern.
 func isData(r *http.Request) bool {
-	return dataServed.Load() && r.Method == http.MethodPost && r.Header.Get(dataHeader) == "1"
+	return r.Method == http.MethodPost && r.Header.Get(dataHeader) == "1" && (dataServed.Load() || routeMode(r) == link.SSROff)
 }
 
 // checkData answers a page data request that fails a check of a resource
@@ -81,19 +88,15 @@ func checkData(rw http.ResponseWriter, r *http.Request) bool {
 // passed. Every answer after the body carries the program's build in
 // X-Templstack-Page.
 func serveData(rw http.ResponseWriter, r *http.Request) {
-	rw.Header().Set("Cache-Control", "no-store")
-	in, _ := r.Context().Value(dataKey{}).(*http.Request)
-	if in == nil || routeView(r) == "" {
-		http.NotFound(rw, r)
+	in := dataEntry(rw, r)
+	if in == nil {
 		return
 	}
 	if flashWaiting(r) {
 		rw.WriteHeader(http.StatusNoContent)
 		return
 	}
-	reads, err := decodeReads(http.MaxBytesReader(rw, r.Body, maxBody), "reads", "read", func(dec *jsontext.Decoder) (resourceRead, error) {
-		return readOne(r.Context(), dec)
-	})
+	reads, err := bodyReads(rw, r)
 	if err != nil {
 		refuseBody(rw, err)
 		return
@@ -103,6 +106,28 @@ func serveData(rw http.ResponseWriter, r *http.Request) {
 	// (http.TimeoutHandler, a buffering writer), before the items.
 	itemsHeader(rw.Header())
 	answerBatch(rw, r, in, reads, func(items [][]byte, _ []reflect.Value) { writeItems(rw, items) })
+}
+
+// dataEntry returns r, a page data request, as it entered its page
+// (dataKey), with Cache-Control: no-store set on the answer; or nil, the
+// answer 404 sent, unless r reached a route tree's page that has a view
+// (routeView) through formPost, which checked it.
+func dataEntry(rw http.ResponseWriter, r *http.Request) *http.Request {
+	rw.Header().Set("Cache-Control", "no-store")
+	in, _ := r.Context().Value(dataKey{}).(*http.Request)
+	if in == nil || routeView(r) == "" {
+		http.NotFound(rw, r)
+		return nil
+	}
+	return in
+}
+
+// bodyReads reads the body of the page data request r, bounded by maxBody:
+// its reads, each of a resource the page may read (readOne).
+func bodyReads(rw http.ResponseWriter, r *http.Request) ([]resourceRead, error) {
+	return decodeReads(http.MaxBytesReader(rw, r.Body, maxBody), "reads", "read", func(dec *jsontext.Decoder) (resourceRead, error) {
+		return readOne(r.Context(), dec)
+	})
 }
 
 // answerBatch runs reads of the request r, which entered the page as in,
@@ -122,24 +147,49 @@ func serveData(rw http.ResponseWriter, r *http.Request) {
 // through the page's wrappers of it, as the page's own answer would; a
 // wrapper decides how the answer is sent, not what a resource tells.
 func answerBatch(rw http.ResponseWriter, r, in *http.Request, reads []resourceRead, done func(items [][]byte, values []reflect.Value)) {
+	answerAdmitted(rw, r, in, reads, nil, done)
+}
+
+// answerAdmitted is answerBatch with admitted, nil for none: it is called
+// for each resource once its chain handed the request on, before its reads
+// run, for what a view navigation asks of the resource's own code beside
+// its function (its audience). When it reports false no read of that
+// resource or of a later one runs, and done answers, with the items and
+// results so far.
+func answerAdmitted(rw http.ResponseWriter, r, in *http.Request, reads []resourceRead, admitted func(name string) bool, done func(items [][]byte, values []reflect.Value)) {
 	items := make([][]byte, len(reads))
 	values := make([]reflect.Value, len(reads))
 	for _, name := range namesOf(reads) {
-		var at []int
-		var sets []resourceRead
-		for i, read := range reads {
-			if read.name == name {
-				at, sets = append(at, i), append(sets, read)
-			}
-		}
-		ran := false
+		at, sets := readsOf(reads, name)
+		// A chain may answer and return while its handler still runs in a
+		// goroutine of its own (http.TimeoutHandler at its deadline): what
+		// that run gives once the chain returned is dropped.
+		var mu sync.Mutex
+		ran, stopped, returned := false, false, false
 		serveResourceChain(rw, endpointRequest(r, in, name, sets), name, func(rw http.ResponseWriter, r *http.Request) {
-			got, results, ended := readItems(rw, r, sets)
+			ok := admitted == nil || admitted(name)
+			var got [][]byte
+			var results []reflect.Value
+			ended := false
+			if ok {
+				got, results, ended = readItems(rw, r, sets)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if returned {
+				return
+			}
 			for j, item := range got {
 				items[at[j]], values[at[j]] = item, results[j]
 			}
-			ran = !ended
+			ran, stopped = ok && !ended, !ok
 		})
+		mu.Lock()
+		returned = true
+		mu.Unlock()
+		if stopped {
+			break
+		}
 		if !ran {
 			return
 		}
@@ -219,8 +269,24 @@ var errNotRead = errors.New("no resource this page reads")
 
 // readOne reads one read of a page data request, [NAME, ARGS], of a
 // resource the page of ctx may read (pageResource), its arguments decoded
-// strictly as a call's are.
+// strictly as a call's are (readRead).
 func readOne(ctx context.Context, dec *jsontext.Decoder) (resourceRead, error) {
+	return readRead(dec, func(name string) (*proc, error) {
+		p, err := pageResource(ctx, name)
+		if err != nil {
+			// Any visitor can send any name: not the author's mistake.
+			slog.DebugContext(ctx, dataEndpoint.refused, "resource", name, "reason", err.Error())
+			return nil, errNotRead
+		}
+		return p, nil
+	})
+}
+
+// readRead reads one read, [NAME, ARGS], of the resource lookup returns
+// for NAME, or its error, the arguments decoded strictly as a call's are:
+// a read of a page data request (readOne) or of a mutation
+// (resourceride.go).
+func readRead(dec *jsontext.Decoder, lookup func(name string) (*proc, error)) (resourceRead, error) {
 	if err := expect(dec, '[', "a read [NAME, ARGS]"); err != nil {
 		return resourceRead{}, err
 	}
@@ -232,11 +298,9 @@ func readOne(ctx context.Context, dec *jsontext.Decoder) (resourceRead, error) {
 		return resourceRead{}, fmt.Errorf("a resource's name expected, got %s", tok.Kind())
 	}
 	name := tok.String()
-	p, err := pageResource(ctx, name)
+	p, err := lookup(name)
 	if err != nil {
-		// Any visitor can send any name: not the author's mistake.
-		slog.DebugContext(ctx, dataEndpoint.refused, "resource", name, "reason", err.Error())
-		return resourceRead{}, errNotRead
+		return resourceRead{}, err
 	}
 	if err := expect(dec, '[', "an array of arguments"); err != nil {
 		return resourceRead{}, err
@@ -262,19 +326,17 @@ func pageResource(ctx context.Context, name string) (*proc, error) {
 
 // routeView returns the key of the registered view of the route of r, a
 // request of a route tree's page, "" for none: the tree lists the view of
-// its route (TreeSpec.Views, by the pattern without its method). A
+// its route (TreeSpec.Views, by the pattern without its method); a csr=false
+// route has none. A
 // variable so that the tests of this package, which serve no route tree,
 // can stand in for a tree's page with a view.
 var routeView = func(r *http.Request) string {
-	t := treeOf(r.Context())
-	if t == nil {
+	t, pattern := routeOf(r)
+	if t == nil || t.Spec.Modes[pattern] == link.CSROff {
 		return ""
 	}
-	_, pattern, _ := strings.Cut(r.Pattern, " ")
 	key := t.Spec.Views[pattern]
-	views.Lock()
-	defer views.Unlock()
-	if views.byKey[key] == nil {
+	if viewOf(key) == nil {
 		return ""
 	}
 	return key

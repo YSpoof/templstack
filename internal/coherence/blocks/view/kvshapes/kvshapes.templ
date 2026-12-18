@@ -1,0 +1,37 @@
+package kvshapes
+
+import (
+	. "github.com/a-h/templ"
+	"github.com/yspoof/templstack/rx"
+)
+
+// The three ways to write templ.KV and templ.Classes in a block: Plain,
+// Explicit with the type arguments written, and Dot through the dot import
+// of templ. The browser's function of each block is the same.
+
+templ Plain(n string, start bool) {
+	{{ on := rx.State(ctx, start) }}
+	if on.Get() || !on.Get() {
+		<p class={ "btn", templ.KV(n, on.Get()), templ.KV("off", !on.Get()) }>class</p>
+		<p class={ templ.Classes("a", templ.KV(n, on.Get())) }>classes</p>
+		<p { templ.Attributes{"title": templ.KV(n, on.Get())}... }>attributes</p>
+	}
+}
+
+templ Explicit(n string, start bool) {
+	{{ on := rx.State(ctx, start) }}
+	if on.Get() || !on.Get() {
+		<p class={ "btn", templ.KV[string, bool](n, on.Get()), templ.KV[string, bool]("off", !on.Get()) }>class</p>
+		<p class={ templ.Classes("a", templ.KV[string, bool](n, on.Get())) }>classes</p>
+		<p { templ.Attributes{"title": templ.KV[string, bool](n, on.Get())}... }>attributes</p>
+	}
+}
+
+templ Dot(n string, start bool) {
+	{{ on := rx.State(ctx, start) }}
+	if on.Get() || !on.Get() {
+		<p class={ "btn", KV(n, on.Get()), KV("off", !on.Get()) }>class</p>
+		<p class={ Classes("a", KV(n, on.Get())) }>classes</p>
+		<p { Attributes{"title": KV(n, on.Get())}... }>attributes</p>
+	}
+}

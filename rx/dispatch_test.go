@@ -9,11 +9,7 @@ import (
 
 // Scenario "Dispatch on the server".
 func TestDispatchOnTheServerPanics(t *testing.T) {
-	message := func() (message string) {
-		defer func() { message, _ = recover().(string) }()
-		rx.Dispatch("todo:saved", "x")
-		return ""
-	}()
+	message := mustPanic(t, func() { rx.Dispatch("todo:saved", "x") })
 	if !strings.Contains(message, "rx.Dispatch") {
 		t.Errorf("panic %q does not name rx.Dispatch", message)
 	}

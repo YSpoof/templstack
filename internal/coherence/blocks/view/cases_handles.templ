@@ -1,0 +1,73 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+)
+
+// FormHandles calls renameButton, which reads the procedure Rename of this
+// package, alone and through renameRow, and kit.Shout, which reads kit's
+// unexported procedure shout: the block captures Rename by its name and
+// shout through the registry kit's forms file fills.
+templ FormHandles(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@renameRow(s)
+		@renameButton(s)
+		@kit.Shout(s)
+	}
+}
+
+templ renameRow(s string) {
+	<div>
+		@renameButton(s)
+	</div>
+}
+
+templ renameButton(s string) {
+	<button type="button" disabled?={ Rename.Pending() } { on.Click(func() { _ = Rename.Call(s) })... }>{ s }</button>
+}
+
+// HandleChildren calls renameFrame, which reads the procedure Rename, with
+// children that bind a field of the block's state and read Rename again,
+// and kit.Shout inside them: the children's function and the frame's
+// hidden handle are both passed.
+templ HandleChildren(p Profile) {
+	{{ profile := State(ctx, p) }}
+	if profile.Get().Age >= 0 {
+		@renameFrame(p.Name) {
+			<input { BindField(profile, "Name")... }/>
+			<b aria-busy?={ Rename.Pending() }>{ profile.Get().Name }</b>
+			@kit.Shout(p.Name)
+		}
+	}
+}
+
+// renameFrame reads Rename and renders its children.
+templ renameFrame(s string) {
+	<section aria-busy?={ Rename.Pending() } title={ s }>{ children... }</section>
+}
+
+// HandleForms calls signupOwn, which reads the form Signups and the
+// procedure Rename of this package, alone and as the children of
+// renameFrame.
+templ HandleForms(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@signupOwn(s)
+		@renameFrame(s) {
+			@signupOwn(s + "!")
+		}
+	}
+}
+
+// signupOwn writes the form Signups, a handle of its package.
+templ signupOwn(s string) {
+	<form { Signups.Attrs()... }>
+		<input type="email" { Signups.Field("Email")... }/>
+		<p { Signups.ErrorFor("Email")... }>{ Signups.Error("Email") }</p>
+		<button disabled?={ Rename.Pending() } { on.Click(func() { _ = Rename.Call(s) })... }>{ s }</button>
+	</form>
+}

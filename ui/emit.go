@@ -8,12 +8,12 @@ import (
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// emitHeader carries the events a procedure emitted: a JSON array of
-// [name, detail] pairs in printable ASCII (render.EmitHeader).
+// emitHeader carries the events a call or a submission emitted: a JSON
+// array of [name, detail] pairs in printable ASCII (render.EmitHeader).
 const emitHeader = "X-Templstack-Emit"
 
-// emits are the events a procedure emitted, and the first problem that
-// makes its call fail.
+// emits are the events a procedure or a form's function emitted, and the
+// first problem that makes its call or submission fail.
 type emits struct {
 	events  []render.AppEvent
 	problem string

@@ -299,9 +299,10 @@ func TestLiveNamesToken(t *testing.T) {
 	}
 	var table struct {
 		LiveUpdate struct {
-			Conn  string `json:"conn"`
-			Token string `json:"token"`
-			Frame string `json:"frame"`
+			Conn           string `json:"conn"`
+			Token          string `json:"token"`
+			Frame          string `json:"frame"`
+			ResourcesFrame string `json:"resourcesFrame"`
 		} `json:"liveUpdate"`
 	}
 	data, err := os.ReadFile("../browser/testdata/shards.json")
@@ -316,8 +317,11 @@ func TestLiveNamesToken(t *testing.T) {
 	if err != nil || body.token != u.Token || body.conn != u.Conn {
 		t.Errorf("the table's update: %+v %v", body, err)
 	}
-	if frame := namesFrame([]string{"tool.cards"}, nil, u.Token); string(frame) != u.Frame+"\n" {
+	if frame := keptFrame(liveFrameNames, []string{"tool.cards"}, nil, u.Token, false); string(frame) != u.Frame+"\n" {
 		t.Errorf("names frame %s, the table's %s", frame, u.Frame)
+	}
+	if frame := keptFrame(liveFrameNames, []string{"@queue.rows", "tool.cards"}, nil, u.Token, true); string(frame) != u.ResourcesFrame+"\n" {
+		t.Errorf("names frame with resources %s, the table's %s", frame, u.ResourcesFrame)
 	}
 }
 
@@ -391,7 +395,7 @@ func TestLiveNamesKeepStreams(t *testing.T) {
 // unless a refresh before it told the page.
 func TestLiveNamesHub(t *testing.T) {
 	h, _ := fakeHub()
-	c := h.register(liveKept{shards: map[string]uint64{"x.s": 0, "x.old": 0, "x.aud": 0}, audiences: map[string]string{"x.aud": "a1"},
+	c := h.register(liveKept{names: map[string]uint64{"x.s": 0, "x.old": 0, "x.aud": 0}, audiences: map[string]string{"x.aud": "a1"},
 		events: map[string]string{"x:both": "a1", "x:old": ""}, session: "s1", w: &liveWriter{}})
 	<-c.wake
 	h.take(c)
@@ -408,7 +412,7 @@ func TestLiveNamesHub(t *testing.T) {
 	h.invalidate("x.s")
 	h.emit("x:old", "", "o")
 	h.emit("x:both", "", "b")
-	if !h.rename(c, liveKept{shards: map[string]uint64{"x.s": seen, "x.aud": h.generationFor("x.aud", "a1"), "x.new": 0},
+	if !h.rename(c, liveKept{names: map[string]uint64{"x.s": seen, "x.aud": h.generationFor("x.aud", "a1"), "x.new": 0},
 		audiences: map[string]string{"x.aud": "a1"}, events: map[string]string{"x:both": "a1", "x:new": ""}, listed: 6, token: namesToken}) {
 		t.Fatal("rename refused")
 	}
@@ -527,7 +531,7 @@ func TestLiveNamesExactCut(t *testing.T) {
 // the page has not seen; a shared shard refreshed before the frame is not
 // refreshed again. In a bubble.
 func TestLiveNamesCutBlocked(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	liveBubble(t, func(t *testing.T) {
 		gate := make(chan struct{})
 		c := openBlocking(gate, namesBody("", []string{"uiNamesTest.old", "uiNamesTest.both"}, "uiNamesTest:old", "uiNamesTest:both"))
 		synctest.Wait()

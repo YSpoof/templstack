@@ -6,7 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/a-h/templ"
@@ -45,16 +47,16 @@ func TestViewRegistry(t *testing.T) {
 	if !render.ViewModuleName.MatchString(name) {
 		t.Fatalf("name %q", name)
 	}
-	v := viewNamed(name)
-	if v == nil || !strings.HasPrefix(string(v.module().body), "import * as $ from \"./expr.js\";\nexport default "+viewSource+";\n") {
-		t.Fatalf("module %v", v)
+	named := viewsNamed(name)
+	if !slices.ContainsFunc(named, func(v *view) bool { return v.key == viewIndex }) || !strings.HasPrefix(string(named[0].module().body), "import * as $ from \"./expr.js\";\nexport default "+viewSource+";\n") {
+		t.Fatalf("modules %v", named)
 	}
 	registerView(viewIndex, viewSource, viewReads, []any{resourceRows, callNone})
-	wantPanic(t, "another source", func() { registerView(viewIndex, "[]", viewReads, nil) }, viewIndex, "registered twice")
+	mustPanic(t, "another source", func() { registerView(viewIndex, "[]", viewReads, nil) }, viewIndex, "registered twice")
 	if got := viewName("uiViewTest.none"); got != "" {
 		t.Errorf("unknown key: %q", got)
 	}
-	if viewNamed("view-000000000000000000000000.js") != nil {
+	if viewsNamed("view-000000000000000000000000.js") != nil {
 		t.Error("an unknown name names a view")
 	}
 }
@@ -74,7 +76,7 @@ func TestViewServing(t *testing.T) {
 	setDev(t, true)
 	local := func(r *http.Request) { r.Host = "localhost" }
 	rw := getView(http.MethodGet, name, local)
-	if rw.Code != http.StatusOK || rw.Body.String() != string(viewNamed(name).module().body) ||
+	if rw.Code != http.StatusOK || rw.Body.String() != string(viewsNamed(name)[0].module().body) ||
 		rw.Header().Get("Content-Type") != "text/javascript; charset=utf-8" || rw.Header().Get("Cache-Control") != "private, no-cache" {
 		t.Errorf("development: %d %v %q", rw.Code, rw.Header(), rw.Body)
 	}
@@ -122,7 +124,9 @@ func TestViewTrees(t *testing.T) {
 	spec := treeSpec(webRoot)
 	spec.Pages = []string{"/", "/posts/{}", "/plain", "/files/{...}"}
 	spec.Views = map[string]string{"/posts/{id}": viewIndex, "/": "uiViewTest.unregistered"}
-	web, lan := s.addTree(spec), s.addTree(treeSpec(lanRoot))
+	lanSpec := treeSpec(lanRoot)
+	lanSpec.Pages = []string{"/", "/posts/{}"}
+	web, lan := s.addTree(spec), s.addTree(lanSpec)
 	posts := &view{key: viewIndex, pkgs: []string{uiPkg, webRoot + "/posts", "runtime"}, inits: []string{webRoot + "/posts"}}
 	late := &view{key: viewIndex, pkgs: posts.pkgs}
 	for _, c := range []struct {
@@ -140,19 +144,67 @@ func TestViewTrees(t *testing.T) {
 			t.Errorf("%s: %v", c.what, got)
 		}
 	}
+	// The web tree's pages, and the lan tree's, which has / and /posts/{}
+	// too, without a view: each tree answers for its own.
 	for _, c := range []struct {
-		pattern   string
-		page, has bool
+		tree    *link.Tree
+		pattern string
+		trees   int
+		has     bool
 	}{
-		{"/posts/{id}", true, true},
-		{"/posts/{slug}", true, true},
-		{"/files/{path...}", true, false},
-		{"/", true, false},
-		{"/plain", true, false},
-		{"/nowhere", false, false},
+		{web, "/posts/{id}", 1, true},
+		{web, "/posts/{slug}", 1, true},
+		{web, "/files/{path...}", 1, false},
+		{web, "/", 1, false},
+		{web, "/plain", 1, false},
+		{web, "/nowhere", 0, false},
+		{lan, "/posts/{id}", 1, false},
+		{lan, "/plain", 0, false},
+		{nil, "/posts/{id}", 2, false},
+		{nil, "/plain", 1, false},
 	} {
-		if page, has := s.hasView(c.pattern); page != c.page || has != c.has {
-			t.Errorf("%s: %v %v", c.pattern, page, has)
+		if trees, has := s.hasView(c.tree, c.pattern); trees != c.trees || has != c.has {
+			t.Errorf("%v %s: %d %v", c.tree, c.pattern, trees, has)
+		}
+	}
+}
+
+// Views of two route trees whose texts are equal, a static page's, share
+// their content name: the module of that name is served to each tree as
+// its own view, never as the other tree's, which it would refuse (404).
+func TestViewSameTextTwoTrees(t *testing.T) {
+	var s treeSet
+	web, lan := s.addTree(treeSpec(webRoot)), s.addTree(treeSpec(lanRoot))
+	viewOf := func(key, pkg string) *view {
+		v := &view{key: key, source: `[() => (b) => "<h1>Home</h1>", []]`, reads: "() => []", handles: func() (viewHandleSet, error) { return viewHandleSet{payload: "[]"}, nil }, pkgs: []string{uiPkg, pkg, "runtime"}, inits: []string{pkg}}
+		v.module = sync.OnceValue(v.text)
+		return v
+	}
+	webHome, lanHome := viewOf("uiViewTest.WebHome", webRoot+"/home"), viewOf("uiViewTest.LanHome", lanRoot+"/home")
+	setViews := func(add bool) {
+		views.Lock()
+		defer views.Unlock()
+		for _, v := range []*view{webHome, lanHome} {
+			if add {
+				views.byKey[v.key] = v
+			} else {
+				delete(views.byKey, v.key)
+			}
+		}
+		views.byName = nil
+	}
+	setViews(true)
+	t.Cleanup(func() { setViews(false) })
+	name := webHome.name()
+	if lanHome.name() != name || len(viewsNamed(name)) != 2 {
+		t.Fatalf("names %q and %q, %d views", name, lanHome.name(), len(viewsNamed(name)))
+	}
+	for _, c := range []struct {
+		tree *link.Tree
+		want *view
+	}{{web, webHome}, {lan, lanHome}} {
+		if got := s.viewNamed(c.tree, name); got != c.want {
+			t.Errorf("tree %s: view %v", c.tree.Spec.Path, got)
 		}
 	}
 }

@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -55,24 +54,12 @@ func wantFailures(t *testing.T, what string, got []Failure, want ...Failure) {
 func TestOnErrorRegistration(t *testing.T) {
 	t.Cleanup(func() { errorHook.Store(nil) })
 	OnError(func(*http.Request, Failure) {})
-	if msg := mustPanicText(t, func() { OnError(func(*http.Request, Failure) {}) }); !strings.Contains(msg, "ui.OnError") {
-		t.Errorf("second registration: %q", msg)
-	}
+	mustPanic(t, "second registration", func() { OnError(func(*http.Request, Failure) {}) }, "ui.OnError")
 	errorHook.Store(nil)
-	if msg := mustPanicText(t, func() { OnError(nil) }); !strings.Contains(msg, "ui.OnError") {
-		t.Errorf("nil hook: %q", msg)
-	}
+	mustPanic(t, "nil hook", func() { OnError(nil) }, "ui.OnError")
 	if errorHook.Load() != nil {
 		t.Error("a nil hook was registered")
 	}
-}
-
-func mustPanicText(t *testing.T, f func()) (msg string) {
-	t.Helper()
-	defer func() { msg = fmt.Sprint(recover()) }()
-	f()
-	t.Fatal("no panic")
-	return ""
 }
 
 func panicked(v any) (err error) {

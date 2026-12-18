@@ -86,14 +86,9 @@ func TestQueryPanics(t *testing.T) {
 		{"reserved", func() { rx.Query(pageAt("/"), "_form", "") }, `key "_form" is not an ASCII letter`},
 		{"long", func() { rx.Query(pageAt("/"), strings.Repeat("a", 33), "") }, "at most 32 bytes"},
 	} {
-		func() {
-			defer func() {
-				if got, _ := recover().(string); !strings.Contains(got, c.want) {
-					t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
-				}
-			}()
-			c.f()
-		}()
+		if got := mustPanic(t, c.f); !strings.Contains(got, c.want) {
+			t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 
@@ -140,13 +135,8 @@ func TestQueryFlagPanics(t *testing.T) {
 		}, "QueryFlag declares URL state \"add\" inside shard instance"},
 		{"reserved", func(ctx context.Context) { rx.QueryFlag(ctx, "_form") }, `QueryFlag: key "_form" is not an ASCII letter`},
 	} {
-		func() {
-			defer func() {
-				if got, _ := recover().(string); !strings.Contains(got, c.want) {
-					t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
-				}
-			}()
-			c.f(pageAt("/"))
-		}()
+		if got := mustPanic(t, func() { c.f(pageAt("/")) }); !strings.Contains(got, c.want) {
+			t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
+		}
 	}
 }

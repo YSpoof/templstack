@@ -1,0 +1,2 @@
+app.templ:12:3: an island takes no children: its content is rendered by the server for each request; pass values as arguments
+app.templ:15:3: an island takes no children: its content is rendered by the server for each request; pass values as arguments

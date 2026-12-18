@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// refreshHeader is the header of a procedure's answer that names the shards
-// the procedure made stale, joined by ",": the browser renders every
-// instance of each on the page again.
+// refreshHeader is the header of a procedure's or form's answer that names
+// the shards the function made stale, joined by ",": the browser renders
+// every instance of each on the page again.
 const refreshHeader = "X-Templstack-Refresh"
 
 // refreshPageHeader is the header of an answer that asks the browser to
@@ -23,13 +23,15 @@ const resourcesHeader = "X-Templstack-Resources"
 
 // Refreshable is a shard or a resource of any argument count: Shard0 to
 // Shard3 and Resource0 to Resource3 implement it, and nothing else can. It
-// is what cx.Refresh takes.
+// is what cx.Refresh, ui.Refreshes, ui.Invalidate and ui.InvalidateFor
+// take.
 type Refreshable interface {
 	refreshName() (kind, name string)
 }
 
 // Shard is a shard of any argument count: Shard0 to Shard3 implement it, and
-// nothing else can. It is what ui.Refreshes takes.
+// nothing else can. It is the type of a list of shards ([]ui.Shard), each
+// of which cx.Refresh, ui.Refreshes and ui.Invalidate take.
 type Shard interface {
 	Refreshable
 	shardName() string

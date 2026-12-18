@@ -98,14 +98,9 @@ func TestHandlerMarkers(t *testing.T) {
 		func() { ref.OnDocumentRef(ctx, "a<b", "0000000a.0", func() {}) },
 		func() { ref.OnWindowRef(ctx, "keydown", "0000000A.0", func() {}) },
 	} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Error("no panic")
-				}
-			}()
-			form()
-		}()
+		if recoverText(form) == "" {
+			t.Error("no panic")
+		}
 	}
 }
 

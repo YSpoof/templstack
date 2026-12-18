@@ -4,6 +4,7 @@
 // links to the page on screen (this module).
 
 import { call, get, getAttribute, hasAttribute, localName, ownerDocument, parseUrl, removeAttribute, setAttribute } from "./dom.js";
+import { decoded, formless } from "./navigateRules.js";
 
 const currentAttribute = "data-templstack-current";
 
@@ -60,21 +61,12 @@ export const forgetMark = (el, name) => {
 
 /**
  * segmentsOf returns the percent-decoded segments of a path, as matchesPage
- * decodes them: a malformed escape stays as written. The empty segment after
- * a final slash, not the root's, is left out, as matchesPage leaves the
- * slash out: /posts/ and /posts are one page, in the form its tree chose.
+ * decodes them (navigateRules.js decoded): a malformed escape stays as
+ * written. A final slash, not the root's, is left out, as matchesPage
+ * leaves it out (formless): /posts/ and /posts are one page, in the form
+ * its tree chose. The root has one empty segment.
  */
-const segmentsOf = (pathname) => {
-  const parts = pathname.slice(1).split("/");
-  if (parts.length > 1 && parts.at(-1) === "") parts.pop();
-  return parts.map((segment) => {
-    try {
-      return decodeURIComponent(segment);
-    } catch {
-      return segment;
-    }
-  });
-};
+const segmentsOf = (pathname) => formless(pathname).slice(1).split("/").map(decoded);
 
 /**
  * pageAt prepares location, the address of the page on screen, for reach:

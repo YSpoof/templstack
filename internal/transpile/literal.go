@@ -21,8 +21,10 @@ func (t *translator) constant(e ast.Expr, tv types.TypeAndValue) string {
 			return strconv.FormatBool(constant.BoolVal(v))
 		}
 	case intKind:
-		if i, exact := constant.Int64Val(constant.ToInt(v)); exact {
-			return negative(strconv.FormatInt(i, 10) + "n")
+		// Go checked the constant against its type: a uint64 may pass
+		// the int64 range.
+		if i := constant.ToInt(v); i.Kind() == constant.Int {
+			return negative(i.ExactString() + "n")
 		}
 	case floatKind:
 		if v.Kind() == constant.Int || v.Kind() == constant.Float {
@@ -43,6 +45,14 @@ func (t *translator) constant(e ast.Expr, tv types.TypeAndValue) string {
 	}
 	t.fail(e.Pos(), "a constant of type "+typeName(types.Default(tv.Type))+notSupported+convertClause(tv.Type))
 	return ""
+}
+
+// constString returns the value of e when it is a constant string.
+func constString(info *types.Info, e ast.Expr) (string, bool) {
+	if v := info.Types[e].Value; v != nil && v.Kind() == constant.String {
+		return constant.StringVal(v), true
+	}
+	return "", false
 }
 
 // negative parenthesizes a negative literal, so `-` never meets another

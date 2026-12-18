@@ -1,0 +1,13 @@
+package public
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignwrap/admin/kit"
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignwrap/wrap"
+)
+
+// ValueView gives wrap.Frame admin's kit.Secret as a value.
+//
+//templstack:page
+templ ValueView() {
+	@wrap.Frame(kit.Secret())
+}

@@ -1,0 +1,12 @@
+package viewfields
+
+//templstack:page
+templ GoFunc() {
+	{{ c := rc.Get(ctx) }}
+	<p>{ c.Name }</p>
+}
+
+// unused is called by nothing the page renders.
+templ unused(c C) {
+	<i>{ mail(c) }</i>
+}

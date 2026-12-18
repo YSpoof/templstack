@@ -1,0 +1,34 @@
+package view
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+)
+
+// Files names files of sets by constant names in a block: an img, a link
+// and an a, of this package's set and of kit's, names that the address
+// escapes, kit.FileCard, whose form names another, and rows keyed by
+// files' addresses: its own and the one kit.KeyedFileCard's key names.
+templ Files(s string) {
+	{{ shown := State(ctx, s != "x") }}
+	if shown.Get() {
+		<img src={ static.URL("logo.png") } alt={ s }/>
+		<link rel="stylesheet" href={ kit.Static.URL("a b.css") }/>
+		<a href={ static.URL("docs/a.pdf") }>{ s }</a>
+		<img src={ kit.Static.URL("ü/x&y.svg") } alt=""/>
+		@kit.FileCard(s)
+		<ul>
+			for _, n := range []string{"one", "two"} {
+				<li data-templstack-key={ static.URL("logo.png") + "#" + n }>{ n }</li>
+			}
+		</ul>
+		<ul>
+			for _, n := range []string{"one", "two"} {
+				@kit.KeyedFileCard(n)
+			}
+		</ul>
+	} else {
+		<p>none</p>
+	}
+}

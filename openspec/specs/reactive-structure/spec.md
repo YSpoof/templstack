@@ -31,7 +31,7 @@ warn at the structure with the first construct that stops it and its
 position.
 
 #### Scenario: Allowed constructs
-- **WHEN** a body holds elements, text, `{ expr }`, attributes, nested `if`, `for` over a slice and `switch`, `{{ x := expr }}`, a call of a component of the same file, and a handler of package `on`
+- **WHEN** a body holds elements, text, `{ expr }`, attributes, nested `if`, `for` over a slice and `switch`, `{{ x := expr }}`, a call of a component of the same package, and a handler of package `on`
 - **THEN** the structure is a block
 
 #### Scenario: A shard placed in a body
@@ -261,3 +261,961 @@ render the block whole.
 #### Scenario: A count beside the rows
 - **WHEN** a block shows `{ len(items.Get()) } left` beside its rows and a row is added
 - **THEN** the count and the new row alone are parsed, and the other rows keep their bindings
+
+### Requirement: A block calls the components of its package
+A block SHALL call a component of any file of its package and build as if
+the component were written in the block's own file: the component's markers
+and blocks stay entries of its own file's table, its function is copied into
+the table of the file that calls it, and the browser SHALL write the markup
+the server writes. A component that calls a component of a third file SHALL
+build the same way. A signal given to such a component as an argument SHALL
+be read and written there by the browser as on the server.
+
+#### Scenario: Plain values across three files
+- **WHEN** a block calls `otherLabel(s)` and `otherPair(s, "b")`, which calls `thirdLabel` of a third file
+- **THEN** the block builds and the browser's markup equals the server's
+
+#### Scenario: Keyed rows with state and a handler
+- **WHEN** a block's rows are `@otherRow(x)`, a component of another file with state of its own and a handler
+- **THEN** the block builds and the browser's markup equals the server's
+
+#### Scenario: A signal handed to a component
+- **WHEN** a block passes its signal `name` to `otherSignal(name)` of another file, whose handler writes it and whose text reads it
+- **THEN** the block builds and the browser's markup equals the server's
+
+#### Scenario: As if in one file
+- **WHEN** the components of `list.templ`, `rows.templ` and `label.templ` are written into one file instead
+- **THEN** that file's table is the tables of `rows.templ` and `list.templ` joined, and its view is `list.templ`'s, references aside
+
+#### Scenario: Names and Contacts
+- **WHEN** the block `Names` of `list.templ` ranges `names` calling `row`, of `rows.templ`, which calls `label`, of `label.templ`
+- **THEN** the golden output of the package equals the generator's, and a second generation is identical
+
+### Requirement: A callee of another file that stops is named
+A block that calls a component of another file whose body would stop a
+block SHALL stop, and the warning SHALL read `calls X, whose body STOP (at
+FILE:L:C)` with STOP the callee's own stop and the place that of the
+construct in the callee's file. A stop reached through several components
+SHALL name each in turn. A call of a component written in Go SHALL stop with
+`calls X, a component written in Go`. A procedure given to a component
+SHALL stop the block, as the translator takes a procedure only to call it.
+A stopped block SHALL be rendered once by the server, with no block comment.
+
+#### Scenario: A callee that writes a class
+- **WHEN** a block calls `elsewhere` of `other.templ`, whose body writes `class={ "elsewhere" }`
+- **THEN** the warning reads `calls elsewhere, whose body writes class={ ... } (at other.templ:4:5)`
+
+#### Scenario: A callee that reads ctx
+- **WHEN** a block calls `greet` of `rows.templ`, which reads `viewer(ctx)`
+- **THEN** the warning names `greet`, its own stop and `rows.templ:17:7`
+
+#### Scenario: A component written in Go
+- **WHEN** a block calls `written()`, a Go function that returns a `templ.Component`
+- **THEN** the warning reads `calls written, a component written in Go (at stops.templ:314:4)`
+
+#### Scenario: A stopped block stays on the server
+- **WHEN** a block calls a component of another file that reads `ctx`, or gives it a procedure
+- **THEN** the server's page holds no block comment
+
+### Requirement: Recursion across files stops
+A block that calls a component that calls itself through components of any
+files SHALL stop, naming each component of the cycle: `calls A, whose body
+calls B, whose body calls A, which calls itself`. The place SHALL be the
+call that closes the cycle.
+
+#### Scenario: A cycle through two files
+- **WHEN** a block calls `ping` of `rows.templ`, which calls `pong` of `list.templ`, which calls `ping`
+- **THEN** the warning reads `calls ping, whose body calls pong, whose body calls ping, which calls itself (at list.templ:38:4)`
+
+#### Scenario: Recursion in one file
+- **WHEN** a block calls `rec`, which calls itself
+- **THEN** the warning reads `calls rec, which calls itself`
+
+### Requirement: The publicity check follows the components of every file
+The check of "A block publishes only what it reads" SHALL count a field
+selector in a component the block calls, and in a package function that
+component calls, in any file of the package.
+
+#### Scenario: A component of another file shows only the name
+- **WHEN** a block ranges `people`, not state, and passes each to `personName`, of another file, which shows only `p.Name`
+- **THEN** generation warns that the block reads `people`, whose field `Person.Email` the block does not show, and the page holds no email
+
+#### Scenario: A component of another file shows every field
+- **WHEN** the same block passes each person to `personCard`, which shows `p.Name` and `p.Email`
+- **THEN** the block builds
+
+### Requirement: Results do not depend on the order of the files
+The generated output of a package SHALL not depend on the order in which its
+files are read, and a warning SHALL name the same stop and place whichever
+file a component is written in.
+
+#### Scenario: A file renamed to sort last
+- **WHEN** `list.templ` is renamed `zlist.templ`
+- **THEN** the tables, the view and the warnings of every file are the same, the file's name aside
+
+### Requirement: A block calls the components of other packages of its module
+A block SHALL call `pkg.Component(args)`, a component of another package of
+the block's module (the framework's own packages count when the module is the
+framework's), without children, not generic, and build with the form the
+component's package built: the component's markers and blocks stay entries of
+its own package's table, its function is copied into the table of the file
+that calls it, and the browser SHALL write the markup the server writes. The
+file of a block that renders a component of another package SHALL register
+the tables it uses by table entry, each with a fingerprint of its source. A
+block SHALL NOT render a component that renders a block of its own; the
+component's page view alone does.
+
+#### Scenario: Plain values and state across packages
+- **WHEN** a block calls `kit.Label(s)` and `kit.Counter(s)`, a component with state and a handler, of another package
+- **THEN** the block builds and the browser's markup equals the server's
+
+#### Scenario: Keyed rows of a component of another package
+- **WHEN** a block's keyed rows are `@kit.Row(n)` and the page's file generated after `kit`
+- **THEN** the block builds, the form of `Row` is copied into the page's table, and the file registers `kit`'s table as used with its fingerprint
+
+#### Scenario: A component that is static
+- **WHEN** a block calls `kit.Badge("new")`, which refers to no table
+- **THEN** the block builds and uses no table of `kit`
+
+### Requirement: A component of another package that stops keeps the block on the server
+A component of another module (another `go.mod`, the framework's packages
+outside the framework's own module, `templ.Raw`), one written in Go and a
+generic one SHALL stop the block, warning `calls X, a component of another
+module`, `calls X, a component written in Go` or `calls X, a generic
+component`. A callee of another package whose own body stops SHALL stop the
+block, and the warning SHALL name the callee, its stop and the place of the
+stop from the module's root: `calls kit.Greet, whose body STOP (at
+PATH/kit.templ:L:C)`.
+
+#### Scenario: A callee that reads ctx
+- **WHEN** a block calls `kit.Greet`, which reads `viewer(ctx)`
+- **THEN** generation warns `calls kit.Greet, whose body has an expression the browser cannot run: ... (at internal/templgen/testdata/foreign/kit/kit.templ:30:7)` and the block is rendered once on the server
+
+#### Scenario: A component written in Go
+- **WHEN** a block calls `kit.GoBadge`, a component written in Go
+- **THEN** generation warns `calls kit.GoBadge, a component written in Go (at page.templ:44:4)` and the block stays on the server
+
+#### Scenario: A component of another module
+- **WHEN** a block calls `templ.Raw`
+- **THEN** generation warns `calls templ.Raw, a component of another module`
+
+### Requirement: Handles passed to a component
+A procedure, a stream or a resource named as an argument of a component of
+the block's own package or of another package SHALL be passed as the
+component's handle, a capture of the block, which the component calls in its
+handlers and reads with `Get`, `Pending` or `Failed`; any other argument is
+translated as an expression.
+
+#### Scenario: A procedure given to a component of another package
+- **WHEN** a block calls `kit.Fav(Rename, out)`, which calls the procedure in its handler
+- **THEN** the block builds and the browser's markup equals the server's
+
+### Requirement: The publicity check follows structs into other packages
+A struct that a block hands to a component of another package SHALL count its
+fields as read by the callee's own reads, by name (`PKGPATH.Type.Field`), the
+types of one package's check not being those of another's. A field read by
+no component or function the block reaches SHALL keep the block on the
+server with the warning of "A block publishes only what it reads"; a function
+of another package reads nothing.
+
+#### Scenario: A callee that reads every field
+- **WHEN** a block passes each `kit.Person` of its rows to `kit.Card`, which shows the name and the email
+- **THEN** the block builds, and the browser's markup equals the server's
+
+#### Scenario: A callee that shows one field
+- **WHEN** a block shows `kit.PersonName(p)`, which shows the name only, for each person of a slice whose type has an `Email`
+- **THEN** generation warns that the block reads `people`, whose field `Person.Email` it does not show, and the page holds no email and no block comment
+
+### Requirement: A package outside the run is generated in memory
+A run that does not generate the package of a component a block calls SHALL
+generate that package in memory, as a run over both packages does, and
+compare its files with those on disk; the result SHALL be what a run over
+both gives. When a file on disk differs from what the package's templates
+generate, the run SHALL fail the file with `calls NAME: FILE is not what its
+template generates now: generate both packages in one run, as templstack
+generate ./...`, because the program compiles the files on disk. A package
+that does not generate SHALL stop the block with `calls X, whose package does
+not generate: ERROR`.
+
+#### Scenario: Only the package of the page
+- **WHEN** `templstack generate` runs over `page` alone, whose `kit` is generated on disk
+- **THEN** the page's file and warnings equal those of a run over `kit` and `page`
+
+#### Scenario: A package whose files are stale
+- **WHEN** `kit_templ.go` on disk was generated before `kit.templ` changed and only the page's package is generated
+- **THEN** the run fails with the refusal naming `kit_templ.go`
+
+#### Scenario: The files of a package on disk
+- **WHEN** `kit` is generated
+- **THEN** `kit_templ.go` and `templstack_forms_templ.go` equal the pinned files
+
+### Requirement: Forms fingerprints checked at start-up
+Each generated package that is not a command SHALL register, in
+`templstack_forms_templ.go` (no template may be named
+`templstack_forms.templ`), the fingerprint of the browser forms of its
+components that build, by qualified name, through `RegisterForms`. A file
+that copied the form of a component of another package SHALL register, with
+`RegisterUses`, the fingerprint it copied, and the program SHALL panic at
+start-up, when the component's fingerprint is another or none, with
+`ui/gen: RegisterUses: the blocks and views of FILE were generated against
+PKGPATH.Component as it was then, and PKGPATH.Component has changed or is not
+generated: generate both packages in one run (templstack generate ./...)`,
+FILE being the file of the caller. The fingerprint SHALL change with the
+markup of a component the file copied, and SHALL NOT change with that of a
+component no block or view copied, or with the body of a component that has no
+form.
+
+#### Scenario: A component whose markup changed
+- **WHEN** `kit.Badge`'s markup changes and `kit` alone is generated again
+- **THEN** the fingerprint of `kit.Badge` differs from the one `page`'s file registered, and the start-up check refuses it
+
+#### Scenario: A component copied by a stopped block, or with no form
+- **WHEN** the markup of `kit.PersonName`, copied by a stopped block, or the body of `kit.Greet`, which has no form, changes and `kit` alone is generated again
+- **THEN** no fingerprint `page` registered is refused
+
+#### Scenario: Everything generated again
+- **WHEN** both packages are generated again in one run
+- **THEN** every fingerprint passes
+
+#### Scenario: The start-up check
+- **WHEN** `RegisterUses` registers a form whose fingerprint differs from the one `RegisterForms` registered, or whose component registered none
+- **THEN** it panics with `ui/gen: RegisterUses: ... generate both packages in one run (templstack generate ./...)`; a form as copied, and a change of another component, pass
+
+### Requirement: Statements in a body
+A `{{ }}` statement that is not one declaration in a block's body, or in a
+page's view, SHALL be translated by `transpile.Statements` to a function of its
+captures that returns the final values of the locals it writes, which the
+builder assigns. A statement SHALL write only locals of the template: those
+it declares and those declared before it at template level in the same
+component, block or view; the locals it declares SHALL be the builder's,
+scoped as Go scopes them, `let` when a statement assigns them after their
+declaration, else `const`. A statement inside a loop's body or a branch SHALL
+write the JavaScript block of that body, and a row's own variable MAY be
+assigned in its body. A statement that writes no local, as `{{ _ = x }}`, SHALL
+write nothing. The browser SHALL write the markup the server writes.
+
+#### Scenario: Assignments across branches
+- **WHEN** a block declares `n := len(s)` and `label`, assigns `label` in `if` and `else if` branches, then writes `n = n * 2`, `n++`, a `var tail string` with a `for` and an `if` inside `{{ }}`, a `switch` inside `{{ }}`, and a row's own `w = w + "!"`
+- **THEN** the block builds and the browser's markup equals the server's for every input of the coherence suite (`Statements`)
+
+#### Scenario: Statements that build
+- **WHEN** the package `statements` is generated
+- **THEN** `Counts`, `Across`, `Loops`, `Field`, `Inits` and `Counted` build, and only the blocks of `Stops` warn
+
+#### Scenario: A statement with several values
+- **WHEN** a block's `{{ }}` is `a, b := 1, 2`
+- **THEN** generation warns `has a {{ }} statement the browser cannot run: a, b := 1, 2 assigns several values in one statement: write one assignment per statement`
+
+#### Scenario: A statement that writes what a template may not
+- **WHEN** a statement writes `p.Name`, a local the block does not own, a parameter, or calls `shown.Set(false)`
+- **THEN** the warnings say `writes the field p.Name: a template writes only whole locals; declare a local with the new value`, `writes outer, which this template does not own: declare a local`, `writes parameter s: declare a local, as x := s, and write it` and `calls shown.Set for its effect: a template cannot run a call for its effect, since a render has none; compute a value with it, or call it in a handler or an effect`
+
+#### Scenario: A field read in a statement
+- **WHEN** a block assigns `name = p.Name` in a statement for each person of a slice whose type has only `Name`, and shows `name`
+- **THEN** the block builds, and `Name` counts as read
+
+### Requirement: Initializers of if and switch
+The initial statement of an `if`, of an `else if` and of a `switch` SHALL be
+translated as a statement of the body and written inside a JavaScript block
+around the node's chain, so that its locals are scoped as Go scopes them: the
+initializer of an `else if` opens one more scope, and a local shadows the
+block's own of the same name only inside the chain.
+
+#### Scenario: Scopes of a chain
+- **WHEN** a block declares `x := "outer"`, writes `if x := n * 2; x > 10 {...} else if y := x + 1; y < 0 {...} else {...}`, shows `x` after the chain, and writes `switch k := n % 3; k`
+- **THEN** the block builds, the `x` after the chain is the block's, and the browser's markup equals the server's (`Initializers`)
+
+#### Scenario: An initializer with several values
+- **WHEN** a block's `if` has the initializer `a, b := 1, 2`
+- **THEN** generation warns `has an initializer the browser cannot run: a, b := 1, 2 assigns several values in one statement: write one assignment per statement`
+
+### Requirement: Loops that are not a range over a slice
+A `for range n`, `for i := range n`, `for cond { }` and the three-clause `for`
+SHALL build; the initial statement of a three-clause `for` SHALL be written in a
+JavaScript block around the loop and its post statement in the loop's header
+after the body, and each iteration's handler SHALL capture its own
+variables, as Go gives them. Such a loop SHALL never be a list of rows: when
+what it reads changes, the whole block renders again, and its rows need no
+key; a row a visitor can focus in a loop without one SHALL warn as a row of a
+slice does. A `range` over a map,
+a string, a channel or a function SHALL stop the block, with `has a for loop
+the browser cannot run: ` and the translator's message, which says what to
+write instead.
+
+#### Scenario: Four loops
+- **WHEN** a block loops `for range n`, `for i := range n`, `for i := 0; i < n; i++` with a handler that sets `picked` to `i`, and `for k > 0` with `{{ k-- }}`, for `n` of 0, 1, 3 and -2
+- **THEN** the block builds, each handler captures its own `i`, and the browser's markup equals the server's (`Loops`)
+
+#### Scenario: Not a list of rows
+- **WHEN** the package `statements` is generated and its `Counted` is read
+- **THEN** its loops write `for (let i2 = 0n; i2 < s2; i2++)`, the three-clause and the condition forms, with no row list, and a button with a handler in the three-clause loop warns `this loop's rows have no data-templstack-key or id: when the list changes, rows are matched by position, so typed text and focus may move to another item`
+
+#### Scenario: A range over a map
+- **WHEN** a block ranges over a `map[string]int`
+- **THEN** generation warns `has a for loop the browser cannot run: range loop over map[string]int is not supported in a reactive expression: a map's order differs between runs; range a slice in the order wanted`
+
+### Requirement: class with a list of items
+`class={ items }` SHALL build when each item is a `string`, a `[]string`,
+`templ.KV(name, on)` with a string name and a bool flag, or `templ.Classes`
+of those, nested to any depth, with no spread. The browser SHALL write the
+attribute as templ does, through `b.cls` over `[name, on]` pairs: always
+`class="..."`, also when empty, the last flag of a name winning, each name
+that is on written once at its first place, names escaped. The attribute name
+SHALL be written `class` in lower case. Any other item SHALL stop the block
+with its type and what to write instead, and `style={ ... }` SHALL stop it
+with what to write instead.
+
+#### Scenario: Items of every kind
+- **WHEN** a block writes `class={ s }`, `class={ "btn", s, templ.KV("active", on.Get()), names, templ.KV(s, !on.Get()) }`, a nested `templ.Classes`, and an empty `class={ }`
+- **THEN** the block builds and the browser's markup equals the server's for every `s` and every list (`Classes`)
+
+#### Scenario: A named string type
+- **WHEN** an item is `t` of the type `tone`, based on string
+- **THEN** generation warns `writes class item t of type classes.tone: templ writes it as --templ-css-class-unknown-type; convert it, string(t)`
+
+#### Scenario: A CSS class and a KeyValue that is no call
+- **WHEN** an item is `templ.Class("x")`, or a variable of type `templ.KeyValue[string, bool]`
+- **THEN** the warnings say `writes class item templ.Class("x") of type templ.CSSClass: use a class of the stylesheet` and `writes class item kv of type templ.KeyValue[string, bool]: write a string, a []string, templ.KV(string, bool) or templ.Classes of those, each in the list`
+
+#### Scenario: A map
+- **WHEN** an item is `map[string]bool{...}`, in the block or in a component of another file it calls
+- **THEN** generation warns `writes class item map[string]bool{…} of type map[string]bool: write templ.KV(name, on) per class`, naming the callee's place for a callee
+
+#### Scenario: The attribute written as Class
+- **WHEN** a block writes `Class={ ... }`
+- **THEN** generation warns `writes Class={ ... }: write the name class in lower case`
+
+#### Scenario: style
+- **WHEN** a block writes `style={ ... }`
+- **THEN** generation warns `writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class`
+
+### Requirement: Keep in a block
+A block SHALL build with `Keep` in its body; a page's view SHALL not (see
+`page-views`).
+
+#### Scenario: Keep in a block
+- **WHEN** a block's element carries `{ Keep()... }`
+- **THEN** the block builds (`Markers`)
+
+### Requirement: Children of a component call
+A block or a page's view that calls a component of the module with children
+SHALL build: the children SHALL be written with the caller's builder, as a
+function handed to the callee as its last parameter when the callee's tree
+writes `{ children... }`, so the children keep the caller's locals, captures
+and markers and render where, and as often as, the callee writes them,
+zero times included. A callee that never writes its children SHALL not have
+them built, and what they read SHALL stop nothing and be published nowhere.
+Children inside children, forwarded children, a call with children in a keyed
+row and a component of another package SHALL build. A callee's `{ children...
+}` SHALL be written as the call of that parameter.
+
+#### Scenario: Children with state
+- **WHEN** a block calls `@card(s) { {{ m := State(ctx, 2) }} <i>{ m.Get() } { s }</i> }`
+- **THEN** the browser renders what the server renders, byte for byte, with the server's state identities
+
+#### Scenario: Children rendered a number of times
+- **WHEN** a component writes its children `n` times and is called with `n` of 0, 1, 2 and 3
+- **THEN** the browser renders what the server renders for each
+
+#### Scenario: Children forwarded
+- **WHEN** a component forwards its children to a second component's
+- **THEN** the browser renders what the server renders
+
+#### Scenario: Children in rows
+- **WHEN** a keyed row calls a component with children
+- **THEN** the browser renders what the server renders
+
+#### Scenario: Children of a callee that never writes them
+- **WHEN** a block calls `@plain(s) { <p>never</p> }`, `plain` never writing `{ children... }`
+- **THEN** no warning is made for the children, and what they read does not stop the block
+
+#### Scenario: Children of another package
+- **WHEN** a block calls `@kit.Panel(s) { ... }`, `Panel` of another package of the module writing its children
+- **THEN** the browser renders what the server renders
+
+### Requirement: Component values
+A value of type `templ.Component` that is a call of a template of the module
+made as a value, `templ.NopComponent`, or a parameter or a local of the
+template that holds one of these, SHALL build as a function of the builder:
+passed to a component, declared with `{{ v := icon(s) }}` and rendered with
+`@v`. The arguments of a call made as a value SHALL be evaluated where the
+value is made, as Go evaluates them, and its render SHALL happen where the
+value is rendered, without children. A component value of another package
+SHALL build too. Otherwise the block SHALL stop: a component value from
+outside the block or the view (`passes c, a templ.Component from outside
+the block or the view: make the component value inside it`), one written in
+Go (`calls goIcon, a component written in Go`), and one rendered with children (`calls ic with
+children`).
+
+#### Scenario: Made, passed, declared and rendered
+- **WHEN** a block makes `{{ m := mark(s) }}`, passes it and `mark("lit")` to a component that renders its value twice, and renders `@m`, `@templ.NopComponent` and `@holder(kit.Badge(s), "kit")`
+- **THEN** the browser renders what the server renders
+
+#### Scenario: A value from outside
+- **WHEN** a block renders `@c`, `c` a parameter of the template around it of type `templ.Component`
+- **THEN** the block stops with `passes c, a templ.Component from outside the block or the view: make the component value inside it`
+
+#### Scenario: A component written in Go
+- **WHEN** a block passes `goIcon()`, a function that returns a `templ.Component`
+- **THEN** the block stops with `calls goIcon, a component written in Go`
+
+#### Scenario: A value with children
+- **WHEN** a block renders `@ic { <b>c</b> }`, `ic` a component value
+- **THEN** the block stops with `calls ic with children`
+
+#### Scenario: Children written by hand
+- **WHEN** a block writes `{{ kids := templ.GetChildren(ctx) }}` or `@templ.GetChildren(ctx)`
+- **THEN** the block stops with `calls templ.GetChildren: write { children... } where the children go`
+
+#### Scenario: The template's own children
+- **WHEN** a block or a page writes `{ children... }` of the template around it
+- **THEN** the block stops with `renders { children... }`
+
+### Requirement: Element references and derived values
+`Ref` SHALL be declared in a block or a page's view where the server declares
+it, taking its identity from the one counter `State`, `Ref` and `Derived`
+share, in call order, so a view counts them as the server does and a block
+adopts the identities its end comment lists. `{ r.Attr()... }` SHALL be
+written where it is spread, or passed on to a component that spreads it; a
+second placement of one ref in a render SHALL throw, as the server's `Attr`
+panics. `Derived(ctx, expr)` SHALL be declared with its expression's key
+and captures. A `Derived` that reads no state SHALL stop the block (`declares a
+derived value that reads no state: write {{ x := expr }}`) and generation
+SHALL warn that it stays a constant.
+
+#### Scenario: Refs in a block, a row and a component
+- **WHEN** a block declares refs before and after state, places one declared outside it, forwards one to a component, acts on them from handlers, declares one in each keyed row and calls a component that declares one twice
+- **THEN** the browser renders what the server renders, with the server's identities in `data-ts-ref`
+
+#### Scenario: Derived values
+- **WHEN** a block declares derived values outside and inside it, between states, and reads them in text, an attribute, a condition and children
+- **THEN** the browser renders what the server renders, and a derived value the view rendered recomputes as the server's does
+
+#### Scenario: A ref placed twice
+- **WHEN** one ref's `Attr` is placed twice in one render
+- **THEN** the render throws
+
+#### Scenario: A derived value that reads no state
+- **WHEN** a block declares `{{ d := Derived(ctx, 5) }}`
+- **THEN** the block stops with `declares a derived value that reads no state: write {{ x := expr }}` and generation warns `this derived value reads no state, so it never changes; it stays a constant`
+
+### Requirement: Attributes as values
+A `templ.Attributes` literal with constant keys SHALL be compiled at
+generation to the attribute text templ's `RenderAttributes` writes: the keys
+sorted by their bytes, each value escaped and, for a key in the URL context
+(`href`, `src`, `action`, `xlink:href`, ... in any case), sanitized; `false`
+and `nil` dropped, `true` a bare name, `templ.KV(s, on)` written as `s` when
+`on`; the values evaluated in the order written. A value of `string`, `int`,
+`float64`, `bool`, `templ.SafeURL` or `templ.KV(string, bool)` SHALL build. A
+value of type `templ.Attributes` or `templ.Attributer` (a ref's `Attr`, a
+literal, `Join` of attributes, a handler or a trigger of package `on`, a local
+or a parameter of the template) SHALL be attribute text, made where Go makes
+the value and written where it is spread, passed on to a component or
+declared. A block SHALL stop at a map or attributes from outside the block or
+the view (`uses m, attributes from outside the block or the view: a map does
+not travel; write the templ.Attributes literal inside it`), a key that is not a
+constant (`spreads templ.Attributes with the key k: write each key as a
+constant attribute name`), a key in the event, style, `srcset`, `srcdoc` or
+animation context (`spreads templ.Attributes with the key "onclick", an
+attribute in the event context: use a handler of package on`), a value of
+another type (`spreads templ.Attributes with the key "data-l" of type level,
+which templ skips or the browser cannot write: give it a string, an int, a
+float64, a bool, a templ.SafeURL or templ.KV(string, bool)`) and any other
+spread (`spreads templ.Attributes`).
+
+#### Scenario: Every kind of value
+- **WHEN** a block spreads a literal with a string, a bool, an int, a float, `false`, `templ.KV`, `nil`, URL keys by name and in upper case, a `templ.SafeURL` and an empty literal, a local spread, and a literal passed on to a component that spreads it
+- **THEN** the browser renders what the server renders for each argument of the cases
+
+#### Scenario: A map from outside
+- **WHEN** a block passes `m`, a parameter of type `templ.Attributes`, to a component
+- **THEN** the block stops with `uses m, attributes from outside the block or the view: a map does not travel; write the templ.Attributes literal inside it`
+
+#### Scenario: A key that is no constant
+- **WHEN** a block spreads `templ.Attributes{k: "v"}`, `k` a parameter
+- **THEN** the block stops with `spreads templ.Attributes with the key k: write each key as a constant attribute name`
+
+#### Scenario: A key in the event context
+- **WHEN** a block spreads `templ.Attributes{"onclick": "x()"}`
+- **THEN** the block stops with `spreads templ.Attributes with the key "onclick", an attribute in the event context: use a handler of package on`
+
+#### Scenario: A value of a named type
+- **WHEN** a block spreads `templ.Attributes{"data-l": lvl}`, `lvl` of the module's type `level`
+- **THEN** the block stops with the text that lists the types a value may have
+
+#### Scenario: Join
+- **WHEN** a block spreads `Join(templ.Attributes{"a": "b"})` on an element
+- **THEN** the block builds, and writes the attribute text of its parts in order
+
+### Requirement: Generic components
+A call of a generic component of the module, in the package or in another,
+SHALL have one verdict whether its type arguments are inferred or written,
+and SHALL build when the component's body builds, with one form for every
+type argument: JavaScript has no types. A parameter or a local whose type
+holds a type parameter SHALL only be passed on, as it is, to a component's
+argument; any other use of it, the text of a value, its translation or its
+descriptor, SHALL stop every call at the body (`reads v of type T, which
+holds a type parameter: a generic component may only pass such values on to a
+component`), for a component of another package with the call's text as
+written (`calls kit.Boxed[int], whose body reads ...`). A `ui.Form[T]` SHALL
+be the exception: a generic component SHALL read `Error`, `Pending` and
+`Failed` of it and spread `Attrs` and `ErrorFor`, since what the builder writes
+for them depends on the form's name and errors, not on `T`, so one form serves
+every `T`. `Values` of such a form yields a `T` and SHALL stop as any other use,
+and a spread of `Field` SHALL stop with `spreads f.Field(name) of ui.Form[T], a
+form whose type holds a type parameter: the input's kind depends on the field's
+type, which a generic component does not know; spread the field in a component
+of the form's own type`.
+
+#### Scenario: Calls that build
+- **WHEN** a block calls `@tag("a", 1)`, `@tag[string]("b", "x")`, `@kit.Tag("c", 1)`, `@kit.Tag[string]("d", "x")` and a component that passes its value on
+- **THEN** the block is built, with no warning, and its browser render equals the server's for `Generics`
+
+#### Scenario: A body that reads the value
+- **WHEN** a block calls `@boxed(1)`, `@boxed[int](1)`, `@kit.Boxed(1)` or `@kit.Boxed[int](1)`, whose body writes `fmt.Sprint(v)`
+- **THEN** each call stops with the type parameter's text and the place of the body, the calls of another package naming `kit.Boxed` or `kit.Boxed[int]`
+
+#### Scenario: A field helper over two form types
+- **WHEN** `OptionsField[T]` reads `f.Error`, `f.ErrorFor`, `f.Pending` and `f.Failed` and a page uses it with forms of two types, one after a failed submission of each
+- **THEN** the page has a view and each page region equals the server's (`internal/templgen` `TestGenericForms`; `internal/coherence/pages` `TestPagesCoherence`, page `/genericforms` and its two failed submissions)
+
+#### Scenario: Field and Values
+- **WHEN** `InputField[T]` spreads `f.Field(name)` and `ValuesField[T]` reads `f.Values(initial)`
+- **THEN** each page's view stops with the message above, `Values` with `reads f of type ui.Form[T], which holds a type parameter: ...` (`internal/templgen` `TestGenericForms`)
+
+### Requirement: The stops that name their rewrite
+A block SHALL stop at a type switch with `has a type switch: switch on a
+value`, at a `fallthrough` with `has a fallthrough: list the values in one
+case, or repeat the markup`, and at `{ v }` of a value whose type has a
+`String` or `Error` method, which templ writes by calling it, with `writes {
+v }, which templ writes with T.String: write { v.String() }, or format it in
+the resource`; `{ v.String() }` of a type of the module SHALL build.
+
+#### Scenario: A type switch
+- **WHEN** a block holds `switch v := any(n.Get()).(type)`
+- **THEN** the block stops with `has a type switch: switch on a value`
+
+#### Scenario: Fallthrough
+- **WHEN** a block's `case 1:` ends with `fallthrough`
+- **THEN** the block stops with `has a fallthrough: list the values in one case, or repeat the markup`
+
+#### Scenario: A value with a String method
+- **WHEN** a block writes `{ lvl }`, `lvl` a `level` with a `String` method
+- **THEN** the block stops with `writes { lvl }, which templ writes with blockstops.level.String: write { lvl.String() }, or format it in the resource`
+
+#### Scenario: The call written
+- **WHEN** a block writes `{ l.String() }`
+- **THEN** the browser renders what the server renders for each level
+
+### Requirement: Field bindings, the leave guard and the leave triggers in a block
+A block SHALL build with `BindField(s, field, options...)` and `BindAt(s, key, field, options...)` spread on a control, in the forms the generator's rewrite chose (the field form, the content form of an element's own value, checked state, textarea or select, and `details`), with `Lazy` or `Debounce`, in keyed rows too, and with a field named by a local. It SHALL build with `ConfirmLeave(condition, message)` whose message the translator translates from constants, parameters and locals, and with `on.Leave` (with or without `on.BeforeFetch`), `on.Flash` and `on.Failure`. The browser SHALL render each as the server does: the same markup, payloads aside, and the same signal identities. A block with a `ConfirmLeave` whose message the translator cannot translate SHALL stop with `uses ConfirmLeave with a message the browser cannot compute (REASON): write the message from constants and parameters, or compute it in the resource`.
+
+#### Scenario: Field bindings
+- **WHEN** a block binds the controls of a struct state (text, number with `Debounce`, checkbox, `Lazy`, own value, textarea, select, content-editable, `details`, a field named by a local)
+- **THEN** the browser's render of the block equals the server's markup, payloads aside, with the same identities (case `FieldBinds`)
+
+#### Scenario: Fields of keyed rows
+- **WHEN** a block binds the fields of rows keyed by an `int` and by a `string`, and a key no row has
+- **THEN** the browser's render equals the server's (case `FieldBindRows`)
+
+#### Scenario: The leave guard
+- **WHEN** a block spreads `ConfirmLeave` with a condition over state, constant and computed messages, in keyed rows
+- **THEN** the browser's render equals the server's (case `Guards`)
+
+#### Scenario: The leave, flash and failure triggers
+- **WHEN** a block spreads `on.Leave`, `on.Leave(..., on.BeforeFetch)`, `on.Flash` and `on.Failure`
+- **THEN** the browser's render equals the server's (case `Triggers`)
+
+#### Scenario: A message the browser cannot compute
+- **WHEN** a block writes `ConfirmLeave(n.Get() > 30, fmt.Sprint("x"))`
+- **THEN** generation warns that the structure is rendered once, with the stop `uses ConfirmLeave with a message the browser cannot compute (calling fmt.Sprint is not supported in a reactive expression): write the message from constants and parameters, or compute it in the resource`
+
+### Requirement: A component's handles are hidden parameters
+A component that reads a procedure, a stream, a resource or a form (`ui.Form`)
+declared as a package variable of its own package, unexported ones too, SHALL
+take it as a hidden parameter of its browser form, after the builder, and
+every caller, a block or a page's view of the same package or of another,
+SHALL pass it after the form's reference. A caller of the same package SHALL
+capture the variable by its name. A handle's name is public already (it is an
+endpoint). A component that calls such a component SHALL take its handles in
+turn, also when it renders them as children of another component.
+
+#### Scenario: A procedure of the component's package
+- **WHEN** a block calls `renameButton(s)` and `renameRow(s)`, which calls it, `renameButton` reading the procedure `Rename` of its package in a handler and `Rename.Pending()` in an attribute
+- **THEN** the block builds and the browser's markup and the signals of its markers equal the server's
+
+#### Scenario: Handles in children
+- **WHEN** a block calls `renameFrame(p.Name)`, which reads `Rename`, with children that bind a field of the block's state, read `Rename.Pending()` and call `kit.Shout`
+- **THEN** the block builds and the browser's markup equals the server's
+
+#### Scenario: A form of the component's package
+- **WHEN** a block calls `signupOwn(s)`, which writes the attributes, a field, the error element and `Signups.Error("Email")` of the form `Signups` of its package and reads `Rename`, alone and as the children of `renameFrame`
+- **THEN** the block builds with the form's descriptor from the page's table, and the browser's markup and signals equal the server's
+
+#### Scenario: A page's view
+- **WHEN** the case page `/formhandles` renders on the server, its view in the browser, and its form is submitted and fails
+- **THEN** each page region, with the state identities, equals the server's, also for a component that is an island's fallback
+
+### Requirement: A handle of another package travels by its registered name
+A block or a view of one package that calls a component of another package that
+reads a handle its own package declares SHALL pass it as `templstackui.Handle("PKGPATH.name")` (package
+`ui/gen`), PKGPATH the import path of the component's package: the generated
+`templstack_forms_templ.go` of that package SHALL call
+`templstackui.RegisterHandles` from `init` with every handle the forms of its
+components read, by qualified name, so that an unexported handle needs no
+import. `Handle` SHALL panic with `ui/gen: Handle: NAME is not registered:
+generate both packages in one run (templstack generate ./...)` for a name no
+package registered.
+
+#### Scenario: An unexported procedure of another package
+- **WHEN** a block calls `kit.Shout(s)`, which reads `kit`'s unexported procedure `shout`
+- **THEN** the block passes `templstackui.Handle("PKGPATH.shout")`, `kit`'s forms file registers it, and the browser's markup equals the server's
+
+#### Scenario: The generated Go
+- **WHEN** the tree `testdata/formhandles` is generated and the root's files are type-checked
+- **THEN** they have no error, and the root's blocks and view pass `kit`'s handles by `Handle`
+
+### Requirement: A handle hidden by a variable stops the caller
+A block or a view of the component's own package that calls a component
+reading a handle SHALL stop, with `calls X, which reads H, a handle its package
+declares, which a variable of the same name hides here: rename one of them`,
+when a variable of the block's Go, in scope where the block or the view
+captures, has the handle's name.
+
+#### Scenario: A parameter named like the procedure
+- **WHEN** `Shadowed(save string)` has a block that calls `saveButton`, which reads the package's procedure `save`
+- **THEN** generation warns `reads state but is rendered once on the server; the browser cannot render it again because its body calls saveButton, which reads save, a handle its package declares, which a variable of the same name hides here: rename one of them (at app.templ:47:4)`
+
+### Requirement: A form's fingerprint covers its handles
+The fingerprint of the browser form of a component (`Forms fingerprints checked
+at start-up`) SHALL change with the list of handles the form takes, their names
+and their types, so a caller generated against another list is refused at
+start-up.
+
+#### Scenario: Another list or another type
+- **WHEN** a form's handle changes type under the same name, or the form takes one handle more
+- **THEN** each change gives another fingerprint, and the three fingerprints differ
+
+### Requirement: Attributes passed to a component
+A handler or a trigger of package `on` (`on.Click(...)`, `on.Mount`,
+`on.Visible`, `on.Close`, `on.Leave`, `on.Flash`, `on.Failure`), a ref's `Attr()`,
+`Join` of attributes (its `nil` parts dropped, a duplicate key kept in order,
+as `rx.Join`), an empty `Join()` and `nil` for a `templ.Attributes` parameter
+SHALL be passed to a component as an argument of type `templ.Attributer` or
+`templ.Attributes`, and spread by it, in a block or a page's view. The handler
+SHALL be the caller's: its table entry and captures are the caller's, and its
+marker is written where the component spreads the attributes. A component that
+joins attributes of its own (`Join(own.Attr(), attrs)`) SHALL build. A
+component that spreads `Join(...)` directly on an element SHALL build.
+
+#### Scenario: Handlers, triggers, refs and Join
+- **WHEN** a block passes `on.Click(...)`, `Join(templ.Attributes{...}, on.Click(...))`, `Join(r.Attr(), templ.Attributes{...})`, `Join()`, `Join(nil, a, b)` with a duplicate key, `on.Visible`, `on.Leave`, `Join(on.Flash(...), on.Failure(...))`, `on.Close` to a component that joins a ref of its own, and `nil` to a map parameter, also in keyed rows
+- **THEN** the browser's markup and the signals of its markers equal the server's for each argument
+
+#### Scenario: A page's view
+- **WHEN** the case page `/attrargs` passes handlers, a ref's `Attr`, `Join` with literals and duplicate keys and an empty `Join` at page level and in a block, with state declared around them
+- **THEN** each page region, with the state identities, equals the server's
+
+### Requirement: What attributes passed to a component cannot be
+Attributes that may hold a handler or a trigger (a parameter or a local made
+of one, `Join` of one) SHALL stop a block or a view when they are spread or
+passed on inside a `for` loop they were not made in (`uses a inside a for loop,
+attributes made outside it that may hold a handler or a trigger: make them
+inside the loop, or spread them outside it`), or when they are made into a
+component value (`makes a component value of X with attributes that may hold a
+handler or a trigger: call the component with @ where it renders`). A spread of
+the result of a Go function of the module SHALL stop (`spreads F(), attributes a
+Go function makes: write the templ.Attributes literal in the template`).
+`BindField`, `BindAt` and `ConfirmLeave`, and `Bind` and `BindGroup`, passed to
+a component or to `Join` SHALL be an error at generation, as an unsupported
+form of a handler is: `Bind cannot stand in Join or be passed to a component:
+its form depends on the element it is spread on, which the generator does not
+see there; spread it directly on the element, and pass a component the signal`,
+`BindField cannot stand ...`.
+
+#### Scenario: Used in a loop it was not made in
+- **WHEN** a block ranges over a list and spreads `a`, made outside the loop from `on.Click`
+- **THEN** the block stops with `uses a inside a for loop, attributes made outside it that may hold a handler or a trigger: make them inside the loop, or spread them outside it`
+
+#### Scenario: A Go function's result
+- **WHEN** a block spreads `linkAttrs()`, a function of the module that returns `templ.Attributes`
+- **THEN** the block stops with `spreads linkAttrs(), attributes a Go function makes: write the templ.Attributes literal in the template`
+
+#### Scenario: Made into a component value
+- **WHEN** a block makes a component value of `attrsArg(m)` with attributes that may hold a handler
+- **THEN** the block stops with `makes a component value of attrsArg with attributes that may hold a handler or a trigger: call the component with @ where it renders`
+
+#### Scenario: A field binding passed to a component
+- **WHEN** a template writes `@Box(BindField(person, "Email"))` or `@Box(Join(BindField(person, "Email")))`, or passes a `Bind`, a `BindGroup`, a `Class`, a `Style`, a `Keep` or a `ConfirmLeave` to `Box`
+- **THEN** generation fails at the argument, with the message of the construct
+
+### Requirement: A component in a field of a struct stops
+A block or a view SHALL stop at `@o.Actions`, a `templ.Component` held in a field
+of a struct that is neither a parameter nor a local holding a struct built at a
+call of a component (`shard-handles-functions-and-structs-in-views` makes
+those build), with `renders o.Actions, a templ.Component in a field of a struct,
+which the browser cannot hold: pass the component as the children of the call,
+or as an argument of its own`.
+
+#### Scenario: Actions in an options struct
+- **WHEN** a block renders `@shownOptions.Actions`, `shownOptions` a package variable of a struct type with a `templ.Component` field
+- **THEN** the block stops with the message above and the warning names the place of the render
+
+### Requirement: ui.Styles and ui.Scripts stop a block or a view
+`ui.Styles` and `ui.Scripts` in a block, in a page's view or in a component they
+call SHALL stop it, with `calls ui.Scripts, which belongs to the head of a
+layout or of the framework's document` (`ui.Styles` likewise); any other
+component of package `ui` the browser cannot render (such as `ui.Script`) SHALL
+stop it with `calls ui.Script, a component of package ui the browser cannot
+render`. The stop SHALL be of its own class in `-explain=all`: `uiHead` and
+`uiComponent`, not `head`.
+
+#### Scenario: ui.Scripts in a block
+- **WHEN** a block calls `@ui.Scripts()`
+- **THEN** the block stays on the server and generation warns that its body calls ui.Scripts, which belongs to the head of a layout or of the framework's document
+
+### Requirement: A shard is a handle of a component's form
+A component that reads a shard (`ui.NewShard0` to `ui.NewShard3`) declared as a
+package variable of its own package, unexported or not, SHALL take it as a
+hidden parameter of its browser form, as it takes a procedure or a resource,
+and `Refresh` in a handler, `Pending()` and `Failed()` SHALL be read from it. A
+shard passed to a component as an argument (`busy(results)`, a parameter of type
+`ui.Shard1[...]`) SHALL be a handle the callee reads in turn. A block or a view
+SHALL pass a shard of its own package by the name its declaration gives
+(`var results = ui.NewShard1("pkg.results", Results)`, or `rows = ui.NewShard1(...)`
+assigned once in a `func init`), not by its variable: the file's `init`, which
+registers a view, may run before the `init` that assigns a shard whose component
+refers to it. On the wire a shard SHALL be its name, and the browser SHALL reach
+every instance of the shard on the page by it, the islands a view placed
+included. A component of another package that reads
+its own package's unexported shard SHALL be passed it by the registry its
+package's forms file fills (`RegisterHandles`), which holds the shard's name for
+the same reason. A block or a view that holds a shard whose declaration the generator
+cannot read (one made by a function) SHALL stop with `holds the shard X, whose
+declaration the generator cannot read: declare it in its package as var X =
+ui.NewShardN("name", Component, options), or assign it so once in a func init`.
+
+#### Scenario: Handles in a block
+- **WHEN** a block reads `panelShard.Pending()` and `Failed()`, calls `panelShard.Refresh()` and `laterShard.Refresh()` in a handler, passes `panelShard` to `shardBusy` and calls `shardSpinner`, which reads it as a hidden handle
+- **THEN** the block builds and its markup and signals equal the server's (`internal/coherence/blocks` `TestBlocksCoherence`, cases `ShardHandles`)
+
+#### Scenario: A block inside a view
+- **WHEN** the page `Blocked` has a block that reads `results.Failed()`
+- **THEN** the page has a view with no stop (`internal/templgen` `TestShardHandles`)
+
+#### Scenario: A shard made by a function
+- **WHEN** a page reads `wrapped.Failed()`, `wrapped` being `makeShard()`
+- **THEN** its view stops with the message above, at the place of the read (`internal/templgen` `TestShardHandles`)
+
+### Requirement: Function values as component arguments
+A block or a view SHALL accept, as the argument of a component's parameter of a
+function type (`link func(page int) string`), a function of the module named by
+itself, a function literal, or a function parameter of the component around the
+call passed on (`transpile.FuncValue` translates it). The caller SHALL pass the
+translated function applied to its captures, and the component's form SHALL call
+its parameter as a local, in a loop too. A capture of a literal SHALL be a value
+of the browser's own render (the page's values and state): a function value
+SHALL never cross the wire, so one that a block would capture (a block of the
+callee reading the parameter), a view's parameter or handle would carry, or a
+marker's expression would hold SHALL stop the block or the view with `capturing
+link of type func(page int) string is not supported in a reactive expression; a
+function reaches the browser only where the browser renders the template
+(docs/pageviews.md): elsewhere pass its result, as link(p), computed where the
+server renders`. A call that stops this way in a component of another package
+SHALL name it (`calls kit.Toggled, whose body has an expression the browser
+cannot run: ...`).
+
+#### Scenario: A function in a block and in a view
+- **WHEN** a block passes `pageLink`, a literal over a local and a literal over the URL state to `Pager`, and a literal that `Framed` passes on to `Pager`, which calls it in a loop
+- **THEN** the block builds, the browser's markup equals the server's with and without the URL state, and the view of the page that does the same has no stop (`internal/coherence/blocks` `TestBlocksCoherence`, cases `FuncArgs`; `internal/coherence/pages` `TestPagesCoherence`, pages `/funcargs` and `/funcargs?page=4`; `internal/templgen` `TestFuncArgs`)
+
+#### Scenario: A function a block would capture
+- **WHEN** a page calls `kit.Toggled(pageLink)`, whose block reads `link(1)` under a state
+- **THEN** the page's view stops with the message above, naming `kit.Toggled` and the place in the callee (`internal/templgen` `TestFuncArgs`)
+
+### Requirement: A component reads another package's exported handle
+A component that reads an exported procedure, stream, form, resource or shard of
+another package (`kit.Rename`, `kit.Feed`) SHALL take it as a hidden parameter
+of its form, as a handle of its own package. Every caller, a block or a view of
+any package, SHALL pass it by its variable through an import of that package of
+the generated code's own (`templstackh0`, written only where the code names it;
+a file that does not import the package imports it): an exported variable is
+visible everywhere and set by its package's `init` before the caller's. The
+package of the component SHALL list such a handle, by its qualified name, in the
+registry its forms file fills (`RegisterHandles`), shards among them. A caller
+behind a middleware that guards code of the callee's package SHALL stay refused
+as for any handle.
+
+#### Scenario: A view of another package, and of the component's own
+- **WHEN** `Home` calls `page.Renamer` and `page.Watcher`, which read `kit.Rename` and `kit.Feed`, and `page.Local`, in a file of `page` that does not import `kit`, calls `Renamer`
+- **THEN** the view of `Home` is registered with `templstackh0.Rename, templstackh0.Feed` and that of `Local` with `templstackh0.Rename`, each with an import of `kit` of the generated file's own, and every package's generated Go type-checks (`internal/templgen` `TestForeignHandles`)
+
+#### Scenario: Rendered in the browser
+- **WHEN** the case page `/foreignhandles` renders on the server and its view in the browser
+- **THEN** each page region, with the state identities, equals the server's (`internal/coherence/pages` `TestPagesCoherence`, page `/foreignhandles`)
+
+#### Scenario: A guarded callee
+- **WHEN** a page of `public` calls `reader.Busy`, whose package is behind the middleware of `admin`
+- **THEN** its view stops with `calls reader.Busy, whose expressions are behind the middleware of ...admin, which is not the code group of the page's view` (`internal/templgen` `TestForeignHandles`)
+
+### Requirement: A struct of components written at a call builds
+A component's parameter of a struct type that holds components among its fields
+SHALL take a struct literal written at the call of a block or a view
+(`@Modal(ModalOptions{Title: "t", Actions: Buttons(), Footer: templ.NopComponent})`),
+every component field given, in any order, a component call or
+`templ.NopComponent`, the value fields translated as the translator makes a
+struct; a value field left out SHALL be filled with its zero (`transpile.ZeroValue`:
+`0n`, `""`, `({X: 0n, Tags: []})` for a struct, a map refused). The callee SHALL
+render a component field (`@o.Actions`), pass it or the whole struct on, and read
+its value fields. Such a struct SHALL never cross the wire: it SHALL be rendered
+only where it was built. A block or a view SHALL stop at a call that leaves a
+component field out (`builds kit.ModalOptions without Actions, a component it
+holds: give every component field at the call`), at a struct built in a variable
+and passed (the translator's refusal of the composite literal with the field
+`ModalOptions.Actions of type templ.Component`) and at a callee that compares a
+part with `nil` (`calls kit.Checked, whose body has an expression the browser
+cannot run: capturing o.Actions of type templ.Component is not supported in a
+reactive expression; read a field of it, or pass a value, a signal, a form, a
+procedure, a shard or an element reference`). A struct holding components passed
+other than as a literal at the call, one with an embedded or unexported field,
+and one with a value field of a type the browser cannot hold SHALL stop with
+`passes opts, a struct holding components, which the browser builds only at the
+call: write the struct literal in the call, as kit.ModalOptions{...}`, `passes a
+T, a struct holding components with an embedded or unexported field: give the
+component a struct of exported fields` and `builds T, whose field F has a type
+the browser cannot hold: give the component a struct of values and components`.
+A `templ.Component` in a field of any other struct SHALL stop as before.
+
+#### Scenario: Options built at the calls
+- **WHEN** a page and a block build `kit.ModalOptions` at their calls of `kit.Modal`, with component calls and `templ.NopComponent`, which `Modal` renders as `@o.Actions`, passes to `frame` and passes on whole to `footer`
+- **THEN** the page's view and the block build, and the browser's markup equals the server's (`internal/templgen` `TestStructComponents`; `internal/coherence/blocks` `TestBlocksCoherence`, cases `StructComponents`; `internal/coherence/pages` `TestPagesCoherence`, page `/structs`)
+
+#### Scenario: The stops
+- **WHEN** a page leaves `Actions` out, builds the options in a variable, or calls `kit.Checked`, which compares `o.Actions` with `nil`
+- **THEN** each page's view stops with its message above (`internal/templgen` `TestStructComponents`)
+
+#### Scenario: The zero of a value type
+- **WHEN** `ZeroValue` is asked for `int`, `string`, a struct of an `int` and a `[]string`, and a map
+- **THEN** it returns `0n`, `""` and `({X: 0n, Tags: []})`, and refuses the map (`internal/transpile` `TestZeroValue`)
+
+### Requirement: A file's URL in a block, a view or a component
+A block, a page's view or a component's form SHALL write `SET.URL("name")`, in
+an attribute or in text, as `$.file(ID)` (`The URL of a file of a set`) when the
+set is a package variable of the package or of another and the name is a
+constant. The generated file that writes the call SHALL register the pair from an
+`init` of its own, `templstackui.RegisterFile("ID", assets.Static, "logo.png",
+"PKGPATH/app.templ:18:23")`, once per identity, for each file its browser code
+names: its expression table, its pages' views, and the forms of its components,
+which other files and packages copy: a component of another package that writes
+the call SHALL register it in its own file, and a page that calls it SHALL copy
+its form with the same identity. A form that stops (one that reads `ctx`)
+registers nothing, since no browser code names the file. A block or a view whose
+name is not a constant SHALL stop with the translator's message and the rewrite;
+a set that is not a package variable keeps the translator's refusal.
+
+#### Scenario: A view and a block
+- **WHEN** `Home`'s view names `assets.Static.URL("logo.png")` and `static.URL("app.css")` and calls `kit.Card`, whose form names `kit`'s `card.png`, and `Toggle`'s block names the first and `static.URL("doc.pdf")`
+- **THEN** both build with `$.file(ID)`, `app_templ.go` registers the four files, `kit`'s file registers `kit`'s, and the generated Go type-checks (`internal/templgen` `TestFileURLs`)
+
+#### Scenario: A name that is not constant
+- **WHEN** a view names `assets.Static.URL(name)` and a block `static.URL(name)`, `name` a local, and a block calls `set.URL("logo.png")`, `set` a parameter, and a component that reads `ctx` names a file
+- **THEN** the first two stop with the rewrite, the third with the translator's refusal, the fourth registers nothing (`internal/templgen` `TestFileURLs`)
+
+#### Scenario: Rendered in the browser
+- **WHEN** blocks name files of the package's set and of another, with names the address escapes (`a b.css`, `ü/x&y.svg`), and the page `/files` does the same in its view
+- **THEN** the browser's markup equals the server's byte for byte, the addresses being those the server's `URL` gives (`internal/coherence/blocks` `TestFilesCoherence`; `internal/coherence/pages` `TestPagesCoherence`, page `/files`)
+
+#### Scenario: The example
+- **WHEN** `examples/files`'s page names `assets.Static.URL("...")`
+- **THEN** its verdict is `SSR+CSR` (`cmd/templstack` `TestExamplesExplainAll`)
+
+### Requirement: A value written through a Format method stops a block
+The server writes `{ v }` and an attribute's `{ v }` with `fmt.Sprint`, which
+calls a `Format` method before `String` or `Error`. A block that writes a value
+of a type with a `Format` method (in text, in an attribute, in a URL, from a
+row's variable, as the result of a call such as `Hex(len(s))` or `Shown(s ==
+"")`) SHALL stop, with `has no text the browser writes as fmt does`.
+
+#### Scenario: Values of a type with Format
+- **WHEN** a block writes `{ Masked(s) }`, `title={ Masked(s) }`, `href={ Masked(s) }`, `{ Hex(len(s)) }`, `data-on={ Shown(s == "") }` or `id={ Masked(s) }` inside a loop over `ss`
+- **THEN** each block stays on the server with a warning that holds `has no text the browser writes as fmt does` and no block is built for them (`internal/templgen` `TestBlockContextStops`)
+
+### Requirement: A reactive attribute's name follows the shared rule on every side
+A reactive attribute's name SHALL be refused by one rule, the shared table's
+`boundAttributes`, on the three sides that read it: `rx/ref`'s name check at
+render, the generator and the browser (`mayBind`, the builder's `b.attr` and
+`b.attrValue`). `srcdoc` SHALL be refused by its local name (`data-srcdoc`,
+`x:srcdoc`, in any case), and a name that is no attribute name (a space, `=`,
+`>`, a quote, a slash, a backtick, `&`, `<`, an empty name) SHALL be refused,
+so a name one side writes and another refuses never makes a page that renders
+on one side only. The generator SHALL also stop a block whose marker's attribute
+templ writes in a context of its own (event, style, `srcdoc`, `srcset`, the
+animation attributes) instead of the default or URL context.
+
+#### Scenario: The shared table
+- **WHEN** each name of the shared table's `boundAttributes` is given to the generator's attribute check
+- **THEN** the check agrees with the table's `valid` (`internal/templgen` `TestAttrProblemFollowsTheSharedTable`)
+
+#### Scenario: Names templ writes in another context
+- **WHEN** `onclick`, `hx-on:click`, `style`, `srcdoc`, `data-srcdoc`, `x:srcdoc`, `srcset`, `to`, `from`, `values` and `by` are given on a plain element and on `<set>` and `<animate>`
+- **THEN** the generator refuses each that templ writes in a context other than the default and the URL (`internal/templgen` `TestAttrProblemCoversTheContexts`), and a block with `srcdoc={ s }`, `SRCDOC={ s }`, `data-srcdoc={ s }` or `templ.Attributes{"srcdoc": s}` stays on the server with `writes an attribute in the srcdoc context` (`internal/templgen` `TestBlockContextStops`)
+
+#### Scenario: The builder
+- **WHEN** the builder is given a name of the table's `boundAttributes`, a name with a space, `=`, `>`, a quote, a slash, a tab, `<`, a backtick or `&`, `onclick` or `srcdoc`
+- **THEN** a valid name is written as ` name="..."` and each other throws an error that names `rx.Attr` (`browser` `blockRender.attrnames.test.mjs`: `a name rx.Attr takes is written, one it refuses throws`, `a name that would change the element's structure is never written`)
+
+### Requirement: A form's Field and ErrorFor need a path the generator checked
+The server's `Field` and `ErrorFor` refuse a path the form's input lacks; the
+browser knows a path's grammar only. A block or a view that spreads `Field` or
+`ErrorFor` of a form with an input type SHALL build only when the path is a
+constant or `f.Name` with constant rows and field (`f.Name("Items", len(n),
+"Title")` counts, `f.Name(name, 0, "Title")` does not), for `ErrorFor` and for
+`Field` of every kind of control (text, select, textarea, password, hidden). A
+generic helper whose form type holds a type parameter has no input type
+there and SHALL keep its parameters' paths. Otherwise the block stays on the
+server with `with a path the generator cannot follow: write a constant path, or
+f.Name with constant parts`.
+
+#### Scenario: Paths that build
+- **WHEN** a block spreads `Signups.ErrorFor("Email")`, `ErrorFor("Items.3.Title")`, `ErrorFor(Signups.Name("Items", len(name), "Title"))`, `Field("Email")` on a select, `Field(Signups.Name(...))` on an input, or passes the form and `name` to a generic helper
+- **THEN** each block is built (`internal/templgen` `TestBlockFormPaths`)
+
+#### Scenario: Paths that stop
+- **WHEN** a block spreads `ErrorFor(name)`, `ErrorFor("Em" + name)`, `ErrorFor(Signups.Name(name, 0, "Title"))`, `Field(name)` on an input, a select, a textarea, a password input or a hidden input, `rf.ErrorFor(name)` of `Signups.At("k")`, or calls a helper of a concrete form with `name`
+- **THEN** each block stays on the server and its warning holds `with a path the generator cannot follow: write a constant path, or f.Name with constant parts` (`internal/templgen` `TestBlockFormPaths`)
+
+### Requirement: The blocks coherence suite covers the URL rule, styles and hostile text
+The blocks coherence suite SHALL render, in the browser and on the server, the
+cases `URLNames` and `StyleText` and the hostile cases, and each block's markup
+SHALL equal the server's byte for byte and its signals those its markers name.
+`URLNames` writes each text into attributes that hold a URL by each part of the rule
+(the list of names after the `data-` or namespace prefix is cut, or a name that
+holds `src`, `uri` or `url`, in any case; `cite`, `poster`, `xmlns:`) and into ones
+that do not; `StyleText` writes it as the value of a property and of a custom
+property. The texts SHALL include a safe scheme in upper and mixed case
+(`HTTPS://Example.com/a?b=c`, `MailTo:a@b.c`), a colon after a slash (`a/b:c`), and,
+one character of a style's value each, a function (`url(x)`), a second declaration
+(`red;blue`), an escape, a star, a slash, a priority, a list and a quote, so that a
+renderer that lets one through, that compares a scheme by case, or that lacks one
+part of the URL rule SHALL fail. The hostile cases (`view/hostile`) SHALL write constant
+text, comments, names, attribute values and Go constants that would end a JavaScript
+string, a template literal, a comment or a script element, locals named as
+JavaScript's reserved words, every spelling of a URL attribute, and row keys from
+data (the separator and the prefixes of the browser's slots, an empty key, a key
+twice, keys in the children of a call); the table of the cases SHALL be
+JavaScript the browser parses. Every hostile case SHALL build (none is rendered once
+by the server, which would compare nothing) and its generated files SHALL be
+current, with no character outside a string escape in the table's text that would
+end a line or a string of it.
+
+#### Scenario: URL names and style values
+- **WHEN** `URLNames` and `StyleText` are rendered for each text of the suite
+- **THEN** the browser's markup and signals equal the server's (`internal/coherence/blocks` `TestBlocksCoherence`: cases `URLNames`, `StyleText`)
+
+#### Scenario: Hostile cases
+- **WHEN** the cases `Static`, `Constants`, `Contexts`, `Names`, `Keys` and `RowsInChildren` are rendered for each hostile text and key list
+- **THEN** each block has one region whose browser markup equals the server's and whose signals match (`internal/coherence/blocks` `TestHostileCoherence`)
+
+#### Scenario: The cases build and are current
+- **WHEN** `view/hostile` is generated
+- **THEN** it has no warning, every generated file equals the one on disk (`run templstack generate internal/coherence/blocks/view/hostile` otherwise), and the table holds no character outside a string escape that is below U+0020 (except a tab) or above U+007E (`internal/coherence/blocks` `TestHostileCasesBuildAndAreCurrent`)

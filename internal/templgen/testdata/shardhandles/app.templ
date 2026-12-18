@@ -1,0 +1,47 @@
+package shardhandles
+
+import (
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/shardhandles/kit"
+)
+
+templ Results(q Signal[string]) {
+	<p>{ q.Get() }</p>
+}
+
+templ Panel() {
+	<p>panel</p>
+}
+
+templ Rows(n Signal[int]) {
+	<button { on.Click(func() { rows.Refresh() })... }>{ n.Get() }</button>
+}
+
+// Home holds shard handles: Refresh in handlers, Pending and Failed read
+// in the template (rows, assigned in init, by the name of its assignment), results passed to busy, spinner reading results itself,
+// and kit.Status reading kit's unexported shard feed through the registry.
+//
+//templstack:page
+templ Home() {
+	{{ q := State(ctx, "go") }}
+	<button class="again" { on.Click(func() { panel.Refresh() })... }>again</button>
+	<span hidden?={ !results.Pending() }>searching</span>
+	<span class="failed">{ results.Failed() }</span>
+	<em>{ rows.Failed() }</em>
+	@results.Defer(q, nil)
+	@panel.Component()
+	@busy(results)
+	@spinner()
+	@kit.Status()
+}
+
+templ busy(s ui.Shard1[Signal[string]]) {
+	<i aria-busy?={ s.Pending() }>busy</i>
+}
+
+templ spinner() {
+	<b hidden?={ !results.Pending() } { on.Click(func() { results.Refresh() })... }>spinner</b>
+}

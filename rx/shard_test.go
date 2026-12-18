@@ -84,11 +84,8 @@ func TestStateHeldInTable(t *testing.T) {
 	for range wire.MaxScopedSignals {
 		rx.State(limited, 0)
 	}
-	defer func() {
-		want := "rx.State: shard instance 1 creates more than 4096 signals, with the shards in it; a shard request sends them all back and could not carry them"
-		if got := recover(); got != want {
-			t.Errorf("panic %v, want %s", got, want)
-		}
-	}()
-	rx.State(limited, 0)
+	want := "rx.State: shard instance 1 creates more than 4096 signals, with the shards in it; a shard request sends them all back and could not carry them"
+	if got := mustPanic(t, func() { rx.State(limited, 0) }); got != want {
+		t.Errorf("panic %v, want %s", got, want)
+	}
 }

@@ -64,18 +64,18 @@ func TestViewGuardedName(t *testing.T) {
 	registerView(viewPublic, `[() => (b) => "public", []]`, "() => []", nil)
 	withViewChain(t, viewGuarded, false)
 	withViewChain(t, viewPublic, true)
-	other := &view{key: viewGuarded, source: `[() => (b) => "other", []]`, reads: "() => []", handles: "[]"}
+	other := &view{key: viewGuarded, source: `[() => (b) => "other", []]`, reads: "() => []", handles: func() (viewHandleSet, error) { return viewHandleSet{payload: "[]"}, nil }}
 	other.module = sync.OnceValue(other.text)
 	guarded := viewName(viewGuarded)
 	contentName := func(a *asset) string { return "view-" + strings.Trim(a.etag, `"`)[:24] + ".js" }
 	if !render.ViewModuleName.MatchString(guarded) || other.name() != guarded {
 		t.Errorf("guarded names %q and %q", guarded, other.name())
 	}
-	if guarded == contentName(viewNamed(guarded).module()) || guarded == contentName(other.module()) {
+	if guarded == contentName(viewsNamed(guarded)[0].module()) || guarded == contentName(other.module()) {
 		t.Errorf("guarded name %q is the hash of the text", guarded)
 	}
 	public := viewName(viewPublic)
-	if public != contentName(viewNamed(public).module()) {
+	if public != contentName(viewsNamed(public)[0].module()) {
 		t.Errorf("public name %q is not its content's", public)
 	}
 	rw := getView(http.MethodGet, guarded, nil)
@@ -108,7 +108,7 @@ func TestViewGuardedName(t *testing.T) {
 // package whose code is public or whose group has no expression table.
 func TestViewModuleExports(t *testing.T) {
 	want := "import * as $ from \"./expr.js\";\nexport default " + viewSource + ";\nexport const handles = [\"uiResourceTest.rows\",\"uiCallTest.none\"];\nexport const code = null;\nexport const reads = " + viewReads + ";\n"
-	if got := string(viewNamed(viewName(viewIndex)).module().body); got != want {
+	if got := string(viewsNamed(viewName(viewIndex))[0].module().body); got != want {
 		t.Errorf("module:\n%s\nwant:\n%s", got, want)
 	}
 	// A guarded package without an expression table has no code module:
@@ -116,7 +116,7 @@ func TestViewModuleExports(t *testing.T) {
 	registerView(viewGuarded, `[() => (b) => "guarded", []]`, "() => []", nil)
 	withViewChain(t, viewGuarded, false)
 	want = "import * as $ from \"./expr.js\";\nexport default [() => (b) => \"guarded\", []];\nexport const handles = [];\nexport const code = null;\nexport const reads = () => [];\n"
-	if got := string(viewNamed(viewName(viewGuarded)).module().body); got != want {
+	if got := string(viewsNamed(viewName(viewGuarded))[0].module().body); got != want {
 		t.Errorf("guarded module without code:\n%s\nwant:\n%s", got, want)
 	}
 	registerView(viewGuardedCode, `[() => (b) => "x", []]`, "() => []", nil)
@@ -133,10 +133,9 @@ func TestViewModuleExports(t *testing.T) {
 		guards.items[tableItem] = oldTable
 	})
 	want = "import * as $ from \"./expr.js\";\nexport default [() => (b) => \"x\", []];\nexport const handles = [];\nexport const code = \"" + codeName("test "+viewGuardedCode) + "\";\nexport const reads = () => [];\n"
-	if got := string(viewNamed(viewName(viewGuardedCode)).module().body); got != want {
+	if got := string(viewsNamed(viewName(viewGuardedCode))[0].module().body); got != want {
 		t.Errorf("guarded module:\n%s\nwant:\n%s", got, want)
 	}
-	wantPanic(t, "a handle the wire cannot write", func() { registerView("uiViewTest.Bad", "[]", "() => []", []any{func() {}}) }, "uiViewTest.Bad")
 }
 
 // Scenario "Views served for navigation": once ServerNavigation(false)
@@ -155,7 +154,7 @@ func TestViewServedForNavigation(t *testing.T) {
 	for _, key := range []string{viewIndex, viewPublic} {
 		name := viewName(key)
 		rw := getView(http.MethodGet, name, nil)
-		if rw.Code != http.StatusOK || rw.Body.String() != string(viewNamed(name).module().body) ||
+		if rw.Code != http.StatusOK || rw.Body.String() != string(viewsNamed(name)[0].module().body) ||
 			rw.Header().Get("Cache-Control") != immutableCache || rw.Header().Get("Content-Type") != "text/javascript; charset=utf-8" {
 			t.Errorf("%s: %d %v %q", key, rw.Code, rw.Header(), rw.Body)
 		}
@@ -191,9 +190,9 @@ func pagesText(s *treeSet, t *link.Tree) string { return string(s.pagesOf(t).bod
 // pages.js names, once ServerNavigation(false) turned views on, the view
 // module of each page of the tree that has a registered view whose reads
 // are known before rendering (not null), by the page's pattern as the
-// list writes it; with the default, for a tree
-// without such a page, for a tree whose addresses end in a slash and where
-// int is narrower than the browser's, it is the list alone, byte for byte.
+// list writes it, and says so after them for a tree whose addresses end in
+// a slash; with the default, for a tree without such a page and where int
+// is narrower than the browser's, it is the list alone, byte for byte.
 func TestViewPagesList(t *testing.T) {
 	var s treeSet
 	spec := treeSpec(webRoot)
@@ -221,10 +220,11 @@ func TestViewPagesList(t *testing.T) {
 	if s.pagesOf(web) != s.pagesOf(web) {
 		t.Error("pages.js is built again for each use")
 	}
-	for _, tree := range []*link.Tree{lan, none} {
-		if got := pagesText(&s, tree); got != list {
-			t.Errorf("%s: %q", tree.Spec.Path, got)
-		}
+	if got := pagesText(&s, lan); got != want+"export const slash = true;\n" {
+		t.Errorf("a slash tree:\n%s\nwant:\n%s", got, want)
+	}
+	if got := pagesText(&s, none); got != list {
+		t.Errorf("%s: %q", none.Spec.Path, got)
 	}
 	wideInts = false
 	t.Cleanup(func() { wideInts = true })

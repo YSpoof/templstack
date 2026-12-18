@@ -1,0 +1,16 @@
+package allowed
+
+import "github.com/yspoof/templstack/ui"
+
+// Missing decides in its template.
+//
+//templstack:page csr=false
+templ Missing(id string) {
+	if id == "" {
+		@ui.Fail(404)
+	}
+	if id == "old" {
+		@ui.Redirect("/new")
+	}
+	<p>{ id }</p>
+}

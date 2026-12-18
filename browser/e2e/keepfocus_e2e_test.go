@@ -190,10 +190,11 @@ func tabFrom(t *testing.T, url string) string {
 	defer stop()
 	shown := c.evaluate(`(async () => {
   document.querySelector("#note").focus();
-  const shown = new Promise((resolve) => document.addEventListener("templstack:navigate", resolve, { once: true }));
+  const shown = Promise.withResolvers();
+  document.addEventListener("templstack:navigate", shown.resolve, { once: true });
   document.querySelector("#toTwo").click();
-  await shown;
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await shown.promise;
+  await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 300); return promise; })();
   return document.activeElement === document.body;
 })()`)
 	if shown != "true" {

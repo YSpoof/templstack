@@ -1,0 +1,99 @@
+package fileurls
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/fileurls/assets"
+	"github.com/yspoof/templstack/internal/templgen/testdata/fileurls/kit"
+)
+
+// Home's view names a file of another package's set and one of its own,
+// and copies kit.Card's form, which names a third.
+//
+//templstack:page
+templ Home() {
+	<img src={ assets.Static.URL("logo.png") } alt=""/>
+	<link rel="stylesheet" href={ static.URL("app.css") }/>
+	@kit.Card("a")
+}
+
+// Toggle's block names the same files and another.
+templ Toggle() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<img src={ assets.Static.URL("logo.png") } alt=""/>
+		<a href={ static.URL("doc.pdf") }>doc</a>
+	}
+}
+
+// Dynamic's view names a file by a name that is not a constant: it stops.
+//
+//templstack:page
+templ Dynamic() {
+	{{ name := "logo.png" }}
+	<img src={ assets.Static.URL(name) } alt=""/>
+}
+
+// Picked's block names a file by a variable: it stops.
+templ Picked() {
+	{{ shown := State(ctx, true) }}
+	{{ name := "logo.png" }}
+	if shown.Get() {
+		<img src={ static.URL(name) } alt=""/>
+	}
+}
+
+// Given's block calls URL on a set that is no package variable: the
+// translator's refusal, unchanged.
+templ Given(set *ui.FileSet) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<img src={ set.URL("logo.png") } alt=""/>
+	}
+}
+
+// Served names a file on the server alone: its form stops (it reads
+// ctx), so no browser code names the file and nothing registers it.
+templ Served() {
+	<p>{ ctx.Value("k").(string) }</p>
+	<link rel="stylesheet" href={ assets.Static.URL("app.css") }/>
+}
+
+// Keyed's block keys its rows by a file's address: the key names the file.
+templ Keyed() {
+	{{ items := State(ctx, []string{"a", "b"}) }}
+	<ul>
+		for _, it := range items.Get() {
+			<li data-templstack-key={ assets.Static.URL("row.png") + "#" + it }>{ it }</li>
+		}
+	</ul>
+}
+
+// KeyedCards' block ranges kit.KeyedCard, whose element is keyed by a
+// file's address: the copied key names the file.
+templ KeyedCards() {
+	{{ items := State(ctx, []string{"a", "b"}) }}
+	<ul>
+		for _, it := range items.Get() {
+			@kit.KeyedCard(it)
+		}
+	</ul>
+}
+
+// KeyedPage's view keys its rows by files' addresses, its own and the one
+// kit.KeyedCard's copied key names.
+//
+//templstack:page
+templ KeyedPage() {
+	<ul>
+		for _, it := range []string{"a", "b"} {
+			<li data-templstack-key={ assets.Static.URL("row.png") + "#" + it }>{ it }</li>
+		}
+	</ul>
+	<ul>
+		for _, it := range []string{"a", "b"} {
+			@kit.KeyedCard(it)
+		}
+	</ul>
+}

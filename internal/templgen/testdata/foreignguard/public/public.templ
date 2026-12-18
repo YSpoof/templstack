@@ -1,0 +1,34 @@
+package public
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignguard/admin/kit"
+)
+
+// Teaser is outside admin: kit.Counter's table is behind admin's
+// middleware, which does not run for its pages, so its block stays on the
+// server, as it did before blocks rendered components of other packages.
+templ Teaser() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Counter("teaser")
+	}
+}
+
+// Note calls kit.Plain, which refers to no table but is code of admin/kit:
+// its block stays on the server, as Teaser's does.
+templ Note() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Plain("note")
+	}
+}
+
+// Show is a page whose view would render kit.Counter: kit's table is not
+// in the view's code group, so the page has no view.
+//
+//templstack:page
+templ Show() {
+	@kit.Counter("show")
+}

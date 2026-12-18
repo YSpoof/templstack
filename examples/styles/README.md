@@ -2,7 +2,8 @@
 
 Tailwind CSS without Node: `styles/app.css` is the entry, `templstack generate`
 builds one stylesheet with the standalone compiler and commits it beside the
-sources, and `@ui.Styles()` in the head of the page links it.
+sources, and the default document, which writes `@ui.Styles()` in its head,
+links it.
 
 Run it from the repository's root and open <http://127.0.0.1:8080>:
 
@@ -17,8 +18,8 @@ class to `app.templ`, say `text-red-600` on the heading, and regenerate: the
 stylesheet changes, and so does its name.
 
 - `styles/app.css`: the entry; it scans the `.templ` and `.go` files.
-- `app.templ`: the page, with `@ui.Styles()` before `@ui.Scripts()`, and
-  `Class` toggling a class with a signal.
+- `app.templ`: the page, in the default document, which links the stylesheet
+  before the scripts, and `Class` toggling a class with a signal.
 - `styles_templstack.css`, `styles_templstack.go`: generated: the stylesheet
   and the file that embeds and registers it. Commit both: a clone builds with
   `go build` alone, with no compiler and no network.

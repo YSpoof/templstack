@@ -15,30 +15,24 @@ import (
 templ SignUpPage() {
 	{{ v := SignUp.Values(SignUpInput{}) }}
 	{{ o := Order.Values(OrderInput{}) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<title>Sign up</title>
-			@ui.Scripts()
-		</head>
-		<body>
-			<form { SignUp.Attrs()... }>
-				<p class="form-error">{ SignUp.Error("") }</p>
-				<input name="Name" value={ v.Name }/>
-				<input name="Age" value={ ageText(v.Age) }/>
-				<span class="age-error">{ SignUp.Error("Age") }</span>
-			</form>
-			<form { Dialog.Attrs()... }>
-				<input name="Note"/>
-			</form>
-			<form { Order.Attrs()... }>
-				for i, it := range o.Items {
-					<input name={ Order.Name("Items", i, "Description") } value={ it.Description }/>
-					<span class="row-error">{ Order.Error(Order.Name("Items", i, "Description")) }</span>
-				}
-			</form>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Sign up</title>
+	}
+	<form { SignUp.Attrs()... }>
+		<p class="form-error">{ SignUp.Error("") }</p>
+		<input name="Name" value={ v.Name }/>
+		<input name="Age" value={ ageText(v.Age) }/>
+		<span class="age-error">{ SignUp.Error("Age") }</span>
+	</form>
+	<form { Dialog.Attrs()... }>
+		<input name="Note"/>
+	</form>
+	<form { Order.Attrs()... }>
+		for i, it := range o.Items {
+			<input name={ Order.Name("Items", i, "Description") } value={ it.Description }/>
+			<span class="row-error">{ Order.Error(Order.Name("Items", i, "Description")) }</span>
+		}
+	</form>
 }
 
 // ageText writes an age for its field: empty for none.

@@ -31,86 +31,79 @@ templ Options() {
 	{{ draft := State(ctx, "") }}
 	{{ choice := State(ctx, "") }}
 	{{ choose := func() { choice.Set(draft.Get()); draft.Set("") } }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Handler options</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Handler options</h1>
-			<form class="send" action="/nowhere" { on.Submit(func() { sent.Set(sent.Get() + 1) }, on.Prevent)... }>
-				<button>Send (Prevent)</button> <span class="sent">{ sent.Get() }</span>
-			</form>
-			<div class="outer" { on.Click(func() { outer.Set(outer.Get() + 1) })... }>
-				<button class="inner" { on.Click(func() { inner.Set(inner.Get() + 1) }, on.Stop)... }>Inside (Stop)</button>
-				outer <span class="outerCount">{ outer.Get() }</span>, inner <span class="innerCount">{ inner.Get() }</span>
-			</div>
-			<p>
-				<button class="once" { on.Click(func() { once.Set(once.Get() + 1) }, on.Once)... }>Once</button>
-				<span class="onceCount">{ once.Get() }</span>
-			</p>
-			<div class="backdrop" style="padding: 1em; background: #ddd" { on.Click(func() { backdrop.Set(backdrop.Get() + 1) }, on.Self)... }>
-				Backdrop (Self): <button>no count</button> <span class="backdropCount">{ backdrop.Get() }</span>
-			</div>
-			<div class="capture" { on.Click(func() { capture.Set(capture.Get() + "outer ") }, on.Capture)... }>
-				<button class="captureInner" { on.Click(func() { capture.Set(capture.Get() + "inner ") })... }>Capture</button>
-				<span class="captureOrder">{ capture.Get() }</span>
-			</div>
-			<p>
-				<input type="text" class="enter" placeholder="Press Enter (Keys)" { on.KeyDown(func() { entered.Set(entered.Get() + 1) }, on.Keys("enter"), on.Prevent)... }/>
-				<span class="enterCount">{ entered.Get() }</span>
-			</p>
-			<p>
-				<input type="text" class="typed" placeholder="Type (Debounce)" { on.Input(func() { typed.Set(typed.Get() + 1) }, on.Debounce(300*time.Millisecond))... }/>
-				<span class="typedCount">{ typed.Get() }</span>
-			</p>
-			<p>
-				<button class="throttled" { on.Click(func() { throttled.Set(throttled.Get() + 1) }, on.Throttle(time.Second))... }>Click fast (Throttle)</button>
-				<span class="throttledCount">{ throttled.Get() }</span>
-			</p>
-			<div class="menu" { on.Click(func() { open.Set(false) }, on.Outside)... }>
-				<button class="toggle" { on.Click(func() { open.Set(!open.Get()) })... }>Menu (Outside)</button>
-				<ul class="items" hidden?={ !open.Get() }>
-					<li>One</li>
-					<li>Two</li>
-				</ul>
-			</div>
-			<p>
-				<input type="text" class="live" placeholder="Bind with Debounce" { Bind(live, Debounce(300*time.Millisecond))... }/>
-				<span class="liveText">{ live.Get() }</span>
-			</p>
-			<p>
-				<input type="text" class="lazy" placeholder="Bind with Lazy, leave the field" { Bind(lazy, Lazy)... }/>
-				<span class="lazyText">{ lazy.Get() }</span>
-			</p>
-			<form class="picker" action="/picked">
-				<input type="text" name="pick" class="pick" placeholder="Enter picks, then submits (e.PreventDefault)" { on.KeyDown(func(e Event) {
-					if listOpen.Get() {
-						e.PreventDefault()
-						picked.Set(picked.Get() + 1)
-						listOpen.Set(false)
-					}
-				}, on.Keys("enter"))... }/>
-				<button type="button" class="reopen" { on.Click(func() { listOpen.Set(true) })... }>Open the list</button>
-				<ul class="choices" hidden?={ !listOpen.Get() }>
-					<li>Red</li>
-				</ul>
-				<span class="pickedCount">{ picked.Get() }</span>
-			</form>
-			<form class="share" action="/picked">
-				<input type="text" class="draft" placeholder="Type, then Enter or Choose (shared function)" { Bind(draft)... } { on.KeyDown(choose, on.Keys("enter"), on.Prevent)... }/>
-				<button type="button" class="choose" { on.Click(choose)... }>Choose</button>
-				<span class="choice">{ choice.Get() }</span>
-			</form>
-			<ul class="rows">
-				for _, id := range []string{"1", "2", "3"} {
-					{{ pick := func() { choice.Set(id) } }}
-					<li><button type="button" class="row" { on.Click(pick)... }>{ id }</button></li>
-				}
-			</ul>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Handler options</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Handler options</h1>
+	<form class="send" action="/nowhere" { on.Submit(func() { sent.Set(sent.Get() + 1) }, on.Prevent)... }>
+		<button>Send (Prevent)</button> <span class="sent">{ sent.Get() }</span>
+	</form>
+	<div class="outer" { on.Click(func() { outer.Set(outer.Get() + 1) })... }>
+		<button class="inner" { on.Click(func() { inner.Set(inner.Get() + 1) }, on.Stop)... }>Inside (Stop)</button>
+		outer <span class="outerCount">{ outer.Get() }</span>, inner <span class="innerCount">{ inner.Get() }</span>
+	</div>
+	<p>
+		<button class="once" { on.Click(func() { once.Set(once.Get() + 1) }, on.Once)... }>Once</button>
+		<span class="onceCount">{ once.Get() }</span>
+	</p>
+	<div class="backdrop" style="padding: 1em; background: #ddd" { on.Click(func() { backdrop.Set(backdrop.Get() + 1) }, on.Self)... }>
+		Backdrop (Self): <button>no count</button> <span class="backdropCount">{ backdrop.Get() }</span>
+	</div>
+	<div class="capture" { on.Click(func() { capture.Set(capture.Get() + "outer ") }, on.Capture)... }>
+		<button class="captureInner" { on.Click(func() { capture.Set(capture.Get() + "inner ") })... }>Capture</button>
+		<span class="captureOrder">{ capture.Get() }</span>
+	</div>
+	<p>
+		<input type="text" class="enter" placeholder="Press Enter (Keys)" { on.KeyDown(func() { entered.Set(entered.Get() + 1) }, on.Keys("enter"), on.Prevent)... }/>
+		<span class="enterCount">{ entered.Get() }</span>
+	</p>
+	<p>
+		<input type="text" class="typed" placeholder="Type (Debounce)" { on.Input(func() { typed.Set(typed.Get() + 1) }, on.Debounce(300*time.Millisecond))... }/>
+		<span class="typedCount">{ typed.Get() }</span>
+	</p>
+	<p>
+		<button class="throttled" { on.Click(func() { throttled.Set(throttled.Get() + 1) }, on.Throttle(time.Second))... }>Click fast (Throttle)</button>
+		<span class="throttledCount">{ throttled.Get() }</span>
+	</p>
+	<div class="menu" { on.Click(func() { open.Set(false) }, on.Outside)... }>
+		<button class="toggle" { on.Click(func() { open.Set(!open.Get()) })... }>Menu (Outside)</button>
+		<ul class="items" hidden?={ !open.Get() }>
+			<li>One</li>
+			<li>Two</li>
+		</ul>
+	</div>
+	<p>
+		<input type="text" class="live" placeholder="Bind with Debounce" { Bind(live, Debounce(300*time.Millisecond))... }/>
+		<span class="liveText">{ live.Get() }</span>
+	</p>
+	<p>
+		<input type="text" class="lazy" placeholder="Bind with Lazy, leave the field" { Bind(lazy, Lazy)... }/>
+		<span class="lazyText">{ lazy.Get() }</span>
+	</p>
+	<form class="picker" action="/picked">
+		<input type="text" name="pick" class="pick" placeholder="Enter picks, then submits (e.PreventDefault)" { on.KeyDown(func(e Event) {
+			if listOpen.Get() {
+				e.PreventDefault()
+				picked.Set(picked.Get() + 1)
+				listOpen.Set(false)
+			}
+		}, on.Keys("enter"))... }/>
+		<button type="button" class="reopen" { on.Click(func() { listOpen.Set(true) })... }>Open the list</button>
+		<ul class="choices" hidden?={ !listOpen.Get() }>
+			<li>Red</li>
+		</ul>
+		<span class="pickedCount">{ picked.Get() }</span>
+	</form>
+	<form class="share" action="/picked">
+		<input type="text" class="draft" placeholder="Type, then Enter or Choose (shared function)" { Bind(draft)... } { on.KeyDown(choose, on.Keys("enter"), on.Prevent)... }/>
+		<button type="button" class="choose" { on.Click(choose)... }>Choose</button>
+		<span class="choice">{ choice.Get() }</span>
+	</form>
+	<ul class="rows">
+		for _, id := range []string{"1", "2", "3"} {
+			{{ pick := func() { choice.Set(id) } }}
+			<li><button type="button" class="row" { on.Click(pick)... }>{ id }</button></li>
+		}
+	</ul>
 }

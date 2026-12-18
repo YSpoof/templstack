@@ -1,0 +1,9 @@
+package kit
+
+import "github.com/yspoof/templstack/on"
+
+// Opener calls listen, a procedure of this package no other package can
+// name, in its handler.
+templ Opener() {
+	<button type="button" { on.Click(func() { _ = listen.Call(true) })... }>listen</button>
+}

@@ -61,8 +61,8 @@ func (t *translator) resourceGet(c *ast.CallExpr, sel *ast.SelectorExpr) string 
 		t.reject(c.Pos(), "reading a resource inside a called function")
 	case !t.componentCtx(c.Args[0]):
 		t.reject(c.Args[0].Pos(), "passing a context other than the component's ctx to a resource")
-	case !kindOf(result).value():
-		t.reject(c.Pos(), "reading a resource of result type "+typeName(result)+convertClause(result))
+	case !travels(result):
+		t.rejectType(c.Pos(), "reading a resource of result type ", result)
 	case t.resourceFetches() && t.literals > 1:
 		t.reject(c.Pos(), "reading a resource in a nested function literal")
 	case t.resourceFetches():
@@ -89,8 +89,7 @@ func (t *translator) restArgs(list []ast.Expr) string {
 // in an expression whose root is a function literal, a handler or an
 // Effect function, as for a procedure call.
 func (t *translator) resourceFetches() bool {
-	_, ok := ast.Unparen(t.root).(*ast.FuncLit)
-	return ok
+	return t.rootLit() != nil
 }
 
 // componentCtx reports the context of the component, written ctx or, as

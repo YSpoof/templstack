@@ -1,0 +1,17 @@
+package page
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/servermarkhint/kit"
+
+// CallsThree calls kit.Three, marked //templstack:server.
+//
+//templstack:page
+templ CallsThree() {
+	@kit.Three("x", 1, "y")
+}
+
+// CallsWide calls kit.Wide, marked //templstack:server.
+//
+//templstack:page
+templ CallsWide() {
+	@kit.Wide("a", "b", "c", "d")
+}

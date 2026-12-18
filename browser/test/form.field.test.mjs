@@ -7,9 +7,8 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { start, captureErrors } from "./testStart.mjs";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
-import { FakeFormData, SubmitEvent, response } from "./formFake.mjs";
+import { FakeFormData, SubmitEvent, json, response } from "./formFake.mjs";
 
-const json = { "Content-Type": "application/json" };
 
 // page builds a sign-in form whose Email and Password inputs carry the
 // field marker, the form's marker formMarker, and starts it with fetch,
@@ -87,6 +86,41 @@ test("a sensitive control is emptied after a 422 in place; the others keep what 
   assert.equal(p.remember.checked, false);
   assert.equal(p.email.value, "typed");
 });
+
+// A password input is never given back, sensitive or not (aud3): one no
+// ui.Sensitive names, a row's field among them, is emptied as a sensitive
+// control is; a text input from the start keeps what was typed.
+test("a password input is emptied after a 422 in place without ui.Sensitive", async (t) => {
+  const p = page(t, { attrs: { Password: { type: "PassWord" } }, answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
+  await p.submit();
+  assert.equal(p.password.value, "");
+  assert.equal(p.email.value, "typed");
+  const shown = page(t, { attrs: { Password: { type: "text" } }, answer: () => [422, json, JSON.stringify({ errors: { Email: "x" } })] });
+  await shown.submit();
+  assert.equal(shown.password.value, "typed");
+});
+
+// A show-password toggle makes the password input a text input before the
+// submission: it was a password input when it was bound, so it is emptied
+// all the same, after a 422 in place and after a stay that keeps the
+// values, with input and change, and its bound signal follows.
+for (const [name, answer] of [
+  ["a 422 in place", () => [422, json, JSON.stringify({ errors: { Email: "x" } })]],
+  ["a stay that keeps the values", () => [204, { "X-Templstack-Stay": "keep" }]],
+]) {
+  test(`a password input shown as text is emptied after ${name}`, async (t) => {
+    const p = page(t, { attrs: { Password: { type: "password", "data-ts-model": JSON.stringify([[0, "t", "typed"]]) } }, answer });
+    p.password.typeInto("hunter2", 7);
+    p.password.setAttribute("type", "text"); // the toggle
+    const seen = [];
+    for (const type of ["input", "change"]) p.password.addEventListener(type, () => seen.push(type));
+    await p.submit();
+    assert.equal(p.password.value, "");
+    assert.deepEqual(seen, ["input", "change"]);
+    assert.equal(p.signals.get("0").get(), "");
+    assert.equal(p.email.value, "typed");
+  });
+}
 
 test("a sensitive control is emptied after a stay that keeps the values", async (t) => {
   const p = page(t, { formMarker: '["signin",0,"",[],["Password"]]', answer: () => [204, { "X-Templstack-Stay": "keep" }] });

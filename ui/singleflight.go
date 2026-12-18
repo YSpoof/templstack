@@ -24,6 +24,10 @@ import (
 // carries the render of each one whose shard the function named with
 // cx.Refresh, so the browser needs no second request.
 
+// maxRiders is how many shard instances one call or submission may carry
+// (browser/testdata/procedures.json, singleFlight).
+const maxRiders = 16
+
 // riderDigest is the form of a digest a rider carries (answerDigest).
 var riderDigest = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
 
@@ -228,18 +232,22 @@ func inlineAnswer(r *http.Request, rd rider) (inlineEntry, bool) {
 }
 
 // writeEnvelope writes v, a JSON answer that carries the content of shards,
-// HTML, which no browser may take for another type.
+// HTML, or the items of resources, which no browser may take for another
+// type.
 func writeEnvelope(rw http.ResponseWriter, v shardsAnswer) {
 	body, _ := json.Marshal(v) // strings, numbers and valid JSON: cannot fail
-	rw.Header().Set("Content-Type", "application/json")
-	rw.Header().Set("X-Content-Type-Options", "nosniff")
+	itemsHeader(rw.Header())
 	_, _ = rw.Write(body) // the client went away; nothing to do
 }
 
-// shardsAnswer is the answer of a call or a stay that carries the render
-// of shards: a call's result, as its plain answer is, and the entries; a
-// stay has no result.
+// shardsAnswer is the envelope: the answer of a call or a stay that
+// carries the render of shards or the items of resources
+// (resourceride.go): a call's result, as its plain answer is, the entries,
+// the items and the generations of the live resources among them, each
+// only when there are any; a stay has no result.
 type shardsAnswer struct {
-	Result jsontext.Value `json:"result,omitzero"`
-	Shards []inlineEntry  `json:"shards"`
+	Result    jsontext.Value   `json:"result,omitzero"`
+	Shards    []inlineEntry    `json:"shards,omitzero"`
+	Resources []jsontext.Value `json:"resources,omitzero"`
+	Live      []ridingGen      `json:"live,omitzero"`
 }

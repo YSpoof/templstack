@@ -1,0 +1,13 @@
+package pageviews
+
+import "strconv"
+
+// Counted has a view that navigates in the browser: its statements assign
+// a local no read depends on.
+//
+//templstack:page
+templ Counted() {
+	{{ n := 1 }}
+	{{ n++ }}
+	<p>{ n } { strconv.Itoa(len(listRows.Get(ctx, "a"))) }</p>
+}

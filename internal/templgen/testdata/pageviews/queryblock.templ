@@ -1,0 +1,14 @@
+package pageviews
+
+import . "github.com/yspoof/templstack/rx"
+
+// QueryBlock declares URL state inside a block.
+//
+//templstack:page
+templ QueryBlock() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		{{ q := Query(ctx, "q", "") }}
+		<p>{ q.Get() }</p>
+	}
+}

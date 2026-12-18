@@ -29,8 +29,8 @@ func digestOf(t *testing.T, server *httptest.Server, path string) string {
 
 // TestHeadDigests: under the policy, every page and error page inside the
 // root layout, /styled with its stylesheet too, shares one head digest, so
-// the browser shows one in place of another; the bare print page, with a
-// document of its own, has another.
+// the browser shows one in place of another; the bare print page, in the
+// default document, has the same: the two shells hold the same head.
 func TestHeadDigests(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(app())
@@ -53,15 +53,10 @@ func TestHeadDigests(t *testing.T) {
 		}
 	}
 	for _, path := range everyPage.signedOut {
-		if path != "/print" {
-			check(server, path)
-		}
+		check(server, path)
 	}
 	for _, path := range everyPage.signedIn {
 		check(member, path)
-	}
-	if digestOf(t, server, "/print") == shared {
-		t.Error("/print: the bare page has the root layout's head digest")
 	}
 }
 
@@ -89,9 +84,9 @@ func TestHeadRegion(t *testing.T) {
 	}
 }
 
-// TestBarePage: /print writes its own document, with no layout, loads the
-// runtime itself, and its title moves into the head region at the end of
-// its head.
+// TestBarePage: /print has no layout, so it renders in the default document,
+// which loads the runtime, and its title moves into the head region at the
+// end of its head.
 func TestBarePage(t *testing.T) {
 	emptyTasks(t)
 	addTitle("Print me")
@@ -101,7 +96,7 @@ func TestBarePage(t *testing.T) {
 	body = rendertest.MaskTokens(body)
 	checkTokens(t, "/print", body)
 	for _, want := range []string{
-		"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><link rel=\"modulepreload\" ",
+		`<!DOCTYPE html><html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`,
 		`/runtime.js" data-templstack-token="` + T + `"`,
 		// The title moved into the head region, at the end of the head.
 		`></script><!--ts^ ` + T + `--><title>Todo list</title><!--/ts^ ` + T + `--></head>`,

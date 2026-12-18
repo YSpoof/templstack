@@ -18,20 +18,21 @@ import (
 // by plain `templ generate`, or it stands in Go code outside a template,
 // which the generator does not rewrite.
 
-// handWritten are the generated forms that Go code outside a template
-// writes itself; the other markers need a translated expression.
+// handWritten are the generated forms, of package rx/ref, that Go code
+// outside a template writes itself; the other markers need a translated
+// expression.
 var handWritten = map[string]string{
-	"rx.Bind":      "ref.BindRef(ctx, s) of package github.com/yspoof/templstack/rx/ref",
-	"rx.BindAt":    "ref.BindAtRef(ctx, rows, key, field) of package github.com/yspoof/templstack/rx/ref",
-	"rx.BindField": "ref.BindFieldRef(ctx, s, field) of package github.com/yspoof/templstack/rx/ref",
-	"rx.BindGroup": "ref.BindGroupRef(ctx, s, value) of package github.com/yspoof/templstack/rx/ref",
+	"rx.Bind":      "ref.BindRef(ctx, s)",
+	"rx.BindAt":    "ref.BindAtRef(ctx, rows, key, field)",
+	"rx.BindField": "ref.BindFieldRef(ctx, s, field)",
+	"rx.BindGroup": "ref.BindGroupRef(ctx, s, value)",
 }
 
 // notRewritten is the message of the marker name reaching run time.
 func notRewritten(name string) string {
 	where := "the call has to stand in a template, because " + name + " needs an expression that `templstack generate` translates"
 	if form, ok := handWritten[name]; ok {
-		where = "write " + form + " there instead"
+		where = "write " + form + " of package github.com/yspoof/templstack/rx/ref there instead"
 	}
 	return name + render.StockTempl + where
 }

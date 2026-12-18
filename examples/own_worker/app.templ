@@ -6,17 +6,10 @@ import "github.com/yspoof/templstack/ui"
 //
 //templstack:page
 templ Home() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Own worker</title>
-			<link rel="icon" href="/icon"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Own worker</h1>
-			<p>serviceWorker.js is this application's; it keeps the icon in the cache myapp-BUILD.</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Own worker</title>
+		<link rel="icon" href="/icon"/>
+	}
+	<h1>Own worker</h1>
+	<p>serviceWorker.js is this application's; it keeps the icon in the cache myapp-BUILD.</p>
 }

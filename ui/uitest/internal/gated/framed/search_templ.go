@@ -95,6 +95,11 @@ func Search() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/ui/uitest/internal/gated/framed.Search"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		q := Query(ctx, "q", "")
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<p class=\"query\">")
 		if templ_7745c5c3_Err != nil {
@@ -259,4 +264,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("783bd006", "[[(q) => q.get(), [\"st\"]], [(user) => user.get(), [\"st\"]], [(q) => q.get(), [\"st\"]], [(q) => q.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("783bd006", [][]string{{"st"}, {"st"}, {"st"}, {"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/gated/framed.Search", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_q = $.query(b, (\"q\"), \"t\", (\"\"));\no += \"<p class=\\\"query\\\">\";\no += b.text(\"783bd006.0\", [v_q]);\no += \"</p>\";\no += b.island(\"component\", \"framed.results\", [((q) => q)(v_q)], null);\no += b.island(\"component\", \"framed.outer\", [((q) => q)(v_q)], null);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

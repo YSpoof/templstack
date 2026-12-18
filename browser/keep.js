@@ -10,10 +10,7 @@
 // the runtime binds nothing on or inside it. add-keep-navigation applies the
 // same rule across a navigation in place (keepPage.js).
 
-import { attributeList, firstChild, get, getAttribute, getAttributeNS, localName, nextSibling, nodeType, ownerDocument, removeAttributeNS, setAttributeNS } from "./dom.js";
-
-const elementNode = 1;
-const commentNode = 8;
+import { attributeList, commentNode, elementNode, firstChild, get, getAttribute, getAttributeNS, localName, nextSibling, nodeType, ownerDocument, removeAttributeNS, setAttributeNS } from "./dom.js";
 
 export const keepAttribute = "data-templstack-keep";
 const keyAttribute = "data-templstack-key";

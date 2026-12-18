@@ -1,0 +1,55 @@
+package gapsislands
+
+// Later is the shards' component.
+templ Later() {
+	<p>Later</p>
+}
+
+// Once places a shard set in the init of another file.
+//
+//templstack:page
+templ Once() {
+	@once.Defer(nil)
+}
+
+// Twice places a shard set twice in an init.
+//
+//templstack:page
+templ Twice() {
+	@twice.Defer(nil)
+}
+
+// Split places a shard set in two inits.
+//
+//templstack:page
+templ Split() {
+	@split.Defer(nil)
+}
+
+// Built places a shard built by a function call.
+//
+//templstack:page
+templ Built() {
+	@built.Defer(nil)
+}
+
+// Slow places a shard whose Debounce is not a constant.
+//
+//templstack:page
+templ Slow() {
+	@slow.Defer(nil)
+}
+
+// Ticking places a shard whose Every is not a constant.
+//
+//templstack:page
+templ Ticking() {
+	@ticking.Lazy(nil)
+}
+
+// Steady places a shard whose durations are constants.
+//
+//templstack:page
+templ Steady() {
+	@steady.Component()
+}

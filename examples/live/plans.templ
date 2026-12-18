@@ -16,21 +16,14 @@ import (
 //
 //templstack:page
 templ Plans() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Plans</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Team</h1>
-			<div class="board">
-				@board.Component()
-			</div>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Plans</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Team</h1>
+	<div class="board">
+		@board.Component()
+	</div>
 }
 
 // Board is the live shard's content. A refused plan shows the reason and

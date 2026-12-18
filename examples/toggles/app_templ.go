@@ -42,18 +42,37 @@ func Toggles() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/toggles.Toggles"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		highlight := State(ctx, true)
 		percent := State(ctx, 40)
 		more := State(ctx, true)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Toggles</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Toggles</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Toggles</h1><p><label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Toggles</h1><p><label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -233,7 +252,7 @@ func Toggles() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -247,4 +266,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("6107096c", "[[(highlight) => highlight.get(), [\"sb\"]], [(highlight) => $.cond(highlight.get(), \"bold\", \"\"), [\"sb\"]], [(percent) => percent.get(), [\"si\"]], [(percent) => (percent.get() === 100n), [\"si\"]], [(percent) => ($.text(percent.get()) + \"%\"), [\"si\"]], [(more) => () => { more.set(false); }, [\"sb\"]], [(more) => more.get(), [\"sb\"]]]")
 	templstackref.RegisterCaptures("6107096c", [][]string{{"sb"}, {"sb"}, {"si"}, {"si"}, {"si"}, {"sb"}, {"sb"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/toggles.Toggles", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_highlight = b.state(\"b\", (true));\nconst v_percent = b.state(\"i\", (40n));\nconst v_more = b.state(\"b\", (true));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Toggles</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Toggles</h1><p><label><input type=\\\"checkbox\\\" class=\\\"highlight\\\"\";\no += b.bind(\"checked\", ((highlight) => highlight)(v_highlight), null, \"\");\no += \"> highlight</label> <span\";\no += b.classes(\"toggled\", [[\"on\", \"6107096c.0\", [v_highlight]]]);\no += b.styles(\"\", [[\"font-weight\", \"6107096c.1\", [v_highlight]]]);\no += \">toggled</span></p><p><input type=\\\"range\\\" class=\\\"percent\\\" min=\\\"0\\\" max=\\\"100\\\"\";\no += b.bind(\"value\", ((percent) => percent)(v_percent), null, \"\");\no += \"> <span class=\\\"label\\\">\";\no += b.text(\"6107096c.2\", [v_percent]);\no += \"%</span></p><div class=\\\"track\\\" style=\\\"width: 200px; background: #ddd\\\"><div\";\no += b.classes(\"bar\", [[\"full\", \"6107096c.3\", [v_percent]]]);\no += b.styles(\"height:1em;background:teal;\", [[\"width\", \"6107096c.4\", [v_percent]]]);\no += \"></div></div><details class=\\\"more\\\"\";\no += b.bind(\"open\", ((more) => more)(v_more), null, \"\");\no += \"><summary>more</summary> <button type=\\\"button\\\" class=\\\"close\\\"\";\no += b.on(\"e\", \"click\", \"6107096c.5\", [v_more]);\no += \">close</button></details><p class=\\\"state\\\">open: \";\no += b.text(\"6107096c.6\", [v_more]);\no += \"</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

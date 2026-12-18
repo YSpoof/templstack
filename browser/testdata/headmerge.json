@@ -1,0 +1,49 @@
+{
+  "keys": [
+    {"html":"<title>First post</title>","name":"title","attrs":[],"key":"title"},
+    {"html":"<title>a &lt;b&gt; &amp; &#34;c&#34; &#39;d&#39;</title>","name":"title","attrs":[],"key":"title"},
+    {"html":"<meta name=\"description\" content=\"x\">","name":"meta","attrs":[["name","description"],["content","x"]],"key":"meta description"},
+    {"html":"<meta name=\"Description\" content=\"x\">","name":"meta","attrs":[["name","Description"],["content","x"]],"key":"meta description"},
+    {"html":"<META NAME=robots content=index>","name":"meta","attrs":[["name","robots"],["content","index"]],"key":"meta robots"},
+    {"html":"<meta name=\" keywords \" content=\"a\">","name":"meta","attrs":[["name"," keywords "],["content","a"]],"key":"meta keywords"},
+    {"html":"<meta name=\"author\" property=\"og:title\" content=\"x\">","name":"meta","attrs":[["name","author"],["property","og:title"],["content","x"]],"key":"meta author"},
+    {"html":"<meta property=\"og:title\" name=\"author\" content=\"x\">","name":"meta","attrs":[["property","og:title"],["name","author"],["content","x"]],"key":"meta author"},
+    {"html":"<meta property=\"OG:Image\" content=\"1\">","name":"meta","attrs":[["property","OG:Image"],["content","1"]],"key":"meta og:image"},
+    {"html":"<meta itemprop=\"name\" content=\"x\">","name":"meta","attrs":[["itemprop","name"],["content","x"]],"key":"meta name"},
+    {"html":"<meta property=\"og:type\" itemprop=\"name\">","name":"meta","attrs":[["property","og:type"],["itemprop","name"]],"key":"meta og:type"},
+    {"html":"<meta name=\"\" property=\"og:x\">","name":"meta","attrs":[["name",""],["property","og:x"]],"key":"meta "},
+    {"html":"<meta content=\"no key\">","name":"meta","attrs":[["content","no key"]],"key":"meta"},
+    {"html":"<meta name=\"&#68;escription\" content=\"entity\">","name":"meta","attrs":[["name","Description"],["content","entity"]],"key":"meta description"},
+    {"html":"<meta name='it&#39;s' content=\"single quotes\">","name":"meta","attrs":[["name","it's"],["content","single quotes"]],"key":"meta it's"},
+    {"html":"<meta name=\"a&quot;b\" content=\"a quote\">","name":"meta","attrs":[["name","a\"b"],["content","a quote"]],"key":"meta a\"b"},
+    {"html":"<meta name=\"x\" name=\"y\">","name":"meta","attrs":[["name","x"]],"key":"meta x"},
+    {"html":"<meta name=\" og:site_name\" content=\"Go's white space\">","name":"meta","attrs":[["name"," og:site_name"],["content","Go's white space"]],"key":"meta og:site_name"},
+    {"html":"<meta name=\"﻿og:site_name\" content=\"not Go's white space\">","name":"meta","attrs":[["name","﻿og:site_name"],["content","not Go's white space"]],"key":"meta ﻿og:site_name"},
+    {"html":"<meta name=\"ÉTÉ\" content=\"A to Z alone\">","name":"meta","attrs":[["name","ÉTÉ"],["content","A to Z alone"]],"key":"meta ÉtÉ"},
+    {"html":"<link rel=\"canonical\" href=\"/a\">","name":"link","attrs":[["rel","canonical"],["href","/a"]],"key":"link canonical"},
+    {"html":"<link rel=\"Canonical\" href=\"/a\">","name":"link","attrs":[["rel","Canonical"],["href","/a"]],"key":"link canonical"},
+    {"html":"<link rel=\"  alternate   ICON \" href=\"/i.png\">","name":"link","attrs":[["rel","  alternate   ICON "],["href","/i.png"]],"key":"link alternate icon"},
+    {"html":"<link rel=\"alternate\tIcon\n\" href=\"/i.png\">","name":"link","attrs":[["rel","alternate\tIcon\n"],["href","/i.png"]],"key":"link alternate icon"},
+    {"html":"<link rel=\"preload\" as=\"font\" href=\"/f.woff2\" crossorigin>","name":"link","attrs":[["rel","preload"],["as","font"],["href","/f.woff2"],["crossorigin",""]],"key":"link preload"},
+    {"html":"<link rel=\"alternate\" hreflang=\"en\" href=\"/en\" as=\"document\">","name":"link","attrs":[["rel","alternate"],["hreflang","en"],["href","/en"],["as","document"]],"key":"link alternate"},
+    {"html":"<link href=\"/no-rel\">","name":"link","attrs":[["href","/no-rel"]],"key":"link "},
+    {"html":"<link rel=\"\" href=\"/empty-rel\">","name":"link","attrs":[["rel",""],["href","/empty-rel"]],"key":"link "}
+  ],
+  "merge": [
+    {"name":"all empty","literal":[],"before":[],"page":[],"after":[],"merged":[]},
+    {"name":"literal only","literal":[["title","<title>L</title>"],["meta description","<meta name=\"description\" content=\"l\">"]],"before":[],"page":[],"after":[],"merged":[["title","<title>L</title>"],["meta description","<meta name=\"description\" content=\"l\">"]]},
+    {"name":"page only","literal":[],"before":[],"page":[[["title","<title>P</title>"]]],"after":[],"merged":[["title","<title>P</title>"]]},
+    {"name":"title in each part","literal":[["title","<title>L</title>"]],"before":[[["title","<title>B</title>"]]],"page":[[["title","<title>P</title>"]]],"after":[[["title","<title>A</title>"]]],"merged":[["title","<title>A</title>"]]},
+    {"name":"a title only after the region","literal":[["meta description","<meta name=\"description\" content=\"l\">"]],"before":[],"page":[[["meta description","<meta name=\"description\" content=\"p\">"]]],"after":[[["title","<title>A</title>"]]],"merged":[["meta description","<meta name=\"description\" content=\"p\">"],["title","<title>A</title>"]]},
+    {"name":"two titles in one page block","literal":[],"before":[[["title","<title>B</title>"]]],"page":[[["title","<title>P1</title>"],["title","<title>P2</title>"]]],"after":[],"merged":[["title","<title>P2</title>"]]},
+    {"name":"two titles in one block after","literal":[],"before":[],"page":[[["title","<title>P</title>"]]],"after":[[["title","<title>A1</title>"],["title","<title>A2</title>"]]],"merged":[["title","<title>A2</title>"]]},
+    {"name":"two titles in the head","literal":[["title","<title>L1</title>"],["title","<title>L2</title>"]],"before":[],"page":[[["meta description","<meta name=\"description\" content=\"p\">"]]],"after":[],"merged":[["title","<title>L2</title>"],["meta description","<meta name=\"description\" content=\"p\">"]]},
+    {"name":"repeats inside one block","literal":[],"before":[[["meta og:image","<meta property=\"og:image\" content=\"1\">"],["meta og:image","<meta property=\"og:image\" content=\"2\">"]]],"page":[[["meta og:image","<meta property=\"og:image\" content=\"3\">"],["meta og:image","<meta property=\"og:image\" content=\"4\">"]]],"after":[[["link alternate","<link rel=\"alternate\" href=\"/a\">"],["link alternate","<link rel=\"alternate\" href=\"/b\">"]]],"merged":[["meta og:image","<meta property=\"og:image\" content=\"3\">"],["meta og:image","<meta property=\"og:image\" content=\"4\">"],["link alternate","<link rel=\"alternate\" href=\"/a\">"],["link alternate","<link rel=\"alternate\" href=\"/b\">"]]},
+    {"name":"the same key before and after","literal":[["meta description","<meta name=\"description\" content=\"l\">"]],"before":[[["meta description","<meta name=\"description\" content=\"b\">"]]],"page":[[["title","<title>P</title>"]]],"after":[[["meta description","<meta name=\"description\" content=\"a\">"]]],"merged":[["title","<title>P</title>"],["meta description","<meta name=\"description\" content=\"a\">"]]},
+    {"name":"the page's key only before","literal":[],"before":[[["meta robots","<meta name=\"robots\" content=\"index\">"],["link canonical","<link rel=\"canonical\" href=\"/b\">"]]],"page":[[["link canonical","<link rel=\"canonical\" href=\"/p\">"]]],"after":[],"merged":[["meta robots","<meta name=\"robots\" content=\"index\">"],["link canonical","<link rel=\"canonical\" href=\"/p\">"]]},
+    {"name":"several blocks per part","literal":[],"before":[[["title","<title>B1</title>"]],[["meta keywords","<meta name=\"keywords\" content=\"b\">"]],[["title","<title>B2</title>"]]],"page":[[["meta keywords","<meta name=\"keywords\" content=\"p\">"]],[["title","<title>P</title>"]],[["meta keywords","<meta name=\"keywords\" content=\"p2\">"],["meta keywords","<meta name=\"keywords\" content=\"p3\">"]]],"after":[[["meta og:title","<meta property=\"og:title\" content=\"a\">"]],[["meta og:title","<meta property=\"og:title\" content=\"a2\">"],["title","<title>A</title>"]]],"merged":[["meta keywords","<meta name=\"keywords\" content=\"p2\">"],["meta keywords","<meta name=\"keywords\" content=\"p3\">"],["meta og:title","<meta property=\"og:title\" content=\"a2\">"],["title","<title>A</title>"]]},
+    {"name":"empty blocks","literal":[],"before":[[],[["title","<title>B</title>"]],[]],"page":[[]],"after":[[],[]],"merged":[["title","<title>B</title>"]]},
+    {"name":"after repeats a key the page repeats","literal":[],"before":[],"page":[[["meta og:image","<meta property=\"og:image\" content=\"1\">"],["meta og:image","<meta property=\"og:image\" content=\"2\">"]]],"after":[[["meta og:image","<meta property=\"og:image\" content=\"3\">"]]],"merged":[["meta og:image","<meta property=\"og:image\" content=\"3\">"]]},
+    {"name":"page empty, before and after","literal":[["title","<title>L</title>"]],"before":[[["meta author","<meta name=\"author\" content=\"b\">"]]],"page":[],"after":[[["meta author","<meta name=\"author\" content=\"a\">"],["title","<title>A</title>"]]],"merged":[["meta author","<meta name=\"author\" content=\"a\">"],["title","<title>A</title>"]]}
+  ]
+}

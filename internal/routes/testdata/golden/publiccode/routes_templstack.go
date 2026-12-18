@@ -107,16 +107,16 @@ func templstackAsset(p string) bool {
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
 	templstackPage(templstackMux, "GET /members/admin/admin", true, templstackui.Behind(templstackM_members__admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr_members__admin.Index()
+		return templstackui.Document(templstackui.PageRegion(templstackr_members__admin.Index()))
 	}, nil)))
 	templstackPage(templstackMux, "GET /members/members", true, templstackui.Behind(templstackM_members, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr_members.Index()
+		return templstackui.Document(templstackui.PageRegion(templstackr_members.Index()))
 	}, nil)))
 	templstackPage(templstackMux, "GET /news/news", true, templstackui.Behind(templstackM_news, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return templstackr_news.Index()
+		return templstackui.Document(templstackui.PageRegion(templstackr_news.Index()))
 	}, nil)))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Behind(templstackM, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
+		return templstackui.Document(templstackui.PageRegion(Home()))
 	}, nil)))
 	return templstackMux
 })

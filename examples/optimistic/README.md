@@ -18,12 +18,15 @@ shows its own guess, and the page ends with the server's state.
 
 - `todos.go`: the list on the server, the procedure `toggle` (slow on
   purpose; it fails for the bike; `ui.Queue`, so quick clicks reach the
-  server and come back in order) and the shard `summary`, which `toggle`
-  refreshes with `cx.Refresh`.
+  server and come back in order), the resource `todos` (the list) and the
+  resource `tally` (the count), which `toggle` refreshes with `cx.Refresh`
+  and carries in its answer with `ui.Refreshes`.
 - `app.templ`: the click handler, `done.SetOptimistic(!done.Get())` and then
   `done.Set(toggle.Call(item.ID))`.
 - `optimistic_test.go`: the page, the call on the wire with its refresh
-  header, and the failing item.
+  header and the tally it carries, and the failing item.
+- `differ_e2e_test.go`: the page looks the same rendered by the server and by
+  the browser.
 
 Read `docs/reactivity.md` ("Optimistic values"). After editing, regenerate:
 `go run ./cmd/templstack generate examples/optimistic`.

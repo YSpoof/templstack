@@ -31,12 +31,9 @@ func TestConfirmLeaveMarker(t *testing.T) {
 }
 
 func TestConfirmLeaveRefusesAMalformedReference(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("no panic")
-		}
-	}()
-	ref.ConfirmLeaveRef(ui.NewContext(context.Background()), "0000000B.0", true, "x")
+	if recoverText(func() { ref.ConfirmLeaveRef(ui.NewContext(context.Background()), "0000000B.0", true, "x") }) == "" {
+		t.Error("no panic")
+	}
 }
 
 // A message built from stored data may hold invalid UTF-8: it is written

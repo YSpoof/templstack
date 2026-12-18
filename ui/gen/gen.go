@@ -11,6 +11,8 @@ package gen
 
 import (
 	"net/http"
+	"reflect"
+	"sync"
 
 	"github.com/a-h/templ"
 
@@ -33,8 +35,8 @@ func Wrap(outer, inner templ.Component) templ.Component { return ui.Wrap(outer, 
 // inside its layouts.
 func PageRegion(page templ.Component) templ.Component { return ui.PageRegion(page) }
 
-// RegisterPages is ui.RegisterPages, which the route handler calls from
-// init with the patterns of its pages.
+// RegisterPages is ui.RegisterPages. The route handler does not call it:
+// it lists its pages in its TreeSpec (Tree).
 func RegisterPages(patterns ...string) { ui.RegisterPages(patterns...) }
 
 // RegisterScript adds the JavaScript expression table of one generated
@@ -43,6 +45,37 @@ func RegisterPages(patterns ...string) { ui.RegisterPages(patterns...) }
 // expression of the file. A key registered twice with another source
 // panics.
 func RegisterScript(key, source string) { link.RegisterScript(key, source) }
+
+// RegisterUses records the tables of other packages whose components the
+// blocks of one generated template file render: uses gives, by the entry
+// of the file's table key that is a block's function, the keys of those
+// tables; fingerprints gives each table of another package that the file's
+// blocks and page views use the fingerprint of its source as the generator
+// saw it, and each component of another package whose browser form they
+// copied, by qualified name, the fingerprint of its forms as RegisterForms
+// registers it. The file calls it from init, after RegisterScript. A table
+// or a component whose fingerprint differs, or that is not registered,
+// panics: the file was generated against code the program no longer has.
+func RegisterUses(key string, uses map[int][]string, fingerprints map[string]string) {
+	link.RegisterUses(key, uses, fingerprints)
+}
+
+// RegisterForms records the fingerprint of the browser forms of each
+// component of one generated package, by qualified name (import path, dot,
+// name), which RegisterUses checks for the files of other packages that
+// copied them. The package's templstack_forms_templ.go calls it from init.
+func RegisterForms(fingerprints map[string]string) { link.RegisterForms(fingerprints) }
+
+// RegisterPasswords records, by the type of a form's input, the paths of
+// the fields that the templates of one generated file write as password
+// inputs, <input type="password"> with Field, a row's field with the index
+// 0: every form of that input treats them as sensitive, as ui.Sensitive
+// would, from start-up, also on a page that renders none of them. A key is
+// a nil pointer to the input type, (*T)(nil): a type declared inside a
+// function, of the same name, is another. The file calls it from init; a
+// call once ui.Assets ran panics. A path the input lacks panics: the file
+// was generated against another input type.
+func RegisterPasswords(byType map[any][]string) { link.RegisterPasswords(byType) }
 
 // RegisterView adds the view of the page component key, its qualified name
 // (import path, dot, name), which passed the generator's page check: the
@@ -55,13 +88,19 @@ func RegisterScript(key, source string) { link.RegisterScript(key, source) }
 // lists the reads of its first render, [[CAPTURE, [ARG, ...]], ...], or
 // null for a view that navigates through the server; pages.js names only
 // views whose reads are a function. A view serves the development check,
-// and, once ui.ServerNavigation(false) turned it on, navigations the
-// browser renders; with the default it is served in development mode
+// the document load of a page marked ssr=false, and, once
+// ui.ServerNavigation(false) turned it on, navigations the browser
+// renders; the view of any other page is served in development mode
 // alone, and changes nothing a page, exprs.js or pages.js holds. A key
-// registered twice with another source or reads panics, and so does a
-// handle the wire format cannot write.
-func RegisterView(key, source, reads string, handles ...any) {
-	link.RegisterView(key, source, reads, handles)
+// registered twice with another source or reads panics. names are the
+// handles' variables, as the page writes them; handles returns them, nil
+// for none: it is called at first use, never in init, so that a handle
+// whose declaration reads a variable another init assigns
+// (ui.Refreshes(&list)) is read once every init ran. A handle never
+// created, or one the wire format cannot write, makes ui.Assets panic at
+// start-up, naming the page and the handle.
+func RegisterView(key, source, reads string, names []string, handles func() []any) {
+	link.RegisterView(key, source, reads, names, handles)
 }
 
 // RegisterStyles sets the program's stylesheet, which ui.Styles links and
@@ -172,6 +211,11 @@ func RootPackage(name, path string) { link.RootPackage(name, path) }
 // tree that register expression tables and that the root package imports,
 // directly or through others, in any module: their tables, when they belong
 // to no tree, are served with the tree's, and no other table of no tree is.
+// Views gives the page component of each page with a page region, by its
+// route's pattern without the method (/posts/{id}): its qualified name, the
+// key of its view (RegisterView); Modes the page mode of each route that
+// has one, by the same pattern (PageMode); Slash is set for a tree whose
+// page addresses end in a slash.
 type TreeSpec = link.TreeSpec
 
 // RouteTree is a route tree that Tree registered.
@@ -226,3 +270,82 @@ func Install(w http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http
 // when _form names no form, 415 for a body that is not URL-encoded. They
 // run before the page's middleware, which h holds.
 func FormPost(h http.Handler) http.Handler { return link.FormPost(h) }
+
+// Document is ui.Document, the framework's default document, which the
+// route handler places around the region of a page without a layout.
+func Document(children templ.Component) templ.Component { return ui.Document(children) }
+
+// PageMode is a page's mode, which a route tree lists for the routes that
+// have one in TreeSpec.Modes, by their patterns without the method, as
+// Views does: the default, a page rendered by the server and by the
+// browser, is no mode.
+type PageMode = link.PageMode
+
+// The page modes of TreeSpec.Modes: CSROff, csr=false, serves the page
+// from the server alone, with no browser runtime: no script element, no
+// links, no signal table; SSROff, ssr=false, serves a document load the
+// layouts around an empty page region, which the runtime fills by
+// rendering the page's view after one page data request. An ssr=false page
+// needs a view the browser can render (CheckModes). Example:
+//
+//	Modes: map[string]templstackui.PageMode{"/report": templstackui.SSROff},
+const (
+	CSROff = link.CSROff
+	SSROff = link.SSROff
+)
+
+// CheckModes panics, naming the route, for an ssr=false page of the tree t
+// whose view the browser cannot render, which would leave its page region
+// empty for ever. The route handler calls it once, when it builds its
+// routes, after every package registered its views.
+func CheckModes(t *RouteTree) { link.CheckModes(t) }
+
+// handles holds what RegisterHandles recorded, by qualified name: a pointer
+// to each handle's variable.
+var handles struct {
+	sync.RWMutex
+	byName map[string]any
+}
+
+// RegisterHandles records the procedures, streams, forms, resources and
+// shards of one generated package that the browser forms of its components
+// read, by qualified name (import path, dot, variable name), each as a
+// pointer to its variable, for Handle, which reads it: an init of a later
+// file of the package may assign it. The package's templstack_forms_templ.go
+// calls it from init. A name registered again with another variable
+// panics: only the package itself registers its handles.
+func RegisterHandles(byName map[string]any) {
+	handles.Lock()
+	defer handles.Unlock()
+	if handles.byName == nil {
+		handles.byName = map[string]any{}
+	}
+	for name, h := range byName {
+		if old, ok := handles.byName[name]; ok && old != h {
+			panic("ui/gen: RegisterHandles: " + name + " is registered twice, with two variables: a package registers its own handles, once")
+		}
+		handles.byName[name] = h
+	}
+}
+
+// Handle returns the handle RegisterHandles recorded as name, read now, which a block
+// or a page's view of another package passes to a component's form that
+// reads it. A name not registered panics: the caller was generated against
+// a package the program no longer has.
+func Handle(name string) any {
+	handles.RLock()
+	defer handles.RUnlock()
+	h, ok := handles.byName[name]
+	if !ok {
+		panic("ui/gen: Handle: " + name + " is not registered: generate both packages in one run (templstack generate ./...)")
+	}
+	return reflect.ValueOf(h).Elem().Interface()
+}
+
+// RegisterFile records that the browser code of a generated package names
+// the file name of set, written set.URL(name) at the template position at,
+// as $.file(id): the modules the browser loads that hold such code carry
+// the address set.URL(name) gives for each file they name, and no other
+// file of the set. The file calls it from init. A file the set does not
+// have panics, naming at, and so does an id registered for another file.
+func RegisterFile(id string, set *ui.FileSet, name, at string) { link.RegisterFile(id, set, name, at) }

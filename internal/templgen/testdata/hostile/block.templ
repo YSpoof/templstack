@@ -1,0 +1,11 @@
+package hostile
+
+import . "github.com/yspoof/templstack/rx"
+
+templ Blocked(n Node) {
+	{{ open := State(ctx, false) }}
+	if open.Get() {
+		<p>{ n.Name }</p>
+		@Ping(2)
+	}
+}

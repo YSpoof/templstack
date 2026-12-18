@@ -2,7 +2,7 @@
 // place (navigatePage.js): the head region, the html element's attributes
 // and the body, or the page region alone (region.js).
 
-import { attributeList, call, firstChild, get, insertBefore, nextSibling, nodeType, parentNode, precedes, removeChild, getAttribute, hasAttribute, removeAttribute, set, setAttribute } from "./dom.js";
+import { attributeList, call, commentNode, firstChild, get, insertBefore, nextSibling, nodeType, parentNode, precedes, removeChild, getAttribute, hasAttribute, removeAttribute, set, setAttribute } from "./dom.js";
 import { restoreFocus, selectionOf } from "./shardRequest.js";
 import { carryKept, keptAcross } from "./keepPage.js";
 import { busyAttribute } from "./busy.js";
@@ -37,7 +37,19 @@ export const copiesAttribute = (name) => name !== "data-templstack" && name !== 
  * holds it for both sides.
  */
 export const headMarker = "ts^";
-const commentNode = 8;
+
+/**
+ * headMarkers returns the comments of the head region's kind among the
+ * direct children of head, in order: the region's start and end, and
+ * between them the separator of a frame document (viewHead.js).
+ */
+export const headMarkers = (head) => {
+  const markers = [];
+  for (let node = firstChild(head); node !== null; node = nextSibling(node)) {
+    if (nodeType(node) === commentNode && (node.data.startsWith(headMarker) || node.data.startsWith(`/${headMarker}`))) markers.push(node);
+  }
+  return markers;
+};
 
 /**
  * headRegion returns the markers of the head region of doc, or null when it
@@ -46,16 +58,33 @@ const commentNode = 8;
  * the parser moved out of the head (the head ended early), a doubled or
  * forged one, or a page without a token has none.
  */
-const headRegion = (doc, token) => {
+export const headRegion = (doc, token) => {
   const head = get(doc, "head");
   if (head === null || token === null) return null;
-  const markers = [];
-  for (let node = firstChild(head); node !== null; node = nextSibling(node)) {
-    if (nodeType(node) === commentNode && (node.data.startsWith(headMarker) || node.data.startsWith(`/${headMarker}`))) markers.push(node);
-  }
+  const markers = headMarkers(head);
   const [start, end] = markers;
   if (markers.length !== 2 || start.data !== `${headMarker} ${token}` || end.data !== `/${headMarker} ${token}`) return null;
   return { start, end };
+};
+
+/**
+ * adoptBefore moves the nodes from coming.start to coming.end, adopted by
+ * document, into parent before its child before.
+ */
+const adoptBefore = (document, parent, coming, before) => {
+  const nodes = [coming.start];
+  while (nodes.at(-1) !== coming.end) nodes.push(nextSibling(nodes.at(-1)));
+  for (const node of nodes) insertBefore(parent, call(document, "adoptNode", node), before);
+};
+
+/** removeRange removes parent's children from start to end. */
+const removeRange = (parent, { start, end }) => {
+  for (let node = start; node !== end; ) {
+    const following = nextSibling(node);
+    removeChild(parent, node);
+    node = following;
+  }
+  removeChild(parent, end);
 };
 
 /**
@@ -72,16 +101,9 @@ const swapHead = (document, next, shownToken, nextToken) => {
     set(document, "title", get(next, "title"));
     return;
   }
-  const nodes = [coming.start];
-  while (nodes.at(-1) !== coming.end) nodes.push(nextSibling(nodes.at(-1)));
   const head = parentNode(live.start);
-  for (const node of nodes) insertBefore(head, call(document, "adoptNode", node), live.start);
-  for (let node = live.start; node !== live.end; ) {
-    const following = nextSibling(node);
-    removeChild(head, node);
-    node = following;
-  }
-  removeChild(head, live.end);
+  adoptBefore(document, head, coming, live.start);
+  removeRange(head, live);
 };
 
 /**
@@ -159,19 +181,12 @@ export const pageRegion = (doc, token) => {
 export const swapRegion = (document, next, { live, coming, stamp, visitor }, shownToken, nextToken, report, pairs) => {
   swapHead(document, next, shownToken, nextToken);
   copyHtml(document, next);
-  const nodes = [coming.start];
-  while (nodes.at(-1) !== coming.end) nodes.push(nextSibling(nodes.at(-1)));
   const parent = parentNode(live.start);
-  for (const node of nodes) insertBefore(parent, call(document, "adoptNode", node), live.start);
+  adoptBefore(document, parent, coming, live.start);
   try {
     carryKept(pairs, report);
   } finally {
-    for (let node = live.start; node !== live.end; ) {
-      const following = nextSibling(node);
-      removeChild(parent, node);
-      node = following;
-    }
-    removeChild(parent, live.end);
+    removeRange(parent, live);
   }
   return { start: coming.start, end: coming.end, next, signalTable: pageTable(get(next, "body"), nextToken), stamp, visitor };
 };

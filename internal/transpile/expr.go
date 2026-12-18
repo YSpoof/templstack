@@ -29,12 +29,26 @@ func (t *translator) expr(e ast.Expr) string {
 	case *ast.CompositeLit:
 		return t.compositeLit(e)
 	case *ast.IndexExpr:
-		if kindOf(t.typeOf(e.X)) == sliceKind {
+		switch kindOf(t.typeOf(e.X)) {
+		case sliceKind:
 			return t.index(e)
+		case stringKind:
+			t.fail(e.Pos(), "indexing a string"+notSupported+
+				": Go reads a byte, which may be part of a character; range over its runes, or use strings.HasPrefix or strings.Index")
+		default:
+			t.reject(e.Pos(), "indexing a "+typeName(t.typeOf(e.X)))
 		}
-		t.reject(e.Pos(), "indexing a "+typeName(t.typeOf(e.X)))
 	case *ast.SliceExpr:
-		t.reject(e.Pos(), "slicing a "+typeName(t.typeOf(e.X)))
+		if kindOf(t.typeOf(e.X)) == stringKind {
+			// Go cuts bytes: a cut inside a character leaves bytes that
+			// are no UTF-8, which no JavaScript string holds.
+			t.fail(e.Pos(), "slicing a string"+notSupported+
+				": Go cuts bytes, and a cut inside a character makes a text the browser cannot hold; "+
+				"take it apart with strings.Split or strings.Index and strings.ReplaceAll, or range over its runes")
+			break
+		}
+		t.fail(e.Pos(), "slicing a "+typeName(t.typeOf(e.X))+notSupported+
+			"; build the part with a loop and append, or with rx.Without")
 	case *ast.SelectorExpr:
 		if v, ok := t.info.Uses[e.Sel].(*types.Var); ok && !v.IsField() && t.packageVar(e.Pos(), types.ExprString(e)) {
 			// A variable of another package, pkg.V.
@@ -51,7 +65,7 @@ func (t *translator) expr(e ast.Expr) string {
 		}
 		if fn, ok := t.info.Uses[e.Sel].(*types.Func); ok {
 			if _, ok := t.declOf(fn); ok {
-				t.reject(e.Pos(), "using function "+t.goName(fn)+" except to call it")
+				t.reject(e.Pos(), "using "+t.what(fn)+" except to call it")
 				break
 			}
 		}
@@ -89,7 +103,7 @@ func (t *translator) ident(id *ast.Ident) string {
 		return ""
 	case *types.Func:
 		if _, ok := t.declOf(obj); ok {
-			t.reject(id.Pos(), "using function "+t.goName(obj)+" except to call it")
+			t.reject(id.Pos(), "using "+t.what(obj)+" except to call it")
 			return ""
 		}
 	}
@@ -133,18 +147,37 @@ func (t *translator) capture(id *ast.Ident, v *types.Var) string {
 	if t.packageVar(id.Pos(), id.Name) {
 		return ""
 	}
-	if k := kindOf(v.Type()); !k.value() && k != signalKind {
+	if !t.carries(v.Type()) {
 		t.rejectType(id.Pos(), fmt.Sprintf("capturing %s of type ", v.Name()), v.Type())
 		return ""
 	}
 	return t.addCapture(id.Pos(), v, id.Name)
 }
 
+// pureCapture refuses, in a function value, a capture that is not a value
+// or a function value (funcvalue.go): a signal, a form, a resource or
+// another handle would make the function read state. It reports whether
+// the capture may stand.
+func (t *translator) pureCapture(pos token.Pos, goExpr string, typ types.Type) bool {
+	if !t.funcValue || kindOf(typ).value() || kindOf(typ) == funcKind {
+		return true
+	}
+	t.fail(pos, "capturing "+goExpr+" of type "+typeName(typ)+" in a function value"+notSupported+
+		": a function given as a value reads only values; pass what it reads as a parameter")
+	return false
+}
+
+// carries reports a type a capture may have: a value that travels or a
+// signal, and under BrowserLocals any value.
+func (t *translator) carries(typ types.Type) bool {
+	return isSignal(typ) || travels(typ) || t.browserLocals && kindOf(typ).value()
+}
+
 // addCapture records v with goExpr, the Go expression that names it at the
 // expression's place, at pos. Every capture passes here or through
 // capturePath, so packageVar refuses each one inside a called function.
 func (t *translator) addCapture(pos token.Pos, v *types.Var, goExpr string) string {
-	if t.packageVar(pos, goExpr) || !t.sameAtUse(pos, goExpr, v) {
+	if t.packageVar(pos, goExpr) || !t.sameAtUse(pos, goExpr, v) || !t.pureCapture(pos, goExpr, v.Type()) {
 		return ""
 	}
 	if !slices.Contains(t.captures, v) {
@@ -160,11 +193,15 @@ func (t *translator) unary(e *ast.UnaryExpr) string {
 	case e.Op == token.ADD && (k == intKind || k == floatKind):
 		return t.expr(e.X)
 	case e.Op == token.SUB && k == intKind:
-		return "$.neg(" + t.expr(e.X) + ")"
+		return wrapInt(t.typeOf(e.X), "$.neg("+t.expr(e.X)+")")
 	case e.Op == token.SUB && k == floatKind:
 		return "(-" + t.expr(e.X) + ")"
 	case e.Op == token.NOT && k == boolKind:
 		return "(!" + t.expr(e.X) + ")"
+	}
+	if e.Op == token.AND {
+		t.fail(e.Pos(), "taking the address of a value"+notSupported+": pointers do not travel; pass the value")
+		return ""
 	}
 	t.reject(e.Pos(), "operator "+e.Op.String()+" on "+typeName(t.typeOf(e.X)))
 	return ""
@@ -296,6 +333,19 @@ func (t *translator) operate(pos token.Pos, op token.Token, typ types.Type, x, y
 	js, ok := operator(op, kindOf(typ), x, y)
 	if !ok {
 		t.reject(pos, "operator "+op.String()+" on "+typeName(typ))
+	}
+	return wrapResult(op, typ, js)
+}
+
+// wrapResult reduces js, the result of x op y on operands of type typ, to
+// the range of typ when op is arithmetic that can leave it (ints.go). A
+// remainder never does.
+func wrapResult(op token.Token, typ types.Type, js string) string {
+	switch op {
+	case token.ADD, token.SUB, token.MUL, token.QUO:
+		if kindOf(typ) == intKind {
+			return wrapInt(typ, js)
+		}
 	}
 	return js
 }

@@ -72,5 +72,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("dc27492a", "[[(Count) => Count.get(), [\"q\"]], [(out, Rows) => async (n, run$) => { out.set($.itoa($.add(n, $.length((await Rows.fetch(run$, 3n)))))); }, [\"st\", \"q\"]], [(out) => out.get(), [\"st\"]]]")
 	templstackref.RegisterCaptures("dc27492a", [][]string{{"q"}, {"st", "q"}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsEffect", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_out = b.state(\"t\", (\"\"));\no += b.effect(\"dc27492a.0\", \"dc27492a.1\", [c0], [v_out, c1]);\no += \"<p>\";\no += b.text(\"dc27492a.2\", [v_out]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "() => {\nreturn [[0, []]];\n}", Count, Rows)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsEffect", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_out = b.state(\"t\", (\"\"));\no += b.effect(\"dc27492a.0\", \"dc27492a.1\", [c0], [v_out, c1]);\no += \"<p>\";\no += b.text(\"dc27492a.2\", [v_out]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"Count", "Rows"}, func() []any { return []any{Count, Rows} })
 }

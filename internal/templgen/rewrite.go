@@ -2,11 +2,9 @@ package templgen
 
 import (
 	"cmp"
-	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -109,6 +107,11 @@ type rewriter struct {
 	// forms are the edits of the calls of ui.Form's Attrs, Error and
 	// Values (forms.go), which text applies inside what it copies.
 	forms []edit
+	// fields are what each f.Field(path) writes, and quiet the
+	// f.ErrorFor(path) beside a role or aria-live (formEdits), for the
+	// blocks' builder (blockform.go).
+	fields map[*ast.CallExpr]fieldSpread
+	quiet  map[*ast.CallExpr]bool
 	// args maps each call argument, without parentheses, to its call.
 	args map[ast.Expr]*ast.CallExpr
 	// nested are the marker calls rewritten, for the blocks' builder
@@ -136,20 +139,60 @@ type rewriter struct {
 	// pages' views (pageview.go); views are the views the file registers.
 	pageBlocks map[parser.Node]*pageBlock
 	views      []pageView
+	// pkgPath is the package's import path; pf is what the rewriters of the
+	// package's files share (componentform.go).
+	pkgPath string
+	pf      *packageForms
+	// edits are the file's edits so far, formCalls those of the calls of
+	// ui.Form's methods (formEdits); clean tells that the markers were
+	// rewritten without an error, so that blocks and views are built
+	// (phases.go).
+	edits, formCalls []edit
+	clean            bool
+	// copied are the forms the file's blocks and views copied, by name;
+	// uses are the tables of other packages each block of the file uses,
+	// by its entry, and fileUses those of its blocks and views, with the
+	// components of other packages whose forms they copied, by qualified
+	// name (foreign.go).
+	copied   map[string]*componentForm
+	uses     map[int][]string
+	fileUses map[string]bool
+	// writes are the variables the file's Go assigns after declaring them,
+	// which a block declares with let (binding).
+	writes map[types.Object]bool
+	// unrendered are the functions templ writes for children whose callee
+	// never renders them (blockchildren.go): what they read is not shown.
+	unrendered map[ast.Node]bool
+	// handleVars are the variables that stand for the handles of other
+	// packages that forms read (formhandles.go).
+	handleVars map[*types.Var]formHandle
+	// handleImports are the names under which the generated code imports
+	// the packages of the exported handles it passes, by import path
+	// (foreignhandles.go).
+	handleImports map[string]string
+	// filesInit is the file's init that registers the files of sets its
+	// browser code names (fileurls.go); passwordsInit the one that
+	// registers the fields its templates write as password inputs
+	// (passwords.go).
+	filesInit, passwordsInit string
 }
 
-// rewrite returns the file's generated Go with every marker call in its
-// generated form and, when any expression was translated, the expression
-// table registered in an init function, and the warnings about markers that
-// stay as they are. A file without markers is returned unchanged. It
-// records the verdicts of the file's pages and their views in f.verdicts
-// and f.views; pkgPath is the package's import path.
-func (f *file) rewrite(pkg *gosrc.Package, pkgPath, key string, where func(token.Pos) string) (src []byte, errs, warns ErrorList) {
-	r := &rewriter{f: f, pkg: pkg, key: key, where: where, pageBlocks: map[parser.Node]*pageBlock{}}
+// newRewriter returns the rewriter of the file f, of the package pkg whose
+// files share pf, with its marker calls rewritten: the first phase of the
+// rewrite (phases.go).
+func (f *file) newRewriter(pkg *gosrc.Package, pkgPath, key string, where func(token.Pos) string, pf *packageForms) *rewriter {
+	r := &rewriter{f: f, pkg: pkg, key: key, where: where, pageBlocks: map[parser.Node]*pageBlock{}, pkgPath: pkgPath, pf: pf,
+		copied: map[string]*componentForm{}, uses: map[int][]string{}, fileUses: map[string]bool{}}
 	f.verdicts, f.views = nil, nil
 	var err *Error
 	if r.ast, r.tf, err = f.syntax(pkg); err != nil {
-		return nil, ErrorList{*err}, nil
+		r.errs = ErrorList{*err}
+		return r
+	}
+	for _, n := range f.t.Nodes {
+		if h, ok := n.(*parser.HTMLTemplate); ok && templateName(h) != "" {
+			pf.owners[templateName(h)] = r
+		}
 	}
 	r.texts, r.markers, r.removed = textValues(r.ast, pkg.Info), map[position]bool{}, map[*ast.Ident]bool{}
 	r.args = callArgs(r.ast)
@@ -159,7 +202,7 @@ func (f *file) rewrite(pkg *gosrc.Package, pkgPath, key string, where func(token
 			r.errorAt(spec.Pos(), `import github.com/yspoof/templstack/on by its name, not with a dot: as bare names its functions Click, Input, Change, ... would meet the names of this package; write import "github.com/yspoof/templstack/on" and on.Click(...)`)
 		}
 	}
-	forms := r.formEdits()
+	r.formCalls = r.formEdits()
 	r.consumers = r.resourceReads()
 	var edits []edit
 	ast.Inspect(r.ast, func(n ast.Node) bool {
@@ -186,53 +229,13 @@ func (f *file) rewrite(pkg *gosrc.Package, pkgPath, key string, where func(token
 		}
 		return true
 	})
+	r.edits = edits
 	// A block is built from the rewritten markers of its body. Once a marker
 	// failed (an effect whose value reads no state, say) the file is not
 	// generated, so no block is built from what that marker lacks.
 	r.derivedWaits()
-	if len(r.errs) == 0 {
-		edits = append(edits, r.blocks()...)
-		f.verdicts, f.views = r.pageChecks(pkgPath)
-		if registerViews {
-			r.views = f.views
-			edits = append(edits, r.viewRecords()...)
-		}
-		// A read in a marker call of a block is in that call's text.
-		kept := outside(r.reads, append(slices.Clone(edits), forms...))
-		for _, e := range kept {
-			r.follow(e.start)
-		}
-		edits = append(edits, kept...)
-		r.publishedFields(f.views)
-	}
-	r.rowWarnings()
-	r.liveReads()
-	// The wrappers go first: an insertion applies before an edit at its
-	// offset.
-	edits = append(r.foreignSpreads(), edits...)
-	r.queries()
-	r.refAttrs()
-	// A form call inside a rewritten marker call is in that call's text.
-	edits = append(edits, slices.DeleteFunc(forms, func(e edit) bool {
-		return slices.ContainsFunc(edits, func(m edit) bool { return m.start <= e.start && e.end <= m.end })
-	})...)
-	f.edits = nil
-	if len(r.errs) > 0 || len(r.table) == 0 && len(edits) == 0 {
-		return f.src, r.errs, r.warns
-	}
-	edits = append(append(r.unusedImports(), edits...), r.ownImports())
-	out := apply(f.src, edits)
-	f.edits = edits
-	switch {
-	case len(r.table) > 0:
-		source := "[" + strings.Join(r.table, ", ") + "]"
-		out = fmt.Appendf(out, "\n// init registers the JavaScript of the reactive expressions of %s, and the types of their captures.\n"+
-			"func init() {\n\ttemplstackui.RegisterScript(%q, %s)\n\t%s.RegisterCaptures(%q, [][]string{%s})\n%s}\n",
-			path.Base(f.templPath), key, strconv.Quote(source), refAlias, key, strings.Join(r.types, ", "), r.viewRegistrations())
-	case len(r.views) > 0:
-		out = fmt.Appendf(out, "\n// init registers the views of the pages of %s.\nfunc init() {\n%s}\n", path.Base(f.templPath), r.viewRegistrations())
-	}
-	return out, nil, r.warns
+	r.clean = len(r.errs) == 0
+	return r
 }
 
 // remove records that the rewrite takes out the identifier id of a marker

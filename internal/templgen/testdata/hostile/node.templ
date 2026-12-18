@@ -1,0 +1,7 @@
+package hostile
+
+//templstack:page
+templ Nodes() {
+	{{ n := node.Get(ctx) }}
+	<p>{ n.Name }</p>
+}

@@ -48,14 +48,16 @@ templ Trail() {
 	</aside>
 }
 
-// Structure is the page for /.
+// Structure is the page for /. It reads the words once, from a resource, and
+// passes them to the components that show them.
 //
 //templstack:page
 templ Structure() {
+	{{ words := wordList.Get(ctx) }}
 	<h1>Structure</h1>
-	@Filter()
+	@Filter(words)
 	@Panel()
-	@Favourites()
+	@Favourites(words)
 	@Counters()
 	@Shelves()
 	@Shapes()
@@ -67,7 +69,7 @@ templ Structure() {
 // the field in the browser, with no request. Each row is keyed by its id,
 // so a row that stays keeps its typed note, and its button picks its own
 // word.
-templ Filter() {
+templ Filter(words []word) {
 	{{ query := State(ctx, "") }}
 	{{ picked := State(ctx, "") }}
 	<section class="filter">
@@ -116,7 +118,7 @@ templ Panel() {
 
 // Favourites is a for over a list kept in localStorage: the stored list
 // shows at once, with no request.
-templ Favourites() {
+templ Favourites(words []word) {
 	{{ favs := LocalStorage(ctx, "structure:favs", []string{}) }}
 	<section class="favs">
 		<h2>Favourites</h2>

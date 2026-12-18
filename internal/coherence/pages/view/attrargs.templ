@@ -1,0 +1,36 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// pageButton spreads the attributes it is given.
+templ pageButton(attrs templ.Attributer, s string) {
+	<button type="button" { attrs... }>{ s }</button>
+}
+
+// pageDialog joins a ref of its own with the attributes it is given.
+templ pageDialog(attrs templ.Attributer) {
+	{{ own := Ref(ctx) }}
+	<dialog { Join(own.Attr(), attrs)... } { on.Mount(func() { own.Focus() })... }>d</dialog>
+}
+
+// PageAttrArgs passes handlers, a ref's Attr, Join with literals and
+// duplicate keys, an empty Join, at page level and in a block, with state
+// declared around them so that identities are counted.
+//
+//templstack:page
+templ PageAttrArgs() {
+	{{ n := State(ctx, 0) }}
+	{{ r := Ref(ctx) }}
+	@pageButton(on.Click(func() { n.Set(n.Get() + 1) }), `a & "b"`)
+	@pageButton(Join(r.Attr(), templ.Attributes{"id": "x", "data-a": "1"}, templ.Attributes{"data-a": "2"}), "c")
+	@pageDialog(on.Close(func() { n.Set(2) }))
+	{{ m := State(ctx, "m") }}
+	if n.Get() >= 0 {
+		{{ inner := State(ctx, 1) }}
+		@pageButton(Join(on.Click(func() { inner.Set(inner.Get() + 1) }), templ.Attributes{"title": m.Get()}), m.Get())
+		@pageButton(Join(), "e")
+	}
+}

@@ -13,7 +13,8 @@ scripts/capped.sh go run ./examples/refresh
 
 Try: add an entry: `add` declares the list with `ui.Refreshes(&list)`, so the
 call carries the list's request and its answer the list's new content, `{"result":
-..., "shards": [...]}` (network tab): one `POST`, no second request. Tick an entry: the handler calls
+..., "shards": [...]}` (network tab): one `POST`, no second request. A resource
+declared the same way rides too (`examples/resources`). Tick an entry: the handler calls
 `toggle`, then `list.Refresh()`, and the same request follows. Add an empty
 title: the procedure refuses and refreshes nothing. Open the page in two
 tabs: the other tab shows a change on its next refresh, not before; the server

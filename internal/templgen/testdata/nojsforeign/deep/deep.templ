@@ -1,0 +1,13 @@
+package deep
+
+import "github.com/yspoof/templstack/on"
+
+// Deep counts its mounts: it needs the runtime.
+templ Deep() {
+	<p { on.Mount(func() {})... }>deep</p>
+}
+
+// Still needs nothing.
+templ Still() {
+	<p>still</p>
+}

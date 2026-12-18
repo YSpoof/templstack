@@ -73,7 +73,7 @@ func wants(t *testing.T, pkg *gosrc.Package, re *regexp.Regexp, check func(lit a
 	return checked
 }
 
-func checkRejected(t *testing.T, pkg *gosrc.Package, lit ast.Expr, want string, js transpile.JS, err error) {
+func checkRejected(t *testing.T, pkg *gosrc.Package, lit ast.Node, want string, js transpile.JS, err error) {
 	t.Helper()
 	start := pkg.Fset.Position(lit.Pos())
 	end := pkg.Fset.Position(lit.End())

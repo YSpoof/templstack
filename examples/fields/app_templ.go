@@ -48,6 +48,11 @@ func Fields() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/fields.Fields"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		initialNote := "first line"
 		initialColor := "green"
 		name := State(ctx, "Ada")
@@ -58,15 +63,29 @@ func Fields() templ.Component {
 		color := State(ctx, initialColor)
 		size := State(ctx, "medium")
 		car := State(ctx, Car{Model: "Golf", Year: 2020})
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Fields</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Fields</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Fields</h1><p><label>Text ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Fields</h1><p><label>Text ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -122,12 +141,12 @@ func Fields() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var2 string
-		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(initialNote)
+		var templ_7745c5c3_Var3 string
+		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(initialNote)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/fields/app.templ`, Line: 43, Col: 76}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/fields/app.templ`, Line: 38, Col: 74}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -244,12 +263,12 @@ func Fields() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(c).Resolve(ctx)
+			var templ_7745c5c3_Var4 string
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(c).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/fields/app.templ`, Line: 52, Col: 24}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/fields/app.templ`, Line: 47, Col: 22}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -267,12 +286,12 @@ func Fields() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(c)
+			var templ_7745c5c3_Var5 string
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(c)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/fields/app.templ`, Line: 52, Col: 62}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/fields/app.templ`, Line: 47, Col: 60}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -298,17 +317,17 @@ func Fields() templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var5 = []any{"size-" + s}
-				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var5...)
+				var templ_7745c5c3_Var6 = []any{"size-" + s}
+				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var6...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var6 string
-				templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var5).String()).Resolve(ctx)
+				var templ_7745c5c3_Var7 string
+				templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var6).String()).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/fields/app.templ`, Line: 1, Col: 0}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -334,12 +353,12 @@ func Fields() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var7 string
-			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(s)
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(s)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/fields/app.templ`, Line: 60, Col: 97}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/fields/app.templ`, Line: 55, Col: 95}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -472,7 +491,7 @@ func Fields() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span></p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span></p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -486,4 +505,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("bf4ed11e", "[[(name) => name.get(), [\"st\"]], [(note) => note.get(), [\"st\"]], [(news) => $.cond(news.get(), \"news\", \"no news\"), [\"sb\"]], [(age) => age.get(), [\"si\"]], [(volume) => volume.get(), [\"sf\"]], [(color) => color.get(), [\"st\"]], [(size) => size.get(), [\"st\"]], [(car) => car.get().Model, [\"s{Model:t,Year:i}\"]], [(car) => car.get().Year, [\"s{Model:t,Year:i}\"]]]")
 	templstackref.RegisterCaptures("bf4ed11e", [][]string{{"st"}, {"st"}, {"sb"}, {"si"}, {"sf"}, {"st"}, {"st"}, {"s{Model:t,Year:i}"}, {"s{Model:t,Year:i}"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/fields.Fields", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_initialNote = (\"first line\");\nconst v_initialColor = (\"green\");\nconst v_name = b.state(\"t\", (\"Ada\"));\nconst v_note = b.state(\"t\", ((initialNote) => initialNote)(v_initialNote));\nconst v_news = b.state(\"b\", (true));\nconst v_age = b.state(\"i\", (36n));\nconst v_volume = b.state(\"f\", (0.5));\nconst v_color = b.state(\"t\", ((initialColor) => initialColor)(v_initialColor));\nconst v_size = b.state(\"t\", (\"medium\"));\nconst v_car = b.state(\"{Model:t,Year:i}\", (({Model: \"Golf\", Year: 2020n})));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Fields</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Fields</h1><p><label>Text <input type=\\\"text\\\" class=\\\"name\\\"\";\no += b.bind(\"value\", ((name) => name)(v_name), null, \"\");\no += \"></label></p><p><label>Textarea <textarea class=\\\"note\\\"\";\no += b.bind(\"content\", ((note) => note)(v_note), null, \"\");\no += \">\";\no += b.esc(((initialNote) => initialNote)(v_initialNote));\no += \"</textarea></label></p><p><label>Checkbox <input type=\\\"checkbox\\\" class=\\\"news\\\"\";\no += b.bind(\"checked\", ((news) => news)(v_news), null, \"\");\no += \"></label></p><p><label>Number <input type=\\\"number\\\" class=\\\"age\\\"\";\no += b.bind(\"value\", ((age) => age)(v_age), null, \"\");\no += \"></label></p><p><label>Range <input type=\\\"range\\\" class=\\\"volume\\\" min=\\\"0\\\" max=\\\"1\\\" step=\\\"0.25\\\"\";\no += b.bind(\"value\", ((volume) => volume)(v_volume), null, \"\");\no += \"></label></p><p><label>Select <select class=\\\"color\\\"\";\no += b.bind(\"content\", ((color) => color)(v_color), null, \"\");\no += \">\";\nb.enter(\"l0\");\n{\n  const s1 = ([\"red\", \"green\", \"blue\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_c = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<option value=\\\"\";\n    o += b.esc(((c) => c)(v_c));\n    o += \"\\\"\";\n    if (((c, initialColor) => (c === initialColor))(v_c, v_initialColor)) o += \" selected\";\n    o += \">\";\n    o += b.esc(((c) => c)(v_c));\n    o += \"</option>\";\n    b.leave();\n  }\n}\nb.leave();\no += \"</select></label></p><p>Radio \";\nb.enter(\"l1\");\n{\n  const s1 = ([\"small\", \"medium\", \"large\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_s = s1[i1];\n    b.enter(\"r\" + String(i1));\n    o += \"<label><input type=\\\"radio\\\" name=\\\"size\\\"\";\n    o += b.cls([[((s) => (\"size-\" + s))(v_s), true]]);\n    o += b.bind(\"group\", ((size) => size)(v_size), ((s) => s)(v_s), \"\");\n    o += \"> \";\n    o += b.esc(((s) => s)(v_s));\n    o += \"</label>\";\n    b.leave();\n  }\n}\nb.leave();\no += \"</p><p><label>Model <input type=\\\"text\\\" class=\\\"carModel\\\"\";\no += b.bindField(\"field\", ((car) => car)(v_car), (\"Model\"), \"\");\no += \"></label></p><p><label>Year <input type=\\\"number\\\" class=\\\"carYear\\\"\";\no += b.bindField(\"field\", ((car) => car)(v_car), (\"Year\"), \"\");\no += \"></label></p><p class=\\\"summary\\\"><span class=\\\"sName\\\">\";\no += b.text(\"bf4ed11e.0\", [v_name]);\no += \"</span>, <span class=\\\"sNote\\\">\";\no += b.text(\"bf4ed11e.1\", [v_note]);\no += \"</span>, <span class=\\\"sNews\\\">\";\no += b.text(\"bf4ed11e.2\", [v_news]);\no += \"</span>, <span class=\\\"sAge\\\">\";\no += b.text(\"bf4ed11e.3\", [v_age]);\no += \"</span>, <span class=\\\"sVolume\\\">\";\no += b.text(\"bf4ed11e.4\", [v_volume]);\no += \"</span>, <span class=\\\"sColor\\\">\";\no += b.text(\"bf4ed11e.5\", [v_color]);\no += \"</span>, <span class=\\\"sSize\\\">\";\no += b.text(\"bf4ed11e.6\", [v_size]);\no += \"</span>, <span class=\\\"sCar\\\">\";\no += b.text(\"bf4ed11e.7\", [v_car]);\no += \" \";\no += b.text(\"bf4ed11e.8\", [v_car]);\no += \"</span></p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

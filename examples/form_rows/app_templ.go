@@ -53,22 +53,37 @@ func Page() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/form_rows.Page", order, "formrows.rows"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		v := templstackref.FormValues(ctx, order, fresh())
 		customer := State(ctx, v.Customer)
 		keys := State(ctx, keysOf(v.Items))
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Form rows</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Form rows</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Styles().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Service order</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Service order</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -136,7 +151,7 @@ func Page() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = OptionsField(FieldOptions[Order]{Form: order, Name: "Customer", Label: "Customer", Value: customer}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = OptionsField(order, FieldOptions{Name: "Customer", Label: "Customer"}, customer).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -204,7 +219,7 @@ func Page() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, ">Save</button></p></form></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, ">Save</button></p></form>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -299,12 +314,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var3 string
-				templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Format(key)).Resolve(ctx)
+				var templ_7745c5c3_Var4 string
+				templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Format(key)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 100, Col: 42}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 92, Col: 42}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -312,12 +327,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var4 string
-				templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(order.Name("Items", i, "Key")).Resolve(ctx)
+				var templ_7745c5c3_Var5 string
+				templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(order.Name("Items", i, "Key")).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 102, Col: 64}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 94, Col: 64}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -325,12 +340,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var5 string
-				templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Format(key)).Resolve(ctx)
+				var templ_7745c5c3_Var6 string
+				templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Format(key)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 102, Col: 86}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 94, Col: 86}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -351,12 +366,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var6 string
-				templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-quantity").Resolve(ctx)
+				var templ_7745c5c3_Var7 string
+				templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-quantity").Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 108, Col: 37}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 100, Col: 37}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -372,12 +387,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var7 string
-					templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-quantity").Resolve(ctx)
+					var templ_7745c5c3_Var8 string
+					templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-quantity").Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 109, Col: 59}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 101, Col: 59}
 					}
-					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -385,12 +400,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var8 string
-					templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(quantity).Resolve(ctx)
+					var templ_7745c5c3_Var9 string
+					templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(quantity).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 109, Col: 77}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 101, Col: 77}
 					}
-					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -414,12 +429,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var9 string
-					templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-quantity-error").Resolve(ctx)
+					var templ_7745c5c3_Var10 string
+					templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-quantity-error").Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 109, Col: 293}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 101, Col: 293}
 					}
-					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -449,12 +464,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var10 string
-				templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-price").Resolve(ctx)
+				var templ_7745c5c3_Var11 string
+				templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-price").Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 114, Col: 33}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 106, Col: 33}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -470,12 +485,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var11 string
-					templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-price").Resolve(ctx)
+					var templ_7745c5c3_Var12 string
+					templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id + "-price").Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 115, Col: 58}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 107, Col: 58}
 					}
-					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -483,12 +498,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var12 string
-					templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(order.Name("Items", i, "Price")).Resolve(ctx)
+					var templ_7745c5c3_Var13 string
+					templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(order.Name("Items", i, "Price")).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 115, Col: 99}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 107, Col: 99}
 					}
-					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -542,12 +557,12 @@ func Rows(keys Signal[[]int]) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var13 string
-					templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Format(key)).Resolve(ctx)
+					var templ_7745c5c3_Var14 string
+					templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Format(key)).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 120, Col: 77}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 112, Col: 77}
 					}
-					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
+					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -626,12 +641,12 @@ func LastOrder() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var15 string
-			templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(o.Customer)
+			var templ_7745c5c3_Var16 string
+			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(o.Customer)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 140, Col: 25}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 132, Col: 25}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -639,12 +654,12 @@ func LastOrder() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var16 string
-			templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(len(o.Items)))
+			var templ_7745c5c3_Var17 string
+			templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(strconv.Itoa(len(o.Items)))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 140, Col: 57}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 132, Col: 57}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -652,12 +667,12 @@ func LastOrder() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var17 string
-			templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(total)
+			var templ_7745c5c3_Var18 string
+			templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(total)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 140, Col: 79}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/form_rows/app.templ`, Line: 132, Col: 79}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -685,4 +700,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("b9f42580", "[[(order, orderRows) => (order.pending() || orderRows.pending()), [\"F\", \"h\"]], [(order) => order.error(\"\"), [\"F\"]], [(order, orderRows) => (order.pending() || orderRows.pending()), [\"F\", \"h\"]], [(keys) => { const nextKey = (keys$1) => { let next = 1n; for (let range$ = keys$1, for$ = 0n; for$ < range$.length; for$++) { let k = range$[for$]; { if ((k >= next)) { next = $.add(k, 1n); } } } return next; }; return () => { if (($.length(keys.get()) < 50n)) { keys.set($.append(keys.get(), [nextKey(keys.get())])); } }; }, [\"s[i]\"]], [(order, orderRows) => (order.pending() || orderRows.pending()), [\"F\", \"h\"]], [(amounts, keys) => { const nextKey = (keys$1) => { let next = 1n; for (let range$ = keys$1, for$ = 0n; for$ < range$.length; for$++) { let k = range$[for$]; { if ((k >= next)) { next = $.add(k, 1n); } } } return next; }; return () => { amounts.set([]); keys.set([nextKey(keys.get())]); }; }, [\"s[{Key:i,Quantity:t,Price:t}]\", \"s[i]\"]], [(order, quantity) => (order.error(quantity) !== \"\"), [\"F\", \"t\"]], [(order, quantity) => $.cond((order.error(quantity) !== \"\"), \"true\", \"false\"), [\"F\", \"t\"]], [(order, i) => $.cond((order.error((\"Items\" + \".\" + $.itoa(i) + \".\" + \"Price\")) !== \"\"), \"true\", \"false\"), [\"F\", \"i\"]], [(order, i) => order.error((\"Items\" + \".\" + $.itoa(i) + \".\" + \"Price\")), [\"F\", \"i\"]], [(amounts$1, key$1) => { const money = (c) => { let sign = \"\"; if ((c < 0n)) { sign = \"-\"; c = $.neg(c); } let frac = $.itoa($.rem(c, 100n)); if (($.rem(c, 100n) < 10n)) { frac = (\"0\" + frac); } return (((sign + $.itoa($.div(c, 100n))) + \".\") + frac); }; const lineCents = (a) => { return $.mul($.parseInteger(a.Quantity).Value, $.parseDecimal(a.Price, 2n).Value); }; const amountOf = (amounts, key) => { for (let range$ = amounts, for$ = 0n; for$ < range$.length; for$++) { let a$1 = range$[for$]; { if ((a$1.Key === key)) { return a$1; } } } return ({Key: key, Quantity: \"\", Price: \"\"}); }; return money(lineCents(amountOf(amounts$1.get(), key$1))); }, [\"s[{Key:i,Quantity:t,Price:t}]\", \"i\"]], [(order, orderRows) => (order.pending() || orderRows.pending()), [\"F\", \"h\"]], [(keys, key$1, order) => { const without = (keys$1, key) => { let kept = []; for (let range$ = keys$1, for$ = 0n; for$ < range$.length; for$++) { let k = range$[for$]; { if ((k !== key)) { kept = $.append(kept, [k]); } } } return kept; }; return () => { keys.set(without(keys.get(), key$1)); order.reset(); }; }, [\"s[i]\", \"i\", \"F\"]], [(keys$1, amounts$2) => { const totalText = (keys, amounts) => { let total = 0n; for (let range$ = keys, for$ = 0n; for$ < range$.length; for$++) { let k = range$[for$]; { total = $.add(total, lineCents(amountOf(amounts, k))); } } return money(total); }; const lineCents = (a) => { return $.mul($.parseInteger(a.Quantity).Value, $.parseDecimal(a.Price, 2n).Value); }; const amountOf = (amounts$1, key) => { for (let range$$1 = amounts$1, for$$1 = 0n; for$$1 < range$$1.length; for$$1++) { let a$1 = range$$1[for$$1]; { if ((a$1.Key === key)) { return a$1; } } } return ({Key: key, Quantity: \"\", Price: \"\"}); }; const money = (c) => { let sign = \"\"; if ((c < 0n)) { sign = \"-\"; c = $.neg(c); } let frac = $.itoa($.rem(c, 100n)); if (($.rem(c, 100n) < 10n)) { frac = (\"0\" + frac); } return (((sign + $.itoa($.div(c, 100n))) + \".\") + frac); }; return totalText(keys$1.get(), amounts$2.get()); }, [\"s[i]\", \"s[{Key:i,Quantity:t,Price:t}]\"]]]")
 	templstackref.RegisterCaptures("b9f42580", [][]string{{"F", "h"}, {"F"}, {"F", "h"}, {"s[i]"}, {"F", "h"}, {"s[{Key:i,Quantity:t,Price:t}]", "s[i]"}, {"F", "t"}, {"F", "t"}, {"F", "i"}, {"F", "i"}, {"s[{Key:i,Quantity:t,Price:t}]", "i"}, {"F", "h"}, {"s[i]", "i", "F"}, {"s[i]", "s[{Key:i,Quantity:t,Price:t}]"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/form_rows.Page", "(() => {\nconst k0 = () => (b, v_f, v_id, v_name) => {\nlet o = \"\";\no += \"<span id=\\\"\";\no += b.esc(((id) => (id + \"-error\"))(v_id));\no += \"\\\" class=\\\"error\\\"\";\no += b.attr(\"hidden\", false, \"ded8fb75.2\", [v_f, v_name]);\no += \">\";\no += b.text(\"ded8fb75.3\", [v_f, v_name]);\no += \"</span>\";\nreturn o;\n};\nconst k1 = () => (b, v_f, v_o, v_value) => {\nlet o = \"\";\nconst v_eid = ((o_ID, o_Name) => { const fieldID = (id, name) => { if ((id === \"\")) { return name; } return id; }; return fieldID(o_ID, o_Name); })(v_o[\"ID\"], v_o[\"Name\"]);\no += \"<p class=\\\"field\\\"><label for=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\">\";\no += b.esc(((o_Label) => o_Label)(v_o[\"Label\"]));\no += \"</label> <input id=\\\"\";\no += b.esc(((eid) => eid)(v_eid));\no += \"\\\" name=\\\"\";\no += b.esc(((o_Name) => o_Name)(v_o[\"Name\"]));\no += \"\\\"\";\no += b.bind(\"value\", ((value) => value)(v_value), null, \"\");\no += b.classes(\"input\", [[\"input-error\", \"ded8fb75.4\", [v_f, v_o[\"Name\"]]]]);\no += b.attr(\"aria-invalid\", false, \"ded8fb75.5\", [v_f, v_o[\"Name\"]]);\no += \" aria-describedby=\\\"\";\no += b.esc(((eid) => (eid + \"-error\"))(v_eid));\no += \"\\\">\";\no += b.component(k0, v_f, ((eid) => eid)(v_eid), ((o_Name) => o_Name)(v_o[\"Name\"]));\no += \"</p>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_v = ((order) => { const fresh = () => { return ({Items: [({Key: 1n, Description: \"\", Quantity: 0n, Price: 0})], Customer: \"\", Add: false, Remove: 0n}); }; return $.formValues(order, fresh(), \"{Customer:t,Items:[{Key:i,Description:t,Quantity:i,Price:f}],Add:b,Remove:i}\"); })(c0);\nconst v_customer = b.state(\"t\", ((v_Customer) => v_Customer)(v_v[\"Customer\"]));\nconst v_keys = b.state(\"[i]\", ((v_Items) => { const keysOf = (items) => { let keys = []; for (let range$ = items, for$ = 0n; for$ < range$.length; for$++) { let it = range$[for$]; { keys = $.append(keys, [it.Key]); } } return keys; }; return keysOf(v_Items); })(v_v[\"Items\"]));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Form rows</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Service order</h1>\";\no += b.island(\"component\", \"formrows.lastOrder\", [], null);\no += \"<form\";\no += b.formAttrs(c0);\no += \"><button type=\\\"submit\\\" class=\\\"visually-hidden\\\" tabindex=\\\"-1\\\" aria-hidden=\\\"true\\\"\";\no += b.attr(\"disabled\", false, \"b9f42580.0\", [c0, c1]);\no += \"></button><p role=\\\"alert\\\" class=\\\"error formError\\\">\";\no += b.text(\"b9f42580.1\", [c0]);\no += \"</p>\";\nb.enter(\"c0\");\no += b.component(k1, c0, (({Name: \"Customer\", Label: \"Customer\", ID: \"\"})), ((customer) => customer)(v_customer));\nb.leave();\no += b.island(\"component\", \"formrows.rows\", [((keys) => keys)(v_keys)], null);\no += \"<p class=\\\"actions\\\"><button type=\\\"submit\\\" class=\\\"add\\\" name=\\\"Add\\\" value=\\\"true\\\" formnovalidate\";\no += b.attr(\"disabled\", false, \"b9f42580.2\", [c0, c1]);\no += b.on(\"e\", \"click/prevent\", \"b9f42580.3\", [v_keys]);\no += \">Add a row</button> <button type=\\\"submit\\\" class=\\\"save\\\"\";\no += b.attr(\"disabled\", false, \"b9f42580.4\", [c0, c1]);\no += \">Save</button></p></form>\";\nreturn o;\n}, [\"F\", \"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"order", "formrows.rows"}, func() []any { return []any{order, "formrows.rows"} })
 }

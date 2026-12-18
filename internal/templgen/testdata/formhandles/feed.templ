@@ -1,0 +1,15 @@
+package formhandles
+
+import "strconv"
+
+// Feed renders latest, which reads the resource count at its top level:
+// the reads of its view list that read (componentreads.go).
+//
+//templstack:page
+templ Feed() {
+	@latest()
+}
+
+templ latest() {
+	<p>{ strconv.Itoa(count.Get(ctx)) }</p>
+}

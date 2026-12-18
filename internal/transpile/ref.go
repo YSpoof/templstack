@@ -3,7 +3,6 @@ package transpile
 import (
 	"cmp"
 	"go/ast"
-	"go/constant"
 	"go/types"
 	"strconv"
 	"strings"
@@ -48,7 +47,7 @@ func (t *translator) refCall(c *ast.CallExpr, sel *ast.SelectorExpr) (string, bo
 		id, ok = t.elementID(byID)
 	}
 	js := refMethods[method]
-	switch _, root := ast.Unparen(t.root).(*ast.FuncLit); {
+	switch root := t.rootLit() != nil; {
 	case !ok:
 		return "", true
 	case byID != nil && method == "Attr":
@@ -183,12 +182,11 @@ func (t *translator) elementByIDCall(c *ast.CallExpr) bool {
 // least one character and no space, which an id attribute can match.
 // Otherwise it reports the id and returns false.
 func (t *translator) elementID(c *ast.CallExpr) (string, bool) {
-	v := t.info.Types[c.Args[0]].Value
-	if v == nil || v.Kind() != constant.String {
+	id, ok := constString(t.info, c.Args[0])
+	if !ok {
 		t.fail(c.Args[0].Pos(), `the id of rx.ElementByID must be a constant string, as rx.ElementByID("loadButton")`)
 		return "", false
 	}
-	id := constant.StringVal(v)
 	if id == "" || strings.ContainsAny(id, " \t\n\f\r") {
 		t.fail(c.Args[0].Pos(), "rx.ElementByID("+strconv.Quote(id)+"): an id has at least one character and no spaces")
 		return "", false

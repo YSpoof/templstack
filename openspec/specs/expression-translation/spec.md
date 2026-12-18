@@ -52,11 +52,15 @@ same order, each with its Go expression and type.
 ### Requirement: Captures are limited to transferable types
 A capture SHALL have one of the types `bool`, `int`, `float64` or `string`, a
 struct or slice type accepted as a value type by the reactive expression
-vocabulary, `rx.Signal[T]` or `rx.Computed[T]` of a value type, a procedure
+vocabulary (none holding an integer type other than `int`), `rx.Signal[T]` or `rx.Computed[T]` of a value type, a procedure
 `ui.Proc0` to `ui.Proc3` or stream `ui.Stream0` to `ui.Stream3`, a shard
 `ui.Shard0` to `ui.Shard3`, an `ElementRef`, a `Form[T]`, or a named type
-of the value types. A capture of any other type, including a function, SHALL
-be rejected. A constant SHALL NOT be a capture.
+of the value types. A capture of any other type, including a function and an
+integer type other than `int`, SHALL be rejected, with `use int and convert at
+the boundary, as int(id)`. Under `BrowserLocals`, a capture that is a local of
+the browser's own render SHALL have any integer type, and a template's
+parameter of a function type SHALL be a capture of code `x`. A constant SHALL
+NOT be a capture.
 
 #### Scenario: Function capture rejected
 - **WHEN** an expression calls a function variable declared outside the expression
@@ -78,6 +82,10 @@ be rejected. A constant SHALL NOT be a capture.
 - **WHEN** a handler calls `results.Refresh()` with `results` a `ui.Shard1[rx.Signal[string]]` of the package
 - **THEN** the capture list holds `results`
 
+#### Scenario: A sized integer capture
+- **WHEN** an expression reads `listing.Count`, an `int64`, `files`, a `[]File` with a field `Size int64`, or `rx.Signal[[]int64]` is a parameter
+- **THEN** the errors are `capturing listing.Count of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)`, `capturing files of type []rejected.File with the field File.Size of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)` and `parameter of type rx.Signal[[]int64]`
+
 ### Requirement: Captures are read-only
 An assignment to a capture SHALL be rejected, in every assignment form. The
 browser receives a copy of the value, so a write there could not reach the
@@ -94,6 +102,7 @@ variable on the server. State that changes belongs in a signal.
 ### Requirement: Values in JavaScript
 Translated code SHALL represent `bool` as a JavaScript boolean, `float64` as
 a number, `string` as a string, `int` as a `BigInt` within the 64-bit signed
+range, every other integer type but `uintptr` as a `BigInt` within its own
 range, a struct as a plain object keyed by the Go field names, a slice as an
 array, and a signal as an object with `get()` and `set(value)`. Parameters
 SHALL be passed and results returned in this form. Translated code SHALL NOT
@@ -1164,3 +1173,767 @@ empty SHALL be refused.
 #### Scenario: Empty selector
 - **WHEN** a handler calls `menu.FocusLast("")`
 - **THEN** generation fails, saying the selector is a constant string that is not empty
+
+### Requirement: Translating template-level statements
+`transpile.Statements` SHALL translate a list of statements written at the
+level of a template to one arrow function of its captures that runs them and
+returns the final values of `JS.Out`, in order: `(c0, c1) => { ...; return
+[x, y]; }`. `Out` SHALL list the locals the statements declare at their top
+level and those declared before them that they assign, in order of first
+appearance. A variable declared before the list SHALL be assigned only when
+the caller's `owns` predicate says the template owns it (one declared at
+template level in the same component, and in a block inside the block); it
+is then a capture whose final value `Out` lists. The list SHALL accept
+declarations (`:=`, `var`, with the zero value of a scalar type, `const`),
+assignment and update (`=`, `op=`, `++`, `--`) of owned locals and of its own
+locals, `if` with `else`, an expression `switch`, `for` and `range` loops,
+a struct value assigned whole, reads of state, and calls of functions of the
+package inside expressions, whose definitions SHALL come before the
+statements. It SHALL fail with every error found, joined, and give a zero
+`JS`, and fail at once for no type information.
+
+#### Scenario: Declarations
+- **WHEN** the list `a := p + 1; var b int; b = a * 2; const c = 3; var d = "x" + strconv.Itoa(c)` is translated
+- **THEN** the source is `(p) => { let a = $.add(p, 1n); let b = 0n; b = $.mul(a, 2n); let d = ("x" + $.itoa(3n)); b; d; return [a, b, d]; }`, `Out` is `a`, `b`, `d` and the capture is `p`
+
+#### Scenario: Owned updates
+- **WHEN** the list `n += p; n++; n--; label = label + "!"` updates the template's `n` and `label`
+- **THEN** the captures are `n`, `p`, `label` and `Out` is `n`, `label`
+
+#### Scenario: If, else if and else
+- **WHEN** the list assigns `label` in an `if`, an `else if` and an `else`
+- **THEN** the translation is one `if ... else if ... else` and `Out` is `label`
+
+#### Scenario: Scoped variables
+- **WHEN** an `if` declares `y` and assigns the owned `x` and `n` from it
+- **THEN** `y` is not in `Out` and `x` and `n` are, in order of first appearance
+
+#### Scenario: Order of Out
+- **WHEN** a list assigns `n` and then declares `m := n`
+- **THEN** `Out` is `n`, `m`
+
+#### Scenario: A struct assigned whole
+- **WHEN** a list assigns `it = item{Name: "a", Count: p}`
+- **THEN** the source is `(it, p) => { it = ({Name: "a", Count: p}); return [it]; }`
+
+#### Scenario: Reading state
+- **WHEN** a list declares `v := s.Get() + 1`
+- **THEN** the source reads `s.get()` and `v` is in `Out`
+
+#### Scenario: A call of a function of the package
+- **WHEN** a list declares `v := effect(p)` and `name := it.Name`
+- **THEN** the definition of `effect` comes before the statements in the source
+
+#### Scenario: Nil arguments and testdata
+- **WHEN** `Statements` is given every block of the testdata packages, with no owned locals, or no type information
+- **THEN** it does not panic and fails for no type information
+
+### Requirement: Initializers are scoped to their node
+The initializer of an `if` or `switch` SHALL be translated as a list whose
+`Out` are the variables it declares, which the caller scopes to the node as
+Go does. The initializer of a three-clause `for`, whose variables the caller
+declares with `let` in the loop's header, SHALL be translated the same way,
+and its post statement SHALL be translated as a list that owns them.
+
+#### Scenario: An if initializer
+- **WHEN** a list `if v := p * 2; v > 3 { r = v }` is translated
+- **THEN** `v` lives in a block around the `if` and `Out` holds `r` only
+
+#### Scenario: A switch initializer and tag
+- **WHEN** a list `switch q := p % 3; { ... }`, or a `switch` on a tag with `case 1, 2`, is translated
+- **THEN** the initializer shares the block of a `switch (true)` and the tag is evaluated once
+
+#### Scenario: Run in Go and in JavaScript
+- **WHEN** `IfInit`, `SwitchInit` and `SwitchTag` run in Go and, translated, in Node
+- **THEN** their results are equal for every row
+
+### Requirement: Loops in a template's statements
+`for` with three clauses SHALL translate with `let` in the header, so that
+each iteration has its own variable as in Go 1.22, and with its post
+statement in the header; its condition SHALL be evaluated before every
+iteration. `for cond`, `for range n` and `for i := range n` over an `int`
+SHALL translate, `n` evaluated once; a range over a slice SHALL declare its
+index and value per iteration. A change of an iteration variable in the
+body SHALL not change the loop of a range. An `int` SHALL be a BigInt that
+wraps at 64 bits, so loops that overflow give Go's result. A range over an
+`int` SHALL also be accepted inside a function literal, with the same
+translation as in a list.
+
+#### Scenario: Three clauses
+- **WHEN** `for i := 0; i < p; i++ { s += i }` is translated
+- **THEN** the source is `for (let i = 0n; (i < p); i = $.add(i, 1n)) { s = $.add(s, i); }`
+
+#### Scenario: A condition only
+- **WHEN** `for k > 1 { k /= 2 }` is translated
+- **THEN** the source is `for (; (k > 1n);) { k = $.div(k, 2n); }`
+
+#### Scenario: Ranging an int
+- **WHEN** `for i := range p { s += i }` and `for range 3 { s++ }` are translated
+- **THEN** each is a loop over a counter of its own that holds the operand once, and `i` is declared per iteration
+
+#### Scenario: Ranging a slice
+- **WHEN** `for i, name := range names { all += strconv.Itoa(i) + name }` is translated
+- **THEN** the loop holds `names` once and declares `i` and `name` per iteration
+
+#### Scenario: The bound is evaluated once
+- **WHEN** a loop `for i := range m { m = 0; s += i }` runs in Go and in Node
+- **THEN** both give the same result for every row
+
+#### Scenario: A condition each time
+- **WHEN** `for i := 0; i < m; i++` changes `m` in its body
+- **THEN** Go and Node give the same result
+
+#### Scenario: A changed loop variable
+- **WHEN** a three-clause loop changes `i` in its body and the post statement increments it
+- **THEN** the next iteration sees the change, in Go and in Node
+
+#### Scenario: Handlers keep their iteration's variable
+- **WHEN** a loop creates one handler per iteration, called after the loop, over a three-clause loop and over `range n`
+- **THEN** each handler keeps the value of its own iteration, in Go and in Node, and writing the post statement at the end of the body instead gives another result for some row
+
+#### Scenario: Wrapping at 64 bits
+- **WHEN** a loop squares an `int` three times, for `math.MaxInt64`, `math.MinInt64` and `1<<40`
+- **THEN** Go and Node give the same result
+
+#### Scenario: A panic
+- **WHEN** a loop divides by a divisor that reaches zero
+- **THEN** Go and Node both fail, and the outcome is `panic`
+
+#### Scenario: Break and continue of its own loops
+- **WHEN** a list uses `break` and `continue` inside its own `for`, or `break` in its own `switch`
+- **THEN** it translates and Go and Node give the same result
+
+### Requirement: The operand of a template's range node
+`transpile.Range` SHALL translate the operand of a `range` loop of a
+template, whose body the caller writes: a slice, or an `int` over which the
+loop counts from 0 to n-1. The operand SHALL be written as an arrow function
+of its captures; the caller SHALL evaluate it once. A range assigning to
+existing variables (`for i = range ...`) SHALL be refused with `range loop
+assigning to existing variables`. `Range` SHALL fail, and not panic, for no
+type information or no statement.
+
+#### Scenario: A slice
+- **WHEN** the operand of `for i, name := range names` is translated
+- **THEN** the source is `(names) => names`
+
+#### Scenario: An int
+- **WHEN** the operand of `for i := range p + 1` is translated
+- **THEN** the source is `(p) => $.add(p, 1n)`
+
+#### Scenario: Assigning to existing variables
+- **WHEN** `for i = range names` is translated
+- **THEN** the error says `range loop assigning to existing variables`
+
+### Requirement: Operands of a range that are refused
+A range over a map, a channel or a function iterator SHALL be refused, by
+`Statements`, by `Range` and inside a function literal, and a range over a
+string by `Statements` and `Range` (a function ranges over the runes of a
+string: "Ranging over a string"), with what to write instead: a map, because
+its order differs between runs; a string, because a template's own loop runs
+over a slice or an `int` (range `strings.Split(s, "")`, or range over the
+string in a function the template calls); a channel, because a render cannot
+wait on one (load the values in a resource); a function iterator, because it
+runs Go code the browser does not have (collect its values into a slice). A
+sized integer operand SHALL be refused where it is captured, with `use int and
+convert at the boundary, as int(id)`.
+
+#### Scenario: A map
+- **WHEN** `for k := range m` has a map operand
+- **THEN** the error contains `a map's order differs between runs`
+
+#### Scenario: A string
+- **WHEN** `for _, r := range s` has a string operand
+- **THEN** the error reads `range loop over string is not supported in a reactive expression: a template's own loop runs over a slice or an int; range strings.Split(s, "")`, whose elements are its characters, or range over the string in a function the template calls
+
+#### Scenario: A channel
+- **WHEN** `for v := range c` has a channel operand
+- **THEN** the error contains `range loop over chan int is not supported`
+
+#### Scenario: A function iterator
+- **WHEN** `for v := range seq` has a function operand
+- **THEN** the error contains `a function iterator`
+
+#### Scenario: A sized integer in a function literal
+- **WHEN** a template's statements or a function literal range over a captured `int64`, or over a captured `uint8`, in a loop with or without an index
+- **THEN** the error reads `capturing p of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)` (`uint8` for the second)
+
+#### Scenario: Refused by Range
+- **WHEN** the header of a loop over a map is given to `Range`
+- **THEN** it returns the same error
+
+### Requirement: A template's statements run no effects
+A template-level statement SHALL NOT run a call for its effect, SHALL NOT
+take two values from one expression, and SHALL NOT assign several values
+in one statement; each SHALL be refused with its own message.
+
+#### Scenario: Two values from one expression
+- **WHEN** a list holds `a, err := strconv.Atoi(s)`, `v, ok := m["k"]` or `var a, err = strconv.Atoi(s)`
+- **THEN** the error reads `a, err := strconv.Atoi(s) takes two values from one expression, which a template cannot: load the data in a resource, whose errors are cx.Fail`, with the statement's own text
+
+#### Scenario: Several values in one statement
+- **WHEN** a list holds `a, b := p, 2`
+- **THEN** the error reads `a, b := p, 2 assigns several values in one statement: write one assignment per statement`
+
+#### Scenario: A call for its effect
+- **WHEN** a list holds the statement `effect(p)` or `s.Set(1)`
+- **THEN** the error reads `calls effect for its effect: a template cannot run a call for its effect`, or `calls s.Set for its effect`
+
+### Requirement: A template writes only its own whole locals
+A template-level statement SHALL write only a local of its own or one the
+template owns, as a whole. A write to a field, an element, a package
+variable, a parameter, a state or a variable outside the template SHALL be
+refused naming the variable and what to write instead.
+
+#### Scenario: A field
+- **WHEN** a list holds `it.Name = "x"` or `it.Count++`
+- **THEN** the error reads `writes the field it.Name: a template writes only whole locals`, or names `it.Count`
+
+#### Scenario: An element
+- **WHEN** a list holds `xs[0] = 2`
+- **THEN** the error reads `writes the element xs[0]: a template writes only whole locals`
+
+#### Scenario: A package variable
+- **WHEN** a list holds `counter = 1`
+- **THEN** the error reads `writes package variable counter, which every render shares: declare a local`
+
+#### Scenario: A parameter
+- **WHEN** a list holds `p++` for a parameter `p`
+- **THEN** the error reads `writes parameter p: declare a local`
+
+#### Scenario: A variable outside the template
+- **WHEN** a list holds `capturedN = 1` for a variable the template does not own
+- **THEN** the error reads `writes capturedN, which this template does not own: declare a local`
+
+#### Scenario: A state
+- **WHEN** a list holds `s = t` for a state `s`
+- **THEN** the error reads `replaces the state s: a template cannot; call its Set in a handler or an effect`
+
+### Requirement: A template runs every statement
+A template-level statement SHALL NOT `return`, `goto`, use a label, `defer`
+or start a goroutine with `go`, and SHALL NOT `break` or `continue` a loop or
+switch of the template itself outside the list, since a render runs every
+statement of its `{{ }}`. Each SHALL be refused with its own message. A
+`break` or `continue` of a loop or switch inside the list SHALL be allowed. A
+function literal among other statements SHALL be refused: a handler is
+declared alone, as `{{ h := func() { … } }}`.
+
+#### Scenario: Return
+- **WHEN** a list holds `if p > 0 { return }`
+- **THEN** the error reads `return at template level: a render runs every statement of its {{ }}; use if and else`
+
+#### Scenario: A label
+- **WHEN** a list holds a labeled loop with `break again`
+- **THEN** the error reads `label at template level`
+
+#### Scenario: Defer
+- **WHEN** a list holds `defer effect(1)`
+- **THEN** the error reads `defer at template level: a render starts no goroutine and defers nothing`
+
+#### Scenario: Go
+- **WHEN** a list holds `go effect(1)`
+- **THEN** the error reads `go at template level`
+
+#### Scenario: A break of the template's own loop
+- **WHEN** a list holds `break` and the enclosing loop is the template's own `for`, outside the list
+- **THEN** the error reads `break of a loop or switch outside its {{ }}: a template cannot end its own loops`
+
+#### Scenario: A break inside the list
+- **WHEN** a list holds `for { switch n { case 1: break }; break }`
+- **THEN** it translates, and `Out` is empty
+
+#### Scenario: A function literal among statements
+- **WHEN** a list holds `h := func() int { return 1 }`
+- **THEN** the error reads `a function literal among other statements of a template: declare a handler alone`
+
+### Requirement: The format vocabulary translates to twins
+A call of a function of package `github.com/yspoof/templstack/format` in an expression SHALL translate to a call of its twin in `browser/format.js`, found by the function the call names whatever alias the package is imported under, and the constants it names (`format.DMY`, `format.PT`, `format.BRL`) SHALL reach the browser as their values. `strings.ToUpper`, `strings.ToLower`, `url.QueryEscape`, `url.PathEscape` and `templ.URL` SHALL translate to their twins, and the conversion `templ.SafeURL(s)` to `s`. A call of a standard function with no twin (`strings.Title`, `strings.EqualFold`, `url.Values`) SHALL be refused.
+
+#### Scenario: Case and escape calls
+- **WHEN** `strings.ToUpper(s) + strings.ToLower(label.Get())` is translated, and so are `"/q/" + url.PathEscape(s) + "?q=" + url.QueryEscape(t)` and `templ.URL(s)`
+- **THEN** the sources are `(s, label) => ($.toUpper(s) + $.toLower(label.get()))`, `(s, t) => ((("/q/" + $.pathEscape(s)) + "?q=") + $.queryEscape(t))` and `(s) => $.url(s)`
+
+#### Scenario: Functions of the package
+- **WHEN** `format.Date(n, format.DMY, -180)` and `format.Date(n, s, 0)` are translated
+- **THEN** the sources are `(n) => $.date(n, "dmy", (-180n))` and `(n, s) => $.date(n, s, 0n)`
+
+#### Scenario: Numbers, words and an alias
+- **WHEN** an expression calls `format.Decimal`, `format.Money` and `format.Fixed`, another `format.Number`, `format.Plural` and `format.UpperFirst`, and a third calls `format.Number` through an alias of the package
+- **THEN** the sources are `(n, x) => (($.decimal(n, 2n, "pt") + $.money(n, "brl")) + $.fixed(x, 2n, "en"))`, `(n, s) => (($.number(n, "plain") + $.plural(n, "item", "itens")) + $.upperFirst(s))` and `(n) => $.number(n, "pt")`
+
+#### Scenario: Every function reaches the browser
+- **WHEN** an exported function of package `format` has no `stdCalls` entry, or its helper is not exported by `browser/format.js` or not re-exported by `browser/expr.js`
+- **THEN** `TestEveryFormatFunction` fails naming it
+
+#### Scenario: A call with no twin
+- **WHEN** an expression calls `strings.Title(s)` or `strings.EqualFold(s, "a")`, or builds `url.Values{}`
+- **THEN** translation fails with `calling strings.Title is not supported`, `calling strings.EqualFold is not supported` and a message naming `url.Values`
+
+### Requirement: Constant arguments of the format types
+A constant argument of type `format.Layout`, `format.Style` or `format.Currency` that is none of the package's constants SHALL be a translation error naming the function, the value and the type: `format.Date: "02 Jan" is not one of the constants of format.Layout`. The conversion of a constant (`format.Layout("dmy ")`, `format.Style("PT")`) SHALL be checked the same way. A value that is not constant SHALL be checked when the call runs, and give `""`.
+
+#### Scenario: A layout
+- **WHEN** `format.Date(n, "02 Jan", 0)` and `format.Date(n, format.Layout("dmy "), 0)` are translated
+- **THEN** the errors are `format.Date: "02 Jan" is not one of the constants of format.Layout` and `format.Date: "dmy " is not one of the constants of format.Layout`
+
+#### Scenario: A style
+- **WHEN** `format.Number(n, "pt-BR")` and `format.Fixed(f, 2, format.Style("PT"))` are translated
+- **THEN** the errors are `format.Number: "pt-BR" is not one of the constants of format.Style` and `format.Fixed: "PT" is not one of the constants of format.Style`
+
+#### Scenario: A currency
+- **WHEN** `format.Money(n, "eur")` is translated
+- **THEN** the error is `format.Money: "eur" is not one of the constants of format.Currency`
+
+### Requirement: Methods of module types are functions of their receiver
+A method with a value receiver, declared on a named type of the expression's package or of a package of the module that `Sources` gives, SHALL be translated as a function whose first parameter is the receiver, named after its type and its name, `Money$Label`, and defined once per expression as a function is. The forms `x.M(...)`, the method expression `T.M(x, ...)`, a receiver that is a field (captured as a field path), an element, the result of a call or a signal's value SHALL give the same function. A method's body SHALL follow every rule of a called function, the receiver counting as a parameter, and a method SHALL call other methods and functions. Two types with a method of one name, and a method and a function of one name, SHALL be separate functions.
+
+#### Scenario: A call and a method expression
+- **WHEN** `money.Label()` and `Money.Label(money)` are translated, `Label` calling the method `Units`, which calls the function `units`
+- **THEN** both give `(money) => { const Money$Label = (m) => { return ("$" + Money$Units(m)); }; const Money$Units = (m$1) => { return units(m$1.Cents); }; const units = (c) => { return ("u" + $.text($.div(c, 100n))); }; return Money$Label(money); }` and capture `money`
+
+#### Scenario: A field, an element and a chain
+- **WHEN** `priced.Price.Label()`, `monies[at].Label()` and `amount.Double().Double()` are translated
+- **THEN** the receivers are the capture `priced_Price` (a field path, expression `priced.Price`), `$.index(monies, at)` and `Amount$Double(Amount$Double(amount))`
+
+#### Scenario: A signal's value
+- **WHEN** `Amount(count.Get()).Double()` is translated
+- **THEN** the output is `(count) => { const Amount$Double = (a) => { return $.mul(a, 2n); }; return Amount$Double(count.get()); }`
+
+#### Scenario: A method name two types share
+- **WHEN** `money.Label() + phase.Label()` is translated, `Money` a struct and `Phase` a string
+- **THEN** the output defines `Money$Label` and `Phase$Label`, two functions
+
+#### Scenario: A method and a function of one name
+- **WHEN** `wallet.Total() + Total(wallet)` is translated, `Total` a method of the slice type `Wallet` and a function
+- **THEN** the output defines `Wallet$Total` and `Total`, and calls each
+
+### Requirement: Promoted methods
+A method promoted from an embedded field, `card.Label()` for `type Card struct{ Money }`, SHALL be called on that field: `Money$Label(card_Money)`, with `card.Money` captured as a field path. A struct with an embedded field is no value the browser holds, so the receiver SHALL be a variable of the template or a field path of one.
+
+#### Scenario: A promoted method
+- **WHEN** `labeled.Label()` is translated, `Label` promoted from the embedded `Money` of `labeled`
+- **THEN** the output calls `Money$Label(labeled_Money)`, captures `Money` with the expression `labeled.Money`
+
+#### Scenario: Promoted, run
+- **WHEN** the program `MethodPromoted` calls `c.Label()` and `c.Money.Units()` on a `Card` and runs in Go and in Node
+- **THEN** both give the same text for a card with 1234 cents and for the zero card
+
+### Requirement: Methods of other packages of the module
+A method of a type of another package of the module SHALL be named after its package, its type and its name, `masks$Mask$Apply`, and defined once per expression under the rules of the functions of other packages.
+
+#### Scenario: Another package's method
+- **WHEN** `m.Apply(s)` and `masks.Mask.Apply(m, s)` are translated
+- **THEN** both give `(m$1, s$1) => { const masks$Mask$Apply = (m, s) => { return s; }; return masks$Mask$Apply(m$1, s$1); }`
+
+#### Scenario: A method that calls the package's function
+- **WHEN** `item.Label()` is translated, a method of `masks.Item` that calls `masks.Tag`
+- **THEN** the output defines `masks$Item$Label` and `masks$Tag` and returns `masks$Item$Label(item)`
+
+### Requirement: The receiver is a copy
+A method's receiver SHALL be a copy, as in Go: a method that assigns to its receiver's field SHALL change its own copy only.
+
+#### Scenario: A method that changes its receiver
+- **WHEN** the program `MethodCopy` calls `m.Doubled()` twice on a `Money{Cents: n}` and writes `m.Cents` and the two results, and runs in Go and in Node
+- **THEN** both write the same text for 0, 3 and -4: the caller's cents stay
+
+### Requirement: Methods give Go's results
+A method of a struct, a named `int`, `float64`, `bool`, `string` or a slice type SHALL give the result Go gives, for each value of a run table: 64-bit wrapping of a named `int`, the run-time panic of an integer division by zero in a method, methods that call methods and functions, and the loop of a slice type's method over its entries.
+
+#### Scenario: Structs and calls of methods
+- **WHEN** `MethodStruct` calls `m.Label()` (which calls `Units` and a function) and `Money.Label(...)` for 0, 5, 1234, -1234 and -7
+- **THEN** Node gives Go's text for each
+
+#### Scenario: A named int at the 64-bit edges
+- **WHEN** `MethodInt` chains `Times`, `Plus` and `Half` of a named int for 0, 7, -7, the largest and the smallest `int` and 2^62
+- **THEN** Node gives Go's result for each
+
+#### Scenario: A division by zero
+- **WHEN** `MethodPanics` divides by the argument inside a method for 0, 3 and -7
+- **THEN** Node and Go agree, the zero giving the same outcome (a panic) in both
+
+#### Scenario: Scalar types
+- **WHEN** `MethodScalars` calls methods of a named `float64`, `bool` and `string` for 0, 1, 3, 4 and 9
+- **THEN** Node gives Go's text for each
+
+#### Scenario: A slice type
+- **WHEN** `MethodSlice` calls the method of a slice type that loops over its entries calling a method of each, and an element's method, for 0, 2 and -5
+- **THEN** Node gives Go's result for each
+
+### Requirement: Methods that cannot be translated
+A method SHALL be refused, naming what stops it and what to write instead, when: it has a pointer receiver (`the method Bill.Add has a pointer receiver: a template calls methods with value receivers only; declare it on Bill, or write a function`, also when a function called from the expression calls it, in which case the message starts `in function viaAdd:`); it is called through a pointer (`calling billp.Total through a pointer is not supported in a reactive expression; pass the value`, also the method expression `(*Bill).Total(billp)`); it is called through an interface (`calling stringer.String through an interface, whose method is chosen at run time, is not supported in a reactive expression; call it on a value of its concrete type`); it is promoted through an embedded pointer (`calling pointCard.Total, promoted through the embedded pointer *Bill, is not supported`) or from an unexported embedded field (`calling hiddenCard.Get, promoted from the unexported embedded field inner, is not supported`); it is a method of a generic type (`calling method Box.Get of the generic type Box is not supported`); its receiver's type has an unexported field (`receiver of Hidden.Len of type rejected.Hidden with the unexported field secret of rejected.Hidden is not supported`); its body reads a package variable (`in method Bill.Rated: using package variable rate is not supported`) or calls itself through other methods (`in method Num.Odd: recursive call of Num.Even through Num.Odd is not supported`); or it is used other than by calling it, as a method value or a method expression kept in a variable (`using method Bill.Total except to call it`). A rejection in a method's body SHALL name the method.
+
+#### Scenario: A pointer receiver
+- **WHEN** `bill.Add(1)` is translated, `Add` declared on `*Bill`, and `viaAdd(bill)` whose body calls it
+- **THEN** the errors are `the method Bill.Add has a pointer receiver: a template calls methods with value receivers only; declare it on Bill, or write a function` and `in function viaAdd: the method Bill.Add has a pointer receiver...`
+
+#### Scenario: Through a pointer
+- **WHEN** `billp.Total()` and `(*Bill).Total(billp)` are translated, `billp` a `*Bill`
+- **THEN** the errors are `calling billp.Total through a pointer is not supported in a reactive expression; pass the value` and one that starts `calling (*Bill).Total through a pointer is not supported`
+
+#### Scenario: Through an interface
+- **WHEN** `stringer.String()` and `labeler.Label()` are translated, `stringer` a `fmt.Stringer` and `labeler` an interface of the package
+- **THEN** the errors say `calling stringer.String through an interface, whose method is chosen at run time, is not supported` and `calling labeler.Label through an interface`
+
+#### Scenario: Promoted from a pointer or an unexported field
+- **WHEN** `pointCard.Total()` and `hiddenCard.Get()` are translated
+- **THEN** the errors are `calling pointCard.Total, promoted through the embedded pointer *Bill, is not supported` and `calling hiddenCard.Get, promoted from the unexported embedded field inner, is not supported`
+
+#### Scenario: A generic type and a hidden field
+- **WHEN** `boxed.Get()` and `hidden.Len()` are translated
+- **THEN** the errors are `calling method Box.Get of the generic type Box is not supported` and `receiver of Hidden.Len of type rejected.Hidden with the unexported field secret of rejected.Hidden is not supported`
+
+#### Scenario: A body that is refused
+- **WHEN** `bill.Rated()` is translated, reading a package variable, and `Num(3).Even()`, whose `Even` and `Odd` call each other
+- **THEN** the errors are `in method Bill.Rated: using package variable rate is not supported` and `in method Num.Odd: recursive call of Num.Even through Num.Odd is not supported`
+
+#### Scenario: A method that is not called
+- **WHEN** `f := bill.Total; return f()` and `f := Bill.Total; return f(bill)` are translated
+- **THEN** both errors read `using method Bill.Total except to call it`
+
+#### Scenario: A pointer receiver of another package
+- **WHEN** `m.Grow()` is translated, `Grow` declared on `*masks.Mask`
+- **THEN** the error is `the method masks.Mask.Grow has a pointer receiver: a template calls methods with value receivers only; declare it on Mask, or write a function`
+
+### Requirement: Every integer type translates with Go's wrapping
+Translated code SHALL hold every Go integer type but `uintptr` (`int`, `int8`, `int16`, `int32`, `int64`, `uint`, `uint8`, `uint16`, `uint32`, `uint64` and the types named over them, `rune` and `byte` included) as a `BigInt` always inside its type's range; `int` and `uint` have 64 bits. `+`, `-`, `*` and unary `-` SHALL wrap in two's complement at the type's width (`int8(127) + 1` is `-128`, `uint8(0) - 1` is `255`); `/` and `%` SHALL truncate toward zero, the smallest value of a signed type divided by `-1` is itself, and a zero divisor SHALL panic with `runtime error: integer divide by zero`. A conversion between integer types SHALL give Go's value: the value when the target holds it, else wrapped (`int8(200)` is `-56`, `uint8(-1)` is `255`, `int(uint64(1<<63))` the smallest `int`). `float64(i)` of any integer type SHALL give the nearest `float64`, ties to even. A typed constant beyond the `int64` range (`uint64`) SHALL be exact. The assignment operators, `++` and `--` SHALL wrap too, comparisons compare values (`uint64(1<<63) > 0` is true), and a range over a sized integer inside a function counts in that type. A struct the code builds MAY hold sized integers in its fields.
+
+#### Scenario: Conversions at every edge
+- **WHEN** `int`, `int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`, `uint32` and `uint64` conversions of the integers around each type's limits run in Go and, translated, in Node (`Narrow`, `Widen`)
+- **THEN** every result is equal
+
+#### Scenario: Arithmetic at each width
+- **WHEN** the arithmetic of an `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64` and `uint64`, division by zero and `MinInt64 / -1` included, runs in Go and in Node (`Arith8`, `ArithU8`, `Arith16`, `ArithU16`, `Arith32`, `ArithU32`, `Arith64`, `ArithU64`)
+- **THEN** each value, and each panic with its message, is equal
+
+#### Scenario: Comparisons, floats and assignment operators
+- **WHEN** comparisons of mixed unsigned values, `float64` of each integer type, and `+=`, `*=`, `/=`, `++` on a `uint8` and an `int16` run in both
+- **THEN** the results are equal (`Compare`, `FloatOf`, `Update`)
+
+#### Scenario: A range over a sized integer and typed constants
+- **WHEN** `for i := range int8(n)` sums `int(i) * 2`, a `uint64` constant `1<<64 - 1` is divided, added to and subtracted from, and a struct with an `int8` and a `uint64` field is built and bumped
+- **THEN** the results are equal in Go and Node (`RangeSized`, `SizedConstants`, `SizedFields`)
+
+#### Scenario: The helpers without Go
+- **WHEN** `$.intN(8, 128n)`, `$.uintN(8, -1n)` and `$.uintN(64, $.mul(2n ** 63n, 3n))` are called
+- **THEN** they give `-128n`, `255n` and `2n ** 63n`
+
+### Requirement: A float never converts to an integer
+A conversion from `float64` to any integer type SHALL be refused, since Go leaves the result for a float out of range or not a number to the implementation, which differs between processors: `conversion from float64 to int is not supported in a reactive expression: Go's result for a float out of range or not a number depends on the processor; keep the value an integer from the start, or show the float with format.Fixed`. The conversion of an integer to `float64` SHALL be accepted. `uintptr` and `float32` SHALL be refused everywhere, with `use int` and `use float64`.
+
+#### Scenario: int of a float
+- **WHEN** `int(f)` and `int(int32(f) + 1)` are translated with `f` a `float64`
+- **THEN** the errors contain `conversion from float64 to int is not supported in a reactive expression: Go's result for a float out of range or not a number depends on the processor` and `conversion from float64 to int32`
+
+#### Scenario: uintptr and float32
+- **WHEN** `var p uintptr` and the constant `float32(1)` are translated
+- **THEN** the errors are `var of type uintptr is not supported in a reactive expression; use int` and `a constant of type float32 is not supported in a reactive expression; use float64`
+
+### Requirement: Only int travels
+A value that crosses between the server and the browser (a capture, a signal's value, a parameter or result of the root function literal, the values of a form, the result of a resource) SHALL NOT hold an integer type other than `int`, anywhere inside it. Each such use SHALL be refused with what to write: `capturing X of type T is not supported in a reactive expression; use int and convert at the boundary, as int(id)` for a capture, `parameter of type T ...`, `result of type int8 is not supported in a reactive expression; use int`, and, for a form's values, `F.Values of T, whose input has no JavaScript form`. A sized integer SHALL be a value of translated code only: a local, a parameter or result of a called function, a field of a struct the code builds. The descriptor of a type that holds a sized integer SHALL be the unsupported one.
+
+#### Scenario: A capture
+- **WHEN** an expression reads `listing.Count`, a field of type `int64` of a struct in a package variable
+- **THEN** the error is `capturing listing.Count of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)`
+
+#### Scenario: A parameter and a result
+- **WHEN** a function literal takes `rx.Signal[[]int64]`, takes `n int64`, or returns an `int8`
+- **THEN** the errors are `parameter of type rx.Signal[[]int64]`, `parameter of type int64` and `result of type int8 is not supported in a reactive expression; use int`
+
+#### Scenario: A form's values
+- **WHEN** `sizedForm.Values(sizedInput{})` is translated with `sizedInput` holding `Size int64`
+- **THEN** the error contains `sizedForm.Values of rejected.sizedInput, whose input has no JavaScript form`
+
+#### Scenario: Formatting a sized value
+- **WHEN** `rx.Format` is given a captured `int64` or a parameter of type `int64`
+- **THEN** the errors are `capturing wide of type int64` and `parameter of type int64`
+
+#### Scenario: A statement's capture
+- **WHEN** a template's statements range over a captured `int64`, or over a captured `uint8`, with or without an index
+- **THEN** the error is `capturing p of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)`, `uint8` for the second
+
+### Requirement: A struct or slice that does not travel names its field
+A refusal of a struct or a slice that is no value type SHALL name the field that keeps it from being one, and say what to write, at a capture, `len`, a range, a literal, a parameter, a variable or a read of a field: `the field T.F of type X` for a field of a type that does not travel (a time, a pointer, a component, an id), `the unexported field F of T`, `the embedded field F of T`, `the tagged field F of T`, and, for a field of a sized integer type, the conversion advice of "Only int travels". The field SHALL be found inside a struct or slice a field holds, of the same package. The text of a field that is no value type SHALL end with `; the browser holds bools, integers, floats, strings and structs and slices of these: give the template a view type of the fields it reads, a time as an int of milliseconds or a ready string, an id as a string`. `&x` SHALL be refused with `taking the address of a value is not supported in a reactive expression: pointers do not travel; pass the value`.
+
+#### Scenario: A slice of structs with a time
+- **WHEN** an expression takes `len(posts)` with `posts []Post` and `Post` has `CreatedAt time.Time`
+- **THEN** the error begins `len of []rejected.Post with the field Post.CreatedAt of type time.Time is not supported in a reactive expression; the browser holds`
+
+#### Scenario: Each way a field stops a struct
+- **WHEN** `parents []Category` (a `*Post` field), `PopoverOptions{}` (a `templ.Component` field), a parameter `Post`, a range over `posts`, a `Tagged`, an `Embedding`, a `Hidden` (an unexported field) and a `Ticket` (an embedded field) are translated
+- **THEN** each error names its field and kind: `capturing parents of type []rejected.Category with the field Category.Cover of type *rejected.Post`, `composite literal of type rejected.PopoverOptions with the field PopoverOptions.Actions of type templ.Component`, `parameter of type rejected.Post with the field Post.CreatedAt of type time.Time`, `range loop over []rejected.Post with the field Post.CreatedAt of type time.Time`, `reading a field of rejected.Hidden with the unexported field secret of rejected.Hidden`, and `parameter of type rejected.Ticket with the embedded field Bill of rejected.Ticket`
+
+#### Scenario: A sized integer inside a slice
+- **WHEN** an expression takes `len(files)` with `files []File` and `File` has `Size int64`
+- **THEN** the error is `capturing files of type []rejected.File with the field File.Size of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)`
+
+#### Scenario: Literals and addresses
+- **WHEN** `map[string]int{"a": 1}`, `[2]int{1, 2}`, `&Panel{}` and a function that takes `&a` are translated
+- **THEN** the errors are `composite literal of type map[string]int is not supported in a reactive expression; build a slice of structs`, `composite literal of type [2]int is not supported in a reactive expression; build a slice`, and `taking the address of a value is not supported in a reactive expression: pointers do not travel; pass the value`
+
+### Requirement: Struct literals of the module's types
+A struct literal of a type of the module SHALL translate with keys or positions, nested and with the element type left out in a slice literal; a field left out SHALL be its zero value (`false`, `0`, `""`, an empty slice, a struct of zero fields). Its elements SHALL be evaluated in source order, so the first to panic is Go's. It SHALL stand anywhere a value does: an argument, a declaration, a returned value.
+
+#### Scenario: The literal programs
+- **WHEN** a slice of keyed, positional, empty, elided and reordered literals is built, literals are passed to a called function, declared and returned, and a literal whose elements panic (`Size{H: s[n], W: 10 / (n - 1)}`) is built, in Go and in Node
+- **THEN** the values and the panics are equal (`Literals`, `LiteralArgs`, `LiteralDecl`, `LiteralOrder`)
+
+### Requirement: Slices are built only in forms whose result does not depend on capacity
+In the browser a slice SHALL be an array that is never changed: every operation that makes a slice makes a new array. The translator SHALL accept `s[i]` to read (an index out of range panics with `runtime error: index out of range [5] with length 3`), and `append` only where its result cannot depend on a slice's capacity: `append(s, v)`, `append(s, a, b)`, `append(s, t...)` and `append(s)` in the statement `s = append(s, ...)` or in `return append(s, ...)`, where `s` is a local variable that only ever holds a slice made where it is declared (every assignment to it a literal, `nil`, `make`, a `var` without a value, or such an append of it); and `append(x, ...)` anywhere when `x` is a literal, `nil` or `make`. `make([]T, n)` and `make([]T, n, c)` SHALL be accepted as the whole value of a declaration, an assignment or a `return`: `n` zero values, a negative `n` panicking with `runtime error: makeslice: len out of range` and a `c` below `n` with `runtime error: makeslice: cap out of range`. `nil` where a slice is expected SHALL be an empty slice. A copy taken before an append SHALL never see what is appended later. A template's own local MAY be grown statement by statement in its loop.
+
+#### Scenario: Accepted forms
+- **WHEN** a paginator builds `[]pageEntry` with `append` in a loop and after `min` and `max`, a function appends one value, several, a spread slice and nothing to a slice made with `make([]int, 0, n+2)`, keeps `held := s` before appending, and a function returns `append([]string(nil), "x")` and `append([]string{}, a...)`
+- **THEN** the results are equal in Go and in Node, for the paginator's every row (`Paginate`, `Grow`, `Made`)
+
+#### Scenario: The panics of make
+- **WHEN** `make([]string, n)` runs with `n` negative, and `make([]int, 2, n)` with `n` below 2
+- **THEN** each panics with Go's message in both (`Made`, `MadeCap`), and `$.make(-1n, 0n)` and `$.make(2n, 0n, 1n)` throw `runtime error: makeslice: len out of range` and `runtime error: makeslice: cap out of range`
+
+#### Scenario: A template grows its own local
+- **WHEN** a template's loop runs `out = append(out, i*i)`
+- **THEN** the result is Go's (`TemplateAppend`)
+
+### Requirement: Slices that depend on capacity are refused with what to write
+An `append` whose result may share its array with another slice, depending on capacity, SHALL be refused: one whose result goes to another variable, with `append to s, whose result goes to another variable, is not supported in a reactive expression: Go may share the array of s with the result, depending on its capacity; write s = append(s, ...)`; one to a slice that holds a slice from elsewhere (a parameter, a call's result, another variable, a range variable), with `append to s, which holds a slice from elsewhere (a parameter, a call's result, another variable), is not supported in a reactive expression: its array may be shared, depending on its capacity; copy it first, as s := append([]T{}, s...)`; one to a field or an element, with `append to u.Tags is not supported in a reactive expression: only a local variable can grow; build the slice in one, s = append(s, x), and use s`; and the bytes of a string, with `appending the bytes of a string`. `make` inside an expression SHALL be refused with `calling make inside an expression is not supported in a reactive expression; make the slice in its own statement, as s := make([]int, n)`. An assignment to `s[i]`, slicing a slice, `copy`, `clear`, `cap`, a comparison with `nil` and a slice literal with indexes SHALL stay refused; slicing says `slicing a []string is not supported in a reactive expression; build the part with a loop and append`.
+
+#### Scenario: Each refusal
+- **WHEN** the functions of `testdata/rejected/appends.go` and `composite.go` are translated: `t := append(s, 1)`, `u := s; u = append(u, 1)`, `append(u.Tags, "x")`, an append to a range variable, to `s := scores`, of a string's bytes, `append(s, 1)` of a parameter, `len(make([]int, 3))`, `s[1:]`, `copy`, `clear`, `cap`, `s == nil`, `[]int{2: 1}`
+- **THEN** each error contains its text above
+
+#### Scenario: A call of make beside an operation
+- **WHEN** `a[i] + len(sized(n))` is translated with `sized` a function that makes a slice
+- **THEN** the error says `indexing beside a call, && or || that Go runs first`
+
+### Requirement: Several values in one assignment, min and max
+`a, b = b, a`, `a, b := x, y` and `c, a = a, c` in a function body SHALL compute every value first and assign left to right, as Go does; each target SHALL be a plain variable or `_`. `a, b := f()` and `v, ok := m[k]` SHALL be refused with `assigning several values from one call is not supported in a reactive expression: every function the browser calls has one result; return a struct`, a target that is not a variable with `assigning to u.Name among several values is not supported in a reactive expression; assign it in its own statement`, and a write to a captured variable among them as a write to a capture. `min(a, b, ...)` and `max(a, b, ...)` of integers, floats and strings SHALL give Go's result: a float not-a-number makes the result not-a-number, `min(-0.0, 0.0)` is `-0.0`, strings order by bytes. `min` of a `float32` SHALL be refused with `calling min on float32`.
+
+#### Scenario: Swaps
+- **WHEN** `a, b = b, a`, `c, d := a*2, b*2` and `c, a = a, c` run, then `min(a, b, c)` and `max(a, b, c, d)`, in Go and in Node
+- **THEN** the results are equal (`Swap`)
+
+#### Scenario: Floats and strings
+- **WHEN** `min` and `max` run over floats with negative zero and not-a-number, and over `""`, `"\U0001F600"`, `"é"` and `"e"`
+- **THEN** the results are equal (`MinMax`, `MinText`), and `$.min(-0, 0)` is `-0`, `$.min(1, NaN)` is not-a-number and `$.min("", "\u{1F600}")` is `""`
+
+#### Scenario: The refusals
+- **WHEN** `a, b := table["x"]`, `u.Name, v = "x", 2` and `n, b = a, b` with `n` captured are translated
+- **THEN** the errors are `assigning several values from one call is not supported in a reactive expression: every function the browser calls has one result; return a struct`, `assigning to u.Name among several values is not supported in a reactive expression; assign it in its own statement` and `assigning to captured variable n`
+
+### Requirement: Ranging over a string and string of an integer
+`for i, r := range s` over a string in a function SHALL run over the runes as Go does: `i` the byte offset where each starts, an `int`, and `r` the rune, an `int32`; `for i := range s` takes the offsets, `for range s` counts the runes. A lone surrogate SHALL count as U+FFFD of three bytes, as `len` and the wire see it. `string(r)` of a `rune` (`int32`) or a `byte` SHALL be the rune's UTF-8 text, U+FFFD for a surrogate, a value outside Unicode or a negative one. A template's own `for` over a string SHALL be refused ("Operands of a range that are refused").
+
+#### Scenario: Offsets and runes
+- **WHEN** a function ranges over `""`, `"aé€😀�z"`, `"héllo😀"` and the string of a rune of every UTF-8 width, a surrogate and a value outside Unicode, collecting offsets and runes
+- **THEN** the results are equal in Go and in Node (`Runes`), and `$.runes("aé€😀")` is `[[0n, 97n], [1n, 233n], [3n, 8364n], [6n, 128512n]]` and `$.runes("\ud800x")` is `[[0n, 0xfffdn], [3n, 120n]]`
+
+#### Scenario: String of an integer
+- **WHEN** `string(rune(n))`, `string(rune(0xd800))`, `string(rune(0x110000))`, `string(rune(-1))`, `string(int32(n) + 0x41)` and a string rebuilt by `out += string(r)` run, and a rune is cubed as an `int32`
+- **THEN** the results are equal (`FromRune`, `RuneType`), and `$.fromRune(0x1f600n)` is `😀` and `$.fromRune(0xdfffn)` is U+FFFD
+
+### Requirement: Indexing and slicing a string are refused
+`s[i]` and `s[i:j]` of a string SHALL be refused, since Go reads and cuts bytes, which may be part of a character and make a text the browser cannot hold: `indexing a string is not supported in a reactive expression: Go reads a byte, which may be part of a character; range over its runes, or use strings.HasPrefix or strings.Index` and `slicing a string is not supported in a reactive expression: Go cuts bytes, and a cut inside a character makes a text the browser cannot hold; take it apart with strings.Split or strings.Index and strings.ReplaceAll, or range over its runes`.
+
+#### Scenario: Index and slice
+- **WHEN** `s[0] == 'a'` and `s[1:]` are translated with `s` a string
+- **THEN** the errors begin `indexing a string is not supported in a reactive expression: Go reads a byte` and `slicing a string is not supported in a reactive expression: Go cuts bytes, and a cut inside a character makes a text the browser cannot hold; take it apart with strings.Split`
+
+### Requirement: Function values
+A parameter of a function type of a called function, or of a template the browser renders, SHALL take a function value: a function of the module named by itself (`pageLink`, `links.Page`), a function literal, or a function parameter passed on. Its parameters and its one result SHALL be values, and it SHALL be pure by the rules of a called function: a literal may capture values, never a signal, a form, a procedure or another handle, and cannot navigate, dispatch or act on an element. `transpile.FuncValue` SHALL translate such a value as a function, a definition and its name or an arrow function over its captures, and calling it (`link(page)`) SHALL run it on both sides, a panic of the value the same on both. Under `BrowserLocals` a call of a template's parameter of a function type SHALL be translated as a call of a capture of code `x`; without it the call SHALL be refused with `capturing link of type func(page int) string`, since a function cannot travel. A function of the module given by its name that reaches a function taking a function SHALL be refused, since the recursion rule sees calls, not values; a literal cannot name itself and SHALL be accepted. The refusals SHALL be: `the method order.Label as a value is not supported in a reactive expression; write a function literal that calls it`; `the function strings.ToUpper as a value is not supported in a reactive expression: only functions of this module translate; write a function literal`; `the function selfLink as a value, which calls a function taking a function, is not supported in a reactive expression: the browser could recurse through it; give a function literal`; `a function value of type func(xs ...int) int is not supported in a reactive expression: its parameters and its one result must be values, as func(page int) string`; a literal that takes a signal; `capturing count of type rx.Signal[int] in a function value is not supported in a reactive expression: a function given as a value reads only values; pass what it reads as a parameter`; and navigation outside a handler.
+
+#### Scenario: The values run
+- **WHEN** a function passes `PageLink` by name, a literal capturing a local, and a function parameter on to a function that calls it for each page, in Go and in Node
+- **THEN** the results are equal (`FuncValues`), and a value that indexes out of range panics with the same message on both (`FuncValuePanics`)
+
+#### Scenario: As the generator gives them
+- **WHEN** `FuncValue` translates `PageLink` and a literal `func(p int) string { return base + strconv.Itoa(p*n) }` under `BrowserLocals`, and each is run in Node
+- **THEN** the first has no capture and its source defines `PageLink`, the second has codes `ti`, and the results are `run.PageLink(2)` and `/x/6`
+
+#### Scenario: A template's function parameter
+- **WHEN** `link(page + 1)` is translated with `link` a `func(page int) string` parameter of the template, under `BrowserLocals`, and without it
+- **THEN** the first is `(link, page) => link($.add(page, 1n))` with codes `xi`, the second fails with `capturing link of type func(page int) string`
+
+#### Scenario: Each refusal
+- **WHEN** `order.Label`, `strings.ToUpper`, `selfLink`, `sum`, `func(c rx.Signal[int]) {}`, `func() int { return count.Get() }`, `func() { count.Set(1) }`, `func() { ui.Go("/") }` are given as function values, and a function literal passes a captured function parameter on in a call
+- **THEN** each error contains its text above, the last `parameter of type func(int) string`, and `navigating outside a handler`
+
+### Requirement: Variadic functions and methods
+A called function or method of the module SHALL be translated when it ends with
+a variadic parameter of a value type, `func joined(prefix string, parts
+...string) string`, and has one result as any called function has. The body
+SHALL see the values as one slice of that type (`len(parts)`, `parts[i]`,
+`range parts`, `joined(prefix, parts...)`); a call SHALL give none, one or many
+values, or a slice with `...`, which the body receives as it is; no values SHALL
+give a nil slice, which behaves as an empty one. A method SHALL be called as
+`b.Tag("a", "b")`, as a method expression (`Bag.Tag(b, "c")`) and with a slice,
+and a function of structs SHALL take the values. Go and JavaScript SHALL give the
+same result and the same panic for an index out of range, nil included. The
+refusals SHALL be: `in function grown: append to xs, which holds a slice from
+elsewhere`, since the parameter's array may be the caller's; `parameter ps of
+pointers of type []*int`, a variadic parameter of a type that does not travel as
+any parameter; `variadic function literal`; and `calling variadic function add is
+not supported` for a variadic shared function, called or passed as a handler.
+
+#### Scenario: The calls run
+- **WHEN** functions and methods with a variadic parameter are called with no, one and many values, a slice, a nil slice and `nil...`, pass their values on, index them out of range, and a method is called as a method expression
+- **THEN** Go and Node give the same results and the same panics (`internal/transpile` `TestVariadicsRun`)
+
+#### Scenario: The refusals
+- **WHEN** a function appends to its variadic parameter, takes `...*int`, a function literal takes `...int`, and a shared function is variadic
+- **THEN** each is rejected with its message above (`internal/transpile` `TestRejected`, `TestSharedRejected`)
+
+### Requirement: panic of a string
+A called function SHALL be translated when it calls `panic` with a value of type
+`string`: the browser SHALL throw a `Panic` (`$.panic`) whose message is the
+string, the message Go gives, and a panic SHALL keep its place among the effects
+of an expression, so that of two calls that panic the first one's panic is the
+result in both. A `panic` of a value of any other type SHALL be refused with
+`panic of a value of type T is not supported in a reactive expression; panic with
+a string, as panic("...")`, since the message would print by fmt's rules or a
+`String` or `Error` method. `recover` SHALL stay refused.
+
+#### Scenario: Panics run
+- **WHEN** a function panics with a message that names its argument, one call is made before another that would panic too, and texts are refused by a call that panics
+- **THEN** Go and Node give the same value or the same panic message, the first of two panics (`internal/transpile` `TestPanicsRun`; `browser/test/exprLinks.test.mjs`, the panic is a `Panic` with the message)
+
+#### Scenario: A panic of an int
+- **WHEN** a called function calls `panic(n)` with an `int`
+- **THEN** the call is rejected `in function withPanic: panic of a value of type int is not supported in a reactive expression; panic with a string` (`internal/transpile` `TestRejected`)
+
+### Requirement: strings.ContainsAny and strings.TrimPrefix
+`strings.ContainsAny(s, chars)` SHALL give `true` when `s` holds a code point of
+`chars`, `false` for an empty `chars` and for an empty `s`, over code points of
+several widths; `strings.TrimPrefix(s, p)` SHALL remove `p` once when `s` starts
+with it, and give `s` for an empty or an absent `p`: both as Go does, in the
+browser too.
+
+#### Scenario: Both results
+- **WHEN** `ContainsAny` runs over `x😀` with `é`, `😀q`, an empty set and `ab`, and `TrimPrefix` over repeated, absent, whole, empty and wide prefixes
+- **THEN** Go and Node give the same results (`internal/transpile` `TestPanicsRun`: `AnyOf`, `Trimmed`; `browser/test/exprLinks.test.mjs`)
+
+### Requirement: Typed links in an expression
+The link functions of a route tree's links file (`links_templstack.go`, with its
+generated header) SHALL be translated as functions of another package when each
+parameter has the type `string`, `int` or a rest of `string`: `links.UsersUserLikes(user)`,
+`links.PostsPost(p.ID)`, `links.Files(parts...)`, a link beside a more specific
+route, at the root (where `_templstack` is refused) and in a slash tree, the
+helpers they call included. Go and JavaScript SHALL give the same URL, escaped as
+a path segment, or the same panic message for the values the page refuses. A link
+with a parameter of a type of the application, generic or named, or an optional
+one of such a type, SHALL be refused at the call, `calling links.ColorsColor, whose
+parameter hex has a type of the application, is not supported in a reactive
+expression: the link writes it with MarshalText and checks it with
+UnmarshalText, which run on the server only; to link to the page from the
+browser, give its parameter the type string or int`; a link with an optional
+parameter (`*string`) SHALL be refused as any pointer parameter, `parameter lang
+of links.Docs of type *string is not supported in a reactive expression`.
+
+#### Scenario: Links run
+- **WHEN** links of a string, an int and a rest parameter, beside `/files/new`, at the root and in a slash tree, are called with plain values, values to escape (`a b?#%é😀`), empty, `.`, `..`, with a slash, a backslash and a NUL, and `_templstack`
+- **THEN** Go and Node give the same URL or the same panic (`internal/transpile` `TestLinksRun`)
+
+#### Scenario: The programs copy the goldens
+- **WHEN** the functions of `testdata/run/links.go` are compared with the links files of `internal/routes`' goldens
+- **THEN** each is a copy, doc comment included (`internal/transpile` `TestLinkCopiesCurrent`)
+
+#### Scenario: A link of a type of the application
+- **WHEN** an expression calls a link taking a type parameter constrained to `encoding.TextMarshaler`, a named type, and an optional one
+- **THEN** each is rejected with `calling NAME, whose parameter P has a type of the application` and the message above (`internal/transpile` `TestRejected`, `testdata/rejected/links_templstack.go`)
+
+#### Scenario: An optional link
+- **WHEN** the page `links.Home` calls `links.Docs(nil)` and `links.Docs(&portuguese)`
+- **THEN** `-explain=all` lists `parameter lang of links.Docs of type *string is not supported in a reactive expression` at each call (`cmd/templstack` `TestExamplesExplainAll`)
+
+### Requirement: The URL of a file of a set
+`SET.URL(NAME)`, `SET` a package-level variable of type `*ui.FileSet` (of the
+package or of another, `assets.Static`) and `NAME` a constant string, SHALL be
+translated as `$.file(ID)`: no capture, not reactive, also inside a text
+(`"url(" + $.file(ID) + ")"`). ID SHALL be 16 hexadecimal digits of a SHA-256
+over the variable's package path and name and the file's name, so it depends on
+those alone, is the same for the same pair and differs for another package, set
+variable or file; it names no package in the browser's code. The translator
+SHALL refuse a name that is not a constant (`static.URL(fileName): the file's
+name is not a constant: return the URL from the resource (static.URL(name) in
+the resource's function), or write the constant name`), the call inside the body
+of a called function (`in function logo: calling static.URL inside a called
+function: write it in the template`), and a set that is no package variable
+(`calling local.URL is not supported in a reactive expression`).
+
+#### Scenario: A constant name
+- **WHEN** `static.URL("logo.png")`, `Static.URL("app.css")` of another package, a constant name with a space and `"url(" + static.URL("x.svg") + ")"` are translated
+- **THEN** each gives `() => $.file("ID")` with no capture and not reactive, the text keeping its concatenation (`internal/transpile` `TestFileURL`)
+
+#### Scenario: The identity
+- **WHEN** identities are made for two packages with a set variable of one name, two variables of one package, two names, and one pair twice
+- **THEN** each differs from the others, is 16 digits long, and the same pair gives the same identity (`internal/transpile` `TestFileID`)
+
+#### Scenario: The refusals
+- **WHEN** an expression calls `static.URL(fileName)`, `logo()` whose body calls `static.URL("logo.png")`, and `local.URL("a.png")` of a parameter
+- **THEN** each is rejected with its message above (`internal/transpile` `TestRejected`)
+
+### Requirement: A float product assignment is refused where the server runs the code
+`x *= y` and `u.X *= k` on `float64` SHALL be refused where the server runs the
+code as written (a derived value's literal, a function value, a template's
+statements), since Go may fuse the product with an addition after it, also one
+of a later statement. The error SHALL read `x *= on float64 is not supported in
+a reactive expression: Go may fuse the product with an addition after it; write
+x = x * b`, naming the target and the operand as written (`u.X = u.X * (k +
+1)`). A handler and a shared function body, which only the browser runs, SHALL
+keep `x *= y`.
+
+#### Scenario: A derived value's literal
+- **WHEN** `func(a, b, c float64) float64 { x := a; x *= b; return x + c }` and `func(u struct{ X float64 }, k float64) float64 { u.X *= k + 1; return u.X }` are translated
+- **THEN** the errors are `x *= on float64 is not supported in a reactive expression: Go may fuse the product with an addition after it; write x = x * b` and the same for `u.X`, ending `write u.X = u.X * (k + 1)` (`internal/transpile` `TestRejected`)
+
+#### Scenario: A template's statements
+- **WHEN** a statement block of a template does `x := f; x *= f`
+- **THEN** the error ends `write x = x * f` (`internal/transpile` `TestStatementsRejected`)
+
+#### Scenario: A handler
+- **WHEN** a handler does `v := fa.Get(); v *= fb.Get(); fx.Set(v + 1)`
+- **THEN** it translates to `(fa, fb, fx) => () => { let v = fa.get(); v = (v * fb.get()); fx.set((v + 1)); }` (`internal/transpile` `TestHandlerTimes`)
+
+### Requirement: A literal does not return append of a variable around it
+`return append(s, x)` in a function literal SHALL be refused when `s` is a
+variable of the function around the literal, since each call may write into the
+one array and Go's earlier result then holds what the later call wrote, while
+the browser's arrays are separate. The error SHALL read `append to s, a variable
+of the function around the one that returns the result, is not supported in a
+reactive expression: each call may write into the same array, depending on its
+capacity; copy it first, as c := append([]T{}, s...)`. The returned form
+SHALL need `s` to be a variable of the function that returns. A copy made so,
+`s := append([]T{}, x...)`, SHALL be a fresh slice that can grow by `s =
+append(s, v)`, and the copy and the variable both SHALL give Go's result.
+
+#### Scenario: The refused literal
+- **WHEN** `more := func(x int) []int { return append(s, x) }` is translated with `s := make([]int, 0, 8)` of the function around it
+- **THEN** the error is the one above (`internal/transpile` `TestRejected`: `testdata/rejected/appends.go`)
+
+#### Scenario: Copies and the variable itself
+- **WHEN** a literal appends to a copy it makes (`c := []int{}; c = append(c, s...); return append(c, x)`) and another appends to `s` itself and returns it, and `s := append([]int{}, xs...)` grows and is held and grown again
+- **THEN** Go and the browser give the same lengths and elements (`internal/transpile` `TestAppendsRun`: programs `ClosureCopies`, `CopyThenGrow`)
+
+### Requirement: A reactive value sets no signal
+`Set` SHALL be accepted only where its root is a function literal (a handler, a
+trigger, an `Effect`'s function), as navigation and procedure calls are. A
+value the server computes once and the browser computes again whenever a signal
+it read changes (`rx.Format(func() int { count.Set(...); return ... }())`)
+SHALL be refused with `setting a signal outside a handler`.
+
+#### Scenario: Set in a literal called in place
+- **WHEN** `rx.Format(func() int { count.Set(count.Get() + 1); return count.Get() }())` and `rx.If(func() bool { count.Set(1); return true }(), "a", "b")` are translated
+- **THEN** each error contains `setting a signal outside a handler` (`internal/transpile` `TestRejected`, variable `Sets`)
+
+### Requirement: nil for a function parameter is refused, for a slice parameter it is empty
+An untyped `nil` given for a parameter of a function type SHALL be refused, as
+any expression that is no function value, with `the function value nil is not
+supported in a reactive expression; give a function of this module by its name,
+or a function literal`, not a failure of the translator. An untyped `nil` given
+for a slice parameter SHALL be an empty slice at every call of a translated
+function: a package function, a shared function, a literal called in place and a
+function variable.
+
+#### Scenario: nil for a function
+- **WHEN** `func(n int) string { return pager(n, nil) }` is translated
+- **THEN** the error contains the message above (`internal/transpile` `TestFuncValuesRejected`)
+
+#### Scenario: nil for a slice
+- **WHEN** a handler calls a shared function `tally(nil)`, a literal `func(xs []int) int { return len(xs) }(nil)` and a function variable `size(nil)`
+- **THEN** each passes `[]` as the argument: `tally([])`, `(...)([])` and `size([])` (`internal/transpile` `TestNilArguments`)

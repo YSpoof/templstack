@@ -16,6 +16,12 @@ import (
 // accounts are the accounts one can sign in as.
 var accounts = []string{"ann", "bob"}
 
+// accountNames is the list the sign-in form offers: the page reads it through
+// a resource, so the browser has it as the server does.
+var accountNames = ui.NewResource0("live.accounts", func(cx *ui.Cx) ([]string, error) {
+	return accounts, nil
+})
+
 // maxSessions bounds the sessions kept: a full store forgets them all.
 const maxSessions = 1000
 

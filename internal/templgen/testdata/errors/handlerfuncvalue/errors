@@ -1,0 +1,1 @@
+page.templ:14:40: capturing shout of type func(s string) string is not supported in a reactive expression; a handler shares only a function variable set once to a function literal of its component

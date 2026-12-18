@@ -102,8 +102,11 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
+	templstackPage(templstackMux, "GET /join", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(JoinPage()))
+	}, nil))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Page()
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(Page()))
 	}, nil))
 	return templstackMux
 })
@@ -248,8 +251,13 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Package: "main",
 	Pages: []string{
 		"/",
+		"/join",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/join": "github.com/yspoof/templstack/examples/forms.JoinPage",
+		"/{$}":  "github.com/yspoof/templstack/examples/forms.Page",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

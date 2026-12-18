@@ -1,22 +1,21 @@
 package main
 
-import "github.com/yspoof/templstack/ui"
+import (
+	"github.com/yspoof/templstack/ui"
+
+	. "github.com/yspoof/templstack/rx"
+)
 
 // Picked is the page for /picked, where the picker's form lands when Enter
 // submits it: it shows the text that was submitted.
 //
 //templstack:page
 templ Picked() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Submitted</title>
-			<link rel="icon" href="data:,"/>
-		</head>
-		<body>
-			<p>Submitted: <span class="submitted">{ ui.Request(ctx).URL.Query().Get("pick") }</span></p>
-			<p><a href="/">Back to the options</a></p>
-		</body>
-	</html>
+	{{ pick := Query(ctx, "pick", "") }}
+	@ui.Head() {
+		<title>Submitted</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<p>Submitted: <span class="submitted">{ pick.Get() }</span></p>
+	<p><a href="/">Back to the options</a></p>
 }

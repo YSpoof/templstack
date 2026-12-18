@@ -6,17 +6,10 @@ import "github.com/yspoof/templstack/ui"
 //
 //templstack:page
 templ Stopped() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Stopped</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>The tool stopped</h1>
-			<p>You can close this window.</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Stopped</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>The tool stopped</h1>
+	<p>You can close this window.</p>
 }

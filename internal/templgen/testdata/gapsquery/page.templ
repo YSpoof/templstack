@@ -1,0 +1,36 @@
+package gapsquery
+
+import . "github.com/yspoof/templstack/rx"
+
+// prefix is a package variable.
+var prefix = "p"
+
+// sort is a constant: Query takes it.
+const sort = "sort"
+
+func keyOf() string { return "q" }
+
+// Keys declares URL state with keys that are not constants, and two that
+// are.
+//
+//templstack:page
+templ Keys(name string) {
+	{{ a := Query(ctx, name, "") }}
+	{{ b := Query(ctx, prefix, 0) }}
+	{{ c := Query(ctx, keyOf(), false) }}
+	{{ d := QueryFlag(ctx, name) }}
+	{{ e := QueryFlag(ctx, prefix+"x") }}
+	{{ f := Query(ctx, sort, "") }}
+	{{ g := QueryFlag(ctx, "p"+"age") }}
+	<p>{ a.Get() } { b.Get() } { c.Get() } { d.Get() } { e.Get() } { f.Get() } { g.Get() }</p>
+}
+
+// Flag declares one QueryFlag whose key is a parameter, alone in its page.
+//
+//templstack:page
+templ Flag(name string) {
+	{{ on := QueryFlag(ctx, name) }}
+	if on.Get() {
+		<p>on</p>
+	}
+}

@@ -1,0 +1,28 @@
+package blockstops
+
+import . "github.com/yspoof/templstack/rx"
+
+templ FormStops(path string, label string) {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 1 {
+		<input type="checkbox" { answers.Field("Agree")... }/>
+	}
+	if n.Get() > 2 {
+		<input type="checkbox" value="1.5" { answers.Field("Score")... }/>
+	}
+	if n.Get() > 3 {
+		<input type="checkbox" value={ label } { answers.Field("Count")... }/>
+	}
+	if n.Get() > 4 {
+		<input type="text" { answers.Field(path)... }/>
+	}
+	if n.Get() > 5 {
+		<form { held.Form.Attrs()... }></form>
+	}
+	if n.Get() > 6 {
+		<input type="checkbox" value="01" { answers.Field("Picks")... }/>
+	}
+	if n.Get() > 7 {
+		<input type="password" { answers.Field(path + "")... }/>
+	}
+}

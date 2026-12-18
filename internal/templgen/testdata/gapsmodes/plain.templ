@@ -1,0 +1,15 @@
+package gapsmodes
+
+// headline is a component whose element names only start like the
+// document's.
+templ headline() {
+	<header>Headline</header>
+	<bodyish-card>card</bodyish-card>
+}
+
+// Plain writes no document element.
+//
+//templstack:page
+templ Plain() {
+	@headline()
+}

@@ -1,0 +1,24 @@
+package plain
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/gapsfour/kit"
+	"github.com/yspoof/templstack/internal/templgen/testdata/gapsfour/nogen"
+)
+
+// CallsBroken is a page without the runtime that calls a component of a
+// package that does not generate.
+//
+//templstack:page csr=false
+templ CallsBroken() {
+	@nogen.Broken(time.Second)
+}
+
+// CallsShelf is a page without the runtime that calls a component of
+// another package that places a shard whose options cannot be read.
+//
+//templstack:page csr=false
+templ CallsShelf() {
+	@kit.Shelf()
+}

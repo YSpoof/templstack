@@ -23,32 +23,25 @@ templ Refs() {
 	{{ name := State(ctx, "Ada") }}
 	{{ open := State(ctx, false) }}
 	{{ show := Query(ctx, "dialog", false) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Element references</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Element references</h1>
-			<p>
-				<input type="text" class="name" { field.Attr()... } { Bind(name)... }/>
-				<button class="edit" { on.Click(func() { field.Focus(); field.Select() })... }>Edit</button>
-			</p>
-			<p>
-				<button class="open" { on.Click(func() { open.Set(true); dialog.ShowModal() })... }>Open the dialog</button>
-				Open: <span class="openState">{ open.Get() }</span>
-			</p>
-			<dialog class="dialog" { dialog.Attr()... } { on.Close(func() { open.Set(false) })... }>
-				<p>Hello, { name.Get() }.</p>
-				<button class="close" { on.Click(func() { dialog.Close(); open.Set(false) })... }>Close</button>
-			</dialog>
-			@loader.Component()
-			@notice.Component(show)
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Element references</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Element references</h1>
+	<p>
+		<input type="text" class="name" { field.Attr()... } { Bind(name)... }/>
+		<button class="edit" { on.Click(func() { field.Focus(); field.Select() })... }>Edit</button>
+	</p>
+	<p>
+		<button class="open" { on.Click(func() { open.Set(true); dialog.ShowModal() })... }>Open the dialog</button>
+		Open: <span class="openState">{ open.Get() }</span>
+	</p>
+	<dialog class="dialog" { dialog.Attr()... } { on.Close(func() { open.Set(false) })... }>
+		<p>Hello, { name.Get() }.</p>
+		<button class="close" { on.Click(func() { dialog.Close(); open.Set(false) })... }>Close</button>
+	</dialog>
+	@loader.Component()
+	@notice.Component(show)
 }
 
 // Loader is the shard of the button that opens the dialog: it adds a history

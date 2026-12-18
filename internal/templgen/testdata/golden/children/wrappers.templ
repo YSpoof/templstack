@@ -1,0 +1,50 @@
+package children
+
+import . "github.com/yspoof/templstack/rx"
+
+// card writes its children after state of its own.
+templ card(title string) {
+	{{ n := State(ctx, 1) }}
+	<section>
+		<h2>{ title } { n.Get() }</h2>
+		{ children... }
+	</section>
+}
+
+// twice writes its children in each row of a loop.
+templ twice() {
+	for range 2 {
+		<b>
+			{ children... }
+		</b>
+	}
+}
+
+// frame forwards: panel's children are frame's children's children.
+templ frame() {
+	<div>
+		{ children... }
+	</div>
+}
+
+templ panel() {
+	@frame() {
+		<em>
+			{ children... }
+		</em>
+	}
+}
+
+// plain never writes children: its callers' children are not built.
+templ plain(s string) {
+	<span>{ s }</span>
+}
+
+// icon is a component made as a value; box renders one.
+templ icon(name string) {
+	<i>{ name }</i>
+}
+
+templ box(ic templ.Component) {
+	<span>@ic</span>
+}

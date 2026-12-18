@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/yspoof/templstack/internal/routes/testdata/golden/basic"
@@ -42,12 +43,7 @@ func checkForms(t *testing.T, h http.Handler, serves func(*http.Request) bool, c
 		if got := serves(httptest.NewRequest(c.method, c.target, nil)); got != c.serves {
 			t.Errorf("%s %s: Serves %v, want %v", c.method, c.target, got, c.serves)
 		}
-		r := httptest.NewRequest(c.method, c.target, nil)
-		for i := 0; i+1 < len(c.header); i += 2 {
-			r.Header.Set(c.header[i], c.header[i+1])
-		}
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, r)
+		rec := request(h, c.method, c.target, c.header...)
 		to := rec.Header().Get("Location")
 		if rec.Code == http.StatusNoContent {
 			to = rec.Header().Get("X-Templstack-Redirect")
@@ -279,7 +275,7 @@ func TestSlashLinks(t *testing.T) {
 // behind the cross-origin protection in both forms.
 func TestSlashRealUI(t *testing.T) {
 	c := uitest.New(t, realslash.Handler())
-	if a := c.Get("/about/"); a.Status != 200 || a.Body != "action /about/?_form=realslash.probe" {
+	if a := c.Get("/about/"); a.Status != 200 || !strings.Contains(a.Body, " page-->action /about/?_form=realslash.probe<!--") {
 		t.Errorf("GET /about/: %d %q", a.Status, a.Body)
 	}
 	if a := c.Get("/about"); a.Status != 308 || a.Redirect() != "/about/" {

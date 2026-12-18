@@ -87,6 +87,11 @@ func (s *treeSet) addTree(spec link.TreeSpec) *link.Tree {
 			panic(fmt.Sprintf("ui: route tree %s: page pattern %q: %v", spec.Path, p, err))
 		}
 	}
+	for pattern, mode := range spec.Modes {
+		if mode != link.CSROff && mode != link.SSROff || !slices.Contains(spec.Pages, pageForm(pattern)) {
+			panic(fmt.Sprintf("ui: route tree %s: mode %q of route %q: a mode is csr=false or ssr=false, of a page of the tree", spec.Path, mode, pattern))
+		}
+	}
 	t := &link.Tree{Spec: spec}
 	t.Spec.Pages, t.Spec.Imports = append([]string{}, spec.Pages...), slices.Clone(spec.Imports)
 	pages := pageListAsset(t.Spec.Pages)

@@ -29,9 +29,9 @@ type form struct {
 	run       func(cx *Cx, in reflect.Value) error
 	limit     int64 // the upload limit of a multipart form, else 0
 	direct    *DirectUpload
-	// refreshes returns the names of the shards the form declares
-	// (Refreshes), nil for none.
-	refreshes func() []string
+	// refreshes returns the shards and resources the form declares
+	// (Refreshes).
+	refreshes func() declared
 	// againWarned is set once the warning of an Again answered to the
 	// runtime was logged: once per form, since a visitor chooses the header
 	// that makes a submission the runtime's.
@@ -44,10 +44,15 @@ type form struct {
 // argument, clamps them to it.
 const FormRows = render.FormRows
 
-// forms is the program-wide table of forms, by name.
+// forms is the program-wide table of forms, by name, with the paths of
+// the password inputs the generated code registered, by the type of the
+// forms' input (registerPasswords); started tells that Assets ran, after
+// which no registration changes a form.
 var forms struct {
 	sync.RWMutex
-	byName map[string]*form
+	byName    map[string]*form
+	passwords map[reflect.Type][]string
+	started   bool
 }
 
 // NewForm creates the form name, whose submissions fn handles. Declare
@@ -80,8 +85,12 @@ var forms struct {
 // the submission is answered.
 //
 // The option Sensitive names fields that are never given back, such as a
-// password. The option Refreshes declares the shards whose render the
-// answer of a submission in place that stays (cx.Stay) may carry.
+// password; a field written as a password input (<input type="password">
+// with Field) is never given back without it, in every form of the same
+// input type T: a field one form writes as a password input is never given
+// back by another form of T either. The option Refreshes declares the shards and resources whose
+// new content the answer of a submission in place that stays (cx.Stay) may
+// carry.
 //
 // A field of type StoredFile, or []StoredFile for an input with multiple,
 // is filled by uploads that go straight from the browser to storage: its
@@ -125,26 +134,70 @@ func registerForm(name string, f *form) {
 		forms.byName = map[string]*form{}
 	}
 	forms.byName[name] = f
+	f.markPasswords(name, forms.passwords[f.typ])
+}
+
+// registerPasswords records, by the type of a form's input, the paths of
+// the fields that generated code writes as password inputs, and marks them
+// sensitive in every form of that input, created or yet to be: a password
+// input's field is never given back, ui.Sensitive or not. A key of byType
+// is a nil pointer to the input type, (*T)(nil): the type itself, never
+// its name, which a type declared inside a function shares. Generated
+// code calls it from init as gen.RegisterPasswords; a call once Assets
+// ran panics: it would change the fields of forms that requests read
+// without a lock.
+func registerPasswords(byType map[any][]string) {
+	forms.Lock()
+	defer forms.Unlock()
+	if forms.started {
+		panic("ui: gen.RegisterPasswords after ui.Assets: the generated code registers the password inputs from init, before the program serves")
+	}
+	if forms.passwords == nil {
+		forms.passwords = map[reflect.Type][]string{}
+	}
+	types := map[reflect.Type][]string{}
+	for key, paths := range byType {
+		t := reflect.TypeOf(key)
+		if t == nil || t.Kind() != reflect.Pointer {
+			panic(fmt.Sprintf("ui: gen.RegisterPasswords: the key %v is no nil pointer to a form's input type", key))
+		}
+		types[t.Elem()] = paths
+		forms.passwords[t.Elem()] = append(forms.passwords[t.Elem()], paths...)
+	}
+	for name, f := range forms.byName {
+		f.markPasswords(name, types[f.typ])
+	}
+}
+
+// startForms ends the registration of password inputs (registerPasswords):
+// Assets calls it.
+func startForms() {
+	forms.Lock()
+	defer forms.Unlock()
+	forms.started = true
+}
+
+// markPasswords marks the fields paths of f, the form name, sensitive
+// (render.SetPassword), and panics, naming the form, for a path its input
+// lacks: the generated code is older than the input type.
+func (f *form) markPasswords(name string, paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	for _, path := range paths {
+		if err := render.SetPassword(f.fields, path); err != nil {
+			panic(fmt.Sprintf("ui: form %q: the generated code writes a password input for %v: generate again (templstack generate ./...)", name, err))
+		}
+	}
+	f.sensitive = render.SensitiveFields(f.fields)
 }
 
 // formPlaced returns an error when the request of ctx did not run every
 // middleware of the chain of the form name, as the start of its own chain:
 // a form is submitted, and rendered, only on a page behind the middleware
-// of the package that created it (checkPlacement does the same for a
-// shard).
+// of the package that created it, as a shard is placed (checkPlacementOf).
 func formPlaced(ctx context.Context, name string) error {
-	if err := notServedHere(ctx, formEndpoint.key, name); err != nil {
-		return err
-	}
-	need := chainOf(formEndpoint.key, name)
-	if need == nil {
-		return nil
-	}
-	ran, _ := ctx.Value(chainKey{}).(*link.Middleware)
-	if ran != nil && startsWith(flatten(ran), flatten(need)) {
-		return nil
-	}
-	return fmt.Errorf("ui: form %q is behind the middleware of %s, which did not run for this request: place it on a page behind that middleware", name, guardOf(need))
+	return checkPlacementOf(ctx, formEndpoint, name, "place it")
 }
 
 // lookupForm returns the form name, or nil.
@@ -160,7 +213,8 @@ func lookupForm(name string) *form {
 // empties their controls after a 422 in place and after a stay that keeps
 // the values. A path that is no field of the input (a row's field
 // included), a file field, a path given twice, or no path panics at start,
-// naming the form.
+// naming the form. A field written as a password input needs no Sensitive:
+// it is sensitive in every form of its input type (NewForm).
 func Sensitive(paths ...string) FormOption {
 	return formSetting{sensitive: append([]string{}, paths...)}
 }
@@ -173,6 +227,7 @@ func init() {
 		return nil, nil
 	}
 	render.FormPlaced = formPlaced
+	link.RegisterPasswords = registerPasswords
 	render.FormOf = func(c any) (string, string, bool) {
 		f, ok := c.(formCapture)
 		if !ok {

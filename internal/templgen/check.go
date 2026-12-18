@@ -96,6 +96,8 @@ type element struct {
 	// name, as Go source: a quoted constant, `""` for one without a value,
 	// or the expression as written.
 	values map[string]string
+	// exprs are those of values written as { expr }, as templ parsed them.
+	exprs map[string]parser.Expression
 	// spreads are where the Go code of its spread attributes starts in the
 	// template.
 	spreads []position
@@ -109,7 +111,7 @@ type element struct {
 }
 
 func newElement(name string) *element {
-	return &element{name: strings.ToLower(name), attrs: map[string]bool{}, fixed: map[string]bool{}, values: map[string]string{}}
+	return &element{name: strings.ToLower(name), attrs: map[string]bool{}, fixed: map[string]bool{}, values: map[string]string{}, exprs: map[string]parser.Expression{}}
 }
 
 // attributes checks the attributes written on el and records its spread
@@ -119,6 +121,7 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 	for _, a := range attrs {
 		var key parser.AttributeKey
 		var value string
+		var expr *parser.Expression
 		fixed := !conditional
 		switch a := a.(type) {
 		case *parser.ConstantAttribute:
@@ -126,7 +129,7 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 		case *parser.BoolConstantAttribute:
 			key, value = a.Key, `""`
 		case *parser.ExpressionAttribute:
-			key, value = a.Key, strings.TrimSpace(a.Expression.Value)
+			key, value, expr = a.Key, strings.TrimSpace(a.Expression.Value), &a.Expression
 		case *parser.BoolExpressionAttribute:
 			key, fixed = a.Key, false
 		case *parser.SpreadAttributes:
@@ -151,6 +154,9 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 		el.attrs[lower] = true
 		if _, seen := el.values[lower]; fixed && !seen {
 			el.values[lower] = value
+			if expr != nil {
+				el.exprs[lower] = *expr
+			}
 		}
 		el.fixed[lower] = el.fixed[lower] || fixed
 		if strings.HasPrefix(lower, "data-ts-") {
@@ -277,7 +283,9 @@ func attrProblem(name, element string) string {
 	lower := strings.ToLower(name)
 	animated := lower == "to" || lower == "from" || lower == "values" || lower == "by"
 	switch {
-	case lower == "srcdoc":
+	case !validAttrName(name):
+		return "it is no attribute name: a name holds no space, control character, quote, backtick, <, >, /, = or &"
+	case render.SrcdocAttr(lower):
 		return "a reactive srcdoc would load a document the browser does not check"
 	case render.SrcsetAttr(lower):
 		return "a reactive " + lower + " is refused: it holds a list of URLs, which the URL rule cannot check; write it as a constant or bind src"
@@ -297,6 +305,15 @@ func attrProblem(name, element string) string {
 		return "names starting with data-ts- are reserved for the bindings of templstack"
 	}
 	return ""
+}
+
+// validAttrName reports whether name can be an attribute's name, by the rule
+// rx/ref's checkAttrName and the browser's mayBind follow (the shared
+// table's boundAttributes).
+func validAttrName(name string) bool {
+	return name != "" && !strings.ContainsFunc(name, func(r rune) bool {
+		return r <= ' ' || (r >= 0x7f && r <= 0x9f) || strings.ContainsRune("\"'>/=<`&", r)
+	})
 }
 
 // loadAddresses are the attributes, as "element name", that hold the

@@ -1,0 +1,54 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageStatements has {{ }} statements that assign a page local across
+// branches, an initializer that shadows it, every loop form with a handler
+// per iteration and one of zero iterations, and class={ ... } whose flag is
+// state, in the view and in a block of it.
+//
+//templstack:page
+templ PageStatements() {
+	{{ n := State(ctx, 3) }}
+	{{ lit := State(ctx, true) }}
+	{{ label := "short" }}
+	{{ count := 2 }}
+	{{ count++ }}
+	if count > 2 {
+		{{ label = "long" }}
+	} else {
+		{{ label = "none" }}
+	}
+	{{ var tail string }}
+	{{ for len(tail) < count { tail += "-" } }}
+	<p title={ label }>{ count } { tail }</p>
+	if label := label + "!"; len(label) > 3 {
+		<b>{ label }</b>
+	}
+	<i>{ label }</i>
+	for i := 0; i < count; i++ {
+		<button type="button" { on.Click(func() { n.Set(i) })... }>{ i }</button>
+	}
+	for i := range count {
+		<s { on.Click(func() { n.Set(i) })... }>{ i }</s>
+	}
+	for range 0 {
+		<u>never</u>
+	}
+	{{ k := count }}
+	for k > 0 {
+		{{ k-- }}
+		{{ at := k }}
+		<em { on.Click(func() { n.Set(at) })... }>{ k }</em>
+	}
+	<p class={ "btn", templ.KV("lit", lit.Get()), label }>{ n.Get() }</p>
+	<input type="checkbox" { Bind(lit)... }/>
+	if n.Get() > 0 {
+		{{ m := n.Get() }}
+		{{ m *= 2 }}
+		<span class={ templ.KV("big", m > 4), templ.Classes("x", templ.KV("lit", lit.Get())) }>{ m }</span>
+	}
+}

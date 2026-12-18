@@ -6,7 +6,7 @@
 // A details element binds a bool to its open state.
 
 import { text } from "./expr.js";
-import { get, getAttribute, has, hasAttribute, localName, ownerDocument } from "./dom.js";
+import { get, getAttribute, has, hasAttribute, htmlNamespace, localName, ownerDocument } from "./dom.js";
 import { check, decodeSignal, isScalarType, liveEntry, own, signalInfo } from "./wire.js";
 import { reportSkipped } from "./signalTable.js";
 import { clearLayers, hasLayers, untracked } from "./reactive.js";
@@ -14,7 +14,6 @@ import { listenOwned, pendingWrites } from "./handlers.js";
 import { fieldTarget, keyedTarget } from "./keyedModel.js";
 import { parseModelOptions } from "./options.js";
 
-const htmlNamespace = "http://www.w3.org/1999/xhtml";
 export const isHtml = (el) => (get(el, "namespaceURI") ?? htmlNamespace) === htmlNamespace;
 
 const textTypes = new Set(["text", "search", "email", "url", "tel", "password", "date", "time", "datetime-local", "month", "week", "color"]);
@@ -29,6 +28,9 @@ const parseFloat64 = (s) => {
   const n = s.trim() === "" ? NaN : Number(s);
   return Number.isFinite(n) ? n : undefined;
 };
+
+/** formOf returns the form of the field el, or null: an element without one, or one that is no field. */
+const formOf = (el) => (has(el, "form") ? get(el, "form") : null);
 
 /** The signal that holds the optimistic layers of s: the one a view of a field writes into. */
 const layered = (s) => s.source ?? s;
@@ -135,7 +137,7 @@ const listenWrites = (el, ctx, write, events, options) => {
     pending = true;
     flush();
   }, ctx.owner);
-  const form = has(el, "form") ? get(el, "form") : null;
+  const form = formOf(el);
   if (form) listenOwned(form, ["submit"], flush, ctx.owner, { capture: true });
 };
 
@@ -297,7 +299,7 @@ const numberModel = (code) => (el, s, ctx, options) => {
  * field is read a task later.
  */
 const followReset = (el, read, ctx) => {
-  const form = has(el, "form") ? get(el, "form") : null;
+  const form = formOf(el);
   if (form === null) return;
   listenOwned(form, ["reset"], () => setTimeout(() => {
     if (!ctx.owner.disposed) read();

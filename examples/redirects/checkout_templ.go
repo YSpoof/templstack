@@ -9,10 +9,13 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/yspoof/templstack/ui"
+import templstackref "github.com/yspoof/templstack/rx/ref"
 
-// Checkout redirects a page load with 303 See Other. The destination is an
-// absolute URL, which redirects.go admitted.
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
+// Checkout redirects a page load with 303 See Other: the resource it reads
+// calls cx.Redirect. The destination is an absolute URL, which visit.go
+// admitted.
 //
 //templstack:page
 func Checkout() templ.Component {
@@ -32,7 +35,20 @@ func Checkout() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = ui.Redirect("https://pay.example/checkout").Render(ctx, templ_7745c5c3_Buffer)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/redirects.Checkout", checkout); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("b334fed2.0", checkout.Get(templstackref.Consumed(ctx)), checkout).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -41,3 +57,10 @@ func Checkout() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of checkout.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("b334fed2", "[[(checkout) => checkout.get(), [\"q\"]]]")
+	templstackref.RegisterCaptures("b334fed2", [][]string{{"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/redirects.Checkout", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"b334fed2.0\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"checkout"}, func() []any { return []any{checkout} })
+}

@@ -1,0 +1,29 @@
+package view
+
+import (
+	"github.com/a-h/templ"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Raw is a block that writes raw HTML: a parameter, as templ writes it
+// unescaped, in an element and beside text; constants with entities, a
+// comment, a void element and an unclosed element inside one; a function
+// of constants.
+templ Raw(html string) {
+	{{ n := State(ctx, len(html)) }}
+	if n.Get() >= 0 {
+		<div>@templ.Raw(html)</div>
+		@templ.Raw(html)
+		<p>a &amp; @templ.Raw("&lt;&nbsp;&#34;<!-- c --><br><img src=\"x\" alt>") b</p>
+		<p>@templ.Raw("<b>open") after</p>
+		@templ.Raw(rawIcon(n.Get() % 2))
+	}
+}
+
+func rawIcon(n int) string {
+	switch n {
+	case 0:
+		return `<svg viewBox="0 0 2 2"><path d="M0 0h2"/></svg>`
+	}
+	return "<i>odd</i>"
+}

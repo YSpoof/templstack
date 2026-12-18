@@ -11,6 +11,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "strconv"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Failures is the page for /failures: the last failures the hook kept,
 // the newest first. A real application keeps such a page behind a guard.
 //
@@ -32,11 +36,22 @@ func Failures() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/error_hook.Failures", failures); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Last failures</h1><table class=\"failures\"><tr><th>Kind</th><th>Name</th><th>Status</th><th>Request</th><th>Error</th></tr>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, f := range lastFailures() {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "8a3643c9.0", failures); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, f := range failures.Get(templstackref.Consumed(ctx)) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<tr class=\"failure\"><td class=\"kind\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -120,6 +135,12 @@ func Failures() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</table><p><a href=\"/\">Home</a></p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -129,3 +150,10 @@ func Failures() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of failures.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("8a3643c9", "[[(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((failures) => failures.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_f = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<tr class=\\\"failure\\\"><td class=\\\"kind\\\">\";\n    o += b.esc(((f_Kind) => f_Kind)(v_f[\"Kind\"]));\n    o += \"</td><td class=\\\"name\\\">\";\n    o += b.esc(((f_Name) => f_Name)(v_f[\"Name\"]));\n    o += \"</td><td class=\\\"status\\\">\";\n    o += b.esc(((f_Status) => $.itoa(f_Status))(v_f[\"Status\"]));\n    o += \"</td><td class=\\\"request\\\">\";\n    o += b.esc(((f_Method) => f_Method)(v_f[\"Method\"]));\n    o += \" \";\n    o += b.esc(((f_Path) => f_Path)(v_f[\"Path\"]));\n    o += \"</td><td class=\\\"error\\\">\";\n    o += b.esc(((f_Error) => f_Error)(v_f[\"Error\"]));\n    o += \"</td></tr>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]]]")
+	templstackref.RegisterCaptures("8a3643c9", [][]string{{"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/error_hook.Failures", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Last failures</h1><table class=\\\"failures\\\"><tr><th>Kind</th><th>Name</th><th>Status</th><th>Request</th><th>Error</th></tr>\";\no += b.block(\"8a3643c9.0\", [c0]);\no += \"</table><p><a href=\\\"/\\\">Home</a></p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"failures"}, func() []any { return []any{failures} })
+}

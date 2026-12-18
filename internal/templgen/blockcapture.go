@@ -6,6 +6,7 @@ package templgen
 
 import (
 	"fmt"
+	"go/ast"
 	"go/token"
 	"go/types"
 	"strconv"
@@ -59,6 +60,12 @@ func (bb *blockBuilder) args(js transpile.JS, pos token.Pos) string {
 // capture returns the JavaScript of capture i of js, read at pos: a local
 // of the block with its field path, or a capture of the block.
 func (bb *blockBuilder) capture(js transpile.JS, i int, pos token.Pos) string {
+	return bb.captureOf(bb.captureKeyOf(js, i, pos), js.CaptureExprs[i], js.Types[i], js.Captures[i].Type(), pos)
+}
+
+// captureKeyOf returns the key of capture i of js, read at pos: its
+// variable and field path.
+func (bb *blockBuilder) captureKeyOf(js transpile.JS, i int, pos token.Pos) captureKey {
 	var root types.Object = js.Captures[i]
 	text, path := js.CaptureExprs[i], ""
 	if dot := strings.IndexByte(text, '.'); dot > 0 && js.Captures[i].IsField() {
@@ -70,7 +77,7 @@ func (bb *blockBuilder) capture(js transpile.JS, i int, pos token.Pos) string {
 			}
 		}
 	}
-	return bb.captureOf(captureKey{root, path}, text, js.Types[i], js.Captures[i].Type(), pos)
+	return captureKey{root, path}
 }
 
 // captureOf returns the JavaScript of the value of key, written text in the
@@ -78,15 +85,26 @@ func (bb *blockBuilder) capture(js transpile.JS, i int, pos token.Pos) string {
 // block with its field path, or a capture of the block.
 func (bb *blockBuilder) captureOf(key captureKey, text, typ string, goType types.Type, pos token.Pos) string {
 	if name, ok := bb.locals[key.root]; ok {
+		if t := key.root.Type(); isAttributes(t) || bb.r.isComponent(t) {
+			// Attribute text or a builder function (blockspread.go).
+			bb.failGo(pos, fmt.Sprintf(stopValueUse, text))
+		}
 		return name + jsPath(key.path)
 	}
 	if bb.component != "" {
-		bb.failGo(pos, fmt.Sprintf(stopOutside, bb.component, text))
+		if name, ok := bb.formHandleOf(key, pos); ok {
+			return name
+		}
+		bb.failAs(pos, fmt.Sprintf(stopOutside, bb.component, text), typeClass(goType))
 		return "undefined"
 	}
 	if bb.page {
-		if what := bb.handleStop(key, text, goType); what != "" {
-			bb.failGo(pos, what)
+		what := bb.handleStop(key, text, goType)
+		if what == "" {
+			text, what = bb.heldShard(key, text, goType)
+		}
+		if what != "" {
+			bb.failAs(pos, what, typeClass(goType))
 			return "undefined"
 		}
 		bb.allow("handle")
@@ -98,6 +116,11 @@ func (bb *blockBuilder) captureOf(key captureKey, text, typ string, goType types
 		bb.captures = append(bb.captures, blockCapture{text, typ, goType, pos, key})
 	}
 	return "c" + strconv.Itoa(n)
+}
+
+// captureVar is captureOf for the variable v whole, written id.
+func (bb *blockBuilder) captureVar(v *types.Var, id *ast.Ident) string {
+	return bb.captureOf(captureKey{v, ""}, id.Name, transpile.Descriptor(v.Type()), v.Type(), id.Pos())
 }
 
 // jsPath writes a field path .A.B in JavaScript.

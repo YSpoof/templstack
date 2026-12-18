@@ -1,12 +1,13 @@
 package templgen
 
 import (
-	"errors"
 	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
 	"html"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,10 +26,10 @@ import (
 // where c0... are the block's captures from outside it and b the render
 // context of browser/blockRender.js. Each Go expression is translated alone
 // and applied in place to its captures: a variable declared in the block
-// is a JavaScript constant v_NAME, any other a capture.
+// is a JavaScript local v_NAME, any other a capture.
 
-// blockBuilder builds the function of one block, or of one component that a
-// block calls.
+// blockBuilder builds the function of one block or of one page's view
+// (pageview.go), or of one component that either calls.
 type blockBuilder struct {
 	r          *rewriter
 	c          *candidate
@@ -43,24 +44,54 @@ type blockBuilder struct {
 	stop       *blockStop
 	products   []edit
 	warns      ErrorList
-	// state tells that the block declares state: rows and branches name
-	// their slots (browser/blockRender.js blockState).
-	state bool
-	// loops counts the for loops around the node being written.
-	loops int
-	// component is the name of the component being built, "" for a block;
-	// calls are the components being built around it, for recursion, built
-	// the components this block builds, by name, and called every component
-	// the block calls.
+	// state tells that state may run in the function (holdsState):
+	// branches, loops, rows and call sites name their slots
+	// (browser/blockRender.js blockState); scopes counts the names given
+	// (scope).
+	state  bool
+	scopes int
+	// loops counts the for loops around the node being written, inner the
+	// builder functions of children or of a fallback (writeWith), whose
+	// markup is a string of their own.
+	loops, inner int
+	// component is the name of the component being built, "" for a block
+	// or a view; form is then its form (componentform.go), and cycle tells
+	// that its stop is a call of a component being built. built are the
+	// forms a block or a view copied, by qualified name, and called every
+	// component it calls, by qualified name.
 	component string
-	calls     []string
+	form      *componentForm
+	cycle     bool
 	built     *map[string]*builtComponent
 	called    map[string]bool
 	// page builds a page's view (pageview.go), or a component it calls;
-	// notes are then the resource reads the view evaluates itself, which
-	// the server alone reads today (Verdict.Notes).
+	// notes are then the resource reads the view evaluates itself, whose
+	// whole result reaches the browser on a navigation it renders, and
+	// which -explain lists (Verdict.Notes).
 	page  bool
 	notes *[]string
+	// all collects every stop instead of stopping at the first, in the
+	// mode that lists them all (pagestops.go).
+	all *stopSet
+	// uses are the tables of other packages that the forms a block or a
+	// view copied refer to, forms the components of other packages whose
+	// forms it copied, and reads the fields of named structs those forms
+	// read (useForm).
+	uses, forms map[string]bool
+	reads       []string
+	// inHead tells that the nodes being written are children of ui.Head
+	// (blockhead.go).
+	inHead bool
+	// readForms are the forms it renders that read a resource as a handle
+	// of their package, by name, with the first such handle and the place
+	// of the first call (formhandles.go); lifted are, for a page's view,
+	// the reads of components its reads list (componentreads.go).
+	readForms map[string]formRead
+	lifted    []unreadRead
+	// carried are the attributes locals and parameters that may hold a
+	// handler or a trigger, by the loop depth they were made at
+	// (blockattrargs.go).
+	carried map[types.Object]int
 }
 
 // builtComponent is the function of a component a block calls.
@@ -88,14 +119,20 @@ func (bb *blockBuilder) finish() (string, []string) {
 	refs := map[string]string{}
 	for i, name := range names {
 		ref := r.key + "." + strconv.Itoa(len(r.table)+i)
-		refs[placeholder(name)] = strconv.Quote(ref)
+		refs[placeholder(name)] = transpile.Quote(ref)
 		r.components[name] = ref
 	}
 	for _, name := range names {
-		r.addSource(resolve((*bb.built)[name].source, refs), nil)
+		r.add(transpile.JS{Source: resolve((*bb.built)[name].source, refs)})
 	}
 	source, exprs, types := bb.function(refs)
-	return r.addSource(source, types), exprs
+	ref := r.add(transpile.JS{Source: source, Types: types})
+	if len(bb.uses) > 0 {
+		r.uses[len(r.table)-1] = slices.Sorted(maps.Keys(bb.uses))
+		maps.Copy(r.fileUses, bb.uses)
+	}
+	maps.Copy(r.fileUses, bb.forms)
+	return ref, exprs
 }
 
 // builtNames returns the components the builder built, in the order built.
@@ -129,25 +166,39 @@ func (bb *blockBuilder) function(refs map[string]string) (source string, exprs, 
 	return "(" + strings.Join(params, ", ") + ") => (b) => {\nlet o = \"\";\n" + resolve(bb.out.String(), refs) + "return o;\n}", exprs, types
 }
 
-// addSource appends an entry to the table, with the type descriptors of its
-// captures, and returns its reference.
-func (r *rewriter) addSource(source string, captureTypes []string) string {
-	return r.add(transpile.JS{Source: source, Types: captureTypes})
-}
-
 // fail stops the block at at, a position in the template, with what; only
-// the first stop counts.
+// the first stop counts, unless the builder collects them all.
 func (bb *blockBuilder) fail(at parser.Position, what string) {
-	if bb.stop == nil {
+	switch {
+	case bb.all != nil:
+		bb.all.add(Stop{Text: what}, bb.r.place(at))
+	case bb.stop == nil:
 		bb.stop = &blockStop{what, bb.r.place(at)}
 	}
 }
 
 // failGo is fail at pos, a position in the generated Go.
-func (bb *blockBuilder) failGo(pos token.Pos, what string) {
-	if bb.stop == nil {
+func (bb *blockBuilder) failGo(pos token.Pos, what string) { bb.failAs(pos, what, "") }
+
+// failAs is failGo with the stop's class when the builder collects every
+// stop; "" classes it by its text.
+func (bb *blockBuilder) failAs(pos token.Pos, what, class string) {
+	switch {
+	case bb.all != nil:
+		bb.all.add(Stop{Class: class, Text: what}, bb.r.where(pos))
+	case bb.stop == nil:
 		bb.stop = &blockStop{what, bb.r.where(pos)}
 	}
+}
+
+// failCall is fail for a call of obj, a component of another file or
+// package, which the builder that collects every stop follows.
+func (bb *blockBuilder) failCall(at parser.Position, what string, obj types.Object) {
+	if bb.all != nil {
+		bb.all.callStop(at, what, obj)
+		return
+	}
+	bb.fail(at, what)
 }
 
 // line writes one line of JavaScript, after the constant text before it.
@@ -206,6 +257,28 @@ func (r *rewriter) goExprAt(e parser.Expression) ast.Expr {
 	if !ok {
 		return nil
 	}
+	for _, x := range r.exprsAt(e) {
+		if int(x.End()-x.Pos()) == end-start {
+			return x
+		}
+	}
+	return nil
+}
+
+// callAt returns the call templ copied from e (goExprAt), or nil when e is
+// no call.
+func (r *rewriter) callAt(e parser.Expression) *ast.CallExpr {
+	call, _ := ast.Unparen(r.goExprAt(e)).(*ast.CallExpr)
+	return call
+}
+
+// exprsAt returns the expressions of the generated Go that start where the
+// code of e does (goExprAt).
+func (r *rewriter) exprsAt(e parser.Expression) []ast.Expr {
+	start, _, ok := tokenSpan(e.Value)
+	if !ok {
+		return nil
+	}
 	if r.exprs == nil {
 		r.exprs = map[position][]ast.Expr{}
 		ast.Inspect(r.ast, func(n ast.Node) bool {
@@ -220,12 +293,7 @@ func (r *rewriter) goExprAt(e parser.Expression) ast.Expr {
 	if before := e.Value[:start]; strings.Contains(before, "\n") {
 		at = position{at.line + uint32(strings.Count(before, "\n")), uint32(len(before) - strings.LastIndex(before, "\n") - 1)}
 	}
-	for _, x := range r.exprs[at] {
-		if int(x.End()-x.Pos()) == end-start {
-			return x
-		}
-	}
-	return nil
+	return r.exprs[at]
 }
 
 // js translates expr and returns the JavaScript of its value in the block's
@@ -237,46 +305,41 @@ func (bb *blockBuilder) js(expr ast.Expr, plain bool) (string, transpile.JS) {
 	if !ok {
 		return "", js
 	}
-	if plain {
-		if bb.pageProduct(js, expr.Pos()) {
-			return "", js
-		}
-		edits, ok := bb.r.productEdits(js)
-		if !ok {
-			bb.failGo(expr.Pos(), "multiplies floating-point values of a type the generated Go cannot name")
-		}
-		bb.products = append(bb.products, edits...)
+	if plain && !bb.protect(js, expr.Pos()) {
+		return "", js
 	}
 	return bb.apply(js, expr.Pos()), js
+}
+
+// protect protects the floating-point products of js, translated at pos,
+// against fusion in the generated Go (value.go wrapped), or stops the
+// builder and returns false.
+func (bb *blockBuilder) protect(js transpile.JS, pos token.Pos) bool {
+	if bb.pageProduct(js, pos) {
+		return false
+	}
+	edits, ok := bb.r.productEdits(js)
+	if !ok {
+		bb.failGo(pos, "multiplies floating-point values of a type the generated Go cannot name")
+	}
+	bb.products = append(bb.products, edits...)
+	return true
 }
 
 // translate translates expr, or stops the block with the translator's
 // message.
 func (bb *blockBuilder) translate(expr ast.Expr) (transpile.JS, bool) {
-	if expr == nil || bb.stop != nil {
+	if expr == nil || bb.stop != nil || bb.typeParamStop(expr) {
 		return transpile.JS{}, false
 	}
-	js, err := transpile.Expr(bb.r.pkg.Fset, bb.r.pkg.Info, bb.r.pkg.Files, expr, transpile.Sources(bb.r.f.sources))
+	js, err := bb.localTranslation(func(options ...transpile.Option) (transpile.JS, error) {
+		return transpile.Expr(bb.r.pkg.Fset, bb.r.pkg.Info, bb.r.pkg.Files, expr, options...)
+	}, expr.Pos())
 	if err != nil {
-		bb.translationStop(err, expr.Pos())
+		bb.translationStop(err, expr, exprStop+"%s")
 		return js, false
 	}
 	return js, true
-}
-
-// translationStop stops the block with the translator's first message.
-func (bb *blockBuilder) translationStop(err error, pos token.Pos) {
-	e := errorsOf(err)[0]
-	msg := e.Error()
-	if te, ok := errors.AsType[*transpile.Error](e); ok {
-		if te.Pos.IsValid() {
-			pos = te.Pos
-		}
-		if te.At.IsValid() {
-			msg += " (at " + bb.r.where(te.At) + ")"
-		}
-	}
-	bb.failGo(pos, "has an expression the browser cannot run: "+msg)
 }
 
 // nodes writes a list of nodes as templ's writeNodes does: all drops every
@@ -326,6 +389,16 @@ func (bb *blockBuilder) node(n, next parser.Node) {
 	if bb.stop != nil {
 		return
 	}
+	if bb.all != nil {
+		defer func() {
+			if p := recover(); p != nil {
+				bb.all.add(Stop{Class: "skipped", Text: fmt.Sprintf(stopDefect, p)}, bb.r.place(bb.c.at))
+			}
+		}()
+	}
+	if bb.inHead && bb.headNode(n) {
+		return
+	}
 	switch n := n.(type) {
 	case *parser.Text:
 		bb.allow("text")
@@ -354,7 +427,7 @@ func (bb *blockBuilder) node(n, next parser.Node) {
 		}
 	case *parser.IfExpression, *parser.ForExpression, *parser.SwitchExpression:
 		if bb.page && bb.r.f.candidates[n] != nil {
-			bb.pageBlock(n)
+			bb.pageBlock(n, next)
 			return
 		}
 		bb.structure(n, next)
@@ -365,7 +438,7 @@ func (bb *blockBuilder) node(n, next parser.Node) {
 	case *parser.CallTemplateExpression:
 		bb.fail(n.Range.From, stopComponent)
 	case *parser.ChildrenExpression:
-		bb.fail(n.Range.From, stopChildrenExpr)
+		bb.childrenExpr(n)
 	case *parser.ScriptElement:
 		bb.fail(n.Range.From, stopScript)
 	case *parser.RawElement:
@@ -381,7 +454,8 @@ func (bb *blockBuilder) node(n, next parser.Node) {
 
 // text returns the JavaScript of the text fmt.Sprint writes for value, the
 // translation of expr, written in the template as e; it stops the block for
-// a type without such a text.
+// a type without such a text, or whose text a method of its own writes
+// (String, Error, Format).
 func (bb *blockBuilder) text(e parser.Expression, expr ast.Expr, value string) string {
 	if bb.stop != nil {
 		return ""
@@ -389,7 +463,7 @@ func (bb *blockBuilder) text(e parser.Expression, expr ast.Expr, value string) s
 	t := bb.r.pkg.Info.TypeOf(expr)
 	basic, ok := types.Unalias(t).Underlying().(*types.Basic)
 	switch {
-	case !ok || types.Implements(t, stringer) || types.Implements(t, errorType):
+	case !ok || types.Implements(t, stringer) || types.Implements(t, errorType) || formats(t):
 	case basic.Info()&types.IsString != 0:
 		return value
 	case basic.Kind() == types.Int || basic.Kind() == types.UntypedInt || basic.Info()&types.IsBoolean != 0:
@@ -397,7 +471,7 @@ func (bb *blockBuilder) text(e parser.Expression, expr ast.Expr, value string) s
 	case basic.Kind() == types.Float64 || basic.Kind() == types.UntypedFloat:
 		return "b.float(" + value + ")"
 	}
-	bb.fail(e.Range.From, fmt.Sprintf(stopText, strings.TrimSpace(e.Value), types.TypeString(t, nil)))
+	bb.fail(e.Range.From, textStop(strings.TrimSpace(e.Value), t))
 	return ""
 }
 
@@ -459,16 +533,40 @@ func (bb *blockBuilder) statementOf(n parser.Node) ast.Stmt {
 	return stmt
 }
 
-// body writes a body of an if or switch branch i.
-func (bb *blockBuilder) body(nodes []parser.Node, next parser.Node, branch int) {
-	bb.depth++
+// scope returns the name of the next statement or call site of the
+// builder's function that opens a scope of state: kind and an ordinal no
+// other in the function has, so that siblings never share a slot, and the
+// same in every render (browser/blockRender.js blockState).
+func (bb *blockBuilder) scope(kind string) string {
+	bb.scopes++
+	return kind + strconv.Itoa(bb.scopes-1)
+}
+
+// enter opens the scope name, when state may run in the function.
+func (bb *blockBuilder) enter(name string) {
 	if bb.state {
-		bb.line("b.enter(" + transpile.Quote("b"+strconv.Itoa(branch)) + ");")
+		bb.line("b.enter(" + transpile.Quote(name) + ");")
 	}
-	bb.nodes(nodes, next, false)
+}
+
+// leave closes the scope enter opened.
+func (bb *blockBuilder) leave() {
 	if bb.state {
 		bb.line("b.leave();")
 	}
+}
+
+// scoped writes what write writes inside the scope name (enter).
+func (bb *blockBuilder) scoped(name string, write func()) {
+	bb.enter(name)
+	write()
+	bb.leave()
+}
+
+// body writes a body of branch i of the if or switch named at.
+func (bb *blockBuilder) body(nodes []parser.Node, next parser.Node, at string, branch int) {
+	bb.depth++
+	bb.scoped(at+"b"+strconv.Itoa(branch), func() { bb.nodes(nodes, next, false) })
 	bb.depth--
 }
 
@@ -480,131 +578,64 @@ func (bb *blockBuilder) ifStatement(n *parser.IfExpression, stmt *ast.IfStmt, ne
 		conds = append(conds, e.Expression)
 		bodies = append(bodies, e.Then)
 	}
+	// An initializer opens a JavaScript block around the rest of the
+	// chain, where its locals live, as Go scopes them.
+	at, first, opened := bb.scope("i"), true, 0
 	for i := range conds {
 		if stmt == nil {
 			bb.fail(conds[i].Range.From, "has an else if the generator cannot find in templ's code")
 			return
 		}
 		if stmt.Init != nil {
-			bb.fail(conds[i].Range.From, fmt.Sprintf(stopInit, "if"))
-			return
+			if first {
+				bb.line("{")
+			} else {
+				bb.line("} else {")
+			}
+			bb.depth++
+			opened++
+			if !bb.initializer(stmt.Init) {
+				return
+			}
+			first = true
 		}
 		cond, _ := bb.js(stmt.Cond, true)
 		keyword := "} else if ("
-		if i == 0 {
+		if first {
 			keyword = "if ("
 		}
+		first = false
 		bb.line(keyword + cond + ") {")
-		bb.body(bodies[i], next, i)
+		bb.body(bodies[i], next, at, i)
 		stmt, _ = stmt.Else.(*ast.IfStmt)
 	}
 	if len(n.Else) > 0 {
 		bb.line("} else {")
-		bb.body(n.Else, next, len(conds))
+		bb.body(n.Else, next, at, len(conds))
 	}
 	bb.line("}")
-}
-
-func (bb *blockBuilder) forStatement(n *parser.ForExpression, stmt ast.Stmt, next parser.Node) {
-	r, ok := stmt.(*ast.RangeStmt)
-	if ok {
-		_, ok = types.Unalias(bb.r.pkg.Info.TypeOf(r.X)).Underlying().(*types.Slice)
-	}
-	if !ok {
-		bb.fail(n.Expression.Range.From, stopFor)
-		return
-	}
-	bb.allow("for")
-	list, _ := bb.js(r.X, true)
-	row := rowElement(n.Children)
-	before, rest := bb.rowParts(n.Children)
-	key := bb.rowKey(n.Children)
-	if key != nil && bb.keyReads(n.Children, rest) {
-		key = nil // the key needs a value the row's state is declared before
-	}
-	if key == nil && bb.r.declaresState(n.Children) {
-		bb.fail(n.Expression.Range.From, stopRowState)
-		return
-	}
-	if row != nil && key == nil && bb.r.focusable(row) {
-		bb.warns = append(bb.warns, Error{File: bb.r.f.templPath, Line: int(n.Expression.Range.From.Line) + 1, Column: int(n.Expression.Range.From.Col) + 1, Msg: rowsUnkeyed})
-	}
-	rows := bb.rowList(n, next)
-	if rows {
-		bb.write("b.list()")
-		bb.products = append(bb.products, bb.rowsEdits(stmt)...)
-	}
-	bb.line("{")
-	bb.depth++
-	s := "s" + strconv.Itoa(bb.depth)
-	i := "i" + strconv.Itoa(bb.depth)
-	bb.line("const " + s + " = " + list + ";")
-	bb.line("for (let " + i + " = 0; " + i + " < " + s + ".length; " + i + "++) {")
-	bb.depth++
-	for j, v := range []ast.Expr{r.Key, r.Value} {
-		id, isIdent := v.(*ast.Ident)
-		if !isIdent || id.Name == "_" || bb.r.pkg.Info.Defs[id] == nil {
-			continue
-		}
-		obj := bb.r.pkg.Info.Defs[id]
-		value := s + "[" + i + "]"
-		if j == 0 {
-			value = "BigInt(" + i + ")"
-		}
-		bb.line("const " + bb.local(obj) + " = " + value + ";")
-	}
-	bb.loops++
-	// The declarations before the row's first State write nothing and come
-	// first, so that its key may read them.
-	after := next
-	if len(rest) > 0 {
-		after = rest[0]
-	}
-	bb.nodes(before, after, false)
-	k := "String(" + i + ")" // a loop with no state of its own: by index
-	if key != nil && (rows || bb.state) {
-		k = key()
-	}
-	switch {
-	case rows:
-		bb.line("b.row(o.length, " + k + ");")
-	case bb.state:
-		bb.line("b.enter(\"r\" + " + k + ");")
-	}
-	bb.nodes(rest, next, false)
-	bb.loops--
-	switch {
-	case rows:
-		bb.line("b.rowEnd(o.length);")
-	case bb.state:
-		bb.line("b.leave();")
-	}
-	bb.depth--
-	bb.line("}")
-	bb.depth--
-	bb.line("}")
-	if rows {
-		bb.write("b.listEnd()")
+	for ; opened > 0; opened-- {
+		bb.depth--
+		bb.line("}")
 	}
 }
 
 func (bb *blockBuilder) switchStatement(n *parser.SwitchExpression, stmt ast.Stmt, next parser.Node) {
 	s, ok := stmt.(*ast.SwitchStmt)
-	switch {
-	case !ok:
+	if !ok {
 		bb.fail(n.Expression.Range.From, stopTypeSwitch)
-		return
-	case s.Init != nil:
-		bb.fail(n.Expression.Range.From, fmt.Sprintf(stopInit, "switch"))
 		return
 	}
 	bb.allow("switch")
+	bb.line("{")
+	bb.depth++
+	if s.Init != nil && !bb.initializer(s.Init) {
+		return
+	}
 	tag := "true"
 	if s.Tag != nil {
 		tag, _ = bb.js(s.Tag, true)
 	}
-	bb.line("{")
-	bb.depth++
 	t := "t" + strconv.Itoa(bb.depth)
 	bb.line("const " + t + " = " + tag + ";")
 	clauses := s.Body.List
@@ -612,8 +643,7 @@ func (bb *blockBuilder) switchStatement(n *parser.SwitchExpression, stmt ast.Stm
 		bb.fail(n.Expression.Range.From, "has cases the generator cannot find in templ's code")
 		return
 	}
-	def := -1
-	first := true
+	at, def, first := bb.scope("s"), -1, true
 	for i, c := range clauses {
 		cc := c.(*ast.CaseClause)
 		if cc.List == nil {
@@ -631,7 +661,7 @@ func (bb *blockBuilder) switchStatement(n *parser.SwitchExpression, stmt ast.Stm
 		}
 		first = false
 		bb.line(keyword + strings.Join(tests, " || ") + ") {")
-		bb.body(n.Cases[i].Children, next, i)
+		bb.body(n.Cases[i].Children, next, at, i)
 	}
 	if def >= 0 {
 		if first {
@@ -639,7 +669,7 @@ func (bb *blockBuilder) switchStatement(n *parser.SwitchExpression, stmt ast.Stm
 		} else {
 			bb.line("} else {")
 		}
-		bb.body(n.Cases[def].Children, next, def)
+		bb.body(n.Cases[def].Children, next, at, def)
 	}
 	if !first || def >= 0 {
 		bb.line("}")

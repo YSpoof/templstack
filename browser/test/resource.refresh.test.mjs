@@ -11,12 +11,10 @@ import { comment, h, makeDocument, withWindow } from "./fakeDom.mjs";
 import { FakeFormData, SubmitEvent, response } from "./formFake.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { captureErrors } from "./testStart.mjs";
-import { button, item, page0, resourcePage, respond, text } from "./resourceFake.mjs";
+import { button, click, item, page0, posts, resourcePage, respond, text } from "./resourceFake.mjs";
 import "./fakeDomExtra.mjs";
 
-const posts = "posts.list";
 const stats = "site.stats";
-const click = (p, i = 0) => p.html.querySelectorAll("button")[i].dispatch("click");
 
 // shown is a page that shows posts at page (from the table at 1, 2 and 3)
 // and stats, with buttons: next page, posts.Refresh(), a call of app.add.

@@ -21,7 +21,7 @@ error page, since `Hex` takes lower case only. `curl -X POST` to either gets
 | `app.templ` | layout, `Home` with the image, error page `Missing` | `/` |
 | `posts/post.templ` | page `Post(id int)` | `/posts/{id}` |
 | `posts/feed.go` | endpoint `Feed`, `//templstack:handler GET` | `/posts/feed` |
-| `posts/posts.go` | the data | |
+| `posts/posts.go` | the data, and the resource `title` the page reads it through (a missing post fails with 404 there) | |
 | `swatches/swatch.go`, `hex.go` | endpoint `Swatch(w, r, hex Hex)`: a path parameter after the request | `/swatches/{hex}` |
 | `routes_templstack.go` | generated: `Handler()` | |
 

@@ -2,16 +2,13 @@ package posts
 
 import "strconv"
 
-// titles are the posts of the example.
-var titles = map[int]string{1: "Signals", 2: "Shards", 3: "Routes"}
-
 // Index is the page for /posts, inside the posts layout and the root's.
 //
 //templstack:page
 templ Index() {
 	<ul>
-		for id := 1; id <= len(titles); id++ {
-			<li><a href={ templ.SafeURL("/posts/" + strconv.Itoa(id)) }>{ titles[id] }</a></li>
+		for _, p := range list.Get(ctx) {
+			<li><a href={ templ.SafeURL("/posts/" + strconv.Itoa(p.ID)) }>{ p.Title }</a></li>
 		}
 	</ul>
 }

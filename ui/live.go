@@ -12,10 +12,12 @@ import (
 	"github.com/yspoof/templstack/internal/render"
 )
 
-// liveWord is the marker word of a live shard, live=GEN.
+// liveWord is the marker word of a live shard, live=GEN, and the word of a
+// live resource's payload entry, live.
 const liveWord = "live"
 
-// LiveOption tunes a live shard; Reconnect and Audience make one.
+// LiveOption tunes a live shard or resource; Reconnect and Audience make
+// one.
 type LiveOption interface {
 	liveOption()
 }
@@ -30,16 +32,17 @@ type audience struct {
 
 func (audience) liveOption() {}
 
-// Audience scopes the frames of a live shard: fn names whom a page belongs
-// to (an account's id). It runs with the request's context after the
-// shard's middleware at each connect, and with the render's context each
-// time the shard is placed. "" means no audience: only Invalidate reaches
-// that page.
+// Audience scopes the frames of a live shard, a live resource or a server
+// event: fn names whom a page belongs to (an account's id). It runs with
+// the request's context after the item's middleware at each connect, and
+// with the render's context each time a shard is placed or a render first
+// reads a resource. "" means no audience: only Invalidate, or Emit,
+// reaches that page.
 //
-// fn runs once per placement and once per name at each connect: keep it
-// cheap, such as ui.Session and a lookup in the application's store. An
-// audience over 256 bytes, or a panic, refuses the name at connect and
-// fails the render at placement. A nil fn panics.
+// fn runs once per placement or read and once per name at each connect:
+// keep it cheap, such as ui.Session and a lookup in the application's
+// store. An audience over 256 bytes, or a panic, refuses the name at
+// connect and fails the render at placement or read. A nil fn panics.
 func Audience(fn func(ctx context.Context) string) LiveOption {
 	if fn == nil {
 		panic("ui.Audience: the function is nil")
@@ -48,7 +51,8 @@ func Audience(fn func(ctx context.Context) string) LiveOption {
 }
 
 // audienceOf returns the audience of a page for the request of ctx by fn,
-// the function of a live shard's or an event's Audience: "" for a nil fn;
+// the function of a live shard's, a live resource's or an event's
+// Audience: "" for a nil fn;
 // an error when it is over liveAudienceMax bytes.
 func audienceOf(ctx context.Context, fn func(ctx context.Context) string) (string, error) {
 	if fn == nil {
@@ -91,33 +95,33 @@ func Reconnect(d time.Duration) LiveOption {
 	return reconnect(d.Milliseconds())
 }
 
-// reconnectBounds holds the Reconnect bound of each live shard that has
-// one, by name, in milliseconds.
+// reconnectBounds holds the Reconnect bound of each live shard or resource
+// that has one, by its key in the hub (liveResourceKey), in milliseconds.
 var reconnectBounds sync.Map // string -> int64
 
-// openFrame returns the first frame of the connection id that kept the
-// live shards shards and the server events events: ["open", SHARDS,
-// EVENTS, BOUND, ID], BOUND as reconnectBound says.
-func openFrame(shards, events []string, id string) []byte {
+// keptFrame returns the frame, kind, of a connection that kept the live
+// shards and resources of keys, the hub's keys, and the server events
+// events: its first frame, ["open", SHARDS, EVENTS, BOUND, ID], last its
+// id, or the frame of its names changed in place, ["names", SHARDS, EVENTS,
+// BOUND, TOKEN], last the update's token. BOUND is as reconnectBound says;
+// RESOURCES follows last when withResources, the body listed some.
+func keptFrame(kind string, keys, events []string, last string, withResources bool) []byte {
+	shards, resources := splitKeys(keys)
 	// A nil list would be null: the page reads arrays.
-	return liveFrame(liveFrameOpen, append([]string{}, shards...), append([]string{}, events...), reconnectBound(shards, events), id)
-}
-
-// namesFrame returns the frame of a connection whose names changed in
-// place to the live shards shards and the server events events by the
-// update of token: ["names", SHARDS, EVENTS, BOUND, TOKEN], BOUND as
-// reconnectBound says.
-func namesFrame(shards, events []string, token string) []byte {
-	return liveFrame(liveFrameNames, append([]string{}, shards...), append([]string{}, events...), reconnectBound(shards, events), token)
+	fields := []any{kind, shards, append([]string{}, events...), reconnectBound(keys, events), last}
+	if withResources {
+		fields = append(fields, resources)
+	}
+	return liveFrame(fields...)
 }
 
 // reconnectBound returns the smallest Reconnect bound among the live
-// shards shards and the server events events in milliseconds, else that
-// of a page without one.
-func reconnectBound(shards, events []string) int64 {
+// shards and resources of keys, the hub's keys, and the server events
+// events in milliseconds, else that of a page without one.
+func reconnectBound(keys, events []string) int64 {
 	bound := reconnectMax.Milliseconds()
-	for _, name := range shards {
-		if ms, ok := reconnectBounds.Load(name); ok && ms.(int64) < bound {
+	for _, key := range keys {
+		if ms, ok := reconnectBounds.Load(key); ok && ms.(int64) < bound {
 			bound = ms.(int64)
 		}
 	}
@@ -140,6 +144,11 @@ func reconnectBound(shards, events []string) int64 {
 // all visitors share, such as the progress of a job. Content of one
 // visitor or account takes Audience and InvalidateFor. See
 // docs/liveshards.md.
+//
+// Given to a resource (NewResource0 to NewResource3), Live makes every page
+// that shows it ask again for the argument sets it shows, through the
+// resource's endpoint, at each Invalidate: one request per page, data
+// instead of HTML. See docs/resources.md.
 func Live(options ...LiveOption) ShardOption {
 	live := ShardOption{word: liveWord}
 	live.ms, live.audience = liveOptions("ui.Live", options)
@@ -169,56 +178,59 @@ func liveOptions(caller string, options []LiveOption) (ms int64, audienceFn func
 	return ms, audienceFn
 }
 
-// Invalidate tells every open page that shows the live shard s that it is
-// stale: each renders it again with an ordinary shard request. It is safe
-// from any goroutine, inside a request or not, and never waits for a
-// connection. At most one frame per shard is written every 100 ms; the
-// last call is always followed by one. A shard on the pages of any route
-// tree is reached, whatever handler served the request that called it.
+// Invalidate tells every open page that shows it, a live shard or a live
+// resource, that it is stale: each renders the shard again with an
+// ordinary shard request, or asks again for the argument sets of the
+// resource it shows with an ordinary resource request. It is safe from any
+// goroutine, inside a request or not, and never waits for a connection. At
+// most one frame per shard or resource is written every 100 ms; the last
+// call is always followed by one. A shard or resource on the pages of any
+// route tree is reached, whatever handler served the request that called
+// it. A shard and a resource of one name are apart.
 //
-// A shard registered without Live is a mistake: Invalidate panics in
-// development mode and in a test binary, naming the shard; otherwise it
-// does nothing, logs an error once per shard and tells the error hook
-// (OnError) once, with kind "live", the shard's name, status 0 and a nil
-// request.
+// One registered without Live is a mistake: Invalidate panics in
+// development mode and in a test binary, naming it; otherwise it does
+// nothing, logs an error once per name and tells the error hook (OnError)
+// once, with kind "live", the name, status 0 and a nil request.
 //
 // Invalidate reaches every page whatever its audience (Audience), and every
-// page of the shard renders again. A resource's function must not call it:
+// page that shows it asks again. A resource's function must not call it:
 // any visitor may call a resource, 32 sets per request, and would make
-// every page of the shard render it again; it cannot refuse the call, as
-// it takes no context.
-func Invalidate(s Shard) {
-	name := s.shardName()
-	if sh := lookupShard(name); sh == nil || !sh.live {
-		misusedLive("shard", name, fmt.Sprintf("ui.Invalidate: shard %q is not live; register it with ui.Live", name))
+// every page that shows it ask again; it cannot refuse the call, as it
+// takes no context.
+func Invalidate(it Refreshable) {
+	t := liveTargetOf(it)
+	if !t.live {
+		misusedLive(t.kind, t.name, fmt.Sprintf("ui.Invalidate: %s %q is not live; register it with ui.Live", t.kind, t.name))
 		return
 	}
-	hub.invalidate(name)
+	hub.invalidate(t.key)
 }
 
-// InvalidateFor tells the open pages of s whose audience is audience that s
-// is stale; others learn nothing. Same guarantees as Invalidate.
-// Invalidate(s) still reaches every page, whatever its audience. A page
-// of that audience hidden at the call renders s when it is shown again.
+// InvalidateFor tells the open pages that show it, a live shard or a live
+// resource, and whose audience is audience, that it is stale; others learn
+// nothing. Same guarantees as Invalidate. Invalidate(it) still reaches
+// every page, whatever its audience. A page of that audience hidden at the
+// call asks again when it is shown.
 //
 // The rate rule holds per audience, beside the frames for everyone: at most
 // one frame for an audience every 100 ms, the last call always followed by
-// one; a busy audience delays no other. A shard without Audience, an empty audience or one over 256 bytes
-// is a mistake, which fails as Invalidate of a shard that is not live does.
-func InvalidateFor(s Shard, audience string) {
-	name := s.shardName()
-	sh := lookupShard(name)
+// one; a busy audience delays no other. One without Audience, an empty
+// audience or one over 256 bytes is a mistake, which fails as Invalidate of
+// one that is not live does.
+func InvalidateFor(it Refreshable, audience string) {
+	t := liveTargetOf(it)
 	switch {
-	case sh == nil || !sh.live:
-		misusedLive("shard", name, fmt.Sprintf("ui.InvalidateFor: shard %q is not live; register it with ui.Live", name))
-	case sh.audience == nil:
-		misusedLive("shard", name, fmt.Sprintf("ui.InvalidateFor: shard %q has no audience; register it with ui.Live(ui.Audience(...))", name))
+	case !t.live:
+		misusedLive(t.kind, t.name, fmt.Sprintf("ui.InvalidateFor: %s %q is not live; register it with ui.Live", t.kind, t.name))
+	case t.audience == nil:
+		misusedLive(t.kind, t.name, fmt.Sprintf("ui.InvalidateFor: %s %q has no audience; register it with ui.Live(ui.Audience(...))", t.kind, t.name))
 	case audience == "":
-		misusedLive("shard", name, fmt.Sprintf("ui.InvalidateFor: the audience for shard %q is empty; ui.Invalidate reaches every page", name))
+		misusedLive(t.kind, t.name, fmt.Sprintf("ui.InvalidateFor: the audience for %s %q is empty; ui.Invalidate reaches every page", t.kind, t.name))
 	case len(audience) > liveAudienceMax:
-		misusedLive("shard", name, fmt.Sprintf("ui.InvalidateFor: the audience for shard %q is longer than %d bytes", name, liveAudienceMax))
+		misusedLive(t.kind, t.name, fmt.Sprintf("ui.InvalidateFor: the audience for %s %q is longer than %d bytes", t.kind, t.name, liveAudienceMax))
 	default:
-		hub.invalidateFor(name, audience)
+		hub.invalidateFor(t.key, audience)
 	}
 }
 
@@ -230,7 +242,7 @@ var inTest = testing.Testing
 var misused sync.Map // string -> struct{}
 
 // misusedLive reports a misuse of Invalidate, InvalidateFor, Emit or
-// EmitFor for name, a shard's or an event's as kind says, told by message:
+// EmitFor for name, a shard's, a resource's or an event's as kind says, told by message:
 // a panic in development mode and in a test binary, else one error and one
 // call of the error hook per message.
 func misusedLive(kind, name, message string) {
@@ -241,22 +253,7 @@ func misusedLive(kind, name, message string) {
 		return
 	}
 	slog.Error(message, kind, name)
-	tellNoRequest(Failure{Kind: "live", Name: name, Err: errors.New(message)})
-}
-
-// tellNoRequest tells the error hook of f, a failure without a request. A
-// panic of the hook is logged and not reported, as tell does.
-func tellNoRequest(f Failure) {
-	hook := errorHook.Load()
-	if hook == nil {
-		return
-	}
-	defer func() {
-		if v := recover(); v != nil {
-			slog.ErrorContext(context.Background(), "ui: error hook panicked", "error", &panicError{value: v, stack: stack()})
-		}
-	}()
-	(*hook)(nil, f)
+	tell(nil, Failure{Kind: "live", Name: name, Err: errors.New(message)})
 }
 
 // sessionWarned holds the names of the live shards whose session read was

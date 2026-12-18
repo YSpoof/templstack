@@ -12,13 +12,20 @@ const { token } = data;
 
 test("accepted tables are read whole", () => {
   for (const c of data.accepted) {
-    const { signals, forms, resources } = parseTable(c.data);
+    const { signals, forms, resources, descriptors, outcome } = parseTable(c.data);
     assert.deepEqual([...signals.values()], c.table.s ?? [], c.name);
+    assert.deepEqual([...descriptors.values()], c.table.d ?? [], c.name);
+    const o = c.table.o?.[0];
+    assert.deepEqual(outcome, o === undefined ? null : { name: o[0], key: o[1], texts: o[2], input: o[3] }, c.name);
     assert.deepEqual(resources, c.table.r ?? [], c.name);
     // An instance's entry [NAME, KEY, ERRORS] is keyed [NAME, KEY].
     const entries = (c.table.f ?? []).map((e) => [e.length === 3 ? JSON.stringify([e[0], e[1]]) : e[0], e.at(-1)]);
     assert.deepEqual([...forms.entries()], entries, c.name);
   }
+});
+
+test("accepted tables give the live resources' generations", () => {
+  for (const c of data.accepted) assert.deepEqual([...parseTable(c.data).live], c.table.l ?? [], c.name);
 });
 
 test("refused tables throw", () => {

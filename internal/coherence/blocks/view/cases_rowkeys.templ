@@ -1,0 +1,30 @@
+package view
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+)
+
+// PackageRows lists rows of package kit: keyed with state, forwarding to a
+// keyed row, keyed by id.
+templ PackageRows(names []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, s := range names {
+				@kit.KeyedRow(s)
+			}
+		</ul>
+		<ul>
+			for _, s := range names {
+				@kit.ForwardRow(s)
+			}
+		</ul>
+		<ol>
+			for _, s := range names {
+				@kit.IDRow(s)
+			}
+		</ol>
+	}
+}

@@ -107,7 +107,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		return templstackui.Wrap(templstackr_framed.Layout(), templstackui.PageRegion(templstackr_framed.Search()))
 	}, nil)))
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Behind(templstackM, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Search()
+		return templstackui.Document(templstackui.PageRegion(Search()))
 	}, nil)))
 	return templstackMux
 })
@@ -270,6 +270,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 	Imports: []string{},
 	Views: map[string]string{
 		"/framed/search": "github.com/yspoof/templstack/ui/uitest/internal/gated/framed.Search",
+		"/{$}":           "github.com/yspoof/templstack/ui/uitest/internal/gated.Search",
 	},
 })
 

@@ -1,0 +1,27 @@
+package pageviews
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// NotFoundPage decides from its read that there is nothing to show: the
+// server sets 404 on a document's answer, the view writes the body alone.
+//
+//templstack:page
+templ NotFoundPage() {
+	{{ n := countRows.Get(ctx) }}
+	switch n {
+		case 0:
+			@ui.NotFound(missing(strconv.Itoa(n)))
+		case 1:
+			@ui.NotFound(nil)
+		default:
+			<p>{ n } rows</p>
+	}
+}
+
+templ missing(what string) {
+	<p class="missing">No rows: { what }</p>
+}

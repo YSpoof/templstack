@@ -1,0 +1,14 @@
+package allowed
+
+// Calling calls a component of its package that reads a resource.
+//
+//templstack:page csr=false
+templ Calling() {
+	@listOf("b")
+}
+
+templ listOf(q string) {
+	for _, row := range rows.Get(ctx, q) {
+		<p>{ row }</p>
+	}
+}

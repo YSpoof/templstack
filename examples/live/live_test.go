@@ -36,7 +36,7 @@ func known(t *testing.T) {
 // openID is the random id that ends an open frame.
 var openID = regexp.MustCompile(`^(\["open",.*),"[A-Za-z0-9_-]{22}"\]$`)
 
-var generationForm = regexp.MustCompile(` live\.cards 1 live=([0-9]+) `)
+var generationForm = regexp.MustCompile(` live\.cards 0\.1 live=([0-9]+) `)
 
 // connect opens a live connection to url listing the cards with the
 // generation of a page rendered now, and returns its lines.

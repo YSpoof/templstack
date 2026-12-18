@@ -28,8 +28,8 @@ func keysOf(page string) []string {
 func TestPage(t *testing.T) {
 	answer := uitest.New(t, Handler()).Get("/")
 	page := answer.Body
-	query, version, flag := rendertest.Signal(0, "t", ""), rendertest.Signal(1, "i", "0"), rendertest.Signal(2, "b", false)
-	want := `morph.rows 1 [` + query.Marker() + `,` + version.Marker() + `,` + flag.Marker() + `]-->` +
+	query, version, flag := rendertest.Signal("0:0", "t", ""), rendertest.Signal("0:1", "i", "0"), rendertest.Signal("0:2", "b", false)
+	want := `morph.rows 0.1 [` + query.Marker() + `,` + version.Marker() + `,` + flag.Marker() + `]-->` +
 		`<input type="search" class="query" placeholder="Filter the rows" value="" data-ts-model=`
 	if answer.Status != http.StatusOK || !strings.Contains(page, want) {
 		t.Errorf("status %d; the page lacks %s:\n%s", answer.Status, want, page)

@@ -55,7 +55,10 @@ stays on screen the browser's value is newer than a new render's, so the
 value does not decide whether the layout stays (`docs/layouts.md`, Layouts
 fed by live data). In a page, and inside any shard (a layout's too), it is
 `State`.
-`ui.Request(ctx)` is the `*http.Request` being rendered, or nil outside HTTP.
+`ui.Request(ctx)` is the `*http.Request` being rendered, or nil outside HTTP;
+a page that reads it is not universal and carries `//templstack:server`
+(`docs/structure.md`, "The universal rule"): layouts, error pages and shards
+may read it.
 The dot import brings these names: `State`, `LiveState`, `Signal`, `Derived`, `Computed`,
 `Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Effect`, `If`, `Format`, `Text`, `Attr`,
 `Attrs`, `Join`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `BindOption`,
@@ -80,14 +83,20 @@ field's name and the value, and reads the error itself
 
 ```templ
 templ Field(f ui.Form[SignUp], id, name, label, value string) {
-	{{ id = cmp.Or(id, name) }}
+	{{ eid := fieldID(id, name) }}
 	<p class="field">
-		<label for={ id }>{ label }</label>
-		<input id={ id } name={ name } value={ value } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ id + "-error" }/>
-		<span id={ id + "-error" } class="error" hidden?={ f.Error(name) == "" }>{ f.Error(name) }</span>
+		<label for={ eid }>{ label }</label>
+		<input id={ eid } name={ name } value={ value } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ eid + "-error" }/>
+		<span id={ eid + "-error" } class="error" hidden?={ f.Error(name) == "" }>{ f.Error(name) }</span>
 	</p>
 }
 ```
+
+`fieldID` is a Go function of the package that returns the id, or the name
+for an empty id. The component declares a local, `eid`, instead of writing
+its parameter (`{{ id = ... }}` stops a view: `writes parameter id: declare a
+local`), and calls a function of the package, since `cmp.Or` does not
+translate (`docs/expressions.md`).
 
 Called as `@Field(signUp, "", "Email", "Email", v.Email)`, with `v` from
 `signUp.Values(...)`; a nested field is named by its path,
@@ -133,15 +142,15 @@ comes back after a failure differ (`invalid` stands for
 ```templ
 // A textarea: its content is the value. Bound, the generator writes the
 // marker alone (BindContentRef), and the content must agree with the signal.
-<textarea id={ id } name={ name } { Bind(value)... } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ invalid } aria-describedby={ id + "-error" }>{ initial }</textarea>
+<textarea id={ eid } name={ name } { Bind(value)... } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }>{ initial }</textarea>
 // A select: the option equal to the value is selected.
-<select id={ id } name={ name } { Class(...)... } aria-invalid={ invalid } aria-describedby={ id + "-error" }>
+<select id={ eid } name={ name } { Class(...)... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }>
 	for _, c := range choices {
 		<option value={ c } selected?={ c == value }>{ c }</option>
 	}
 </select>
 // A checkbox: checked from a bool.
-<input type="checkbox" id={ id } name={ name } checked?={ checked } { Class(...)... } aria-invalid={ invalid } aria-describedby={ id + "-error" }/>
+<input type="checkbox" id={ eid } name={ name } checked?={ checked } { Class(...)... } aria-invalid={ invalid } aria-describedby={ eid + "-error" }/>
 ```
 
 A bound select (`Signal[string]`, `selected` written by you from the initial
@@ -149,40 +158,39 @@ value; `Bind` writes no `value` on it) and a bound checkbox (`Signal[bool]`,
 `checked` written by `Bind`, unless the checkbox writes its own) bind as in
 "Form fields" below.
 
-The options may also come in one struct, as `OptionsField` in the same file:
+The plain options may also come in one struct, as `OptionsField` in the
+same file; the form and the bound signal stay parameters of their own, as
+in `examples/field_component`, whose page the browser renders.
 
 ```templ
 type FieldOptions struct {
-	Form  ui.Form[SignUp]
 	ID    string // "" for the name
 	Name  string
 	Label string
-	Value Signal[string]
 }
 
-templ OptionsField(o FieldOptions) {
-	{{ id := cmp.Or(o.ID, o.Name) }}
-	<input id={ id } name={ o.Name } { Bind(o.Value)... } { Class("input", "input-error", o.Form.Error(o.Name) != "")... } aria-invalid={ If(o.Form.Error(o.Name) != "", "true", "false") } aria-describedby={ id + "-error" }/>
-	<span id={ id + "-error" } class="error" hidden?={ o.Form.Error(o.Name) == "" }>{ o.Form.Error(o.Name) }</span>
+templ OptionsField(f ui.Form[SignUp], o FieldOptions, value Signal[string]) {
+	{{ eid := fieldID(o.ID, o.Name) }}
+	<input id={ eid } name={ o.Name } { Bind(value)... } { Class("input", "input-error", f.Error(o.Name) != "")... } aria-invalid={ If(f.Error(o.Name) != "", "true", "false") } aria-describedby={ eid + "-error" }/>
+	<span id={ eid + "-error" } class="error" hidden?={ f.Error(o.Name) == "" }>{ f.Error(o.Name) }</span>
 }
 ```
 
-Called as `@OptionsField(FieldOptions{Form: signUp, Name: "Email", Label:
-"Email", Value: email})`. Such a struct, holding a form or a signal, cannot be
-captured as a whole, so each expression captures the field paths it reads,
-`o.Form`, `o.Name`, `o.Value`, and a handler in the component may set
-`o.Value` ("Field paths" in `docs/expressions.md`).
+Called as `@OptionsField(signUp, FieldOptions{Name: "Email", Label:
+"Email"}, email)`. Each expression captures the field paths it reads,
+`o.Name`, `o.Label` ("Field paths" in `docs/expressions.md`). A struct that
+holds a form or a signal is no value the browser can build: in a page the
+browser renders, the call that builds it stops the view.
 
 - Still refused: a path through a pointer (`o *FieldOptions`: pass the struct
-  by value), the struct itself or a nested struct holding a form used as a
-  value, a field of a function result, and a field of a variable of another
-  package.
+  by value), a field of a function result, and a field of a variable of
+  another package.
 - A name that is a parameter or a field is not checked at generation, as a
   constant `f.Error("Emial")` is: a name the form does not have shows no
   error.
 - A handler is not a value to keep: pass it to the component as an argument
   (next section), or write it in the component on the signal or form it
-  received, `<button { on.Click(func() { o.Value.Set("") })... }>`.
+  received, `<button { on.Click(func() { value.Set("") })... }>`.
 - `Class` and `Style` stay a direct spread on the component's own element.
 
 ### Handlers and refs passed to a component
@@ -279,8 +287,8 @@ In URL attributes (`href`, `src`, `action` and the others listed in
 `docs/security.md`) a reactive value that
 is not relative and not `http`, `https`, `mailto` or `tel` is written as `#` by
 the server, which templ then checks by its own rules (it writes what it refuses
-as `about:invalid#TemplFailedSanitizationURL`). The browser writes `#` on an
-update and keeps the server's value on the first run. A `srcset` cannot be
+as `about:invalid#TemplFailedSanitizationURL`). The browser applies the same
+two passes on an update and keeps the server's value on the first run. A `srcset` cannot be
 reactive: write it statically or bind `src`. The generator rewrites
 these forms to explicit calls you may write: `@Text(expr)`, `{ Attr("name",
 expr)... }`, `{ Attrs(...)... }`. A reactive `src` on `script`, `iframe` and
@@ -681,6 +689,9 @@ or `meta` inside it stays there and is not moved to the region.
 
 ## Limits of this version
 
-- `if`, `for` and `switch` run once, on the server. To change what they show,
-  re-render that part from the server: a shard (`docs/shards.md`).
+- An `if`, `for` or `switch` whose header reads state is rendered again in
+  the browser (`docs/structure.md`). One whose body holds a construct the
+  browser cannot render runs once, on the server, with a warning: to change
+  what it shows, re-render that part from the server with a shard
+  (`docs/shards.md`).
 - templ is version 0.x, pinned in `go.mod`.

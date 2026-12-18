@@ -82,9 +82,24 @@ func errorList(err error) []*transpile.Error {
 	return nil
 }
 
-func captureNames(js transpile.JS) []string {
+// funcDecl returns the declaration of the function name of pkg.
+func funcDecl(t *testing.T, pkg *gosrc.Package, name string) *ast.FuncDecl {
+	t.Helper()
+	for _, f := range pkg.Files {
+		for _, d := range f.Decls {
+			if fd, ok := d.(*ast.FuncDecl); ok && fd.Name.Name == name {
+				return fd
+			}
+		}
+	}
+	t.Fatalf("no function %s", name)
+	return nil
+}
+
+// varNames lists the names of vars, as the captures or the Out of a JS.
+func varNames(vars []*types.Var) []string {
 	names := []string{}
-	for _, v := range js.Captures {
+	for _, v := range vars {
 		names = append(names, v.Name())
 	}
 	return names
@@ -103,7 +118,7 @@ func TestCaptures(t *testing.T) {
 			t.Errorf("%s: %v", key, err)
 			continue
 		}
-		if got := captureNames(js); !slices.Equal(got, want) {
+		if got := varNames(js.Captures); !slices.Equal(got, want) {
 			t.Errorf("%s: captures %v, want %v", key, got, want)
 		}
 	}

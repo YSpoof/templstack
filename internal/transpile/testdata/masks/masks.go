@@ -81,6 +81,9 @@ type Mask struct{ Width int }
 // Apply is a method.
 func (m Mask) Apply(s string) string { return s }
 
+// Grow has a pointer receiver.
+func (m *Mask) Grow() int { return m.Width + 1 }
+
 // Kind is a named int of this package, with iota constants.
 type Kind int
 
@@ -105,3 +108,6 @@ func Tag(it Item) string {
 	}
 	return Prefix + it.Name
 }
+
+// Label is a method that calls a function of its package.
+func (it Item) Label() string { return Tag(it) }

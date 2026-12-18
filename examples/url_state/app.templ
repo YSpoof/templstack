@@ -19,34 +19,27 @@ templ Search() {
 	{{ page := Query(ctx, "page", 1) }}
 	{{ add := QueryFlag(ctx, "add") }}
 	{{ dialog := Ref(ctx) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>URL state</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Search</h1>
-			<input type="search" class="query" placeholder="A fruit" { Bind(q)... }/>
-			@results.Component(q, page)
-			<p><a class="suggest" href="/?add=">Suggest a fruit</a></p>
-			<dialog class="suggest" { dialog.Attr()... } { on.Mount(func() {
-				if add.Get() {
-					dialog.ShowModal()
-				}
-			})... } { on.Close(func() { add.Set(false) })... }>
-				<p>Suggestions open soon.</p>
-				<form method="dialog"><button class="close">Close</button></form>
-			</dialog>
-			@Effect(add.Get(), func(open bool) {
-				if open {
-					dialog.ShowModal()
-				} else {
-					dialog.Close()
-				}
-			})
-		</body>
-	</html>
+	@ui.Head() {
+		<title>URL state</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Search</h1>
+	<input type="search" class="query" placeholder="A fruit" { Bind(q)... }/>
+	@results.Component(q, page)
+	<p><a class="suggest" href="/?add=">Suggest a fruit</a></p>
+	<dialog class="suggest" { dialog.Attr()... } { on.Mount(func() {
+		if add.Get() {
+			dialog.ShowModal()
+		}
+	})... } { on.Close(func() { add.Set(false) })... }>
+		<p>Suggestions open soon.</p>
+		<form method="dialog"><button class="close">Close</button></form>
+	</dialog>
+	@Effect(add.Get(), func(open bool) {
+		if open {
+			dialog.ShowModal()
+		} else {
+			dialog.Close()
+		}
+	})
 }

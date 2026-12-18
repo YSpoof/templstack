@@ -13,15 +13,12 @@
 // the markup outside the rows, with its live list.
 
 import { createOwner } from "./reactive.js";
-import { call, get, insertBefore, localName, moveBefore, nextSibling, nodeType, parentNode, precedes, removeChild } from "./dom.js";
+import { call, commentNode, elementNode, get, htmlNamespace, insertBefore, localName, moveBefore, nextSibling, nodeType, parentNode, precedes, removeChild } from "./dom.js";
 import { morph } from "./morph.js";
 import { keyOf, staticKept } from "./keep.js";
 import { focusIn, restoreFocus } from "./shardRequest.js";
-import { check, encodeValue, signalInfo } from "./wire.js";
+import { check, encodeValue, isPlainObject, sameEncoded, signalInfo } from "./wire.js";
 
-const elementNode = 1;
-const commentNode = 8;
-const htmlNamespace = "http://www.w3.org/1999/xhtml";
 // What the page's parser leaves directly under a <table>: any other row
 // (a <tr>, a <col>) gets a section of its own there.
 const tableSections = new Set(["caption", "colgroup", "thead", "tbody", "tfoot"]);
@@ -102,7 +99,7 @@ export const bindRows = (anchor, ctx, walk, pass) => {
 export const asRendered = (signals) =>
   signals.every((s) => {
     const info = signalInfo.get(s);
-    return info !== undefined && JSON.stringify(encodeValue(info.type, s.value())) === JSON.stringify(info.initial);
+    return info !== undefined && sameEncoded(encodeValue(info.type, s.value()), info.initial);
   });
 
 /**
@@ -158,12 +155,6 @@ export const rowsInPlace = (nodes, b, token) => {
 };
 
 /**
- * plain reports whether v is a plain object: of Object.prototype or of no
- * prototype.
- */
-const plain = (v) => typeof v === "object" && v !== null && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v));
-
-/**
  * same reports whether two captured values are the same for a binding:
  * Object.is, or two arrays, or two plain objects with no function among
  * their fields, whose members are the same in turn. Data compares by value:
@@ -176,7 +167,7 @@ const plain = (v) => typeof v === "object" && v !== null && !Array.isArray(v) &&
 export const same = (a, b, again = same) => {
   if (Object.is(a, b)) return true;
   if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => again(x, b[i]));
-  if (!plain(a) || !plain(b)) return false;
+  if (!isPlainObject(a) || !isPlainObject(b)) return false;
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && typeof a[key] !== "function" && again(a[key], b[key]));
 };

@@ -16,21 +16,14 @@ templ Filter() {
 	{{ query := State(ctx, "") }}
 	{{ added := State(ctx, 0) }}
 	{{ reverse := State(ctx, false) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Updated in place</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Updated in place</h1>
-			<button class="add" { on.Click(func() { added.Set(added.Get() + 1) })... }>Add a row at the top</button>
-			<button class="reverse" { on.Click(func() { reverse.Set(!reverse.Get()) })... }>Reverse</button>
-			@rows.Component(query, added, reverse)
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Updated in place</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Updated in place</h1>
+	<button class="add" { on.Click(func() { added.Set(added.Get() + 1) })... }>Add a row at the top</button>
+	<button class="reverse" { on.Click(func() { reverse.Set(!reverse.Get()) })... }>Reverse</button>
+	@rows.Component(query, added, reverse)
 }
 
 // Rows is the shard: the search field and the rows that match it. The

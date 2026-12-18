@@ -1,0 +1,9 @@
+package kit
+
+templ Feed() {
+	<p>feed</p>
+}
+
+templ Status() {
+	<p aria-busy?={ feed.Pending() }>{ feed.Failed() }</p>
+}

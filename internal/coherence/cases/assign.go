@@ -15,7 +15,7 @@ var Assign = map[string]any{
 	"assignFloatOps": func(a, b float64) float64 {
 		x := a
 		x += b
-		x *= b
+		x = x * b
 		x -= a
 		x /= b
 		return x

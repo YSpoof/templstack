@@ -31,13 +31,8 @@ func TestKeepMark(t *testing.T) {
 
 func TestKeepRefusesANameItDoesNotKeep(t *testing.T) {
 	for _, name := range []string{"href", "data-templstack", "aria-current", "Class", "data-a b", ""} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Errorf("KeepRef took %q", name)
-				}
-			}()
-			ref.KeepRef(ui.NewContext(context.Background()), name)
-		}()
+		if recoverText(func() { ref.KeepRef(ui.NewContext(context.Background()), name) }) == "" {
+			t.Errorf("KeepRef took %q", name)
+		}
 	}
 }

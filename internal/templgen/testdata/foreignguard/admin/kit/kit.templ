@@ -1,0 +1,19 @@
+package kit
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Counter counts clicks: its markers are entries of this file's table,
+// which only requests that passed admin's middleware may load.
+templ Counter(label string) {
+	{{ clicks := State(ctx, 0) }}
+	<button type="button" { on.Click(func() { clicks.Set(clicks.Get() + 1) })... }>{ label } { clicks.Get() }</button>
+}
+
+// Plain refers to no table: the server renders it anywhere; a block or a
+// view copies it only behind admin's middleware.
+templ Plain(label string) {
+	<i>{ label }</i>
+}

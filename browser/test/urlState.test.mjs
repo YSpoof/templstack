@@ -66,3 +66,15 @@ test("a presence flag writes key= when true, leaves a pair that reads true, and 
     assert.equal(writeFlag(query, "add", on), want, `${query} set ${on}`);
   }
 });
+
+// A query is the visitor's, of any length the server lets through (a
+// megabyte): reading a key walks it once, without a call per character.
+test("a long query is read without encoding it character by character", (t) => {
+  const encode = t.mock.method(TextEncoder.prototype, "encode");
+  const query = `${"k=v+w&".repeat(20000)}page=7&name=a%C3%A9+b`;
+  assert.equal(readQuery(query, "page", "i", 1n), 7n);
+  assert.equal(readQuery(query, "name", "t", ""), "aé b");
+  assert.ok(encode.mock.callCount() <= 4, `${encode.mock.callCount()} calls of TextEncoder.encode`);
+  // Text that is no URL's (not ASCII) still reads as before.
+  assert.equal(readQuery("name=é+%C3%A9", "name", "t", ""), "é é");
+});

@@ -60,8 +60,13 @@ func treeOf(ctx context.Context) *link.Tree {
 // renders. The first request logs the declarations of no tree, and a plain
 // HTTP request without Hosts around the handler that may come through DNS
 // rebinding (plainUnguarded) logs once too. A request that the service
-// worker wrapper of another tree let through panics (wrongWorker).
+// worker wrapper of another tree let through panics (wrongWorker). A
+// probe (link.Probe) learns t and ends the request here.
 func inTree(r *http.Request, t *link.Tree) *http.Request {
+	if probe, ok := r.Context().Value(link.ProbeKey{}).(*link.Probe); ok {
+		probe.Tree = t
+		panic(probe)
+	}
 	checkWorkerTree(r.Context(), t)
 	trees.noTreeWarned.Do(func() {
 		if names := trees.unattached(); len(names) > 0 {
@@ -239,8 +244,8 @@ var noExprs = sync.OnceValue(func() *asset { return newAsset(exprsBody(nil, nil)
 var nullPages = sync.OnceValue(func() *asset { return pageListAsset(nil) })
 
 // pagesOf returns the pages.js of t, or null for a tree s does not hold;
-// once ServerNavigation(false) turned views on, with the views of t's pages
-// (viewPages).
+// once ServerNavigation(false) turned views on, or for a tree with an
+// ssr=false page, with the views of t's pages (viewPages).
 func (s *treeSet) pagesOf(t *link.Tree) *asset {
 	s.mu.RLock()
 	file := s.pages[t]
@@ -249,7 +254,7 @@ func (s *treeSet) pagesOf(t *link.Tree) *asset {
 	switch {
 	case !known:
 		return nullPages()
-	case dataServed.Load():
+	case dataServed.Load() || hasBrowserPages(t):
 		return s.viewPages(t, file)
 	}
 	return file

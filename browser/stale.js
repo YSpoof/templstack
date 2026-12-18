@@ -22,6 +22,12 @@ export const staleText = "stale page";
 export const staleAnswer = (response) => response.status === 412 && response.headers.get(pageHeader) !== null;
 
 /**
+ * refusalText is what x.Failed() shows for an answer that is not a
+ * success: staleText for a stale page's, else "status N".
+ */
+export const refusalText = (response) => (staleAnswer(response) ? staleText : `status ${response.status}`);
+
+/**
  * storageKey holds, in sessionStorage, the times of this tab's recent
  * reloads for a stale page. More than maxReloads within reloadWindow, of
  * whatever builds, means the reloads do not help (the old page came back

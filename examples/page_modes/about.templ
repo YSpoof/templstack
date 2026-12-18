@@ -1,0 +1,16 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// About is the default mode too: a navigation from it to Home is rendered
+// by the browser.
+//
+//templstack:page
+templ About() {
+	@ui.Head() {
+		<title>About · Page modes</title>
+		<meta name="description" content="What the modes are"/>
+	}
+	<h1>About</h1>
+	<p>Follow <a id="home" href="/">the link to Home</a>: the browser renders it.</p>
+}

@@ -1,18 +1,20 @@
 // The part of client-side navigation both drivers share: which clicks count
 // (the rules of navigateRules.js), prefetch (prefetch.js), fetching and
-// checking a destination, and swapping the page. The drivers
-// (navigateApi.js, navigateHistory.js) decide when this runs and keep the
-// history.
+// checking a destination or rendering it by its view (navigateView.js),
+// swapping the page, and the navigation the page's expressions start
+// (serve). The drivers (navigateApi.js, navigateHistory.js) decide when
+// this runs and keep the history.
 
 import { readBuild, readDev, readFrame, readHead, readToken, readVisitor } from "./bind.js";
 import { parseReady } from "./parsePage.js";
 import { clearMark, markLinks, setMark, showing } from "./current.js";
 import { call, get, parseUrl, getAttribute, has, hasAttribute } from "./dom.js";
+import { navigateWith } from "./expr.js";
 import { createPrefetch, forgetPages, preloadOf } from "./prefetch.js";
-import { mayLeave as leaveAllowed, resumeGuard, suspendGuard } from "./guard.js";
-import { adoptVisitor, dropSnapshot, markTraversal, restoreSnapshot, storeSnapshot, takeTraversal } from "./snapshot.js";
+import { mayLeave as leaveAllowed, resumeGuard } from "./guard.js";
+import { adoptVisitor, createEntry, markTraversal } from "./snapshot.js";
 import { applyUrl, dropWrites, flushWrites, onlyUrlState, pauseWrites, resumeWrites, setAddressWriter, urlKeys, withoutUrlState } from "./urlState.js";
-import { keepReport, keptAcross, leaveKept } from "./keepPage.js";
+import { holdKept, keepReport, keptAcross, leaveKept } from "./keepPage.js";
 import { focusOutside, pageRegion, pendingAttribute, refocusKept, swapPage, swapRegion } from "./navigateSwap.js";
 import { createRefresh } from "./navigateRefresh.js";
 import { regionOf } from "./region.js";
@@ -21,9 +23,9 @@ import { createRegionScroll } from "./regionScroll.js";
 import { aroundSwap } from "./transition.js";
 import { navigationMarked } from "./busy.js";
 import { createLeave } from "./leave.js";
-import { documentLoadStarted } from "./documentLoad.js";
+import { loadAsDocument } from "./navigateDocument.js";
 import { within } from "./reactive.js";
-import { checkDestination, differsOnlyInFragment, followsInPlace, movesWithinPage, fragmentId, isPageList, matchesPage, prefetches, shouldHandle } from "./navigateRules.js";
+import { checkDestination, differsOnlyInFragment, followsInPlace, movesWithinPage, fragmentId, isPageList, matchesPage, namesViews, prefetches, shouldHandle } from "./navigateRules.js";
 
 export { copiesAttribute, headMarker, pendingAttribute, swapPage } from "./navigateSwap.js";
 export { maxRedirects } from "./navigateFetch.js";
@@ -71,9 +73,9 @@ export const pendingDelay = 200; // ms
  * values the visitor changed. patterns is a promise of the page list
  * (pages.js); it loads once per document. views is a promise of the pages
  * whose navigation renders them in the browser (pages.js views), null for
- * none; importView(name) imports a view module beside the runtime. Only
- * with both, and a page list that names views, the view navigation
- * (navigateView.js) loads.
+ * none; importView(name) imports a module beside the runtime (a view's, or
+ * pages.js for its export slash). Only with both, and a page list that
+ * names views, the view navigation (navigateView.js) loads.
  */
 export const createPages = (document, startPage, driver, patterns, { views: viewList = null, importView = null } = {}) => {
   const window = get(document, "defaultView");
@@ -192,15 +194,18 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   const { fetchPage, pageStamp, readAnswer } = createFetch(document, build);
 
   // views is the view navigation (navigateView.js) once loaded, else null:
-  // every navigation goes through the server.
+  // every navigation goes through the server. created settles once it is
+  // made, or is not.
   let views = null;
+  let created = null;
   if (importView !== null) {
-    Promise.all([patterns, viewList])
+    created = Promise.all([patterns, viewList])
       .then(async ([pages, named]) => {
-        if (build === null || !Array.isArray(pages) || named === null || typeof named !== "object" || Object.keys(named).length === 0) return;
-        const { createViews } = await import("./navigateView.js");
+        if (build === null || !namesViews(pages, named)) return;
+        // pages.js, loaded already: whether the tree's addresses end in a slash.
+        const [{ createViews }, { slash }] = await Promise.all([import("./navigateView.js"), importView("pages.js")]);
         const shown = () => ({ frame: shownFrame, visitor: shownVisitor, head: shownHead });
-        views = createViews(document, { list: pages, views: named, build, shown, pageStamp, readAnswer, regionSwap, prefetched, importView, dev });
+        views = createViews(document, { list: pages, views: named, slash: slash === true, build, shown, pageStamp, readAnswer, regionSwap, prefetched, importView, dev });
       })
       .catch((error) => console.error("templstack: navigations render no page in the browser", error));
   }
@@ -212,6 +217,8 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     active: activated.promise,
     linkOf,
     prefetchable: (link) => prefetches(link, location, list) && !stateOnly(new URL(link.href)),
+    pressable: (link) => views?.covers(new URL(link.href)) !== true,
+    addressOf: (url) => views?.address(url) ?? url,
     fetchPage,
   });
 
@@ -322,9 +329,21 @@ export const createPages = (document, startPage, driver, patterns, { views: view
 
   /**
    * preparePage is prepare without the wait: by the view navigation, once
-   * loaded, which falls back on the server's (navigateView.js prepare).
+   * loaded, and by the server's when the browser could not render the page
+   * (an error marked viewFailed, navigateView.js). Before, the server's;
+   * the module of url's view loads once the view navigation is made, for
+   * the next navigation there.
    */
-  const preparePage = (url, signal) => (views === null ? preparedPage(url, signal, false) : views.prepare((inBrowser) => preparedPage(url, signal, inBrowser), signal));
+  const preparePage = (url, signal) => {
+    if (views === null) {
+      created?.then(() => views?.loadModule(new URL(url)));
+      return preparedPage(url, signal, false);
+    }
+    return preparedPage(url, signal, true).catch((error) => {
+      if (!error.viewFailed || signal?.aborted) throw error;
+      return preparedPage(url, signal, false);
+    });
+  };
   const preparedPage = async (url, signal, inBrowser) => {
     let found;
     try {
@@ -433,10 +452,11 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * with what the visitor entered into bound controls (carry.js).
    */
   const show = ({ next, head, token, address, visitor = null, frame = null, region = null, view = null }, { type = "forward", decidedBy = null, skip = false, superseded = () => false, enter = () => {}, refresh = false } = {}, after = () => {}) => {
-    storeShown(); // the page left keeps its snapshot values (add-snapshots), before anything is captured
-    regionScroll.leave(shownEntry?.key ?? null, shownFrame, region !== null); // also by a body swap: a later traversal into it may be a page swap
+    entry.store(); // the page left keeps its snapshot values (add-snapshots), before anything is captured
+    regionScroll.leave(entry.key(), shownFrame, region !== null); // also by a body swap: a later traversal into it may be a page swap
     const report = keepReport(dev);
-    const pairs = keptAcross(document, next, token, report, region);
+    // A kept element is the visitor's: a page of another visitor shows its own.
+    const pairs = visitor === shownVisitor ? keptAcross(document, next, token, report, region) : [];
     const swap = () => {
       if (superseded()) return;
       enter();
@@ -453,12 +473,14 @@ export const createPages = (document, startPage, driver, patterns, { views: view
         if (region !== null) {
           keptFocus = focusOutside(document, region.live);
           if (view !== null) view.shown = true;
+          // The kept elements the view's markup does not take wait for its Component islands.
+          const islands = view === null ? (bind) => bind() : holdKept(document, region.live, pairs, report, view.prepared);
           const placed = swapRegion(document, next, region, shownToken, token, report, pairs);
           if (driver === "history") leaveKept(document, placed);
           showing(document, address.href, () => {
             // A region the browser rendered binds with its prepared
             // context, and the table its render filled the cache from.
-            startPage(null, token, refresh, view === null ? placed : { ...placed, signalTable: view.prepared.signalTable, view });
+            islands(() => startPage(null, token, refresh, view === null ? placed : { ...placed, signalTable: view.prepared.signalTable, view }));
             if (view !== null) views.check(view, address);
             markLinks(document);
             // The address is the truth for URL state: the kept layouts'
@@ -529,36 +551,27 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   const scrollRegion = (swap, key, restore) => swap === "page" && regionScroll.show(key ?? null, shownFrame, restore);
 
   /**
-   * loadDocument loads url as a document, adding a history entry or replacing the
-   * current one, or reloads the page when url is null. Every document load
-   * the runtime starts goes through it: the visitor confirmed it already, or
-   * it must happen (the address moved, the server redirected), so the leave
-   * guard is suspended and the browser does not ask (add-navigation-hooks).
-   * traversal is the key of the entry a back or forward went to, whose
-   * snapshot the next document restores.
+   * loadDocument ends the navigation under way and loads url as a document,
+   * adding a history entry or replacing the current one, or reloads the
+   * page when url is null (navigateDocument.js loadAsDocument). Every
+   * document load the drivers start goes through it. traversal is the key
+   * of the entry a back or forward went to, whose snapshot the next
+   * document restores.
    */
   const loadDocument = (url, replace = false, traversal = null) => {
     end();
     if (traversal !== null) {
-      storeShown(); // the page left keeps its values, as at a show
-      shownEntry = null;
+      entry.store(); // the page left keeps its values, as at a show
+      entry.forget();
       markTraversal(document, traversal, url ?? new URL(location.href));
     }
-    /**
-     * A move within the page unloads nothing: the guard stays, and nothing
-     * waits for the page to be left.
-     */
-    const unloads = url === null || !movesWithinPage(url, new URL(location.href));
-    if (unloads) suspendGuard(document);
     if (url === null) {
       // The address loads as it is: a waiting URL-state write is not made,
       // and no snapshot is stored for a page the reload starts afresh.
       dropWrites(document);
-      shownEntry = null;
-      location.reload();
-    } else if (replace) location.replace(url.href);
-    else location.assign(url.href);
-    if (unloads) documentLoadStarted(window);
+      entry.forget();
+    }
+    loadAsDocument(document, url, replace);
   };
 
   /**
@@ -609,6 +622,30 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   };
 
   /**
+   * serve gives the page's expressions this navigation (expr.js
+   * navigateWith), with the driver's backIfAny. Its go is the navigation of
+   * ui.Go, ui.Replace and of the redirects of procedures and shards: a page
+   * of the list by inPlace(url, replace), the driver's navigation in place,
+   * anything else as a document. It resolves once the destination is shown
+   * or its load has started, to false when it was refused or the visitor
+   * kept the page at a leave guard's question; a redirect (redirect true)
+   * is never asked.
+   */
+  const serve = (inPlace, backIfAny) => {
+    const go = async (to, { replace = false, external = false, redirect = false } = {}) => {
+      const found = route(to, { external });
+      if (found === null) return false;
+      // A waiting write of URL state first: the question and the choice
+      // between a state change and a navigation see the address it makes.
+      flushWrites(document);
+      if (!mayGo(found.url, redirect)) return false;
+      if (found.inPlace) await inPlace(found.url, replace);
+      else loadDocument(found.url, replace);
+    };
+    navigateWith({ go, back: () => window.history.back(), backIfAny, reload, refresh: () => refreshing.refresh(go), scrollToFragment });
+  };
+
+  /**
    * URL state (add-url-state). stateOnly reports whether a navigation to url
    * changes only the URL state of the page on screen: the drivers then set
    * the signals, fetch nothing, set no pending mark and ask no leave guard.
@@ -619,42 +656,11 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   const stateOnly = (url) => onlyUrlState(url, new URL(location.href), urlKeys(document));
   const pageOf = (url) => withoutUrlState(url, urlKeys(document));
   // Snapshots (add-snapshots): the history entry of the page on screen,
-  // { key, url }, which the driver names, null for an entry of the
-  // application. Its values are stored when the page is left in place or
-  // the document is hidden; a page shown by back or forward, in place or as
-  // a document, gets them back; a reload drops them.
-  // shownVisitor is the tag of the visitor the page on screen was rendered
-  // for, which its records carry.
-  let shownEntry = null;
+  // which the driver names (snapshot.js createEntry). shownVisitor is the
+  // tag of the visitor the page on screen was rendered for, which its
+  // records carry.
   let shownVisitor = readVisitor(document);
-  const storeShown = () => shownEntry !== null && storeSnapshot(document, shownEntry.key, shownEntry.url, build, shownVisitor);
-  window.addEventListener("pagehide", storeShown);
-  const snapshots = {
-    /**
-     * shown names the entry on screen after a page or an entry was shown;
-     * traversal: by back or forward, whose values are restored.
-     */
-    shown(key, url, traversal = false) {
-      shownEntry = key === null || key === undefined ? null : { key, url: new URL(url) };
-      if (traversal && shownEntry !== null) restoreSnapshot(document, key, shownEntry.url, build, shownVisitor);
-    },
-    /**
-     * started names the entry of the document's own page once navigation
-     * runs: a document loaded by back or forward gets its values back, a
-     * reload drops them; a document of another visitor drops all.
-     * A back or forward the driver had to load as a document left a mark
-     * (loadDocument) that counts as one.
-     */
-    started(key, url) {
-      adoptVisitor(document, shownVisitor);
-      const type = window.performance?.getEntriesByType?.("navigation")?.[0]?.type;
-      const traversed = takeTraversal(document, new URL(url));
-      snapshots.shown(key, url);
-      if (shownEntry === null) return;
-      if (traversed !== null || type === "back_forward") restoreSnapshot(document, traversed ?? key, shownEntry.url, build, shownVisitor);
-      else if (type === "reload") dropSnapshot(document, shownEntry.key);
-    },
-  };
+  const entry = createEntry(document, build, () => shownVisitor);
 
   const urlState = {
     stateOnly,
@@ -671,9 +677,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
     writer: (replaceAddress) =>
       setAddressWriter(document, (url) => {
         replaceAddress(url);
-        if (shownEntry !== null) shownEntry.url = new URL(url);
+        entry.moved(url);
       }),
   };
 
-  return { active: activated.promise, isActive, linkOf, follows, handles, traverses, route, loadDocument, reload, refresh: refreshing.refresh, mayGo, prepare, show, announce, refocus, scrollToFragment, scrollRegion, cancelHover, begin, end, urlState, snapshots };
+  return { active: activated.promise, isActive, linkOf, follows, handles, traverses, loadDocument, mayGo, prepare, show, announce, refocus, scrollToFragment, scrollRegion, begin, end, serve, urlState, snapshots: entry };
 };

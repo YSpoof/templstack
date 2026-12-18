@@ -1,0 +1,17 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageStreams holds a stream: its state read while rendering, its Each in
+// a handler.
+//
+//templstack:page
+templ PageStreams() {
+	{{ got := State(ctx, "") }}
+	<button type="button" { on.Click(func() { Ticks.Each(3, func(s string) { got.Set(got.Get() + s) }) })... }>go</button>
+	<span hidden?={ !Ticks.Pending() }>reading</span>
+	<p>{ got.Get() } { Ticks.Failed() }</p>
+}

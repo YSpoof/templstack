@@ -52,9 +52,13 @@ the page does not move.
   `e.TargetData("li", "track")`; `more.ShowPopoverAt(opener)` anchors the
   menu, placed by its CSS (`position-anchor: auto; position-area: ...`);
   `lyrics.ScrollToChild(line.Get(), AlignCenter, Smooth)` centres a line.
-- `slides.go`: the slides and the lyrics, and `slideAt` and `step`, package
-  functions the handlers call in the browser.
+- `slides.go`: the slides and the lyrics, two resources without arguments
+  (the template reads them with `Get(ctx)`, so the browser renders the page
+  as the server does), and `slideAt` and `step`, package functions the
+  handlers call in the browser.
 - `carousel_test.go`: the page the server renders, and the package functions.
+- `differ_e2e_test.go`: the page looks the same rendered by the server and by
+  the browser.
 - `carousel_e2e_test.go`: the buttons, a dot, a scroll of the track and the
   autoplay in headless Chrome, the track below the fold; then the menu at
   the pointer, the centred scroll, a refused fullscreen request, and the

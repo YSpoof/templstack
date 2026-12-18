@@ -29,6 +29,8 @@ func init() {
 	link.ReadResources = readResources
 	link.ReadResourceItem = readResourceItem
 	link.ReadEmbedded = readEmbedded
+	link.ReadRidden = readRidden
+	link.ResourceSet = resourceSet
 	link.ReadEmits = readEmits
 	link.ReadStay = readStay
 	link.ReadFlash = readFlash
@@ -67,27 +69,37 @@ func readRedirect(status int, h http.Header) string {
 
 // readRefresh returns the names of the shards the answer asks the browser
 // to render again.
-func readRefresh(h http.Header) []string {
-	if v := h.Get(refreshHeader); v != "" {
+func readRefresh(h http.Header) []string { return headerNames(h, refreshHeader) }
+
+// readResources returns the names of the resources the answer asks the
+// browser to read again.
+func readResources(h http.Header) []string { return headerNames(h, resourcesHeader) }
+
+// headerNames returns the names the header name of h lists, separated by
+// commas, nil without it.
+func headerNames(h http.Header, name string) []string {
+	if v := h.Get(name); v != "" {
 		return strings.Split(v, ",")
 	}
 	return nil
 }
 
-// readResources returns the names of the resources the answer asks the
-// browser to read again.
-func readResources(h http.Header) []string {
-	if v := h.Get(resourcesHeader); v != "" {
-		return strings.Split(v, ",")
-	}
-	return nil
+// answerIs reports whether an answer of status and header h has the status
+// want and the media type media.
+func answerIs(status int, h http.Header, want int, media string) bool {
+	got, _, _ := mime.ParseMediaType(h.Get("Content-Type"))
+	return status == want && got == media
 }
+
+// jsonObject reports whether body is a JSON object, as an answer that
+// carries shards or resources beside a result, or alone, is.
+func jsonObject(body []byte) bool { return bytes.HasPrefix(bytes.TrimSpace(body), []byte("{")) }
 
 // readResourceItem returns the one item of a resource's answer of status
 // 200 and type application/json: [TYPE, VALUE] as item, or the status of
 // [STATUS]; none for any other answer, such as a refusal or a redirect.
 func readResourceItem(status int, h http.Header, body []byte) (item []byte, itemStatus int, err error) {
-	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusOK || media != "application/json" {
+	if !answerIs(status, h, http.StatusOK, "application/json") {
 		return nil, 0, nil
 	}
 	var items [][]jsontext.Value
@@ -105,6 +117,37 @@ func readResourceItem(status int, h http.Header, body []byte) (item []byte, item
 		return item, 0, err
 	}
 	return nil, 0, fmt.Errorf("the item %.80s is malformed", body)
+}
+
+// resourceSet returns the name of resource, a declared resource value, the
+// key of its set args and the type of its result.
+func resourceSet(resource any, args []any) (name, key string, result reflect.Type, err error) {
+	name, p, values, err := resourceArgs(resource, args)
+	if err != nil {
+		return "", "", nil, err
+	}
+	key, err = setKey(values)
+	return name, key, p.fn.Type().Out(0), err
+}
+
+// readRidden returns the items of "resources" in the answer of status 200
+// of a call ({"result", "resources"}) or of a stay ({"resources"}), as the
+// runtime writes them: none for any other answer.
+func readRidden(status int, h http.Header, body []byte) ([][]byte, error) {
+	if !answerIs(status, h, http.StatusOK, "application/json") || !jsonObject(body) {
+		return nil, nil
+	}
+	var answer struct {
+		Resources []jsontext.Value `json:"resources"`
+	}
+	if err := json.Unmarshal(body, &answer); err != nil {
+		return nil, fmt.Errorf("the resources of the answer do not decode: %w", err)
+	}
+	items := make([][]byte, len(answer.Resources))
+	for i, item := range answer.Resources {
+		items[i] = item
+	}
+	return items, nil
 }
 
 // readEmbedded returns the result that the page body, whose markers carry
@@ -156,8 +199,7 @@ func readEmits(h http.Header) ([][2]string, error) {
 // and whether the controls keep their values: a 204, or a 200 that carries
 // the render of shards, of type application/json.
 func readStay(status int, h http.Header) (stayed, keep bool) {
-	media, _, _ := mime.ParseMediaType(h.Get("Content-Type"))
-	if status != http.StatusNoContent && (status != http.StatusOK || media != "application/json") {
+	if status != http.StatusNoContent && !answerIs(status, h, http.StatusOK, "application/json") {
 		return false, false
 	}
 	switch h.Get(stayHeader) {
@@ -194,7 +236,7 @@ func readFlash(status int, h http.Header, plain bool) (kind, text string) {
 // submission in place, an empty map for none, and nil for any other
 // answer.
 func readFormErrors(status int, h http.Header, body []byte) (map[string]string, error) {
-	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusUnprocessableEntity || media != "application/json" {
+	if !answerIs(status, h, http.StatusUnprocessableEntity, "application/json") {
 		return nil, nil
 	}
 	var answer struct {
@@ -211,10 +253,10 @@ func readFormErrors(status int, h http.Header, body []byte) (map[string]string, 
 
 // readResult returns the result of a procedure call as a value of type t.
 func readResult(status int, h http.Header, body []byte, t reflect.Type) (reflect.Value, error) {
-	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusOK || media != "application/json" {
+	if !answerIs(status, h, http.StatusOK, "application/json") {
 		return reflect.Value{}, fmt.Errorf("the answer has status %d and type %q, not a result of status 200: %q", status, h.Get("Content-Type"), excerpt(body))
 	}
-	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("{")) {
+	if jsonObject(body) {
 		var answer struct {
 			Result jsontext.Value `json:"result"`
 		}
@@ -230,7 +272,7 @@ func readResult(status int, h http.Header, body []byte, t reflect.Type) (reflect
 // ({"result", "shards"} of a call, {"shards"} of a stay), none for any
 // other answer.
 func readInline(status int, h http.Header, body []byte) ([]link.Inline, error) {
-	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusOK || media != "application/json" || !bytes.HasPrefix(bytes.TrimSpace(body), []byte("{")) {
+	if !answerIs(status, h, http.StatusOK, "application/json") || !jsonObject(body) {
 		return nil, nil
 	}
 	var answer struct {
@@ -288,7 +330,7 @@ func readTyped(raw []byte, t reflect.Type) (reflect.Value, error) {
 // a body without its last frame, as a request cancelled after a value
 // leaves it.
 func readFrames(status int, h http.Header, body []byte, t reflect.Type, cut bool) (values []reflect.Value, failed bool, err error) {
-	if media, _, _ := mime.ParseMediaType(h.Get("Content-Type")); status != http.StatusOK || media != "application/x-ndjson" {
+	if !answerIs(status, h, http.StatusOK, "application/x-ndjson") {
 		return nil, false, fmt.Errorf("the answer has status %d and type %q, not a stream: %q", status, h.Get("Content-Type"), excerpt(body))
 	}
 	lines := bytes.Split(bytes.TrimSuffix(body, []byte("\n")), []byte("\n"))

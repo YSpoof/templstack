@@ -1,0 +1,12 @@
+package pageviews
+
+import "github.com/yspoof/templstack/ui"
+
+// Sheet places a stylesheet in ui.Head, which the server refuses.
+//
+//templstack:page
+templ Sheet() {
+	@ui.Head() {
+		<link rel="stylesheet" href="/app.css"/>
+	}
+}

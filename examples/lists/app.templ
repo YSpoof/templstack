@@ -15,35 +15,28 @@ import . "github.com/yspoof/templstack/rx"
 templ Lists() {
 	{{ todos := State(ctx, []todo{{Title: "write", Done: true}, {Title: "test", Done: false}}) }}
 	{{ count := Derived(ctx, len(todos.Get())) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Lists</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Lists</h1>
-			<p>
-				<span class="count">{ count.Get() }</span> todos
-				<button class="add" { on.Click(func() { todos.Set(Append(todos.Get(), todo{Title: "item " + Format(count.Get()+1), Done: false})) })... }>Add</button>
-				<button class="removeFirst" { on.Click(func() { todos.Set(Without(todos.Get(), 0)) })... } disabled?={ count.Get() == 0 }>Remove the first</button>
-			</p>
-			<p>
-				<button class="toggleFirst" { on.Click(func() {
-					if len(todos.Get()) > 0 {
-						first := todos.Get()[0]
-						first.Done = !first.Done
-						todos.Set(With(todos.Get(), 0, first))
-					}
-				})... } disabled?={ count.Get() == 0 }>Toggle the first</button>
-			</p>
-			<ul class="todos">
-				for _, t := range todos.Get() {
-					<li { Class("", "done", t.Done)... }>{ t.Title }</li>
-				}
-			</ul>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Lists</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Lists</h1>
+	<p>
+		<span class="count">{ count.Get() }</span> todos
+		<button class="add" { on.Click(func() { todos.Set(Append(todos.Get(), todo{Title: "item " + Format(count.Get()+1), Done: false})) })... }>Add</button>
+		<button class="removeFirst" { on.Click(func() { todos.Set(Without(todos.Get(), 0)) })... } disabled?={ count.Get() == 0 }>Remove the first</button>
+	</p>
+	<p>
+		<button class="toggleFirst" { on.Click(func() {
+			if len(todos.Get()) > 0 {
+				first := todos.Get()[0]
+				first.Done = !first.Done
+				todos.Set(With(todos.Get(), 0, first))
+			}
+		})... } disabled?={ count.Get() == 0 }>Toggle the first</button>
+	</p>
+	<ul class="todos">
+		for _, t := range todos.Get() {
+			<li { Class("", "done", t.Done)... }>{ t.Title }</li>
+		}
+	</ul>
 }

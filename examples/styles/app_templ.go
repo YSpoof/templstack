@@ -19,10 +19,10 @@ import templstackref "github.com/yspoof/templstack/rx/ref"
 
 import templstackui "github.com/yspoof/templstack/ui/gen"
 
-// Home is the page for /. It writes the whole document: @ui.Styles() links
-// the stylesheet that templstack generate built from styles/app.css, before
-// the runtime. The classes are Tailwind's utility classes, found in this file
-// as text.
+// Home is the page for /. The default document around it links the
+// stylesheet that templstack generate built from styles/app.css, before the
+// runtime. The classes are Tailwind's utility classes, found in this file as
+// text.
 //
 //templstack:page
 func Home() templ.Component {
@@ -42,20 +42,35 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/styles.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		framed := State(ctx, false)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Styles</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Styles</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Styles().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body class=\"mx-auto max-w-2xl p-4\"><section id=\"styled\" class=\"rounded-lg bg-sky-100 p-4 text-sky-900\"><h1 class=\"text-2xl font-bold\">Styles</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"mx-auto max-w-2xl p-4\"><section id=\"styled\" class=\"rounded-lg bg-sky-100 p-4 text-sky-900\"><h1 class=\"text-2xl font-bold\">Styles</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -107,7 +122,7 @@ func Home() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, ">frame</button></section></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, ">frame</button></section></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -121,4 +136,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("0fe1a9ff", "[[(framed) => framed.get(), [\"sb\"]], [(framed) => () => { framed.set((!framed.get())); }, [\"sb\"]]]")
 	templstackref.RegisterCaptures("0fe1a9ff", [][]string{{"sb"}, {"sb"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/styles.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_framed = b.state(\"b\", (false));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Styles</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<div class=\\\"mx-auto max-w-2xl p-4\\\"><section id=\\\"styled\\\" class=\\\"rounded-lg bg-sky-100 p-4 text-sky-900\\\"><h1 class=\\\"text-2xl font-bold\\\">Styles</h1><p id=\\\"box\\\"\";\no += b.classes(\"mt-2 border-4 p-2\", [[\"border-[#e8590c]\", \"0fe1a9ff.0\", [v_framed]]]);\no += \">A box with a frame that follows a signal.</p><button id=\\\"frame\\\" class=\\\"mt-2 rounded bg-sky-700 px-3 py-1 text-white\\\"\";\no += b.on(\"e\", \"click\", \"0fe1a9ff.1\", [v_framed]);\no += \">frame</button></section></div>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

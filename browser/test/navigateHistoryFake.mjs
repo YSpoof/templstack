@@ -2,13 +2,26 @@
 // and DOMParser are stand-ins, so the tests that use it check the runtime's
 // own bookkeeping, not what a browser does. The browser test covers the real
 // thing.
-import { setImmediate as settle } from "node:timers/promises";
+import { setImmediate as immediate } from "node:timers/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { install } from "../navigate.js";
 import { runtimeUrl } from "../bind.js";
 import { asPage, fakeFetch, h, makeDocument, testBuild } from "./fakeDom.mjs";
 
 export const origin = "https://site.test";
+
+/** settle lets what a navigation started run: a fetch, its parse, the swap. */
+export const settle = async () => {
+  for (let i = 0; i < 5; i++) await immediate();
+};
+
+/** quiet silences console.error and console.warn for the test t. */
+export const quiet = (t) => {
+  const originals = { error: console.error, warn: console.warn };
+  console.error = () => {};
+  console.warn = () => {};
+  t.after(() => Object.assign(console, originals));
+};
 
 /**
  * heads gives pages under some folders a stylesheet: the same file, written
@@ -216,7 +229,7 @@ export const setup = async (t, path = "/a", { answer = (r) => [200, "text/html",
     },
     Promise.resolve(patterns),
   );
-  await settle();
+  await immediate();
   const click = (id, fields = {}) => {
     const event = { type: "click", target: doc.getElementById(id), button: 0, defaultPrevented: false, ...fields };
     event.preventDefault = () => (event.defaultPrevented = true);

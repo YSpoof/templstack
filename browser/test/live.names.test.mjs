@@ -257,6 +257,17 @@ test("the names frame of the shared table ends the update of its token", () => {
   assert.equal(mine.pending, null);
 });
 
+// With live resources listed, the names frame names them last: six
+// elements, and a frame of five is not the update's.
+test("the names frame of an update that lists resources has six elements", () => {
+  const { liveUpdate } = JSON.parse(readFileSync(new URL("../testdata/shards.json", import.meta.url), "utf8"));
+  const update = { key: "tool.cards\n\nqueue.rows\n", listed: { shards: ["tool.cards"], resources: ["queue.rows"], events: [] }, token: liveUpdate.token };
+  assert.equal(takeNames({ pending: update }, JSON.parse(liveUpdate.frame)), null);
+  const mine = { pending: update };
+  assert.equal(takeNames(mine, JSON.parse(liveUpdate.resourcesFrame)), update);
+  assert.equal(takeNames({ pending: { ...update, listed: { shards: ["tool.cards"], events: [] } } }, JSON.parse(liveUpdate.resourcesFrame)), null);
+});
+
 // Scenario "Events across the swap": the old region's handlers are released
 // before the update goes out, so its events reach none; the layout's
 // handler hears its event during the update once, and after it.

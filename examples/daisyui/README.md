@@ -25,7 +25,7 @@ go run ./cmd/templstack generate examples/daisyui
 - `styles/daisyui.mjs`, `styles/daisyui-theme.mjs`: the plugin files the
   command wrote, as the release ships them. Commit them; the entry scans only
   `.templ` and `.go` files, so they are never read for class names.
-- `app.templ`: the page, with `@ui.Styles()` before `@ui.Scripts()`.
+- `app.templ`: the page; the default document links the stylesheet before the runtime.
 - `styles_templstack.css`, `styles_templstack.go`: generated: the stylesheet
   and the file that embeds and registers it. A clone builds with `go build`
   alone.

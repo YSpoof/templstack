@@ -84,7 +84,7 @@ func TestPickerSubmits(t *testing.T) {
 	if page := get(t, "/"); !strings.Contains(page, `<form class="picker" action="/picked"`) {
 		t.Errorf("the picker's form does not submit to /picked:\n%s", page)
 	}
-	if page := get(t, "/picked?pick=red"); !strings.Contains(page, `<span class="submitted">red</span>`) {
+	if page := get(t, "/picked?pick=red"); !regexp.MustCompile(`<span class="submitted">(<!--[^>]*-->)?red(<!--[^>]*-->)?</span>`).MatchString(page) {
 		t.Errorf("/picked does not show the submitted text:\n%s", page)
 	}
 }

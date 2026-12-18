@@ -43,6 +43,11 @@ func Options() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/handler_options.Options"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		sent := State(ctx, 0)
 		outer := State(ctx, 0)
 		inner := State(ctx, 0)
@@ -60,15 +65,29 @@ func Options() templ.Component {
 		draft := State(ctx, "")
 		choice := State(ctx, "")
 		choose := func() { choice.Set(draft.Get()); draft.Set("") }
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Handler options</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Handler options</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Handler options</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Handler options</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -738,12 +757,12 @@ func Options() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(id)
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(id)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/handler_options/app.templ`, Line: 111, Col: 69}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/handler_options/app.templ`, Line: 106, Col: 67}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -752,7 +771,7 @@ func Options() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</ul></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -766,4 +785,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("bf9474f1", "[[(sent) => () => { sent.set($.add(sent.get(), 1n)); }, [\"si\"]], [(sent) => sent.get(), [\"si\"]], [(outer) => () => { outer.set($.add(outer.get(), 1n)); }, [\"si\"]], [(inner) => () => { inner.set($.add(inner.get(), 1n)); }, [\"si\"]], [(outer) => outer.get(), [\"si\"]], [(inner) => inner.get(), [\"si\"]], [(once) => () => { once.set($.add(once.get(), 1n)); }, [\"si\"]], [(once) => once.get(), [\"si\"]], [(backdrop) => () => { backdrop.set($.add(backdrop.get(), 1n)); }, [\"si\"]], [(backdrop) => backdrop.get(), [\"si\"]], [(capture) => () => { capture.set((capture.get() + \"outer \")); }, [\"st\"]], [(capture) => () => { capture.set((capture.get() + \"inner \")); }, [\"st\"]], [(capture) => capture.get(), [\"st\"]], [(entered) => () => { entered.set($.add(entered.get(), 1n)); }, [\"si\"]], [(entered) => entered.get(), [\"si\"]], [(typed) => () => { typed.set($.add(typed.get(), 1n)); }, [\"si\"]], [(typed) => typed.get(), [\"si\"]], [(throttled) => () => { throttled.set($.add(throttled.get(), 1n)); }, [\"si\"]], [(throttled) => throttled.get(), [\"si\"]], [(open) => () => { open.set(false); }, [\"sb\"]], [(open) => () => { open.set((!open.get())); }, [\"sb\"]], [(open) => (!open.get()), [\"sb\"]], [(live) => live.get(), [\"st\"]], [(lazy) => lazy.get(), [\"st\"]], [(listOpen, picked) => (e) => { if (listOpen.get()) { e.preventDefault(); picked.set($.add(picked.get(), 1n)); listOpen.set(false); } }, [\"sb\", \"si\"]], [(listOpen) => () => { listOpen.set(true); }, [\"sb\"]], [(listOpen) => (!listOpen.get()), [\"sb\"]], [(picked) => picked.get(), [\"si\"]], [(choice, draft) => () => { choice.set(draft.get()); draft.set(\"\"); }, [\"st\", \"st\"]], [(choice, draft) => () => { choice.set(draft.get()); draft.set(\"\"); }, [\"st\", \"st\"]], [(choice) => choice.get(), [\"st\"]], [(choice, id) => () => { choice.set(id); }, [\"st\", \"t\"]]]")
 	templstackref.RegisterCaptures("bf9474f1", [][]string{{"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"st"}, {"st"}, {"st"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"si"}, {"sb"}, {"sb"}, {"sb"}, {"st"}, {"st"}, {"sb", "si"}, {"sb"}, {"sb"}, {"si"}, {"st", "st"}, {"st", "st"}, {"st"}, {"st", "t"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/handler_options.Options", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_sent = b.state(\"i\", (0n));\nconst v_outer = b.state(\"i\", (0n));\nconst v_inner = b.state(\"i\", (0n));\nconst v_once = b.state(\"i\", (0n));\nconst v_backdrop = b.state(\"i\", (0n));\nconst v_capture = b.state(\"t\", (\"\"));\nconst v_entered = b.state(\"i\", (0n));\nconst v_typed = b.state(\"i\", (0n));\nconst v_throttled = b.state(\"i\", (0n));\nconst v_open = b.state(\"b\", (false));\nconst v_live = b.state(\"t\", (\"\"));\nconst v_lazy = b.state(\"t\", (\"\"));\nconst v_listOpen = b.state(\"b\", (true));\nconst v_picked = b.state(\"i\", (0n));\nconst v_draft = b.state(\"t\", (\"\"));\nconst v_choice = b.state(\"t\", (\"\"));\nconst v_choose = ((choice, draft) => () => { choice.set(draft.get()); draft.set(\"\"); })(v_choice, v_draft);\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Handler options</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Handler options</h1><form class=\\\"send\\\" action=\\\"/nowhere\\\"\";\no += b.on(\"e\", \"submit/prevent\", \"bf9474f1.0\", [v_sent]);\no += \"><button>Send (Prevent)</button> <span class=\\\"sent\\\">\";\no += b.text(\"bf9474f1.1\", [v_sent]);\no += \"</span></form><div class=\\\"outer\\\"\";\no += b.on(\"e\", \"click\", \"bf9474f1.2\", [v_outer]);\no += \"><button class=\\\"inner\\\"\";\no += b.on(\"e\", \"click/stop\", \"bf9474f1.3\", [v_inner]);\no += \">Inside (Stop)</button> outer <span class=\\\"outerCount\\\">\";\no += b.text(\"bf9474f1.4\", [v_outer]);\no += \"</span>, inner <span class=\\\"innerCount\\\">\";\no += b.text(\"bf9474f1.5\", [v_inner]);\no += \"</span></div><p><button class=\\\"once\\\"\";\no += b.on(\"e\", \"click/once\", \"bf9474f1.6\", [v_once]);\no += \">Once</button> <span class=\\\"onceCount\\\">\";\no += b.text(\"bf9474f1.7\", [v_once]);\no += \"</span></p><div class=\\\"backdrop\\\" style=\\\"padding: 1em; background: #ddd\\\"\";\no += b.on(\"e\", \"click/self\", \"bf9474f1.8\", [v_backdrop]);\no += \">Backdrop (Self): <button>no count</button> <span class=\\\"backdropCount\\\">\";\no += b.text(\"bf9474f1.9\", [v_backdrop]);\no += \"</span></div><div class=\\\"capture\\\"\";\no += b.on(\"e\", \"click/capture\", \"bf9474f1.10\", [v_capture]);\no += \"><button class=\\\"captureInner\\\"\";\no += b.on(\"e\", \"click\", \"bf9474f1.11\", [v_capture]);\no += \">Capture</button> <span class=\\\"captureOrder\\\">\";\no += b.text(\"bf9474f1.12\", [v_capture]);\no += \"</span></div><p><input type=\\\"text\\\" class=\\\"enter\\\" placeholder=\\\"Press Enter (Keys)\\\"\";\no += b.on(\"e\", \"keydown/prevent,keys:enter\", \"bf9474f1.13\", [v_entered]);\no += \"> <span class=\\\"enterCount\\\">\";\no += b.text(\"bf9474f1.14\", [v_entered]);\no += \"</span></p><p><input type=\\\"text\\\" class=\\\"typed\\\" placeholder=\\\"Type (Debounce)\\\"\";\no += b.on(\"e\", \"input/debounce:300\", \"bf9474f1.15\", [v_typed]);\no += \"> <span class=\\\"typedCount\\\">\";\no += b.text(\"bf9474f1.16\", [v_typed]);\no += \"</span></p><p><button class=\\\"throttled\\\"\";\no += b.on(\"e\", \"click/throttle:1000\", \"bf9474f1.17\", [v_throttled]);\no += \">Click fast (Throttle)</button> <span class=\\\"throttledCount\\\">\";\no += b.text(\"bf9474f1.18\", [v_throttled]);\no += \"</span></p><div class=\\\"menu\\\"\";\no += b.on(\"e\", \"click/outside\", \"bf9474f1.19\", [v_open]);\no += \"><button class=\\\"toggle\\\"\";\no += b.on(\"e\", \"click\", \"bf9474f1.20\", [v_open]);\no += \">Menu (Outside)</button><ul class=\\\"items\\\"\";\no += b.attr(\"hidden\", false, \"bf9474f1.21\", [v_open]);\no += \"><li>One</li><li>Two</li></ul></div><p><input type=\\\"text\\\" class=\\\"live\\\" placeholder=\\\"Bind with Debounce\\\"\";\no += b.bind(\"value\", ((live) => live)(v_live), null, \"debounce:300\");\no += \"> <span class=\\\"liveText\\\">\";\no += b.text(\"bf9474f1.22\", [v_live]);\no += \"</span></p><p><input type=\\\"text\\\" class=\\\"lazy\\\" placeholder=\\\"Bind with Lazy, leave the field\\\"\";\no += b.bind(\"value\", ((lazy) => lazy)(v_lazy), null, \"lazy\");\no += \"> <span class=\\\"lazyText\\\">\";\no += b.text(\"bf9474f1.23\", [v_lazy]);\no += \"</span></p><form class=\\\"picker\\\" action=\\\"/picked\\\"><input type=\\\"text\\\" name=\\\"pick\\\" class=\\\"pick\\\" placeholder=\\\"Enter picks, then submits (e.PreventDefault)\\\"\";\no += b.on(\"e\", \"keydown/active,keys:enter\", \"bf9474f1.24\", [v_listOpen, v_picked]);\no += \"> <button type=\\\"button\\\" class=\\\"reopen\\\"\";\no += b.on(\"e\", \"click\", \"bf9474f1.25\", [v_listOpen]);\no += \">Open the list</button><ul class=\\\"choices\\\"\";\no += b.attr(\"hidden\", false, \"bf9474f1.26\", [v_listOpen]);\no += \"><li>Red</li></ul><span class=\\\"pickedCount\\\">\";\no += b.text(\"bf9474f1.27\", [v_picked]);\no += \"</span></form><form class=\\\"share\\\" action=\\\"/picked\\\"><input type=\\\"text\\\" class=\\\"draft\\\" placeholder=\\\"Type, then Enter or Choose (shared function)\\\"\";\no += b.bind(\"value\", ((draft) => draft)(v_draft), null, \"\");\no += b.on(\"e\", \"keydown/prevent,keys:enter\", \"bf9474f1.28\", [v_choice, v_draft]);\no += \"> <button type=\\\"button\\\" class=\\\"choose\\\"\";\no += b.on(\"e\", \"click\", \"bf9474f1.29\", [v_choice, v_draft]);\no += \">Choose</button> <span class=\\\"choice\\\">\";\no += b.text(\"bf9474f1.30\", [v_choice]);\no += \"</span></form><ul class=\\\"rows\\\">\";\nb.enter(\"l0\");\n{\n  const s1 = ([\"1\", \"2\", \"3\"]);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_id = s1[i1];\n    const v_pick = ((choice, id) => () => { choice.set(id); })(v_choice, v_id);\n    b.enter(\"r\" + String(i1));\n    o += \"<li><button type=\\\"button\\\" class=\\\"row\\\"\";\n    o += b.on(\"e\", \"click\", \"bf9474f1.31\", [v_choice, v_id]);\n    o += \">\";\n    o += b.esc(((id) => id)(v_id));\n    o += \"</button></li>\";\n    b.leave();\n  }\n}\nb.leave();\no += \"</ul>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

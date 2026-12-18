@@ -56,7 +56,9 @@ A click from the keyboard (`e.detail` 0) has no press to protect and passes.
 - `server.go`: the shard `stamp`, the procedure `broken` (`cx.Fail(500)`),
   the polled shard `ticker` and its procedure `press`, and `app`, the
   generated handler with `/events.js` beside it.
-- `app.templ`: the page, loading `events.js` after `@ui.Scripts()`.
+- `layout.templ`: the document, loading `events.js` after `@ui.Scripts()`,
+  with the busy bar's `<style>`.
+- `app.templ`: the page.
 - `runtime_events_test.go`: the page, the script and the requests.
 - The events in the browser: `browser/test/runtime.announce.test.mjs`,
   `browser/test/runtime.shardhold.test.mjs`,

@@ -50,7 +50,7 @@ func TestFormAt(t *testing.T) {
 	} {
 		mustPanic(t, what, func() { formRename.At(key) }, `form "uiFormInstance.rename": At: the key`)
 	}
-	if msg := mustPanicText(t, func() { formRename.At(strings.Repeat("k", 1<<20)) }); len(msg) > 200 {
+	if msg := mustPanic(t, "a long key", func() { formRename.At(strings.Repeat("k", 1<<20)) }); len(msg) > 200 {
 		t.Errorf("the panic for a 1 MiB key is %d bytes", len(msg))
 	}
 	mustPanic(t, "At twice", func() { formRename.At("1").At("2") }, `form "uiFormInstance.rename": At on the instance "1"`)

@@ -73,7 +73,7 @@ func (t *translator) after(c *ast.CallExpr) string {
 // KEY, MS, fn): the key is a constant string that is not empty, the delay
 // and the function those of ui.After.
 func (t *translator) afterKeyed(c *ast.CallExpr) string {
-	if v := t.info.Types[c.Args[0]].Value; v == nil || v.Kind() != constant.String || constant.StringVal(v) == "" {
+	if key, ok := constString(t.info, c.Args[0]); !ok || key == "" {
 		t.fail(c.Args[0].Pos(), `the key of ui.AfterKeyed is a constant string that is not empty, as ui.AfterKeyed("hold", 3*time.Second, func() { ... })`)
 		return ""
 	}
@@ -157,11 +157,10 @@ func (t *translator) site(c *ast.CallExpr) string {
 // literal without a result, and not in a package function, which is pure.
 // It reports the error otherwise.
 func (t *translator) deviceRoot(c *ast.CallExpr, name string) bool {
-	root, ok := ast.Unparen(t.root).(*ast.FuncLit)
 	switch {
 	case t.current() != nil:
 		t.reject(c.Pos(), "calling ui."+name+" in a package function")
-	case !ok || t.typeOf(root).(*types.Signature).Results().Len() > 0:
+	case !t.handlerRoot():
 		t.reject(c.Pos(), "calling ui."+name+" outside a handler")
 	default:
 		return true

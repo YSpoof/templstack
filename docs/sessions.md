@@ -56,7 +56,8 @@ nothing" below).
 - Program errors panic, naming the cookie: a name that is not an HTTP token,
   one that starts with `__Host-` or `__Secure-` in any case, the reserved names
   `session` and `flash`, a name (with its `__Host-` prefix) and encoded value over 4000
-  bytes together (a browser drops it without a word), and a cookie set after the answer's header was written or the
+  bytes together (a browser drops it without a word; a value from a visitor is
+  bounded before the call, `docs/security.md`, "Cookies and sessions"), and a cookie set after the answer's header was written or the
   connection was taken over (`Hijack`, as a WebSocket upgrade does; the
   cookies set before are not sent then).
 - A form's function (`docs/forms.md`) sets cookies as a procedure does: they
@@ -209,7 +210,8 @@ covers a sign-in or a sign-out in another tab (`docs/navigation.md`).
 ### Guards belong in middleware
 
 A guard written in a layout (`ui.Redirect`, `ui.Fail`) covers the pages it
-wraps, not the procedures, shards or endpoints of the directory. A middleware
+wraps, not the procedures, shards, resources, forms or endpoints of the
+directory, which are reached without the page. A middleware
 (`//templstack:middleware`, `docs/middleware.md`) covers all of them, and reads
 the session from the request's context:
 
@@ -349,7 +351,8 @@ document.addEventListener("templstack:flash", (e) => {
 - `kind` is 1 to 32 bytes of `a` to `z`, `0` to `9` and `-` (a class name, a
   case of a switch); `text` is 1 to 1024 bytes of UTF-8. Anything else panics
   naming `ui.Flash`, without the text (it may hold the visitor's data): in a
-  form's function or a procedure a logged 500.
+  form's function or a procedure a logged 500. Bound a text that comes from a
+  visitor before the call (`docs/security.md`, "Cookies and sessions").
 - One flash per request: the last call wins.
 - Set the flash after the last point where the function can fail: a flash
   set before `cx.Fail(403)` goes to the visitor's next render (the table
@@ -489,7 +492,9 @@ The security rules for cookies and sessions; all other rules are in
   it sets no `Cache-Control` itself, so a CDN that caches by default does not
   keep it.
 - A guard in a layout covers pages only; a middleware covers the directory's
-  pages, endpoints, procedures and shards, and reads the session.
+  pages, endpoints, procedures, streams, shards, resources and forms, and
+  reads the session. It admits a visitor, not an argument: each function
+  still checks that this visitor may read or change what its arguments name.
 - A `GET` page must never change state (sign out, delete, set anything but a
   harmless preference): a page fetched ahead runs on hover, keyboard focus or
   touch, and with `visible` without any intent, and any site can

@@ -1,0 +1,92 @@
+package view
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Cases of field bindings, the leave guard and the triggers on.Leave,
+// on.Flash and on.Failure (blockbind.go).
+
+// FieldBinds binds every control kind to a field of a struct state: the
+// field form, its content form (own value, own checked, textarea, select),
+// details and a field named by a local.
+templ FieldBinds(p Profile) {
+	{{ shown := State(ctx, true) }}
+	{{ profile := State(ctx, p) }}
+	{{ field := "Name" }}
+	if shown.Get() {
+		<input { BindField(profile, "Name")... }/>
+		<input { BindField(profile, "Name", Lazy)... }/>
+		<input type="number" { BindField(profile, "Age", Debounce(300*time.Millisecond))... }/>
+		<input type="number" step="any" { BindField(profile, "Score")... }/>
+		<input type="checkbox" { BindField(profile, "Admin")... }/>
+		<input type="checkbox" checked { BindField(profile, "Admin")... }/>
+		<input value="own" { BindField(profile, "Name", Lazy)... }/>
+		<textarea { BindField(profile, "Bio")... }>{ profile.Get().Bio }</textarea>
+		<select { BindField(profile, "Color")... }><option value="red">red</option><option value="blue">blue</option></select>
+		<div contenteditable="true" { BindField(profile, "Bio")... }></div>
+		<details { BindField(profile, "Admin")... }><summary>s</summary></details>
+		<input { BindField(profile, field)... }/>
+	}
+}
+
+// FieldBindRows binds the fields of keyed rows, by an int key and by a
+// string key, and a key no row has.
+templ FieldBindRows(xs []Line, tags []Tag) {
+	{{ lines := State(ctx, xs) }}
+	{{ labels := State(ctx, tags) }}
+	<ul>
+		for _, l := range lines.Get() {
+			<li data-templstack-key={ l.Key }>
+				<input { BindAt(lines, l.Key, "Note")... }/>
+				<input { BindAt(lines, l.Key, "Note", Lazy)... }/>
+				<input type="number" { BindAt(lines, l.Key, "Qty", Debounce(50*time.Millisecond))... }/>
+				<input type="checkbox" { BindAt(lines, l.Key, "Done")... }/>
+				<textarea { BindAt(lines, l.Key, "Note")... }></textarea>
+				<details { BindAt(lines, l.Key, "Done")... }><summary>d</summary></details>
+			</li>
+		}
+	</ul>
+	<ol>
+		for _, t := range labels.Get() {
+			<li id={ t.Key }><input { BindAt(labels, t.Key, "Label")... }/></li>
+		}
+	</ol>
+	if len(labels.Get()) >= 0 {
+		<input { BindAt(labels, "missing", "Label")... }/>
+		<input type="number" { BindAt(lines, 99, "Qty")... }/>
+	}
+}
+
+// Guards spreads the leave guard with a condition over state, constant and
+// computed messages, and in keyed rows.
+templ Guards(s string) {
+	{{ dirty := State(ctx, len(s)%2 == 0) }}
+	{{ names := State(ctx, []string{s, "b"}) }}
+	if dirty.Get() || !dirty.Get() {
+		<form { ConfirmLeave(dirty.Get(), "Discard your changes?")... }></form>
+		<form { ConfirmLeave(dirty.Get(), "Leave "+s+"?")... }></form>
+		<form { ConfirmLeave(true, s)... }></form>
+	}
+	<ul>
+		for _, n := range names.Get() {
+			<li data-templstack-key={ n }><form { ConfirmLeave(dirty.Get() && n != "", "Row "+n)... }></form></li>
+		}
+	</ul>
+}
+
+// Triggers spreads on.Leave, with and without on.BeforeFetch, on.Flash and
+// on.Failure.
+templ Triggers(s string) {
+	{{ shown := State(ctx, true) }}
+	{{ last := State(ctx, s) }}
+	if shown.Get() {
+		<div { on.Leave(func() { last.Set("left") })... }></div>
+		<div { on.Leave(func() { last.Set(s) }, on.BeforeFetch)... }></div>
+		<div { on.Flash(func(f on.FlashMessage) { last.Set(f.Text) })... }></div>
+		<div { on.Failure(func(f on.RequestFailure) { last.Set(f.Reason) })... }></div>
+	}
+}

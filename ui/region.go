@@ -45,9 +45,12 @@ func PageRegion(page templ.Component) templ.Component {
 		if err != nil {
 			return err
 		}
-		hs.regionStart = render.CommentStart(ctx, regionMarker, "page")
-		hs.regionEnd = render.CommentEnd(ctx, regionMarker)
-		hs.regions++
+		// A csr=false page has no runtime to find its region: no comments.
+		if !noRuntime(ctx) {
+			hs.regionStart = render.CommentStart(ctx, regionMarker, "page")
+			hs.regionEnd = render.CommentEnd(ctx, regionMarker)
+			hs.regions++
+		}
 		if _, err := io.WriteString(w, hs.regionStart); err != nil {
 			return err
 		}
@@ -62,6 +65,7 @@ func PageRegion(page templ.Component) templ.Component {
 		}); err != nil {
 			return err
 		}
+		hs.afterRegion = len(hs.blocks)
 		_, err = io.WriteString(w, hs.regionEnd)
 		return err
 	})

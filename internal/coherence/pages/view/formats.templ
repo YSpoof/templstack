@@ -1,0 +1,18 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/format"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageFormats writes every function of package format, in the view and in
+// a block over state.
+//
+//templstack:page
+templ PageFormats() {
+	{{ n := State(ctx, 1734444309000) }}
+	<p>{ format.Date(1734444309000, format.DMYHM, -180) } { format.Number(1234567, format.PT) } { format.Decimal(-123456, 2, format.EN) } { format.Money(123456, format.BRL) } { format.Fixed(3.14159, 3, format.Plain) } { format.Plural(1, "item", "itens") } { format.UpperFirst("ção") }</p>
+	if n.Get() > 0 {
+		<p>{ format.Date(n.Get(), format.DateLongPT, 0) } { format.Number(n.Get(), format.EN) } { format.Decimal(n.Get(), 3, format.PT) } { format.Money(n.Get(), format.USD) } { format.Fixed(float64(n.Get())/7, 2, format.PT) } { format.Plural(n.Get(), "item", "itens") } { format.UpperFirst(format.Date(n.Get(), format.WeekdayPT, -180)) }</p>
+	}
+}

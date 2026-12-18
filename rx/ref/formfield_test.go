@@ -114,13 +114,9 @@ func TestFormField(t *testing.T) {
 // and Name do, rather than writing a name the server refuses.
 func TestFormFieldUnknownPath(t *testing.T) {
 	for _, path := range []string{"Nme", "Items", "Items.Qty", "Items.1000.Qty", ""} {
-		func() {
-			defer func() {
-				if got := fmt.Sprint(recover()); !strings.Contains(got, `form "refForm.field": Field: `+strconv.Quote(path)+" is no field of the input") {
-					t.Errorf("%q: %s", path, got)
-				}
-			}()
-			ref.FormField(renderCtx("/signup"), refField, path, "value", "")
-		}()
+		got := recoverText(func() { ref.FormField(renderCtx("/signup"), refField, path, "value", "") })
+		if !strings.Contains(got, `form "refForm.field": Field: `+strconv.Quote(path)+" is no field of the input") {
+			t.Errorf("%q: %s", path, got)
+		}
 	}
 }

@@ -50,6 +50,7 @@ func inline[T any](ctx context.Context, name string, args []any, call func(cx *C
 	}
 	read, ok := rc.LookupResource(name, key)
 	if !ok {
+		readLiveGen(ctx, rc, name) // before the run (resourcelive.go)
 		value, stop := runInline(ctx, rc, name, call)
 		read = render.ResourceRead{Name: name, Args: key, Value: value}
 		if stop != nil {
@@ -91,6 +92,7 @@ func runInline[T any](ctx context.Context, rc *render.Context, name string, call
 		}
 		return zero, &stopRender{render.ErrEnded}
 	case err != nil:
+		renderReadFailed(ctx, name) // the render tells it (viewnav.go)
 		return zero, &stopRender{resourceError(name, err)}
 	}
 	return value, nil

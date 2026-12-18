@@ -1,0 +1,9 @@
+package kit
+
+// Comments renders on the server only: its body reads the request, which
+// the mark allows.
+//
+//templstack:server
+templ Comments(id string) {
+	<p>{ viewer(ctx) } { id }</p>
+}

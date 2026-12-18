@@ -242,7 +242,7 @@ func ruleHeader(h http.Header) (http.Header, error) {
 	for name, values := range h {
 		canonical := http.CanonicalHeaderKey(name)
 		switch {
-		case !headerName(name):
+		case !httpToken(name):
 			return nil, fmt.Errorf("header %q is not a header name", name)
 		case slices.Contains(refusedHeaders, canonical) || strings.HasPrefix(canonical, "X-Templstack-") || cdnCacheControl(canonical):
 			return nil, fmt.Errorf("header %s is set by the framework or the handler, never by a rule", canonical)
@@ -267,18 +267,6 @@ func ruleHeader(h http.Header) (http.Header, error) {
 // would.
 func cdnCacheControl(canonical string) bool {
 	return strings.HasSuffix(canonical, "-Cache-Control")
-}
-
-// headerName reports whether s is a header name: one or more token characters
-// of RFC 9110.
-func headerName(s string) bool {
-	for _, c := range []byte(s) {
-		alnum := 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9'
-		if !alnum && !strings.ContainsRune("!#$%&'*+-.^_`|~", rune(c)) {
-			return false
-		}
-	}
-	return s != ""
 }
 
 // newRedirectRule splits the rule's destination at its wildcards and

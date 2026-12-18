@@ -147,8 +147,7 @@ func (s *FileSet) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		notFound(rw, r)
 		return
 	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		methodNotAllowed(rw, "GET, HEAD")
+	if !getOrHead(rw, r) {
 		return
 	}
 	var t fileTable

@@ -21,22 +21,15 @@ templ Triggers() {
 	{{ height := State(ctx, 0) }}
 	{{ seen := State(ctx, 0) }}
 	{{ name := Ref(ctx) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Triggers</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Triggers</h1>
-			<input class="name" placeholder="Your name" { name.Attr()... } { on.Mount(func() { name.Focus() })... }/>
-			<p class="clock" { on.Interval(time.Second, func() { ticks.Set(ticks.Get() + 1) })... }>Seconds on this page: <span class="ticks">{ ticks.Get() }</span></p>
-			<textarea class="box" style="resize: both; width: 200px; height: 60px" { on.SizeChange(func(w, h int) { width.Set(w); height.Set(h) })... }></textarea>
-			<p>The box: <span class="size">{ width.Get() } × { height.Get() }</span> pixels</p>
-			<div style="height: 150vh">Scroll down</div>
-			<p class="sentinel" { on.Visible(func() { seen.Set(seen.Get() + 1) }, on.Once)... }>Seen <span class="seen">{ seen.Get() }</span> time.</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Triggers</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Triggers</h1>
+	<input class="name" placeholder="Your name" { name.Attr()... } { on.Mount(func() { name.Focus() })... }/>
+	<p class="clock" { on.Interval(time.Second, func() { ticks.Set(ticks.Get() + 1) })... }>Seconds on this page: <span class="ticks">{ ticks.Get() }</span></p>
+	<textarea class="box" style="resize: both; width: 200px; height: 60px" { on.SizeChange(func(w, h int) { width.Set(w); height.Set(h) })... }></textarea>
+	<p>The box: <span class="size">{ width.Get() } × { height.Get() }</span> pixels</p>
+	<div style="height: 150vh">Scroll down</div>
+	<p class="sentinel" { on.Visible(func() { seen.Set(seen.Get() + 1) }, on.Once)... }>Seen <span class="seen">{ seen.Get() }</span> time.</p>
 }

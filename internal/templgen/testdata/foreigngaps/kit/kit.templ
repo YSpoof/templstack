@@ -1,0 +1,40 @@
+package kit
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Toggle renders a block of its own: its state and the if that reads it.
+templ Toggle() {
+	{{ open := State(ctx, false) }}
+	<button type="button" { on.Click(func() { open.Set(!open.Get()) })... }>toggle</button>
+	if open.Get() {
+		<i>open</i>
+	}
+}
+
+// Ticker reads the stream it is given in its handler, into n.
+templ Ticker(s ui.Stream0[int], n Signal[int]) {
+	<button type="button" { on.Click(func() { s.Each(func(v int) { n.Set(v) }) })... }>{ strconv.Itoa(n.Get()) }</button>
+}
+
+// Count reads the resource it is given for key.
+templ Count(r ui.Resource1[string, int], key string) {
+	<p>{ strconv.Itoa(r.Get(ctx, key)) }</p>
+}
+
+// Boxed is generic.
+templ Boxed[T any](v T) {
+	<i>{ fmt.Sprint(v) }</i>
+}
+
+// Tag is generic, and its body is one the browser runs: it shows label
+// alone.
+templ Tag[T any](label string, v T) {
+	<i>{ label }</i>
+}

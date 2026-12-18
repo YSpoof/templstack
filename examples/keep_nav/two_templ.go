@@ -9,6 +9,10 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Two is the page for /two: the content first, then the same panel, which
 // moves here with its state.
 //
@@ -30,6 +34,11 @@ func Two() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/keep_nav.Two"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main><h1>Two</h1><p>The panel below is the one you used on page one. <a id=\"toOne\" href=\"/\">Back to page one</a>.</p></main>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -43,3 +52,8 @@ func Two() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of two.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/keep_nav.Two", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<aside id=\\\"panel\\\"\";\no += b.keep(\"\");\no += \"><h2>Kept panel</h2><textarea id=\\\"note\\\" rows=\\\"3\\\" placeholder=\\\"Type here, then follow a link\\\"></textarea><ul id=\\\"list\\\" style=\\\"height:6em;overflow:auto\\\">\";\n{\n  let v_i;\n  [v_i] = (() => { let i = 1n; return [i]; })();\n  for (let i1 = 0; ((i) => (i <= 30n))(v_i); i1++, [v_i] = ((i) => { i = $.add(i, 1n); return [i]; })(v_i)) {\n    o += \"<li>Row \";\n    o += b.esc(((i) => $.itoa(i))(v_i));\n  o += \"</li>\";\n  }\n}\no += \"</ul><iframe id=\\\"frame\\\" title=\\\"A frame\\\" srcdoc=\\\"<input placeholder='Type in the frame'>\\\"></iframe></aside>\";\nreturn o;\n};\nreturn [() => (b) => {\nlet o = \"\";\no += \"<main><h1>Two</h1><p>The panel below is the one you used on page one. <a id=\\\"toOne\\\" href=\\\"/\\\">Back to page one</a>.</p></main>\";\no += b.component(k0);\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+}

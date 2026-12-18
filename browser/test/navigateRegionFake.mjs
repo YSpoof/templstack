@@ -164,7 +164,8 @@ export const page = (path) => {
  * set layout first; answer(path, request) answers a page request of the
  * test's own (a fakeFetch answer), undefined for the page. A shard request for the
  * menu answers with the menu of layout.menu, nothing while
- * layout.holdShard, or a failure of layout.shardStatus. live and names
+ * layout.holdShard, or a failure of layout.shardStatus; patterns, the
+ * page list (the default /, /{} and /{}/{}). live and names
  * are the streamed requests of the live connection and of its names'
  * updates, which the test answers.
  */
@@ -230,7 +231,7 @@ export const setup = async (t, options = {}) => {
       current.owner.dispose();
       current.owner = startRuntime(body, table, { token });
     },
-    Promise.resolve(["/", "/{}", "/{}/{}"]),
+    Promise.resolve(options.patterns ?? ["/", "/{}", "/{}/{}"]),
     options.navigation,
   );
   await settle();

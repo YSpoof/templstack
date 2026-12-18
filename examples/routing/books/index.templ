@@ -8,7 +8,7 @@ import "strconv"
 templ Index() {
 	<h1>Books</h1>
 	<ul class="books">
-		for _, b := range shelf {
+		for _, b := range bookList.Get(ctx) {
 			<li><a href={ templ.SafeURL("/books/" + strconv.Itoa(b.ID)) }>{ b.Title }</a></li>
 		}
 	</ul>

@@ -1,6 +1,6 @@
 # Development signals
 
-`@debug.Signals()` lists the page's signals and derived values with their
+`@debug.Signals()`, written in the root layout, lists the page's signals and derived values with their
 current values, kept up to date, for as long as you develop. Outside
 development mode it writes nothing, so it can stay in a template.
 
@@ -17,8 +17,11 @@ again without `TEMPLSTACK_DEV=1`: no list, and view the source: nothing of it
 is there. (`templstack dev` sets the variable for you: run
 `go run ../../cmd/templstack dev` in this directory.)
 
-- `app.templ`: two signals, a derived value, and `@debug.Signals()` at the
-  end of the body.
+- `app.templ`: two signals and a derived value; the page holds no development
+  code.
+- `layout.templ`: the root layout, the document, with `@debug.Signals()` at
+  the end of the body: a development aid is written once, in the layout, and
+  lists the signals of the page shown.
 - `dev_signals_test.go`: the page with and without development mode. The mode
   is read once at start, so the test runs itself again in a process with
   `TEMPLSTACK_DEV` set to `1` and to `0`; without it the page has no list, no

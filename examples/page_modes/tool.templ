@@ -1,0 +1,19 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Tool is rendered by the browser on its first load too: the document has
+// the layout and an empty page region; the runtime asks for its data and
+// renders it.
+//
+//templstack:page ssr=false
+templ Tool() {
+	{{ text := tip.Get(ctx) }}
+	@ui.Head() {
+		<title>Tool · Page modes</title>
+	}
+	<h1>Tool</h1>
+	<p id="tool">{ text }</p>
+	<div style="height:3000px"></div>
+	<p id="end">The end</p>
+}

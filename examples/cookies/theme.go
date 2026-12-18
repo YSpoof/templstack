@@ -20,6 +20,12 @@ func themeOf(ctx context.Context) string {
 	return "light"
 }
 
+// preferred reads the theme of the visitor's cookie: a resource, so that the
+// browser renders the page as the server does.
+var preferred = ui.NewResource0("cookies.preferred", func(cx *ui.Cx) (string, error) {
+	return themeOf(cx), nil
+})
+
 // setTheme keeps the visitor's choice in a cookie: "light" or "dark" is
 // remembered for a year, "" forgets the choice, anything else changes
 // nothing. It answers the theme now in force. The framework gives the cookie

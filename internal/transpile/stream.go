@@ -9,12 +9,7 @@ import "go/ast"
 // function literal, translated as a nested literal: it may not call a
 // procedure or a stream, and it runs once per value.
 func (t *translator) streamEach(c *ast.CallExpr, sel *ast.SelectorExpr) string {
-	if _, ok := ast.Unparen(t.root).(*ast.FuncLit); !ok {
-		t.reject(c.Pos(), "calling a procedure outside a handler")
-		return ""
-	}
-	if t.literals > 1 {
-		t.reject(c.Pos(), "calling a procedure in a nested function literal")
+	if !t.procRoot(c) {
 		return ""
 	}
 	last := ast.Unparen(c.Args[len(c.Args)-1])

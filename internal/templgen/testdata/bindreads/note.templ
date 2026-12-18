@@ -1,0 +1,11 @@
+package bindreads
+
+import . "github.com/yspoof/templstack/rx"
+
+// Jot binds the note's Text: Extra is read nowhere.
+//
+//templstack:page
+templ Jot() {
+	{{ n := State(ctx, note.Get(ctx)) }}
+	<textarea { BindField(n, "Text")... }></textarea>
+}

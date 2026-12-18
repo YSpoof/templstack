@@ -1,0 +1,32 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// NotFound is a block that writes ui.NotFound of a component, or of nil:
+// of one that takes children (given none), of a generic one and of a
+// component value.
+templ NotFound(title string, n int) {
+	{{ s := State(ctx, n) }}
+	if s.Get() > 0 {
+		@ui.NotFound(notFoundBody(title, s.Get()))
+		@ui.NotFound(notFoundBox(title))
+		@ui.NotFound(genericLabel(title, s.Get()))
+		@ui.NotFound(genericLabel[string](title, "x"))
+		{{ body := notFoundBody(title, s.Get()+1) }}
+		@ui.NotFound(body)
+	} else {
+		@ui.NotFound(nil)
+		<p>none</p>
+	}
+}
+
+templ notFoundBody(title string, n int) {
+	<p class="gone">No { title } of { n }</p>
+}
+
+templ notFoundBox(title string) {
+	<div class="box" title={ title }>{ children... }</div>
+}

@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,10 +17,11 @@ import (
 
 // The view of a page (pagecheck.go): the block builder in page mode. The
 // page's parameters are the view's first captures, c0, c1, ..., and the
-// resources and procedures of the package it reads follow them, in the
-// order of first read. A block of the page, or of a component of the file
-// it calls, is written by reference, b.block(REF, [CAPTURES]), with the
-// captures the server passes to BlockOpen written in the page's scope.
+// handles it and its components read (resources, procedures, streams,
+// forms and shards: heldHandle) follow them, in the order of first read. A
+// block of the page, or of a component it calls, is written by reference,
+// b.block(REF, [CAPTURES]), with the captures the server passes to
+// BlockOpen written in the page's scope.
 
 // pageView is the view of a page: its key, the page's function qualified
 // by its package's import path; its source, a table entry's form
@@ -29,7 +31,7 @@ import (
 //	(() => { const k0 = () => (b, v_x) => { ... }; return [(c0, c1) => (b) => { ... }, ["t", "q"]]; })()
 //
 // the Go expressions of its captures, the page's parameters and then the
-// resources and procedures it reads; the page's function; its reads, the
+// handles it reads; the page's function; its reads, the
 // function of its parameters that lists the reads of its first render
 // (pagereads.go), or null with navigation, why the page navigates through
 // the server.
@@ -40,6 +42,7 @@ type pageView struct {
 	notes       []string // the builder's notes (Verdict.Notes)
 	reads       string
 	navigation  string
+	lifted      []unreadRead // the components' reads its reads list (componentreads.go)
 }
 
 // view returns the source of the view the builder built and the Go
@@ -87,27 +90,51 @@ func (r *rewriter) viewRecords() []edit {
 			continue
 		}
 		args := append([]string{"ctx", strconv.Quote(v.key)}, v.args...)
-		edits = append(edits, edit{r.offset(at), r.offset(at), "\nif " + refAlias + ".Dev() {\nif templ_7745c5c3_Err = " + r.form("PageView", "", args...) +
-			"; templ_7745c5c3_Err != nil {\nreturn templ_7745c5c3_Err\n}\n}"})
+		edits = append(edits, edit{r.offset(at), r.offset(at), "\nif " + refAlias + ".Dev() {\n" + checked(r.form("PageView", "", args...)) + "\n}"})
 	}
 	return edits
 }
 
 // viewRegistrations returns the lines of the file's init that register
 // the views of r.views, each with its reads and its handles: the captures
-// after the page's parameters, package variables of resources and
-// procedures, initialized before init runs.
+// after the page's parameters, package variables of resources, procedures,
+// streams and forms and the names of shards, named (handleText), and given
+// by a function that the runtime calls
+// at first use: a generated init reads no package-level value, which an
+// init of a later file may assign or a declaration may read through
+// another (ui.Refreshes(&list)).
 func (r *rewriter) viewRegistrations() string {
 	var b strings.Builder
 	for _, v := range r.views {
-		params := 0
-		for _, field := range v.fd.Type.Params.List {
-			params += len(field.Names)
+		names, handles := "nil", "nil"
+		if hs := v.args[len(paramsOf(v.fd)):]; len(hs) > 0 {
+			quoted := make([]string, len(hs))
+			for i, h := range hs {
+				quoted[i] = strconv.Quote(handleText(h))
+			}
+			names = "[]string{" + strings.Join(quoted, ", ") + "}"
+			handles = "func() []any { return []any{" + strings.Join(hs, ", ") + "} }"
 		}
-		args := append([]string{strconv.Quote(v.key), strconv.Quote(v.source), strconv.Quote(v.reads)}, v.args[params:]...)
+		args := []string{strconv.Quote(v.key), strconv.Quote(v.source), strconv.Quote(v.reads), names, handles}
 		b.WriteString("\ttemplstackui.RegisterView(" + strings.Join(args, ", ") + ")\n")
 	}
 	return b.String()
+}
+
+// handleText returns the handle a view's capture h, its Go, names: the
+// variable as the page writes it, for one of another package that the
+// registry gives (templstackui.Handle("PKGPATH.name")) PKG.name, and for a
+// shard passed by its name (heldShard) that name.
+func handleText(h string) string {
+	if q, ok := strings.CutPrefix(h, "templstackui.Handle("); ok {
+		if name, err := strconv.Unquote(strings.TrimSuffix(q, ")")); err == nil {
+			return path.Base(name)
+		}
+	}
+	if name, err := strconv.Unquote(h); err == nil {
+		return name
+	}
+	return h
 }
 
 // pageBlock is what the blocks pass made of a candidate (blocks): the
@@ -122,16 +149,13 @@ type pageBlock struct {
 // function is fd.
 func (r *rewriter) pageBuilder(h *parser.HTMLTemplate, fd *ast.FuncDecl) *blockBuilder {
 	built := map[string]*builtComponent{}
-	bb := &blockBuilder{r: r, c: &candidate{at: h.Expression.Range.From}, locals: map[types.Object]string{}, used: map[string]bool{},
+	bb := &blockBuilder{r: r, c: &candidate{at: h.Expression.Range.From}, start: fd.Body.Pos(), locals: map[types.Object]string{}, used: map[string]bool{},
 		byKey: map[captureKey]int{}, built: &built, called: map[string]bool{}, page: true, notes: new([]string)}
-	for _, field := range fd.Type.Params.List {
-		for _, id := range field.Names {
-			obj := r.pkg.Info.Defs[id]
-			key := captureKey{obj, ""}
-			name := "c" + strconv.Itoa(len(bb.captures))
-			bb.locals[obj], bb.byKey[key] = name, len(bb.captures)
-			bb.captures = append(bb.captures, blockCapture{id.Name, transpile.Descriptor(obj.Type()), obj.Type(), id.Pos(), key})
-		}
+	for i, id := range paramsOf(fd) {
+		obj := r.pkg.Info.Defs[id]
+		key := captureKey{obj, ""}
+		bb.locals[obj], bb.byKey[key] = "c"+strconv.Itoa(i), i
+		bb.captures = append(bb.captures, blockCapture{id.Name, transpile.Descriptor(obj.Type()), obj.Type(), id.Pos(), key})
 	}
 	return bb
 }
@@ -148,16 +172,22 @@ func (bb *blockBuilder) build(h *parser.HTMLTemplate) *blockStop {
 }
 
 // pageBlock writes the block the blocks pass built of the candidate n, by
-// reference, or stops the page with what stopped the block.
-func (bb *blockBuilder) pageBlock(n parser.Node) {
+// reference, or stops the page with what stopped the block; the builder
+// that collects every stop goes on into the block by the rules of a page,
+// which templ writes before next.
+func (bb *blockBuilder) pageBlock(n, next parser.Node) {
 	pb := bb.r.pageBlocks[n]
 	switch {
+	case pb.stop != nil && bb.all != nil:
+		bb.all.add(Stop{Text: pb.stop.what}, pb.stop.where)
+		bb.structure(n, next)
 	case pb.stop != nil:
 		if bb.stop == nil {
 			bb.stop = pb.stop
 		}
 	default:
 		bb.allow("pageBlock")
+		bb.table(pb.ref)
 		args := make([]string, len(pb.captures))
 		for i, c := range pb.captures {
 			args[i] = bb.captureOf(c.key, c.expr, c.typ, c.goType, c.at)
@@ -171,17 +201,21 @@ func (bb *blockBuilder) pageBlock(n parser.Node) {
 var handleDescriptors = []string{"p", "h", "F", "r", "q"}
 
 // handleStop returns what stops a page's view that reads key, written text,
-// of type t, from outside the page: anything but a resource or a procedure
-// of any package, read whole (each read of a data request passes its own
-// endpoint's chain, ui/pagedata.go).
+// of type t, from outside the page: anything but a resource, a procedure, a
+// stream, a form or a shard of any package, read whole (each read of a data
+// request, each call, passes its own endpoint's chain, ui/pagedata.go; a
+// view navigation answers only where the page's chain placed each form,
+// ui/formview.go).
 func (bb *blockBuilder) handleStop(key captureKey, text string, t types.Type) string {
 	v, ok := key.root.(*types.Var)
-	if !ok || v.Pkg() == nil || v.Pkg().Scope().Lookup(v.Name()) != v {
+	if _, foreign := bb.r.handleVars[v]; foreign {
+		return "" // a handle of another package a form reads (formhandles.go)
+	}
+	if !ok || !packageLevel(v) {
 		return fmt.Sprintf(stopPageLocal, text)
 	}
-	held := isNamed(t, uiPath, "Proc0", "Proc1", "Proc2", "Proc3") || transpile.IsResource(t)
 	switch {
-	case key.path == "" && held:
+	case key.path == "" && heldHandle(t):
 		return ""
 	case slices.Contains(handleDescriptors, transpile.Descriptor(t)):
 		return fmt.Sprintf(stopHandle, text, types.TypeString(t, bb.r.qualifier))
@@ -213,8 +247,8 @@ func (bb *blockBuilder) pageProduct(js transpile.JS, pos token.Pos) bool {
 }
 
 // noteReads notes, for a page's view, each resource js reads that the view
-// evaluates itself, at pos: a read the server alone makes today, whose
-// whole result a view would need when views navigate.
+// evaluates itself, at pos: its whole result reaches the browser on a
+// navigation the browser renders (Verdict.Notes).
 func (bb *blockBuilder) noteReads(js transpile.JS, pos token.Pos) {
 	if bb.notes == nil {
 		return

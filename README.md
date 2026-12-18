@@ -20,10 +20,13 @@ Experimental. What works, each with its guide and its example
 - Shared field components, with the error and the value of each submission:
   `docs/templates.md`, `docs/forms.md`; `field_component`.
 - Expressions translated to JavaScript, the same result on both sides:
-  `docs/expressions.md`; `expressions`.
+  `docs/expressions.md`; `expressions`. Integers, strings, structs,
+  slices and function values in translated code: `docs/values.md`.
 - Calls of package functions in expressions, of the page's package and of
   the other packages of its module: `docs/functions.md`; `money`,
   `shared_funcs`.
+- Dates, numbers, money, case and URL escapes written the same on the
+  server and in the browser, package `format`: `docs/format.md`.
 - Derived values, effects, class and style toggles, structs and slices in
   state: `docs/reactivity.md`; `counter`, `effects`, `toggles`, `lists`.
 - Handler options, window and document events: `docs/handleroptions.md`,
@@ -101,9 +104,15 @@ Experimental. What works, each with its guide and its example
 - Server data a template reads with `res.Get(ctx, args...)`, followed in the
   browser as its arguments change, refreshed after a mutation (resources):
   `docs/resources.md`; `resources`.
-- Page views (experimental): which pages the browser could render from data,
-  checked in development, and the page data request: `docs/pageviews.md`;
+- Page views: a page's body as a browser function, checked against the
+  server's render in development; page modes (`ssr=false`, `csr=false`);
+  navigations the browser renders from one data request, experimental and
+  off until `ui.ServerNavigation(false)`: `docs/pageviews.md`; `page_modes`,
   `resources`.
+- The universal rule, by which every page renders alike on the server and in
+  the browser or is marked `//templstack:server`: `docs/structure.md`, "The
+  universal rule"; `universal`. Moving an application to it:
+  `docs/migration.md`.
 - Shards, their state, refresh, updates in place with keyed rows:
   `docs/shards.md`; `shards`, `shard_state`, `refresh`, `morph`.
 - One round trip for a mutation that refreshes shards (`ui.Refreshes`): the
@@ -114,13 +123,17 @@ Experimental. What works, each with its guide and its example
 - Live shards, rendered again when the server says so, for every page or one
   audience (`ui.Live`, `ui.Invalidate`, `ui.Audience`, `ui.InvalidateFor`):
   `docs/liveshards.md`; `live`.
+- Live resources, data every open page asks for again when the server says
+  so (`ui.Live` on a resource, the same `ui.Invalidate`): `docs/resources.md`,
+  "Live"; `live_resource`.
 - Server events, a toast or a dialog the server starts from any goroutine
   for every page or one audience (`ui.NewEvent`, `ui.Emit`, `ui.EmitFor`,
   `on.Window(on.Event(ev, ...))`): `docs/serverevents.md`; `live`.
 - Keep through a shard's update (`Keep()`): `docs/shards.md`; `keep`.
-- View transitions for shards and navigations: `docs/shards.md`, `docs/navigation.md`; `transitions`.
-- The stale-page check after a deploy: `docs/server.md` (Deploying); no
-  example.
+- View transitions for shards and navigations: `docs/transitions.md`;
+  `transitions`.
+- Deploying: the stale-page check, one build behind one address, the
+  `http.Server`: `docs/deploying.md`; no example.
 - A content security policy with a nonce and a Trusted Types policy
   (`trusted-types templstack`): `docs/security.md`; `csp`.
 - Styles with Tailwind CSS and daisyUI, without Node: `docs/styles.md`;
@@ -169,7 +182,9 @@ each step under a hard memory and time cap. `scripts/capped.sh` runs a command
 under `systemd-run --user`, so these scripts need systemd; do not call `go test`
 or `node` directly where they work. Without systemd, run `go test ./...` and
 `node --test browser/test/` uncapped. `scripts/e2e.sh` drives Chrome against the
-examples, the browser pages and `internal/integration`, under its own cap.
+examples, the browser pages, `internal/integration`, `internal/browsercases`
+and `internal/differ`, under its own cap and in a network namespace of its
+own (`unshare`).
 
 ## Layout
 
@@ -219,24 +234,29 @@ examples, the browser pages and `internal/integration`, under its own cap.
   polling, lazy loading).
 - `docs/layouts.md`, `docs/structure.md`, `docs/resources.md`,
   `docs/pageviews.md`: layouts that stay on screen across navigations;
-  `if`, `for` and `switch` rendered again in the browser; server data followed
-  in the browser; which pages the browser could render from data
-  (experimental).
+  `if`, `for` and `switch` rendered again in the browser, and the universal
+  rule; server data followed in the browser; page views, page modes and
+  navigations the browser renders (experimental).
+- `docs/migration.md`: moving an application to universal templates.
 - `docs/singleflight.md`: shards rendered inside a procedure's or a form's
   answer, one round trip (`ui.Refreshes`).
 - `docs/liveshards.md`, `docs/refresh.md`: shards the server renders again
   from any goroutine; refreshing the page in place.
 - `docs/serverevents.md`: events the server sends to the open pages, over
   their live connection.
-- `docs/functions.md`, `docs/refs.md`, `docs/triggers.md`: functions in
-  expressions; element references; handlers for what is not an event.
+- `docs/functions.md`, `docs/values.md`, `docs/refs.md`, `docs/triggers.md`:
+  functions in expressions; the values they compute with; element
+  references; handlers for what is not an event.
+- `docs/format.md`: package `format`, the formatting with one text on both
+  sides, and the standard calls mapped to exact twins.
 - `docs/urlstate.md`, `docs/storedstate.md`: state in the address; state in
   the browser's storage.
 - `docs/files.md`, `docs/directuploads.md`: the application's own files;
   uploads straight to object storage.
 - `docs/testing.md`: tests with `ui/uitest`.
-- `docs/forms.md`, `docs/formfields.md`, `docs/sessions.md`: POST forms,
-  their fields and controls; cookies and sessions.
+- `docs/forms.md`, `docs/formfields.md`, `docs/formsbrowser.md`,
+  `docs/sessions.md`: POST forms, their fields and controls, what the
+  runtime does with a submission; cookies and sessions.
 - `docs/listeners.md`: several route trees on their own listeners, plain HTTP
   and host names.
 - `docs/streams.md`: streams that stay open and start again, on the page's
@@ -249,9 +269,13 @@ examples, the browser pages and `internal/integration`, under its own cap.
 - `docs/styles.md`: Tailwind CSS, and daisyUI on request, without Node.
 - `docs/serviceworker.md`: the built-in service worker, your own, the web
   manifest, removing it.
+- `docs/transitions.md`: view transitions of navigations and shards.
+- `docs/deploying.md`: builds behind one address, the `http.Server` and its
+  timeouts, `ui.Hosts`.
 - `docs/expressions.md`, `docs/security.md`, `docs/securityanswers.md`,
-  `docs/reference.md`: reactive expressions; what to check and what the
-  framework checks; headers, paths, directives, limits.
+  `docs/securitystorage.md`, `docs/reference.md`: reactive expressions; what
+  to check and what the framework checks; headers, paths, directives,
+  limits.
 
 ## License
 

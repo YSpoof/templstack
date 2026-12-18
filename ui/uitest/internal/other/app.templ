@@ -1,17 +1,14 @@
 package other
 
+import "github.com/yspoof/templstack/ui"
+
 // Home is the page for / of the second tree of the tests of package
 // uitest.
 //
 //templstack:page
 templ Home() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<title>Other</title>
-		</head>
-		<body>
-			<h1>Other</h1>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Other</title>
+	}
+	<h1>Other</h1>
 }

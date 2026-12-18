@@ -66,7 +66,12 @@ func formPost(h http.Handler) http.Handler {
 		if !ok {
 			return
 		}
-		h.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), checkedKey{}, f)))
+		ctx := context.WithValue(r.Context(), checkedKey{}, f)
+		if f.refreshes().resources != nil {
+			// The request its riding reads are built from (resourceride.go).
+			ctx = context.WithValue(ctx, formEnteredKey{}, entered(r))
+		}
+		h.ServeHTTP(rw, r.WithContext(ctx))
 	})
 }
 
@@ -108,7 +113,7 @@ func checkForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
 		return nil, false
 	}
 	if keys, ok := r.URL.Query()[formKeyQuery]; ok && (len(keys) != 1 || !render.ValidFormKey(keys[0])) {
-		http.Error(rw, "400 bad request", http.StatusBadRequest)
+		badRequest(rw)
 		return nil, false
 	}
 	// A hook of direct uploads (formdirecthooks.go).
@@ -197,8 +202,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 			http.Error(rw, "413 request body too large", http.StatusRequestEntityTooLarge)
 			return nil, true
 		}
-		// The reason may hold what the visitor sent; it stays out.
-		http.Error(rw, "400 bad request", http.StatusBadRequest)
+		badRequest(rw)
 		return nil, true
 	}
 	// Whatever the decoding stored goes when the answer is written, or
@@ -206,16 +210,22 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 	// did.
 	defer cleanup()
 	runtime := r.Header.Get(requestHeader) == "1"
-	// The shards a submission in place carries (singleflight.go), checked
-	// before anything else of the submission; a document submission's are
-	// dropped.
+	// The shards and resources a submission in place carries
+	// (singleflight.go, resourceride.go), checked before anything else of
+	// the submission; a document submission's are dropped. Resources ride
+	// on a route tree's page only, whose request as it entered the page's
+	// middleware formPost kept: around a page mounted by hand the
+	// application's own middleware may have stored what the resource's
+	// endpoint would not see.
 	var riders []rider
-	if runtime && values.Shards != nil {
-		if riders, err = formRiders(values.Shards, f.refreshes()); err != nil {
-			http.Error(rw, "400 bad request", http.StatusBadRequest)
+	var reads []resourceRead
+	if runtime {
+		if riders, reads, err = formAllRiders(values.Shards, values.Resources, f.refreshes()); err != nil {
+			badRequest(rw)
 			return nil, true
 		}
 	}
+	in, _ := r.Context().Value(formEnteredKey{}).(*http.Request)
 	openStored(values, f, tokenScope(name, r.URL.Query().Get(formKeyQuery)))
 	if runtime {
 		flashAsEvent(r)
@@ -251,8 +261,10 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 			if cx.stay && runtime {
 				writeRefresh(rw.Header(), cx)
 				rw.Header().Set(stayHeader, stayValue(cx.keep))
-				if entries := renderInline(r, cx, riders, formEndpoint, name); entries != nil {
-					writeEnvelope(rw, shardsAnswer{Shards: entries})
+				entries := renderInline(r, cx, riders, formEndpoint, name)
+				items, gens := rideResources(r, in, cx, reads)
+				if entries != nil || items != nil {
+					writeEnvelope(rw, shardsAnswer{Shards: entries, Resources: items, Live: gens})
 					return nil, true
 				}
 				rw.WriteHeader(http.StatusNoContent)
@@ -300,6 +312,12 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		outcome.Texts = values.Texts
 	}
 	return r.WithContext(render.WithFormOutcome(r.Context(), outcome)), false
+}
+
+// badRequest answers 400; the reason may hold what the visitor sent and
+// stays out.
+func badRequest(rw http.ResponseWriter) {
+	http.Error(rw, "400 bad request", http.StatusBadRequest)
 }
 
 // writeFieldErrors answers 422 with the field errors errs, as the runtime

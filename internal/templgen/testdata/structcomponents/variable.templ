@@ -1,0 +1,11 @@
+package structcomponents
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/structcomponents/kit"
+
+// Variable builds the options in a variable.
+//
+//templstack:page
+templ Variable() {
+	{{ opts := kit.ModalOptions{Title: "v", Actions: kit.Buttons("a"), Footer: kit.Buttons("b")} }}
+	@kit.Modal(opts)
+}

@@ -1,0 +1,34 @@
+package nojsgocalls
+
+// Iface calls a Go function that returns templ.Component.
+//
+//templstack:page csr=false
+templ Iface() {
+	@iface()
+}
+
+// FuncValue calls a Go function that returns templ.ComponentFunc.
+//
+//templstack:page csr=false
+templ FuncValue() {
+	@funcValue()
+}
+
+// Pointer calls a Go function that returns a pointer to a component type.
+//
+//templstack:page csr=false
+templ Pointer() {
+	@pointer()
+}
+
+// Called calls a template by name, which the check reads.
+//
+//templstack:page csr=false
+templ Called() {
+	@Plain()
+}
+
+// Plain is a plain component.
+templ Plain() {
+	<p>plain</p>
+}

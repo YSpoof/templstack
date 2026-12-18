@@ -1,0 +1,21 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ArgState declares a state that only components' arguments read, so no
+// marker shows it, and a second state after it that a text shows: both
+// renderers number the second alike, whatever lists the first.
+//
+//templstack:page
+templ ArgState() {
+	{{ size := State(ctx, 2) }}
+	{{ shown := State(ctx, "x") }}
+	@kit.Badge(size.Get())
+	@rowCount(size.Get())
+	<p>{ shown.Get() } { strconv.Itoa(len(Rows.Get(ctx, 1))) }</p>
+}

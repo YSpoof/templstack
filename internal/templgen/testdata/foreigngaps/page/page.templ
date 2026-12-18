@@ -1,0 +1,69 @@
+package page
+
+import (
+	"time"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreigngaps/kit"
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreigngaps/nogen"
+)
+
+// CallsNested calls kit.Toggle, which renders a block of its own, inside
+// a block.
+templ CallsNested() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Toggle()
+	}
+}
+
+// CallsBroken calls nogen.Broken, whose package does not generate.
+templ CallsBroken() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@nogen.Broken(time.Second)
+	}
+}
+
+// CallsTicker passes kit.Ticker the stream ticks.
+templ CallsTicker() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() >= 0 {
+		@kit.Ticker(ticks, n)
+	}
+}
+
+// CallsCount passes kit.Count the resource counts.
+templ CallsCount() {
+	{{ key := State(ctx, "a") }}
+	if key.Get() != "" {
+		@kit.Count(counts, key.Get())
+	}
+}
+
+// CallsBoxed calls the generic kit.Boxed with a type argument.
+templ CallsBoxed() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Boxed[int](1)
+	}
+}
+
+// CallsBoxedInferred calls the generic kit.Boxed, its type argument
+// inferred.
+templ CallsBoxedInferred() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Boxed(1)
+	}
+}
+
+// CallsTagInferred calls the generic kit.Tag, whose body the browser
+// runs, its type argument inferred.
+templ CallsTagInferred() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Tag("a", 1)
+	}
+}

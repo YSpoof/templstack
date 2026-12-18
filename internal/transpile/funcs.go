@@ -14,11 +14,11 @@ import (
 
 // Package functions: an expression may call a function declared at package
 // level in its own package, or in another package that the Sources option
-// gives (foreign.go). The body is translated with the expression and
-// defined inside its output, once per expression (Expr). A body reads only
-// its parameters: they and its result are values, and package variables
-// are refused (addCapture), so the function is pure and cannot read or set
-// a signal.
+// gives (foreign.go), and a method of their types (methods.go). The body
+// is translated with the expression and defined inside its output, once
+// per expression (Expr). A body reads only its parameters: they and its
+// result are values, and package variables are refused (addCapture), so
+// the function is pure and cannot read or set a signal.
 
 // funcDecl is a function declaration, the file that holds it, and the type
 // information and syntax of its package, where its body is translated.
@@ -31,9 +31,11 @@ type funcDecl struct {
 	err   error // its package does not type-check; decl is nil
 }
 
-// declOf returns the declaration of fn when it is a function, not a
-// method, declared in the package's files or in a package Sources gives.
+// declOf returns the declaration of fn, a function or a method, or the
+// method of a generic type it instantiates, declared in the package's files
+// or in a package Sources gives.
 func (t *translator) declOf(fn *types.Func) (funcDecl, bool) {
+	fn = fn.Origin()
 	if t.decls == nil {
 		t.decls = declsOf(t.info, t.files)
 	}
@@ -43,14 +45,13 @@ func (t *translator) declOf(fn *types.Func) (funcDecl, bool) {
 	return t.foreignDecl(fn)
 }
 
-// declsOf returns the declaration of every function, not method, of a
+// declsOf returns the declaration of every function and method of a
 // package's files.
 func declsOf(info *types.Info, files []*ast.File) map[*types.Func]funcDecl {
 	decls := map[*types.Func]funcDecl{}
 	for _, f := range files {
 		for _, d := range f.Decls {
-			// info.Defs holds methods as *types.Func too.
-			if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv == nil {
+			if fd, ok := d.(*ast.FuncDecl); ok {
 				if obj, ok := info.Defs[fd.Name].(*types.Func); ok {
 					decls[obj] = funcDecl{fn: obj, decl: fd, file: f, info: info, files: files}
 				}
@@ -77,13 +78,16 @@ func (t *translator) current() *types.Func {
 	return t.chain[len(t.chain)-1]
 }
 
-// pkgCall translates a call of a function declared in the expression's own
-// package or in a package Sources gives, or returns false for any other
-// call.
+// pkgCall translates a call of a function or method declared in the
+// expression's own package or in a package Sources gives, or returns false
+// for any other call.
 func (t *translator) pkgCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 	fn, ok := obj.(*types.Func)
 	if !ok {
 		return "", false
+	}
+	if t.viaInterface(c, fn) {
+		return "", true
 	}
 	d, ok := t.declOf(fn)
 	if !ok {
@@ -93,7 +97,7 @@ func (t *translator) pkgCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 		t.fail(c.Pos(), "calling "+t.goName(fn)+", whose package does not type-check: "+d.err.Error())
 		return "", true
 	}
-	if fn = d.fn; !t.callable(c, fn, d) {
+	if fn = d.fn; t.typedLink(c, fn, d) || !t.callable(c, fn, d) {
 		return "", true
 	}
 	if i := slices.Index(t.chain, fn); i >= 0 {
@@ -109,21 +113,30 @@ func (t *translator) pkgCall(c *ast.CallExpr, obj types.Object) (string, bool) {
 		return "", true
 	}
 	t.define(c, d)
-	return t.funcName(fn) + "(" + t.args(c.Args) + ")", true
+	recv, ok := t.receiver(c)
+	if !ok {
+		return "", true
+	}
+	return t.funcName(fn) + "(" + t.callArgs(recv, c) + ")", true
 }
 
-// callable checks the signature of a called function and its file, and
-// rejects at the call what cannot be translated.
+// callable checks the signature of a called function or method and its
+// file, and rejects at the call what cannot be translated.
 func (t *translator) callable(c *ast.CallExpr, fn *types.Func, d funcDecl) bool {
 	sig, name := fn.Signature(), t.goName(fn)
 	before := len(t.errs)
 	switch file := t.fileName(d.file); {
 	case d.decl.Body == nil:
 		t.reject(c.Pos(), "calling "+name+", which has no Go body")
+	case sig.Recv() != nil && isPointer(sig.Recv().Type()):
+		// A pointer receiver may change the caller's value; values in the
+		// browser are copies.
+		t.fail(c.Pos(), "the method "+name+" has a pointer receiver: a template calls methods with value receivers only; declare it on "+
+			recvNamed(fn).Obj().Name()+", or write a function")
+	case sig.RecvTypeParams().Len() > 0:
+		t.reject(c.Pos(), "calling method "+name+" of the generic type "+recvNamed(fn).Obj().Name())
 	case sig.TypeParams().Len() > 0:
 		t.reject(c.Pos(), "calling generic function "+name)
-	case sig.Variadic():
-		t.reject(c.Pos(), "calling variadic function "+name)
 	case sig.Results().Len() != 1:
 		t.reject(c.Pos(), "calling "+name+", which does not return exactly one result")
 	case sig.Results().At(0).Name() != "":
@@ -131,9 +144,17 @@ func (t *translator) callable(c *ast.CallExpr, fn *types.Func, d funcDecl) bool 
 	case constrained(file, d.file):
 		t.reject(c.Pos(), "calling "+name+", declared in "+file+", a file with build constraints,")
 	default:
+		if r := sig.Recv(); r != nil && !kindOf(r.Type()).value() {
+			t.rejectType(c.Pos(), "receiver of "+name+" of type ", r.Type())
+		}
 		for v := range sig.Params().Variables() {
+			if isFunc(v.Type()) && kindOf(v.Type()) == funcKind {
+				// A function value (funcvalue.go).
+				t.valueSignature(c.Pos(), v.Type().Underlying().(*types.Signature))
+				continue
+			}
 			if !kindOf(v.Type()).value() {
-				t.fail(c.Pos(), "parameter "+v.Name()+" of "+name+" of type "+typeName(v.Type())+notSupported+convertClause(v.Type()))
+				t.fail(c.Pos(), "parameter "+v.Name()+" of "+name+" of type "+typeName(v.Type())+notSupported+convertClause(v.Type())+handleClause(v.Type()))
 			}
 		}
 		if r := sig.Results().At(0).Type(); !kindOf(r).value() {
@@ -143,9 +164,20 @@ func (t *translator) callable(c *ast.CallExpr, fn *types.Func, d funcDecl) bool 
 	return len(t.errs) == before
 }
 
+// handleClause returns, for a parameter of a handle's type (a procedure,
+// a shard, a form, a resource or an element reference), what to write
+// instead; "" for any other type.
+func handleClause(t types.Type) string {
+	if !hasState(t) && !isRef(t) {
+		return ""
+	}
+	return ": a handle goes to a component, not to a function: call its methods in the template, or pass the values they return"
+}
+
 // define translates the body of d's function once per expression, as a
 // nested literal in the scope of its declaration, and adds its definition.
-// A caller's definition comes before its callees'.
+// A method's receiver is its first parameter. A caller's definition comes
+// before its callees'.
 func (t *translator) define(c *ast.CallExpr, d funcDecl) {
 	fn := d.fn
 	if t.defined[fn] {
@@ -165,16 +197,10 @@ func (t *translator) define(c *ast.CallExpr, d funcDecl) {
 	t.chain = append(t.chain, fn)
 	defer t.enter(d)()
 	t.literals++
-	var params []string
-	for _, field := range d.decl.Type.Params.List {
-		if len(field.Names) == 0 {
-			params = append(params, t.fresh("_"))
-		}
-		for _, id := range field.Names {
-			params = append(params, t.declare(id))
-		}
-	}
+	params := append(t.declareParams(d.decl.Recv), t.declareParams(d.decl.Type.Params)...)
+	t.results = append(t.results, resultType(fn.Signature()))
 	body := t.block(d.decl.Body.List)
+	t.results = t.results[:len(t.results)-1]
 	t.checkOrder(d.decl)
 	t.literals--
 	t.chain = t.chain[:len(t.chain)-1]

@@ -139,12 +139,41 @@ func SetSensitive(fields map[string]FormField, paths []string) error {
 	return nil
 }
 
+// SetPassword marks the field path of fields as sensitive, as SetSensitive
+// does, for a password input written for it: a leaf field, or a row's field
+// named with any index, whose rows all hold it then; one sensitive already
+// stays so. It returns an error for a path that names no leaf field, and
+// for a file field.
+func SetPassword(fields map[string]FormField, path string) error {
+	f, row, ok := LookupField(fields, path)
+	switch {
+	case !ok:
+		return fmt.Errorf("%q is no field of the input", path)
+	case f.isFile() || f.stored:
+		return fmt.Errorf("%q is a file field, which a password input does not send", path)
+	}
+	f.sensitive = true
+	if row < 0 {
+		fields[path] = f
+		return nil
+	}
+	head, _, tail, _ := SplitFieldPath(path)
+	fields[head].leaves[tail] = f
+	return nil
+}
+
 // SensitiveFields returns the paths of the sensitive fields among fields,
 // sorted, or nil.
 func SensitiveFields(fields map[string]FormField) []string {
+	return fieldPaths(fields, func(f FormField) bool { return f.sensitive })
+}
+
+// fieldPaths returns the paths of the fields among fields that is reports,
+// sorted, or nil.
+func fieldPaths(fields map[string]FormField, is func(FormField) bool) []string {
 	var paths []string
 	for path, f := range fields {
-		if f.sensitive {
+		if is(f) {
 			paths = append(paths, path)
 		}
 	}
@@ -173,14 +202,7 @@ func HasFiles(fields map[string]FormField) bool {
 // FileFields returns the paths of the file fields among fields, sorted:
 // the fields of a multipart form whose parts carry files.
 func FileFields(fields map[string]FormField) []string {
-	var paths []string
-	for path, f := range fields {
-		if f.isFile() {
-			paths = append(paths, path)
-		}
-	}
-	slices.Sort(paths)
-	return paths
+	return fieldPaths(fields, FormField.isFile)
 }
 
 // StoredFile is a file the browser uploaded straight to storage (ui.Direct):
@@ -220,14 +242,7 @@ func storedField(t reflect.Type, index []int) (FormField, bool) {
 // StoredFields returns the paths of the stored file fields among fields,
 // sorted, or nil.
 func StoredFields(fields map[string]FormField) []string {
-	var paths []string
-	for path, f := range fields {
-		if f.stored {
-			paths = append(paths, path)
-		}
-	}
-	slices.Sort(paths)
-	return paths
+	return fieldPaths(fields, func(f FormField) bool { return f.stored })
 }
 
 // IsStored reports whether path is a stored file field among fields.
@@ -360,14 +375,20 @@ type FormValues struct {
 	// Texts are the values sent, by name, of the fields that are no files,
 	// as sent: what a control shows again (FormOutcome.FieldText).
 	Texts map[string][]string
-	// Shards is the value of the pair ShardsPair, nil without it.
-	Shards []string
+	// Shards is the value of the pair ShardsPair, nil without it; Resources
+	// the value of ResourcesPair.
+	Shards, Resources []string
 }
 
 // ShardsPair is the pair of a submission in place that carries the shard
-// instances a form declared with ui.Refreshes may render (add-single-flight).
-// It names no field, since a field's name starts with a capital letter.
-const ShardsPair = "_shards"
+// instances a form declared with ui.Refreshes may render, and
+// ResourcesPair the one that carries the resource sets it may read
+// (add-single-flight). Neither names a field, since a field's name starts
+// with a capital letter.
+const (
+	ShardsPair    = "_shards"
+	ResourcesPair = "_resources"
+)
 
 // DecodeForm reads a URL-encoded body into a new value of t, whose leaf
 // fields are fields (FormFields). A body over FormBodyBytes or with more
@@ -396,7 +417,8 @@ func DecodeForm(body io.Reader, t reflect.Type, fields map[string]FormField) (Fo
 }
 
 // decodePairs decodes the text values of a submission, by name, into a new
-// value of t, by the rules of DecodeForm, ShardsPair taken out. A file field takes only the empty
+// value of t, by the rules of DecodeForm, ShardsPair and ResourcesPair
+// taken out. A file field takes only the empty
 // value, of a file input left empty, and stays without a file. The names
 // are looked up first, then the row slices are made (rowCount), then the
 // values set.
@@ -417,11 +439,15 @@ func decodePairs(values url.Values, t reflect.Type, fields map[string]FormField)
 		if !utf8.ValidString(name) {
 			return FormValues{}, errors.New("a field name is not UTF-8")
 		}
-		if name == ShardsPair {
+		if name == ShardsPair || name == ResourcesPair {
 			if len(list) > 1 {
 				return FormValues{}, fmt.Errorf("%s is given %d times", name, len(list))
 			}
-			out.Shards = list
+			if name == ShardsPair {
+				out.Shards = list
+			} else {
+				out.Resources = list
+			}
 			continue
 		}
 		f, row, ok := LookupField(fields, name)

@@ -14,6 +14,7 @@ import (
 // would put the whole row, encoded, in both markers of every row.
 //
 //templstack:page
+//templstack:server fixture: the server render of a table with bindings on every row, for the benchmarks
 templ Rows(n int) {
 	{{ sel := State(ctx, 0) }}
 	<table class="rows">

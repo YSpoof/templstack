@@ -1,0 +1,29 @@
+package browsercases
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Hooks is the page for /hooks: on.Flash, on.Failure and on.Leave at page
+// level, each counting its runs in state the page shows and in a call of
+// seen, which the server counts past the page's life.
+//
+//templstack:page
+templ Hooks() {
+	{{ flashes := State(ctx, 0) }}
+	{{ failures := State(ctx, 0) }}
+	{{ leaves := State(ctx, 0) }}
+	<section
+		id="hooks"
+		{ on.Flash(func(on.FlashMessage) { flashes.Set(flashes.Get() + 1); _ = seen.Call("flash") })... }
+		{ on.Failure(func(on.RequestFailure) { failures.Set(failures.Get() + 1); _ = seen.Call("failure") })... }
+		{ on.Leave(func() { leaves.Set(leaves.Get() + 1); _ = seen.Call("leave") })... }
+	>
+		<p>Flashes <output id="flashes">{ flashes.Get() }</output></p>
+		<p>Failures <output id="failures">{ failures.Get() }</output></p>
+		<p>Leaves <output id="leaves">{ leaves.Get() }</output></p>
+		<button type="button" id="cheer" { on.Click(func() { _ = cheer.Call() })... }>Cheer</button>
+		<button type="button" id="break" { on.Click(func() { _ = broken.Call() })... }>Break</button>
+	</section>
+}

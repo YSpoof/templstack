@@ -1,0 +1,10 @@
+package pageviews
+
+import "github.com/yspoof/templstack/ui"
+
+// CookieUse reads a cookie.
+//
+//templstack:page
+templ CookieUse() {
+	<p>{ ui.Cookie(ctx, "theme") }</p>
+}

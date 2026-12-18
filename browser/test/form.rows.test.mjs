@@ -11,11 +11,10 @@ import * as $ from "../expr.js";
 import { bindForm, form } from "../form.js";
 import { createOwner } from "../reactive.js";
 import { h, makeDocument, withWindow } from "./fakeDom.mjs";
-import { EditEvent, FakeFormData, SubmitEvent, response } from "./formFake.mjs";
+import { EditEvent, FakeFormData, SubmitEvent, json, response } from "./formFake.mjs";
 import "./fakeDomExtra.mjs"; // a control's form
 import { resourceCache } from "../resource.js";
 
-const json = { "Content-Type": "application/json" };
 
 // page binds form "order" with two rows of a key, a description and a
 // quantity, and an "Add a row" button, with the rendered errors.

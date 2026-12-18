@@ -1,0 +1,49 @@
+package genericfields
+
+import "github.com/yspoof/templstack/ui"
+
+// Home spreads f.Field through generic helpers on a password, a hidden
+// input with its own value, a select and a textarea: the kind of each
+// needs no field type.
+//
+//templstack:page
+templ Home() {
+	<form { accounts.Attrs()... }>
+		@PasswordField(accounts, "Password")
+		@HiddenValueField(accounts, "Token")
+		@SelectField(accounts, "Plan")
+		@TextareaField(accounts, "Note")
+	</form>
+}
+
+// Hidden spreads f.Field through a generic helper on a hidden input
+// without a value, whose kind depends on the field's type.
+//
+//templstack:page
+templ Hidden() {
+	<form { accounts.Attrs()... }>
+		@HiddenField(accounts, "Token")
+	</form>
+}
+
+templ PasswordField[T any](f ui.Form[T], name string) {
+	<input type="password" { f.Field(name)... }/>
+}
+
+templ HiddenValueField[T any](f ui.Form[T], name string) {
+	<input type="hidden" value="fixed" { f.Field(name)... }/>
+}
+
+templ SelectField[T any](f ui.Form[T], name string) {
+	<select { f.Field(name)... }>
+		<option value="free">free</option>
+	</select>
+}
+
+templ TextareaField[T any](f ui.Form[T], name string) {
+	<textarea { f.Field(name)... }></textarea>
+}
+
+templ HiddenField[T any](f ui.Form[T], name string) {
+	<input type="hidden" { f.Field(name)... }/>
+}

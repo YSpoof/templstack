@@ -1,7 +1,7 @@
 package implicit
 
 import (
-	"strings"
+	"fmt"
 
 	"github.com/yspoof/templstack/on"
 	. "github.com/yspoof/templstack/rx"
@@ -18,7 +18,7 @@ templ Panel(start int, label string) {
 	<button { on.Click(func() { count.Set(count.Get() + 1) })... } disabled?={ count.Get() > 9 } title={ If(open.Get(), "open", "closed") } data-n={ start }>+1</button>
 	<input type="text" value={ label } { on.Input(func(e Event) { open.Set(e.Value() != "") })... }/>
 	<a href={ templ.SafeURL("/x") }>static link</a>
-	<p hidden?={ open.Get() }>{ strings.ToUpper(label) }</p>
+	<p hidden?={ open.Get() }>{ fmt.Sprint(label) }</p>
 	if count.Get() > 0 {
 		<p>positive</p>
 	}

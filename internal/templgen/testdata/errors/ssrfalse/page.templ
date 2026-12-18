@@ -1,0 +1,25 @@
+package ssrfalse
+
+import (
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+var count = ui.NewResource0("ssrfalse.count", func(cx *ui.Cx) (int, error) { return 1, nil })
+
+// Failing has no view.
+//
+//templstack:page ssr=false
+templ Failing() {
+	<script>let a = 1;</script>
+}
+
+// Branching's view navigates through the server.
+//
+//templstack:page ssr=false
+templ Branching() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		<p>{ count.Get(ctx) }</p>
+	}
+}

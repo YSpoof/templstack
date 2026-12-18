@@ -1,0 +1,10 @@
+package refused
+
+import "github.com/yspoof/templstack/on"
+
+// Handled uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Handled() {
+	<input { on.Input(func() {})... }/>
+}

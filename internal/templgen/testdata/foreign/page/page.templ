@@ -1,0 +1,105 @@
+package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreign/kit"
+)
+
+// Names is a list of keyed rows, each a call of kit.Row: the block builds,
+// and uses the table of kit.templ.
+templ Names(names []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<ul>
+			for _, n := range names {
+				@kit.Row(n)
+			}
+		</ul>
+	}
+}
+
+// Badges calls kit.Badge, which is static: the block builds and uses no
+// table of kit.
+templ Badges() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Badge("new")
+	}
+}
+
+// Greeting calls kit.Greet, which reads ctx: the block stops, and its
+// warning names kit.Greet and its own stop.
+templ Greeting() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Greet()
+	}
+}
+
+// GoBadges calls kit.GoBadge, written in Go: the block stops.
+templ GoBadges() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.GoBadge()
+	}
+}
+
+// People shows each person's name through kit.PersonName: the email is
+// shown nowhere, so the block stops.
+templ People(people []kit.Person) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, p := range people {
+			@kit.PersonName(p)
+		}
+	}
+}
+
+// Contacts shows each person's name and email through kit.PersonCard: the
+// block builds; kit.Person's fields count as read by their names.
+templ Contacts(people []kit.Person) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, p := range people {
+			@kit.PersonCard(p)
+		}
+	}
+}
+
+// Favs passes kit.Fav the procedure favorite, which is passed as the
+// handle: the block builds.
+templ Favs(ids []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		for _, id := range ids {
+			<p data-templstack-key={ id }>
+				@kit.Fav(favorite, id)
+			</p>
+		}
+	}
+}
+
+// Home is a page whose view calls kit.Row.
+//
+//templstack:page
+templ Home() {
+	<ul>
+		@kit.Row("home")
+	</ul>
+}
+
+// Framed gives kit.Frame a component and lists keyed rows of kit.Plain,
+// which hold no state: the block names its scopes all the same, as what
+// kit.Frame renders may hold state, and its rows go by kit.Plain's key.
+templ Framed(names []string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Frame(kit.Badge("framed"))
+		<ul>
+			for _, n := range names {
+				@kit.Plain(n)
+			}
+		</ul>
+	}
+}

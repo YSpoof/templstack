@@ -1,0 +1,49 @@
+package formhandles
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/formhandles/kit"
+)
+
+// Home calls saveButton, which reads the package's procedure save, alone
+// and through saveRow, and kit.Opener, which reads kit's own unexported
+// procedure listen: the view captures save by its name and listen through
+// the registry kit's forms file fills.
+//
+//templstack:page
+templ Home() {
+	@saveRow("a")
+	@saveButton("b")
+	@kit.Opener()
+}
+
+templ saveRow(label string) {
+	<div>
+		@saveButton(label)
+	</div>
+}
+
+templ saveButton(label string) {
+	{{ out := State(ctx, "") }}
+	<button type="button" disabled?={ save.Pending() } { on.Click(func() { out.Set(save.Call(label)) })... }>{ label } { out.Get() }</button>
+}
+
+// Toggle's block calls saveButton: it captures save.
+templ Toggle() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@saveButton("t")
+	}
+}
+
+// Shadowed's parameter save hides the procedure where its block passes
+// it: the block stops.
+templ Shadowed(save string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<i>{ save }</i>
+		@saveButton("s")
+	}
+}

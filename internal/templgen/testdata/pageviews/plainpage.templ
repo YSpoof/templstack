@@ -1,0 +1,21 @@
+package pageviews
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// PlainPage loads no runtime: a resource, URL state read by Get, ui.Head
+// and a shard placed with Component work without it.
+//
+//templstack:page csr=false
+templ PlainPage() {
+	{{ q := Query(ctx, "q", "") }}
+	@ui.Head() {
+		<title>Plain</title>
+	}
+	<p>{ q.Get() } { strconv.Itoa(countRows.Get(ctx)) }</p>
+	@later.Component()
+}

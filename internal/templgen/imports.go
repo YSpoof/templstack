@@ -19,20 +19,27 @@ func (r *rewriter) ownImports() edit {
 	if !r.imports(refPath, refAlias) {
 		imports += "\n\nimport " + refAlias + " \"" + refPath + "\""
 	}
-	if len(r.table) > 0 || len(r.views) > 0 {
-		imports += "\n\nimport templstackui \"github.com/yspoof/templstack/ui/gen\""
+	if len(r.table) > 0 || len(r.views) > 0 || r.filesInit != "" || r.passwordsInit != "" {
+		imports += "\n\nimport templstackui \"" + genPath + "\""
 	}
+	imports += r.handleImportLines()
+	end := r.importsEnd()
+	return edit{end, end, imports}
+}
+
+// importsEnd returns the offset after the file's last import declaration,
+// or after its package clause.
+func (r *rewriter) importsEnd() int {
 	var last *ast.GenDecl
 	for _, d := range r.ast.Decls {
 		if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.IMPORT {
 			last = g
 		}
 	}
-	end := r.offset(r.ast.Name.End())
 	if last != nil {
-		end = r.offset(last.End())
+		return r.offset(last.End())
 	}
-	return edit{end, end, imports}
+	return r.offset(r.ast.Name.End())
 }
 
 // imports reports whether the file imports path under name.

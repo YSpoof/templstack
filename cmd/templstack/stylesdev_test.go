@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -51,9 +50,7 @@ func TestDevStylesheetEdited(t *testing.T) {
 	report := func(version string) func() bool {
 		return func() bool {
 			pid, dev, page, _ := started(d.stdout.String())
-			if pid != 0 && !slices.Contains(d.pids, pid) {
-				d.pids = append(d.pids, pid)
-			}
+			d.record(pid)
 			return dev == "1" && strings.HasPrefix(page, link+" ") && strings.Contains(page, ".text-red-500{}/* "+version+" */")
 		}
 	}

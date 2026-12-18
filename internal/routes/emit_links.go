@@ -17,14 +17,15 @@ var linkHelpers = map[string]struct {
 	imports, calls []string
 	src            string
 }{
-	"templstackString": {[]string{"net/url", "strconv", "strings"}, nil, `
+	"templstackString": {[]string{"net/url", "strings"}, nil, `
 // templstackString escapes a string path value. It panics for a value the
 // page refuses: empty, . or .., or holding a slash, a backslash or a NUL
-// byte.
+// byte. The message shows the value escaped, as the browser, which runs
+// the links too, writes it alike.
 func templstackString(link, param, v string) string {
 	if v == "" || v == "." || v == ".." || strings.ContainsAny(v, "/\\\x00") {
-		panic(link + ": parameter " + param + " is " + strconv.Quote(v) +
-			", which names no page: a value may not be empty, . or .., or hold /, \\ or a NUL byte")
+		panic(link + ": parameter " + param + " is \"" + url.PathEscape(v) +
+			"\" (escaped), which names no page: a value may not be empty, . or .., or hold /, \\ or a NUL byte")
 	}
 	return url.PathEscape(v)
 }
@@ -60,21 +61,21 @@ type templstackPointer[T any] interface {
 	encoding.TextUnmarshaler
 }
 `},
-	"templstackRest": {[]string{"strings"}, []string{"templstackString"}, `
+	"templstackRest": {nil, []string{"templstackString"}, `
 // templstackRest writes the values of a rest parameter, each after a slash.
 func templstackRest(link, param string, v []string) string {
-	var b strings.Builder
+	p := ""
 	for _, s := range v {
-		b.WriteString("/" + templstackString(link, param, s))
+		p += "/" + templstackString(link, param, s)
 	}
-	return b.String()
+	return p
 }
 `},
-	"templstackShadow": {[]string{"strconv", "strings"}, nil, `
+	"templstackShadow": {[]string{"strings"}, nil, `
 // templstackShadow returns the path p. It panics when a more specific route
 // serves p: shadows are pairs of a parameter's name and that route's URL,
 // {} standing for one segment and {...} for one or more, or none at the
-// root.
+// root. p is escaped: quoted, it holds no character Go would escape.
 func templstackShadow(link, p string, shadows ...string) string {
 	segments := func(p string) []string {
 		if p = strings.TrimPrefix(p, "/"); p == "" {
@@ -96,20 +97,21 @@ func templstackShadow(link, p string, shadows ...string) string {
 			}
 		}
 		if match {
-			panic(link + ": parameter " + shadows[i] + " gives the URL " + strconv.Quote(p) + ", which the more specific route " +
+			panic(link + ": parameter " + shadows[i] + " gives the URL \"" + p + "\", which the more specific route " +
 				shadows[i+1] + " serves")
 		}
 	}
 	return p
 }
 `},
-	"templstackAssets": {[]string{"strconv", "strings"}, nil, `
+	"templstackAssets": {[]string{"strings"}, nil, `
 // templstackAssets returns the path p, escaped. It panics when p starts
 // with the segment _templstack: the handler gives such a path to the
-// framework's browser files.
+// framework's browser files. p is escaped: quoted, it holds no character
+// Go would escape.
 func templstackAssets(link, param, p string) string {
 	if p == "/_templstack" || strings.HasPrefix(p, "/_templstack/") {
-		panic(link + ": parameter " + param + " gives the URL " + strconv.Quote(p) + ", which the framework's browser files serve: a first segment may not be _templstack")
+		panic(link + ": parameter " + param + " gives the URL \"" + p + "\", which the framework's browser files serve: a first segment may not be _templstack")
 	}
 	return p
 }
@@ -222,7 +224,7 @@ func (e *linkEmitter) assertions() {
 	for _, l := range e.s.links {
 		for _, p := range l.params {
 			if e.s.imported(p) || p.pkg == e.s.dir.ImportPath {
-				refs = append(refs, e.typeRef(p))
+				refs = append(refs, p.ref(e.aliases))
 			}
 		}
 	}
@@ -243,14 +245,6 @@ func (e *linkEmitter) use(name string) {
 	for _, c := range linkHelpers[name].calls {
 		e.use(c)
 	}
-}
-
-// typeRef writes the named type of p as the links file refers to it.
-func (e *linkEmitter) typeRef(p param) string {
-	if alias := e.aliases[p.pkg]; alias != "" {
-		return alias + "." + p.tname
-	}
-	return p.tname
 }
 
 // link writes the function of l.
@@ -403,7 +397,7 @@ func (e *linkEmitter) writer(p param, typeParams *[]string, used map[string]bool
 		*typeParams = append(*typeParams, name+" encoding.TextMarshaler", ptr+" templstackPointer["+name+"]")
 		return "templstackText[" + name + ", " + ptr + "]", name
 	}
-	return "templstackText", e.typeRef(p)
+	return "templstackText", p.ref(e.aliases)
 }
 
 // panics returns the lines of the doc comment that say when the link

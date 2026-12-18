@@ -1,0 +1,26 @@
+package csrlayout
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout writes the document and a counter with a handler.
+//
+//templstack:layout
+templ Layout() {
+	{{ n := State(ctx, 0) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			<button type="button" { on.Click(func() { n.Set(n.Get() + 1) })... }>Add</button>
+			<output>{ n.Get() }</output>
+			{ children... }
+		</body>
+	</html>
+}

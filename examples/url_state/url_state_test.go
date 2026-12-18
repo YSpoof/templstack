@@ -40,9 +40,9 @@ func TestStateFromTheURL(t *testing.T) {
 func TestBinding(t *testing.T) {
 	client := uitest.New(t, Handler())
 	for path, wants := range map[string][]string{
-		"/?q=a&page=2": {`[0,"t","a",["q","q",""]]`, `[1,"i","2",["q","page","1"]]`, `[2,"b",false,["q","add",false,"flag"]]`},
-		"/?add=":       {`[2,"b",true,["q","add",false,"flag"]]`},
-		"/?add=no":     {`[2,"b",true,["q","add",false,"flag"]]`},
+		"/?q=a&page=2": {`["0:0","t","a",["q","q",""]]`, `["0:1","i","2",["q","page","1"]]`, `["0:2","b",false,["q","add",false,"flag"]]`},
+		"/?add=":       {`["0:2","b",true,["q","add",false,"flag"]]`},
+		"/?add=no":     {`["0:2","b",true,["q","add",false,"flag"]]`},
 	} {
 		page := html.UnescapeString(client.Get(path).Body)
 		for _, want := range wants {

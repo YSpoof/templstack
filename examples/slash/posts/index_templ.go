@@ -14,6 +14,10 @@ import (
 	"strconv"
 )
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Index is the page for /posts/.
 //
 //templstack:page
@@ -34,6 +38,11 @@ func Index() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/slash/posts.Index"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Posts</h1><ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -79,3 +88,8 @@ func Index() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of index.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/slash/posts.Index", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Posts</h1><ul>\";\n{\n  let v_id;\n  [v_id] = (() => { let id = 1n; return [id]; })();\n  for (let i1 = 0; ((id) => (id <= 3n))(v_id); i1++, [v_id] = ((id) => { id = $.add(id, 1n); return [id]; })(v_id)) {\n    o += \"<li><a href=\\\"\";\n    o += b.esc(((id$1) => { const links$PostsPost = (id) => { return links$templstackURL(((\"/posts/\" + links$templstackInt(\"PostsPost\", \"id\", id)) + \"/\")); }; const links$templstackURL = (s) => { if ((s === \"\")) { return \"/\"; } return s; }; const links$templstackInt = (link, param, v) => { return $.itoa(v); }; return links$PostsPost(id$1); })(v_id));\n    o += \"\\\">Post \";\n    o += b.esc(((id) => $.itoa(id))(v_id));\n  o += \"</a></li>\";\n  }\n}\no += \"</ul>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
+}

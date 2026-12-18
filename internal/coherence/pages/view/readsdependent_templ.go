@@ -64,5 +64,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("7afed328", "[[(Rows, n) => $.itoa($.length(Rows.get($.rem(n, 5n)))), [\"q\", \"i\"]]]")
 	templstackref.RegisterCaptures("7afed328", [][]string{{"q", "i"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsDependent", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_n = ((Count) => Count.get())(c0);\no += \"<p>\";\no += b.text(\"7afed328.0\", [c1, v_n]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "null", Count, Rows)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsDependent", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_n = ((Count) => Count.get())(c0);\no += \"<p>\";\no += b.text(\"7afed328.0\", [c1, v_n]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "null", []string{"Count", "Rows"}, func() []any { return []any{Count, Rows} })
 }

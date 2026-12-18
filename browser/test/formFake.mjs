@@ -72,6 +72,9 @@ export class EmptyFormData {
   *[Symbol.iterator]() {}
 }
 
+/** json is the headers of an answer that carries JSON. */
+export const json = { "Content-Type": "application/json" };
+
 /**
  * response builds what fetch resolves to.
  */

@@ -20,12 +20,12 @@ var draft struct {
 	step      string
 }
 
-// lastDraft returns the draft kept last.
-func lastDraft() string {
+// lastDraft is the draft kept last, which the note starts from.
+var lastDraft = ui.NewResource0("leave.lastDraft", func(cx *ui.Cx) (string, error) {
 	draft.Lock()
 	defer draft.Unlock()
-	return draft.text
-}
+	return draft.text, nil
+})
 
 // saveDraft keeps text as the draft. The note's leave handler calls it; it
 // reports whether the text was kept.
@@ -36,15 +36,16 @@ var saveDraft = ui.NewProc1("leave.saveDraft", func(cx *ui.Cx, text string) bool
 	draft.Lock()
 	defer draft.Unlock()
 	draft.text = text
+	cx.Refresh(lastDraft)
 	return true
 })
 
-// lastPublished returns the note published last.
-func lastPublished() string {
+// lastPublished is the note published last.
+var lastPublished = ui.NewResource0("leave.lastPublished", func(cx *ui.Cx) (string, error) {
 	draft.Lock()
 	defer draft.Unlock()
-	return draft.published
-}
+	return draft.published, nil
+})
 
 // publish publishes text, drops the draft, and goes to the other page: a
 // redirect that leaves the note's page, whose leave handler then skips the
@@ -60,12 +61,12 @@ var publish = ui.NewProc1("leave.publish", func(cx *ui.Cx, text string) bool {
 	return true
 })
 
-// lastStep returns the name the steps page kept last.
-func lastStep() string {
+// lastStep is the name the steps page kept last.
+var lastStep = ui.NewResource0("leave.lastStep", func(cx *ui.Cx) (string, error) {
 	draft.Lock()
 	defer draft.Unlock()
-	return draft.step
-}
+	return draft.step, nil
+})
 
 // keepStep keeps name, the first step of a creation. The steps page's leave
 // handler calls it before the next page is fetched (on.BeforeFetch).
@@ -76,5 +77,6 @@ var keepStep = ui.NewProc1("leave.keepStep", func(cx *ui.Cx, name string) bool {
 	draft.Lock()
 	defer draft.Unlock()
 	draft.step = name
+	cx.Refresh(lastStep)
 	return true
 })

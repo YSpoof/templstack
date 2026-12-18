@@ -1,0 +1,52 @@
+package mergeuses
+
+import "github.com/a-h/templ"
+
+// Secret renders on the server only: its body reads the request, which the
+// mark allows.
+//
+//templstack:server
+templ Secret(id string) {
+	<p>{ viewer(ctx) } { id }</p>
+}
+
+// box renders its children.
+templ box() {
+	<div>{ children... }</div>
+}
+
+// wrap renders a component value.
+templ wrap(c templ.Component) {
+	<div>@c</div>
+}
+
+// ChildrenServer calls Secret in a component's children.
+//
+//templstack:page
+templ ChildrenServer() {
+	@box() {
+		@Secret("a")
+	}
+}
+
+// ValueServer passes a call of Secret as a component value.
+//
+//templstack:page
+templ ValueServer() {
+	@wrap(Secret("a"))
+}
+
+// FallbackServer places a shard whose fallback calls Secret.
+//
+//templstack:page
+templ FallbackServer() {
+	@secretShard.Defer("a", Secret("wait"))
+}
+
+// IslandServer places Secret through its shard, as the stop says: the
+// view builds.
+//
+//templstack:page
+templ IslandServer() {
+	@secretShard.Component("a")
+}

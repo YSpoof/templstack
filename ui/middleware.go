@@ -18,9 +18,10 @@ import (
 
 // The middleware of route trees. The generated handler registers a chain
 // for each directory at or below one with middleware (gen.Chain) and puts
-// its pages and endpoints behind it (gen.Behind). Procedures, shards and
-// expression tables (code.go) are not part of a tree: each is attributed to
-// the packages of the code that created it, read from the stack when it is
+// its pages and endpoints behind it (gen.Behind). Procedures, streams,
+// resources, shards, forms, server events, expression tables (code.go) and
+// page views (view.go) are not part of a tree: each is attributed to the
+// packages of the code that created it, read from the stack when it is
 // created, and served behind the chain of one of them: its own or that of
 // the nearest registered package above it (chainFor).
 
@@ -28,23 +29,24 @@ import (
 // request ran behind.
 type chainKey struct{}
 
-// targetKey is the key of the request context that holds what a procedure
-// call or shard request serves once its chain handed the request on.
+// targetKey is the key of the request context that holds what a request
+// behind a chain serves once the chain handed it on (target).
 type targetKey struct{}
 
-// item names a procedure or shard: its kind, as procEndpoint.key or
-// shardEndpoint.key, and its name.
+// item names what a chain guards: its kind, an endpoint's key (as
+// procEndpoint.key or formEndpoint.key), eventKey, scriptKind or viewKind,
+// and its name.
 type item struct{ kind, name string }
 
-// origin is what created a procedure or shard: the packages of the code on
-// the creating stack, and the chain it is served behind, nil for none.
+// origin is what created an item: the packages of the code on the creating
+// stack, and the chain it is served behind, nil for none.
 type origin struct {
 	pkgs  []string
 	chain *link.Middleware
 }
 
 // guards holds the registered chains by package and the origin of every
-// procedure and shard.
+// item.
 var guards struct {
 	sync.RWMutex
 	byPkg map[string]*link.Middleware
@@ -56,10 +58,10 @@ var guards struct {
 	composed map[*link.Middleware]func() http.Handler
 }
 
-// conflicted is the chain of a procedure or shard whose creating code
-// belongs to packages of two chains: every request gets 500, as the
-// framework cannot tell which middleware guards it. The program panicked
-// when it was created; this only matters when the panic was recovered.
+// conflicted is the chain of an item whose creating code belongs to
+// packages of two chains: every request gets 500, as the framework cannot
+// tell which middleware guards it. The program panicked when it was
+// created; this only matters when the panic was recovered.
 var conflicted = &link.Middleware{Package: "two chains", Own: []func(http.Handler) http.Handler{
 	func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -81,9 +83,9 @@ func init() {
 }
 
 // registerChain returns the chain of a directory, parent's middleware then
-// own, and registers it for the directory's package pkg: procedures and
-// shards created by code of pkg are served behind it. A package registered
-// again with other middleware, or with its code grouped otherwise, panics.
+// own, and registers it for the directory's package pkg: the items created
+// by code of pkg are served behind it. A package registered again with
+// other middleware, or with its code grouped otherwise, panics.
 func registerChain(parent *link.Middleware, pkg string, own ...func(http.Handler) http.Handler) *link.Middleware {
 	return register(&link.Middleware{Parent: parent, Package: pkg, Own: slices.Clone(own)})
 }
@@ -115,9 +117,9 @@ func register(m *link.Middleware) *link.Middleware {
 	return m
 }
 
-// addChain registers m for pkg and resolves again the procedures and
-// shards created before, in the initialization of the packages the root
-// imports, by code of pkg or below it. Each one is resolved before a
+// addChain registers m for pkg and resolves again the items created
+// before, in the initialization of the packages the root imports, by code
+// of pkg or below it. Each one is resolved before a
 // conflict is returned, so none is left without its chain. The caller holds
 // guards.
 func addChain(pkg string, m *link.Middleware) (conflict string) {
@@ -318,8 +320,9 @@ func checkPlacement(ctx context.Context, name string) error {
 	return checkPlacementOf(ctx, shardEndpoint, name, "place it")
 }
 
-// checkPlacementOf is checkPlacement for an item of the endpoint e, a shard
-// or a resource; use says what to do with it on a page, for the message.
+// checkPlacementOf is checkPlacement for an item of the endpoint e, a
+// shard, a resource or a form (formPlaced); use says what to do with it on
+// a page, for the message.
 func checkPlacementOf(ctx context.Context, e endpoint, name, use string) error {
 	if err := notServedHere(ctx, e.key, name); err != nil {
 		return err
@@ -478,9 +481,9 @@ func passedOf(ctx context.Context) []func(http.Handler) http.Handler {
 	return passed
 }
 
-// serveBehind serves a checked procedure call or shard request through the
-// chain m, then serve with the request the chain handed on; without a
-// chain, serve alone.
+// serveBehind serves a checked request of an endpoint (a call, a stream, a
+// resource's or a shard's) through the chain m, then serve with the request
+// the chain handed on; without a chain, serve alone.
 func serveBehind(rw http.ResponseWriter, r *http.Request, m *link.Middleware, serve http.HandlerFunc) {
 	if m == nil {
 		serve(rw, r)

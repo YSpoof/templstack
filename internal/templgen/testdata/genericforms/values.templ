@@ -1,0 +1,19 @@
+package genericforms
+
+import "github.com/yspoof/templstack/ui"
+
+// Values uses ValuesField, which reads the form's values, a T.
+//
+//templstack:page
+templ Values() {
+	@ValuesField(signups, Signup{})
+}
+
+templ ValuesField[T any](f ui.Form[T], initial T) {
+	{{ v := f.Values(initial) }}
+	@show(v)
+}
+
+templ show[T any](v T) {
+	<i>shown</i>
+}

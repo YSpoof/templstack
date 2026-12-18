@@ -28,15 +28,21 @@ curl -i -F Title=Holiday -F Files=@photo.jpg 'http://127.0.0.1:8080/?_form=uploa
 - `uploads.go`: the input type, whose `Files []*multipart.FileHeader` takes
   the files of the input, and the form, `ui.NewForm` with
   `ui.UploadLimit(32<<20)`; the function checks each file's `Size`, reads it
-  with `Open` and keeps its SHA-256.
+  with `Open` and keeps its SHA-256; `received`, a resource that returns the
+  list (the size is ready text).
 - `app.templ`: `{ upload.Attrs()... }`, which also writes
-  `enctype="multipart/form-data"`; `upload.Progress()` on a `<progress>`,
+  `enctype="multipart/form-data"`; `{ upload.Field("Title")... }` and
+  `{ upload.ErrorFor("Title")... }` for the text field and its error (a form
+  with a file field has no `Values`: the browser renders the page as the
+  server does), the list read with `received.Get(ctx)`; `upload.Progress()` on a `<progress>`,
   `upload.Sent()` and `upload.Total()` in KiB, and a button whose handler
   calls `upload.Cancel()`.
 - `main.go`: the server, with `ReadHeaderTimeout` and no `ReadTimeout`, which
   would cut a slow upload.
 - `uploads_test.go`: the answers on the wire: 303, 422 with the field error,
   413 over the limit, 415 for a URL-encoded body, 403 from another site.
+- `differ_e2e_test.go`: the page looks the same rendered by the server and by
+  the browser.
 
 Read `docs/forms.md` ("File uploads"). After editing, regenerate:
 `go run ./cmd/templstack generate examples/uploads`.

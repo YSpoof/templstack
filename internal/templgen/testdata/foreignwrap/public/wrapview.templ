@@ -1,0 +1,10 @@
+package public
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/foreignwrap/wrap"
+
+// WrapView renders admin's kit.Secret through wrap.Wrap.
+//
+//templstack:page
+templ WrapView() {
+	@wrap.Wrap()
+}

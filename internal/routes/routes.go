@@ -1,6 +1,7 @@
 // Package routes turns a tree of Go packages into an HTTP handler: files and
-// directories give the URLs, directive comments mark pages, layouts and
-// error pages, and the parameters of page functions are path parameters.
+// directories give the URLs, directive comments mark pages, layouts, error
+// pages, endpoints and middleware, and the parameters of page functions are
+// path parameters.
 //
 // The package reads Go syntax only. It does not know where the Go comes
 // from, so pages written in plain Go and pages generated from templates are
@@ -49,20 +50,32 @@ type Config struct {
 	//	func NoPage() C
 	//	func RouteProtect(h http.Handler) http.Handler
 	//	func RouteRedirect(w http.ResponseWriter, r *http.Request, to string, status int)
+	//	func FormPost(h http.Handler) http.Handler
+	//	func RefuseDevHost(w http.ResponseWriter, r *http.Request) bool
+	//	func Install(w http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http.Request)
 	//	func Wrap(outer, inner C) C
 	//	func PageRegion(page C) C
+	//	func Document(children C) C
 	//
-	// and, with T and Worker types of its own:
+	// and, with T, Worker and PageMode types of its own:
 	//
-	//	type TreeSpec struct{ Name, Path, Package string; Pages, Imports []string; Views map[string]string }
+	//	type TreeSpec struct {
+	//		Name, Path, Package string
+	//		Pages, Imports      []string
+	//		Views               map[string]string   // with Config.Views
+	//		Modes               map[string]PageMode // CSROff or SSROff
+	//		Slash               bool
+	//	}
 	//	func Tree(spec TreeSpec) *T
 	//	func InTree(r *http.Request, t *T) *http.Request
 	//	func TreeWorker(t *T, next http.Handler, w Worker) http.Handler
+	//	func CheckModes(t *T)
 	//
 	// and, for a tree with middleware or attachments, with M a type of its
 	// own:
 	//
 	//	func Chain(parent *M, pkg string, middleware ...func(http.Handler) http.Handler) *M
+	//	func PublicCodeChain(parent *M, pkg string, middleware ...func(http.Handler) http.Handler) *M
 	//	func Behind(m *M, h http.Handler) http.Handler
 	//	func Attach(t *T, m *M, pkg string)
 	SupportPath string
@@ -77,8 +90,8 @@ type Config struct {
 	// when there is no such package. It checks the paths of
 	// //templstack:attach. Nil knows none: every attachment is an error.
 	Package func(importPath string) (name string, ok bool)
-	// Views writes TreeSpec.Views, the pattern and component of each page
-	// with a page region, for the registry of page views (templgen's page
+	// Views writes TreeSpec.Views, the pattern and component of each page,
+	// for the registry of page views (templgen's page
 	// check).
 	Views bool
 }
@@ -143,7 +156,9 @@ func Generate(config Config, dirs []Dir) ([]byte, error) {
 }
 
 // Output is a generated route handler, with what the caller needs to
-// report faults of path parameter types at the parameters.
+// report faults of path parameter types at the parameters, its typed
+// links, and what the tree says of its pages and packages (Pages,
+// CodeGuard).
 type Output struct {
 	Source []byte
 	// Types are the named path parameter types the handler reads. Source
@@ -153,8 +168,9 @@ type Output struct {
 	Types []ParamType
 	// Links is the file of typed links, or nil when the tree asks for
 	// none.
-	Links *Links
-	tree  *tree
+	Links  *Links
+	tree   *tree
+	routes []*route // the checked routes the handler serves
 }
 
 // importsLine is the line of Source that lists the tree's imports
@@ -251,7 +267,6 @@ func GenerateOutput(config Config, dirs []Dir) (*Output, error) {
 		return nil, t.errs
 	}
 	out := t.emit(routes)
-	out.tree = t
 	if out.Source, err = formatted(FileName, out.Source); err != nil {
 		return nil, err
 	}

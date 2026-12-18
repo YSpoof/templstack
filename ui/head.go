@@ -29,6 +29,12 @@ type headState struct {
 	// render order (see pagehead.go).
 	used   bool
 	blocks [][]headElement
+	// view reports the render of a view navigation's frame document
+	// (viewSlotKey), whose head region placeHead writes in two parts;
+	// afterRegion is how many blocks were added before the page region
+	// closed (PageRegion), the rest after it.
+	view        bool
+	afterRegion int
 	// regionStart and regionEnd are the comments PageRegion wrote around
 	// the page region, regions how many times it did; frame is the frame
 	// digest the render computed (frameDigest), "" for none.
@@ -38,11 +44,17 @@ type headState struct {
 	// parts are the frame's parts in development mode (frameParts), "" in
 	// production.
 	parts string
+	// scripts and styles report that the render wrote ui.Scripts and
+	// ui.Styles, or that the framework's document will (firstCall).
+	scripts, styles bool
+	// plain reports the render of a csr=false page (noRuntime): placeHead
+	// writes its head's elements without the head region's comments.
+	plain bool
 }
 
 // withHead returns ctx for a page render that fills in the head digest.
 func withHead(ctx context.Context) (context.Context, *headState) {
-	hs := &headState{}
+	hs := &headState{view: ctx.Value(viewSlotKey{}) != nil, plain: noRuntime(ctx)}
 	return context.WithValue(ctx, headKey{}, hs), hs
 }
 
@@ -274,21 +286,12 @@ func scanHeadIn(doc []byte) (s headScan) {
 			i += j
 			continue
 		}
-		rest := lower[i:]
-		switch {
-		case bytes.HasPrefix(rest, []byte("<!--")):
-			end := bytes.Index(rest[4:], []byte("-->"))
-			if end < 0 {
-				return unreadable()
-			}
-			i += 4 + end + 3
-			continue
-		case bytes.HasPrefix(rest, []byte("<!")), bytes.HasPrefix(rest, []byte("<?")):
-			end := bytes.IndexByte(rest, '>')
-			if end < 0 {
-				return unreadable()
-			}
-			i += end + 1
+		n, ok := nonElement(lower[i:])
+		if !ok {
+			return unreadable()
+		}
+		if n > 0 {
+			i += n
 			continue
 		}
 		tag, ok := scanTag(doc, lower, i)
@@ -342,6 +345,21 @@ func scanHeadIn(doc []byte) (s headScan) {
 	return s
 }
 
+// nonElement returns the length of the comment, declaration or processing
+// instruction that rest, in lower case, starts with, 0 when it starts with
+// none; ok is false for one that is not closed.
+func nonElement(rest []byte) (n int, ok bool) {
+	switch {
+	case bytes.HasPrefix(rest, []byte("<!--")):
+		end := bytes.Index(rest[4:], []byte("-->"))
+		return 4 + end + 3, end >= 0
+	case bytes.HasPrefix(rest, []byte("<!")), bytes.HasPrefix(rest, []byte("<?")):
+		end := bytes.IndexByte(rest, '>')
+		return end + 1, end >= 0
+	}
+	return 0, true
+}
+
 // contentEnd returns, for the start tag t of a raw text element or a
 // template, where its content ends (its end tag) and the offset after that
 // end tag; ok is false when it is not closed. A template's content ends at
@@ -366,21 +384,12 @@ func contentEnd(doc, lower []byte, t tag) (close, after int, ok bool) {
 			return 0, 0, false
 		}
 		i += j
-		rest := lower[i:]
-		switch {
-		case bytes.HasPrefix(rest, []byte("<!--")):
-			end := bytes.Index(rest[4:], []byte("-->"))
-			if end < 0 {
-				return 0, 0, false
-			}
-			i += 4 + end + 3
-			continue
-		case bytes.HasPrefix(rest, []byte("<!")), bytes.HasPrefix(rest, []byte("<?")):
-			end := bytes.IndexByte(rest, '>')
-			if end < 0 {
-				return 0, 0, false
-			}
-			i += end + 1
+		n, ok := nonElement(lower[i:])
+		if !ok {
+			return 0, 0, false
+		}
+		if n > 0 {
+			i += n
 			continue
 		}
 		inner, ok := scanTag(doc, lower, i)

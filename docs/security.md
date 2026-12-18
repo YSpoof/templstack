@@ -3,7 +3,9 @@
 For an application author: what the framework does, and what stays your job.
 The files that prove each statement are named in brackets. Redirects,
 failures, path rules, error reports, URL state, path parameters, emitted
-events, and messages and storage events are in `docs/securityanswers.md`.
+events, and messages and storage events are in `docs/securityanswers.md`;
+snapshots, storage signals and the service worker in
+`docs/securitystorage.md`.
 
 ## What reaches the browser
 
@@ -36,14 +38,28 @@ warning, when the value holds a struct with an exported field the block never
 reads: only a field selector reads a field, in the block, in the components
 it calls and in the functions of the package it calls; a struct counts as
 read whole only when a handler or effect of the block hands it to a call.
-Range a view type that holds only what the block shows. A body that reads the server (the request, the session, a
-call the translator cannot run) is never a block either, and
-`//templstack:static` keeps any block on the server. Every value a block
-writes is escaped as templ escapes it, URL attributes go through `templ.URL`,
-and a body with `<script>` or `<style>` in any case, an event-handler
-attribute, `srcdoc`, `srcset`, `class={ ... }` or `style={ ... }`, or that
-stands inside `<svg>` or `<math>`, is never a block.
+Range a view type that holds only what the block shows. A body that reads the
+server (the request, the session, a call the translator cannot run) is never a
+block either, and `//templstack:static` keeps any block on the server. Every
+value a block writes is escaped as templ escapes it, URL attributes go through
+`templ.URL`, and a body with `<script>` or `<style>` in any case, an
+event-handler attribute, `srcdoc`, `srcset`, `style={ ... }`, a `class={ ... }`
+item other than a string, `[]string`, `templ.KV(string, bool)` or
+`templ.Classes` of those, or that stands inside `<svg>` or `<math>`, is never a
+block.
 [`internal/templgen/blockjs.go`, `blockpublic.go`, `browser/blockRender.js`]
+
+A page's view (`docs/pageviews.md`) publishes the same for the whole page.
+Its code, the module `view-X.js`, holds the markup and constants of every
+branch of the page and of the components it calls: public for a package
+outside guarded middleware, served through that middleware's chain for a
+guarded one (`docs/middleware.md`). It is served in development, for an
+`ssr=false` page, and for every page with a view once the application calls
+`ui.ServerNavigation(false)`; a navigation the browser renders then carries
+the whole result of every resource the view reads (`docs/pageviews.md`,
+"What a view publishes"). Put no secret in a page's markup, whatever branch
+holds it, and return view types from resources. [`ui/view.go`,
+`ui/pagedata.go`]
 
 Your job: put nothing in page state that the visitor must not see; a signal that
 holds a secret is a leak, even when no template shows it. Keep a value only the
@@ -51,11 +67,12 @@ server needs in a plain Go variable: inside a shard a `State` is written to the
 page even when nothing reads it, and its next value is whatever the request
 sends.
 
-A reactive expression that reads `u.Name` of a struct of plain values sends
-the whole struct, every field. Only a struct that cannot be captured as a
-whole (an options struct holding a form) has the field it reads sent alone,
-its other fields, unexported and tagged ones included, left out ("Field
-paths" in `docs/expressions.md`). [`internal/transpile/path.go`]
+A reactive expression that reads a struct only through its fields
+(`u.Name`) sends each field it reads alone; the struct's other fields,
+unexported and tagged ones included, stay on the server. One that also uses
+the struct as a value (passes it on, compares or copies it) sends the whole
+struct, every field ("Field paths" in `docs/expressions.md`).
+[`internal/transpile/path.go`]
 
 ## Procedures
 
@@ -128,8 +145,8 @@ input, its result travels whole, no rate limit (`docs/securityanswers.md`).
 `//templstack:middleware` (`docs/middleware.md`) covers, for its directory and
 those below: pages with their layouts and error pages, endpoints (inside their
 cross-origin protection), paths that name no page (as the error page picks
-them), and procedures and shards created by code of the directory's package
-or of any package below it [`ui/middleware.go`]. A package without a chain of
+them), and procedures, streams, shards, resources and forms created by code
+of the directory's package or of any package below it [`ui/middleware.go`]. A package without a chain of
 its own is behind the chain of the nearest registered package above it by
 import path, decided at run time: one the generator did not see (its only file
 is for another system or behind a build tag, its directory is one the walk
@@ -147,15 +164,15 @@ tell, it fails closed:
   different chains panics at start-up, and is refused (500) if the panic was
   recovered;
 - a shard declared with `ui.Refreshes` renders for the request as
-  middleware prepared it before the function ran: a procedure or form that
-  signs in, signs out or changes a role must not declare `ui.Refreshes`; it
-  uses `cx.RefreshPage()` or a redirect (`docs/singleflight.md`);
+  middleware prepared it before the function ran, a resource for the
+  cookies sent: a procedure or form that signs in, signs out or changes a
+  role declares neither; it uses `cx.RefreshPage()` or a redirect;
 - a shard declared with `ui.Refreshes` renders inside a call's or a form's
   answer only when the shard's middleware ran for that request, as for a
   page that places it; otherwise the browser asks for it with its own
-  request, behind its middleware (`docs/singleflight.md`). Its arguments
-  and signals are the visitor's, as in a shard request: decide by the
-  visitor in middleware, not by the path;
+  request, behind its middleware; a declared resource's sets run behind
+  its own middleware against its endpoint's request (`docs/singleflight.md`).
+  Arguments and signals are the visitor's: decide by the visitor, not the path;
 - a page places a guarded shard only when the shard's middleware ran for its
   request; otherwise the render fails (500, logged);
 - a redirect of the middleware to a runtime fetch passes the destination rule
@@ -330,18 +347,17 @@ So every render makes one unpredictable token (26 random base32 characters),
 announced on the framework's script element (`data-templstack-token`) and
 carried by every marker and the signal table (`<!--ts= TOKEN ...-->`; of two
 tables with it the last counts). The runtime reads the token from the script
-elements whose `src` resolves to its own URL (the query is ignored), and
-ignores every marker and table without it, forged end comments included. It
-fails closed: when those elements announce different tokens, or none, nothing
-is bound. A page reached in place has its own token. The token is not logged.
-The page region's comments (`<!--ts& TOKEN page-->`, `<!--/ts& TOKEN-->`,
+elements whose `src` resolves to its own URL (the query is ignored), and ignores
+every marker and table without it, forged end comments included. It fails
+closed: when those elements announce different tokens, or none, nothing is
+bound. A page reached in place has its own token. The token is not logged. The
+page region's comments (`<!--ts& TOKEN page-->`, `<!--/ts& TOKEN-->`,
 `ui.PageRegion`) carry it too: visitor text cannot form a comment, and markup
 without the token is no region, so content cannot move where the region a
-navigation replaces begins or ends. The frame digest
-(`data-templstack-frame`) leaves the token and the nonce out and covers the
-layouts' output and their signals' values: a layout that renders anything
-else for the next page (another visitor's name after a sign-in) gives another
-digest, and the body is replaced.
+navigation replaces begins or ends. The frame digest (`data-templstack-frame`)
+leaves the token and the nonce out and covers the layouts' output and their
+signals' values: a layout that renders anything else for the next page (another
+visitor's name after a sign-in) gives another digest, and the body is replaced.
 [`internal/render/token.go`, `ui/render.go`, `browser/bind.js`, `browser/signalTable.js`]
 
 Your job:
@@ -406,8 +422,10 @@ containing `src`, `uri` or `url`; case and a `data-` or namespace prefix are
 ignored [`internal/render/url.go`: `URLAttr`]) whose value is not
 relative and not `http`, `https`, `mailto` or `tel` is written as `#` by the
 server, and templ then checks that text by its own rules (it writes what it
-refuses as `about:invalid#TemplFailedSanitizationURL`). The browser writes `#`
-on an update; on the first run it keeps what the server rendered. A reactive
+refuses as `about:invalid#TemplFailedSanitizationURL`). The browser applies
+the same two passes on an update, so it shows what the server renders for the
+same value (not for `ping`, which templ does not sanitize as a URL); on the
+first run it keeps what the server rendered. A reactive
 `srcset` or `imagesrcset` is refused: `Attr` panics on the server and the
 browser skips the binding.
 Reactive attributes named `srcdoc`, `on...` or `data-ts-...` are refused, and
@@ -423,75 +441,11 @@ for that value. Use them only for text you wrote or sanitized yourself.
 
 ## Snapshots
 
-A snapshot (`Snapshot`, `docs/reactivity.md`) stores its value in the tab's
-session storage until the tab closes, readable by any script of the origin and
-by anyone at the computer: never a password, a token or a secret. A restored
-value is input like any other: the record is decoded strictly (build, URL,
-declared types, the codec's limits) and a part that does not fit is ignored,
-but what a procedure or a shard does with the value is checked on the server.
-
-Snapshots belong to one visitor. Every page carries on the framework's script
-element `data-templstack-visitor`, a tag of its visitor: the first 16
-hexadecimal digits of the SHA-256 of a fixed prefix and the session's id
-(itself the SHA-256 of the session's token), absent without a session. It is
-not a secret and neither the token nor the id can be derived from it; it
-changes with `StartSession` and `EndSession`. Each record carries the tag of
-the page that stored it and is restored only into a page of the same tag; a
-page of another tag, shown in place or loaded as a document, drops every
-record at once, so a draft typed before a sign-out never reaches the next
-visitor of the tab. The tag does not mark the session read: a page answers
-`Cache-Control: private, no-cache` as before. A page a shared cache may keep
-(a `Cache-Control` the application set before the page's handler, holding
-neither `private` nor `no-store`) carries the unknown tag `?` whatever the
-session: no visitor's tag is served to others, and on that page the runtime
-stores and restores nothing and keeps the records. A `Cache-Control` changed
-after the render (a wrapper that rewrites the header as it is written) is not
-seen: set it before the page's handler, and never render with a session
-cookie a page a shared cache may keep.
-
-An application that keeps its sessions by a cookie of its own gets no tag from
-the framework: its visitors share one. Call `ui.SnapshotVisitor(ctx, id)` in
-its middleware with the session's id (only a digest reaches the page), or keep
-no per-visitor text in a `Snapshot`. The digest is unsalted and readable by
-every script of the page, so the id must be bound to the session and not
-guessable: a random session id that changes at each sign-in, never a user id
-or an email, which a table of digests reverses.
-
-```go
-id := sessionIDFromMyCookie(r) // random, new at each sign-in
-ui.SnapshotVisitor(r.Context(), id)
-```
-
-In development mode a page that declares a `Snapshot` for a request with
-cookies but no session of `ui.StartSession` and no call of
-`ui.SnapshotVisitor` is reported once in the log, naming `ui.SnapshotVisitor`.
-
-The tag follows the session's cookie, not the application's store: a session
-ended only in the store (it expired, "sign out everywhere") leaves the cookie
-and so the tag as they were. A guard that finds the session's id unknown calls
-`ui.EndSession(ctx)`, which deletes the cookie and changes the tag, or
-`ui.SnapshotVisitor(ctx, "")` for a cookie of the application's own.
-
-Never bind a password field to a snapshot: the generator does not refuse it,
-and the value would sit in the tab's storage.
-
-A restored value is set as any change: an effect that saves a draft
-(autosave) sends it again after a restore, under the account of the page it
-was restored into, which the tag makes the same visitor's.
+`docs/securitystorage.md`, "Snapshots".
 
 ## Storage signals
 
-A storage signal (`LocalStorage`, `SessionStorage`, `docs/storedstate.md`)
-keeps its value in the browser's storage, readable and writable by any script
-of the origin, an injected one included, and by anyone at the computer: never
-a password, a token or a secret, and personal data only where it may stay on
-the computer (`SessionStorage` ends with the tab; scripts read it all the
-same).
-The visitor controls the value: wherever the server receives it (a shard or
-procedure argument) it is input, decoded into the declared type within the
-codec's limits, and the application checks the rest (known ids, counts, never
-a price). Storage belongs to the browser profile, not to the account: clear at
-sign-out what should not stay.
+`docs/securitystorage.md`, "Storage signals".
 
 ## URL state and path parameters
 
@@ -609,6 +563,23 @@ default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img
 
 The rules: `docs/sessions.md`, "Security" [`ui/cookie.go`, `ui/session.go`].
 
+Four calls have a size limit, and a value from a visitor (a form field, a
+query, a header) must be bounded before the call, as the application's own
+check, not left to the call:
+
+| Call | Limit | Beyond it |
+|---|---|---|
+| `ui.SetCookie` | name with its prefix and encoded value, 4000 bytes together | panic, a logged 500 |
+| `ui.Flash` | kind 32 bytes, text 1024 bytes of UTF-8 | panic, a logged 500 |
+| `cx.Emit` | detail 256 bytes, name 64, 8 events | the call fails with a logged 500 |
+| `cx.Redirect` | destination 4096 bytes, `ui.LocalPath` checks it | 414, unlogged |
+
+The encoded value of a cookie is longer than the text (`url.QueryEscape`).
+`examples/language` and `examples/forms` refuse a note or a name that is too
+long with `ui.Invalid` or an unchanged page; `examples/field_component` does the same
+for a name, `examples/form_rows` bounds its rows and amounts [`ui/cookie.go`,
+`ui/flash.go`, `ui/emit.go`, `ui/redirect.go`].
+
 ## Forms
 
 `docs/forms.md` [`ui/form.go`, `ui/formserve.go`, `internal/render/formvalues.go`].
@@ -650,12 +621,19 @@ The rules: `docs/sessions.md`, "Security" [`ui/cookie.go`, `ui/session.go`].
 - Reflection: errors and values are written by templ's escaping on the
   server and as text in the browser; the JSON answer holds only the
   messages, never submitted values. An `<input type="password">` never
-  gets a value from `f.Field`. Name a password with `ui.Sensitive` too:
-  `f.Values` gives it zeroed after a failure, and the runtime empties its
-  control, and a signal bound to it, after a 422 in place and after
-  `cx.Stay(ui.KeepValues)` (`docs/forms.md`). Without it, `f.Values` returns
-  the password too:
-  never write it back into the page.
+  gets a value from `f.Field`, and its field is sensitive as if named with
+  `ui.Sensitive` (`docs/formfields.md`): `f.Values` gives it zeroed after a
+  failure, and the runtime empties its control, and a signal bound to it,
+  after a 422 in place and after `cx.Stay(ui.KeepValues)`
+  (`docs/forms.md`). Name a password written in the explicit style, or
+  whose `type` comes from attributes passed in, with `ui.Sensitive`;
+  without it, `f.Values` returns the password too:
+  never write it back into the page. While the browser renders views
+  (development, or `ui.ServerNavigation(false)`) the page of a failed
+  document submission also holds, in its table, every text sent but those
+  of sensitive, stored and file fields and of password inputs: never a
+  password, in no snapshot or history state either (`docs/pageviews.md`,
+  "What a view publishes").
 - Double submit: the runtime ignores a submit while one of the form is under
   way. Without JavaScript two posts can arrive; a function that must not run
   twice keeps its own key.
@@ -702,7 +680,7 @@ The rules: `docs/sessions.md`, "Security" [`ui/cookie.go`, `ui/session.go`].
   not see: declare state unconditionally and decide what to show with it.
 - Every server behind one address must run the byte-identical executable,
   and a rollout needs session affinity or an atomic cut-over: servers of two
-  builds refuse each other's pages (`docs/server.md`, Deploying). A server
+  builds refuse each other's pages (`docs/deploying.md`). A server
   that cannot read its executable warns once and builds from the browser's
   files only.
 - A tab reloads at most twice within a minute for stale pages, whatever the
@@ -712,44 +690,7 @@ The rules: `docs/sessions.md`, "Security" [`ui/cookie.go`, `ui/session.go`].
 
 ## Service worker
 
-`docs/serviceworker.md` [`ui/serviceworker.go`, `browser/workerCache.js`,
-`browser/workerRemove.js`, `browser/workerRegister.js`].
-
-- Off unless the application wraps its handler with the tree's `ServiceWorker`
-  (`ui.ServiceWorker` without route trees).
-- Nothing private in a cache by default: the built-in worker caches only the
-  framework's files of the build and the paths of `PublicFiles`, fetches
-  those without cookies and past the HTTP cache (`no-store`: a revalidation
-  could hand over a body stored with cookies), and refuses a listed path answered as a page, a
-  redirect, `no-store`, `private` or `Vary` naming `Cookie` or
-  `Authorization`. Pages, `POST` answers, the runtime's requests (calls,
-  shard renders, streams, page fetches and prefetches), range requests and
-  other origins never meet its cache. A worker of your own decides for
-  itself: caching pages keeps a signed-in visitor's pages in the browser.
-- The framework's files go into the cache with their Subresource Integrity
-  value, and the runtime's modules are served from it only to pages of the
-  worker's build, so a deploy never mixes builds in one page.
-- A worker controls every path of the host (scheme, name and port), other
-  applications behind the same domain included, until it is replaced. It is
-  served only by the framework, at the one path
-  `/_templstack/serviceWorker.js`, with `Service-Worker-Allowed: /`, so
-  content cannot plant one. Removing the wrapper and deploying replaces it
-  with a worker that deletes the site's caches and unregisters, at each
-  visitor's next page load; `Clear-Site-Data: "cache", "storage"` is the last
-  resort. The removing worker deletes all of the origin's Cache Storage:
-  also caches of page scripts, other workers or other applications on the
-  same host, and in development those of other projects on the same
-  `localhost` port; not IndexedDB, local or session storage, or cookies.
-- Content security policy: registration is checked against `worker-src`,
-  which falls back to `script-src`. Under the policy of `examples/csp/`
-  (`script-src 'nonce-N' 'strict-dynamic'`, `default-src 'none'`, also sent
-  with the worker) headless Chrome registers and runs the worker: a
-  registration is a script request no parser made, which `'strict-dynamic'`
-  admits; `worker-src 'none'` blocks it, and the runtime reports it once in
-  the console (`TestServiceWorkerUnderNoncePolicy`,
-  `browser/e2e/serviceworker_e2e_test.go`). Firefox and Safari were not tested:
-  add `worker-src 'self'` to say it explicitly. A policy sent with the
-  worker's answer applies inside it; its fetches need `connect-src 'self'`.
+`docs/securitystorage.md`, "Service worker".
 
 ## Kept elements
 
@@ -766,26 +707,26 @@ user HTML (or prefix ids; `ElementByID` acts on the first element of its id,
 as first shown, and list in `Keep(...)` no `data-*` name your own scripts read
 as an address or as code.
 
-## Shard polling, timing and live shards
+## Shard polling, timing, live shards and resources
 
 `docs/shardoptions.md`, "Polling: load and sessions", `docs/liveshards.md`, "Who
 may listen". `ui.Every` is at least 1 s; a poll or live refresh carries the
 session cookie and passes the shard's middleware, so a store that extends a
 session on each use keeps it alive; option words carry the page's token, so
 data cannot add a poll. A live connection keeps a name only past its tree
-check and middleware; a live shard's frames carry names, never content, to
-every listener (server events and attached streams carry content: "Server
-events", "Streams").
-A live shard whose content belongs to one visitor takes `ui.Audience`, and
+check and middleware; frames of live shards and resources carry names, never
+content (server events and streams do). A live resource's frame
+makes each page ask its endpoint again, with the visitor's session, through
+its middleware (`docs/resources.md`, "Live", "Security").
+Content of one visitor takes `ui.Audience`, and
 `ui.InvalidateFor` frames only that audience's connections: other visitors
 learn nothing, not even the timing, except at the bound: a shard keeps at
 most 100 000 generations of its audiences, and its other pages can tell
 when that bound was reached, once per 100 000 fresh audiences. Call
 `ui.InvalidateFor` only for audiences that exist, never for a string a
 visitor chose. The audience comes from `fn` on the server, never from the
-browser, and every generation is random, so the gaps between them count no
-one's invalidations. Without `ui.Audience`, every listener learns when the
-shard changed (`docs/liveshards.md`, "Audiences").
+browser; generations are random, so their gaps count no one's
+invalidations. Without `ui.Audience`, every listener learns when it changed.
 
 ## Redirects, failures, paths and error reports
 

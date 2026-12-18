@@ -13,11 +13,9 @@ import { maxSets, resource, resourceCache } from "../resource.js";
 import { parseCaptureType } from "../wire.js";
 import { makeDocument } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
-import { button, item, page0, resourcePage, respond, seen, text } from "./resourceFake.mjs";
+import { button, click, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";
 
-const posts = "posts.list";
 const filled = { r: [[posts, ["1"], "t", "first"]] };
-const click = (p, i = 0) => p.html.querySelectorAll("button")[i].dispatch("click");
 
 // listPage shows posts at page (signal 0), its pending and failed state, and
 // a button to the next page.

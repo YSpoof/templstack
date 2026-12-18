@@ -9,18 +9,24 @@
 // a page wants go out in one request per name once the update is over
 // (whenFlushed), or once the resource's debounce passed without a new want;
 // those no binding shows by then are dropped. A refresh, from a handler or
-// a mutation's answer, asks again for every set the page shows.
+// a mutation's answer, asks again for every set the page shows; a mutation
+// that declares the resource (ui.Refreshes) sends those sets with it, and
+// the items its answer carries land instead (rideResources). A live
+// resource (ui.Live) is named on the page's live connection (live.js): a
+// frame of it, or a fill that brings another generation, asks again,
+// quietly (liveRefresh).
 
 import { follow } from "./expr.js";
 import { announceFailure } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { awaitRun } from "./device.js";
 import { isShardName } from "./policy.js";
+import { joinLiveResource } from "./live.js";
 import { failure, post, redirectOf } from "./procedure.js";
 import { NotYet, bookkeeping, computed, observed, runtimeState, signal, untracked, whenFlushed } from "./reactive.js";
 import { optionLimits } from "./shardMarker.js";
 import { keyOf, reportSkipped } from "./signalTable.js";
-import { staleAnswer, staleText } from "./stale.js";
+import { refusalText } from "./stale.js";
 import { check, decodeTyped, encodeArgument } from "./wire.js";
 
 const resourcePath = "/_templstack/resource/";
@@ -68,6 +74,7 @@ export const resourceCache = (page, root, fetch) => {
     for (const state of cache.names.values()) {
       clearTimeout(state.timer);
       state.timer = null;
+      liveEnded(state);
       for (const entry of state.entries.values()) for (const waiter of entry.waiters.splice(0)) waiter.reject(left);
     }
   });
@@ -82,14 +89,18 @@ const released = () => Object.assign(new Error("templstack: the resource's page 
 
 /**
  * stateOf returns the state of resource name in cache: its entries, key ->
- * { key, args, cell, version, waiting, forced, waiters }; queued, the
+ * { key, args, cell, version, waiting, counted, forced, waiters }; queued, the
  * entries for the next request; lost, the entries a failure left without a
  * value; the debounce timer; later, the work asked for once the update is
  * over ("send", "sweep"); calls, the number of entries waiting for an
  * answer, and failed, the text of the last failure, which every reader of
  * the name shares (Pending, Failed). words are the options of the first
- * capture, null before one. refreshed is the cache's count of refreshes at
- * the name's last one (resourceStamp).
+ * capture, null before one; view the object translated code uses
+ * (resource), null before one. refreshed is the cache's count of refreshes at
+ * the name's last one (resourceStamp). riding counts the mutations under
+ * way whose rides include sets of the name (rideResources). gen is the
+ * generation of a live resource the page holds, null before one is known;
+ * live its live refresh's state (liveOf), null before one.
  */
 const stateOf = (cache, name) => {
   let state = cache.names.get(name);
@@ -101,6 +112,7 @@ const stateOf = (cache, name) => {
     words: null,
     debounce: 0,
     refreshed: 0,
+    riding: 0,
     entries: new Map(),
     queued: new Set(),
     lost: new Set(),
@@ -110,6 +122,8 @@ const stateOf = (cache, name) => {
     failed: runtimeState(signal("")),
     pending: computed(() => calls.get() > 0, `resource ${name}`),
     view: null,
+    gen: null,
+    live: null,
   };
   cache.names.set(name, state);
   return state;
@@ -123,7 +137,7 @@ const entryOf = (state, args) => {
   const key = keyOf(args);
   let entry = state.entries.get(key);
   if (entry === undefined) {
-    entry = { key, args, cell: signal(none), version: 0, waiting: false, forced: false, waiters: [] };
+    entry = { key, args, cell: signal(none), version: 0, waiting: false, counted: false, forced: false, waiters: [] };
     state.entries.set(key, entry);
   }
   return entry;
@@ -135,13 +149,15 @@ const count = (state, n) => bookkeeping(() => state.calls.set(state.calls.get() 
 /**
  * want queues entry for the next request of its name: once the update is
  * over, or now (a handler's fetch, a refresh), else after the debounce,
- * restarted by each new want.
+ * restarted by each new want. A quiet want (liveRefresh) does not count in
+ * Pending().
  */
-const want = (state, entry, now = false) => {
+const want = (state, entry, now = false, quiet = false) => {
   if (state.cache.controller.signal.aborted) return;
   state.lost.delete(entry);
-  if (!entry.waiting) {
-    entry.waiting = true;
+  entry.waiting = true;
+  if (!quiet && !entry.counted) {
+    entry.counted = true;
     count(state, 1);
   }
   state.queued.add(entry);
@@ -157,7 +173,11 @@ const want = (state, entry, now = false) => {
 const settle = (state, entry) => {
   if (!entry.waiting) return;
   entry.waiting = false;
-  count(state, -1);
+  if (entry.counted) {
+    entry.counted = false;
+    count(state, -1);
+  }
+  liveSettled(state, entry);
 };
 
 /**
@@ -287,34 +307,32 @@ const request = async (state, sets) => {
       if (!signal.aborted) for (const s of sent) if (current(s)) fail(state, s[0], stop);
       return;
     }
-    settleAll(state, sent.filter(current), outcome.items.filter((_, i) => current(sent[i])));
+    settleAll(state, sent.map(([entry], i) => [entry, outcome.items[i]]).filter((_, i) => current(sent[i])));
   } catch (error) {
     // Nothing above should throw; if it does, no set is left waiting.
-    const left = sent.filter(current);
-    if (!signal.aborted) settleAll(state, left, left.map(() => ({ error: failed(name, "malformed response", 0, error) })));
+    if (!signal.aborted) settleAll(state, sent.filter(current).map(([entry]) => [entry, { error: failed(name, "malformed response", 0, error) }]));
   } finally {
     done();
   }
 };
 
 /**
- * settleAll ends the sets sent, each [entry, version], with their items,
- * { value } or { error }: values land, failures set Failed() of the name
- * and announce templstack:error, a success clears it.
+ * settleAll ends the sets of settled, each [entry, item], item { value }
+ * or { error }: values land, failures set Failed() of the name and
+ * announce templstack:error, a success clears it.
  */
-const settleAll = (state, sent, items) => {
+const settleAll = (state, settled) => {
   let failure = null;
   let landed = false;
-  items.forEach((item, i) => {
-    const [entry] = sent[i];
+  for (const [entry, item] of settled) {
     if (item.error === undefined) {
       landed = true;
       land(state, entry, item.value);
-      return;
+      continue;
     }
     failure = item.error;
     fail(state, entry, item.error);
-  });
+  }
   trim(state);
   if (failure !== null) {
     bookkeeping(() => state.failed.set(failure.short));
@@ -341,7 +359,7 @@ const answer = async (cache, name, sets, signal) => {
   } catch (error) {
     return all(failed(name, "network", 0, error));
   }
-  if (!response.ok) return all(failed(name, staleAnswer(response) ? staleText : `status ${response.status}`, response.status));
+  if (!response.ok) return all(failed(name, refusalText(response), response.status));
   const to = redirectOf(response);
   if (to !== null) return { redirect: to };
   let items;
@@ -351,48 +369,162 @@ const answer = async (cache, name, sets, signal) => {
   } catch (error) {
     return all(failed(name, "malformed response", response.status, error));
   }
-  return {
-    items: items.map((item) => {
-      if (Array.isArray(item) && item.length === 1 && Number.isInteger(item[0]) && item[0] >= 400 && item[0] <= 599) {
-        return { error: failed(name, `status ${item[0]}`, item[0]) };
-      }
-      try {
-        return { value: decodeTyped(item) };
-      } catch (error) {
-        return { error: failed(name, "malformed response", response.status, error) };
-      }
-    }),
-  };
+  return { items: items.map((item) => outcomeOf(name, item, response.status)) };
+};
+
+/**
+ * outcomeOf returns what the item of a set of resource name says, in an
+ * answer of status: { value }, or { error } for [STATUS] or an item that
+ * does not decode.
+ */
+const outcomeOf = (name, item, status) => {
+  if (Array.isArray(item) && item.length === 1 && Number.isInteger(item[0]) && item[0] >= 400 && item[0] <= 599) {
+    return { error: failed(name, `status ${item[0]}`, item[0]) };
+  }
+  try {
+    return { value: decodeTyped(item) };
+  } catch (error) {
+    return { error: failed(name, "malformed response", status, error) };
+  }
 };
 
 /**
  * refresh asks again for every entry of state the page shows or a handler
- * waits for, now, and drops the others: an answer under way for one is
- * ignored.
+ * waits for, now, but those of skip, and drops the others: an answer under
+ * way for one is ignored. It returns the entries it asked for; quiet ones
+ * do not count in Pending().
  */
-const refresh = (state) => {
+const refresh = (state, skip = new Set(), quiet = false) => {
   state.refreshed = ++state.cache.refreshes;
+  const asked = [];
   for (const entry of [...state.entries.values()]) {
     if (!wanted(entry)) {
       forget(state, entry);
       continue;
     }
+    if (skip.has(entry)) continue;
     entry.version++;
-    want(state, entry, true);
+    want(state, entry, true, quiet);
+    asked.push(entry);
   }
+  return asked;
+};
+
+/**
+ * liveOf returns the live state of state, a live resource's, made on first
+ * use: member, what the page's live registry holds of it (live.js); sent,
+ * the entries the live refresh under way asked for, null for none; done,
+ * what that refresh calls when they settled; again, null, or the entries
+ * to skip in the refresh that follows it; held, whether one was asked for
+ * while a mutation rides the name (liveRefresh).
+ */
+const liveOf = (state) => {
+  state.live ??= {
+    member: {
+      name: state.name,
+      start: null, // asks before the shards: it holds no place in the document
+      get gen() {
+        return state.gen ?? 0;
+      },
+      set gen(gen) {
+        state.gen = gen;
+      },
+      failed: () => untracked(() => state.failed.get()) !== "",
+      pushed: (done) => liveRefresh(state, done),
+    },
+    sent: null,
+    done: null,
+    again: null,
+    held: false,
+  };
+  return state.live;
+};
+
+/**
+ * liveRefresh asks again, quietly, for the sets of state the page shows,
+ * but those of skip, for a frame of the live connection or a fill that
+ * brought another generation: Pending() does not show it, Failed() and
+ * templstack:error do. One is under way per name at a time: one asked for
+ * meanwhile follows it, once. One asked for while a mutation rides the
+ * name waits for its answer, which may carry that generation
+ * (refreshResources). done is called when the sets it asked for settled,
+ * at once when it asked for none, follows one under way or waits, or when
+ * the page was left.
+ */
+const liveRefresh = (state, done, skip = new Set()) => {
+  // A page that was left asks nothing, and nothing of it settles any more.
+  if (state.cache.controller.signal.aborted) {
+    done();
+    return;
+  }
+  const live = liveOf(state);
+  if (state.riding > 0) {
+    live.held = true;
+    done();
+    return;
+  }
+  if (live.sent !== null) {
+    followLive(live, skip);
+    done();
+    return;
+  }
+  const sent = refresh(state, skip, true);
+  if (sent.length === 0) {
+    done();
+    return;
+  }
+  live.sent = new Set(sent);
+  live.done = done;
+};
+
+/**
+ * followLive asks for one more live refresh after the one under way,
+ * skipping the entries both skip.
+ */
+const followLive = (live, skip) => {
+  live.again = live.again === null ? skip : new Set([...live.again].filter((entry) => skip.has(entry)));
+};
+
+/**
+ * liveSettled notes that entry of state settled: the live refresh that
+ * asked for it ends with its last entry, and the one asked for meanwhile
+ * follows.
+ */
+const liveSettled = (state, entry) => {
+  const live = state.live;
+  if (live === null || live.sent === null || !live.sent.delete(entry) || live.sent.size > 0) return;
+  const { done, again } = live;
+  Object.assign(live, { sent: null, done: null, again: null });
+  if (again === null) done();
+  else liveRefresh(state, done, again);
+};
+
+/**
+ * liveEnded ends the live refresh under way of state, whose page was
+ * left: its entries never settle.
+ */
+const liveEnded = (state) => {
+  const done = state.live?.done ?? null;
+  if (done === null) return;
+  Object.assign(state.live, { sent: null, done: null, again: null });
+  done();
 };
 
 /**
  * readEntry reads a captured resource's payload entry: NAME, or [NAME,
- * "debounce=MS"] for a resource declared with ui.Debounce.
+ * WORD...] with "debounce=MS" for a resource declared with ui.Debounce,
+ * then "live" for one declared with ui.Live.
  */
 const debounceWord = /^debounce=([1-9][0-9]{0,15})$/;
 const readEntry = (entry) => {
-  if (isShardName(entry)) return { name: entry, words: "", debounce: 0 };
-  const word = Array.isArray(entry) && entry.length === 2 && isShardName(entry[0]) && typeof entry[1] === "string" ? debounceWord.exec(entry[1]) : null;
-  const ms = Number(word?.[1]);
-  check(word !== null && ms >= optionLimits.debounceMinMs && ms <= optionLimits.debounceMaxMs, () => `resource expected, got ${JSON.stringify(entry)}`);
-  return { name: entry[0], words: entry[1], debounce: ms };
+  if (isShardName(entry)) return { name: entry, words: "", debounce: 0, live: false };
+  const [name, ...words] = Array.isArray(entry) ? entry : [null];
+  const live = words.at(-1) === "live";
+  const options = live ? words.slice(0, -1) : words;
+  const ms = options.length === 1 && typeof options[0] === "string" ? Number(debounceWord.exec(options[0])?.[1]) : 0;
+  const debounced = options.length === 0 || (ms >= optionLimits.debounceMinMs && ms <= optionLimits.debounceMaxMs);
+  check(isShardName(name) && words.length > 0 && options.length <= 1 && debounced, () => `resource expected, got ${JSON.stringify(entry)}`);
+  return { name, words: words.join(" "), debounce: ms, live };
 };
 
 /** resourceName returns the name of a captured resource's payload entry. */
@@ -418,12 +550,18 @@ export const resourceName = (entry) => readEntry(entry).name;
  * Failed(), and a retry is a handler that calls Refresh() (refresh), which
  * asks again for every set the page shows. A second capture of the name
  * with other options is refused, as a procedure's with another policy.
+ *
+ * A live resource's capture names it on the page's live connection until
+ * the capture's owner is released. Only the page's own cache joins, whose
+ * requests go through the page's loading fetch: a view check's scratch
+ * cache (blockPage.js) asks nothing and never does.
  */
 export const resource = (captured, ctx) => {
-  const { name, words, debounce } = readEntry(captured);
+  const { name, words, debounce, live } = readEntry(captured);
   const state = stateOf(ctx.resources, name);
   if (state.words === null) Object.assign(state, { words, debounce });
   check(state.words === words, () => `resource ${name} has the options ${JSON.stringify(state.words)} on this page, not ${JSON.stringify(words)}`);
+  if (live && ctx.resources.fetch === ctx.loadFetch) joinLiveResource(ctx, ctx.resources.root, liveOf(state).member);
   state.view ??= {
     get: (...args) => {
       const entry = entryOf(state, args.map(encodeArgument));
@@ -468,10 +606,16 @@ export const resourceStamp = (ctx) => ctx.resources.refreshes;
  * overwrites the entry of its set, the server's newer truth: an answer
  * under way for it is ignored. An entry whose value does not decode is
  * reported and skipped.
+ *
+ * Then each live resource takes the generation of member l, unless
+ * skipped by the stamp; one that held another generation asks again for
+ * the sets it shows that the fill did not bring, one whose last request
+ * failed for all (liveRefresh), once the bindings the fill is for ran: it
+ * changed since the page read it.
  */
 export const fillResources = (ctx, table, stamp = resourceStamp(ctx)) => {
   if (table.problem !== null) return;
-  const filled = new Set();
+  const filled = new Map(); // state -> the entries filled
   for (const [name, args, ...result] of table.resources) {
     try {
       const decoded = decodeTyped(result);
@@ -481,12 +625,22 @@ export const fillResources = (ctx, table, stamp = resourceStamp(ctx)) => {
       entry.version++;
       state.queued.delete(entry);
       land(state, entry, decoded);
-      filled.add(state);
+      if (!filled.has(state)) filled.set(state, new Set());
+      filled.get(state).add(entry);
     } catch (error) {
       reportSkipped(`templstack: result of resource ${name} in the signal table skipped`, error);
     }
   }
-  for (const state of filled) trim(state);
+  for (const state of filled.keys()) trim(state);
+  for (const [name, gen] of table.live ?? []) {
+    const state = stateOf(ctx.resources, name);
+    if (state.refreshed > stamp) continue;
+    const held = state.gen;
+    state.gen = gen;
+    // Once the bindings the fill is for have read what they show.
+    if (untracked(() => state.failed.get()) !== "") queueMicrotask(() => liveRefresh(state, () => {}));
+    else if (held !== null && held !== gen) queueMicrotask(() => liveRefresh(state, () => {}, filled.get(state)));
+  }
 };
 
 /**
@@ -501,14 +655,119 @@ export const dropUnobserved = (ctx) => {
   }
 };
 
+const utf8 = new TextEncoder();
+
 /**
- * refreshResources refreshes the resources names on the page of ctx, the
- * names of a mutation's X-Templstack-Resources: one request per name. A
- * name the page holds nothing of is ignored.
+ * rideResources returns the rides of a mutation that declares the
+ * resources names, sent with it when it leaves: each set of theirs the
+ * page of ctx shows or a handler waits for, in the order of names and of
+ * the sets, at most maxSets, whose text, [NAME, ARGS], fits room bytes as
+ * measure counts it (UTF-8 by default); a set left out is asked for after
+ * the answer. Each ride is { name, state, entry, text, stamp }, stamp the
+ * cache's count of refreshes when it left. The rides end with the
+ * mutation's answer (refreshResources) or without one (releaseReads).
  */
-export const refreshResources = (ctx, names) => {
+export const rideResources = (ctx, names, room, measure = (text) => utf8.encode(text).length) => {
+  const rides = [];
+  const stamp = resourceStamp(ctx);
   for (const name of names) {
     const state = ctx.resources.names.get(name);
-    if (state !== undefined) refresh(state);
+    for (const entry of state?.entries.values() ?? []) {
+      if (rides.length === maxSets) break;
+      const text = JSON.stringify([name, entry.args]);
+      const bytes = measure(`${text},`);
+      if (!wanted(entry) || bytes > room) continue;
+      room -= bytes;
+      rides.push({ name, state, entry, text, stamp });
+    }
   }
+  for (const state of new Set(rides.map((ride) => ride.state))) state.riding++;
+  return rides;
 };
+
+/**
+ * readsText is the JSON array of rides, the value of a call's "resources"
+ * and of a submission's pair _resources.
+ */
+export const readsText = (rides) => `[${rides.map((ride) => ride.text).join(",")}]`;
+
+/**
+ * takeLive returns [the answer body without its member live, the member]:
+ * the generations of the live resources whose items ride in a mutation's
+ * answer, [[NAME, GEN]...], each name once, GEN from 1 to 2^53 - 1, only
+ * beside "resources"; [] without it. It throws for any other value.
+ */
+export const takeLive = (body) => {
+  if (body === null || typeof body !== "object" || !Object.hasOwn(body, "live")) return [body, []];
+  const { live, ...rest } = body;
+  const valid = (pair) => Array.isArray(pair) && pair.length === 2 && isShardName(pair[0]) && Number.isSafeInteger(pair[1]) && pair[1] >= 1;
+  const once = Array.isArray(live) && new Set(live.map((pair) => pair?.[0])).size === live.length;
+  if (!Object.hasOwn(rest, "resources") || !once || live.length === 0 || !live.every(valid)) throw new Error("malformed member live");
+  return [rest, live];
+};
+
+/**
+ * refreshResources refreshes the resources names on the page of ctx, the
+ * names of a mutation's X-Templstack-Resources, once its answer was read:
+ * rides are those the mutation sent, items the answer's, one per ride
+ * (none when it carries none; null for a set it did not run), live the
+ * answer's generations (takeLive). The item of a ride of a refreshed name
+ * lands, a value or a failure as its own request's would, unless the set
+ * left the cache or its name was refreshed since the ride left (that
+ * request is newer than the mutation's). A name that landed holds the
+ * answer's generation, as after a fill (member l): a frame of it asks
+ * nothing. A live refresh held while the mutation ran (liveRefresh) is
+ * settled by the generation it was for; otherwise it asks, once no
+ * mutation rides the name: with the name's refresh, every set shown, the
+ * landed ones too, else on its own. Then each name is refreshed as
+ * without rides, the landed sets left out: one request per name for the
+ * sets that did not ride. A name the page holds nothing of is ignored.
+ * Items that are not one per ride land none.
+ */
+export const refreshResources = (ctx, names, rides = [], items = [], live = []) => {
+  const gens = new Map(live);
+  const landed = new Map(); // state -> [entry, outcome] of the rides that land
+  rides.forEach((ride, i) => {
+    const { name, state, entry, stamp } = ride;
+    const item = items.length === rides.length ? items[i] : null;
+    if (item === null || !names.includes(name) || state.refreshed > stamp || state.entries.get(entry.key) !== entry) return;
+    entry.version++; // an answer under way for it is older
+    state.queued.delete(entry);
+    if (!landed.has(state)) landed.set(state, []);
+    landed.get(state).push([entry, outcomeOf(name, item, 200)]);
+  });
+  const skip = new Set();
+  for (const [state, list] of landed) {
+    const gen = gens.get(state.name);
+    if (gen !== undefined && state.live?.held === true) {
+      if (gen === state.gen) state.live.held = false; // the frame held was of this generation
+    } else if (gen !== undefined) state.gen = gen;
+    settleAll(state, list);
+    for (const [entry] of list) skip.add(entry);
+  }
+  const riding = new Set(rides.map((ride) => ride.state));
+  for (const state of riding) state.riding--;
+  // takeHeld ends a live refresh held on state once no mutation rides it,
+  // and tells whether there was one.
+  const takeHeld = (state) => {
+    if (state.riding > 0 || state.live?.held !== true) return false;
+    state.live.held = false;
+    return true;
+  };
+  for (const name of names) {
+    const state = ctx.resources.names.get(name);
+    if (state === undefined) continue;
+    const asked = takeHeld(state) ? new Set() : skip;
+    // A live refresh under way is followed by one more, after it: never two
+    // requests of a name at once.
+    if (state.live?.sent != null) followLive(state.live, asked);
+    else refresh(state, asked);
+  }
+  for (const state of riding) if (takeHeld(state)) liveRefresh(state, () => {});
+};
+
+/**
+ * releaseReads ends rides, those of a mutation that got no answer to land
+ * (a failure, a body without them): a live refresh held meanwhile asks.
+ */
+export const releaseReads = (rides) => refreshResources(null, [], rides);

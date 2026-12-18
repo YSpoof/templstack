@@ -1,0 +1,20 @@
+{
+  "cases": [
+    {"name": "one", "items": [{"s": "btn"}], "server": "<p class=\"btn\"></p>"},
+    {"name": "oneWithSpaces", "items": [{"s": "flash flash-error"}], "server": "<p class=\"flash flash-error\"></p>"},
+    {"name": "empty", "items": [], "server": "<p class=\"\"></p>"},
+    {"name": "emptyName", "items": [{"s": ""}], "server": "<p class=\"\"></p>"},
+    {"name": "emptyNameFirst", "items": [{"s": ""}, {"s": "a"}], "server": "<p class=\" a\"></p>"},
+    {"name": "allOff", "items": [{"kv": ["a", false]}, {"kv": ["b", false]}], "server": "<p class=\"\"></p>"},
+    {"name": "kv", "items": [{"s": "btn"}, {"kv": ["active", true]}, {"kv": ["muted", false]}], "server": "<p class=\"btn active\"></p>"},
+    {"name": "duplicates", "items": [{"s": "a"}, {"s": "b"}, {"s": "a"}], "server": "<p class=\"a b\"></p>"},
+    {"name": "offThenOn", "items": [{"kv": ["a", false]}, {"s": "b"}, {"kv": ["a", true]}], "server": "<p class=\"a b\"></p>"},
+    {"name": "onThenOff", "items": [{"s": "a"}, {"s": "b"}, {"kv": ["a", false]}], "server": "<p class=\"b\"></p>"},
+    {"name": "slice", "items": [{"ss": ["x", "y", "x"]}, {"s": "z"}], "server": "<p class=\"x y z\"></p>"},
+    {"name": "emptySlice", "items": [{"ss": []}], "server": "<p class=\"\"></p>"},
+    {"name": "classes", "items": [{"s": "a"}, {"classes": [{"kv": ["b", true]}, {"ss": ["c", "a"]}, {"classes": [{"kv": ["c", false]}]}]}], "server": "<p class=\"a b\"></p>"},
+    {"name": "escaping", "items": [{"s": "a\"b"}, {"s": "<i>&'"}], "server": "<p class=\"a&#34;b &lt;i&gt;&amp;&#39;\"></p>"},
+    {"name": "unicode", "items": [{"s": "café"}, {"kv": ["日本", true]}, {"s": "😀"}], "server": "<p class=\"café 日本 😀\"></p>"},
+    {"name": "spacesTwice", "items": [{"s": "a b"}, {"s": "a"}, {"s": "a b"}], "server": "<p class=\"a b a\"></p>"}
+  ]
+}

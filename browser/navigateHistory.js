@@ -4,7 +4,6 @@
 // runtime keeps one key per history entry and the scroll position of each.
 
 import { get, listen } from "./dom.js";
-import { navigateWith } from "./expr.js";
 import { createPages, remember } from "./navigatePage.js";
 import { submittedForm } from "./getForm.js";
 
@@ -155,6 +154,7 @@ export const installHistory = (document, startPage, patterns, options) => {
   let shownIndex = indexOf(markOf(history.state)) ?? 0;
   let currentKey = shownKey;
   const appKey = (href) => `app ${href}`;
+  const isAppKey = (key) => key.startsWith("app ");
   let shownUrl = pages.urlState.pageOf(location);
   const restored = markOf(history.state)?.scroll;
 
@@ -199,6 +199,13 @@ export const installHistory = (document, startPage, patterns, options) => {
   // entry, or the current one replaced, the signals set from url, the
   // scroll position kept, nothing fetched and no pending mark.
   const stateNavigate = (url, replacing) => {
+    // A navigation by a link or go still under way is left, as the
+    // Navigation API aborts it: its page, answered later, is not shown.
+    // (During a pending back or forward the address is another entry's.)
+    if (controller !== null && pages.urlState.pageOf(location) === shownUrl) {
+      controller.abort();
+      pages.end();
+    }
     save();
     const key = newKey();
     // The entry's order (add-view-transitions): the same on a replace, one
@@ -272,7 +279,7 @@ export const installHistory = (document, startPage, patterns, options) => {
         shownUrl = pages.urlState.pageOf(address);
         // Snapshots: the entry named, its values back on a traversal, inside
         // the transition's update so the new state is captured with them.
-        pages.snapshots.shown(key.startsWith("app ") ? null : key, address, traversal);
+        pages.snapshots.shown(isAppKey(key) ? null : key, address, traversal);
         // The region's scrollers as the window: kept when position is the
         // current one (data-templstack-noscroll).
         if (traversal || !position) pages.scrollRegion(swap, key, traversal);
@@ -301,50 +308,38 @@ export const installHistory = (document, startPage, patterns, options) => {
     }
   };
 
-  /**
-   * go is the navigation of ui.Go, ui.Replace and of the redirects of
-   * procedures and shards: in place for a page of the list, as a document
-   * otherwise. It resolves once the destination is shown or its load has
-   * started, to false when it was refused or the visitor kept the page at
-   * a leave guard's question; a redirect (redirect true) is never asked.
-   */
-  const go = async (to, { replace: replacing = false, external = false, redirect = false } = {}) => {
-    const route = pages.route(to, { external });
-    if (route === null) return false;
-    // A waiting write of URL state first: the question and the choice
-    // between a state change and a navigation see the address it makes.
-    pages.urlState.flush();
-    if (!pages.mayGo(route.url, redirect)) return false;
-    if (!route.inPlace) {
-      pages.loadDocument(route.url, replacing);
-      return;
-    }
-    pages.cancelHover();
-    await leave(route.url, undefined, replacing, null);
-  };
   // An entry the runtime made in place has an index above the one it came
   // from; one before it may be another document's, which the runtime cannot
   // see. On an entry of the application (its key starts with "app ") the
   // index is the last runtime entry's, not its own: what is before it is
   // unknown, so the destination is shown.
   const backIfAny = () => {
-    if (currentKey.startsWith("app ") || shownIndex === 0) return false;
+    if (isAppKey(currentKey) || shownIndex === 0) return false;
     history.back();
     return true;
   };
-  navigateWith({ go, back: () => history.back(), backIfAny, reload: pages.reload, refresh: () => pages.refresh(go) });
+  // ui.Go, ui.Replace and the redirects of procedures and shards
+  // (navigatePage.js serve) show a page of the list in place.
+  pages.serve((url, replacing) => leave(url, undefined, replacing, null), backIfAny);
+
+  /**
+   * follow takes over event, a click or a submission, and navigates to link,
+   * a link or a GET form as linkOf and submittedForm give them.
+   */
+  const follow = (event, link) => {
+    event.preventDefault();
+    pages.urlState.flush(); // as in go
+    const url = new URL(link.href);
+    // A leave guard asks first; kept, the page stays as it is.
+    if (!pages.mayGo(url)) return;
+    // data-templstack-noscroll: the destination is shown where the page is
+    // scrolled now; data-templstack-replace: it takes the current entry.
+    leave(url, link.noscroll ? here() : undefined, link.replace, link.element);
+  };
 
   listen(document, "click", (event) => {
     const link = pages.linkOf(event.target);
-    if (!link || !pages.handles(event, link)) return;
-    event.preventDefault();
-    pages.urlState.flush(); // as in go
-    // A leave guard asks first; kept, the page stays as it is.
-    if (!pages.mayGo(new URL(link.href))) return;
-    pages.cancelHover();
-    // data-templstack-noscroll: the destination is shown where the page is
-    // scrolled now; data-templstack-replace: it takes the current entry.
-    leave(new URL(link.href), link.noscroll ? here() : undefined, link.replace, link.element);
+    if (link !== null && pages.handles(event, link)) follow(event, link);
   });
 
   // A GET form to a page is followed in place as a link is, with the form
@@ -354,13 +349,7 @@ export const installHistory = (document, startPage, patterns, options) => {
   // cancels the submit comes too late.
   window.addEventListener("submit", (event) => {
     const form = submittedForm(event, document, location, pages.follows);
-    if (form === null) return;
-    event.preventDefault();
-    pages.urlState.flush(); // as in go
-    const url = new URL(form.href);
-    if (!pages.mayGo(url)) return;
-    pages.cancelHover();
-    leave(url, form.noscroll ? here() : undefined, form.replace, form.element);
+    if (form !== null) follow(event, form);
   });
 
   window.addEventListener("popstate", (event) => {

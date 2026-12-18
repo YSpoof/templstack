@@ -72,6 +72,18 @@ request per visible page (the same one its live shards and restarting
 streams use). A handler of a constant name (`on.Event("app:saved", ...)`)
 opens nothing.
 
+A view, and a block that renders again in the browser, write the handler
+as the server does, so a navigation the browser renders listens to the
+event as one the server renders (the live connection's names change in
+place). The generator reads the event's name from its handle: a package
+variable of the page's (or the block's) package set by `ui.NewEvent` with a
+constant name, in its declaration or in its one assignment in a `func
+init`, or a constant `ui.Event("name")`. Any other handle (one built by a
+function, one of another package) stops the view: "listens to the server
+event X, whose name the generator cannot read: declare it in the page's
+package as var X = ui.NewEvent("name", options), with a constant name, or
+set it so in a func init" (class `eventName` in `-explain=all`).
+
 The page dispatches each event as a `CustomEvent` that does not bubble on its
 window, its detail the text: the same event `cx.Emit` gives, so one handler
 hears both.

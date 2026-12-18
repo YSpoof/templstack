@@ -1,0 +1,11 @@
+app.go:6:1: remove ssr=true: it is the default
+app.go:9:1: //templstack:layout takes no word or one of root, bare: //templstack:layout root renders inside the root layout only, //templstack:layout bare with no layout above
+b.go:5:1: remove csr=true: it is the default
+c.go:5:1: ssr=false with csr=false: nothing would render the page; write one of them at most
+d.go:5:1: csr=false is written twice: write it once
+e.go:5:1: //templstack:page takes no word or one of root, bare: //templstack:page root renders inside the root layout only, //templstack:page bare with no layout above; and ssr=false or csr=false for its mode
+e.go:8:1: //templstack:page takes no word or one of root, bare: //templstack:page root renders inside the root layout only, //templstack:page bare with no layout above; and ssr=false or csr=false for its mode
+g.go:7:6: page G must be func(path parameters...) templ.Component
+h.go:7:6: page H must be func(path parameters...) templ.Component
+srv/srv.go:7:6: page S must be func(path parameters...) templ.Component
+srv/t.go:8:6: page T must be func(path parameters...) templ.Component

@@ -15,30 +15,23 @@ templ Components() {
 	{{ clicks := State(ctx, 0) }}
 	{{ open := State(ctx, false) }}
 	{{ dlg := Ref(ctx) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Components</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Components</h1>
-			@Panel("Two counters") {
-				@Counter("first", 3)
-				@Counter("second", -2)
-			}
-			@Panel("Shared components") {
-				<p>Clicks: <strong class="clicks">{ clicks.Get() }</strong>, dialog <strong class="state">{ If(open.Get(), "open", "closed") }</strong></p>
-				@kit.Button(on.Click(func() { clicks.Set(clicks.Get() + 1) }), "Add", open)
-				@kit.Button(on.Click(func() { open.Set(true); dlg.ShowModal() }), "Open", open)
-				@kit.Dialog(Join(dlg.Attr(), on.Close(func() { open.Set(false) }))) {
-					<p>A shared dialog, opened through this page's ref.</p>
-				}
-			}
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Components</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Components</h1>
+	@Panel("Two counters") {
+		@Counter("first", 3)
+		@Counter("second", -2)
+	}
+	@Panel("Shared components") {
+		<p>Clicks: <strong class="clicks">{ clicks.Get() }</strong>, dialog <strong class="state">{ If(open.Get(), "open", "closed") }</strong></p>
+		@kit.Button(on.Click(func() { clicks.Set(clicks.Get() + 1) }), "Add", open)
+		@kit.Button(on.Click(func() { open.Set(true); dlg.ShowModal() }), "Open", open)
+		@kit.Dialog(Join(dlg.Attr(), on.Close(func() { open.Set(false) }))) {
+			<p>A shared dialog, opened through this page's ref.</p>
+		}
+	}
 }
 
 // Panel is a component with children: what the caller writes between the

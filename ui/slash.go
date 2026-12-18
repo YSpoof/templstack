@@ -3,6 +3,7 @@ package ui
 import (
 	"net/http"
 
+	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/ui/internal/link"
 )
 
@@ -11,13 +12,16 @@ import (
 // 307 for another spelling, 308 for the other form of a page's address
 // (//templstack:slash). A GET or HEAD of the runtime's navigation in place
 // gets the framework's redirect answer with the page header, which the
-// runtime follows in place; any other request gets status with Location,
-// as http.Redirect writes it, so a submission keeps its method and body.
+// runtime follows in place, unless the form rule refuses to (a backslash
+// in the query, a destination over render.MaxDestination bytes); any other
+// request, and that one, gets status with Location, as http.Redirect
+// writes it, so a submission keeps its method and body and the runtime
+// loads the address as a document (an opaque redirect to its fetch).
 // Vary keeps a cache from giving one answer for the other.
 func routeRedirect(w http.ResponseWriter, r *http.Request, to string, status int) {
 	w.Header().Add("Vary", navigateHeader)
 	safe := r.Method == http.MethodGet || r.Method == http.MethodHead
-	if safe && navigates(r) {
+	if form, _ := render.RedirectForm(to); safe && navigates(r) && form != render.Refused {
 		writeRedirectAnswer(w, to, currentBuild())
 		return
 	}

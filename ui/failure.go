@@ -18,8 +18,10 @@ type Failure struct {
 	// "shard", "stream", "resource" (a request of a resource's endpoint;
 	// a resource read in a render fails the page), "form" (a form's submission), "middleware" for a middleware that handed a
 	// request on twice or with a context not derived from its own, or
-	// "live" for ui.Invalidate of a shard that is not live, outside
-	// development mode and tests, told with a nil request and status 0. A
+	// "live" for a misuse of ui.Invalidate, ui.InvalidateFor, ui.Emit or
+	// ui.EmitFor (a shard or resource that is not live, an event not
+	// declared, a refused audience or detail), outside development mode
+	// and tests, told with a nil request and status 0. A
 	// refused redirect destination, also one a middleware or a path rule
 	// answered with, takes the kind of the request: "procedure", "shard",
 	// "stream" or "resource" under AssetsPath, "page" otherwise.
@@ -56,7 +58,8 @@ var errorHook atomic.Pointer[func(*http.Request, Failure)]
 // line, in the order of the log. It is not told of an answer the
 // application chose (Redirect, Fail, NotFound), of a refused request or of
 // a client that went away. For kind "live" there is no request: r is nil,
-// and hook is called on the goroutine that called Invalidate.
+// and hook is called on the goroutine that called Invalidate, InvalidateFor,
+// Emit or EmitFor.
 //
 // hook runs after the whole answer is written, in the request's goroutine,
 // before the framework's handler returns: the client sees the end of the
@@ -185,8 +188,8 @@ func logFailure(r *http.Request, f Failure, message string, attrs ...any) {
 }
 
 // requestFailure is a failure of r with status 500 and err, of the kind
-// and name r's path gives: a procedure, shard or stream under its path,
-// a page otherwise.
+// and name r's path gives: a procedure, shard, stream or resource under
+// its path, a page otherwise.
 func requestFailure(r *http.Request, err error) Failure {
 	f := Failure{Kind: "page", Status: http.StatusInternalServerError, Err: err}
 	for _, e := range []struct{ path, kind string }{
@@ -199,8 +202,8 @@ func requestFailure(r *http.Request, err error) Failure {
 	return f
 }
 
-// tell calls the error hook, when there is one, with r and f. A panic of
-// the hook is logged and not reported.
+// tell calls the error hook, when there is one, with r, nil for a failure
+// without a request, and f. A panic of the hook is logged and not reported.
 func tell(r *http.Request, f Failure) {
 	hook := errorHook.Load()
 	if hook == nil {
@@ -208,7 +211,11 @@ func tell(r *http.Request, f Failure) {
 	}
 	defer func() {
 		if v := recover(); v != nil {
-			slog.ErrorContext(r.Context(), "ui: error hook panicked", "error", &panicError{value: v, stack: stack()})
+			ctx := context.Background()
+			if r != nil {
+				ctx = r.Context()
+			}
+			slog.ErrorContext(ctx, "ui: error hook panicked", "error", &panicError{value: v, stack: stack()})
 		}
 	}()
 	(*hook)(r, f)

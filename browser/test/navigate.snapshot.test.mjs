@@ -4,15 +4,10 @@
 // page store nothing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 import { bound, h } from "./fakeDom.mjs";
 import { start } from "./testStart.mjs";
-import { setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
-
-const settle = async () => {
-  for (let i = 0; i < 5; i++) await setImmediate();
-};
 
 const storage = () => {
   const items = new Map();

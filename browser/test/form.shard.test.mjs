@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, withWindow } from "./fakeDom.mjs";
-import { FakeFormData, SubmitEvent, response } from "./formFake.mjs";
+import { FakeFormData, SubmitEvent, json, response } from "./formFake.mjs";
 
 const exprs = {
   f: [
@@ -90,7 +90,6 @@ const page = (t, marker) => {
   return { doc, form, posts, shown, rerender, submit, answer };
 };
 
-const json = { "Content-Type": "application/json" };
 const rest = { pending: "no", sent: "0", error: "", failed: "", invalid: null };
 
 test("a form with a file in a shard rendered again during its upload shows the page's state", async (t) => {

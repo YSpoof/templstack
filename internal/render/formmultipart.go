@@ -93,13 +93,18 @@ func DecodeMultipartForm(form *multipart.Form, t reflect.Type, fields map[string
 
 // Shown returns a copy of the input in, a struct of a form's input, as a
 // page shows it again: its file fields, stored ones included, and its
-// sensitive fields cleared: nil or zero, and empty slices. The files are
+// sensitive fields cleared, a row's in every row: nil or zero, and empty
+// slices. The files are
 // removed once the submission is answered; a sensitive field is never
 // given back.
 func Shown(in reflect.Value, fields map[string]FormField) reflect.Value {
 	out := reflect.New(in.Type()).Elem()
 	out.Set(in)
 	for _, f := range fields {
+		if f.leaves != nil {
+			shownRows(out.FieldByIndex(f.index), f.leaves)
+			continue
+		}
 		if !f.isFile() && !f.stored && !f.sensitive {
 			continue
 		}
@@ -111,4 +116,25 @@ func Shown(in reflect.Value, fields map[string]FormField) reflect.Value {
 		field.SetZero()
 	}
 	return out
+}
+
+// shownRows zeroes, in a copy of rows, the slice of a row field, the
+// sensitive fields among leaves in every row (SetPassword), and leaves the
+// slice alone when none is.
+func shownRows(rows reflect.Value, leaves map[string]FormField) {
+	var sensitive []FormField
+	for _, leaf := range leaves {
+		if leaf.sensitive {
+			sensitive = append(sensitive, leaf)
+		}
+	}
+	if len(sensitive) == 0 || rows.Len() == 0 {
+		return
+	}
+	rows.Set(reflect.AppendSlice(reflect.MakeSlice(rows.Type(), 0, rows.Len()), rows))
+	for i := range rows.Len() {
+		for _, leaf := range sensitive {
+			rows.Index(i).FieldByIndex(leaf.index).SetZero()
+		}
+	}
 }

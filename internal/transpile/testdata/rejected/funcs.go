@@ -6,7 +6,7 @@ import (
 	"github.com/yspoof/templstack/ui"
 )
 
-// Bill has a method, which no expression can call.
+// Bill has methods (methods.go).
 type Bill struct{ Cents int }
 
 func (o Bill) Total() int { return o.Cents }
@@ -21,7 +21,14 @@ func external() int
 
 func pick[T any](a, b T) T { return a }
 
-func sum(xs ...int) int { return len(xs) }
+func pointers(ps ...*int) int { return len(ps) }
+
+// grown appends to its variadic parameter, whose array may be the
+// caller's.
+func grown(xs ...int) int {
+	xs = append(xs, 1)
+	return len(xs)
+}
 
 func split(n int) (int, int) { return n / 2, n % 2 }
 
@@ -139,7 +146,7 @@ outer:
 	return n
 }
 
-func withPanic(n int) int { panic("no") }
+func withPanic(n int) int { panic(n) }
 
 func withRecover(n int) int {
 	recover()
@@ -165,12 +172,11 @@ func callsPointer(n int) int { return pointerParam(nil) + n }
 
 // Funcs calls package functions that cannot be translated.
 var Funcs = []any{
-	func() int { return bill.Total() },               // want "calling bill.Total"
-	func() int { return Bill.Total(bill) },           // want "calling Bill.Total"
 	func() int { return external() },                 // want "calling external, which has no Go body"
 	func() int { return pick(1, 2) },                 // want "calling generic function pick"
 	func() int { return pick[int](1, 2) },            // want "calling generic function pick"
-	func() int { return sum(1, 2) },                  // want "calling variadic function sum"
+	func() int { return pointers() },                 // want "parameter ps of pointers of type []*int"
+	func() int { return grown(1) },                   // want "in function grown: append to xs, which holds a slice from elsewhere"
 	func() { split(3) },                              // want "calling split, which does not return exactly one result"
 	func() { noop() },                                // want "calling noop, which does not return exactly one result"
 	func() int { return named(1) },                   // want "calling named, which has a named result"
@@ -200,9 +206,9 @@ var Funcs = []any{
 	func() int { return withDefer(1) },               // want "in function withDefer: defer statement is not supported"
 	func() int { return withGoto(1) },                // want "in function withGoto: goto statement is not supported"
 	func() int { return withLabel(1) },               // want "in function withLabel: label is not supported"
-	func() int { return withPanic(1) },               // want "in function withPanic: calling panic is not supported"
+	func() int { return withPanic(1) },               // want "in function withPanic: panic of a value of type int is not supported in a reactive expression; panic with a string"
 	func() int { return withRecover(1) },             // want "in function withRecover: calling recover is not supported"
-	func() int { return withPointer(1) },             // want "in function withPointer: operator & on int is not supported"
+	func() int { return withPointer(1) },             // want "in function withPointer: taking the address of a value is not supported"
 	func() int { return withMap(1) },                 // want "in function withMap: var of type map[string]int is not supported"
 	func() int { return callsPointer(1) },            // want "in function callsPointer: parameter p of pointerParam of type *int is not supported"
 	func() int { return mapParam(map[string]int{}) }, // want "parameter m of mapParam of type map[string]int is not supported"

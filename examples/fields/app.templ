@@ -29,49 +29,42 @@ templ Fields() {
 	{{ color := State(ctx, initialColor) }}
 	{{ size := State(ctx, "medium") }}
 	{{ car := State(ctx, Car{Model: "Golf", Year: 2020}) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Fields</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Fields</h1>
-			<p><label>Text <input type="text" class="name" { Bind(name)... }/></label></p>
-			<p><label>Textarea <textarea class="note" { Bind(note)... }>{ initialNote }</textarea></label></p>
-			<p><label>Checkbox <input type="checkbox" class="news" { Bind(news)... }/></label></p>
-			<p><label>Number <input type="number" class="age" { Bind(age)... }/></label></p>
-			<p><label>Range <input type="range" class="volume" min="0" max="1" step="0.25" { Bind(volume)... }/></label></p>
-			<p>
-				<label>
-					Select
-					<select class="color" { Bind(color)... }>
-						for _, c := range []string{"red", "green", "blue"} {
-							<option value={ c } selected?={ c == initialColor }>{ c }</option>
-						}
-					</select>
-				</label>
-			</p>
-			<p>
-				Radio
-				for _, s := range []string{"small", "medium", "large"} {
-					<label><input type="radio" name="size" class={ "size-" + s } { BindGroup(size, s)... }/> { s }</label>
+	@ui.Head() {
+		<title>Fields</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Fields</h1>
+	<p><label>Text <input type="text" class="name" { Bind(name)... }/></label></p>
+	<p><label>Textarea <textarea class="note" { Bind(note)... }>{ initialNote }</textarea></label></p>
+	<p><label>Checkbox <input type="checkbox" class="news" { Bind(news)... }/></label></p>
+	<p><label>Number <input type="number" class="age" { Bind(age)... }/></label></p>
+	<p><label>Range <input type="range" class="volume" min="0" max="1" step="0.25" { Bind(volume)... }/></label></p>
+	<p>
+		<label>
+			Select
+			<select class="color" { Bind(color)... }>
+				for _, c := range []string{"red", "green", "blue"} {
+					<option value={ c } selected?={ c == initialColor }>{ c }</option>
 				}
-			</p>
-			<p><label>Model <input type="text" class="carModel" { BindField(car, "Model")... }/></label></p>
-			<p><label>Year <input type="number" class="carYear" { BindField(car, "Year")... }/></label></p>
-			<p class="summary">
-				<span class="sName">{ name.Get() }</span>,
-				<span class="sNote">{ note.Get() }</span>,
-				<span class="sNews">{ If(news.Get(), "news", "no news") }</span>,
-				<span class="sAge">{ age.Get() }</span>,
-				<span class="sVolume">{ volume.Get() }</span>,
-				<span class="sColor">{ color.Get() }</span>,
-				<span class="sSize">{ size.Get() }</span>,
-				<span class="sCar">{ car.Get().Model } { car.Get().Year }</span>
-			</p>
-		</body>
-	</html>
+			</select>
+		</label>
+	</p>
+	<p>
+		Radio
+		for _, s := range []string{"small", "medium", "large"} {
+			<label><input type="radio" name="size" class={ "size-" + s } { BindGroup(size, s)... }/> { s }</label>
+		}
+	</p>
+	<p><label>Model <input type="text" class="carModel" { BindField(car, "Model")... }/></label></p>
+	<p><label>Year <input type="number" class="carYear" { BindField(car, "Year")... }/></label></p>
+	<p class="summary">
+		<span class="sName">{ name.Get() }</span>,
+		<span class="sNote">{ note.Get() }</span>,
+		<span class="sNews">{ If(news.Get(), "news", "no news") }</span>,
+		<span class="sAge">{ age.Get() }</span>,
+		<span class="sVolume">{ volume.Get() }</span>,
+		<span class="sColor">{ color.Get() }</span>,
+		<span class="sSize">{ size.Get() }</span>,
+		<span class="sCar">{ car.Get().Model } { car.Get().Year }</span>
+	</p>
 }

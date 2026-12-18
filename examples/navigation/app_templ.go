@@ -83,20 +83,12 @@ func Home() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1>Home</h1><p>Rendered at <code>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/navigation.Home"); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 		}
-		var templ_7745c5c3_Var3 string
-		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(ui.Request(ctx).URL.Path)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/navigation/app.templ`, Line: 32, Col: 48}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</code> by the server.</p><ul><li><a class=\"inPlace\" href=\"/about\">A link</a>: followed in place, with nothing written on it</li><li data-templstack-reload><a class=\"reload\" href=\"/about\">A link under <code>data-templstack-reload</code></a>: loads a new document</li><li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1>Home</h1><p>Rendered at <code>/</code>.</p><ul><li><a class=\"inPlace\" href=\"/about\">A link</a>: followed in place, with nothing written on it</li><li data-templstack-reload><a class=\"reload\" href=\"/about\">A link under <code>data-templstack-reload</code></a>: loads a new document</li><li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -104,7 +96,7 @@ func Home() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<button class=\"go\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<button class=\"go\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -122,7 +114,7 @@ func Home() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, ">ui.Go</button>: adds a history entry</li><li>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, ">ui.Go</button>: adds a history entry</li><li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -130,7 +122,7 @@ func Home() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button class=\"replace\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<button class=\"replace\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -148,7 +140,7 @@ func Home() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, ">ui.Replace</button>: replaces this one</li></ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, ">ui.Replace</button>: replaces this one</li></ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -162,4 +154,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("a85fe2eb", "[[() => () => { $.go(\"/about\", false); }, []], [() => () => { $.go(\"/about\", true); }, []]]")
 	templstackref.RegisterCaptures("a85fe2eb", [][]string{{}, {}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/navigation.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1><p>Rendered at <code>/</code>.</p><ul><li><a class=\\\"inPlace\\\" href=\\\"/about\\\">A link</a>: followed in place, with nothing written on it</li><li data-templstack-reload><a class=\\\"reload\\\" href=\\\"/about\\\">A link under <code>data-templstack-reload</code></a>: loads a new document</li><li><button class=\\\"go\\\"\";\no += b.on(\"e\", \"click\", \"a85fe2eb.0\", []);\no += \">ui.Go</button>: adds a history entry</li><li><button class=\\\"replace\\\"\";\no += b.on(\"e\", \"click\", \"a85fe2eb.1\", []);\no += \">ui.Replace</button>: replaces this one</li></ul>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

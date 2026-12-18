@@ -6,5 +6,5 @@ package posts
 //templstack:page root
 templ Summary() {
 	<h2 class="summary">Summary</h2>
-	<p>{ len(titles) } posts.</p>
+	<p>{ count.Get(ctx) } posts.</p>
 }

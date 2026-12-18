@@ -27,7 +27,9 @@ plain JSON array of ids.
   until the runtime has read storage (`html:not([data-templstack-stored])`),
   the tip, `Heart` and the listing.
 - `favorites.templ`: the favourites page, the grid's fallback and the grid.
-- `products.go`: the catalogue, the shard, the procedure, and `has`,
+- `products.go`: the catalogue and `catalogue`, the resource the listing
+  reads (so the browser renders it as the server does), the shard, the
+  procedure, and `has`,
   `pressed` and `toggle`, which expressions call: they run in the browser
   too, so they loop instead of calling `slices.Contains`.
 - `stored_test.go`: what the server renders, the grid for stored ids, and

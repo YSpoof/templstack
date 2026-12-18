@@ -85,7 +85,7 @@ const owned = (el) => {
  * empty value left out, in place of the properties the runtime answers for:
  * what a browser makes of the server's attribute, other properties left.
  */
-export const applyDeclarations = (el, declarations) => {
+const applyDeclarations = (el, declarations) => {
   const style = get(el, "style");
   for (const name of owned(el)) if (call(style, "getPropertyValue", name) !== "") call(style, "removeProperty", name);
   for (const [name, value] of declarations) if (value !== "") call(style, "setProperty", name, value);

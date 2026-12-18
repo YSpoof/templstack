@@ -641,7 +641,7 @@ func (p *implicitPass) errorAt(pos token.Pos, msg string) {
 }
 
 func (p *implicitPass) warn(e parser.Expression, msg string) {
-	p.warns = append(p.warns, Error{File: p.f.templPath, Line: int(e.Range.From.Line) + 1, Column: int(e.Range.From.Col) + 1, Msg: msg})
+	p.warnAt(e.Range.From, msg)
 }
 
 func isBool(t types.Type) bool {

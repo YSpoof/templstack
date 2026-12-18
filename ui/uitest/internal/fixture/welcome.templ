@@ -6,15 +6,11 @@ import "github.com/yspoof/templstack/ui"
 // flash.
 //
 //templstack:page
+//templstack:server fixture: a flash read while the server renders
 templ Welcome() {
 	{{ kind, text := ui.Flashed(ctx) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<title>Welcome</title>
-		</head>
-		<body>
-			<p class={ "flash flash-" + kind }>{ text }</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Welcome</title>
+	}
+	<p class={ "flash flash-" + kind }>{ text }</p>
 }

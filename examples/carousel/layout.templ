@@ -1,0 +1,32 @@
+package main
+
+import "github.com/yspoof/templstack/ui"
+
+// Layout is the document of every page of the tree: the page's styles live in
+// its head, which ui.Head does not take.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<link rel="icon" href="data:,"/>
+			<style>
+				.track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; width: 20rem; }
+				.slide { flex: 0 0 100%; scroll-snap-align: start; margin: 0; height: 8rem; display: grid; place-items: center; background: #eee; }
+				.current { background: black; }
+				.carousel:fullscreen { background: white; display: grid; place-content: center; }
+				.menu { margin: 0; padding: 0.25rem; list-style: none; background: white; border: 1px solid #888; }
+				@media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
+				.more { position-anchor: auto; position-area: bottom span-right; margin: 0; padding: 0.25rem; list-style: none; }
+				.lyrics { height: 6rem; width: 20rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+				.lyrics li { height: 2rem; }
+			</style>
+			@ui.Scripts()
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}

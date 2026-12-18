@@ -6,17 +6,10 @@ import "github.com/yspoof/templstack/ui"
 //
 //templstack:page
 templ Account() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Account</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Account</h1>
-			<p><a href="/">Back</a></p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Account</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Account</h1>
+	<p><a href="/">Back</a></p>
 }

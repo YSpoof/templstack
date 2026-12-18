@@ -79,6 +79,13 @@ func mustFail(t *testing.T, fn func(ft testing.TB), want ...string) {
 	}
 }
 
+// with returns a that reports to t.
+func (a *Answer) with(t testing.TB) *Answer {
+	b := *a
+	b.t = t
+	return &b
+}
+
 // spy is a handler that records the requests it serves, then serves them
 // with h.
 type spy struct {

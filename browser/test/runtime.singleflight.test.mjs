@@ -218,6 +218,9 @@ test("a malformed envelope fails the call", async (t) => {
     { result: ["t", ""], shards: [{ name: "todos.list", instance: "1", digest: "D".repeat(22), html: 1 }] },
     { result: ["t", ""], shards: [{ name: "todos.list", instance: "1", digest: "D".repeat(22), poll: 1.5 }] },
     { result: ["t", ""], shards: [{ name: "todos.list", instance: "1", digest: "D".repeat(22), x: 1 }] },
+    // A token no header carries: the entry could not land as its instance's answer.
+    { result: ["t", ""], shards: [{ name: "todos.list", instance: "1", digest: "D".repeat(22), html: "<p>fresh</p>", token: "line\nbreak" }] },
+    { result: ["t", ""], shards: [{ name: "todos.list", instance: "1", digest: "D".repeat(22), html: "<p>fresh</p>", token: "\u2028" }] },
   ];
   for (const body of malformed) {
     const p = page(t);

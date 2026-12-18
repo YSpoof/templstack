@@ -1,0 +1,106 @@
+package page
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/rowkeys/kit"
+
+// ViewSameKeyed: rows of a component of this package.
+//
+//templstack:page
+templ ViewSameKeyed() {
+	<ul>
+		for _, p := range items.Get(ctx) {
+			@Local(p)
+		}
+	</ul>
+}
+
+// ViewSameForward: rows of a component of this package that forwards.
+//
+//templstack:page
+templ ViewSameForward() {
+	<ul>
+		for _, p := range items.Get(ctx) {
+			@LocalForward(p)
+		}
+	</ul>
+}
+
+// ViewForeignKeyed: rows of kit.Card.
+//
+//templstack:page
+templ ViewForeignKeyed() {
+	<ul>
+		for _, p := range items.Get(ctx) {
+			@kit.Card(p)
+		}
+	</ul>
+}
+
+// ViewForeignID: rows of kit.IDCard, keyed by id.
+//
+//templstack:page
+templ ViewForeignID() {
+	<ul>
+		for _, p := range items.Get(ctx) {
+			@kit.IDCard(p)
+		}
+	</ul>
+}
+
+// ViewForeignForward: rows of kit.Forward, which forwards to kit.Card.
+//
+//templstack:page
+templ ViewForeignForward() {
+	<ul>
+		for _, p := range items.Get(ctx) {
+			@kit.Forward(p)
+		}
+	</ul>
+}
+
+// ViewForeignChildren: rows of kit.Framed, given children.
+//
+//templstack:page
+templ ViewForeignChildren() {
+	<ul>
+		for _, p := range items.Get(ctx) {
+			@kit.Framed(p) {
+				<b>{ p.Name }</b>
+			}
+		}
+	</ul>
+}
+
+// ViewForeignState: rows of kit.Counter, which holds state.
+//
+//templstack:page
+templ ViewForeignState() {
+	<ul>
+		for _, p := range items.Get(ctx) {
+			@kit.Counter(p)
+		}
+	</ul>
+}
+
+// ViewForeignStateForward: rows of kit.CounterForward, which forwards to
+// kit.Counter.
+//
+//templstack:page
+templ ViewForeignStateForward() {
+	<ul>
+		for _, p := range items.Get(ctx) {
+			@kit.CounterForward(p)
+		}
+	</ul>
+}
+
+// ViewForeignLocalKey: rows of kit.LocalKey, whose key is a local of its
+// own.
+//
+//templstack:page
+templ ViewForeignLocalKey() {
+	<ul>
+		for _, p := range items.Get(ctx) {
+			@kit.LocalKey(p)
+		}
+	</ul>
+}

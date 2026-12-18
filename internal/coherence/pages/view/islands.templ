@@ -1,0 +1,43 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Later is a shard's component.
+templ Later() {
+	<p>later</p>
+}
+
+// Echoes is a live shard's component with a signal argument.
+templ Echoes(q Signal[string], n int) {
+	<p>{ q.Get() } { strconv.Itoa(n) }</p>
+}
+
+// Waiting is a fallback of the page's package.
+templ Waiting(what string) {
+	<p>waiting for { what }</p>
+}
+
+// PageIslands places shards with Component, Defer and Lazy, at page level
+// and in structure the view renders once, with option words, a signal
+// argument and fallbacks of its package and of another: the view numbers
+// the instances as the server does; a Component's content is the server's
+// alone, set aside by both sides as the development check does.
+//
+//templstack:page
+templ PageIslands() {
+	{{ q := State(ctx, "go & <b>") }}
+	@later.Component()
+	<div>
+		@echoes.Defer(q, 3, nil)
+	</div>
+	for i := range 2 {
+		@echoes.Lazy(q, i, Waiting("lazy & <b>"))
+	}
+	@later.Defer(kit.Note("kit"))
+	@later.Lazy(nil)
+}

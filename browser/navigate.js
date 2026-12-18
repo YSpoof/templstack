@@ -1,7 +1,8 @@
 // Client-side navigation: links to the application's pages (the list
-// pages.js exports) are followed without a document load. The destination is fetched, its body replaces the current
-// one and its bindings are started. Every failure ends in a normal document
-// load, so a link never breaks.
+// pages.js exports) are followed without a document load. The destination
+// is fetched, or rendered by its view (navigateView.js), its page region or
+// its body replaces the current one and its bindings are started. Every
+// failure ends in a normal document load, so a link never breaks.
 //
 // Two drivers run it: the Navigation API where the browser has it
 // (navigateApi.js), the History API otherwise (navigateHistory.js). Both

@@ -20,7 +20,8 @@ the console reports it blocked: it carries no nonce.
 - `policy.go`: `withPolicy`, the wrapper: a new nonce from `crypto/rand`, the
   header, and `templ.WithNonce` on the request's context; `app` is the
   generated `Handler()` behind it, which `main.go` serves.
-- `app.templ`: the page, with `@ui.Scripts()` and a deferred shard.
+- `app.templ`: the page, with a deferred shard; the default document around
+  it writes `@ui.Scripts()`.
 - `greeting.go`: the shard.
 - `csp_test.go`: the nonce in the header and on the script, new for each
   request, what the policy allows and forbids, the header on the shard's

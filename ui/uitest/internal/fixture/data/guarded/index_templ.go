@@ -60,5 +60,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("5a7850b7", "[[(Secret) => Secret.get(), [\"q\"]]]")
 	templstackref.RegisterCaptures("5a7850b7", [][]string{{"q"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"5a7850b7.0\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "() => {\nreturn [[0, []]];\n}", Secret)
+	templstackui.RegisterView("github.com/yspoof/templstack/ui/uitest/internal/fixture/data/guarded.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"5a7850b7.0\", [c0]);\no += \"</p>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"Secret"}, func() []any { return []any{Secret} })
 }

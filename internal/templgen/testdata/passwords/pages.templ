@@ -1,0 +1,58 @@
+package passwords
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/passwords/kit"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Shown writes Password in a branch the server does not render, each
+// row's Pin through f.Name, Secret through a generic helper of this
+// package and Code through one of another package: every one is
+// registered, and the view builds.
+//
+//templstack:page
+templ Shown() {
+	<form { signUp.Attrs()... }>
+		<input type="email" { signUp.Field("Email")... }/>
+		if showPassword {
+			<input type="password" { signUp.Field("Password")... }/>
+		}
+		for i := range 2 {
+			<input type="password" { signUp.Field(signUp.Name("Users", i, "Pin"))... }/>
+		}
+		@secretField(signUp, "Secret")
+		@kit.PasswordField(signUp, "Code")
+	</form>
+	<form { login.Attrs()... }>
+		<input type="password" { login.Field("Password")... }/>
+	</form>
+}
+
+// Carded writes Pin of kit's Card through kit's helper: registered,
+// through an import of the generated code's own.
+//
+//templstack:page
+templ Carded() {
+	@kit.PasswordField(kit.CardForm, "Pin")
+}
+
+// Unnamed writes a password input of a form whose input type is
+// unexported in kit: no registration can name it, so the view stops.
+//
+//templstack:page
+templ Unnamed() {
+	@kit.PasswordField(kit.CodeForm, "Code")
+}
+
+// Computed passes a path the generator cannot follow: the view stops.
+//
+//templstack:page
+templ Computed() {
+	<form { signUp.Attrs()... }>
+		@secretField(signUp, computed())
+	</form>
+}
+
+templ secretField[T any](f ui.Form[T], path string) {
+	<input type="password" { f.Field(path)... }/>
+}

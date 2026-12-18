@@ -6,7 +6,7 @@
 // refresh of the page, and back to where they were when the entry was left
 // on back and forward. A layout's scrollers beside the region keep theirs.
 
-import { get, localName, nodeType, parentNode, set } from "./dom.js";
+import { elementNode, get, localName, nodeType, parentNode, set } from "./dom.js";
 import { regionOf } from "./region.js";
 
 /**
@@ -30,7 +30,7 @@ const scrollersOf = (document) => {
   const region = regionOf(document);
   const view = get(document, "defaultView");
   const found = [];
-  for (let el = region === null ? null : parentNode(region.start); el !== null && nodeType(el) === 1; el = parentNode(el)) {
+  for (let el = region === null ? null : parentNode(region.start); el !== null && nodeType(el) === elementNode; el = parentNode(el)) {
     const name = localName(el);
     if (name === "body" || name === "html") break;
     const style = view.getComputedStyle(el);

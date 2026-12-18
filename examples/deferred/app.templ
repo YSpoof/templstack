@@ -7,21 +7,14 @@ import "github.com/yspoof/templstack/ui"
 //
 //templstack:page
 templ Sales() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Deferred shards</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Sales</h1>
-			<section class="report">
-				@report.Defer(Loading())
-			</section>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Deferred shards</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Sales</h1>
+	<section class="report">
+		@report.Defer(Loading())
+	</section>
 }
 
 // Loading is the fallback: what shows until the report arrives, and what

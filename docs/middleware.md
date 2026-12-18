@@ -22,6 +22,10 @@ func RequireAdmin(next http.Handler) http.Handler {
 }
 ```
 
+That tree decides by a header any visitor can send, to stay small: it shows
+the order, not a guard. A real one reads the session (`docs/sessions.md`,
+"Guards belong in middleware").
+
 A middleware that redirects writes a plain `http.Redirect(w, r, url,
 http.StatusSeeOther)`, as above, also for a navigation in place, a
 procedure call, a shard or resource request or a form submission of the runtime: the
@@ -49,8 +53,11 @@ It covers, for its directory and those below:
 - endpoints. One behind the cross-origin protection has it outside the
   middleware: a forged cross-site `POST /admin/export` gets 403 and the
   middleware does not run.
-- a path that names no page, as the error page picks it: the deepest
-  directory, not a group, whose URL starts the path. `/admin/nothing` runs
+- a path that names no page, as the error page picks it: the directory,
+  not a group, whose URL starts the path, a literal segment winning over a
+  parameter beside it, then the deeper one (The error page, in Routing; the
+  middleware and the error page of a path are always one directory's).
+  `/admin/nothing` runs
   `RequireAdmin`, so it asks for sign-in instead of telling which pages exist.
 - a group's pages and endpoints: `staff`, a group with `StaffOnly`, guards
   `/dashboard`. An unknown path never selects a group's own level.
@@ -62,7 +69,7 @@ of a form submission that need no application code (405 without `_form`,
 403, 404, 415): they run before it. A form submission's function runs
 behind the page's chain. For logging,
 compression or headers of the whole site, wrap the handler instead:
-`Handler: logging(Handler())` in the `http.Server` (`docs/server.md`, Deploying).
+`Handler: logging(Handler())` in the `http.Server` (`docs/deploying.md`).
 
 A value the middleware puts in the request's context with
 `context.WithValue` reaches the page, its layouts, its error page and every
@@ -78,9 +85,10 @@ A page whose request read the session is answered `private, no-store` whatever
 the middleware set.
 
 A middleware of a directory with a path parameter (`shares/{token}`) also
-guards the procedures, shards, streams and forms its package declares. A form
-posts to the page's URL and has the path value; a procedure call, a shard
-rendered again and a stream are requests to `/_templstack/...`, where
+guards the procedures, shards, streams, resources and forms its package
+declares. A form posts to the page's URL and has the path value; a procedure
+call, a shard rendered again, a stream and a resource request, each read of
+a page data request included, are requests to `/_templstack/...`, where
 `r.PathValue("token")` is empty, so a middleware that checks it refuses every
 one. Declare those in a package whose middleware does not read the path value,
 or pass the token as an argument and check it in the function.
@@ -106,8 +114,9 @@ it applies to `/_templstack/resource/` (`docs/pageviews.md`).
 The handler registers a chain for every directory with Go files at or below
 one with middleware, with its package's import path (`main` for a root
 package `main`), and imports each such package, blank when it holds no marked
-function (`admin/jobs`). The procedures and shards created by that package's
-code are served behind its chain (`docs/server.md`, `docs/shards.md`). A
+function (`admin/jobs`). The procedures, streams, shards, resources and forms
+created by that package's code are served behind its chain (`docs/server.md`,
+`docs/shards.md`, `docs/resources.md`, `docs/forms.md`). A
 package with a marked function may not import the root package, like any
 route package. The handler
 imports only packages the root can import: a package `main`, one below an
@@ -323,7 +332,11 @@ refuse has passed the middleware before it, so it may use the code of those
 directories, not of its own. When an interactive component of a guarded package
 is needed elsewhere, there are two ways out: move it to a package outside the
 guarded directory (its code is then that package's, public or behind its own
-middleware), or put the page behind the guard's middleware.
+middleware), or put the page behind the guard's middleware. A block that
+renders a component of another package checks, where it opens, that the
+request may load each of that package's tables it uses, and records their
+code modules in the page's signal table (member `m`), also when the server
+shows no branch with the component.
 
 The page names the modules its render used in its signal table, and its head
 preloads them beside the runtime's modules (a `modulepreload` link does not
@@ -408,6 +421,19 @@ Still public, or outside the chain:
   them.
 - Every visitor the middleware admits receives the code: nothing secret
   belongs in template code.
+- A guarded package's component that a block of a package under the same
+  middleware renders is copied into that package's table, which the same
+  chain guards. A block of a package not under the callee's middleware does
+  not render it in the browser: it stays rendered on the server, with the
+  warning `calls X, whose expressions are behind the middleware of P, ...`
+  (`docs/structure.md`). A static component (no markers) refers to no table:
+  the server renders it anywhere, but its markup is code of its package all
+  the same, so a block or a page's view whose requests the middleware does
+  not guard does not copy it: the block stays on the server, the page gets
+  no view (class `guardedCode`, `calls X of the package P, whose code is
+  behind the middleware of M, ...: its markup would be public; mark the
+  page //templstack:server REASON ...`). A view served behind a guard
+  nested below M holds it.
 
 Moving from a version that served every expression in `exprs.js`: a page that
 renders an interactive component of a guarded package outside its middleware,

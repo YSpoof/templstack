@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/yspoof/templstack/ui"
 )
@@ -35,14 +36,35 @@ func signInLink(back string) string {
 
 // returnTo returns the page to come back to after signing in, for
 // signInLink: the address of a GET or HEAD request; the path alone of any
-// other (a form's post), whose query names the form (_form) and is no
-// page's address.
+// other (the data request of a navigation the browser renders, a form's
+// post, whose query names the form), since its query is no page's
+// address. A request of the framework's own endpoints (a resource read by
+// the browser) names no page: the visitor returns to /.
 func returnTo(r *http.Request) string {
-	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+	switch {
+	case strings.HasPrefix(r.URL.Path, "/_templstack/"):
+		return "/"
+	case r.Method == http.MethodGet || r.Method == http.MethodHead:
 		return r.URL.RequestURI()
+	default:
+		return r.URL.EscapedPath()
 	}
-	return r.URL.EscapedPath()
 }
+
+// Viewer is who is signed in: all the page shows of the session.
+type Viewer struct {
+	Name string
+}
+
+// viewer reads the session. For a visitor who is not signed in it redirects
+// to the sign-in page, with the page to return to, and the render ends.
+var viewer = ui.NewResource0("sessions.viewer", func(cx *ui.Cx) (Viewer, error) {
+	name := whoIs(cx)
+	if name == "" {
+		cx.Redirect(signInLink(returnTo(cx.Request())))
+	}
+	return Viewer{Name: name}, nil
+})
 
 // signInProc signs the visitor in and redirects to next, the page the visitor
 // was sent from. next comes from the visitor, so it is used only when it is a

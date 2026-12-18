@@ -16,15 +16,16 @@ import (
 // Live is the live connection of a page (Client.Live): what its open frame
 // kept, and its frames one at a time.
 type Live struct {
-	t      testing.TB
-	c      *Client
-	conn   string // the connection's id
-	shards []string
-	events []string
-	lines  chan []byte
-	cancel context.CancelFunc
-	done   chan struct{}
-	close  sync.Once
+	t         testing.TB
+	c         *Client
+	conn      string // the connection's id
+	shards    []string
+	resources []string
+	events    []string
+	lines     chan []byte
+	cancel    context.CancelFunc
+	done      chan struct{}
+	close     sync.Once
 
 	mu       sync.Mutex
 	attached int                  // the streams attached so far
@@ -32,12 +33,33 @@ type Live struct {
 	values   map[int]reflect.Type // the value type of each
 }
 
+// LiveResource is a resource a live connection lists (Client.Live): the
+// resource and the generation the page saw of it, which Listening and
+// ListeningAt make.
+type LiveResource struct{ live link.LiveResource }
+
+// Listening lists the resource declared as resource, a live resource the
+// page shows, with the generation the page's table carries for it, as the
+// runtime lists it. It fails the test, when it is given to Client.Live,
+// for a page that carries none: a page shows a live resource only where a
+// reactive read follows it.
+func Listening(resource any) LiveResource {
+	return LiveResource{link.LiveResource{Resource: resource}}
+}
+
+// ListeningAt lists the resource declared as resource with the generation
+// gen, as a page that saw an older state of it, or a resource its page
+// does not show, does: 0 asks the server for a frame at once.
+func ListeningAt(resource any, gen uint64) LiveResource {
+	return LiveResource{link.LiveResource{Resource: resource, AtGen: true, Gen: gen}}
+}
+
 // LiveFrame is a frame of a live connection after its open frame, but a
-// ping. Kind is refresh, with Name, the live shard to render again; event,
-// with Name and Detail, a server event (ui.Emit); attach, value, end or
-// fail, with Stream, the id of an attached stream (Live.Attach), a value
-// read with LiveValue; reconnect or shutdown, the last frame of the
-// connection.
+// ping. Kind is refresh, with Name, the live shard to render again;
+// resource, with Name, the live resource to read again; event, with Name
+// and Detail, a server event (ui.Emit); attach, value, end or fail, with
+// Stream, the id of an attached stream (Live.Attach), a value read with
+// LiveValue; reconnect or shutdown, the last frame of the connection.
 type LiveFrame struct {
 	Kind   string
 	Name   string
@@ -49,21 +71,30 @@ type LiveFrame struct {
 
 // Live opens the live connection the page answered as page, of this
 // client, holds while it is shown: it lists each live shard the page
-// places, with the generation its markers carry, and each server event a
-// window handler of the page listens to, and sends the client's cookies, so
-// the server keeps what it keeps for this visitor. Shards and Events tell
-// what it kept; Next reads its frames. It fails the test when the server
+// places, with the generation its markers carry, each of resources, and
+// each server event a window handler of the page listens to, and sends the
+// client's cookies, so the server keeps what it keeps for this visitor.
+// Shards, Resources and Events tell what it kept; Next reads its frames: a
+// resource listed with a generation other than the server's current one is
+// answered with a resource frame at once. It fails the test when the server
 // does not open the connection, naming the status.
 //
 // The connection is served in a goroutine of its own, inside the test's
 // testing/synctest bubble when there is one, where waiting for a frame
 // takes no time. It ends with the test, or with Close.
-func (c *Client) Live(page *Answer) *Live {
+func (c *Client) Live(page *Answer, resources ...LiveResource) *Live {
 	c.t.Helper()
 	if page == nil {
 		c.t.Fatalf("uitest.Live: the page is nil")
 	}
-	path, body, err := link.EncodeLive(page.Body, link.ReadToken(page.Header, page.Body))
+	listed := make([]link.LiveResource, len(resources))
+	for i, r := range resources {
+		if r.live.Resource == nil {
+			c.t.Fatalf("uitest.Live: a resource is empty; make one with Listening or ListeningAt")
+		}
+		listed[i] = r.live
+	}
+	path, body, err := link.EncodeLive(page.Body, link.ReadToken(page.Header, page.Body), listed)
 	if err != nil {
 		c.t.Fatalf("uitest.Live: %v", err)
 	}
@@ -91,9 +122,17 @@ func (c *Client) Live(page *Answer) *Live {
 	f, err := link.ReadLiveFrame(line)
 	if err != nil || f.Kind != "open" {
 		l.Close()
+		if status, _ := w.Ended(); status != http.StatusOK {
+			// A refusal's body, such as http.Error's, ends in a line.
+			c.t.Fatalf("uitest.Live: the server did not open the connection: status %d, %s", status, line)
+		}
 		c.t.Fatalf("uitest.Live: the first frame %s is no open frame (%v)", line, err)
 	}
-	l.shards, l.events, l.conn = f.Shards, f.Events, f.Conn
+	if (f.Resources != nil) != (len(listed) > 0) {
+		l.Close()
+		c.t.Fatalf("uitest.Live: the open frame %s lists resources only for a body that listed some", line)
+	}
+	l.shards, l.resources, l.events, l.conn = f.Shards, f.Resources, f.Events, f.Conn
 	return l
 }
 
@@ -147,6 +186,11 @@ func LiveValue[V any](live *Live, f LiveFrame) V {
 // Shards returns the names of the live shards the connection kept: those
 // the page shows that the visitor may follow.
 func (l *Live) Shards() []string { return l.shards }
+
+// Resources returns the names of the live resources the connection kept:
+// those listed (Live) that the visitor may follow, the resource's
+// middleware letting the visitor through. None without a resource listed.
+func (l *Live) Resources() []string { return l.resources }
 
 // Events returns the names of the server events the connection kept:
 // those the page listens to that the visitor may hear.

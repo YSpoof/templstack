@@ -5,9 +5,9 @@ import (
 	"net/http"
 )
 
-// Manifest answers GET /manifest with the web manifest, which the layout
-// links with <link rel="manifest">: the name and icon a browser shows when
-// the site is installed.
+// Manifest answers GET /manifest with the web manifest, which the page's
+// ui.Head links with <link rel="manifest">: the name and icon a browser
+// shows when the site is installed.
 //
 //templstack:handler GET
 func Manifest(w http.ResponseWriter, r *http.Request) {

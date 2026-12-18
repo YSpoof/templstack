@@ -1,0 +1,13 @@
+package nojscalls
+
+// Children hands a package variable to templ.WithChildren.
+//
+//templstack:page csr=false
+templ Children() {
+	{{ ctx = templ.WithChildren(ctx, banner) }}
+	@frame()
+}
+
+templ frame() {
+	<section>{ children... }</section>
+}

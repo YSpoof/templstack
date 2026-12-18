@@ -1,0 +1,68 @@
+package gapsreads
+
+import (
+	"github.com/a-h/templ"
+	"github.com/yspoof/templstack/rx"
+)
+
+// frame renders the component it is given.
+templ frame(c templ.Component) {
+	<section>
+		@c
+	</section>
+}
+
+templ line() {
+	<p>line</p>
+}
+
+// GoValue passes a component written in Go to a component.
+//
+//templstack:page
+templ GoValue() {
+	@frame(goWidget())
+}
+
+// GoRendered renders a component written in Go held in a local.
+//
+//templstack:page
+templ GoRendered() {
+	{{ w := goWidget() }}
+	@w
+}
+
+// Indexed renders a template's component taken from a slice.
+//
+//templstack:page
+templ Indexed() {
+	{{ parts := []templ.Component{line()} }}
+	@parts[0]
+}
+
+// TemplateValue passes a template's component to a component.
+//
+//templstack:page
+templ TemplateValue() {
+	@frame(line())
+}
+
+// Chosen passes the component rx.If chooses.
+//
+//templstack:page
+templ Chosen() {
+	@frame(rx.If(true, line(), line()))
+}
+
+// Converted passes a template's component through a conversion.
+//
+//templstack:page
+templ Converted() {
+	@frame(templ.Component(line()))
+}
+
+// Literal passes a component a function literal returns.
+//
+//templstack:page
+templ Literal() {
+	@frame(func() templ.Component { return line() }())
+}

@@ -93,16 +93,16 @@ func TestConvertArgs(t *testing.T) {
 // TestEncodeCall: the body decodes with decodeCall to the values given;
 // a value of another kind is refused.
 func TestEncodeCall(t *testing.T) {
-	path, body, result, err := encodeCall(wireCall, []any{4, []string{"a", "b"}}, nil)
+	path, body, result, err := encodeCall(wireCall, []any{4, []string{"a", "b"}}, nil, nil)
 	if err != nil || path != callPath+"uiWireTest.call" || result != reflect.TypeFor[string]() {
 		t.Fatalf("encodeCall: %q %v", path, err)
 	}
-	args, _, err := decodeCall(bytes.NewReader(body), lookupProc("uiWireTest.call").params, nil)
+	args, _, _, err := decodeCall(bytes.NewReader(body), lookupProc("uiWireTest.call").params, declared{})
 	if err != nil || args[0].Interface() != wireID(4) || !reflect.DeepEqual(args[1].Interface(), wireTags{"a", "b"}) {
 		t.Errorf("decodeCall(%s): %v %v", body, args, err)
 	}
 	for _, wrong := range []any{wireStream, wireShard, "x", Proc0[int]{}} {
-		if _, _, _, err := encodeCall(wrong, nil, nil); err == nil {
+		if _, _, _, err := encodeCall(wrong, nil, nil, nil); err == nil {
 			t.Errorf("encodeCall(%T) passed", wrong)
 		}
 	}
@@ -115,7 +115,7 @@ func TestEncodeStream(t *testing.T) {
 	if err != nil || path != streamPath+"uiWireTest.stream" || value != reflect.TypeFor[int]() {
 		t.Fatalf("encodeStream: %q %v", path, err)
 	}
-	args, _, err := decodeCall(bytes.NewReader(body), lookupEntry("uiWireTest.stream").params, nil)
+	args, _, _, err := decodeCall(bytes.NewReader(body), lookupEntry("uiWireTest.stream").params, declared{})
 	if err != nil || args[0].Interface() != 2.0 {
 		t.Errorf("decodeCall(%s): %v %v", body, args, err)
 	}

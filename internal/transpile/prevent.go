@@ -16,30 +16,33 @@ import (
 // any time. Go accepts it only as a statement, as it has no result.
 func (t *translator) preventDefault(c *ast.CallExpr, sel *ast.SelectorExpr) string {
 	late := types.ExprString(c) + " would run after the event was handled: "
-	root, ok := ast.Unparen(t.root).(*ast.FuncLit)
-	if !ok || t.literals > 1 {
+	root := t.rootLit()
+	if root == nil || t.literals > 1 {
 		t.fail(c.Pos(), late+"a nested function literal may run at any time; call it in the handler's own body")
 		return ""
 	}
 	if wait := t.waitsBefore(root, c.Pos()); wait != nil {
 		if f := t.sharedCallee(wait, root); f != nil {
-			t.fail(c.Pos(), late+f.Name()+", called before it, waits for a procedure call, a stream, ui.CopyText or a resource read; call it first")
+			t.fail(c.Pos(), late+f.Name()+", called before it, "+waitsFor+"; call it first")
 		} else {
-			t.fail(c.Pos(), late+"the handler waits for a procedure call, a stream, ui.CopyText or a resource read before it; call it first")
+			t.fail(c.Pos(), late+"the handler "+waitsFor+" before it; call it first")
 		}
 		return ""
 	}
 	if wait := t.waitingLoop(root, c.Pos()); wait != nil {
 		if f := t.sharedCallee(wait, root); f != nil {
-			t.fail(c.Pos(), late+f.Name()+", called in the loop around it, waits for a procedure call, a stream, ui.CopyText or a resource read; call it before the loop")
+			t.fail(c.Pos(), late+f.Name()+", called in the loop around it, "+waitsFor+"; call it before the loop")
 		} else {
-			t.fail(c.Pos(), late+"the loop around it waits for a procedure call, a stream, ui.CopyText or a resource read, so a later pass comes after the wait; call it before the loop")
+			t.fail(c.Pos(), late+"the loop around it "+waitsFor+", so a later pass comes after the wait; call it before the loop")
 		}
 		return ""
 	}
 	t.prevents = true
 	return t.eventReceiver(sel.X) + ".preventDefault()"
 }
+
+// waitsFor names in messages what waits says a handler waits for.
+const waitsFor = "waits for a procedure call, a stream, ui.CopyText or a resource read"
 
 // waits reports a call the browser awaits: a procedure's Call, a stream's
 // Each, ui.CopyText, a resource's Get in a handler, or a call of a shared
@@ -106,9 +109,9 @@ func (t *translator) waitingLoop(root *ast.FuncLit, pos token.Pos) ast.Node {
 // reaches c (reaches). Where the translator cannot tell, it records
 // nothing.
 func (t *translator) lateWrite(c *ast.CallExpr, sel *ast.SelectorExpr) {
-	root, ok := ast.Unparen(t.root).(*ast.FuncLit)
+	root := t.rootLit()
 	id, named := ast.Unparen(sel.X).(*ast.Ident)
-	if !ok || !named || t.current() != nil {
+	if root == nil || !named || t.current() != nil {
 		return
 	}
 	v, ok := t.info.Uses[id].(*types.Var)

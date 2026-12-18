@@ -1,0 +1,19 @@
+package csrstops
+
+import "github.com/yspoof/templstack/ui"
+
+// Plain loads no runtime and has constructs that would keep a view from
+// building: a package variable, a read of the request, a failure and a
+// call of a component that reads the request.
+//
+//templstack:page csr=false
+templ Plain() {
+	<p>{ greeting }</p>
+	<p>{ viewer(ctx) }</p>
+	@ui.Fail(404)
+	@widget()
+}
+
+templ widget() {
+	<p>{ viewer(ctx) }</p>
+}

@@ -1,0 +1,26 @@
+package pagetest
+
+// pinPanel writes the controls of pinForm as a method component, its
+// password input in a branch a page may not render.
+type pinPanel struct{ show bool }
+
+templ (p pinPanel) Form() {
+	<form { pinForm.Attrs()... }>
+		<input { pinForm.Field("Email")... }/>
+		if p.show {
+			<input type="password" { pinForm.Field("Pin")... }/>
+		}
+	</form>
+}
+
+// pinBox is pinPanel on a generic receiver, for codeForm.
+type pinBox[T any] struct{ show T }
+
+templ (p pinBox[T]) Form() {
+	<form { codeForm.Attrs()... }>
+		<input { codeForm.Field("Email")... }/>
+		if any(p.show) == true {
+			<input type="password" { codeForm.Field("Code")... }/>
+		}
+	</form>
+}

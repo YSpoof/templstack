@@ -16,19 +16,20 @@
   {"chain": ["hover", ""], "value": "", "why": "an empty value is the nearest"}
  ],
  "triggers": [
-  {"value": "hover", "connection": null, "triggers": ["pointer", "touch", "focus"]},
-  {"value": "visible", "connection": null, "triggers": ["pointer", "touch", "focus", "viewport"]},
+  {"value": "hover", "connection": null, "triggers": ["pointer", "press", "touch", "focus"]},
+  {"value": "visible", "connection": null, "triggers": ["pointer", "press", "touch", "focus", "viewport"]},
   {"value": "off", "connection": null, "triggers": []},
-  {"value": "eager", "connection": null, "triggers": []},
-  {"value": "", "connection": null, "triggers": []},
-  {"value": null, "connection": null, "triggers": []},
-  {"value": "visible", "connection": {"effectiveType": "4g"}, "triggers": ["pointer", "touch", "focus", "viewport"]},
-  {"value": "visible", "connection": {"effectiveType": "3g"}, "triggers": ["pointer", "touch", "focus", "viewport"]},
-  {"value": "visible", "connection": {"effectiveType": "2g"}, "triggers": ["pointer", "touch", "focus"]},
-  {"value": "visible", "connection": {"effectiveType": "slow-2g"}, "triggers": ["pointer", "touch", "focus"]},
-  {"value": "hover", "connection": {"effectiveType": "slow-2g"}, "triggers": ["pointer", "touch", "focus"]},
+  {"value": "eager", "connection": null, "triggers": ["press"]},
+  {"value": "", "connection": null, "triggers": ["press"]},
+  {"value": null, "connection": null, "triggers": ["press"]},
+  {"value": "visible", "connection": {"effectiveType": "4g"}, "triggers": ["pointer", "press", "touch", "focus", "viewport"]},
+  {"value": "visible", "connection": {"effectiveType": "3g"}, "triggers": ["pointer", "press", "touch", "focus", "viewport"]},
+  {"value": "visible", "connection": {"effectiveType": "2g"}, "triggers": ["pointer", "press", "touch", "focus"]},
+  {"value": "visible", "connection": {"effectiveType": "slow-2g"}, "triggers": ["pointer", "press", "touch", "focus"]},
+  {"value": "hover", "connection": {"effectiveType": "slow-2g"}, "triggers": ["pointer", "press", "touch", "focus"]},
   {"value": "hover", "connection": {"saveData": true}, "triggers": []},
   {"value": "visible", "connection": {"saveData": true, "effectiveType": "4g"}, "triggers": []},
-  {"value": "visible", "connection": {"saveData": false, "effectiveType": "4g"}, "triggers": ["pointer", "touch", "focus", "viewport"]}
+  {"value": null, "connection": {"saveData": true}, "triggers": []},
+  {"value": "visible", "connection": {"saveData": false, "effectiveType": "4g"}, "triggers": ["pointer", "press", "touch", "focus", "viewport"]}
  ]
 }

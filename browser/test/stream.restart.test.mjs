@@ -2,10 +2,9 @@
 // declared with ui.Restart, which Each starts again after it ends or fails.
 // setTimeout and Date are fake, and the random part of a wait is 0, so the
 // waits are exact.
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { setImmediate as settle } from "node:timers/promises";
 import * as $ from "../expr.js";
 import { busyAttribute, busyDelay } from "../busy.js";
 import { procedureEntry } from "../policy.js";
@@ -14,21 +13,7 @@ import { staleFetch, staleText } from "../stale.js";
 import { captureErrors, start } from "./testStart.mjs";
 import { comment, h, makeDocument, on } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
-
-const withTimers = (t) => {
-  mock.timers.enable({ apis: ["setTimeout", "Date"] });
-  t.mock.method(Math, "random", () => 0);
-  t.after(() => mock.timers.reset());
-};
-
-const flush = async () => {
-  for (let i = 0; i < 8; i++) await settle();
-};
-
-const tick = async (ms) => {
-  mock.timers.tick(ms);
-  await flush();
-};
+import { flush, tick, withClock } from "./liveFake.mjs";
 
 // The translated form of
 // `feed.Each(q.Get(), func(r string) { rows.Set(rows.Get() + "|" + r) }); done.Set(true)`,
@@ -126,17 +111,17 @@ test("the payload entry of a restarting stream, and the frames, are the shared t
   const shared = JSON.parse(readFileSync(new URL("../testdata/procedures.json", import.meta.url), "utf8"));
   assert.ok(shared.restartEntries.length >= 8);
   for (const { value, valid } of shared.restartEntries) {
-    if (valid) assert.deepEqual(procedureEntry(value), { name: value[0], policy: value[1], restart: true, shards: [] }, JSON.stringify(value));
+    if (valid) assert.deepEqual(procedureEntry(value), { name: value[0], policy: value[1], restart: true, shards: [], resources: [] }, JSON.stringify(value));
     else assert.throws(() => procedureEntry(value), /procedure expected/, JSON.stringify(value));
   }
-  assert.deepEqual(procedureEntry(["feed", "drop"]), { name: "feed", policy: "drop", restart: false, shards: [] });
-  assert.deepEqual(procedureEntry("feed"), { name: "feed", policy: "overlap", restart: false, shards: [] });
+  assert.deepEqual(procedureEntry(["feed", "drop"]), { name: "feed", policy: "drop", restart: false, shards: [], resources: [] });
+  assert.deepEqual(procedureEntry("feed"), { name: "feed", policy: "overlap", restart: false, shards: [], resources: [] });
   assert.deepEqual(shared.streamFrames, streamFrames);
 });
 
 // Scenario "Server ends the stream".
 test("a restarting stream starts again after its end; the statements after Each do not run", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -158,7 +143,7 @@ test("a restarting stream starts again after its end; the statements after Each 
 
 // Scenario "Failures in a row".
 test("the wait doubles up to 30 seconds while attempts fail", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -174,7 +159,7 @@ test("the wait doubles up to 30 seconds while attempts fail", async (t) => {
 
 // The random part of a wait: at most a tenth of it.
 test("the wait has a random part of at most a tenth", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   Math.random.mock.mockImplementation(() => 0.99);
   p.click();
@@ -188,7 +173,7 @@ test("the wait has a random part of at most a tenth", async (t) => {
 
 // Scenario "Long attempt", and a short one that does not reset the wait.
 test("an attempt open for 30 seconds brings the wait back to 1 second", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -215,7 +200,7 @@ test("an attempt open for 30 seconds brings the wait back to 1 second", async (t
 
 // Scenario "Hidden document".
 test("a wait that ends while the document is hidden lasts until it shows", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -232,7 +217,7 @@ test("a wait that ends while the document is hidden lasts until it shows", async
 
 // A document shown again before the wait ended waits for the rest of it.
 test("a document hidden and shown during the wait does not cut it short", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -249,7 +234,7 @@ test("a document hidden and shown during the wait does not cut it short", async 
 
 // Scenario "Released while waiting".
 test("no attempt after the page part was released", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -269,7 +254,7 @@ test("no attempt after the page part was released", async (t) => {
 
 // Scenario "Replaced": only the newer Each goes on.
 test("a newer Each of a latest stream ends the restarts of the older", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -286,7 +271,7 @@ test("a newer Each of a latest stream ends the restarts of the older", async (t)
 
 // A dropping stream ignores an Each while it waits to start again.
 test("a dropping restarting stream drops an Each during its wait", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t, ["feed", "drop", "restart"]);
   p.click();
   await flush();
@@ -300,7 +285,7 @@ test("a dropping restarting stream drops an Each during its wait", async (t) => 
 
 // Scenario "Refused", for a first failure and after a run of failures.
 test("a 4xx other than 408 and 429 stops the restarts as a failure", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -325,7 +310,7 @@ test("a 4xx other than 408 and 429 stops the restarts as a failure", async (t) =
 // The redirect of an attempt is followed and ends the restarts; the
 // function's own error ends them too.
 test("a redirect or the function's error ends the restarts", async (t) => {
-  withTimers(t);
+  withClock(t);
   const followed = [];
   $.navigateWith({ go: async (to) => followed.push(to), back() {} });
   t.after(() => $.navigateWith(null));
@@ -355,7 +340,7 @@ test("a redirect or the function's error ends the restarts", async (t) => {
 
 // Scenario "Failing then open".
 test("Pending stays true, Failed shows the last failure until an answer opens, one event per run", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -380,7 +365,7 @@ test("Pending stays true, Failed shows the last failure until an answer opens, o
 
 // Requirement "Busy mark of a restarting stream".
 test("a restarting stream holds the busy mark only while it connects", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -413,7 +398,7 @@ test("a restarting stream holds the busy mark only while it connects", async (t)
 // with the first frame) is still connecting: the busy mark and the last
 // failure stay until its answer comes.
 test("an attempt without an answer yet keeps the busy mark and the last failure", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   p.click();
   await flush();
@@ -434,7 +419,7 @@ const ended = '["shutdown"]\n';
 // spread over 0 to 5 seconds; a failure after it is announced as usual,
 // with the wait back to 1 second.
 test("the server's end restarts a restarting stream quietly, after a spread wait", async (t) => {
-  withTimers(t);
+  withClock(t);
   const p = page(t);
   Math.random.mock.mockImplementation(() => 0.5);
   p.click();
@@ -476,7 +461,7 @@ const storage = () => {
 // page once, and its request never settles: no retry loop. A page the
 // visitor kept stops the restarts as a stale page.
 test("a 412 of another build reloads the page, without restarts", async (t) => {
-  withTimers(t);
+  withClock(t);
   for (const goes of [true, false]) {
     let reloads = 0;
     const view = { sessionStorage: storage() };
@@ -501,7 +486,7 @@ test("a 412 of another build reloads the page, without restarts", async (t) => {
 
 // A fetch that rejects (no answer, no status) is a failure that restarts.
 test("a rejected fetch starts the stream again", async (t) => {
-  withTimers(t);
+  withClock(t);
   let rejects = 1;
   const p = page(t, undefined, (fetch) => (url, init) => (rejects-- > 0 ? Promise.reject(new TypeError("Failed to fetch")) : fetch(url, init)));
   p.click();

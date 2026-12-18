@@ -13,8 +13,9 @@ import (
 )
 
 // The registry of live shards and their connections (design decisions 4, 7
-// and 8 of add-live-shards, 1, 2, 4 and 5 of add-live-audience): per name
-// the generation, the rate state and the audiences; per
+// and 8 of add-live-shards, 1, 2, 4 and 5 of add-live-audience), and of live
+// resources, each under its key (liveResourceKey), a name as any other
+// here: per name the generation, the rate state and the audiences; per
 // connection the names it kept, the audience of each, and the names marked
 // since it last wrote. Nothing here writes to a connection or waits for one:
 // Invalidate marks names and wakes the connection's own goroutine.
@@ -95,6 +96,9 @@ type liveConn struct {
 	wake      chan struct{}
 	next      *liveKept // the names an update kept, applied when its goroutine wakes (livenames.go)
 	checking  bool      // an update of its names is checked: one at a time
+	// withResources: the body of its last open or update listed resources,
+	// which its open and names frames then name (keptFrame).
+	withResources bool
 }
 
 // hub is the program's registry.
@@ -138,9 +142,6 @@ func (n *liveName) audience(audience string) *liveAudience {
 	}
 	return a
 }
-
-// generation returns the generation of live shard name now.
-func (h *liveHub) generation(name string) uint64 { return h.generationFor(name, "") }
 
 // generationFor returns the generation of live shard name for the pages of
 // audience now: the audience's own, else the name's.
@@ -384,13 +385,13 @@ func (h *liveHub) release(c *liveConn) {
 		}
 	}
 	for _, name := range c.names {
-		h.dropShard(c, name, c.audiences[name])
+		h.dropName(c, name, c.audiences[name])
 	}
 }
 
-// addShard makes c a listener of the live shard name for audience, ""
-// for none. The caller holds mu.
-func (h *liveHub) addShard(c *liveConn, name, audience string) {
+// addName makes c a listener of name, a live shard's or the key of a live
+// resource, for audience, "" for none. The caller holds mu.
+func (h *liveHub) addName(c *liveConn, name, audience string) {
 	n := h.name(name)
 	if audience == "" {
 		n.conns[c] = struct{}{}
@@ -399,10 +400,10 @@ func (h *liveHub) addShard(c *liveConn, name, audience string) {
 	n.audience(audience).conns[c] = struct{}{}
 }
 
-// dropShard ends c's listening to the live shard name for audience: an
+// dropName ends c's listening to name for audience: an
 // audience left without listeners nor a generation of its own is deleted.
 // The caller holds mu.
-func (h *liveHub) dropShard(c *liveConn, name, audience string) {
+func (h *liveHub) dropName(c *liveConn, name, audience string) {
 	n := h.names[name]
 	if audience == "" {
 		delete(n.conns, c)
@@ -451,28 +452,31 @@ func (h *liveHub) dropEvent(c *liveConn, name, audience string) {
 	}
 }
 
-// liveKept is what a connection kept at its checks: the live shards, with
+// liveKept is what a connection kept at its checks: the names, the live
+// shards and the live resources under their keys (liveResourceKey), with
 // the generation the page saw of each, the audience of each that has one,
 // the server events with the audience of each ("" for none), how many
 // names it listed, the id of the session its request carried, "" for none,
 // and its writer.
 type liveKept struct {
-	shards    map[string]uint64
+	names     map[string]uint64
 	audiences map[string]string
 	events    map[string]string
 	listed    int
 	session   string
 	w         *liveWriter
 	token     string // of the update that kept them, echoed in its names frame
+	// withResources: the body listed resources (liveRequestBody).
+	withResources bool
 }
 
 // register makes a connection that kept k, under a new random id; the
 // shards whose generation for their audience moved since the page saw it
 // are marked at once, so they follow the open frame.
 func (h *liveHub) register(k liveKept) *liveConn {
-	kept, audiences := k.shards, k.audiences
+	kept, audiences := k.names, k.audiences
 	c := &liveConn{session: k.session, listed: k.listed, w: k.w, names: slices.Sorted(maps.Keys(kept)), audiences: audiences, events: k.events,
-		streams: map[uint32]context.CancelFunc{}, pending: map[string]bool{}, wake: make(chan struct{}, 1)}
+		streams: map[uint32]context.CancelFunc{}, pending: map[string]bool{}, wake: make(chan struct{}, 1), withResources: k.withResources}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for c.id == "" || h.byID[c.id] != nil {
@@ -489,7 +493,7 @@ func (h *liveHub) register(k liveKept) *liveConn {
 		h.addEvent(c, name, audience)
 	}
 	for name, seen := range kept {
-		h.addShard(c, name, audiences[name])
+		h.addName(c, name, audiences[name])
 		if h.names[name].generationFor(audiences[name]) != seen {
 			c.mark(name)
 		}

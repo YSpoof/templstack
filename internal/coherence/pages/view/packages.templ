@@ -1,0 +1,14 @@
+package view
+
+import "github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+
+// PackageComponents calls components of package kit: state, a handler and
+// a block of its own, twice, and one that is given the procedure Rename,
+// as the handle.
+//
+//templstack:page
+templ PackageComponents() {
+	@kit.Panel("one")
+	@kit.Panel(`two & "three"`)
+	@kit.Fav(Rename)
+}

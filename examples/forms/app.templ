@@ -7,6 +7,29 @@ import (
 	. "github.com/yspoof/templstack/rx"
 )
 
+// Layout is the document of every page. It shows the flash of a redirect at
+// the top: a layout may read the request, a page rendered by the browser may
+// not.
+//
+//templstack:layout
+templ Layout() {
+	{{ kind, text := ui.Flashed(ctx) }}
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			@ui.Scripts()
+		</head>
+		<body>
+			if text != "" {
+				<p class={ "flash flash-" + kind } role="status">{ text }</p>
+			}
+			{ children... }
+		</body>
+	</html>
+}
+
 // Page is the page for /: the sign-up form, a list whose dialog adds
 // items, and a shelf whose rows each hold their own instance of one form.
 // Without JavaScript the browser posts a form to this page; a
@@ -14,73 +37,62 @@ import (
 // fields and the input kept, but for the password. Most controls take their
 // name, value and aria attributes from signUp.Field; City shows the
 // explicit style. With JavaScript the runtime submits it in
-// place. The flash of a redirect shows at the top; the flash of an answer
-// in place, in the toast that on.Flash fills, with no script of the page's
-// own.
+// place. The flash of a redirect shows at the top (the layout's); the flash
+// of an answer in place, in the toast that on.Flash fills, with no script of
+// the page's own.
 //
 //templstack:page
 templ Page() {
 	{{ v := signUp.Values(SignUp{}) }}
-	{{ kind, text := ui.Flashed(ctx) }}
 	{{ dialog := Ref(ctx) }}
 	{{ toast := State(ctx, on.FlashMessage{}) }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Forms</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			if text != "" {
-				<p class={ "flash flash-" + kind } role="status">{ text }</p>
-			}
-			<p
-				class="toast"
-				role="status"
-				hidden?={ toast.Get().Text == "" }
-				{ Attr("data-kind", toast.Get().Kind)... }
-				{ on.Flash(func(f on.FlashMessage) { toast.Set(f) })... }
-			>{ toast.Get().Text }</p>
-			<h1>Sign up</h1>
-			<form { signUp.Attrs()... }>
-				<p class="form-error" role="alert">{ signUp.Error("") }</p>
-				<p><label>Name <input { signUp.Field("Name")... } autocomplete="name"/></label> <span class="name-error" { signUp.ErrorFor("Name")... }>{ signUp.Error("Name") }</span></p>
-				<p><label>Age <input type="number" { signUp.Field("Age")... }/></label> <span class="age-error" { signUp.ErrorFor("Age")... }>{ signUp.Error("Age") }</span></p>
-				<p><label>City <input name="Address.City" value={ v.Address.City }/></label> <span class="city-error">{ signUp.Error("Address.City") }</span></p>
-				<p><label>Password <input type="password" { signUp.Field("Password")... } autocomplete="new-password"/></label> <span class="password-error" { signUp.ErrorFor("Password")... }>{ signUp.Error("Password") }</span></p>
-				<p><label><input type="checkbox" { signUp.Field("Terms")... }/> I accept the terms</label> <span class="terms-error" { signUp.ErrorFor("Terms")... }>{ signUp.Error("Terms") }</span></p>
-				<button class="submit" disabled?={ signUp.Pending() }>Sign up</button>
-				<span class="failed">{ signUp.Failed() }</span>
-			</form>
-			<h2>Shopping list</h2>
-			@itemList.Component()
-			<button class="open" { on.Click(func() { addItem.Reset(); dialog.ShowModal() })... }>Add items</button>
-			<dialog class="add" { dialog.Attr()... }>
-				<form { addItem.Attrs()... }>
-					<p><label>Item <input name="Name" autocomplete="off"/></label> <span class="item-error">{ addItem.Error("Name") }</span></p>
-					<button class="add-submit" disabled?={ addItem.Pending() }>Add</button>
-					<button class="close" type="button" { on.Click(func() { dialog.Close() })... }>Done</button>
-					<span class="add-failed">{ addItem.Failed() }</span>
+	@ui.Head() {
+		<title>Forms</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<p
+		class="toast"
+		role="status"
+		hidden?={ toast.Get().Text == "" }
+		{ Attr("data-kind", toast.Get().Kind)... }
+		{ on.Flash(func(f on.FlashMessage) { toast.Set(f) })... }
+	>{ toast.Get().Text }</p>
+	<h1>Sign up</h1>
+	<form { signUp.Attrs()... }>
+		<p class="form-error" role="alert">{ signUp.Error("") }</p>
+		<p><label>Name <input { signUp.Field("Name")... } autocomplete="name"/></label> <span class="name-error" { signUp.ErrorFor("Name")... }>{ signUp.Error("Name") }</span></p>
+		<p><label>Age <input type="number" { signUp.Field("Age")... }/></label> <span class="age-error" { signUp.ErrorFor("Age")... }>{ signUp.Error("Age") }</span></p>
+		<p><label>City <input name="Address.City" value={ v.Address.City }/></label> <span class="city-error">{ signUp.Error("Address.City") }</span></p>
+		<p><label>Password <input type="password" { signUp.Field("Password")... } autocomplete="new-password"/></label> <span class="password-error" { signUp.ErrorFor("Password")... }>{ signUp.Error("Password") }</span></p>
+		<p><label><input type="checkbox" value="true" { signUp.Field("Terms")... }/> I accept the terms</label> <span class="terms-error" { signUp.ErrorFor("Terms")... }>{ signUp.Error("Terms") }</span></p>
+		<button class="submit" disabled?={ signUp.Pending() }>Sign up</button>
+		<span class="failed">{ signUp.Failed() }</span>
+	</form>
+	<h2>Shopping list</h2>
+	@itemList.Component()
+	<button class="open" { on.Click(func() { addItem.Reset(); dialog.ShowModal() })... }>Add items</button>
+	<dialog class="add" { dialog.Attr()... }>
+		<form { addItem.Attrs()... }>
+			<p><label>Item <input name="Name" autocomplete="off"/></label> <span class="item-error">{ addItem.Error("Name") }</span></p>
+			<button class="add-submit" disabled?={ addItem.Pending() }>Add</button>
+			<button class="close" type="button" { on.Click(func() { dialog.Close() })... }>Done</button>
+			<span class="add-failed">{ addItem.Failed() }</span>
+		</form>
+	</dialog>
+	<h2>Shelf</h2>
+	<ul class="shelf">
+		for _, row := range shelved.Get(ctx) {
+			{{ rf := renameRow.At(row.ID) }}
+			{{ v := rf.Values(Rename{Title: row.Title}) }}
+			<li data-templstack-key={ row.ID }>
+				<form { rf.Attrs()... }>
+					<input name="Title" value={ v.Title }/>
+					<button class="rename" disabled?={ rf.Pending() }>{ If(rf.Pending(), "Saving…", "Rename") }</button>
+					<span class="row-error">{ rf.Error("Title") }{ rf.Error("") }</span>
 				</form>
-			</dialog>
-			<h2>Shelf</h2>
-			<ul class="shelf">
-				for _, row := range shelved() {
-					{{ rf := renameRow.At(row.ID) }}
-					{{ v := rf.Values(Rename{Title: row.Title}) }}
-					<li>
-						<form { rf.Attrs()... }>
-							<input name="Title" value={ v.Title }/>
-							<button class="rename" disabled?={ rf.Pending() }>{ If(rf.Pending(), "Saving…", "Rename") }</button>
-							<span class="row-error">{ rf.Error("Title") }{ rf.Error("") }</span>
-						</form>
-					</li>
-				}
-			</ul>
-		</body>
-	</html>
+			</li>
+		}
+	</ul>
 }
 
 // Items is the list's shard: the items added so far.

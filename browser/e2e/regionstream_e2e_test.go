@@ -119,7 +119,7 @@ func TestLayoutStreamAcrossPageSwap(t *testing.T) {
 	perfOpen(t, c, server.URL+"/one")
 	// The counts when the page shows its values, and after the navigation.
 	got := c.evaluate(`(async () => {
-  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await new Promise((r) => setTimeout(r, 10)); };
+  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); return promise; })(); };
   const value = () => Number(document.getElementById("value").textContent || "-1");
   const counts = async () => (await fetch("/e2e/counts")).text();
   await until(() => value() >= 3);

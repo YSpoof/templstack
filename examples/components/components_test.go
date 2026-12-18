@@ -33,9 +33,9 @@ func TestPanel(t *testing.T) {
 }
 
 // signalOfCount finds the signal behind each counter's number in the
-// markers: one capture list, such as [[0,"i","3"]], or [[0]] in a page with
-// a signal table, per counter.
-var signalOfCount = regexp.MustCompile(`<strong class="count"><!--ts\$ \S+ \S+ \[\[(\d+)[,\]]`)
+// markers: one capture list, such as [["0:0","i","3"]], or [["0:0"]] in a page with
+// a signal table, per counter (signals of the page region).
+var signalOfCount = regexp.MustCompile(`<strong class="count"><!--ts\$ \S+ \S+ \[\["0:(\d+)"[,\]]`)
 
 // TestOneSignalPerCall: the two calls of Counter hold two signals, with
 // two identities, though they come from one component.

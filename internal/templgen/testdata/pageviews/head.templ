@@ -1,0 +1,20 @@
+package pageviews
+
+import "github.com/yspoof/templstack/ui"
+
+// Headed has a view: ui.Head with a constant title, a link and a meta
+// whose content is the parameter's, one under an if that reads no state.
+//
+//templstack:page
+templ Headed() {
+	{{ q := "a" }}
+	@ui.Head() {
+		<title>Head</title>
+		<link rel="Icon  shortcut" href="/icon"/>
+		<meta property="og:title" content={ q }/>
+		if q != "" {
+			<meta name="robots" content="noindex"/>
+		}
+	}
+	<p>Head</p>
+}

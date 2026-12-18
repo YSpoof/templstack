@@ -156,5 +156,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of app.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/slash.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1><p>Every page address of this tree ends in a slash. Follow <a class=\\\"plain\\\" href=\\\"/about\\\">/about</a>, written without one: the server redirects it to <code>/about/</code>, and the browser follows the redirect in place.</p>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/slash.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1>Home</h1><p>Every page address of this tree ends in a slash. Follow <a class=\\\"plain\\\" href=\\\"/about\\\">/about</a>, written without one: the server redirects it to <code>/about/</code>, and the browser follows the redirect in place.</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

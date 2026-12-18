@@ -1,0 +1,49 @@
+package view
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageMarkers binds the fields of a struct state and of keyed rows, every
+// control kind, at page level and in a block; guards the page with a
+// condition over state; and spreads on.Leave, on.Flash and on.Failure.
+//
+//templstack:page
+templ PageMarkers() {
+	{{ editor := State(ctx, Editor{Name: `& "x" <y>`, Age: 7, Score: 0.1 + 0.2, Admin: true, Bio: "é😀\nline", Color: "blue"}) }}
+	{{ lines := State(ctx, []Line{{Key: 1, Note: "one", Qty: 2}, {Key: 2, Note: "<two>", Done: true}}) }}
+	{{ dirty := State(ctx, false) }}
+	{{ last := State(ctx, "") }}
+	<form { ConfirmLeave(dirty.Get(), "Discard your changes?")... } { on.Leave(func() { last.Set("left") }, on.BeforeFetch)... }>
+		<input { BindField(editor, "Name")... }/>
+		<input { BindField(editor, "Name", Lazy)... }/>
+		<input type="number" { BindField(editor, "Age", Debounce(250*time.Millisecond))... }/>
+		<input type="number" step="any" { BindField(editor, "Score")... }/>
+		<input type="checkbox" { BindField(editor, "Admin")... }/>
+		<textarea { BindField(editor, "Bio")... }>{ editor.Get().Bio }</textarea>
+		<select { BindField(editor, "Color")... }><option value="red">red</option><option value="blue">blue</option></select>
+		<div contenteditable="true" { BindField(editor, "Bio")... }></div>
+		<details { BindField(editor, "Admin")... }><summary>more</summary></details>
+		<input value="own" { BindField(editor, "Name")... }/>
+	</form>
+	if dirty.Get() {
+		<p { ConfirmLeave(dirty.Get() && editor.Get().Admin, "Leave as admin?")... }>{ editor.Get().Name }</p>
+		<input { BindField(editor, "Bio", Lazy)... }/>
+	}
+	<ul>
+		for _, l := range lines.Get() {
+			<li data-templstack-key={ l.Key }>
+				<input { BindAt(lines, l.Key, "Note")... }/>
+				<input type="number" { BindAt(lines, l.Key, "Qty", Debounce(50*time.Millisecond))... }/>
+				<input type="checkbox" { BindAt(lines, l.Key, "Done")... }/>
+				<textarea { BindAt(lines, l.Key, "Note")... }></textarea>
+				<details { BindAt(lines, l.Key, "Done")... }><summary>{ l.Note }</summary></details>
+			</li>
+		}
+	</ul>
+	<input { BindAt(lines, 9, "Note")... }/>
+	<div { on.Leave(func() { dirty.Set(false) })... } { on.Flash(func(f on.FlashMessage) { last.Set(f.Kind + f.Text) })... } { on.Failure(func(f on.RequestFailure) { last.Set(f.Reason) })... }>{ last.Get() }</div>
+}

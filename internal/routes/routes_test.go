@@ -309,6 +309,33 @@ func generateOutput(t *testing.T, root string) *routes.Output {
 	return out
 }
 
+// generateViews generates the tree at root, one of the stand-ins, with
+// Config.Views.
+func generateViews(t *testing.T, root string) *routes.Output {
+	t.Helper()
+	fset, dirs := loadTree(t, root)
+	config := standIn
+	config.Fset, config.Views = fset, true
+	out, err := routes.GenerateOutput(config, dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// generateDir generates the tree of an empty root and the directory rel,
+// which holds src as the file name.
+func generateDir(t *testing.T, rel, name, src string) ([]byte, error) {
+	t.Helper()
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs := []routes.Dir{{Rel: "", Package: "app"}, {Rel: rel, ImportPath: "m/x", Package: "x", Files: []routes.File{{Name: name, Syntax: file}}}}
+	return routes.Generate(routes.Config{Fset: fset}, dirs)
+}
+
 // TestScenarios ties each mapping scenario of the routing spec to the line
 // of the basic tree's handler that implements it.
 func TestScenarios(t *testing.T) {
@@ -424,14 +451,8 @@ func TestSegmentCharacters(t *testing.T) {
 		if c == '/' {
 			continue // separates the elements of Rel
 		}
-		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments)
-		if err != nil {
-			t.Fatal(err)
-		}
 		rel := "a" + string(c) + "b"
-		dirs := []routes.Dir{{Rel: "", Package: "app"}, {Rel: rel, ImportPath: "m/x", Package: "x", Files: []routes.File{{Name: "index.go", Syntax: file}}}}
-		_, err = routes.Generate(routes.Config{Fset: fset}, dirs)
+		_, err := generateDir(t, rel, "index.go", src)
 		if allowed(c) != (err == nil) {
 			t.Errorf("%q: allowed %v, error %v", rel, allowed(c), err)
 		}
@@ -443,10 +464,7 @@ func TestSegmentCharacters(t *testing.T) {
 		}
 	}
 	// A non-ASCII letter is a letter.
-	fset := token.NewFileSet()
-	file, _ := parser.ParseFile(fset, "x.go", src, parser.ParseComments)
-	dirs := []routes.Dir{{Rel: "", Package: "app"}, {Rel: "café", ImportPath: "m/x", Package: "x", Files: []routes.File{{Name: "index.go", Syntax: file}}}}
-	if _, err := routes.Generate(routes.Config{Fset: fset}, dirs); err != nil {
+	if _, err := generateDir(t, "café", "index.go", src); err != nil {
 		t.Errorf("café: %v", err)
 	}
 }
@@ -456,13 +474,7 @@ func TestSegmentCharacters(t *testing.T) {
 func TestBraceDirectoryNames(t *testing.T) {
 	const src = "package x\n\nimport \"github.com/a-h/templ\"\n\n//templstack:page\nfunc Page() templ.Component { return nil }\n"
 	for _, rel := range []string{"{a}", "{a...}", "{$}"} {
-		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments)
-		if err != nil {
-			t.Fatal(err)
-		}
-		dirs := []routes.Dir{{Rel: "", Package: "app"}, {Rel: rel, ImportPath: "m/x", Package: "x", Files: []routes.File{{Name: "index.go", Syntax: file}}}}
-		_, err = routes.Generate(routes.Config{Fset: fset}, dirs)
+		_, err := generateDir(t, rel, "index.go", src)
 		want := "routes: directory " + strconv.Quote(rel) + ": file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'"
 		if err == nil || err.Error() != want {
 			t.Errorf("%q: error %v, want %q", rel, err, want)
@@ -482,13 +494,7 @@ func TestNamesWithoutSegment(t *testing.T) {
 		{"a b", errorPage},
 		{"a\nb", group},
 	} {
-		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, "x.go", c.src, parser.ParseComments)
-		if err != nil {
-			t.Fatal(err)
-		}
-		dirs := []routes.Dir{{Rel: "", Package: "app"}, {Rel: c.rel, ImportPath: "m/x", Package: "x", Files: []routes.File{{Name: "x.go", Syntax: file}}}}
-		src, err := routes.Generate(routes.Config{Fset: fset}, dirs)
+		src, err := generateDir(t, c.rel, "x.go", c.src)
 		want := "routes: directory " + strconv.Quote(c.rel) + ": file and directory names in a route tree may use letters, digits, '-', '_', '.' and '~'"
 		if err == nil || err.Error() != want {
 			t.Errorf("%q: error %v, want %q; handler:\n%s", c.rel, err, want, src)
@@ -528,15 +534,7 @@ func TestSharedImportPath(t *testing.T) {
 // it does not implement.
 func TestTypeWithoutTextUnmarshaler(t *testing.T) {
 	const root = "testdata/badtype"
-	fset, dirs := loadTree(t, root)
-	config := standIn
-	config.Fset = fset
-	out, err := routes.GenerateOutput(config, dirs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := out.Source
-	_, err = gosrc.NewLoader().Load(root, gosrc.Overlay{Files: map[string][]byte{routes.FileName: src}})
+	_, err := gosrc.NewLoader().Load(root, gosrc.Overlay{Files: map[string][]byte{routes.FileName: generate(t, root)}})
 	if err == nil {
 		t.Fatal("the generated file compiles")
 	}
@@ -549,14 +547,7 @@ func TestTypeWithoutTextUnmarshaler(t *testing.T) {
 // TestTypeAt: the lines that assert or convert a parameter type name it,
 // with the parameter it was first written for.
 func TestTypeAt(t *testing.T) {
-	const root = "testdata/badtype"
-	fset, dirs := loadTree(t, root)
-	config := standIn
-	config.Fset = fset
-	out, err := routes.GenerateOutput(config, dirs)
-	if err != nil {
-		t.Fatal(err)
-	}
+	out := generateOutput(t, "testdata/badtype")
 	if len(out.Types) != 1 {
 		t.Fatalf("types %+v, want kinds.Plain", out.Types)
 	}
@@ -654,13 +645,7 @@ func TestLinkCycleThroughRoot(t *testing.T) {
 // page region to its component, for the registry of page views; without,
 // the handler is as before.
 func TestTreeSpecViews(t *testing.T) {
-	fset, dirs := loadTree(t, "testdata/golden/basic")
-	config := standIn
-	config.Fset, config.Views = fset, true
-	src, err := routes.Generate(config, dirs)
-	if err != nil {
-		t.Fatal(err)
-	}
+	src := generateViews(t, "testdata/golden/basic").Source
 	for _, want := range []string{
 		`\tViews: map\[string\]string\{\n`,
 		`\t\t"/about": +"` + module + `testdata/golden/basic\.About",\n`,
@@ -690,13 +675,7 @@ func TestTreeSpecSlash(t *testing.T) {
 // A page with an optional or rest parameter is two routes, with its tail
 // and without: TreeSpec.Views names the view under both.
 func TestTreeSpecViewsTails(t *testing.T) {
-	fset, dirs := loadTree(t, "testdata/golden/tails")
-	config := standIn
-	config.Fset, config.Views = fset, true
-	src, err := routes.Generate(config, dirs)
-	if err != nil {
-		t.Fatal(err)
-	}
+	src := generateViews(t, "testdata/golden/tails").Source
 	for _, want := range []string{`"/files": `, `"/files/{path...}": `, `"/docs": `, `"/docs/{lang}": `} {
 		if !strings.Contains(string(src), "\t\t"+want) {
 			t.Errorf("no %s in TreeSpec.Views", want)

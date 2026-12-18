@@ -1,0 +1,17 @@
+package blockstops
+
+import . "github.com/yspoof/templstack/rx"
+
+// serverOnly renders on the server only.
+//
+//templstack:server
+templ serverOnly(a, b, c, d int) {
+	<i>{ a + b + c + d }</i>
+}
+
+templ MarkedStops() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 1 {
+		@serverOnly(1, 2, 3, n.Get())
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strconv"
 	"unicode/utf8"
 )
 
@@ -77,6 +78,7 @@ type resourceMemo struct {
 	reads   []ResourceRead
 	at      map[string]int
 	entries []jsontext.Value
+	gens    map[string]uint64 // the generation of each live resource (KeepLiveGen)
 }
 
 // resourceKey is the memo key of a read of name with args: names hold no
@@ -177,6 +179,47 @@ func (rc *Context) ConsumeResource(name string, args jsontext.Value) {
 	}
 }
 
+// KeepLiveGen records gen, the generation of the live resource name for the
+// render's audience, which package ui reads before the render's first run
+// of any set of name; a later one of the same name is ignored: the table
+// never holds a generation newer than a result of the name.
+func (rc *Context) KeepLiveGen(name string, gen uint64) {
+	m := &rc.resources
+	if _, ok := m.gens[name]; ok {
+		return
+	}
+	if m.gens == nil {
+		m.gens = map[string]uint64{}
+	}
+	m.gens[name] = gen
+}
+
+// LiveGen returns the generation of the live resource name the render
+// holds, and whether it holds one.
+func (rc *Context) LiveGen(name string) (uint64, bool) {
+	gen, ok := rc.resources.gens[name]
+	return gen, ok
+}
+
+// liveGenEntries returns the entries of member l, [NAME, GEN] of each live
+// resource that has a generation and a consumer read that did not stop, in
+// order of the first such read.
+func (rc *Context) liveGenEntries() []jsontext.Value {
+	m := &rc.resources
+	var out []jsontext.Value
+	written := map[string]bool{}
+	for _, read := range m.reads {
+		gen, live := m.gens[read.Name]
+		if !live || read.Stop != nil || !read.consumed || written[read.Name] {
+			continue
+		}
+		written[read.Name] = true
+		entry, _ := jsontext.AppendQuote(jsontext.Value{'['}, read.Name) // names are ASCII
+		out = append(out, append(strconv.AppendUint(append(entry, ','), gen, 10), ']'))
+	}
+	return out
+}
+
 // resourceWire is the payload entry of a captured resource: its name, or
 // [NAME, WORD...] with the words of its options.
 func resourceWire(name string, words []string) any {
@@ -192,12 +235,18 @@ func resourceWire(name string, words []string) any {
 
 // resourceEntries returns the table entries of the consumer reads, in
 // order, each written once; with layouts, only those made in the frame
-// (FrameTable).
+// (FrameTable), a live resource's as [NAME, ARGS] on a render that names
+// its visitor: the browser keeps its value current (live.go).
 func (rc *Context) resourceEntries(layouts bool) []jsontext.Value {
 	m := &rc.resources
 	var out []jsontext.Value
 	for i, read := range m.reads {
 		if read.Stop != nil || !read.consumed || layouts && !read.outside {
+			continue
+		}
+		if _, live := m.gens[read.Name]; layouts && live && rc.NamedVisitor {
+			entry, _ := jsontext.AppendQuote(jsontext.Value{'['}, read.Name) // names are ASCII
+			out = append(out, append(append(append(entry, ','), read.Args...), ']'))
 			continue
 		}
 		for len(m.entries) <= i {

@@ -1,0 +1,23 @@
+package readable
+
+// Readable calls components by name, with children, renders
+// templ.NopComponent and spreads an attributes literal: nothing to refuse.
+//
+//templstack:page csr=false
+templ Readable() {
+	@Banner()
+	@templ.NopComponent
+	@wrapper() {
+		<i>child</i>
+	}
+	<p { templ.Attributes{"data-y": "2"}... }>y</p>
+}
+
+templ wrapper() {
+	<div>{ children... }</div>
+}
+
+// Banner is a plain component.
+templ Banner() {
+	<p>banner</p>
+}

@@ -10,7 +10,7 @@ templ Failures() {
 	<h1>Last failures</h1>
 	<table class="failures">
 		<tr><th>Kind</th><th>Name</th><th>Status</th><th>Request</th><th>Error</th></tr>
-		for _, f := range lastFailures() {
+		for _, f := range failures.Get(ctx) {
 			<tr class="failure">
 				<td class="kind">{ f.Kind }</td>
 				<td class="name">{ f.Name }</td>

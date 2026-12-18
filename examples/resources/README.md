@@ -21,8 +21,10 @@ Try:
   each, no page load.
 - `show` on a row: the handler reads `postDetail.Get(ctx, p.ID)`, which waits
   for the server, and writes the post's body below the list.
-- Add a post: the procedure calls `cx.Refresh(listPosts)`; the browser asks
-  again for the set it shows, and the post is at the top of the first page.
+- Add a post: the procedure calls `cx.Refresh(listPosts)` and declares the
+  list with `ui.Refreshes(listPosts)`, so the call carries the set the page
+  shows and its answer the new rows: one request, the call, and the post is
+  at the top of the first page (`docs/singleflight.md`).
 - Search `flaky`: the resource fails every other time. The list keeps its
   rows, `Failed()` shows, and `Retry` (`Refresh()`) asks again.
 

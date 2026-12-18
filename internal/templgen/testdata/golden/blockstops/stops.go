@@ -33,3 +33,19 @@ type person struct {
 }
 
 var people = []person{{Name: "ann", Email: "ann@example.com"}}
+
+// written is a component written in Go.
+func written() templ.Component { return comp }
+
+// linkAttrs makes attributes in Go.
+func linkAttrs() templ.Attributes { return templ.Attributes{"data-x": "y"} }
+
+// modalOptions holds a component in a field.
+type modalOptions struct {
+	Title   string
+	Actions templ.Component
+}
+
+// shownOptions holds a component in a field of a package variable, which
+// no call builds.
+var shownOptions = modalOptions{Title: "t", Actions: label("a")}

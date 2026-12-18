@@ -1,0 +1,42 @@
+# Page modes
+
+A page is rendered by the server on its first load and by the browser on
+the navigations to it (SSR and CSR), unless its `//templstack:page` says
+otherwise: `csr=false` loads no runtime at all (HTML, links and plain forms),
+`ssr=false` has the browser render the first load too.
+
+Run it from the repository's root and open <http://127.0.0.1:8080>:
+
+```sh
+scripts/capped.sh go run ./examples/page_modes
+```
+
+Try: on Home, follow "Next page": the list and the summary island follow the
+URL's `page`, without a page load. Go to About and back to Home: the second
+time the browser renders Home itself (one `POST /` in the network tab, then
+one request for the island), and the title changes with it. Open Plain: a
+document load, no script at all; its form sends a GET. Open Tool: the first
+answer holds the menu and an empty page; the browser asks for the page's
+data once and renders it.
+
+- `main.go`: turns on the navigations the browser renders,
+  `ui.ServerNavigation(false)` (experimental, off by default), and serves the
+  tree.
+- `app.templ`: the layout, the same on every page and with no handler; Home,
+  with `ui.Head`, a pager on `Query` over a resource and an island,
+  `summary.Defer(page, Loading())`.
+- `about.templ`: About, a default page with a title and a description.
+- `plain.templ`: `//templstack:page csr=false`, a page without the runtime.
+- `tool.templ`: `//templstack:page ssr=false`, a page the browser renders on
+  its first load.
+- `data.go`: the list's resource, the tool's resource and the island's shard.
+- `page_modes_test.go`: what the server answers for each mode.
+- `page_modes_e2e_test.go` (build tag `e2e`, run by `scripts/e2e.sh`): in
+  headless Chrome, a navigation the browser renders with its title and one
+  shard request, the plain page loaded as a document without scripts, the
+  tool page rendered after one page data request with its URL fragment kept.
+- `differ_e2e_test.go`: the pages with a view look the same whether the
+  server or the browser renders a navigation to them (`TEMPLSTACK_DIFF=1`).
+
+Read `docs/pageviews.md` (SSR and CSR). After editing, regenerate:
+`go run ./cmd/templstack generate examples/page_modes`.

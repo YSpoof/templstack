@@ -1,5 +1,5 @@
-// More of the DOM for the fake of fakeDom.mjs, which is near its size
-// limit: isConnected, an element's form, checkVisibility (false for an
+// More of the DOM for the fake of fakeDom.mjs, for the tests that need it:
+// isConnected, an element's form, checkVisibility (false for an
 // element out of the document, under the hidden attribute or in a closed
 // details), and a record
 // of the options each listener was added with; and for kept elements

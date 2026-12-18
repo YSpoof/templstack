@@ -3,8 +3,9 @@
 // The server writes the policy into the procedure's payload entry: the name
 // alone for overlap, [name, policy] otherwise, and [name, policy, "restart"]
 // for a stream declared with ui.Restart, overlap written then, and [name,
-// policy, SHARDS] for a procedure declared with ui.Refreshes, SHARDS the
-// names of the shards whose render its answer may carry.
+// policy, SHARDS] or [name, policy, SHARDS, RESOURCES] for a procedure
+// declared with ui.Refreshes: the names of the shards whose render, and of
+// the resources whose items, its answer may carry.
 // browser/testdata/procedures.json pins the names for both sides.
 
 const fail = (message) => {
@@ -21,7 +22,9 @@ export const isPolicy = (value) => typeof value === "string" && policies.has(val
 
 /**
  * isShardName reports whether value is of the form of a shard's name, the
- * server's rule of procedure and shard names.
+ * server's rule of the names of procedures, streams, resources and shards
+ * (ui/proc.go namePattern). A name is the last segment of its request's
+ * address: none of the rule is "." or "..", or holds a slash.
  */
 const shardNameForm = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const isShardName = (value) => typeof value === "string" && shardNameForm.test(value);
@@ -33,18 +36,27 @@ export const isShardName = (value) => typeof value === "string" && shardNameForm
 export const isShardNames = (list) => Array.isArray(list) && list.length > 0 && list.every(isShardName) && new Set(list).size === list.length;
 
 /**
+ * isDeclared reports whether list is what a declaration names of one kind
+ * beside the other: [] or unique names.
+ */
+export const isDeclared = (list) => (Array.isArray(list) && list.length === 0) || isShardNames(list);
+
+/**
  * procedureEntry reads a procedure's payload entry: { name, policy,
- * restart, shards }, shards the names it declares with ui.Refreshes.
+ * restart, shards, resources }, shards and resources the names it declares
+ * with ui.Refreshes: [NAME, POLICY, SHARDS] or [NAME, POLICY, SHARDS,
+ * RESOURCES], SHARDS [] then for none.
  */
 export const procedureEntry = (entry) => {
-  if (typeof entry === "string" && entry !== "") return { name: entry, policy: "overlap", restart: false, shards: [] };
-  const named = Array.isArray(entry) && typeof entry[0] === "string" && entry[0] !== "";
-  const written = named && entry.length === 3 && (isPolicy(entry[1]) || entry[1] === "overlap");
+  if (isShardName(entry)) return { name: entry, policy: "overlap", restart: false, shards: [], resources: [] };
+  const named = Array.isArray(entry) && isShardName(entry[0]);
+  const written = named && (entry.length === 3 || entry.length === 4) && (isPolicy(entry[1]) || entry[1] === "overlap");
   const pair = named && entry.length === 2 && isPolicy(entry[1]);
-  const restart = written && entry[2] === "restart";
-  const shards = written && isShardNames(entry[2]);
-  if (!pair && !restart && !shards) fail(`procedure expected, got ${JSON.stringify(entry)}`);
-  return { name: entry[0], policy: entry[1], restart, shards: shards ? entry[2] : [] };
+  const restart = written && entry.length === 3 && entry[2] === "restart";
+  const shards = written && entry.length === 3 && isShardNames(entry[2]);
+  const resources = written && entry.length === 4 && isDeclared(entry[2]) && isShardNames(entry[3]);
+  if (!pair && !restart && !shards && !resources) fail(`procedure expected, got ${JSON.stringify(entry)}`);
+  return { name: entry[0], policy: entry[1], restart, shards: shards || resources ? entry[2] : [], resources: resources ? entry[3] : [] };
 };
 
 /**

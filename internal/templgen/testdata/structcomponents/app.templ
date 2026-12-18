@@ -1,0 +1,19 @@
+package structcomponents
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/structcomponents/kit"
+)
+
+// Home builds kit.ModalOptions at the call, with component calls and
+// templ.NopComponent, at page level and in a block.
+//
+//templstack:page
+templ Home() {
+	{{ n := State(ctx, 1) }}
+	@kit.Modal(kit.ModalOptions{Title: "t & <b>", Actions: kit.Buttons("ok"), Footer: templ.NopComponent})
+	if n.Get() > 0 {
+		@kit.Modal(kit.ModalOptions{Footer: kit.Buttons("no"), Title: "in block", Count: n.Get(), Actions: kit.Buttons("yes")})
+	}
+}

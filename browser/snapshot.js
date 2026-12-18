@@ -258,7 +258,7 @@ export const markTraversal = (document, entryKey, url) => {
  * takeTraversal returns, once, the entry key markTraversal noted for a
  * document at url, or null.
  */
-export const takeTraversal = (document, url) => {
+const takeTraversal = (document, url) => {
   const storage = storageOf(get(document, "defaultView"));
   const text = storage.getItem(traversalKey);
   if (text === null) return null;
@@ -269,4 +269,57 @@ export const takeTraversal = (document, url) => {
   } catch {
     return null;
   }
+};
+
+/**
+ * createEntry returns the history entry of the page on screen in document,
+ * { key, url }, which the driver names, null for an entry of the
+ * application, for the navigation of the program of build
+ * (navigatePage.js). Its values are stored when the page is left in place
+ * (store) or the document is hidden; a page shown by back or forward, in
+ * place or as a document, gets them back; a reload drops them. visitor()
+ * is the tag of the visitor the page on screen was rendered for.
+ *
+ * - key() is the entry's key, null for none; forget() names none, for a
+ *   page a document load replaces; moved(url) gives the entry the address
+ *   a write of URL state made, which its record names.
+ * - shown(key, url, traversal) names the entry on screen after a page or
+ *   an entry was shown; traversal: by back or forward, whose values are
+ *   restored.
+ * - started(key, url) names the entry of the document's own page once
+ *   navigation runs: a document loaded by back or forward gets its values
+ *   back, a reload drops them; a document of another visitor drops all. A
+ *   back or forward the driver had to load as a document left a mark
+ *   (markTraversal) that counts as one.
+ */
+export const createEntry = (document, build, visitor) => {
+  const window = get(document, "defaultView");
+  let entry = null;
+  const store = () => entry !== null && storeSnapshot(document, entry.key, entry.url, build, visitor());
+  window.addEventListener("pagehide", store);
+  const shown = (key, url, traversal = false) => {
+    entry = key === null || key === undefined ? null : { key, url: new URL(url) };
+    if (traversal && entry !== null) restoreSnapshot(document, key, entry.url, build, visitor());
+  };
+  const started = (key, url) => {
+    adoptVisitor(document, visitor());
+    const type = window.performance?.getEntriesByType?.("navigation")?.[0]?.type;
+    const traversed = takeTraversal(document, new URL(url));
+    shown(key, url);
+    if (entry === null) return;
+    if (traversed !== null || type === "back_forward") restoreSnapshot(document, traversed ?? key, entry.url, build, visitor());
+    else if (type === "reload") dropSnapshot(document, entry.key);
+  };
+  return {
+    key: () => entry?.key ?? null,
+    store,
+    forget() {
+      entry = null;
+    },
+    moved(url) {
+      if (entry !== null) entry.url = new URL(url);
+    },
+    shown,
+    started,
+  };
 };

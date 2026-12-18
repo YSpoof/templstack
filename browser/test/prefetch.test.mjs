@@ -5,21 +5,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { setImmediate } from "node:timers/promises";
 import { prefetchConcurrent, prefetchDelay, preloadOf, triggersOf, visibleDelay, visiblePerPage } from "../prefetch.js";
 import { comment, fakeFetch, h, makeDocument } from "./fakeDom.mjs";
 import { start } from "./testStart.mjs";
-import { pageHeader, paths, setup } from "./navigateHistoryFake.mjs";
+import { pageHeader, paths, settle, setup } from "./navigateHistoryFake.mjs";
 import { forgetPages } from "../navigate.js";
 import { fakeObservers, focusVisible } from "./prefetchFake.mjs";
 
 const table = JSON.parse(readFileSync(new URL("../testdata/preload.json", import.meta.url), "utf8"));
 const preload = "data-templstack-preload";
 const attrs = (value) => (value === null ? {} : { [preload]: value });
-
-const settle = async () => {
-  for (let i = 0; i < 5; i++) await setImmediate();
-};
 
 test("values resolve and trigger as the shared table says", () => {
   assert.deepEqual(Object.keys(table).sort(), ["chains", "constants", "triggers"]);
@@ -143,6 +138,16 @@ test("a touch start aborts the older of two visible prefetches", async (t) => {
   s.io.show(...list(3).map((path) => s.el(`v${path}`)));
   s.tick(visibleDelay);
   s.doc.dispatchEvent({ type: "touchstart", target: s.el("to/c") });
+  assert.deepEqual(paths(s.requests), ["/p/0", "/p/1", "/c"]);
+  assert.deepEqual(s.requests.map((r) => r.aborted), [true, false, false]);
+  assert.equal(s.requests[2].init.priority, "auto");
+});
+
+test("a press aborts the older of two visible prefetches, also for a link without preload", async (t) => {
+  const s = await prepare(t, { links: list(3) });
+  s.io.show(...list(3).map((path) => s.el(`v${path}`)));
+  s.tick(visibleDelay);
+  s.doc.dispatchEvent({ type: "pointerdown", target: s.el("to/c"), button: 0, pointerType: "mouse" });
   assert.deepEqual(paths(s.requests), ["/p/0", "/p/1", "/c"]);
   assert.deepEqual(s.requests.map((r) => r.aborted), [true, false, false]);
   assert.equal(s.requests[2].init.priority, "auto");
@@ -421,4 +426,28 @@ test("links walked before the page list loaded are watched once it has", async (
   patterns.resolve(["/{}", "/{}/{}"]);
   await settle();
   assert.equal(io.watches(s.doc.getElementById("early")), true);
+});
+
+// A link's address is content: one that is no URL (http://[) is no link to
+// fetch, and must not stop the others or the navigation's end.
+test("a link whose address is no URL is never fetched and breaks nothing: the others are, and a navigation still ends", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const answer = (r) => [200, "text/html", new URL(r.url).pathname, "", new URL(r.url).pathname === "/b" ? { "X-Templstack-Page": null } : {}];
+  const s = await prepare(t, { links: list(2), answer });
+  const bad = h("a", { href: "http://[", id: "bad" });
+  const more = h("ul", attrs("visible"), bad);
+  s.doc.body.appendChild(more);
+  start(more, {});
+  const [a, b] = list(2).map((path) => s.el(`v${path}`));
+  s.io.show(bad, a, b);
+  s.tick(visibleDelay);
+  await settle();
+  assert.deepEqual(paths(s.requests).sort(), ["/p/0", "/p/1"]);
+  for (const type of ["pointerover", "pointerdown", "touchstart", "focusin"]) s.doc.dispatchEvent({ type, target: bad, button: 0, pointerType: "mouse" });
+  // A destination that is no page loads as a document: the navigation ends
+  // with the page still on screen, its links in view armed again.
+  s.click("to/b");
+  await settle();
+  assert.deepEqual(s.window.loads, [["assign", "https://site.test/b"]]);
+  assert.equal(s.doc.documentElement.hasAttribute("data-templstack-pending"), false);
 });

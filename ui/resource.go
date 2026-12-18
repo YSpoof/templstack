@@ -16,8 +16,10 @@ import (
 // asks POST /_templstack/resource/NAME (resourceserve.go).
 
 // ResourceOption changes a resource created by NewResource0 to
-// NewResource3. Debounce is the one a resource accepts: the browser waits
-// for a pause in the changes of the arguments before it asks.
+// NewResource3. Debounce and Live are those a resource accepts: with
+// Debounce the browser waits for a pause in the changes of the arguments
+// before it asks; with Live, ui.Invalidate makes every page that shows the
+// resource ask again (resourcelive.go).
 type ResourceOption interface{ resourceOption() }
 
 func (ShardOption) resourceOption() {}
@@ -76,8 +78,8 @@ type Resource3[A, B, C, T Value] struct {
 //
 // Each set of a request that fails is logged, once: a POST of 32 failing
 // sets writes 32 records. fn must not call ui.Invalidate: a visitor's POST
-// of 32 sets would make every page that shows the live shard render it
-// again.
+// of 32 sets would make every page that shows the live shard or resource
+// ask again.
 //
 // A form posted to a page runs the page function once more, with the
 // POST request, to check that the path names a page, before the form's
@@ -88,8 +90,11 @@ type Resource3[A, B, C, T Value] struct {
 // skip them: a page function may return NoPage after reading its data.)
 //
 // The arguments and the result have the types of procedures (Value); any
-// other panics here. opts are at most one Debounce; Every, Live or a second
-// Debounce panic.
+// other panics here. opts are at most one Debounce and one Live; Every, or
+// an option given twice, panics. With Live, ui.Invalidate and
+// ui.InvalidateFor make every open page that shows the resource ask again
+// for the argument sets it shows, one request per page: see
+// docs/resources.md.
 func NewResource0[T Value](name string, fn func(cx *Cx) (T, error), opts ...ResourceOption) Resource0[T] {
 	return Resource0[T]{name: name, fn: fn, words: registerResource(name, fn, opts)}
 }
@@ -201,28 +206,48 @@ func (q Resource3[A, B, C, T]) Refresh() { panic(refreshResourceOnServer) }
 // returns the words of its options.
 func registerResource(name string, fn any, opts []ResourceOption) []string {
 	v := namedFunc("resource", name, fn)
-	words := resourceWords(name, opts)
-	params := checkedParams("resource", name, v)
-	addProc(resourceEndpoint.key, name, &proc{fn: v, params: params, resource: true})
+	words, live := resourceWords(name, opts)
+	p := &proc{fn: v, params: checkedParams("resource", name, v), resource: true}
+	if live != nil {
+		p.live, p.audience = true, live.audience
+	}
+	addProc(resourceEndpoint.key, name, p)
+	if live != nil && live.ms > 0 {
+		reconnectBounds.Store(liveResourceKey(name), live.ms) // Reconnect's bound, written in the open frame
+	}
 	return words
 }
 
-// resourceWords returns the marker words of the options of resource name:
-// debounce=MS for a Debounce. Any other option, or a second Debounce,
-// panics.
-func resourceWords(name string, opts []ResourceOption) []string {
-	var words []string
+// resourceWords returns the marker words of the options of resource name,
+// debounce=MS for a Debounce, then live for Live, and its Live option, nil
+// for none. Every, an option given twice, or one made otherwise, panics.
+func resourceWords(name string, opts []ResourceOption) (words []string, live *ShardOption) {
+	var debounce *ShardOption
 	for _, o := range opts {
 		s, _ := o.(ShardOption)
-		switch {
-		case s.word != "debounce":
-			panic(fmt.Sprintf("ui: resource %q: ui.Debounce is the one option of a resource; ui.Every and ui.Live belong to shards", name))
-		case words != nil:
-			panic(fmt.Sprintf("ui: resource %q: the option debounce is given twice", name))
+		var slot **ShardOption
+		switch s.word {
+		case "debounce":
+			slot = &debounce
+		case liveWord:
+			slot = &live
+		case "every":
+			panic(fmt.Sprintf("ui: resource %q: ui.Every belongs to shards; a live resource (ui.Live) is refreshed by ui.Invalidate", name))
+		default:
+			panic(fmt.Sprintf("ui: resource %q: an option not made by ui.Debounce or ui.Live", name))
 		}
-		words = []string{"debounce=" + strconv.FormatInt(s.ms, 10)}
+		if *slot != nil {
+			panic(fmt.Sprintf("ui: resource %q: the option %s is given twice", name, s.word))
+		}
+		*slot = &s
 	}
-	return words
+	if debounce != nil {
+		words = append(words, "debounce="+strconv.FormatInt(debounce.ms, 10))
+	}
+	if live != nil {
+		words = append(words, liveWord)
+	}
+	return words, live
 }
 
 // lookupResource returns the resource name, or nil when there is none.

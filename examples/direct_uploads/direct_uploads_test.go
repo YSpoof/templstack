@@ -84,7 +84,7 @@ func TestPostWithoutJavaScript(t *testing.T) {
 	withStore(t, "https://localhost")
 	c := uitest.New(t, Handler())
 	a := c.Submit("/", post, url.Values{"Title": {"Plain"}, "Cover": {"beach.png"}})
-	if a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Clean(), `<span class="cover-error">needs JavaScript to upload</span>`) {
+	if a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Clean(), `id="ts:directuploads.post:Cover">needs JavaScript to upload</span>`) {
 		t.Errorf("a chosen file: %d\n%s", a.Status, a.Clean())
 	}
 	if a := c.Submit("/", post, url.Values{"Title": {"Plain"}, "Cover": {""}}); a.Status != http.StatusSeeOther {

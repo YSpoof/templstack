@@ -39,6 +39,12 @@ func RequireUser(next http.Handler) http.Handler {
 	})
 }
 
+// user is a resource of this package, so it is read behind RequireUser: the
+// page shows the user through it, and the browser asks it the same way.
+var user = ui.NewResource0("middleware.user", func(cx *ui.Cx) (string, error) {
+	return User(cx), nil
+})
+
 // purge is a procedure of this package, so it is served behind RequireUser:
 // cx carries the request it handed on.
 var purge = ui.NewProc0("middleware.purge", func(cx *ui.Cx) string {

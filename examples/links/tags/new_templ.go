@@ -51,5 +51,5 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the views of the pages of new.templ.
 func init() {
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/links/tags.New", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"new\\\">A new tag</h1>\";\nreturn o;\n}, []];\n})()", "() => {\nreturn [];\n}")
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/links/tags.New", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<h1 class=\\\"new\\\">A new tag</h1>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)
 }

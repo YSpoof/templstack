@@ -1,0 +1,11 @@
+package allowed
+
+// Signup posts a form as plain HTML.
+//
+//templstack:page csr=false
+templ Signup() {
+	<form { signup.Attrs()... }>
+		<input { signup.Field("Name")... }/>
+		<p>{ signup.Error("Name") }</p>
+	</form>
+}

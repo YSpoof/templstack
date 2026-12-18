@@ -123,15 +123,9 @@ func readBlock(b []byte, token string) ([]headElement, error) {
 		}
 		next := t.end
 		if !t.closing && t.name == "title" {
-			close := bytes.Index(lower[t.end:], []byte("</title"))
-			closeEnd := -1
-			if close >= 0 {
-				closeEnd = bytes.IndexByte(lower[t.end+close:], '>')
-			}
-			if closeEnd < 0 {
+			if _, next, ok = contentEnd(b, lower, t); !ok {
 				return nil, fmt.Errorf("ui.Head holds an unclosed <title>; %s", allowedHead)
 			}
-			next = t.end + close + closeEnd + 1
 		}
 		switch {
 		case t.closing:
@@ -240,7 +234,17 @@ func mergeHead(blocks [][]headElement) []headElement {
 // out, and so are the comments, so the digest does not change. A head that
 // cannot be scanned, or holds text, which would join text around a removed
 // element, gets no region; with Head used that, and a document without a
-// head element, is an error.
+// head element, is an error. A csr=false page (headState.plain) gets the
+// merged elements at the end of its head without the comments, which only
+// the runtime reads.
+//
+// In a view navigation's frame document (headState.view), whose page
+// region the browser renders, the region is written in two parts: the
+// head's elements merged with the blocks added before the page region
+// closed, <!--ts^ TOKEN page-->, then the blocks added after it merged.
+// The browser merges the first part, the page's blocks and the second part
+// (browser/viewHead.js), which gives what one merge of every block in
+// render order gives, and removes the separator.
 func placeHead(doc []byte, hs *headState, rc *render.Context) ([]byte, error) {
 	if hs.attr == "" && !hs.used {
 		return doc, nil
@@ -266,11 +270,27 @@ func placeHead(doc []byte, hs *headState, rc *render.Context) ([]byte, error) {
 		last = sp.end
 	}
 	out.Write(doc[last:s.end])
-	out.WriteString("<!--" + headMarker + " " + token + "-->")
-	for _, e := range mergeHead(append([][]headElement{literal}, hs.blocks...)) {
-		out.Write(e.html)
+	blocks := append([][]headElement{literal}, hs.blocks...)
+	if hs.plain {
+		writeHead(&out, mergeHead(blocks))
+		out.Write(doc[s.end:])
+		return out.Bytes(), nil
 	}
+	out.WriteString("<!--" + headMarker + " " + token + "-->")
+	if hs.view {
+		writeHead(&out, mergeHead(blocks[:1+hs.afterRegion]))
+		out.WriteString("<!--" + headMarker + " " + token + " page-->")
+		blocks = blocks[1+hs.afterRegion:]
+	}
+	writeHead(&out, mergeHead(blocks))
 	out.WriteString("<!--/" + headMarker + " " + token + "-->")
 	out.Write(doc[s.end:])
 	return out.Bytes(), nil
+}
+
+// writeHead writes the markup of each element of list to b.
+func writeHead(b *bytes.Buffer, list []headElement) {
+	for _, e := range list {
+		b.Write(e.html)
+	}
 }

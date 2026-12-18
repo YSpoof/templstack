@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -17,7 +18,7 @@ import (
 // scopedIdentity is the form of a signal identity inside a shard or the
 // page region, "INSTANCE:n" or "0:n" (isIdentity in
 // browser/signalTable.js).
-var scopedIdentity = regexp.MustCompile(`^(0|(0\.)?[1-9][0-9]{0,5}(\.[1-9][0-9]{0,5}){0,7}):(0|[1-9][0-9]{0,8})$`)
+var scopedIdentity = regexp.MustCompile(`^(0|` + instancePattern + `):(0|[1-9][0-9]{0,8})$`)
 
 // IdentityKey returns the key of a signal identity as the browser keys its
 // registry, the JSON text of the identity after JSON.parse: an integer from
@@ -43,8 +44,9 @@ func IdentityKey(raw jsontext.Value) (string, bool) {
 // TableEntries returns the signal entries of the signal table of html with
 // token (with token "": one written without a token), keyed by IdentityKey,
 // as the browser reads them: the last comment that starts "ts= TOKEN "
-// counts, and a table that fails any check of the browser's reader is
-// refused whole: nil, as for none.
+// counts, outside raw text and every template's content, which the
+// browser's walk does not reach, and a table that fails any check of the
+// browser's reader is refused whole: nil, as for none.
 func TableEntries(html, token string) map[string]jsontext.Value {
 	tbl, found := lastTable(html, token)
 	if !found {
@@ -58,8 +60,8 @@ func TableEntries(html, token string) map[string]jsontext.Value {
 func lastTable(html, token string) (parsedTable, bool) {
 	var last string
 	found := false
-	for seg := range segmentsWith(html, browserRawText) {
-		if seg.kind != commentSegment {
+	for seg := range segments(html) {
+		if seg.kind != commentSegment || seg.templates > 0 {
 			continue
 		}
 		if rest, ok := strings.CutPrefix(seg.text, "ts= "+tokenField(token)); ok {
@@ -77,6 +79,7 @@ func lastTable(html, token string) (parsedTable, bool) {
 type parsedTable struct {
 	signals   map[string]jsontext.Value
 	resources []resourceResult
+	live      map[string]uint64
 }
 
 // resourceResult is a resource entry of a table: ARGS and VALUE as written.
@@ -90,16 +93,18 @@ type resourceResult struct {
 var codeModuleName = regexp.MustCompile(`^code-[0-9a-f]{24}\.js$`)
 
 // parseTable reads a table's JSON by the checks of the browser's
-// parseTable: an object of the members s, f, m, r and v only, arrays; each
+// parseTable: an object of the members s, f, m, r, l, v, d and o only, arrays; each
 // signal entry [id, TYPE, value] or with a binding, each derived entry
 // [id, "=", REF, PAYLOAD], each identity once; each form entry
 // [NAME, ERRORS] or [NAME, KEY, ERRORS] with a name, a key and string
 // messages, each name and key once; each code module's name well formed;
 // each resource entry [NAME, ARGS, TYPE, VALUE] with a name, an array and
 // a type, each name and arguments once, compared as the browser's keyOf
-// compares them; the page view of a development render, v, [FILE,
+// compares them; each live generation (liveEntries); the page view of a
+// development render, v, [FILE,
 // PAYLOAD, READS] with a view module's name, an array, and an array of
-// resource entries as r's. A repeated member counts last, as JSON.parse
+// resource entries as r's; each form descriptor of d well formed, each name
+// once (formDescriptorsOK); the outcome of o (formOutcomesOK). A repeated member counts last, as JSON.parse
 // keeps it.
 func parseTable(text string) (parsedTable, bool) {
 	var members map[string]jsontext.Value
@@ -109,7 +114,7 @@ func parseTable(text string) (parsedTable, bool) {
 	lists := map[string][]jsontext.Value{}
 	for name, v := range members {
 		var list []jsontext.Value
-		if (name != "s" && name != "f" && name != "m" && name != "r" && name != "v") || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
+		if !slices.Contains([]string{"s", "f", "m", "r", "l", "v", "d", "o"}, name) || v.Kind() != '[' || json.Unmarshal(v, &list) != nil {
 			return parsedTable{}, false
 		}
 		lists[name] = list
@@ -140,10 +145,45 @@ func parseTable(text string) (parsedTable, bool) {
 	if tbl.resources, ok = resourceEntries(lists["r"]); !ok {
 		return parsedTable{}, false
 	}
+	if tbl.live, ok = liveEntries(lists["l"]); !ok {
+		return parsedTable{}, false
+	}
 	if view, has := lists["v"]; has && !viewMemberOK(view) {
 		return parsedTable{}, false
 	}
+	if !formDescriptorsOK(lists["d"]) || !formOutcomesOK(lists["o"]) {
+		return parsedTable{}, false
+	}
 	return tbl, true
+}
+
+// liveEntries reads the entries of member l, [NAME, GEN] with a name that
+// is not empty and GEN a whole number from 0 to 2^53 - 1, each name once
+// (checkLive in browser/signalTable.js).
+func liveEntries(list []jsontext.Value) (map[string]uint64, bool) {
+	live := map[string]uint64{}
+	for _, e := range list {
+		var m []jsontext.Value
+		var name string
+		if e.Kind() != '[' || json.Unmarshal(e, &m) != nil || len(m) != 2 || m[0].Kind() != '"' || json.Unmarshal(m[0], &name) != nil || name == "" {
+			return nil, false
+		}
+		var gen float64 // as JavaScript reads it: Number.isSafeInteger, not negative
+		if _, twice := live[name]; m[1].Kind() != '0' || json.Unmarshal(m[1], &gen) != nil || gen != math.Trunc(gen) || gen < 0 || gen > 1<<53-1 || twice {
+			return nil, false
+		}
+		live[name] = uint64(gen)
+	}
+	return live, true
+}
+
+// TableLive returns the generation that the signal table of html with
+// token holds for the live resource name (member l), and whether it holds
+// one; a table the browser's reader refuses holds none.
+func TableLive(html, token, name string) (uint64, bool) {
+	tbl, found := lastTable(html, token)
+	gen, ok := tbl.live[name]
+	return gen, found && ok
 }
 
 // resourceEntries reads well-formed resource entries, each name and

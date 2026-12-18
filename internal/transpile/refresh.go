@@ -13,7 +13,7 @@ func (t *translator) isShardRefresh(sel *ast.SelectorExpr) bool {
 // root is a function literal, nested literals included; a reactive value
 // would ask the server whenever it is computed.
 func (t *translator) shardRefresh(c *ast.CallExpr, sel *ast.SelectorExpr) string {
-	if _, ok := ast.Unparen(t.root).(*ast.FuncLit); !ok {
+	if t.rootLit() == nil {
 		t.reject(c.Pos(), "refreshing a shard outside a handler")
 		return ""
 	}

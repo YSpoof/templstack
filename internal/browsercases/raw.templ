@@ -1,0 +1,14 @@
+package browsercases
+
+import "github.com/a-h/templ"
+
+// Raw is the page for /raw: raw HTML from a resource's string, with
+// entities, void elements, a comment, a script and an unclosed element.
+//
+//templstack:page
+templ Raw() {
+	<div id="raw">
+		@templ.Raw(Snippet.Get(ctx))
+	</div>
+	<p id="after">after</p>
+}

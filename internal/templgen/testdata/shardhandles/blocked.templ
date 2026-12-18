@@ -1,0 +1,13 @@
+package shardhandles
+
+import . "github.com/yspoof/templstack/rx"
+
+// Blocked reads a shard's state inside a block of its view.
+//
+//templstack:page
+templ Blocked() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		<p>{ results.Failed() }</p>
+	}
+}

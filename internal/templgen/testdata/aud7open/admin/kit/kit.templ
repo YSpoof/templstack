@@ -1,0 +1,22 @@
+package kit
+
+import . "github.com/yspoof/templstack/rx"
+
+// Plain is static: no marker, so no entry of this file's table. Its admin
+// branch is markup of a package behind admin's middleware.
+templ Plain(admin bool) {
+	if admin {
+		<a href="/admin/tools">GUARDEDMARKUP</a>
+	}
+}
+
+// Tools is marked: the server alone renders it. Its block is a block.
+//
+//templstack:server
+templ Tools(id string) {
+	{{ open := State(ctx, false) }}
+	<p>MARKEDMARKUP { id }</p>
+	if open.Get() {
+		<b>MARKEDBLOCK { id }</b>
+	}
+}

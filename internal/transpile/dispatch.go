@@ -2,7 +2,6 @@ package transpile
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/types"
 	"regexp"
 	"strconv"
@@ -35,8 +34,7 @@ func (t *translator) dispatchCall(c *ast.CallExpr, obj types.Object) (string, bo
 		t.fail(c.Pos(), "rx.Dispatch needs the event of an element; on.Flash and on.Failure have none")
 		return "", true
 	}
-	root, ok := ast.Unparen(t.root).(*ast.FuncLit)
-	if !ok || t.typeOf(root).(*types.Signature).Results().Len() > 0 {
+	if !t.handlerRoot() {
 		t.reject(c.Pos(), "dispatching outside a handler")
 		return "", true
 	}
@@ -44,16 +42,16 @@ func (t *translator) dispatchCall(c *ast.CallExpr, obj types.Object) (string, bo
 		t.fail(c.Pos(), "rx.Dispatch takes a name and at most one detail, not a slice of details")
 		return "", true
 	}
-	v := t.info.Types[c.Args[0]].Value
-	if v == nil || v.Kind() != constant.String {
+	name, ok := constString(t.info, c.Args[0])
+	if !ok {
 		t.fail(c.Args[0].Pos(), "the event name of rx.Dispatch must be a constant")
 		return "", true
 	}
-	if name := constant.StringVal(v); !render.ValidAppEvent(name) {
+	if !render.ValidAppEvent(name) {
 		t.fail(c.Args[0].Pos(), "rx.Dispatch of "+strconv.Quote(name)+": "+render.AppEventRule)
 		return "", true
 	}
-	if !t.isHandler(root) {
+	if !t.isHandler(t.rootLit()) {
 		t.run = true
 		return "$.dispatch(" + runParam + ", " + t.args(c.Args) + ")", true
 	}
@@ -98,11 +96,12 @@ func (t *translator) targetRead(c *ast.CallExpr, sel *ast.SelectorExpr, method s
 		return ""
 	}
 	if method == "TargetData" {
-		if v := t.info.Types[c.Args[1]].Value; v == nil || v.Kind() != constant.String || !dataName.MatchString(constant.StringVal(v)) {
+		name, ok := constString(t.info, c.Args[1])
+		if !ok || !dataName.MatchString(name) {
 			t.fail(c.Args[1].Pos(), `the name of TargetData is a constant of lower-case letters, digits and hyphens, as e.TargetData("li", "track-id") for data-track-id`)
 			return ""
 		}
-		if name := constant.StringVal(t.info.Types[c.Args[1]].Value); strings.HasPrefix(name, "ts-") || strings.HasPrefix(name, "templstack-") {
+		if strings.HasPrefix(name, "ts-") || strings.HasPrefix(name, "templstack-") {
 			// data-ts-* and data-templstack-* hold the framework's markers,
 			// with the page's token: never application state.
 			t.fail(c.Args[1].Pos(), "the name of TargetData may not start with ts- or templstack-: those attributes are the framework's markers")
@@ -115,7 +114,7 @@ func (t *translator) targetRead(c *ast.CallExpr, sel *ast.SelectorExpr, method s
 // constSelector reports whether arg, the selector of method, is a constant
 // string that is not empty; otherwise it reports the error, with example.
 func (t *translator) constSelector(arg ast.Expr, method, example string) bool {
-	if v := t.info.Types[arg].Value; v == nil || v.Kind() != constant.String || constant.StringVal(v) == "" {
+	if s, ok := constString(t.info, arg); !ok || s == "" {
 		t.fail(arg.Pos(), "the selector of "+method+" is a constant string that is not empty, as "+example)
 		return false
 	}

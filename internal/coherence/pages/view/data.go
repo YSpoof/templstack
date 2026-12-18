@@ -3,6 +3,7 @@
 package view
 
 import (
+	"context"
 	"strconv"
 
 	"github.com/yspoof/templstack/ui"
@@ -33,3 +34,11 @@ var Rename = ui.NewProc1("pages.rename", func(cx *ui.Cx, s string) string { retu
 
 // Echo writes its arguments back.
 var Echo = ui.NewResource2("pages.echo", func(cx *ui.Cx, s string, n int) (string, error) { return s + "/" + strconv.Itoa(n), nil })
+
+type viewerKey struct{}
+
+// viewer returns the name of the visitor, which the request's ctx holds.
+func viewer(ctx context.Context) string {
+	name, _ := ctx.Value(viewerKey{}).(string)
+	return name
+}

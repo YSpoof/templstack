@@ -10,9 +10,9 @@ import { staleFetch } from "../stale.js";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
+import { shard } from "./liveFake.mjs";
 import { withTransitions } from "./transitionFake.mjs";
 
-const shard = (name, instance, words, payload, ...content) => [comment(`ts# ${[name, instance, ...words].join(" ")} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
 const html = (text) => [200, "text/html; charset=utf-8", text];
 
 const flush = async () => {

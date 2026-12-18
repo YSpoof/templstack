@@ -11,7 +11,8 @@ stays open for the next entry: the list is rendered again, a flash shows in
 a toast, an error goes away as you type, and the dialog opens without the
 errors of its last use. At the bottom, a shelf whose rows each hold their own
 instance of one form, `renameRow.At(row.ID)`: a row is busy, and fails, on
-its own.
+its own. A second page, `/join`, is the smallest form: every control written
+with `join.Field`.
 
 Run it from the repository's root and open <http://127.0.0.1:8080>:
 
@@ -37,7 +38,7 @@ comes back with status 422, the errors and what you typed. Post it by hand:
 
 ```sh
 curl -i -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
-  -d 'Name=linus&Age=42&Address.City=Lisbon&Password=correct+horse&Terms=on' 'http://127.0.0.1:8080/?_form=forms.signUp'
+  -d 'Name=linus&Age=42&Address.City=Lisbon&Password=correct+horse&Terms=true' 'http://127.0.0.1:8080/?_form=forms.signUp'
 ```
 
 To run several instances behind a load balancer, give each the same secret,
@@ -52,18 +53,22 @@ so the flash of a redirect reaches the instance the destination lands on:
   list's shard with `cx.Refresh`, emits `app:added` and sets a flash. It
   declares the list with `ui.Refreshes`, so the stay answer carries the
   list's new content: one request (`docs/singleflight.md`).
-- `shelf.go`: the rows and `renameRow`, whose function reads the row's key
+- `join.go`, `join.templ`: the page `/join` and its form, whose success
+  redirects to `/` with a flash.
+- `shelf.go`: the rows, read by the `forms.shelved` resource, and `renameRow`, whose function reads the row's key
   with `cx.FormKey()` and checks it, since the visitor sends it.
-- `app.templ`: `{ signUp.Attrs()... }` on the `<form>`, `{ signUp.Field(...)... }`
+- `app.templ`: `Layout`, the document, which shows the flash of a redirect with
+  `ui.Flashed(ctx)` (a layout may read the request; a page the browser
+  renders may not); `{ signUp.Attrs()... }` on the `<form>`, `{ signUp.Field(...)... }`
   on most controls and `{ signUp.ErrorFor(...)... }` on their error
   elements, `signUp.Error(...)` next to each field, `signUp.Values(...)` for
   City's value after a failure,
   `signUp.Pending()` and `signUp.Failed()` for a submission in place,
-  `ui.Flashed(ctx)` for the flash of a redirect, the toast, a signal that
+  the toast, a signal that
   `on.Flash` fills with the flash of an answer in place (no script of the
   page's own), and the button whose handler calls `addItem.Reset()` before
   it opens the dialog; on the shelf, `{{ rf := renameRow.At(row.ID) }}` in
-  the row loop, and `rf.Attrs()`, `rf.Values`, `rf.Pending()` and
+  the loop over `shelved.Get(ctx)`, and `rf.Attrs()`, `rf.Values`, `rf.Pending()` and
   `rf.Error` as for any form.
 - `forms_test.go`: both kinds of submission on the wire, the flash's cookie
   and header, and what the framework refuses before the function runs;

@@ -1,0 +1,11 @@
+package page
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/aud7open/admin/inner/ikit"
+
+// Below calls a component of inner, whose own middleware runs below
+// admin's: this page's view is not served through it, so it stops.
+//
+//templstack:page
+templ Below() {
+	@ikit.Inner()
+}

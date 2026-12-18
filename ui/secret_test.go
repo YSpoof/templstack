@@ -164,3 +164,19 @@ func TestSecretWhileServing(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// The keys of the three uses differ and none is the secret: a tag made for
+// one use (a flash cookie's, a begun token's, a stored token's) is no tag
+// of another, whatever text a visitor has the program seal.
+func TestSecretKeysArePerUse(t *testing.T) {
+	newProcess(t)
+	setSecret(t, testSecret)
+	keys := [][]byte{testSecret, flashKey(), begunKey(), storedKey()}
+	for i, a := range keys {
+		for j, b := range keys {
+			if i < j && (hmac.Equal(a, b) || sealTag(a, "text") == sealTag(b, "text")) {
+				t.Errorf("keys %d and %d are one", i, j)
+			}
+		}
+	}
+}

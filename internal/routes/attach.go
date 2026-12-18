@@ -43,9 +43,9 @@ func (t *tree) attachDirective(d *dir, f File, dv directive) {
 func (t *tree) attachProblem(p string) string {
 	root := t.dirs[0].ImportPath
 	switch {
-	case under(root, p):
+	case Under(root, p):
 		return "the package is at or above the root " + root + ", so the attachment would cover the tree itself"
-	case under(p, root):
+	case Under(p, root):
 		return "the package is already in the tree"
 	}
 	name, ok := "", false
@@ -67,15 +67,16 @@ func (t *tree) attachProblem(p string) string {
 		switch {
 		case a.path == p:
 			return "the tree attaches it already at " + a.where
-		case under(p, a.path) || under(a.path, p):
+		case Under(p, a.path) || Under(a.path, p):
 			return "the tree attaches " + a.path + " at " + a.where + ", which is above or below it: attach one of the two"
 		}
 	}
 	return ""
 }
 
-// under reports whether pkg is dir or below it, by path segments.
-func under(pkg, dir string) bool {
+// Under reports whether the import path pkg is dir or below it, by path
+// segments.
+func Under(pkg, dir string) bool {
 	rest, ok := strings.CutPrefix(pkg, dir)
 	return ok && (rest == "" || rest[0] == '/')
 }
@@ -86,7 +87,7 @@ func under(pkg, dir string) bool {
 func internalAllowed(p, from string) bool {
 	elems := strings.Split(p, "/")
 	for i, e := range elems {
-		if e == "internal" && !under(from, strings.Join(elems[:i], "/")) {
+		if e == "internal" && !Under(from, strings.Join(elems[:i], "/")) {
 			return false
 		}
 	}
@@ -108,7 +109,7 @@ func (e *emitter) attachedChain(a attachment) string {
 func (t *tree) treeImports(closure []string) []string {
 	root := t.dirs[0].ImportPath
 	out := slices.DeleteFunc(slices.Clone(closure), func(p string) bool {
-		return under(p, root) || slices.ContainsFunc(t.attaches, func(a attachment) bool { return under(p, a.path) })
+		return Under(p, root) || slices.ContainsFunc(t.attaches, func(a attachment) bool { return Under(p, a.path) })
 	})
 	slices.Sort(out)
 	return slices.Compact(out)

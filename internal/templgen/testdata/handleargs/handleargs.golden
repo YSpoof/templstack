@@ -1,0 +1,24 @@
+== warnings
+
+== verdicts
+testdata/handleargs.FormArg: stop=has an expression the browser cannot run: parameter f of describeForm of type ui.Form[handleargs.JoinInput] is not supported in a reactive expression: a handle goes to a component, not to a function: call its methods in the template, or pass the values they return (at app.templ:35:7) navigation=
+testdata/handleargs.Home: stop= navigation=
+testdata/handleargs.ProcArg: stop=has an expression the browser cannot run: parameter p of describeProc of type ui.Proc1[int, int] is not supported in a reactive expression: a handle goes to a component, not to a function: call its methods in the template, or pass the values they return (at app.templ:28:7) navigation=
+testdata/handleargs.RefArg: stop=has an expression the browser cannot run: parameter r of describeRef of type rx.ElementRef is not supported in a reactive expression: a handle goes to a component, not to a function: call its methods in the template, or pass the values they return (at app.templ:50:25) navigation=
+testdata/handleargs.ResourceArg: stop=has an expression the browser cannot run: parameter r of describeResource of type ui.Resource0[int] is not supported in a reactive expression: a handle goes to a component, not to a function: call its methods in the template, or pass the values they return (at app.templ:42:7) navigation=
+testdata/handleargs.ShardArg: stop=has an expression the browser cannot run: parameter s of describeShard of type ui.Shard0 is not supported in a reactive expression: a handle goes to a component, not to a function: call its methods in the template, or pass the values they return (at app.templ:21:7) navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/handleargs.Home
+(() => {
+return [() => (b) => {
+let o = "";
+o += "<p>home</p>";
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/handleargs.Home"); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/handleargs.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\no += \"<p>home</p>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)

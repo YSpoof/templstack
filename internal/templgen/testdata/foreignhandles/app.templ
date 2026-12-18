@@ -1,0 +1,12 @@
+package foreignhandles
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/page"
+
+// Home calls page.Renamer and page.Watcher, which read kit's exported
+// procedure Rename and shard Feed: the view imports kit to pass them.
+//
+//templstack:page
+templ Home() {
+	@page.Renamer("a")
+	@page.Watcher()
+}

@@ -61,6 +61,15 @@ export const table = {
   ],
 };
 
+/** posts is the resource most pages of these tests read. */
+export const posts = "posts.list";
+
+/** click presses the i-th button of the page p. */
+export const click = (p, i = 0) => p.html.querySelectorAll("button")[i].dispatch("click");
+
+/** calls returns the procedure calls the page p sent. */
+export const calls = (p) => p.requests.filter((r) => String(r.url).includes("/_templstack/call/"));
+
 /** page0 is the inline entry of signal 0, the page number, at value. */
 export const page0 = (value = "1") => [0, "i", value];
 

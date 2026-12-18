@@ -1,0 +1,15 @@
+# Tasks
+
+- [x] 1 Children of a call: with state, in a loop, in rows, forwarded, zero, one or more times, of another package (`internal/coherence/blocks` `TestBlocksCoherence`: cases `Children`, `ChildrenInRows`, `ChildrenTwice`, `ChildrenForwarded`, `ChildrenState`; `internal/templgen` `TestGolden`, case `children`)
+- [x] 2 Children of a callee that never writes them are not built (`TestWarnings`, case `children`: no warning for `plain`)
+- [x] 3 Component values: made, passed, declared, rendered, `templ.NopComponent`, of another package (`TestBlocksCoherence`: case `ComponentValues`; `TestPagesCoherence`: `/children`)
+- [x] 4 What of component values stops (`TestWarnings`, case `children`: `passes c`, `calls goIcon`, `calls ic with children`)
+- [x] 5 `{ children... }` of a block, `templ.GetChildren` (`TestWarnings`, case `blockstops`: `renders { children... }`, `calls templ.GetChildren`)
+- [x] 6 `Ref` and `Attr`, `Derived` (`TestBlocksCoherence`: cases `Refs`, `RefRows`, `RefInComponent`, `DerivedValues`; `TestPagesCoherence`: `/refs`; `rx/ref` `TestComponentsTwins`; `browser/test/blockRender.refs.test.mjs`)
+- [x] 7 A `Derived` that reads no state stops (`TestWarnings`, case `blockstops`)
+- [x] 8 `templ.Attributes` literals and attribute values (`TestBlocksCoherence`: case `Spreads`; `TestPagesCoherence`: `/spreads`; `rx/ref` `TestSpreadTwins`; `browser/test/blockRender.spread.test.mjs`)
+- [x] 9 What of attributes stops (`TestWarnings`, case `blockstops`: a map from outside, a computed key, an event key, a value of a named type, `Join`)
+- [x] 10 Streams as handles in a view (`TestPagesCoherence`: `/streams`; `internal/templgen` `TestForeignStreamAndResourceHandles`)
+- [x] 11 Generic components (`internal/templgen` `TestGenericComponents`, `TestForeignGenericExplicit`; `TestBlocksCoherence`: case `Generics`; `TestWarnings`, case `blockstops`: the type parameter stop)
+- [x] 12 The type switch, `fallthrough` and `String()` stops (`TestWarnings`, case `blockstops`; `TestBlocksCoherence`: case `Stringers`)
+- [x] 13 The page's views for all of it (`TestPagesCoherence`: `/children`, `/refs`, `/spreads`, `/streams`)

@@ -176,15 +176,15 @@ test("the rule without a click is the same as with one", () => {
   assert.equal(followsInPlace({ ...link, href: "https://site.test/nothing" }, here, pages), false);
 });
 
-test("only the nearest data-templstack-preload of hover fetches ahead, and only links followed in place", () => {
-  assert.equal(prefetches(link, here, pages), false, "off by default");
+test("a link followed in place is fetched ahead unless its preload is off (prefetch.js decides on which trigger)", () => {
+  assert.equal(prefetches(link, here, pages), true, "on press by default");
   assert.equal(prefetches({ ...link, preload: "hover" }, here, pages), true);
   assert.equal(prefetches({ ...link, preload: "off" }, here, pages), false);
   assert.equal(prefetches({ ...link, preload: "hover", reload: true }, here, pages), false);
   assert.equal(prefetches({ ...link, preload: "hover", href: "https://site.test/nothing" }, here, pages), false);
   assert.equal(prefetches({ ...link, preload: "hover" }, here, undefined), false);
   assert.equal(prefetches({ ...link, preload: "visible" }, here, pages), true);
-  assert.equal(prefetches({ ...link, preload: "eager" }, here, pages), false);
+  assert.equal(prefetches({ ...link, preload: "eager" }, here, pages), true, "as no value: on press");
   assert.equal(prefetches({ ...link, preload: "hover", href: here.href }, here, pages), false, "the URL on screen");
   assert.equal(prefetches({ ...link, preload: "hover", href: "https://site.test/posts" }, here, pages), true, "another query");
 });

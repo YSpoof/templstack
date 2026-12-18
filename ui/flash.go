@@ -3,8 +3,6 @@ package ui
 import (
 	"context"
 	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -293,11 +291,7 @@ func openFlash(wire, raw string) *render.Flash {
 // flashTag returns the tag of body, a sealed value without its tag, in the
 // cookie wire: HMAC-SHA256 under flashKey of wire=body, as the cookie is
 // sent, in unpadded base64url. = is no character of a cookie name.
-func flashTag(wire, body string) string {
-	mac := hmac.New(sha256.New, flashKey())
-	mac.Write([]byte(wire + "=" + body))
-	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-}
+func flashTag(wire, body string) string { return sealTag(flashKey(), wire+"="+body) }
 
 // validFlashKind reports whether kind is 1 to 32 bytes of a-z, 0-9 and -.
 func validFlashKind(kind string) bool {

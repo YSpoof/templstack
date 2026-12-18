@@ -1,0 +1,9 @@
+package kit
+
+import "github.com/yspoof/templstack/ui"
+
+// PasswordField writes a password input for the field path of f: the
+// calls of its callers resolve both, and its own file registers none.
+templ PasswordField[T any](f ui.Form[T], path string) {
+	<input type="password" { f.Field(path)... }/>
+}

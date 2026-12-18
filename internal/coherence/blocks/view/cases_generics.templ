@@ -1,0 +1,42 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Cases of generic components (blockgeneric.go) and of methods of the
+// module's types in text.
+
+// genericLabel shows label alone, whatever its value's type.
+templ genericLabel[T any](label string, v T) {
+	<i title={ label }>{ label }</i>
+}
+
+// genericPass passes its value of the type parameter's type on.
+templ genericPass[T any](v T, s string) {
+	@genericLabel(s, v)
+	<b>{ s }</b>
+}
+
+// Generics calls generic components with two type arguments, inferred and
+// explicit, of the package and of another, and one that passes its value
+// on.
+templ Generics(s string) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@genericLabel(s, 1)
+		@genericLabel[string](s, "x")
+		@genericPass(2.5, s)
+		@kit.Labelled(s, true)
+		@kit.Labelled[int](s, 3)
+	}
+}
+
+// Stringers writes the String of a type of the module, as { v.String() }.
+templ Stringers(l Level) {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		<p title={ l.String() }>{ l.String() }</p>
+	}
+}

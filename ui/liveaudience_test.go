@@ -12,9 +12,9 @@ func audienceHub(t *testing.T) (h *liveHub, clock *fakeClock, a1, a2, none *live
 	t.Helper()
 	h, clock = fakeHub()
 	gen := h.generation("x.pay")
-	a1 = h.register(liveKept{shards: map[string]uint64{"x.pay": gen}, audiences: map[string]string{"x.pay": "a1"}})
-	a2 = h.register(liveKept{shards: map[string]uint64{"x.pay": gen}, audiences: map[string]string{"x.pay": "a2"}})
-	none = h.register(liveKept{shards: map[string]uint64{"x.pay": gen}})
+	a1 = h.register(liveKept{names: map[string]uint64{"x.pay": gen}, audiences: map[string]string{"x.pay": "a1"}})
+	a2 = h.register(liveKept{names: map[string]uint64{"x.pay": gen}, audiences: map[string]string{"x.pay": "a2"}})
+	none = h.register(liveKept{names: map[string]uint64{"x.pay": gen}})
 	for _, c := range []*liveConn{a1, a2, none} {
 		if frames := drain(h, c); frames != nil {
 			t.Fatalf("frames at registration: %v", frames)
@@ -161,7 +161,7 @@ func TestLiveAudienceBound(t *testing.T) {
 		audience string
 		seen     uint64
 	}{{"a1", seenA1}, {"", seenShared}, {"b", seenShared}} {
-		c := h.register(liveKept{shards: map[string]uint64{"x.pay": tc.seen}, audiences: map[string]string{"x.pay": tc.audience}})
+		c := h.register(liveKept{names: map[string]uint64{"x.pay": tc.seen}, audiences: map[string]string{"x.pay": tc.audience}})
 		if drain(h, c) == nil {
 			t.Errorf("a page of %q that connects later is not told", tc.audience)
 		}
@@ -214,7 +214,7 @@ func TestLiveAudienceOwned(t *testing.T) {
 	if !h.acquire() {
 		t.Fatal("acquire refused")
 	}
-	c := h.register(liveKept{shards: map[string]uint64{"x.pay": 0}, audiences: map[string]string{"x.pay": "a"}})
+	c := h.register(liveKept{names: map[string]uint64{"x.pay": 0}, audiences: map[string]string{"x.pay": "a"}})
 	h.invalidateFor("x.pay", "a")
 	h.invalidateFor("x.pay", "b")
 	if owned() != 2 {
@@ -243,7 +243,7 @@ func TestLiveAudienceRelease(t *testing.T) {
 		if !h.acquire() {
 			t.Fatal("acquire refused")
 		}
-		c := h.register(liveKept{shards: map[string]uint64{"x.pay": 0, "x.b": 0}, audiences: map[string]string{"x.pay": string(rune('a' + i%26))}})
+		c := h.register(liveKept{names: map[string]uint64{"x.pay": 0, "x.b": 0}, audiences: map[string]string{"x.pay": string(rune('a' + i%26))}})
 		drain(h, c)
 		h.release(c)
 	}
@@ -296,7 +296,7 @@ func TestLiveAudienceConcurrent(t *testing.T) {
 		wg.Go(func() {
 			for range 50 {
 				if h.acquire() {
-					c := h.register(liveKept{shards: map[string]uint64{"x.pay": 0}, audiences: map[string]string{"x.pay": audience}})
+					c := h.register(liveKept{names: map[string]uint64{"x.pay": 0}, audiences: map[string]string{"x.pay": audience}})
 					drain(h, c)
 					h.release(c)
 				}

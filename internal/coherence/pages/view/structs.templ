@@ -1,0 +1,26 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+)
+
+// PageStructComponents builds kit.CardOptions at its calls of kit.Card,
+// with components of this package and of kit, templ.NopComponent and a
+// value read from state, at page level and in a block.
+//
+//templstack:page
+templ PageStructComponents() {
+	{{ n := State(ctx, 2) }}
+	@kit.Card(kit.CardOptions{Title: "t & <b>", Actions: cardAction("ok"), Footer: templ.NopComponent})
+	if n.Get() > 0 {
+		@kit.Card(kit.CardOptions{Footer: kit.Note("note"), Title: "in a block", Count: n.Get(), Actions: cardAction(strconv.Itoa(n.Get()))})
+	}
+}
+
+templ cardAction(label string) {
+	<button type="button">{ label }</button>
+}

@@ -37,8 +37,8 @@ func (r *rewriter) formEdits() []edit {
 	var calls []*ast.CallExpr
 	spreads := map[*element]int{}
 	controls := map[*element]int{}
-	extra := map[*ast.CallExpr]string{} // the arguments of FormField after the path
-	var quiet []*ast.CallExpr           // ErrorFor beside a role or aria-live
+	r.fields, r.quiet = map[*ast.CallExpr]fieldSpread{}, map[*ast.CallExpr]bool{}
+	var quiet []*ast.CallExpr // ErrorFor beside a role or aria-live
 	ast.Inspect(r.ast, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
@@ -61,6 +61,7 @@ func (r *rewriter) formEdits() []edit {
 		case "ErrorFor":
 			if r.formErrorFor(call, sel, s.Recv()) {
 				quiet = append(quiet, call)
+				r.quiet[call] = true
 			}
 			return true
 		case "Attrs":
@@ -72,11 +73,11 @@ func (r *rewriter) formEdits() []edit {
 				return true
 			}
 		case "Field":
-			args, ok := r.formControl(call, sel, s.Recv(), controls)
+			field, ok := r.formControl(call, sel, s.Recv(), controls)
 			if !ok {
 				return true
 			}
-			extra[call] = args
+			r.fields[call] = field
 		}
 		if formMethods[s.Obj().Name()] == "" {
 			return true
@@ -95,8 +96,8 @@ func (r *rewriter) formEdits() []edit {
 		for _, a := range call.Args {
 			args = append(args, r.text(a))
 		}
-		if more := extra[call]; more != "" {
-			args = append(args, more)
+		if field, ok := r.fields[call]; ok {
+			args = append(args, strconv.Quote(field.kind), cmp.Or(field.own, `""`))
 		}
 		r.forms = append(r.forms, edit{r.offset(call.Pos()), r.offset(call.End()), refAlias + "." + formMethods[sel.Sel.Name] + "(" + strings.Join(args, ", ") + ")"})
 	}
@@ -158,46 +159,55 @@ func (r *rewriter) formField(call *ast.CallExpr, recv types.Type, method string)
 	return false
 }
 
+// fieldSpread is what f.Field(path) writes on its element el, as
+// formControl decided: FormField's kind, and own, the Go source of the
+// value of a checkbox or radio ("" for none).
+type fieldSpread struct {
+	kind, own string
+	el        *element
+}
+
 // formControls are the elements Field is spread on.
 var formControls = []string{"input", "select", "textarea"}
 
 // formControl checks that f.Field(path) is the whole of a spread on a form
 // control, once per element, beside none of the attributes it writes, with
-// a constant path that names a field; it returns FormField's arguments
-// after the path, which tell what the element takes: kind "value" for a
-// text-like input, "checked" for a checkbox or radio, "" for the others (a
-// password and a file input among them) and for an element whose value or
-// checked is written by itself, a binding or a reactive attribute, which on
-// an input it refuses inside a condition; own, the option's value.
-func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv types.Type, controls map[*element]int) (string, bool) {
+// a constant path that names a field; it returns what the element takes,
+// FormField's arguments after the path: kind "value" for a text-like
+// input, "checked" for a checkbox or radio, "password" for a password
+// input, "" for the others (a file input among them) and for an element
+// whose value or checked is written by itself, a binding or a reactive
+// attribute, which on an input it refuses inside a condition; own, the
+// option's value.
+func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv types.Type, controls map[*element]int) (fieldSpread, bool) {
 	what := types.ExprString(sel) + "()"
 	el := r.spread(call)
 	if el == nil || !slices.Contains(formControls, el.name) {
 		r.errorAt(call.Pos(), what+" can only be spread on an <input>, <select> or <textarea>: <input { "+types.ExprString(sel)+`("Name")... }/>`)
-		return "", false
+		return fieldSpread{}, false
 	}
 	for _, name := range []string{"name", "aria-invalid", "aria-describedby"} {
 		if el.attrs[name] {
 			r.errorAt(call.Pos(), "an element with "+what+" takes its "+name+" from it: remove the "+name+" attribute")
-			return "", false
+			return fieldSpread{}, false
 		}
 	}
 	if controls[el]++; controls[el] > 1 {
 		r.errorAt(call.Pos(), "an element takes the attributes of one field only")
-		return "", false
+		return fieldSpread{}, false
 	}
 	if !r.formField(call, recv, "Field") {
-		return "", false
+		return fieldSpread{}, false
 	}
 	if el.name != "input" {
-		return `"", ""`, true
+		return fieldSpread{el: el}, true
 	}
 	// The type and an option's value decide what Field writes, so they
 	// are written once, outside a condition, and not as reactive
 	// attributes.
 	if el.attrs["type"] && !el.fixed["type"] {
 		r.errorAt(call.Pos(), "an <input> with "+what+" needs its type written once, as a constant: not inside a condition")
-		return "", false
+		return fieldSpread{}, false
 	}
 	// A binding or a reactive attribute writes the value or checked: Field
 	// writes none then, as beside the element's own. Written inside a
@@ -217,38 +227,41 @@ func (r *rewriter) formControl(call *ast.CallExpr, sel *ast.SelectorExpr, recv t
 		}
 		if which != "" && slices.Contains(el.conditional, p) {
 			r.errorAt(call.Pos(), "an <input> with "+what+" needs its "+which+" written once, outside a condition")
-			return "", false
+			return fieldSpread{}, false
 		}
 	}
 	typ, err := strconv.Unquote(cmp.Or(el.values["type"], `"text"`))
 	if err != nil || reactive["type"] {
 		r.errorAt(call.Pos(), "an <input> with "+what+" needs its type written as a constant, such as type=\"email\"")
-		return "", false
+		return fieldSpread{}, false
 	}
 	switch typ = strings.ToLower(typ); {
 	// A hidden input is no control a visitor fixes: no aria attributes.
 	case typ == "hidden" && (el.attrs["value"] || bound["value"] || reactive["value"]):
-		return `"name", ""`, true
+		return fieldSpread{"name", "", el}, true
 	case typ == "hidden":
-		return `"hidden", ""`, true
-	// A password is never written back, sensitive or not, and a file
-	// input always comes back empty.
-	case typ == "file" || typ == "password":
-		return `"", ""`, true
+		return fieldSpread{"hidden", "", el}, true
+	// A password is never written back, sensitive or not, nor given back
+	// any other way (passwords.go), and a file input always comes back
+	// empty.
+	case typ == "password":
+		return fieldSpread{"password", "", el}, true
+	case typ == "file":
+		return fieldSpread{el: el}, true
 	case typ == "checkbox" || typ == "radio":
 		if el.attrs["value"] && !el.fixed["value"] || reactive["value"] {
 			r.errorAt(call.Pos(), `an <input type="`+typ+`"> with `+what+" needs its value written once, outside a condition and not as a reactive attribute")
-			return "", false
+			return fieldSpread{}, false
 		}
 		if el.attrs["checked"] || bound["checked"] || reactive["checked"] {
-			return `"", ""`, true
+			return fieldSpread{el: el}, true
 		}
 		// A browser sends a checkbox without a value as on.
-		return `"checked", ` + cmp.Or(el.values["value"], `"on"`), true
+		return fieldSpread{"checked", cmp.Or(el.values["value"], `"on"`), el}, true
 	case el.attrs["value"] || bound["value"] || reactive["value"]:
-		return `"", ""`, true
+		return fieldSpread{el: el}, true
 	}
-	return `"value", ""`, true
+	return fieldSpread{"value", "", el}, true
 }
 
 // spreadWrites returns the names, in lower case, of the attributes the

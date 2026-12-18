@@ -14,11 +14,7 @@
 import { forgetMark, ownsMark } from "./current.js";
 import { keepElements, keyOf } from "./keep.js";
 import { answerStyle, forgetAnswer, styled } from "./style.js";
-import { attributeList, firstChild, get, getAttribute, getAttributeNS, insertBefore, localName, moveBefore, nextSibling, nodeType, removeAttributeNS, removeChild, setAttributeNS } from "./dom.js";
-
-const elementNode = 1;
-const textNode = 3;
-const htmlNamespace = "http://www.w3.org/1999/xhtml";
+import { attributeList, elementNode, firstChild, get, getAttribute, getAttributeNS, htmlNamespace, insertBefore, localName, moveBefore, nextSibling, nodeType, removeAttributeNS, removeChild, setAttributeNS, textNode } from "./dom.js";
 
 /**
  * liveAttributes are, per HTML element name, the attribute the browser

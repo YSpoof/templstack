@@ -9,7 +9,8 @@
 // (formDirect.js), or "[NAME, LIMIT, KEY, FIELDS, SENSITIVE]" for a form
 // with sensitive fields (ui.Sensitive), or "[NAME, LIMIT, KEY, FIELDS,
 // SENSITIVE, SHARDS]" for a form that declares the shards whose render its
-// stay answer may carry (ui.Refreshes); and the aria attributes of a
+// stay answer may carry (ui.Refreshes), with RESOURCES after SHARDS for
+// one that declares resources too; and the aria attributes of a
 // control written by f.Field, whose marker is data-ts-field="[CAPTURE,
 // PATH, ID]", CAPTURE a form capture (bindField). The limits and the answers are the server's
 // (browser/testdata/forms.json).
@@ -18,9 +19,9 @@ import { follow, refreshPage } from "./expr.js";
 import { withoutHash } from "./prefetch.js";
 import { announceFailure, announceFlash, emitOn, emittedEvents, flashOf } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
-import { envelopeShards, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
-import { dropUnobserved, refreshResources, resourceHeader, resourceStamp } from "./resource.js";
-import { isShardNames } from "./policy.js";
+import { envelopeOf, refreshesPage, refreshNames, releaseRides, ridersText, rideShards, settleRides } from "./shardRefresh.js";
+import { dropUnobserved, readsText, refreshResources, releaseReads, resourceHeader, resourceStamp, rideResources, takeLive } from "./resource.js";
+import { isDeclared, isShardNames } from "./policy.js";
 import { mediaType } from "./shardRequest.js";
 import { staleAnswer, staleText } from "./stale.js";
 import { bookkeeping, computed, effect, runtimeState, signal, untracked } from "./reactive.js";
@@ -82,7 +83,11 @@ const formState = (name, key, errors, ctx) => {
    */
   const sent = runtimeState(signal(0));
   const total = runtimeState(signal(0));
-  const state = { name, shown, sending, failed, pending, sent, total, controller: null };
+  // The failed submission the page shows (member o of its table), until
+  // the next submission: what a render in the browser gives back.
+  const o = ctx.signalTable?.problem === null ? ctx.signalTable.outcome : null;
+  const outcome = o?.name === name && o.key === key ? o : null;
+  const state = { name, shown, sending, failed, pending, sent, total, controller: null, outcome };
   ctx.forms.set(id, state);
   return state;
 };
@@ -118,7 +123,9 @@ const captured = (capture, ctx) => {
 /**
  * form decodes a form capture (captured) into the object translated code
  * reads: error(field), pending(), failed(), progress(), sent() and total(),
- * and the handler statements reset() and cancel().
+ * and the handler statements reset() and cancel(); a render in the browser
+ * (formRender.js) reads its name, key, errors() and outcome(), the failed
+ * submission the page shows ({ texts, input }) or null, and at(key).
  */
 export const form = (capture, ctx) => {
   const value = captured(capture, ctx);
@@ -127,6 +134,15 @@ export const form = (capture, ctx) => {
   }
   const state = formState(...value, ctx);
   return {
+    name: value[0],
+    key: value[1],
+    errors: () => state.shown.get(),
+    outcome: () => state.outcome,
+    /**
+     * at returns the instance key of the form itself (formRender.js formAt),
+     * starting from the errors the page's table holds for it.
+     */
+    at: (key) => form([value[0], key, renderedErrors(value[0], key, ctx)], ctx),
     error: (field) => {
       const errors = state.shown.get();
       return Object.hasOwn(errors, field) ? errors[field] : "";
@@ -243,11 +259,11 @@ const uploadBody = (el, submitter, limit, extra = []) => {
 
 /**
  * answerOf reads the answer of a submission: { go } for the redirect
- * answer, { stay, keep, refresh, resources, refreshPage, shards } for the stay answer
+ * answer, { stay, keep, refresh, resources, refreshPage, shards, items } for the stay answer
  * (keep when the controls keep their values, refresh, the shards to render
  * again, resources, the resources to ask again, refreshPage, a refresh of
- * the page, shards, the render of shards
- * a 200 stay carries, each only when set), { errors } for a 422 with field
+ * the page, shards and items, the render of shards and the items of
+ * resources a 200 stay carries, each only when set), { errors } for a 422 with field
  * errors; anything else throws an error whose short text failed() shows,
  * with the answer's status.
  */
@@ -273,12 +289,17 @@ export const answerOf = async (response) => {
     if (to === null || to === "") throw short("malformed response");
     return { go: to };
   }
-  // A stay that carries the render of shards (ui.Refreshes): {"shards": ENTRIES}.
+  // A stay that carries the render of shards or the items of resources
+  // (ui.Refreshes): {"shards": ENTRIES, "resources": ITEMS, "live": GENS}.
   if (response.status === 200 && stay !== null) {
     const answer = stayed();
     try {
       if (mediaType(response) !== "application/json") throw new Error("not JSON");
-      answer.shards = envelopeShards(await response.json(), ["shards"]);
+      const [body, live] = takeLive(await response.json());
+      const carried = envelopeOf(body, []);
+      answer.shards = carried.shards;
+      answer.items = carried.resources;
+      answer.live = live;
     } catch {
       throw short("malformed response");
     }
@@ -345,14 +366,17 @@ const isPaths = (list) =>
  * paths, [NAME, LIMIT, KEY, FIELDS, SENSITIVE] with FIELDS [] or, for a
  * limit of 0, such paths, and SENSITIVE unique field paths, or [NAME,
  * LIMIT, KEY, FIELDS, SENSITIVE, SHARDS] with SENSITIVE [] or such paths
- * and SHARDS unique shard names.
+ * and SHARDS unique shard names, or [NAME, LIMIT, KEY, FIELDS, SENSITIVE,
+ * SHARDS, RESOURCES] with SHARDS [] or such names and RESOURCES unique
+ * resource names.
  */
 const isMarker = (parsed) => {
   if (!Array.isArray(parsed) || !isName(parsed[0])) return false;
-  const [, limit, key, fields, sensitive, shards] = parsed;
-  // The settings a marker of five or six elements starts with.
+  const [, limit, key, fields, sensitive, shards, resources] = parsed;
+  // The settings a marker of five to seven elements starts with.
   const settings = () =>
     Number.isSafeInteger(limit) && limit >= 0 && (key === "" || isName(key)) && Array.isArray(fields) && (fields.length === 0 || (limit === 0 && isPaths(fields)));
+  const someSensitive = () => Array.isArray(sensitive) && (sensitive.length === 0 || isPaths(sensitive));
   switch (parsed.length) {
     case 1:
       return true;
@@ -365,7 +389,9 @@ const isMarker = (parsed) => {
     case 5:
       return settings() && isPaths(sensitive);
     case 6:
-      return settings() && Array.isArray(sensitive) && (sensitive.length === 0 || isPaths(sensitive)) && isShardNames(shards);
+      return settings() && someSensitive() && isShardNames(shards);
+    case 7:
+      return settings() && someSensitive() && isDeclared(shards) && isShardNames(resources);
   }
   return false;
 };
@@ -383,16 +409,35 @@ const heldOf = (control) => {
 };
 
 /**
+ * boundPasswords are the controls that were password inputs when they were
+ * bound (notePassword): a show-password toggle that makes one a text input
+ * leaves it a password input at submission, which the server never gives
+ * back either (it goes by the template).
+ */
+const boundPasswords = new WeakSet();
+
+/** isPassword reports whether control is an input of type password now. */
+const isPassword = (control) => get(control, "localName") === "input" && (getAttribute(control, "type") ?? "").toLowerCase() === "password";
+
+/** notePassword notes control among boundPasswords when it is a password input now. */
+const notePassword = (control) => {
+  if (isPassword(control)) boundPasswords.add(control);
+};
+
+/**
  * sentSensitive maps each control of the form el named by one of the
- * sensitive fields names to what it holds, taken as a submission's body is
- * built. Only an input, a select or a textarea holds what is sent: a
- * button, a fieldset or an output of that name is left out.
+ * sensitive fields names, and each password input, now or when it was
+ * bound, which the server never gives back either, to what it holds, taken
+ * as a submission's body is built. Only an input, a select or a textarea
+ * holds what is sent: a button, a fieldset or an output of that name is
+ * left out.
  */
 const sentSensitive = (el, names) => {
   const sent = new Map();
   for (const control of get(el, "elements")) {
     const tag = get(control, "localName");
-    if ((tag === "input" || tag === "select" || tag === "textarea") && names.includes(getAttribute(control, "name"))) sent.set(control, heldOf(control));
+    const password = isPassword(control) || boundPasswords.has(control);
+    if (password || ((tag === "input" || tag === "select" || tag === "textarea") && names.includes(getAttribute(control, "name")))) sent.set(control, heldOf(control));
   }
   return sent;
 };
@@ -454,6 +499,7 @@ export const bindField = (el, value, ctx) => {
     console.error("templstack: binding data-ts-field skipped", error);
     return;
   }
+  notePassword(el); // also one a render added to its form later
   let first = true;
   const stop = effect(() => {
     const invalid = Object.hasOwn(state.shown.get(), path);
@@ -473,14 +519,10 @@ export const bindField = (el, value, ctx) => {
 };
 
 /**
- * bindForm makes the <form> el, whose marker value is ["NAME"], or
- * ["NAME", LIMIT] for a multipart form, or ["NAME", LIMIT, "KEY"] for an
- * instance with a key (LIMIT 0 when not multipart), or ["NAME", 0, "KEY",
- * FIELDS] for a form with direct uploads, or ["NAME", LIMIT, "KEY", FIELDS,
- * SENSITIVE] for a form with sensitive fields, or ["NAME", LIMIT, "KEY",
- * FIELDS, SENSITIVE, SHARDS] for one that declares shards, submit in place: the
- * listener runs after the element's own submit handlers (the runtime binds
- * the marker last) and leaves alone what is the browser's.
+ * bindForm makes the <form> el, whose marker value is a form marker
+ * (isMarker; LIMIT 0 when not multipart), submit in place: the listener
+ * runs after the element's own submit handlers (the runtime binds the
+ * marker last) and leaves alone what is the browser's.
  */
 export const bindForm = (el, value, ctx) => {
   let name;
@@ -489,16 +531,18 @@ export const bindForm = (el, value, ctx) => {
   let direct = null; // the stored file fields of a form with direct uploads
   let sensitive = []; // the sensitive fields (ui.Sensitive)
   let refreshes = []; // the shards the stay answer may render (ui.Refreshes)
+  let resources = []; // the resources whose sets it may carry
   try {
     const parsed = JSON.parse(value);
-    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY], [NAME, 0, KEY, FIELDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE] or [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS] expected");
-    [name, limit = 0, key = "", direct = null, sensitive = [], refreshes = []] = parsed;
+    if (!isMarker(parsed)) throw new Error("[NAME], [NAME, LIMIT], [NAME, LIMIT, KEY], [NAME, 0, KEY, FIELDS], [NAME, LIMIT, KEY, FIELDS, SENSITIVE], [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS] or [NAME, LIMIT, KEY, FIELDS, SENSITIVE, SHARDS, RESOURCES] expected");
+    [name, limit = 0, key = "", direct = null, sensitive = [], refreshes = [], resources = []] = parsed;
     if (direct?.length === 0) direct = null;
   } catch (error) {
     console.error("templstack: binding data-ts-form skipped", error);
     return;
   }
   const state = formState(name, key, renderedErrors(name, key, ctx), ctx);
+  for (const control of get(el, "elements")) notePassword(control);
   /**
    * failed sets failed() to reason and tells the page (templstack:error);
    * status is the answer's, 0 when there was none. A page replaced in place
@@ -513,6 +557,7 @@ export const bindForm = (el, value, ctx) => {
     if (leftToBrowser(event, el)) return;
     call(event, "preventDefault");
     if (untracked(() => state.pending.get())) return; // one at a time
+    state.outcome = null; // the answer decides what shows next
     const submitter = get(event, "submitter");
     const sent = sentSensitive(el, sensitive);
     // A form with direct uploads encodes its body once its files are
@@ -554,6 +599,7 @@ export const bindForm = (el, value, ctx) => {
     const forget = ctx.page.onDispose(done);
     let failure = null; // [reason, status], set after the bookkeeping
     let rides = []; // of the declared shards' instances (shardRefresh.js)
+    let reads = []; // of the declared resources' sets (resource.js)
     // end ends this submission, once: its pending count and its busy
     // count. A stay ends it before its events are dispatched. The upload's
     // bytes are 0 again once no submission is pending.
@@ -617,11 +663,20 @@ export const bindForm = (el, value, ctx) => {
       // name and brackets left out, counted as encoded.
       const encoded = (text) => new URLSearchParams([["", text]]).toString().length - 1;
       rides = limit > 0 ? rideShards(ctx, refreshes, formLimits.bodyBytes) : rideShards(ctx, refreshes, formLimits.bodyBytes - init.body.length - "&_shards=".length - encoded("[]"), encoded);
-      if (rides.length > 0) {
-        const pair = [["_shards", ridersText(rides)]];
-        const withShards = limit > 0 ? uploadBody(el, submitter, limit, pair) : encodeEntries([...entries, ...pair]);
-        if (withShards === null) releaseRides(rides);
-        else init.body = withShards;
+      const shardsBytes = rides.length > 0 ? "&_shards=".length + encoded(ridersText(rides)) : 0;
+      // The declared resources' sets as the pair _resources, in the room
+      // the shards left.
+      reads = limit > 0 ? rideResources(ctx, resources, formLimits.bodyBytes) : rideResources(ctx, resources, formLimits.bodyBytes - init.body.length - shardsBytes - "&_resources=".length - encoded("[]"), encoded);
+      const pairs = [];
+      if (rides.length > 0) pairs.push(["_shards", ridersText(rides)]);
+      if (reads.length > 0) pairs.push(["_resources", readsText(reads)]);
+      if (pairs.length > 0) {
+        const withPairs = limit > 0 ? uploadBody(el, submitter, limit, pairs) : encodeEntries([...entries, ...pairs]);
+        if (withPairs === null) {
+          releaseRides(rides);
+          releaseReads(reads);
+          reads = [];
+        } else init.body = withPairs;
       }
       let response;
       try {
@@ -663,9 +718,9 @@ export const bindForm = (el, value, ctx) => {
         // renders them all.
         // The resources first: the shards' content, rendered after the
         // submission ran, then fills the cache over the refresh.
-        refreshResources(ctx, answer.refreshPage ? [] : (answer.resources ?? []));
+        refreshResources(ctx, answer.refreshPage ? [] : (answer.resources ?? []), reads, answer.items ?? [], answer.live ?? []);
         settleRides(ctx, rides, answer.refreshPage ? [] : (answer.refresh ?? []), answer.shards ?? [], resourceStamp(ctx));
-        rides = []; // settled: not released below
+        [rides, reads] = [[], []]; // settled: not released below
         if (answer.refreshPage) refreshPage();
         end();
         announceFlash(el, flashOf(response));
@@ -689,6 +744,7 @@ export const bindForm = (el, value, ctx) => {
       if (!controller.signal.aborted) failure = [error?.short ?? "network", error?.status ?? 0];
     } finally {
       releaseRides(rides);
+      releaseReads(reads);
       drop();
       end();
     }

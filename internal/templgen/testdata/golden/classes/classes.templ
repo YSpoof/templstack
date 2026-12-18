@@ -1,0 +1,32 @@
+package classes
+
+import (
+	. "github.com/yspoof/templstack/rx"
+)
+
+type tone string
+
+// Lists writes class={ ... } of each item kind, a flag reading state.
+templ Lists(names []string, s string) {
+	{{ on := State(ctx, true) }}
+	if on.Get() || len(names) > 0 {
+		<p class={ "btn" }>one</p>
+		<p class={ "btn", s, templ.KV("active", on.Get()), names }>items</p>
+		<p class={ templ.Classes("a", templ.Classes(templ.KV("b", !on.Get()), names)) }>nested</p>
+		<p class={ }>empty</p>
+	}
+}
+
+// Stops: a named string type, a CSS class, a KeyValue that is no call.
+templ Stops(t tone, kv templ.KeyValue[string, bool]) {
+	{{ on := State(ctx, true) }}
+	if on.Get() {
+		<p class={ t }>tone</p>
+	}
+	if on.Get() {
+		<p class={ templ.Class("x") }>css</p>
+	}
+	if on.Get() {
+		<p class={ kv }>kv</p>
+	}
+}

@@ -41,6 +41,13 @@ func Many() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/structure.Many", manyRows); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		many := manyRows.Get(ctx, 1000)
+		hundred := manyRows.Get(ctx, 100)
 		rows := State(ctx, many)
 		tick := State(ctx, 0)
 		picked := State(ctx, "")
@@ -324,7 +331,7 @@ func Many() templ.Component {
 				var templ_7745c5c3_Var2 string
 				templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(w.ID).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/many.templ`, Line: 41, Col: 34}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/many.templ`, Line: 43, Col: 34}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 				if templ_7745c5c3_Err != nil {
@@ -337,7 +344,7 @@ func Many() templ.Component {
 				var templ_7745c5c3_Var3 string
 				templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(w.Text)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/many.templ`, Line: 42, Col: 13}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/structure/many.templ`, Line: 44, Col: 13}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 				if templ_7745c5c3_Err != nil {
@@ -399,4 +406,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("b13e7fae", "[[(tick) => () => { tick.set($.add(tick.get(), 1n)); }, [\"si\"]], [(rows, hundred) => () => { rows.set(hundred); }, [\"s[{ID:t,Text:t}]\", \"[{ID:t,Text:t}]\"]], [(rows, many) => () => { rows.set(many); }, [\"s[{ID:t,Text:t}]\", \"[{ID:t,Text:t}]\"]], [(rows) => { const editMiddle = (list) => { let i = $.div($.length(list), 2n); return $.replace(list, i, ({ID: $.index(list, i).ID, Text: ($.index(list, i).Text + \"!\")})); }; return () => { rows.set(editMiddle(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(rows) => { const withExtra = (list) => { return $.append(list, [({ID: \"extra\", Text: \"extra row\"})]); }; return () => { rows.set(withExtra(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(rows) => { const withoutLast = (list) => { return $.remove(list, $.sub($.length(list), 1n)); }; return () => { rows.set(withoutLast(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(rows) => { const evens = (list) => { let out = []; for (let i = 0n; (i < $.length(list)); i = $.add(i, 2n)) { out = $.append(out, [$.index(list, i)]); } return out; }; return () => { rows.set(evens(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(rows) => { const backwards = (list) => { let out = []; for (let i = $.sub($.length(list), 1n); (i >= 0n); i = $.sub(i, 1n)) { out = $.append(out, [$.index(list, i)]); } return out; }; return () => { rows.set(backwards(rows.get())); }; }, [\"s[{ID:t,Text:t}]\"]], [(counted) => () => { counted.set((!counted.get())); }, [\"sb\"]], [(picked) => picked.get(), [\"st\"]], [(rows) => $.length(rows.get()), [\"s[{ID:t,Text:t}]\"]], [(picked, w_ID) => () => { picked.set(w_ID); }, [\"st\", \"t\"]], [(picked, w_ID) => () => { picked.set((\"over \" + w_ID)); }, [\"st\", \"t\"]], [(c0, c1, c2, c3) => (b) => {\nlet o = \"\";\nif (((tick) => (tick.get() >= 0n))(c0)) {\n  if (((counted) => counted.get())(c1)) {\n    o += \"<p id=\\\"left\\\">\";\n    o += b.text(\"b13e7fae.10\", [c2]);\n  o += \" rows</p>\";\n  }\n  o += \" <ul id=\\\"rows\\\">\";\n  o += b.list();\n  {\n    const s2 = ((rows) => rows.get())(c2);\n    for (let i2 = 0; i2 < s2.length; i2++) {\n      const v_w = s2[i2];\n      b.row(o.length, ((w_ID) => w_ID)(v_w[\"ID\"]));\n      o += \"<li data-templstack-key=\\\"\";\n      o += b.esc(((w_ID) => w_ID)(v_w[\"ID\"]));\n      o += \"\\\">\";\n      o += b.esc(((w_Text) => w_Text)(v_w[\"Text\"]));\n      o += \" <button type=\\\"button\\\"\";\n      o += b.on(\"e\", \"click\", \"b13e7fae.11\", [c3, v_w[\"ID\"]]);\n      o += b.on(\"e\", \"mouseenter\", \"b13e7fae.12\", [c3, v_w[\"ID\"]]);\n      o += \">pick</button></li>\";\n      b.rowEnd(o.length);\n    }\n  }\n  o += b.listEnd();\no += \"</ul>\";\n}\nreturn o;\n}, [\"si\", \"sb\", \"s[{ID:t,Text:t}]\", \"st\"]]]")
 	templstackref.RegisterCaptures("b13e7fae", [][]string{{"si"}, {"s[{ID:t,Text:t}]", "[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]", "[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"s[{ID:t,Text:t}]"}, {"sb"}, {"st"}, {"s[{ID:t,Text:t}]"}, {"st", "t"}, {"st", "t"}, {"si", "sb", "s[{ID:t,Text:t}]", "st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/structure.Many", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_many = ((manyRows) => manyRows.get(1000n))(c0);\nconst v_hundred = ((manyRows) => manyRows.get(100n))(c0);\nconst v_rows = b.state(\"[{ID:t,Text:t}]\", ((many) => many)(v_many));\nconst v_tick = b.state(\"i\", (0n));\nconst v_picked = b.state(\"t\", (\"\"));\nconst v_counted = b.state(\"b\", (false));\no += \"<h1>Rows</h1><p><button id=\\\"tick\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"b13e7fae.0\", [v_tick]);\no += \">Render again</button> <button id=\\\"hundred\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"b13e7fae.1\", [v_rows, v_hundred]);\no += \">100 rows</button> <button id=\\\"thousand\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"b13e7fae.2\", [v_rows, v_many]);\no += \">1000 rows</button> <button id=\\\"edit\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"b13e7fae.3\", [v_rows]);\no += \">Edit one</button> <button id=\\\"add\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"b13e7fae.4\", [v_rows]);\no += \">Add one</button> <button id=\\\"remove\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"b13e7fae.5\", [v_rows]);\no += \">Remove the last</button> <button id=\\\"half\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"b13e7fae.6\", [v_rows]);\no += \">Keep half</button> <button id=\\\"reverse\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"b13e7fae.7\", [v_rows]);\no += \">Reverse</button> <button id=\\\"count\\\" type=\\\"button\\\"\";\no += b.on(\"e\", \"click\", \"b13e7fae.8\", [v_counted]);\no += \">Count</button> <span id=\\\"picked\\\">\";\no += b.text(\"b13e7fae.9\", [v_picked]);\no += \"</span></p>\";\no += b.block(\"b13e7fae.13\", [v_tick, v_counted, v_rows, v_picked]);\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, [(1000n)]], [0, [(100n)]]];\n}", []string{"manyRows"}, func() []any { return []any{manyRows} })
 }

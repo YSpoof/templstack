@@ -26,7 +26,7 @@ func TestPage(t *testing.T) {
 		}
 	}
 	// The shard takes no argument: the comment names it and its instance only.
-	if want := ` refresh.list 1 []-->`; !strings.Contains(answer.Body, want) {
+	if want := ` refresh.list 0.1 []-->`; !strings.Contains(answer.Body, want) {
 		t.Errorf("the page lacks %s:\n%s", want, answer.Body)
 	}
 }

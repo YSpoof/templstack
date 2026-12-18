@@ -9,14 +9,12 @@ package posts
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import (
-	"net/http"
+import templstackref "github.com/yspoof/templstack/rx/ref"
 
-	"github.com/yspoof/templstack/ui"
-)
+import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Post is the page for /posts/{id}. A post that does not exist fails with
-// 404, which renders the error page of the posts.
+// 404 in its resource, which renders the error page of the posts.
 //
 //templstack:page
 func Post(id int) templ.Component {
@@ -36,32 +34,32 @@ func Post(id int) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		if title, ok := titles[id]; ok {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h3 class=\"post\">")
-			if templ_7745c5c3_Err != nil {
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/layouts/posts.Post", id, title); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(title)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/layouts/posts/post.templ`, Line: 15, Col: 26}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h3>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-		} else {
-			templ_7745c5c3_Err = ui.Fail(http.StatusNotFound).Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h3 class=\"post\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("51e0d5a0.0", title.Get(templstackref.Consumed(ctx), id), title, id).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h3>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		return nil
 	})
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of post.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("51e0d5a0", "[[(title, id) => title.get(id), [\"q\", \"i\"]]]")
+	templstackref.RegisterCaptures("51e0d5a0", [][]string{{"q", "i"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/layouts/posts.Post", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<h3 class=\\\"post\\\">\";\no += b.text(\"51e0d5a0.0\", [c1, c0]);\no += \"</h3>\";\nreturn o;\n}, [\"i\", \"q\"]];\n})()", "(c0, $q) => {\nreturn [[1, [((id) => id)(c0)]]];\n}", []string{"title"}, func() []any { return []any{title} })
+}

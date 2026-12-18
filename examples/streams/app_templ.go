@@ -40,18 +40,37 @@ func Words() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/streams.Words", feed, clock); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		found := State(ctx, "")
 		done := State(ctx, false)
 		now := State(ctx, "")
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Streams</title><link rel=\"icon\" href=\"data:,\">")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<title>Streams</title><link rel=\"icon\" href=\"data:,\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = ui.Head().Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = ui.Scripts().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</head><body><h1>Streams</h1>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<h1>Streams</h1>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -192,7 +211,7 @@ func Words() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, ">reconnecting…</span></p></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, ">reconnecting…</span></p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -206,4 +225,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("8659ff46", "[[(found, done, feed) => async (e) => { found.set(\"\"); done.set(false); (await feed.each(e.value(), (word) => { found.set(((found.get() + word) + \" \")); })); done.set(true); }, [\"st\", \"sb\", \"p\"]], [(feed) => (!feed.pending()), [\"p\"]], [(found) => found.get(), [\"st\"]], [(done) => $.cond(done.get(), \"done\", \"\"), [\"sb\"]], [(feed) => feed.failed(), [\"p\"]], [(clock, now) => async () => { (await clock.each((t) => { now.set(t); })); }, [\"p\", \"st\"]], [(now) => now.get(), [\"st\"]], [(clock) => (clock.failed() === \"\"), [\"p\"]]]")
 	templstackref.RegisterCaptures("8659ff46", [][]string{{"st", "sb", "p"}, {"p"}, {"st"}, {"sb"}, {"p"}, {"p", "st"}, {"st"}, {"p"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/streams.Words", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_found = b.state(\"t\", (\"\"));\nconst v_done = b.state(\"b\", (false));\nconst v_now = b.state(\"t\", (\"\"));\n{\n  const hd = [];\n  let o = \"\";\n  {\n    let o = \"\";\n    o += \"<title>Streams</title>\";\n    hd.push([\"title\", o]);\n  }\n  {\n    let o = \"\";\n    o += \"<link rel=\\\"icon\\\" href=\\\"data:,\\\">\";\n    hd.push([\"link icon\", o]);\n  }\n  b.headBlock(hd);\n}\no += \"<h1>Streams</h1><input type=\\\"text\\\" class=\\\"query\\\" placeholder=\\\"Type st, or boom\\\"\";\no += b.on(\"e\", \"input\", \"8659ff46.0\", [v_found, v_done, c0]);\no += \"> <span class=\\\"reading\\\"\";\no += b.attr(\"hidden\", false, \"8659ff46.1\", [c0]);\no += \">reading\\u2026</span><p class=\\\"found\\\">\";\no += b.text(\"8659ff46.2\", [v_found]);\no += \"</p><p class=\\\"done\\\">\";\no += b.text(\"8659ff46.3\", [v_done]);\no += \"</p><p class=\\\"failed\\\">\";\no += b.text(\"8659ff46.4\", [c0]);\no += \"</p><p class=\\\"clock\\\"\";\no += b.on(\"t\", \"visible/once\", \"8659ff46.5\", [c1, v_now]);\no += \">Server time (UTC): <span class=\\\"now\\\">\";\no += b.text(\"8659ff46.6\", [v_now]);\no += \"</span> <span class=\\\"reconnecting\\\"\";\no += b.attr(\"hidden\", false, \"8659ff46.7\", [c1]);\no += \">reconnecting\\u2026</span></p>\";\nreturn o;\n}, [\"p\", \"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"feed", "clock"}, func() []any { return []any{feed, clock} })
 }

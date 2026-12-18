@@ -11,6 +11,10 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "strconv"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Index is the page for /books: index.templ takes its directory's URL.
 //
 //templstack:page
@@ -31,11 +35,22 @@ func Index() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/routing/books.Index", bookList); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Books</h1><ul class=\"books\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, b := range shelf {
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "912d96d8.0", bookList); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.RowsOpen(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		for _, b := range bookList.Get(templstackref.Consumed(ctx)) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<li><a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -67,6 +82,12 @@ func Index() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
+		if templ_7745c5c3_Err = templstackref.RowsClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -76,3 +97,10 @@ func Index() templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the JavaScript of the reactive expressions of index.templ, and the types of their captures.
+func init() {
+	templstackui.RegisterScript("912d96d8", "[[(c0) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((bookList) => bookList.get())(c0);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_b = s1[i1];\n    b.row(o.length, String(i1));\n    o += \"<li><a href=\\\"\";\n    o += b.esc(((b_ID) => (\"/books/\" + $.itoa(b_ID)))(v_b[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((b_Title) => b_Title)(v_b[\"Title\"]));\n    o += \"</a></li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\"]]]")
+	templstackref.RegisterCaptures("912d96d8", [][]string{{"q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/routing/books.Index", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<h1>Books</h1><ul class=\\\"books\\\">\";\no += b.block(\"912d96d8.0\", [c0]);\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"bookList"}, func() []any { return []any{bookList} })
+}

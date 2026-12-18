@@ -1,0 +1,46 @@
+package slotnames
+
+import . "github.com/yspoof/templstack/rx"
+
+templ toggle(open bool, start int) {
+	if open {
+		{{ n := State(ctx, start) }}
+		<b>{ n.Get() }</b>
+	}
+}
+
+templ Siblings(todo0, done0 []string) {
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, true) }}
+	{{ b := State(ctx, true) }}
+	{{ todo := State(ctx, todo0) }}
+	{{ done := State(ctx, done0) }}
+	if shown.Get() {
+		if a.Get() {
+			{{ x := State(ctx, 1) }}
+			<i>{ x.Get() }</i>
+		}
+		if b.Get() {
+			{{ y := State(ctx, 2) }}
+			<u>{ y.Get() }</u>
+		}
+		<ul>
+			for _, k := range todo.Get() {
+				<li id={ "t-" + k } data-templstack-key={ k }>
+					{{ editing := State(ctx, false) }}
+					{ editing.Get() }
+				</li>
+			}
+		</ul>
+		<ol>
+			for _, k := range done.Get() {
+				<li id={ "d-" + k } data-templstack-key={ k }>
+					{{ confirm := State(ctx, false) }}
+					{ confirm.Get() }
+				</li>
+			}
+		</ol>
+		@toggle(a.Get(), 10)
+		@toggle(b.Get(), 20)
+	}
+}

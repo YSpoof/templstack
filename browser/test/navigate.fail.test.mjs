@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { testBuild } from "./fakeDom.mjs";
-import { origin, setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { origin, quiet, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
 
 const { failures } = JSON.parse(readFileSync(new URL("../testdata/protocol.json", import.meta.url), "utf8"));
@@ -23,14 +23,6 @@ const failing = (row) => (r) => {
   return [row.status, row.type, row.errorPage ? "/forbidden" : row.body, "", headers];
 };
 
-const quiet = (t) => {
-  const originals = { error: console.error, warn: console.warn };
-  // The fake pages announce no token, which the runtime reports on every
-  // swap.
-  console.error = () => {};
-  console.warn = () => {};
-  t.after(() => Object.assign(console, originals));
-};
 const wait = () => sleep(5);
 
 // Scenario "Forbidden page with an error page".

@@ -1,4 +1,2 @@
 ids.templ:7:10: capturing id of type uint64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)
-ids.templ:7:16: a constant of type uint64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)
 ids.templ:8:10: capturing big of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)
-ids.templ:8:17: a constant of type int64 is not supported in a reactive expression; use int and convert at the boundary, as int(id)

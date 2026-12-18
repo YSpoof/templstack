@@ -7,21 +7,14 @@ import "github.com/yspoof/templstack/ui"
 //
 //templstack:page
 templ Home() {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Content security policy</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Content security policy</h1>
-			<p class="greeting">
-				@greeting.Defer(Loading())
-			</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Content security policy</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Content security policy</h1>
+	<p class="greeting">
+		@greeting.Defer(Loading())
+	</p>
 }
 
 // Loading is the fallback, which stays when the runtime does not run.

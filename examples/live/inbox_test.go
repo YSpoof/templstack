@@ -12,7 +12,7 @@ import (
 	"github.com/yspoof/templstack/ui/uitest"
 )
 
-var inboxGeneration = regexp.MustCompile(` live\.inbox 1 live=([0-9]+) `)
+var inboxGeneration = regexp.MustCompile(` live\.inbox 0\.1 live=([0-9]+) `)
 
 // generationOf returns the inbox's generation on the page c gets now.
 func generationOf(t *testing.T, c *uitest.Client) string {

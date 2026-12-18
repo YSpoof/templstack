@@ -15,7 +15,7 @@ import { pollHeaderOf, shardTiming } from "./shardTiming.js";
 import { shardDigest, unchanged, withDigest } from "./shardDigest.js";
 import { sameAsShown, shardSwap } from "./transition.js";
 import { holdShard } from "./shardHold.js";
-import { staleAnswer, staleText } from "./stale.js";
+import { refusalText } from "./stale.js";
 import { requestLife } from "./optimistic.js";
 import { afterBindings } from "./reactive.js";
 import { post, redirectOf, shardLimitProblems } from "./procedure.js";
@@ -37,8 +37,8 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
   let cancelled = null; // the request cancel stopped, which ends as no failure
   let onFailure = null; // what the next request that fails or is refused calls (failedNext)
   /**
-   * failed calls what failedNext gave, once; a request that succeeds drops
-   * it.
+   * failedNow calls what failedNext gave, once; a request that succeeds
+   * drops it.
    */
   const failedNow = () => {
     const fn = onFailure;
@@ -76,9 +76,21 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
   const network = (error) => {
     throw failure("network", error);
   };
+  /**
+   * keeping is the part of a Component island a view wrote, bound with its
+   * region (blockIsland.js, ctx.componentIslands): its first answer takes
+   * the kept elements of the page left (keepPage.js holdKept); null once
+   * that first load ended.
+   */
+  let keeping = ctx.componentIslands?.has(instance) ? (ctx.keptHold?.() ?? null) : null;
+  const loaded = () => {
+    keeping?.leave();
+    keeping = null;
+  };
   ctx.owner.onDispose(() => {
     controller?.abort();
     update();
+    loaded();
   });
 
   /**
@@ -112,6 +124,9 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     // A newer request carries newer values; the older answer is not wanted.
     controller?.abort();
     const mine = (controller = new AbortController());
+    // Superseded, or the shard's owner was released: the answer sets
+    // nothing and nothing is reported.
+    const superseded = () => controller !== mine || mine.signal.aborted;
     const body = requestBody();
     const stamp = resourceStamp(ctx); // the resources refreshed after this send keep their refresh's value
     // A request the server would refuse is not sent: the content stays as it
@@ -119,6 +134,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     const { text, problems } = shardLimitProblems(body);
     if (problems.length > 0) {
       controller = null;
+      loaded();
       update();
       state.ended("too large");
       failedNow();
@@ -154,21 +170,20 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       }
       status = response.status;
       if (response.status === 400 || response.status === 413) {
-        // A superseded request sets nothing, as any superseded answer.
-        if (controller !== mine || mine.signal.aborted) return;
+        if (superseded()) return;
         state.ended((failed = `status ${response.status}`));
         // Server and browser limits may drift apart: say it once, clearly.
         if (!refusedReported) console.error(`templstack: shard ${name} (instance ${instance}) refused by the server with status ${response.status}; its content stays as it is (its state may exceed a server limit)`);
         refusedReported = true;
         return;
       }
-      if (!response.ok) throw failure(staleAnswer(response) ? staleText : `status ${response.status}`, new Error(`status ${response.status}`));
+      if (!response.ok) throw failure(refusalText(response), new Error(`status ${response.status}`));
       const to = redirectOf(response);
       if (to !== null) {
         // The content stays until the destination replaces the page; a
         // superseded answer is ignored, as any is. The shard stays pending
         // until the destination is shown or the page is left.
-        if (controller !== mine || mine.signal.aborted) return;
+        if (superseded()) return;
         // A refused destination was reported once; the same answer again
         // is not.
         if (to === refusedTo) return;
@@ -179,7 +194,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       if (response.status === 204) {
         // The page shows this content already: nothing changes on it.
         if (!unchanged(response, sent)) throw failure("malformed response", new Error("status 204 without the digest sent"));
-        if (controller !== mine || mine.signal.aborted) return;
+        if (superseded()) return;
         poll = pollHeaderOf(response);
         state.ended("");
         ok = true;
@@ -187,14 +202,14 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       }
       if (mediaType(response) !== "text/html") throw failure("malformed response", new Error(`status ${response.status} without HTML`));
       const html = await response.text().catch(network);
-      if (controller !== mine || mine.signal.aborted) return;
+      if (superseded()) return;
       try {
         const token = responseToken(response, name, ctx.dev);
         // The code modules the answer names load first (code.js).
         const code = loadAnswerCode(ctx.document ?? ownerDocument(start), html, token);
         if (code !== null) {
           await code;
-          if (controller !== mine || mine.signal.aborted) return;
+          if (superseded()) return;
         }
         // A listener of templstack:beforeshard may hold an answer that
         // changes the page (shardHold.js); without a hold it goes on in this
@@ -203,12 +218,12 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
         const held = sameAsShown(start, html, token) ? null : holdShard(start, name, instance, mine.signal, ctx.dev);
         if (held !== null) {
           await held;
-          if (controller !== mine || mine.signal.aborted) return;
+          if (superseded()) return;
         }
         // In a view transition when an element around the shard asked for
         // one (transition.js); the answer may be superseded until it runs.
         const swapped = shardSwap(start, end, html, token, () => {
-          if (controller !== mine || mine.signal.aborted) return false;
+          if (superseded()) return false;
           // Settled before the new content is bound: its bindings read
           // this instance idle and without the last failure, as the server
           // rendered it. A follow-up request (replace's queue) makes it
@@ -217,12 +232,13 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
           state.ended("");
           update();
           const clean = replace(html, body.signals, token, landed() ?? stamp);
+          keeping?.claim(start, end, token);
           digest.applied(clean ? response : null, () => JSON.stringify(requestBody()));
           replaced = true;
         });
         if (swapped) {
           await swapped;
-          if (controller !== mine || mine.signal.aborted) return;
+          if (superseded()) return;
         }
       } catch (error) {
         // A valid answer the browser could not put on the page (its end
@@ -233,13 +249,13 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       state.ended("");
       ok = true;
     } catch (error) {
-      // Superseded, or the shard's owner was disposed: nothing to report.
-      if (controller !== mine || mine.signal.aborted) return;
+      if (superseded()) return;
       state.ended((failed = error.short ?? "malformed response"));
       console.error(`templstack: shard ${name} failed`, error);
     } finally {
       if (controller === mine) {
         controller = null;
+        loaded();
         timing.ended(ok || mine === cancelled, status, poll);
       }
       update();

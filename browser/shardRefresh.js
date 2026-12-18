@@ -73,9 +73,17 @@ export const ridersText = (rides) => `[${rides.map(riderText).join(",")}]`;
 
 /**
  * callBody returns the body of a call whose arguments are argsText: the
- * array alone without rides, else {"args": ARGS, "shards": RIDES}.
+ * array alone without rides, else {"args": ARGS, "shards": RIDES,
+ * "resources": READS}, each of the last two only when it holds any;
+ * reads is the text of the resources' rides (resource.js readsText), "[]"
+ * for none.
  */
-export const callBody = (argsText, rides) => (rides.length === 0 ? argsText : `{"args":${argsText},"shards":${ridersText(rides)}}`);
+export const callBody = (argsText, rides, reads = "[]") => {
+  if (rides.length === 0 && reads === "[]") return argsText;
+  const shards = rides.length === 0 ? "" : `,"shards":${ridersText(rides)}`;
+  const resources = reads === "[]" ? "" : `,"resources":${reads}`;
+  return `{"args":${argsText}${shards}${resources}}`;
+};
 
 /**
  * rideShards starts, inside a mutation, the next request of every live
@@ -165,9 +173,16 @@ export const settleRides = (ctx, rides, refreshed, entries, stamp) => {
 const entryKeys = new Set(["name", "instance", "html", "token", "digest", "poll"]);
 
 /**
+ * tokenForm is the form of an entry's token: what X-Templstack-Token
+ * carries, visible ASCII. Any other text could not be the header of the
+ * entry's answer (inlineResponse).
+ */
+const tokenForm = /^[!-~]*$/;
+
+/**
  * isEntry reports whether e is an inline shard answer: {"name", "instance",
- * "digest"} with "html" and "token" strings and "poll" whole milliseconds,
- * each optional.
+ * "digest"} with "html", a string, "token", a string of tokenForm, and
+ * "poll", whole milliseconds, each optional.
  */
 const isEntry = (e) =>
   e !== null &&
@@ -177,18 +192,24 @@ const isEntry = (e) =>
   isShardName(e.name) &&
   typeof e.instance === "string" &&
   validDigest(e.digest) &&
-  ["html", "token"].every((key) => e[key] === undefined || typeof e[key] === "string") &&
+  (e.html === undefined || typeof e.html === "string") &&
+  (e.token === undefined || (typeof e.token === "string" && tokenForm.test(e.token))) &&
   (e.poll === undefined || (Number.isSafeInteger(e.poll) && e.poll >= 0));
 
 /**
- * envelopeShards returns the entries of body, an answer that carries the
- * render of shards: an object with exactly the members named, "shards" an
- * array of inline shard answers. It throws for any other value.
+ * envelopeOf returns { shards, resources } of body, an answer that carries
+ * the render of shards or the items of resources (resource.js): an object
+ * with the members named, sorted, and "shards", an array of inline shard
+ * answers, or "resources", an array of items, or both; the one left out is
+ * []. It throws for any other value.
  */
-export const envelopeShards = (body, members) => {
-  const keys = body !== null && typeof body === "object" && !Array.isArray(body) ? Object.keys(body).sort() : [];
-  if (keys.join() !== members.join() || !Array.isArray(body.shards) || !body.shards.every(isEntry)) throw new Error("malformed shards");
-  return body.shards;
+export const envelopeOf = (body, members) => {
+  const object = body !== null && typeof body === "object" && !Array.isArray(body);
+  const keys = object ? Object.keys(body).filter((key) => key !== "shards" && key !== "resources") : [];
+  const { shards = [], resources = [] } = object ? body : {};
+  const carries = object && (body.shards !== undefined || body.resources !== undefined);
+  if (!carries || keys.sort().join() !== members.join() || !Array.isArray(shards) || !shards.every(isEntry) || !Array.isArray(resources)) throw new Error("malformed envelope");
+  return { shards, resources };
 };
 
 /**

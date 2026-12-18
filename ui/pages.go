@@ -11,19 +11,22 @@ import (
 	"unicode/utf8"
 )
 
-// pageRegistry holds the page patterns of the program's route trees, which
-// the browser runtime reads from pages.js to know which links it may
-// follow in place.
+// pageRegistry holds the page patterns of a program without route trees
+// (RegisterPages), which the browser runtime reads from pages.js to know
+// which links it may follow in place; a route tree's handler serves its
+// own list (TreeSpec.Pages, pagesOf).
 var pageRegistry struct {
 	sync.Mutex
-	patterns map[string]bool // nil until a route tree registered
+	patterns map[string]bool // nil until RegisterPages ran
 	// pages is pages.js, built on first use and dropped when a list is
 	// added.
 	pages *asset
 }
 
-// RegisterPages adds the page patterns of one route tree. Generated route
-// handlers call it from init. A pattern is a path of literal segments and
+// RegisterPages adds page patterns to the list of a program without route
+// trees, which serves its pages with Page: a generated route handler lists
+// its tree's pages itself, in the same form, and serves that list. A
+// pattern is a path of literal segments and
 // {} for exactly one non-empty segment, such as /posts/{}, and may end in
 // {...}, which stands for the path before it and every path below with
 // non-empty segments: /files/{...} is /files, /files/a, /files/a/b. Only
@@ -31,11 +34,11 @@ var pageRegistry struct {
 // of paths that are never pages. Among the entries that match a path, the
 // most specific decides, as http.ServeMux does: a literal segment before
 // {}, {} before {...}, and on a tie a pattern without {...} before one with
-// it; for the same pattern the ! entry wins. A route tree registers one for
+// it; for the same pattern the ! entry wins. A route tree lists one for
 // each endpoint a page pattern covers, such as !/posts/feed beside
 // /posts/{}, so the browser loads it as a document at once. pages.js
 // carries the entries sorted, ! entries first. Literal segments are written as the decoded URL
-// shows them. Lists of several trees are merged; a pattern given twice
+// shows them. The lists of several calls are merged; a pattern given twice
 // counts once. A malformed pattern panics, naming it.
 func RegisterPages(patterns ...string) {
 	for _, p := range patterns {
@@ -86,7 +89,7 @@ func checkPagePattern(p string) error {
 }
 
 // pagesAsset returns pages.js: the sorted list of registered patterns, or
-// null when no route tree registered one.
+// null when RegisterPages never ran.
 func pagesAsset() *asset {
 	pageRegistry.Lock()
 	defer pageRegistry.Unlock()

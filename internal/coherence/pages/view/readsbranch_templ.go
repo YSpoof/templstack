@@ -75,5 +75,5 @@ var _ = templruntime.GeneratedTemplate
 func init() {
 	templstackui.RegisterScript("954afdc7", "[[(Count) => $.itoa(Count.get()), [\"q\"]], [(c0, c1) => (b) => {\nlet o = \"\";\nif (((open) => open.get())(c0)) {\n  o += \"<p>\";\n  o += b.text(\"954afdc7.0\", [c1]);\no += \"</p>\";\n}\nreturn o;\n}, [\"sb\", \"q\"]]]")
 	templstackref.RegisterCaptures("954afdc7", [][]string{{"q"}, {"sb", "q"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsBranch", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_open = b.state(\"b\", (true));\no += b.block(\"954afdc7.1\", [v_open, c0]);\nreturn o;\n}, [\"q\"]];\n})()", "null", Count)
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsBranch", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_open = b.state(\"b\", (true));\no += b.block(\"954afdc7.1\", [v_open, c0]);\nreturn o;\n}, [\"q\"]];\n})()", "null", []string{"Count"}, func() []any { return []any{Count} })
 }

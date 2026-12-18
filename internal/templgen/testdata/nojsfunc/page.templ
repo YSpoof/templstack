@@ -1,0 +1,19 @@
+package nojsfunc
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// FuncVar renders a package variable of a concrete component type.
+//
+//templstack:page csr=false
+templ FuncVar() {
+	@banner
+}
+
+// Clicker holds a handler, which never runs on a page without the runtime.
+templ Clicker() {
+	{{ n := State(ctx, 0) }}
+	<button { on.Click(func() { n.Set(n.Get() + 1) })... }>{ n.Get() }</button>
+}

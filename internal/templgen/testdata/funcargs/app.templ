@@ -1,0 +1,26 @@
+package funcargs
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/funcargs/kit"
+)
+
+// Home's view passes kit.Pager a function of the module, a literal over a
+// page-level value and the URL state, and kit.Framed a literal it passes
+// on.
+//
+//templstack:page
+templ Home() {
+	{{ page := Query(ctx, "page", 1) }}
+	{{ base := "/list?q=" + strconv.Itoa(3) }}
+	if page.Get() > 0 {
+		@kit.Pager(5, page.Get(), pageLink)
+		@kit.Pager(3, page.Get(), func(p int) string { return base + "&page=" + strconv.Itoa(p) })
+	}
+	@kit.Framed(2, func(p int) string { return "/f/" + strconv.Itoa(p) })
+}
+
+func pageLink(page int) string { return "/list?page=" + strconv.Itoa(page) }

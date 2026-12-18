@@ -1,0 +1,24 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// ArgState declares, inside a block, a state that only a component's
+// argument reads, then one a text shows.
+templ ArgState(s string) {
+	{{ open := State(ctx, true) }}
+	if open.Get() {
+		{{ size := State(ctx, len(s)) }}
+		{{ shown := State(ctx, s) }}
+		@argNote(size.Get())
+		<p>{ shown.Get() }</p>
+	}
+}
+
+// argNote writes its argument.
+templ argNote(n int) {
+	<small>{ strconv.Itoa(n) }</small>
+}

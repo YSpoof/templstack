@@ -7,15 +7,9 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import * as $ from "../expr.js";
 import { documentNavigation } from "../navigateDocument.js";
-import { origin, setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { origin, quiet, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
 
-const quiet = (t) => {
-  const originals = { error: console.error, warn: console.warn };
-  console.error = () => {};
-  console.warn = () => {};
-  t.after(() => Object.assign(console, originals));
-};
 const urls = (entries) => entries.map((e) => e.url.replace(origin, ""));
 const wait = () => sleep(5);
 

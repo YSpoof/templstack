@@ -140,7 +140,7 @@ func regionKeptServer(transition bool) http.Handler {
 // regionKeptHelpers opens every driver script: until polls a condition,
 // go follows the link at selector and resolves with the navigation's swap.
 const regionKeptHelpers = `
-const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await new Promise((r) => setTimeout(r, 10)); return done(); };
+const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); return promise; })(); return done(); };
 const go = (selector) => {
   const { promise, resolve } = Promise.withResolvers();
   document.addEventListener("templstack:navigate", (event) => resolve(event.detail.swap), { once: true });
@@ -363,16 +363,16 @@ func TestRegionScroller(t *testing.T) {
   main.scrollTop = 120;
   await until(() => main.scrollTop === 120);
   const back = [await travel(() => history.back()), location.pathname];
-  await new Promise((r) => setTimeout(r, 200));
+  await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 200); return promise; })();
   back.push(main.scrollTop);
   const again = [await travel(() => history.forward()), location.pathname];
-  await new Promise((r) => setTimeout(r, 200));
+  await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 200); return promise; })();
   again.push(main.scrollTop);
   main.scrollTop = 80;
   await until(() => main.scrollTop === 80);
   const keep = [await go("#keep"), location.pathname, main.scrollTop];
   const frag = [await go("#frag"), location.pathname + location.hash];
-  await new Promise((r) => setTimeout(r, 200));
+  await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 200); return promise; })();
   const deep = $("deep").getBoundingClientRect(), box = main.getBoundingClientRect();
   frag.push(main.scrollTop > 1000, deep.top >= box.top - 1 && deep.bottom <= box.bottom + 1, $("main") === main);
   return [forward.join(","), back.join(","), again.join(","), keep.join(","), frag.join(","), globalThis.e2eErrors.join(" ")].join(" | ");`,

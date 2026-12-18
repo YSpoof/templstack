@@ -1,0 +1,14 @@
+//templstack:server the package renders on the server
+package nojsmarked
+
+import . "github.com/yspoof/templstack/rx"
+
+// Counter is a csr=false page of a package marked //templstack:server,
+// outside any route tree, which would refuse the two together: the page
+// check still finds what needs the browser runtime.
+//
+//templstack:page csr=false
+templ Counter() {
+	{{ n := State(ctx, 0) }}
+	<p>{ n.Get() }</p>
+}

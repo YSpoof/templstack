@@ -25,11 +25,18 @@ revalidated.
   `//go:embed`, in a package of its own so that every page can import it.
 - `main.go`: `app`, one `http.ServeMux` with the set at `/static/` and the
   generated `Handler()` at `/`.
-- `app.templ`: the page, with `assets.Static.URL(...)` in `href` and `src`.
+- `app.templ`: Home, with `assets.Static.URL(...)` in `src` and `href`;
+  its view renders them in the browser too (`docs/files.md`, "Files in
+  blocks and views"). `about.templ`: About, which links back to Home.
+- `layout.templ`: the document, with the stylesheet, the module and the
+  elements the module writes, outside the pages.
 - `files_test.go`: the addresses carry the hash and answer `immutable`,
   the plain address answers `no-cache`, the relative addresses resolve in
   the hashed directory, an address is a valid entry of `PublicFiles`.
 - `files_e2e_test.go`: in Chrome the module ran and the image loaded.
+- `navigation_e2e_test.go`: with navigations the browser renders turned
+  on, Home's image and link carry the same addresses after one as after the
+  document load, and the image answers 200.
 
 Read `docs/files.md`. After editing a template, regenerate:
 `go run ./cmd/templstack generate examples/files`.

@@ -1,0 +1,11 @@
+package members
+
+import "github.com/yspoof/templstack/ui/uitest/internal/slashed/pub"
+
+// Index is the page for /members/: the secret and the public notes.
+//
+//templstack:page
+templ Index() {
+	<p>{ Secret.Get(ctx) }</p>
+	<p>{ pub.Notes.Get(ctx) }</p>
+}

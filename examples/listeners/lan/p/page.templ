@@ -10,20 +10,13 @@ import "github.com/yspoof/templstack/examples/listeners/features/share"
 //templstack:page
 templ Page(token string) {
 	{{ answer := State(ctx, "") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>LAN</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Shared { token }</h1>
-			<button class="open" { on.Click(func() { answer.Set(share.Open.Call(token)) })... }>Open</button>
-			<button class="signin" { on.Click(func() { answer.Set(signIn.Call()) })... }>Start a session</button>
-			<p class="answer">{ answer.Get() }</p>
-			<p class="session">{ sessionState(ctx) }</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>LAN</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Shared { token }</h1>
+	<button class="open" { on.Click(func() { answer.Set(share.Open.Call(token)) })... }>Open</button>
+	<button class="signin" { on.Click(func() { answer.Set(signIn.Call()) })... }>Start a session</button>
+	<p class="answer">{ answer.Get() }</p>
+	<p class="session">{ sessionState.Get(ctx) }</p>
 }

@@ -1,0 +1,18 @@
+package pageviews
+
+import (
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// TitleBlock calls ui.Head inside a block.
+//
+//templstack:page
+templ TitleBlock() {
+	{{ n := State(ctx, 0) }}
+	if n.Get() > 0 {
+		@ui.Head() {
+			<title>Later</title>
+		}
+	}
+}

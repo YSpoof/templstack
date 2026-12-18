@@ -1,7 +1,7 @@
 // Event handlers: the listener of a handler marker on its element, the
 // element's window or its document, owned by the element's part of the page.
 
-import { call, get, getAttribute, has, listen as addListener, localName, ownerDocument } from "./dom.js";
+import { call, get, getAttribute, has, listen as addListener, localName, ownerDocument, textNode } from "./dom.js";
 import { check } from "./wire.js";
 import { joinLiveEvent } from "./live.js";
 import { keysMatch, parseHandlerOptions } from "./options.js";
@@ -195,7 +195,7 @@ const textless = new Set(["checkbox", "radio", "button", "submit", "reset", "ran
  * fails.
  */
 const matched = (target, el, selector) => {
-  const node = target !== null && has(target, "nodeType") && get(target, "nodeType") === 3 ? get(target, "parentNode") : target;
+  const node = target !== null && has(target, "nodeType") && get(target, "nodeType") === textNode ? get(target, "parentNode") : target;
   if (node === null || !has(node, "closest")) return null;
   const match = call(node, "closest", selector);
   return match !== null && (el === null || (match !== el && call(el, "contains", match) === true)) ? match : null;

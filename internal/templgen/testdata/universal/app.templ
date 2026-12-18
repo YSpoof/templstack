@@ -1,0 +1,46 @@
+package universal
+
+import (
+	"context"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout wraps every page. Its block reads the request: a layout renders
+// on the server, so that stays a warning.
+//
+//templstack:layout
+templ Layout() {
+	{{ open := State(ctx, false) }}
+	if open.Get() {
+		<p>{ viewer(ctx) }</p>
+	}
+	{ children... }
+}
+
+// Oops is the error page, whose block stops as the layout's does.
+//
+//templstack:error
+templ Oops(status int) {
+	{{ open := State(ctx, false) }}
+	if open.Get() {
+		<p>{ viewer(ctx) }</p>
+	}
+}
+
+// Home is universal: the shard it places renders on the server.
+//
+//templstack:page
+templ Home() {
+	<h1>Home</h1>
+	@inbox.Component()
+}
+
+// viewer reads the request.
+func viewer(ctx context.Context) string { return "ann" }
+
+// greeting is a package variable, which the browser has no value for.
+var greeting = "hello"
+
+// touch is called for its effect.
+func touch(n int) {}

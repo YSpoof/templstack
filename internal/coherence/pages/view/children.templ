@@ -1,0 +1,76 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// shell writes state of its own, then its children, in a loop of n.
+templ shell(title string, n int) {
+	{{ own := State(ctx, n) }}
+	<section title={ title }>
+		{ own.Get() }
+		for i := range n {
+			<div data-i={ i }>
+				{ children... }
+			</div>
+		}
+	</section>
+}
+
+// relay forwards its children into shell's.
+templ relay() {
+	@shell("relay", 1) {
+		<em>
+			{ children... }
+		</em>
+	}
+}
+
+// chip is a component made as a value, with state.
+templ chip(s string) {
+	{{ on := State(ctx, true) }}
+	<b>{ s } { on.Get() }</b>
+}
+
+// slot renders a component value.
+templ slot(c templ.Component) {
+	<span>@c</span>
+}
+
+// tagged is generic: it shows label alone.
+templ tagged[T any](label string, v T) {
+	<s>{ label }</s>
+}
+
+// PageChildren has children rendered twice and not at all, with state
+// before, inside and after them, a block inside children, forwarded
+// children and component values.
+//
+//templstack:page
+templ PageChildren() {
+	{{ first := State(ctx, 1) }}
+	@shell("twice", 2) {
+		{{ inner := State(ctx, "in") }}
+		<p>{ inner.Get() } { first.Get() }</p>
+		if first.Get() > 0 {
+			<button type="button" { on.Click(func() { first.Set(first.Get() + 1) })... }>+</button>
+		}
+	}
+	@shell("none", 0) {
+		{{ never := State(ctx, "never") }}
+		{ never.Get() }
+	}
+	@relay() {
+		{{ relayed := State(ctx, 5) }}
+		{ relayed.Get() }
+	}
+	{{ c := chip("value") }}
+	@slot(c)
+	@slot(chip("inline"))
+	@c
+	@tagged("int", 1)
+	@tagged[string]("string", "x")
+	{{ last := State(ctx, 9) }}
+	{ last.Get() }
+}

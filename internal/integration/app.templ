@@ -52,6 +52,7 @@ templ Layout() {
 // Home is the page for /: with the navigation, it links every page.
 //
 //templstack:page
+//templstack:server fixture: the server-rendered index that links every page
 templ Home() {
 	<h1>templstack example</h1>
 	<p class="server">Rendered by { runtime.Version() } at <code>{ ui.Request(ctx).URL.Path }</code>.</p>

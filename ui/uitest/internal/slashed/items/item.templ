@@ -1,0 +1,10 @@
+package items
+
+// Item is the page for /items/{id}/: the final slash is the form of the
+// address, not part of the value.
+//
+//templstack:page
+templ Item(id int) {
+	<p>{ Detail.Get(ctx, id) }</p>
+	<p>{ Where.Get(ctx) }</p>
+}

@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Deriving uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ Deriving() {
+	{{ d := Derived(ctx, 1) }}
+	<p>{ d.Get() }</p>
+}

@@ -1,0 +1,12 @@
+package kit
+
+import "github.com/yspoof/templstack/ui"
+
+// HeadTitle sets the title and the description through ui.Head, from
+// another package than the page's.
+templ HeadTitle(text string) {
+	@ui.Head() {
+		<title>{ text } · Kit</title>
+		<meta name="description" content={ text }/>
+	}
+}

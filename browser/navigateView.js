@@ -14,19 +14,17 @@
 // it.
 
 import { loadCode } from "./code.js";
-import { matchesPage } from "./navigateRules.js";
-import { isCodeName } from "./signalTable.js";
+import { destinationForm, formless, matchesPage, segments } from "./navigateRules.js";
+import { isCodeName, setOf } from "./signalTable.js";
 import { regionOf } from "./region.js";
 import { check, decodeValue, encodeArgument, isIntText, lookup } from "./wire.js";
 import { navigateHeaders } from "./navigateFetch.js";
-import { renderView, setOf } from "./blockNavigate.js";
+import { renderView } from "./blockNavigate.js";
 import { resourceName } from "./resource.js";
 import { markup, pageComments } from "./block.js";
 
 /** viewName matches a view module's name; its group is the module's key. */
 const viewName = /^view-([0-9a-f]{24})\.js$/;
-
-const segmentsOf = (path) => (path === "/" ? [] : path.slice(1).split("/"));
 
 /**
  * segmentValue returns the escaped path segment decoded as the generated
@@ -81,13 +79,32 @@ const kindOf = (wildcard, type) => {
 };
 
 /**
+ * addressOf returns the address the server answers without a redirect for
+ * pathname, a path of the page of pattern, as the route handler's form
+ * step has it (templstackForm): in a tree whose addresses end in a slash
+ * (slash: pages.js slash) every page's but the root's ends in one, in any
+ * other none does. null when the browser cannot tell: in a slash tree, a
+ * page whose pattern ends in a name with a dot, a file's address of one
+ * form (/robots.txt) or the parent of a tail, of two. A path with an
+ * escaped slash or dot, which the server never redirects, is never read
+ * (readParams refuses its parameter; a literal segment holds neither).
+ */
+export const addressOf = (pathname, pattern, slash) => {
+  const path = formless(pathname);
+  if (path === "/" || !slash) return path;
+  return pattern.slice(pattern.lastIndexOf("/") + 1).includes(".") && !pattern.endsWith("}") ? null : `${path}/`;
+};
+
+/**
  * readParams returns the parameters of pathname, a path pattern decides,
  * read by types, the capture types of the view's parameters in pattern
- * order; null when one is refused or the types do not fit the pattern.
+ * order; null when one is refused or the types do not fit the pattern. A
+ * final slash is the form of the address, not part of a value
+ * (navigateRules.js formless).
  */
 export const readParams = (pattern, pathname, types) => {
-  const want = segmentsOf(pattern);
-  const have = segmentsOf(pathname);
+  const want = segments(pattern);
+  const have = segments(formless(pathname));
   const escaped = [];
   want.forEach((part, i) => {
     if (part === "{}") escaped.push([part, have[i]]);
@@ -117,15 +134,17 @@ const viewModule = (name, module) => {
 
 /**
  * readsOf returns the reads of the page of module with params, its
- * parameters as readParams gives them: each set the module's reads list
- * for them, as [NAME, ARGS], once. A read [K, ARGS] names the capture K,
- * a resource handle; NAME is its name, ARGS encoded as the resource cache
- * keys a set (resource.js), so the request names what the render reads.
+ * parameters as readParams gives them, and query, the URL's query without
+ * "?", the reads' last input ($q: URL state starts from it): each set the
+ * module's reads list for them, as [NAME, ARGS], once. A read [K, ARGS]
+ * names the capture K, a resource handle; NAME is its name, ARGS encoded as
+ * the resource cache keys a set (resource.js), so the request names what
+ * the render reads.
  */
-const readsOf = ({ reads, types, params: kinds, handles }, params) => {
+const readsOf = ({ reads, types, params: kinds, handles }, params, query) => {
   const payload = [...params, ...handles];
   const sets = new Map();
-  for (const [k, args] of reads(...params.map((value, i) => decodeValue(kinds[i], value)))) {
+  for (const [k, args] of reads(...params.map((value, i) => decodeValue(kinds[i], value)), query)) {
     check(Number.isInteger(k) && types[k]?.kind === "resource" && Array.isArray(args), () => `a read of capture ${JSON.stringify(k)}, no resource`);
     const name = resourceName(payload[k]);
     const encoded = args.map(encodeArgument);
@@ -137,6 +156,7 @@ const readsOf = ({ reads, types, params: kinds, handles }, params) => {
 /**
  * createViews returns the view navigation of document: list is the page
  * list, views the pages.js export views (pattern -> view module name),
+ * slash whether the tree's addresses end in a slash (pages.js slash),
  * build the program's, shown() the frame digest, visitor tag and head
  * digest of the page on screen ({ frame, visitor, head }), pageStamp and readAnswer
  * navigateFetch.js's, regionSwap(parsed, stamp) navigatePage.js's,
@@ -145,10 +165,16 @@ const readsOf = ({ reads, types, params: kinds, handles }, params) => {
  *
  * - fetch(url, signal) is null when the navigation to url goes through the
  *   server, else a promise of its answer as fetchPage gives one, which
- *   holds view { key, payload, pattern, listed } for a frame document to
+ *   holds view { key, payload, pattern, listed, url } for a frame document to
  *   render, listed the sets the request named. Its module not loaded yet,
- *   it starts the load and goes to the server; so does a navigation whose
- *   parameter the browser does not read, and one to a page fetched ahead.
+ *   it starts the load and goes to the server, as does one to a page
+ *   fetched ahead (its module loads too); so does a navigation whose
+ *   parameter the browser does not read.
+ *   A URL of any page in the other form of its address (address) is
+ *   answered at once, without a request, as the server answers it: a
+ *   redirect answer to the tree's form, which the navigation follows.
+ * - address(url) the form of url the server answers without a redirect,
+ *   the URL a prefetch asks for (prefetch.js): the click finds it there.
  * - render(parsed, page, signal) renders page, a view answer, into parsed,
  *   as parseReady gave it, and returns parsed with view { prepared, live,
  *   nodes, pattern, copy } (blockNavigate.js renderView; in development
@@ -157,23 +183,30 @@ const readsOf = ({ reads, types, params: kinds, handles }, params) => {
  *   meanwhile) the render is released and the view fails; the prepared
  *   region is released too when signal aborts before show shows it
  *   (view.shown).
- * - prepare(attempt, signal) returns attempt(true), the navigation's
- *   preparation by the view, or, when the browser could not render it (an
- *   error marked viewFailed), attempt(false), by the server.
  * - check(view, url), once a view rendered for url is shown: in
  *   development, the first view navigation to each route of the document
  *   is checked against the server's render (navigateCheck.js, loaded
  *   then); nothing in production.
+ * - covers(url) whether a navigation to url may be a view navigation, as
+ *   fetch decides before it loads anything: links to it are not fetched
+ *   ahead (navigatePage.js), since a page fetched ahead goes to the server.
+ * - route(url) and loadModule(url): the pattern of url's view, and the
+ *   load of its module, for the boot of an ssr=false page (bootView.js),
+ *   and for a navigation made before the view navigation (navigatePage.js).
  *
  * A failure after the request marks the route of its pattern for the
  * server and reports it in development; a miss of a read refreshed
- * meanwhile, or a network error, sends that navigation alone there.
+ * meanwhile, or a network error, sends that navigation alone there. Each
+ * throws an error marked viewFailed, on which navigatePage.js prepares the
+ * same navigation by the server.
  */
-export const createViews = (document, { list, views, build, shown, pageStamp, readAnswer, regionSwap, prefetched, importView, dev = false }) => {
+export const createViews = (document, { list, views, slash = false, build, shown, pageStamp, readAnswer, regionSwap, prefetched, importView, dev = false }) => {
   const failed = new Set();
-  // Each view pattern, with the page list where it alone is a page: a path
+  // Each page pattern, with the page list where it alone is a page: a path
   // that list matches is one the pattern decides (navigateRules.js).
-  const named = Object.entries(views).flatMap(([pattern, name]) => (list.includes(pattern) && viewName.test(name) ? [[pattern, name, list.map((p) => (p === pattern ? p : `!${p.replace(/^!/, "")}`))]] : []));
+  const pages = list.flatMap((pattern) => (pattern.startsWith("!") ? [] : [[pattern, list.map((p) => (p === pattern ? p : `!${p.replace(/^!/, "")}`))]]));
+  // Each view pattern, with its view's name and that list.
+  const named = pages.flatMap(([pattern, alone]) => (viewName.test(views[pattern]) ? [[pattern, views[pattern], alone]] : []));
   const modules = new Map(); // view name -> its checked module, null while it loads
   const checked = new Set(); // the patterns whose first view navigation was checked (development)
 
@@ -185,6 +218,7 @@ export const createViews = (document, { list, views, build, shown, pageStamp, re
     return error;
   };
 
+  const loading = new Map(); // view name -> its load, settled once it ended
   /**
    * ready returns the checked module of name once it and its code module
    * are loaded, else null, starting the load once. One that fails marks
@@ -193,7 +227,7 @@ export const createViews = (document, { list, views, build, shown, pageStamp, re
   const ready = (pattern, name) => {
     if (modules.has(name)) return modules.get(name);
     modules.set(name, null);
-    Promise.resolve()
+    const load = Promise.resolve()
       .then(() => importView(name))
       .then(async (module) => {
         const checked = viewModule(name, module);
@@ -201,36 +235,75 @@ export const createViews = (document, { list, views, build, shown, pageStamp, re
         modules.set(name, checked);
       })
       .catch((error) => fail(pattern, "has no view module", error));
+    loading.set(name, load);
     return null;
   };
 
+  /**
+   * routeOf returns [pattern, name, alone] of the view that decides a
+   * navigation to pathname, undefined without one or when its route failed.
+   */
+  const routeOf = (pathname) => named.find(([pattern, , alone]) => !failed.has(pattern) && matchesPage(pathname, alone));
+
+  /**
+   * address returns url in the form of its page's address the server
+   * answers without a redirect (addressOf), the one rule a navigation and a
+   * prefetch follow alike; url itself when that is its form, or when the
+   * browser cannot tell.
+   */
+  const address = (url) => {
+    const found = pages.find(([, alone]) => matchesPage(url.pathname, alone));
+    const path = found === undefined ? null : addressOf(url.pathname, found[0], slash);
+    if (path === null || path === url.pathname) return url;
+    const formed = new URL(url);
+    formed.pathname = path;
+    return formed;
+  };
+
+  /**
+   * viewOf returns [pattern, name] of the view a navigation to url may be
+   * rendered by, the one decision fetch and covers share; null when it goes
+   * through the server: the page on screen has no region, the route of url
+   * has no view or its view failed, or the browser cannot tell the address
+   * the server answers for url (addressOf).
+   */
+  const viewOf = (url) => {
+    const found = regionOf(document) === null ? undefined : routeOf(url.pathname);
+    return found !== undefined && addressOf(url.pathname, found[0], slash) !== null ? found : null;
+  };
+
   const fetchView = (url, signal) => {
-    const region = regionOf(document);
-    const pathname = url.pathname;
-    // A page fetched ahead is the server's navigation, under way already.
-    if (region === null || (pathname !== "/" && pathname.endsWith("/")) || prefetched(url)) return null;
-    const found = named.find(([pattern, , alone]) => !failed.has(pattern) && matchesPage(pathname, alone));
-    if (found === undefined) return null;
+    const formed = address(url);
+    if (formed !== url) {
+      // A destination the form rule refuses goes to the server, whose HTTP
+      // redirect loads it as a document.
+      const to = formed.pathname + url.search;
+      return destinationForm(to) === "refused" ? null : Promise.resolve({ redirect: to, url: url.href });
+    }
+    const found = viewOf(url);
+    if (found === null) return null;
     const [pattern, name] = found;
     const module = ready(pattern, name);
-    if (module === null) return null;
+    // A page fetched ahead is the server's navigation, under way already;
+    // the module loads meanwhile for the next one.
+    if (module === null || prefetched(url)) return null;
     if (module.reads === null) {
       fail(pattern, "has a view whose reads are not known before rendering");
       return null;
     }
     // A parameter the browser does not read sends this URL alone to the
     // server: the route's next one is tried again.
-    const params = readParams(pattern, pathname, module.params);
+    const params = readParams(pattern, url.pathname, module.params);
     if (params === null) return null;
     let reads;
     try {
-      reads = readsOf(module, params);
+      reads = readsOf(module, params, url.search.slice(1));
     } catch (error) {
       fail(pattern, "did not list its reads", error);
       return null;
     }
-    region.parent.table[module.key] ??= [module.entry];
-    return post(url, signal, { key: module.key, payload: [...params, ...module.handles], pattern, listed: new Set(reads.keys()) }, [...reads.values()]);
+    regionOf(document).parent.table[module.key] ??= [module.entry];
+    return post(url, signal, { key: module.key, payload: [...params, ...module.handles], pattern, listed: new Set(reads.keys()), url }, [...reads.values()]);
   };
 
   /**
@@ -275,10 +348,10 @@ export const createViews = (document, { list, views, build, shown, pageStamp, re
   };
 
   const render = (parsed, page, signal) => {
-    const { key, payload, pattern, listed } = page.view;
+    const { key, payload, pattern, listed, url } = page.view;
     let view;
     try {
-      const rendered = renderView(document, parsed, key, payload, page.stamp, listed);
+      const rendered = renderView(document, parsed, key, payload, page.stamp, listed, url);
       view = { ...rendered, pattern, copy: dev ? markup(rendered.nodes, pageComments) : null };
     } catch (error) {
       // A read its reads did not list is the generator's defect: said once.
@@ -295,15 +368,6 @@ export const createViews = (document, { list, views, build, shown, pageStamp, re
     return { ...parsed, view, region };
   };
 
-  const prepare = async (attempt, signal) => {
-    try {
-      return await attempt(true);
-    } catch (error) {
-      if (!error.viewFailed || signal?.aborted) throw error;
-      return attempt(false);
-    }
-  };
-
   const check = ({ pattern, copy }, url) => {
     if (!dev || checked.has(pattern)) return;
     checked.add(pattern);
@@ -314,5 +378,41 @@ export const createViews = (document, { list, views, build, shown, pageStamp, re
     );
   };
 
-  return { fetch: fetchView, render, prepare, check };
+  /**
+   * covers reports whether a navigation to url may be a view navigation
+   * (viewOf). A route whose module is not loaded yet counts: its load has
+   * started or starts on a click.
+   */
+  const covers = (url) => viewOf(url) !== null;
+
+  /**
+   * route returns the pattern of the view that decides a navigation to url,
+   * null without one or when its route failed; loadModule(url) settles once
+   * the module of that view loaded or failed (bootView.js).
+   */
+  const route = (url) => routeOf(url.pathname)?.[0] ?? null;
+  const loadModule = async (url) => {
+    const found = routeOf(url.pathname);
+    if (found === undefined) return;
+    ready(found[0], found[1]);
+    await loading.get(found[1]);
+  };
+
+  const navigation = { fetch: fetchView, address, render, check, covers, route, loadModule };
+  createdOf(document).resolve(navigation);
+  return navigation;
 };
+
+/**
+ * created holds, per document, the promise of the view navigation
+ * createViews made for it: the boot of an ssr=false page waits for the
+ * navigation's own (bootView.js).
+ */
+const created = new WeakMap();
+const createdOf = (document) => {
+  if (!created.has(document)) created.set(document, Promise.withResolvers());
+  return created.get(document);
+};
+
+/** viewsOf returns the promise of document's view navigation (createViews). */
+export const viewsOf = (document) => createdOf(document).promise;

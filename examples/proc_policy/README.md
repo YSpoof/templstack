@@ -22,7 +22,7 @@ shows as cancelled.
 - `policies.go`: the four procedures, `ui.NewProc0` and `ui.NewProc1` with
   `ui.Overlap`, `ui.Drop`, `ui.Latest` and `ui.Queue` as the last argument.
   `search` waits on `cx`, so a call that was aborted stops.
-- `app.templ`: the page, which writes the whole document; the handlers call the
+- `app.templ`: the page, which the default document wraps; the handlers call the
   procedures, `pay.Pending()` shows `paying…`.
 - `proc_policy_test.go`: the policy of each procedure in the page's payload, and
   the server answering every call it receives: the policy is the browser's.

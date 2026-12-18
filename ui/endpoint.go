@@ -7,12 +7,14 @@ import (
 	"net/http"
 )
 
-// The checks that procedure calls and shard requests share. Both arrive from
-// the browser and are user input, so every check runs before any function
-// of the application.
+// The checks that the requests of the browser runtime share: procedure
+// calls, streams, shard and resource requests, live connections. All arrive
+// from the browser and are user input, so every check runs before any
+// function of the application.
 
 // requestHeader, set to 1, marks a request of the browser runtime: a
-// procedure call, a stream, a shard request or a submission in place.
+// procedure call, a stream, a shard or resource request, a live
+// connection, a page data request or a submission in place.
 const requestHeader = "X-Templstack-Request"
 
 // maxBody limits a request body, so a client cannot make the server buffer

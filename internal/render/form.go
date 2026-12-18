@@ -35,9 +35,9 @@ var FormUpload = func(name string) (limit int64, multipart bool) { return 0, fal
 // Package ui sets it.
 var FormDirect = func(name string) []string { return nil }
 
-// FormRefreshes returns the names of the shards the form name declares
-// with ui.Refreshes, nil for none. Package ui sets it.
-var FormRefreshes = func(name string) []string { return nil }
+// FormRefreshes returns the names of the shards and of the resources the
+// form name declares with ui.Refreshes, nil for none. Package ui sets it.
+var FormRefreshes = func(name string) (shards, resources []string) { return nil, nil }
 
 // FormPlaced returns an error when the form name may not stand in the
 // render of ctx: its package's middleware did not run for the request.
@@ -68,6 +68,32 @@ type FormOutcome struct {
 	// Texts are the values sent by name (FormValues.Texts), nil when
 	// ui.Again replaced the input.
 	Texts map[string][]string
+	// passwords are the fields the render wrote as password inputs
+	// (NotePassword): the path each was written with, by the path without
+	// a row's index.
+	passwords map[string]string
+}
+
+// NotePassword notes that the render writes the field path, a row's field
+// with its index, as a password input (ref.FormField's kind "password"):
+// the outcome the render's table carries (member o) leaves it out, as
+// for a sensitive field, whether or not the generator could register it
+// (RegisterPasswords).
+func (o *FormOutcome) NotePassword(path string) {
+	if o.passwords == nil {
+		o.passwords = map[string]string{}
+	}
+	o.passwords[rowless(path)] = path
+}
+
+// rowless returns the field path without a row's index:
+// Items.3.Pin is Items.Pin.
+func rowless(path string) string {
+	head, row, tail, ok := SplitFieldPath(path)
+	if !ok || row < 0 {
+		return path
+	}
+	return head + "." + tail
 }
 
 // FormErrorID returns the id of the element that shows the error of the

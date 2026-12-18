@@ -1,0 +1,22 @@
+package main
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// PlainPage loads no runtime: links load documents, the form sends a GET.
+//
+//templstack:page csr=false
+templ PlainPage() {
+	{{ q := Query(ctx, "q", "") }}
+	@ui.Head() {
+		<title>Plain · Page modes</title>
+	}
+	<h1>Plain</h1>
+	<form method="get" action="/plain">
+		<input id="q" name="q" value={ q.Get() }/>
+		<button id="search" type="submit">Search</button>
+	</form>
+	<p id="echo">{ q.Get() }</p>
+}

@@ -8,9 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as $ from "../expr.js";
 import { h } from "./fakeDom.mjs";
-import { settle, setup, items, viewRegion } from "./navigateViewFake.mjs";
-
-const pageRequest = (s) => s.requests.filter((r) => !String(r.url).includes("/_templstack/")).at(-1);
+import { pageRequest, settle, setup, viewRegion } from "./navigateViewFake.mjs";
 
 /** viewOf returns viewRegion with reads. */
 const viewOf = (reads) => ({ ...viewRegion, reads });

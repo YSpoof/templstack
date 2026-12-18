@@ -106,7 +106,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		Icon(templstackW, templstackR)
 	})
 	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Home()
+		return templstackui.Document(templstackui.PageRegion(Home()))
 	}, nil))
 	return templstackMux
 })
@@ -253,6 +253,9 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/",
 	},
 	Imports: []string{},
+	Views: map[string]string{
+		"/{$}": "github.com/yspoof/templstack/examples/own_worker.Home",
+	},
 })
 
 // ServiceWorker returns next, this tree's Handler(), with a service worker:

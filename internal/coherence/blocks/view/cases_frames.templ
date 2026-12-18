@@ -1,0 +1,180 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Sibling scopes through components of another package (steps_test.go):
+// kit's wrappers hold no state, the stepCounter given them does, twice,
+// the first in an if; the second starts at y0. Each block's text names it
+// for browser/test/blockRender.frames.test.mjs.
+
+// stepFramed passes the component it is given on to kit.Frame.
+templ stepFramed(c templ.Component) {
+	@kit.Frame(c)
+}
+
+// SiblingFrames gives kit.Frame a stepCounter in each of two ifs.
+templ SiblingFrames(a0, b0 bool, y0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, a0) }}
+	{{ b := State(ctx, b0) }}
+	if shown.Get() {
+		frames
+		if a.Get() {
+			@kit.Frame(stepCounter(10))
+		}
+		if b.Get() {
+			@kit.Frame(stepCounter(y0))
+		}
+	}
+}
+
+// SiblingWrapped gives them through stepFramed, of this package.
+templ SiblingWrapped(a0 bool, y0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, a0) }}
+	if shown.Get() {
+		wrapped
+		if a.Get() {
+			@stepFramed(stepCounter(10))
+		}
+		@stepFramed(stepCounter(y0))
+	}
+}
+
+// SiblingParts gives them to kit.Slots in a struct of components.
+templ SiblingParts(a0 bool, y0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, a0) }}
+	if shown.Get() {
+		parts
+		if a.Get() {
+			@kit.Slots(kit.Parts{Body: stepCounter(10)})
+		}
+		@kit.Slots(kit.Parts{Body: stepCounter(y0)})
+	}
+}
+
+// SiblingBoxes gives them to kit.Box as children.
+templ SiblingBoxes(a0 bool, y0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ a := State(ctx, a0) }}
+	if shown.Get() {
+		boxes
+		if a.Get() {
+			@kit.Box() {
+				@stepCounter(10)
+			}
+		}
+		@kit.Box() {
+			@stepCounter(y0)
+		}
+	}
+}
+
+// stepEach writes its children in a row of a loop without a key per item.
+templ stepEach(items []string) {
+	for _, s := range items {
+		<p>{ s } { children... }</p>
+	}
+}
+
+// stepEachValue renders c in a row of a loop without a key per item.
+templ stepEachValue(items []string, c templ.Component) {
+	for _, s := range items {
+		<p>
+			{ s }
+			@c
+		</p>
+	}
+}
+
+// stepShown holds a state it shows.
+templ stepShown() {
+	{{ n := State(ctx, 0) }}
+	<em>{ n.Get() }</em>
+}
+
+// UnkeyedGiven gives state to rows without a key, as children and as a
+// component value: it follows the row's index.
+templ UnkeyedGiven(items0 []string) {
+	{{ shown := State(ctx, true) }}
+	{{ items := State(ctx, items0) }}
+	if shown.Get() {
+		unkeyed
+		@stepEach(items.Get()) {
+			{{ n := State(ctx, 0) }}
+			<i>{ n.Get() }</i>
+		}
+		@stepEachValue(items.Get(), stepShown())
+	}
+}
+
+// SiblingElseIfs holds a state in each branch of an if, else if, else
+// chain, each starting at its branch's number.
+templ SiblingElseIfs(mode0, x0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ mode := State(ctx, mode0) }}
+	if shown.Get() {
+		if mode.Get() == 1 {
+			{{ x := State(ctx, x0) }}
+			<input type="number" { Bind(x)... }/>
+			<i>{ x.Get() }</i>
+		} else if mode.Get() == 2 {
+			{{ y := State(ctx, 2) }}
+			<input type="number" { Bind(y)... }/>
+			<u>{ y.Get() }</u>
+		} else {
+			{{ z := State(ctx, 3) }}
+			<input type="number" { Bind(z)... }/>
+			<s>{ z.Get() }</s>
+		}
+	}
+}
+
+// SiblingNested lists groups, each listing items, keyed both: the state of
+// each inner row is checked when its group and item are pick.
+templ SiblingNested(groups0, items0 []string, pick string) {
+	{{ shown := State(ctx, true) }}
+	{{ groups := State(ctx, groups0) }}
+	{{ items := State(ctx, items0) }}
+	if shown.Get() {
+		for _, g := range groups.Get() {
+			<div data-templstack-key={ g }>
+				for _, k := range items.Get() {
+					<p data-templstack-key={ k }>
+						{{ on := State(ctx, g+k == pick) }}
+						<input type="checkbox" { Bind(on)... }/>
+						{ g }{ k } { on.Get() }
+					</p>
+				}
+			</div>
+		}
+	}
+}
+
+// SiblingRowSwitch holds a switch in each keyed row, each case with a state
+// whose value names the row's key.
+templ SiblingRowSwitch(keys []string, mode0 int) {
+	{{ shown := State(ctx, true) }}
+	{{ mode := State(ctx, mode0) }}
+	{{ list := State(ctx, keys) }}
+	if shown.Get() {
+		<ul>
+			for _, k := range list.Get() {
+				<li data-templstack-key={ k }>
+					switch mode.Get() {
+						case 1:
+							{{ s := State(ctx, k) }}
+							<i>{ s.Get() }</i>
+						default:
+							{{ t := State(ctx, k+"!") }}
+							<b>{ t.Get() }</b>
+					}
+				</li>
+			}
+		</ul>
+	}
+}

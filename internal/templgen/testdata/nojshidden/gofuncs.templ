@@ -1,0 +1,12 @@
+package nojshidden
+
+// GoFuncs calls Go functions: one that returns a plain value passes; one
+// that returns attributes, a component or a handler by a function value
+// cannot be checked.
+//
+//templstack:page csr=false
+templ GoFuncs() {
+	<p class={ classes(true) } { attrs()... }>plain</p>
+	@badge()
+	<button type="button" { made()... }>Go</button>
+}

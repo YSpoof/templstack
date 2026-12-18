@@ -30,10 +30,29 @@ func TestListPushed(t *testing.T) {
 	})
 }
 
+func TestVisitsPushed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := uitest.New(t, Handler())
+		live := c.Live(c.Get("/live"), uitest.Listening(visits))
+		ui.Invalidate(visits) // what the code under test does
+		if f := live.Next(); f.Kind != "resource" || f.Name != "fixture.visits" {
+			t.Errorf("frame %+v", f)
+		}
+	})
+}
+
+func TestRefreshedPostsRide(t *testing.T) {
+	c := uitest.New(t, Handler())
+	a := c.ShowingResources(uitest.Shown(posts, 2)).Call(ride, "posts")
+	if rows := uitest.Value[[]PostRow](a.Carried(posts, 2)); len(rows) != 2 {
+		t.Errorf("rows %v", rows)
+	}
+}
+
 // TestDocsSnippets keeps equal. They read as an application's tests: the
 // handler and the declarations they use are those of the fixture.
 var (
-	Handler = fixture.Handler
+	Handler = fixture.App
 	greet   = fixture.Greet
 	signIn  = fixture.SignIn
 	add     = fixture.Add
@@ -43,7 +62,13 @@ var (
 	signUp  = fixture.SignUp
 	dialog  = fixture.Dialog
 	save    = fixture.Save
+	posts   = fixture.Posts
+	visits  = fixture.Visits
+	ride    = fixture.Ride
 )
+
+// PostRow is the row type of the posts resource.
+type PostRow = fixture.PostRow
 
 func TestHome(t *testing.T) {
 	c := uitest.New(t, Handler())
@@ -190,6 +215,31 @@ func TestDataOfThePage(t *testing.T) {
 	embedded, _ := uitest.Embedded[[]data.Row](c.Get("/data"), data.Posts, 1)
 	if !reflect.DeepEqual(rows, embedded) {
 		t.Errorf("data %v, embedded %v", rows, embedded)
+	}
+}
+
+func TestForgedSave(t *testing.T) {
+	c := uitest.New(t, Handler())
+	emits := uitest.RecordEmits(t)
+	evil := c.From("https://evil.example")
+	if answer := evil.Call(save, "forged"); answer.Status != http.StatusForbidden || len(emits.Taken()) != 0 {
+		t.Errorf("a call from another site: %d", answer.Status)
+	}
+	if page := evil.Get("/"); page.Status != http.StatusOK {
+		t.Errorf("a link from another site: %d", page.Status)
+	}
+}
+
+func TestViewOfThePage(t *testing.T) {
+	ui.ServerNavigation(false)
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	c := uitest.New(t, Handler())
+	a := c.ViewNavigate(c.Get("/data"), "/data", uitest.Read(data.Posts, 1))
+	if !a.Viewed() || len(uitest.Value[[]data.Row](a.Item(0))) != 2 {
+		t.Errorf("%d %v", a.Status, a.Header)
+	}
+	if a := c.ViewNavigate(c.Get("/signin"), "/data", uitest.Read(data.Posts, 1)); a.Viewed() {
+		t.Error("another frame on screen gets the frame document")
 	}
 }
 

@@ -3,11 +3,13 @@ package transpile
 import (
 	"go/ast"
 	"go/types"
+	"strings"
 )
 
 // Functions of other packages: with the Sources option, an expression may
-// call an exported function of another package that the option gives, under
-// the rules of a function of its own package (funcs.go). Its body is read in
+// call an exported function of another package that the option gives, or
+// an exported method of its types, under the rules of a function of its own
+// package (funcs.go, methods.go). Its body is read in
 // its package's own check, which has the bodies the importer's check leaves
 // out; a function is known by the object of that check, so one reached
 // directly and through another function is one function.
@@ -24,16 +26,16 @@ func Sources(resolve func(*types.Package) (*types.Info, []*ast.File, error)) Opt
 
 // foreignPackage is what Sources gave for a package.
 type foreignPackage struct {
-	decls map[string]funcDecl // its functions by name; nil when it is not translated
+	decls map[string]funcDecl // its functions and methods by declKey; nil when it is not translated
 	err   error
 }
 
-// foreignDecl returns the declaration of fn, a function of another package,
-// from that package's own check, or one holding the error that keeps the
-// package from type-checking.
+// foreignDecl returns the declaration of fn, a function or method of
+// another package, from that package's own check, or one holding the error
+// that keeps the package from type-checking.
 func (t *translator) foreignDecl(fn *types.Func) (funcDecl, bool) {
 	pkg := fn.Pkg()
-	if t.sources == nil || pkg == nil || fn.Signature().Recv() != nil {
+	if t.sources == nil || pkg == nil {
 		return funcDecl{}, false
 	}
 	p, ok := t.foreign[pkg.Path()]
@@ -49,7 +51,7 @@ func (t *translator) foreignDecl(fn *types.Func) (funcDecl, bool) {
 		case info != nil:
 			p.decls = map[string]funcDecl{}
 			for obj, d := range declsOf(info, files) {
-				p.decls[obj.Name()] = d
+				p.decls[declKey(obj)] = d
 			}
 		}
 		if t.foreign == nil {
@@ -60,31 +62,28 @@ func (t *translator) foreignDecl(fn *types.Func) (funcDecl, bool) {
 	if p.err != nil {
 		return funcDecl{fn: fn, err: p.err}, true
 	}
-	d, ok := p.decls[fn.Name()]
+	d, ok := p.decls[declKey(fn)]
 	return d, ok
 }
 
-// goName is the name of a called function in messages: qualified by its
-// package's name when it is not of the expression's own package.
+// goName is the name of a called function in messages, a method's with
+// its type's (declKey): qualified by its package's name when it is not of
+// the expression's own package.
 func (t *translator) goName(fn *types.Func) string {
+	fn = fn.Origin()
 	if _, local := t.decls[fn]; local || fn.Pkg() == nil {
-		return fn.Name()
+		return declKey(fn)
 	}
-	return fn.Pkg().Name() + "." + fn.Name()
+	return fn.Pkg().Name() + "." + declKey(fn)
 }
 
-// funcName is the JavaScript name of a called function: a function of
-// another package is named after its package, as masks$CPF; `$` cannot
-// occur in a Go name.
+// funcName is the JavaScript name of a called function: a method is named
+// after its type, as Order$Total, and a function or method of another
+// package after its package, as masks$CPF; `$` cannot occur in a Go name.
 func (t *translator) funcName(fn *types.Func) string {
-	if n, ok := t.names[fn]; ok {
-		return n
-	}
-	name := fn.Name()
+	name := strings.ReplaceAll(declKey(fn), ".", "$")
 	if _, local := t.decls[fn]; !local {
 		name = fn.Pkg().Name() + "$" + name
 	}
-	n := t.fresh(name)
-	t.names[fn] = n
-	return n
+	return t.nameAs(fn, name)
 }

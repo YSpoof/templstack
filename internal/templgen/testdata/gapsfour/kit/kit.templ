@@ -1,0 +1,34 @@
+package kit
+
+// Missing is what a page of another package passes ui.NotFound.
+templ Missing(what string) {
+	<p class="missing">No { what }</p>
+}
+
+// Wide renders on the server only and takes four parameters: more than a
+// shard takes.
+//
+//templstack:server
+templ Wide(a, b, c, d string) {
+	<p>{ a } { b } { c } { d }</p>
+}
+
+// Three renders on the server only and takes three parameters: as many as
+// a shard takes.
+//
+//templstack:server
+templ Three(a, b, c string) {
+	<p>{ a } { b } { c }</p>
+}
+
+// Shelf places a shard whose options are spread.
+templ Shelf() {
+	<div>
+		@spread.Component()
+	</div>
+}
+
+// Later is the body of the shard spread.
+templ Later() {
+	<p>later</p>
+}

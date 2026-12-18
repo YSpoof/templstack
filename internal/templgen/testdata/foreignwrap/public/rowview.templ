@@ -1,0 +1,19 @@
+package public
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignwrap/admin/kit"
+)
+
+// RowView lists rows of admin's kit.SecretRow in a view that holds state:
+// its rows go by kit.SecretRow's key.
+//
+//templstack:page
+templ RowView() {
+	{{ n := State(ctx, 0) }}
+	<p>{ n.Get() }</p>
+	for _, k := range []string{"a", "b"} {
+		@kit.SecretRow(k)
+	}
+}

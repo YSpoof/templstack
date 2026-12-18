@@ -30,9 +30,7 @@ func TestBuildConstraints(t *testing.T) {
 		"posts/os_other.go": "//go:build !linux\n\npackage posts\n\nconst osName = \"other\"\n",
 		"posts/uses_os.go":  "package posts\n\nvar _ = osName\n",
 	})
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	if routes := readFile(t, filepath.Join(dir, "routes_templstack.go")); strings.Contains(routes, "Tool") {
 		t.Errorf("an ignored file was routed:\n%s", routes)
 	}
@@ -50,9 +48,7 @@ func TestUnseenPackagesBelowMiddleware(t *testing.T) {
 		"admin/audit/audit.go": "//go:build enterprise\n\npackage audit\n",
 		"admin/_old/old.go":    "package old\n",
 	})
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	routes := readFile(t, filepath.Join(dir, "routes_templstack.go"))
 	if !strings.Contains(routes, `/admin", templstackr_admin.Guard)`) || strings.Contains(routes, "admin/audit") || strings.Contains(routes, "admin/_old") {
 		t.Errorf("chains:\n%s", routes)
@@ -67,9 +63,7 @@ func TestHandWrittenTemplGoFile(t *testing.T) {
 		"posts/helper_templ.go": "package posts\n\nimport \"strconv\"\n\n// title is hand-written.\nfunc title(id int) string { return \"post \" + strconv.Itoa(id) }\n",
 		"posts/post.templ":      "package posts\n\n//templstack:page\ntempl Post(id int) {\n\t<p>{ title(id) }</p>\n}\n",
 	})
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	if _, err := os.Stat(filepath.Join(dir, "posts/helper_templ.go")); err != nil {
 		t.Errorf("the hand-written file is gone: %v", err)
 	}
@@ -100,9 +94,7 @@ func TestVendorUntouched(t *testing.T) {
 		"vendor/example.com/old/old_templ.go": generatedLib,
 	})
 	vendored := generated(t, filepath.Join(dir, "vendor"))
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	sameFiles(t, generated(t, filepath.Join(dir, "vendor")), vendored)
 }
 
@@ -127,9 +119,7 @@ func TestSymlinkedRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Remove(link) }) // runs before the tree's cleanup
-	if status, stderr := runIn(t, filepath.Dir(tree), "generate", "./"+filepath.Base(link)); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, filepath.Dir(tree), "./"+filepath.Base(link))
 	if _, err := os.Stat(filepath.Join(tree, "routes_templstack.go")); err != nil {
 		t.Errorf("nothing generated through the link: %v", err)
 	}
@@ -207,11 +197,9 @@ func TestSymlinksInsideWalkNotFollowed(t *testing.T) {
 	}
 }
 
-// A link to a template beside a real template of the same package is still
-// read: internal/templgen lists the directory with a glob (Generator.Package
-// in templgen.go, and routeFiles in routes.go), which follows links. The fix
-// belongs there: skip entries whose mode has fs.ModeSymlink in both places.
-// Until then the test is skipped; remove the skip with the fix.
+// A link to a template beside a real template of the same package is not
+// read either: internal/templgen reads the regular files of a directory
+// only. Nothing is generated from it and nothing is printed.
 func TestSymlinkedTemplateBesideRealOneNotRead(t *testing.T) {
 	root := copyOf(t, "testdata/routetree")
 	target := root + "-target"
@@ -238,9 +226,7 @@ func TestSymlinkedTemplateBesideRealOneNotRead(t *testing.T) {
 func TestPatternCharactersInPath(t *testing.T) {
 	dir := copyTree(t)
 	writeFiles(t, dir, map[string]string{"proj[1]/page.templ": "package proj\n\ntempl Page() {\n\t<p>page</p>\n}\n"})
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	if _, err := os.Lstat(filepath.Join(dir, "proj[1]", "page_templ.go")); err != nil {
 		t.Errorf("the package was not generated: %v", err)
 	}
@@ -248,17 +234,16 @@ func TestPatternCharactersInPath(t *testing.T) {
 
 func TestGenerateWritesEveryPackageOnce(t *testing.T) {
 	dir := copyTree(t)
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	first := generated(t, dir)
 	for _, name := range []string{"a/page_templ.go", "a/extra_templ.go", "a/keep_templ.go", "b/sub/card_templ.go"} {
 		if _, ok := first[name]; !ok {
 			t.Errorf("%s missing", name)
 		}
 	}
-	if len(first) != 4 {
-		t.Errorf("generated %d files, want 4: skipped directories were generated", len(first))
+	// Each package has its templgen.FormsFile too.
+	if len(first) != 6 || first["a/"+templgen.FormsFile].content == nil || first["b/sub/"+templgen.FormsFile].content == nil {
+		t.Errorf("generated %d files, want 6: skipped directories were generated", len(first))
 	}
 	page := first["a/page_templ.go"].content
 	if !bytes.HasPrefix(page, []byte("// Code generated by templ - DO NOT EDIT.\n")) {
@@ -283,15 +268,10 @@ func TestGenerateWritesEveryPackageOnce(t *testing.T) {
 
 func TestGenerateErrorLeavesFilesAlone(t *testing.T) {
 	dir := copyTree(t)
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	before := generated(t, dir)
 
-	broken := []byte("package a\n\n// Page greets name.\ntempl Page(name string) {\n\t<p>{ missing }</p>\n}\n")
-	if err := os.WriteFile(filepath.Join(dir, "a/page.templ"), broken, 0o666); err != nil {
-		t.Fatal(err)
-	}
+	writeFiles(t, dir, map[string]string{"a/page.templ": "package a\n\n// Page greets name.\ntempl Page(name string) {\n\t<p>{ missing }</p>\n}\n"})
 	if err := os.Remove(filepath.Join(dir, "a/extra.templ")); err != nil {
 		t.Fatal(err)
 	}
@@ -307,15 +287,11 @@ func TestGenerateErrorLeavesFilesAlone(t *testing.T) {
 
 func TestGenerateRemovesStaleFiles(t *testing.T) {
 	dir := copyTree(t)
-	if status, stderr := runIn(t, dir, "generate"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir)
 	if err := os.Remove(filepath.Join(dir, "a/extra.templ")); err != nil {
 		t.Fatal(err)
 	}
-	if status, stderr := runIn(t, dir, "generate", "a"); status != 0 {
-		t.Fatalf("status %d, standard error:\n%s", status, stderr)
-	}
+	generateOK(t, dir, "a")
 	files := generated(t, dir)
 	if _, ok := files["a/extra_templ.go"]; ok {
 		t.Error("a/extra_templ.go is still there")
@@ -343,10 +319,7 @@ func TestMissingDirectory(t *testing.T) {
 
 func TestWarningsDoNotFail(t *testing.T) {
 	dir := copyTree(t)
-	page := []byte("package a\n\nimport . \"github.com/yspoof/templstack/rx\"\n\ntempl Page() {\n\t{{ n := State(ctx, 1) }}\n\tif n.Get() > 0 {\n\t\t<script>x()</script>\n\t}\n}\n")
-	if err := os.WriteFile(filepath.Join(dir, "a/page.templ"), page, 0o666); err != nil {
-		t.Fatal(err)
-	}
+	writeFiles(t, dir, map[string]string{"a/page.templ": "package a\n\nimport . \"github.com/yspoof/templstack/rx\"\n\ntempl Page() {\n\t{{ n := State(ctx, 1) }}\n\tif n.Get() > 0 {\n\t\t<script>x()</script>\n\t}\n}\n"})
 	status, stderr := runIn(t, dir, "generate", "a")
 	if want := "a/page.templ:7:5: warning: reads state but is rendered once on the server; the browser cannot render it again because its body writes a <script> element (at page.templ:8:3); to render it again when the state changes, make the component a shard with ui.NewShard1 (or NewShard0 to NewShard3) and pass the signal as its argument\n"; status != 0 || stderr != want {
 		t.Errorf("status %d, standard error %q; want 0, %q", status, stderr, want)
@@ -356,10 +329,7 @@ func TestWarningsDoNotFail(t *testing.T) {
 // A noscript element outside the head is a warning, not a failure.
 func TestNoscriptWarningDoesNotFail(t *testing.T) {
 	dir := copyTree(t)
-	page := []byte("package a\n\ntempl Page() {\n\t<body>\n\t\t<noscript>enable scripts</noscript>\n\t</body>\n}\n")
-	if err := os.WriteFile(filepath.Join(dir, "a/page.templ"), page, 0o666); err != nil {
-		t.Fatal(err)
-	}
+	writeFiles(t, dir, map[string]string{"a/page.templ": "package a\n\ntempl Page() {\n\t<body>\n\t\t<noscript>enable scripts</noscript>\n\t</body>\n}\n"})
 	status, stderr := runIn(t, dir, "generate", "a")
 	if want := "a/page.templ:5:3: warning: a <noscript> element outside <head> makes every navigation to this page load the whole document; put it in <head> or leave it out (docs/navigation.md)\n"; status != 0 || stderr != want {
 		t.Errorf("status %d, standard error %q; want 0, %q", status, stderr, want)
@@ -369,10 +339,7 @@ func TestNoscriptWarningDoesNotFail(t *testing.T) {
 // A form's error passed to a component as text is a warning, not a failure.
 func TestFormArgumentWarningDoesNotFail(t *testing.T) {
 	dir := copyTree(t)
-	page := []byte("package a\n\nimport \"github.com/yspoof/templstack/ui\"\n\ntype In struct{ Name string }\n\nvar form = ui.NewForm(\"a.page\", func(cx *ui.Cx, in In) error { return nil })\n\ntempl Field(text string) {\n\t<p>{ text }</p>\n}\n\ntempl Page() {\n\t@Field(form.Error(\"Name\"))\n}\n")
-	if err := os.WriteFile(filepath.Join(dir, "a/page.templ"), page, 0o666); err != nil {
-		t.Fatal(err)
-	}
+	writeFiles(t, dir, map[string]string{"a/page.templ": "package a\n\nimport \"github.com/yspoof/templstack/ui\"\n\ntype In struct{ Name string }\n\nvar form = ui.NewForm(\"a.page\", func(cx *ui.Cx, in In) error { return nil })\n\ntempl Field(text string) {\n\t<p>{ text }</p>\n}\n\ntempl Page() {\n\t@Field(form.Error(\"Name\"))\n}\n"})
 	status, stderr := runIn(t, dir, "generate", "a")
 	if want := "a/page.templ:14:9: warning: form.Error(\"Name\") is read once here"; status != 0 || !strings.HasPrefix(stderr, want) {
 		t.Errorf("status %d, standard error %q; want 0, prefix %q", status, stderr, want)
@@ -383,9 +350,7 @@ func TestFormArgumentWarningDoesNotFail(t *testing.T) {
 // package, whose route handler reads the whole tree.
 func TestParseErrorReportedOnce(t *testing.T) {
 	dir := copyOf(t, "testdata/routetree")
-	if err := os.WriteFile(filepath.Join(dir, "posts/post.templ"), []byte("package posts\n\ntempl Post(id int) {\n\t<p>\n}\n"), 0o666); err != nil {
-		t.Fatal(err)
-	}
+	writeFiles(t, dir, map[string]string{"posts/post.templ": "package posts\n\ntempl Post(id int) {\n\t<p>\n}\n"})
 	status, stderr := runIn(t, dir, "generate")
 	if want := "posts/post.templ:5:1: <p>: close tag not found\n"; status != 1 || stderr != want {
 		t.Errorf("status %d, standard error %q; want 1, %q", status, stderr, want)

@@ -71,6 +71,7 @@
  ],
  "singleFlight": {
   "maxRiders": 16,
+  "maxResourceSets": 32,
   "entries": [
    {"value": ["todos.add", "overlap", ["todos.list"]], "valid": true},
    {"value": ["todos.add", "drop", ["todos.list", "todos.summary"]], "valid": true},
@@ -84,7 +85,36 @@
    {"value": ["todos.add", "overlap", "todos.list"], "valid": false},
    {"value": ["todos.add", "Drop", ["todos.list"]], "valid": false},
    {"value": ["todos.add", "overlap", ["todos.list"], "restart"], "valid": false},
-   {"value": ["", "overlap", ["todos.list"]], "valid": false}
+   {"value": ["", "overlap", ["todos.list"]], "valid": false},
+   {"value": ["todos.add", "overlap", ["todos.list"], ["todos.posts"]], "valid": true},
+   {"value": ["todos.add", "queue", [], ["todos.posts", "todos.count"]], "valid": true},
+   {"value": ["todos.add", "overlap", [], []], "valid": false},
+   {"value": ["todos.add", "overlap", ["todos.list"], []], "valid": false},
+   {"value": ["todos.add", "overlap", [], ["todos.posts", "todos.posts"]], "valid": false},
+   {"value": ["todos.add", "overlap", [], [""]], "valid": false},
+   {"value": ["todos.add", "overlap", [], "todos.posts"], "valid": false},
+   {"value": ["todos.add", "overlap", ["todos.list", "todos.list"], ["todos.posts"]], "valid": false},
+   {"value": ["todos.add", "overlap", "restart", ["todos.posts"]], "valid": false},
+   {"value": ["todos.add", "overlap", [], ["todos.posts"], []], "valid": false}
+  ],
+  "liveRiders": [
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": [["queue.rows", 5]]}, "valid": true},
+   {"value": {"resources": [["t", "a"]], "live": [["queue.rows", 5]]}, "valid": true},
+   {"value": {"resources": [null, ["t", "a"], ["i", "1"]], "live": [["queue.rows", 9007199254740991], ["b.c", 1]]}, "valid": true},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]]}, "valid": true},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": []}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": [["queue.rows", 0]]}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": [["queue.rows", -1]]}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": [["queue.rows", 9007199254740992]]}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": [["queue.rows", 1.5]]}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": [["queue.rows", "5"]]}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": [["queue.rows", 5, 1]]}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": [["queue.rows", 5], ["queue.rows", 6]]}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": [["queue rows", 5]]}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": {"queue.rows": 5}}, "valid": false},
+   {"value": {"result": ["t", ""], "resources": [["t", "a"]], "live": null}, "valid": false},
+   {"value": {"result": ["t", ""], "live": [["queue.rows", 5]]}, "valid": false},
+   {"value": {"live": [["queue.rows", 5]]}, "valid": false}
   ]
  }
 }

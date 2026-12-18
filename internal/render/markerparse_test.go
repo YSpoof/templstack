@@ -280,8 +280,7 @@ func TestPlainRuntimePath(t *testing.T) {
 }
 
 func TestStripFrameworkWithoutToken(t *testing.T) {
-	defer func(old bool) { MarkerTokens = old }(MarkerTokens)
-	MarkerTokens = false
+	withTokens(t, false)
 	ctx := context.Background()
 	start, end := ShardComments(ctx, "x.list", "1", []string{"defer"}, "[]")
 	page := `<p data-ts-r1="b r1 []">` + CommentStart(ctx, "ts$", "r1 []") + "0" + CommentEnd(ctx, "ts$") + "</p>" + start + end + CommentStart(ctx, "ts%r", "") + CommentEnd(ctx, "ts%r") + "<!-- kept -->"

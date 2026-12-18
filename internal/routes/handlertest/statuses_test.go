@@ -29,9 +29,10 @@ const pkgPath = "github.com/yspoof/templstack/internal/routes/handlertest/"
 // realplain: their pages fail with statuses they choose.
 var statusTrees = []string{"testdata/statuses", "testdata/statusesplain"}
 
-// generateTree generates the route handler of the tree at root with the
-// default configuration: templ and the real package ui.
-func generateTree(t *testing.T, root string) []byte {
+// currentHandler generates the route handler of the tree at root with the
+// default configuration, templ and the real package ui, and keeps the
+// tree's handler file equal to it; UPDATE_GOLDEN=1 rewrites the file.
+func currentHandler(t *testing.T, root string) []byte {
 	t.Helper()
 	fset := token.NewFileSet()
 	var dirs []routes.Dir
@@ -65,42 +66,37 @@ func generateTree(t *testing.T, root string) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := routes.GenerateOutput(routes.Config{Fset: fset}, dirs)
+	got, err := routes.Generate(routes.Config{Fset: fset}, dirs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return out.Source
+	file := filepath.Join(root, routes.FileName)
+	if *update {
+		if err := os.WriteFile(file, got, 0o666); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("%s is not what the generator writes; rewrite it with UPDATE_GOLDEN=1", file)
+	}
+	return got
 }
 
 // TestStatusTreesAreCurrent keeps the route handlers of testdata equal to
 // what the generator writes for them; UPDATE_GOLDEN=1 rewrites them.
 func TestStatusTreesAreCurrent(t *testing.T) {
 	for _, root := range statusTrees {
-		got := generateTree(t, root)
-		file := filepath.Join(root, routes.FileName)
-		if *update {
-			if err := os.WriteFile(file, got, 0o666); err != nil {
-				t.Fatal(err)
-			}
-		}
-		want, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(got, want) {
-			t.Errorf("%s is not what the generator writes; rewrite it with UPDATE_GOLDEN=1", file)
-		}
 		// A chosen status needs nothing of the generated code.
-		if bytes.Contains(got, []byte("Fail")) {
-			t.Errorf("%s names Fail", file)
+		if bytes.Contains(currentHandler(t, root), []byte("Fail")) {
+			t.Errorf("the handler of %s names Fail", root)
 		}
 	}
 }
 
-// TestChosenStatuses: a page or layout that fails with ui.Fail gets the
-// nearest error page from its directory with the status it chose, and the
-// page header, falling back as for a failed page; without error pages, the
-// plain answer of the status, without the page header.
 // regionComment is a comment around the page region (ui.PageRegion).
 var regionComment = regexp.MustCompile(`<!--(/?)ts& [A-Z2-7]{26}( page)?-->`)
 
@@ -115,6 +111,10 @@ func regions(body string) string {
 	})
 }
 
+// TestChosenStatuses: a page or layout that fails with ui.Fail gets the
+// nearest error page from its directory with the status it chose, and the
+// page header, falling back as for a failed page; without error pages, the
+// plain answer of the status, without the page header.
 func TestChosenStatuses(t *testing.T) {
 	for _, c := range []struct {
 		method, path string

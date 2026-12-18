@@ -1,6 +1,6 @@
 // Package fixture is the route tree the tests of package uitest serve: one
-// page, procedure, stream, shard or form for each scenario of the test
-// helpers. Regenerate its Go with
+// page, procedure, stream, shard, resource or form for each scenario of the
+// test helpers. Regenerate its Go with
 //
 //	go run ./cmd/templstack generate ui/uitest/internal/fixture
 package fixture
@@ -21,13 +21,14 @@ import (
 )
 
 // App is the tree's handler with two handlers beside it that panic: /panic
-// with "broken", /abort with http.ErrAbortHandler, the posts page,
-// written in Go (resources.go), and /posts/both, PostsBoth.
+// with "broken", /abort with http.ErrAbortHandler, the posts page and
+// the live page, written in Go (resources.go), and /posts/both, PostsBoth.
 func App() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/panic", func(http.ResponseWriter, *http.Request) { panic("broken") })
 	mux.HandleFunc("/abort", func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
 	mux.Handle("/posts", postsPage())
+	mux.Handle("/live", livePage())
 	mux.Handle("/posts/both", treePage(PostsBoth()))
 	mux.Handle("/", Handler())
 	return mux

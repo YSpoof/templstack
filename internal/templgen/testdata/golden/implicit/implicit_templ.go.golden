@@ -10,7 +10,7 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
-	"strings"
+	"fmt"
 
 	. "github.com/yspoof/templstack/rx"
 )
@@ -217,9 +217,9 @@ func Panel(start int, label string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var7 string
-		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(strings.ToUpper(label))
+		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprint(label))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/golden/implicit/implicit.templ`, Line: 21, Col: 51}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/templgen/testdata/golden/implicit/implicit.templ`, Line: 21, Col: 46}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 		if templ_7745c5c3_Err != nil {
@@ -241,11 +241,17 @@ func Panel(start int, label string) templ.Component {
 		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "35e9244a.8", count); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		for range count.Get() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<i>x</i>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
+		}
+		if templ_7745c5c3_Err = templstackref.BlockClose(ctx, templ_7745c5c3_Buffer); templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
 		}
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
@@ -308,6 +314,6 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of implicit.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("35e9244a", "[[(count) => count.get(), [\"si\"]], [(price) => ((price.get() * 2) + 1), [\"sf\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(count) => (count.get() > 9n), [\"si\"]], [(open) => $.cond(open.get(), \"open\", \"closed\"), [\"sb\"]], [(open) => (e) => { open.set((e.value() !== \"\")); }, [\"sb\"]], [(open) => open.get(), [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((count) => (count.get() > 0n))(c0)) {\no += \"<p>positive</p>\";\n}\nreturn o;\n}, [\"si\"]]]")
-	templstackref.RegisterCaptures("35e9244a", [][]string{{"si"}, {"sf"}, {"si"}, {"si"}, {"sb"}, {"sb"}, {"sb"}, {"si"}})
+	templstackui.RegisterScript("35e9244a", "[[(count) => count.get(), [\"si\"]], [(price) => ((price.get() * 2) + 1), [\"sf\"]], [(count) => () => { count.set($.add(count.get(), 1n)); }, [\"si\"]], [(count) => (count.get() > 9n), [\"si\"]], [(open) => $.cond(open.get(), \"open\", \"closed\"), [\"sb\"]], [(open) => (e) => { open.set((e.value() !== \"\")); }, [\"sb\"]], [(open) => open.get(), [\"sb\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((count) => (count.get() > 0n))(c0)) {\no += \"<p>positive</p>\";\n}\nreturn o;\n}, [\"si\"]], [(c0) => (b) => {\nlet o = \"\";\n{\n  const s1 = ((count) => count.get())(c0);\n  for (let i1 = 0n; i1 < s1; i1++) {\n  o += \"<i>x</i>\";\n  }\n}\nreturn o;\n}, [\"si\"]]]")
+	templstackref.RegisterCaptures("35e9244a", [][]string{{"si"}, {"sf"}, {"si"}, {"si"}, {"sb"}, {"sb"}, {"sb"}, {"si"}, {"si"}})
 }

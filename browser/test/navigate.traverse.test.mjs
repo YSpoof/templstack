@@ -3,15 +3,10 @@
 // place, and the entry holds it, as a redirect met on a new navigation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setImmediate } from "node:timers/promises";
 import { testBuild } from "./fakeDom.mjs";
-import { setup as setupHistory } from "./navigateHistoryFake.mjs";
+import { settle, setup as setupHistory } from "./navigateHistoryFake.mjs";
 import { link, setup as setupApi } from "./navigateApiFake.mjs";
 import { follow } from "../expr.js";
-
-const settle = async () => {
-  for (let i = 0; i < 5; i++) await setImmediate();
-};
 
 // answers gives /b as a page until signedOut, then a redirect to /c.
 const answers = () => {

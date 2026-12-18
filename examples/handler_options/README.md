@@ -38,7 +38,7 @@ Try:
   shows the row's number.
 
 - `app.templ`: the page; each option is written in the handler's call.
-- `picked.templ`: the page the picker's form submits to.
+- `picked.templ`: the page the picker's form submits to; the text is URL state (`Query`), so the browser renders it as the server does.
 - `handler_options_test.go`: the marker of each element on the wire, with its
   options, and the starting state.
 - `handler_options_e2e_test.go`: the shared function in headless Chrome

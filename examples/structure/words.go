@@ -19,6 +19,12 @@ type word struct {
 
 var words = []word{{"1", "apple"}, {"2", "apricot"}, {"3", "banana"}, {"4", "blueberry"}, {"5", "cherry"}, {"6", "grape"}}
 
+// wordList is the words: the pages read them through a resource, so the
+// browser has them as the server does.
+var wordList = ui.NewResource0("structure.words", func(cx *ui.Cx) ([]word, error) {
+	return words, nil
+})
+
 // matching returns the words that contain q. The browser runs it too: it is
 // translated with the template's expressions.
 func matching(list []word, q string) []word {
@@ -57,17 +63,15 @@ func reversed(list []string) []string {
 	return out
 }
 
-// many are the rows of /many.
-var many = func() []word {
-	list := make([]word, 1000)
+// manyRows are the first n rows of /many (1000 at most): the page reads 1000
+// for its start and its "1000 rows" button, 100 for its "100 rows" button.
+var manyRows = ui.NewResource1("structure.rows", func(cx *ui.Cx, n int) ([]word, error) {
+	list := make([]word, min(max(n, 0), 1000))
 	for i := range list {
 		list[i] = word{ID: strconv.Itoa(i), Text: "row " + strconv.Itoa(i)}
 	}
-	return list
-}()
-
-// hundred are the first 100 rows of /many.
-var hundred = many[:100]
+	return list, nil
+})
 
 // The changes of /many, which the browser runs: each copies the list once,
 // except evens and backwards, which append row by row.

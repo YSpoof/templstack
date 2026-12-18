@@ -53,6 +53,11 @@ type Client struct {
 	origin url.URL
 	// showing are the placements of Showing.
 	showing []Placement
+	// showingResources are the sets of ShowingResources.
+	showingResources []ResourceSet
+	// from is the origin of the page of From the requests come from, ""
+	// for the client's own; site the Sec-Fetch-Site they carry then.
+	from, site string
 }
 
 // New returns a client of h that reports to t.
@@ -112,7 +117,8 @@ func newClient(t testing.TB, caller string, h http.Handler, origin url.URL) *Cli
 }
 
 // With returns a client that reports to t, for a subtest or a parallel
-// test: it shares the handler, the origin and the cookies of c and starts
+// test: it shares the handler, the origin, the page of From and the
+// cookies of c and starts
 // with a copy of its Header, which only reads c's, so subtests may call
 // With at once. Its answers report to t too, so a subtest never fails its
 // parent from its own goroutine.
@@ -122,7 +128,19 @@ func (c *Client) With(t testing.TB) *Client {
 	if header == nil {
 		header = http.Header{}
 	}
-	return &Client{Header: header, t: t, h: c.h, jar: c.jar, origin: c.origin}
+	return &Client{Header: header, t: t, h: c.h, jar: c.jar, origin: c.origin, from: c.from, site: c.site}
+}
+
+// copied returns a copy of c whose Header and lists of Showing and
+// ShowingResources are its own: a change of one client's changes nothing
+// of the other's.
+func (c *Client) copied() *Client {
+	d := *c
+	if d.Header = c.Header.Clone(); d.Header == nil {
+		d.Header = http.Header{}
+	}
+	d.showing, d.showingResources = slices.Clone(c.showing), slices.Clone(c.showingResources)
+	return &d
 }
 
 // Get loads the page at path, a path with an optional query, as a browser
@@ -237,10 +255,16 @@ func (c *Client) forms() []bool {
 // client's host.
 func (c *Client) checkPath(helper, path string) {
 	c.t.Helper()
-	u, err := url.ParseRequestURI(path)
-	if err != nil || !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || u.RequestURI() != path {
+	if !isPath(path) {
 		c.t.Fatalf("%s: %q is not a path that starts with one /, percent-encoded as a browser sends it", helper, path)
 	}
+}
+
+// isPath reports whether path is a path of the client's host, with an
+// optional query, as a browser sends it: a request can be made of it.
+func isPath(path string) bool {
+	u, err := url.ParseRequestURI(path)
+	return err == nil && strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "//") && u.RequestURI() == path
 }
 
 // send serves a request of kind for target with body, of contentType when
@@ -258,7 +282,7 @@ func (c *Client) request(method, target string, kind link.RequestKind, contentTy
 	}
 	r := c.newRequest(context.Background(), method, target, reader)
 	addHeader(r.Header, c.Header)
-	addHeader(r.Header, link.RequestHeaders(kind, c.origin.String()))
+	addHeader(r.Header, c.requestHeaders(kind))
 	if contentType != "" {
 		r.Header.Set("Content-Type", contentType)
 	}

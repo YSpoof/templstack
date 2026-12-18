@@ -1,0 +1,55 @@
+== warnings
+
+== verdicts
+testdata/genericfields.Hidden: stop=spreads f.Field(name) of ui.Form[T], a form whose type holds a type parameter: the input's kind depends on the field's type, which a generic component does not know; spread the field in a component of the form's own type (at app.templ:48:25) navigation=
+testdata/genericfields.Home: stop= navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/genericfields.Home
+(() => {
+const k0 = () => (b, v_f, v_name) => {
+let o = "";
+o += "<input type=\"password\"";
+o += b.formField(v_f, ((name) => name)(v_name), "password", "");
+o += ">";
+return o;
+};
+const k1 = () => (b, v_f, v_name) => {
+let o = "";
+o += "<input type=\"hidden\" value=\"fixed\"";
+o += b.formField(v_f, ((name) => name)(v_name), "name", "");
+o += ">";
+return o;
+};
+const k2 = () => (b, v_f, v_name) => {
+let o = "";
+o += "<select";
+o += b.formField(v_f, ((name) => name)(v_name), "", "");
+o += "><option value=\"free\">free</option></select>";
+return o;
+};
+const k3 = () => (b, v_f, v_name) => {
+let o = "";
+o += "<textarea";
+o += b.formField(v_f, ((name) => name)(v_name), "", "");
+o += "></textarea>";
+return o;
+};
+return [(c0) => (b) => {
+let o = "";
+o += "<form";
+o += b.formAttrs(c0);
+o += ">";
+o += b.component(k0, c0, ("Password"));
+o += b.component(k1, c0, ("Token"));
+o += b.component(k2, c0, ("Plan"));
+o += b.component(k3, c0, ("Note"));
+o += "</form>";
+return o;
+}, ["F"]];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericfields.Home", accounts); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericfields.Home", "(() => {\nconst k0 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<input type=\\\"password\\\"\";\no += b.formField(v_f, ((name) => name)(v_name), \"password\", \"\");\no += \">\";\nreturn o;\n};\nconst k1 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<input type=\\\"hidden\\\" value=\\\"fixed\\\"\";\no += b.formField(v_f, ((name) => name)(v_name), \"name\", \"\");\no += \">\";\nreturn o;\n};\nconst k2 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<select\";\no += b.formField(v_f, ((name) => name)(v_name), \"\", \"\");\no += \"><option value=\\\"free\\\">free</option></select>\";\nreturn o;\n};\nconst k3 = () => (b, v_f, v_name) => {\nlet o = \"\";\no += \"<textarea\";\no += b.formField(v_f, ((name) => name)(v_name), \"\", \"\");\no += \"></textarea>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \">\";\no += b.component(k0, c0, (\"Password\"));\no += b.component(k1, c0, (\"Token\"));\no += b.component(k2, c0, (\"Plan\"));\no += b.component(k3, c0, (\"Note\"));\no += \"</form>\";\nreturn o;\n}, [\"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"accounts"}, func() []any { return []any{accounts} })

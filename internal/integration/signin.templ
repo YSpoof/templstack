@@ -15,6 +15,7 @@ import (
 // password is never written back.
 //
 //templstack:page
+//templstack:server fixture: a form that reads ?next= from the request on the server
 templ SignIn() {
 	{{ v := signIn.Values(SignInInput{Next: ui.Request(ctx).URL.Query().Get("next")}) }}
 	<section class="card" id="signin">

@@ -8,12 +8,12 @@
 // procedures), bind.js (bindings on elements), effectMarker.js (effects);
 // this module walks the document.
 
-import { navigateWith, reloadPage, text } from "./expr.js";
+import { follow, navigateWith, reloadPage, text } from "./expr.js";
 import { documentNavigation } from "./navigateDocument.js";
-import { call, firstChild, get, insertBefore, isHtmlNoscript, listen, localName, nextSibling, nodeType, ownerDocument, parentNode, removeChild, setAttribute } from "./dom.js";
+import { call, commentNode, elementNode, firstChild, get, insertBefore, isHtmlNoscript, listen, localName, nextSibling, nodeType, ownerDocument, parentNode, removeChild, setAttribute, textNode } from "./dom.js";
 import { bindElement, readBuild, readContentName, readDev, readToken, readWorker } from "./bind.js";
 import { bindEffect } from "./effectMarker.js";
-import { announce, windowOf } from "./appEvents.js";
+import { announce, documentOf, windowOf } from "./appEvents.js";
 import { markCurrent } from "./current.js";
 import { observeLink } from "./prefetch.js";
 import { readShardMarker } from "./shardMarker.js";
@@ -38,9 +38,6 @@ import { bindRows } from "./blockRows.js";
 export { computed, effect, runLimit, signal } from "./reactive.js";
 export { safeUrl } from "./bind.js";
 
-const elementNode = 1;
-const textNode = 3;
-const commentNode = 8;
 const textStart = "ts$ ";
 const textEnd = "/ts$";
 const effectStart = "ts! ";
@@ -441,7 +438,7 @@ export const start = (root, table, options = {}) => {
   // The shards' state no marker referred to is held, and sent back.
   holdScoped(ctx, "");
   releaseTable(signalTable);
-  if (viewCheck !== undefined && regionOf(nodeType(root) === 9 ? root : ownerDocument(root))?.start === viewCheck.start) checkView(ctx, viewCheck, importView);
+  if (viewCheck !== undefined && regionOf(documentOf(root))?.start === viewCheck.start) checkView(ctx, viewCheck, importView);
   return owner;
 };
 
@@ -457,8 +454,10 @@ export const startPageRegion = (document, region, token) =>
   startRegion(document, region, token, (first, stop, ctx) => {
     // The region's resource results come first: its bindings read them.
     // Those refreshed since the page was fetched keep their refresh's. A
-    // region the browser rendered had them before its render.
+    // region the browser rendered had them before its render, and binds its
+    // URL state, storage and snapshot signals first (blockIsland.js).
     if (region.view === undefined) fillResources(ctx, ctx.signalTable, region.stamp);
+    else region.view.bind(ctx);
     walk(first, stop, ctx);
   });
 
@@ -599,6 +598,14 @@ export const boot = async (document, load = loader(document)) => {
       patterns,
       { views, importView: load },
     );
+    // An ssr=false page (pages.js csr) comes with its region empty: the
+    // browser renders it before it is ready (bootView.js, loaded for it
+    // alone), else the server navigation of the same URL does.
+    const region = regionOf(document);
+    const csr = await list.then((module) => module.csr?.length > 0, () => false);
+    if (csr && region !== null && nextSibling(region.start) === region.end) {
+      await load("bootView.js").then(({ bootView }) => bootView(document, list), () => follow(Object.assign(new URL(view.location.href), { hash: "" }), { replace: true }));
+    }
   } catch (error) {
     // Links keep working: they load documents, and so do redirects, also
     // when an install that failed half way had set its own navigation. The

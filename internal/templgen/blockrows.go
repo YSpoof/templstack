@@ -17,12 +17,14 @@ import (
 // rowList reports whether the for loop n, which templ writes before next,
 // is a list of rows: in the block's own body, not in the function of a
 // component (whose Go other renders share) nor inside another for loop of
-// the block, nor in a page's view, which is no block; its body one element,
-// or one call without children of a component of the file whose body is one
-// element, after declarations that write nothing; and no space written
+// the block, nor in the children of a call, whose markup is a string of
+// its own where o.length is no offset of the block's, nor in a page's view,
+// which is no block; its body one element,
+// or one call without children of a component of the package whose body is
+// one element, after declarations that write nothing; and no space written
 // after each row.
 func (bb *blockBuilder) rowList(n *parser.ForExpression, next parser.Node) bool {
-	if bb.component != "" || bb.loops > 0 || bb.page {
+	if bb.component != "" || bb.loops > 0 || bb.inner > 0 || bb.page {
 		return false
 	}
 	row, ok := oneElement(stripEnds(n.Children))
@@ -36,7 +38,7 @@ func (bb *blockBuilder) rowList(n *parser.ForExpression, next parser.Node) bool 
 	if len(call.Children) > 0 {
 		return false
 	}
-	h := bb.r.calledTemplate(call)
+	_, h := bb.r.calledTemplate(call)
 	if h == nil {
 		return false
 	}
@@ -70,10 +72,9 @@ func oneElement(nodes []parser.Node) (parser.Node, bool) {
 // templ's statement of a list of rows.
 func (bb *blockBuilder) rowsEdits(stmt ast.Stmt) []edit {
 	r := bb.r
-	check := "; templ_7745c5c3_Err != nil {\nreturn templ_7745c5c3_Err\n}"
 	return []edit{
-		{r.offset(stmt.Pos()), r.offset(stmt.Pos()), "if templ_7745c5c3_Err = " + r.form("RowsOpen", "", "ctx", "templ_7745c5c3_Buffer") + check + "\n"},
-		{r.offset(stmt.End()), r.offset(stmt.End()), "\nif templ_7745c5c3_Err = " + r.form("RowsClose", "", "ctx", "templ_7745c5c3_Buffer") + check},
+		{r.offset(stmt.Pos()), r.offset(stmt.Pos()), checked(r.form("RowsOpen", "", "ctx", "templ_7745c5c3_Buffer")) + "\n"},
+		{r.offset(stmt.End()), r.offset(stmt.End()), "\n" + checked(r.form("RowsClose", "", "ctx", "templ_7745c5c3_Buffer"))},
 	}
 }
 
@@ -99,18 +100,19 @@ func (bb *blockBuilder) rowParts(body []parser.Node) (before, rest []parser.Node
 }
 
 // keyReads reports whether the key of a row of body (rowKey) reads a
-// variable that a declaration among later declares.
+// variable that a {{ }} among later declares.
 func (bb *blockBuilder) keyReads(body, later []parser.Node) bool {
 	info := bb.r.pkg.Info
 	declared := map[types.Object]bool{}
 	for _, n := range later {
 		if gc, ok := n.(*parser.GoCode); ok {
-			if a, ok := bb.r.goStatement(gc).(*ast.AssignStmt); ok {
-				for _, l := range a.Lhs {
-					if id, ok := l.(*ast.Ident); ok && info.Defs[id] != nil {
+			for _, s := range bb.r.goStatements(gc) {
+				ast.Inspect(s, func(x ast.Node) bool {
+					if id, ok := x.(*ast.Ident); ok && info.Defs[id] != nil {
 						declared[info.Defs[id]] = true
 					}
-				}
+					return true
+				})
 			}
 		}
 	}

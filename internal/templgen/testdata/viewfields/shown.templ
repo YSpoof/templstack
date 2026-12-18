@@ -1,0 +1,7 @@
+package viewfields
+
+//templstack:page
+templ Shown() {
+	{{ p := person.Get(ctx) }}
+	<p>{ p.Name }</p>
+}

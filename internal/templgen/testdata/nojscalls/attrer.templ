@@ -1,0 +1,9 @@
+package nojscalls
+
+// Attrer spreads what a Go function returns as a type of the package that
+// implements templ.Attributer.
+//
+//templstack:page csr=false
+templ Attrer() {
+	<p { custom()... }>x</p>
+}

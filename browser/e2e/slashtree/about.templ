@@ -5,6 +5,7 @@ import "strconv"
 // About is the page for /about/: a form that counts its submissions.
 //
 //templstack:page
+//templstack:server fixture: a form under a trailing-slash address, rendered by the server
 templ About() {
 	<h1>About</h1>
 	<p id="sent">{ strconv.FormatInt(sent.Load(), 10) }</p>

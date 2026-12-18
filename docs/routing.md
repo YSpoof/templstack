@@ -63,10 +63,14 @@ lazy, inside the component it returns (`docs/server.md`, Redirects).
 `//templstack:server` in a page's doc comment, beside `//templstack:page`,
 keeps the page rendered by the server only: it gets no view
 (`docs/pageviews.md`). Above a package clause it covers the pages of that
-directory, not those below. It takes no words: `//templstack:server takes no
-arguments`; in the doc comment of a function without a page directive,
-`templstack generate` reports `//templstack:server marks a page: put it beside
-//templstack:page`.
+directory, not those below. Words after it, on the same line, are its
+reason: `//templstack:server reads the session`. A page that is not
+universal must carry it (`docs/structure.md`, "The universal rule");
+`todo:` starts the reason `templstack generate -mark` writes. In the doc
+comment of a component it keeps the component out of the browser's renders
+(`docs/pageviews.md`). Placed where it marks nothing, `templstack generate`
+reports `//templstack:server marks a page or a component: put it in the doc
+comment of one, or above the package clause`.
 
 ## Path parameters
 
@@ -176,15 +180,17 @@ The root layout of `examples/page_head`, in `app.templ`, holds the whole documen
 directory holds at most one layout.
 
 The generated handler puts the page (or error page) inside its layouts as the
-page region (`ui.PageRegion`): a navigation in place to a page whose layouts
+page region (`ui.PageRegion`), or, without a layout, inside the framework's
+default document (`ui.Document`, `docs/layouts.md`): a navigation in place to a page whose layouts
 render the same replaces the page alone, and the layouts stay on screen with
 their state; one to a page of other layouts, or whose layouts render
 differently, replaces the body (`docs/layouts.md`;
 `examples/layouts`, its sidebar). A support package of its own
-(`routes.Config.SupportPath`) provides `PageRegion(page C) C` beside `Wrap`.
+(`routes.Config.SupportPath`) provides `PageRegion(page C) C` and
+`Document(children C) C` beside `Wrap`.
 
 **Breaking out.** `golden/groups`. `//templstack:page bare` renders a page inside no
-layout (`print.go`); `//templstack:page root` inside the root layout only
+application layout, in the framework's default document (`print.go`); `//templstack:page root` inside the root layout only
 (`shop/receipt.go`). On a layout, `root` skips the layouts between it and the
 root (`section/docs/index.go`: `/section/docs` is the root layout, `docs.Layout`
 and the page, without `section.Layout`), and `bare` starts a chain with none
@@ -232,13 +238,28 @@ templ Missing(status int) {
 
 The signature is `func(status int)`; `status` is 404, 500, or the status from
 400 to 599 a page, layout or Go page function chose with `ui.Fail`. A directory holds
-one, exported below the root. For a path that names no page, any method, the
-deepest directory whose URL starts the path decides, else the nearest above; the
+one, exported below the root. For a path that names no page, any method,
+the directory whose URL starts the path decides: where two such directories
+differ at a segment, the one with the literal there wins over the one with a
+parameter (as the mux prefers it), else the deeper one; none: the nearest above.
+The error page and the middleware of an unknown path are always those of the same
+directory (`golden/guardbeside`: `/admin/reports/x` is `admin`'s, not that of
+the parameter directory `{team}/reports` beside it). The
 page renders inside the layouts of its directory and above, with status 404. A
 page that fails (an error or a panic; the log has it, the page none) gets the
 nearest error page from its own directory, with status 500. A layout that cannot
 take a path's parameter is skipped with its error page: `/shop/abc/nothing` gets
 that of `shop`, not of `shop/item` (`golden/errorpages`).
+
+Two directories that are not groups and give one URL (`my_admin` and `my-admin`
+are both `/my-admin`; also through a group, or parameters of other names) with
+other error pages or other middleware are a generation error: which one an
+unknown path below the URL reaches would depend on their names. The message
+reads `directory my_admin has the URL /my-admin, as directory my-admin has, but
+other middleware serves it, so which one runs for an unknown path below
+/my-admin would depend on the directories' names: put the middleware in a
+directory above both, or give one of them another URL`; for error pages, `but
+other error pages serve the paths below it`.
 
 An error page cannot be `bare`: `//templstack:error` takes no arguments, and the
 page renders inside the layouts of its directory and above. For one without the
@@ -438,6 +459,12 @@ the parameter, and its doc comment says when:
   `Home("_templstack", "x")`; a typed `"_templstack/x"` is one segment,
   `/_templstack%2Fx`, and reaches the page.
 
+The panic's message names the value escaped, `UsersUserLikes: parameter user
+is "a%2Fb" (escaped), which names no page`. A link of `string`, `int` and rest
+parameters runs in the browser too, with the same URLs and panics; one of a
+typed or optional parameter does not (`docs/functions.md`, "Functions of other
+packages").
+
 A link panics because a refused value is a bug in the caller, but a value a
 user chose and the application stores (a slug, a file name) reaches every page
 that links to it: one refused row would make each of them fail. Every link
@@ -489,7 +516,7 @@ package when it starts with the generator's header. Commit it.
 `Handler() http.Handler`, which serves the pages, the endpoints, the framework's
 browser files and the error pages: no `ui.Page`, no mounting of `ui.Assets()`.
 `examples/routing/main.go` serves it with an `http.Server` whose `Handler` is
-`Handler()` (timeouts: `docs/server.md`, Deploying);
+`Handler()` (timeouts: `docs/deploying.md`);
 `templstack dev` regenerates and restarts on every change.
 
 `Handler()` serves paths from the root, `/_templstack/` included, so mount it

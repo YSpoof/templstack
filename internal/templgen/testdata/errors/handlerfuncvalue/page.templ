@@ -1,0 +1,15 @@
+package handlerfuncvalue
+
+import (
+	"strings"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Shout's handler captures a function value, which never crosses the wire.
+templ Shout() {
+	{{ label := State(ctx, "") }}
+	{{ shout := strings.ToUpper }}
+	<button { on.Click(func() { label.Set(shout("x")) })... }>{ label.Get() }</button>
+}

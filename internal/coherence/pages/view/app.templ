@@ -3,7 +3,7 @@ package view
 import "github.com/yspoof/templstack/ui"
 
 // Layout wraps every case page: text and white space on both sides of the
-// page region.
+// page region, and ui.Head blocks before and after it.
 //
 //templstack:layout
 templ Layout() {
@@ -16,10 +16,17 @@ templ Layout() {
 		</head>
 		<body>
 			<header>Pages <b>suite</b></header>
+			@ui.Head() {
+				<meta name="description" content="The pages suite"/>
+				<link rel="canonical" href="/"/>
+			}
 			<main>
 				{ children... }
 			</main>
 			<footer>end</footer>
+			@ui.Head() {
+				<meta name="keywords" content="after the region"/>
+			}
 		</body>
 	</html>
 }

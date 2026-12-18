@@ -411,11 +411,21 @@ When a procedure call or a form submission is sent, the browser SHALL drop
 the sets nothing shows, and a refreshed set that nothing shows when its
 request is built SHALL be dropped, not kept with its old value. The names of `X-Templstack-Resources` SHALL be
 asked again, one request per name with every set the page shows, unless
-the answer refreshes the page.
+the answer refreshes the page. A set whose item the answer carries (a
+resource declared with `ui.Refreshes`, see `single-flight`) SHALL not be
+asked for; the other sets of the name, those that did not ride, SHALL be.
 
 #### Scenario: A call refreshes posts
 - **WHEN** a call's answer carries `X-Templstack-Resources: posts.list` while the page shows pages 1 and 2 of it
 - **THEN** one request carries the sets of 1 and 2
+
+#### Scenario: A set did not ride
+- **WHEN** the answer carries `X-Templstack-Resources: posts.list` and `null` for the one set the page shows
+- **THEN** one request carries that set, and the page shows its answer
+
+#### Scenario: A set rode
+- **WHEN** the answer carries `X-Templstack-Resources: posts.list` and the item of the one set the page shows
+- **THEN** no resource request is sent
 
 ### Requirement: Resource reads in templates
 The generator SHALL treat a resource's `Get`, `Pending` and `Failed` as
@@ -478,7 +488,10 @@ resource; a plain value or a shard there SHALL fail the render.
 ### Requirement: Warning about published fields
 The generator SHALL warn, once per resource and file, when the result of
 a followed read holds an exported field the file never reads, and SHALL
-generate the page all the same.
+generate the page all the same. A field that a binding names by a constant,
+`BindField(s, "F")` or `BindAt(rows, key, "F")` (and `Key`, which `BindAt` binds
+by), SHALL count as read: the browser reads and writes it. A name that is not a
+constant counts nothing.
 
 #### Scenario: An unread field
 - **WHEN** a template shows `account.Get(ctx).Name` and nothing reads `Account.Email`
@@ -487,6 +500,10 @@ generate the page all the same.
 #### Scenario: A field read in a handler
 - **WHEN** a template shows `profile.Get(ctx).Name` and a handler reads `profile.Get(ctx).Bio`
 - **THEN** the generator does not warn
+
+#### Scenario: A field a binding names
+- **WHEN** a page binds `BindField(n, "Text")` of a `Note` with `Text` and `Extra`, and another binds `BindAt(rows, t.Key, "Done")` of a `Task`
+- **THEN** the generator warns only that `Note.Extra` is read nowhere in this file, and not of `Note.Text`, `Task.Done` or `Task.Key` (`internal/templgen` `TestBindingsReadFields`)
 
 ### Requirement: A mutation's shard content fills the cache
 A mutation that refreshes a shard and a resource SHALL refresh the

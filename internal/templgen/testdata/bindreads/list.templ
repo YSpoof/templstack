@@ -1,0 +1,15 @@
+package bindreads
+
+import . "github.com/yspoof/templstack/rx"
+
+// List binds each task's Done by its Key and shows its Name.
+//
+//templstack:page
+templ List() {
+	{{ rows := State(ctx, tasks.Get(ctx)) }}
+	<ul>
+		for _, t := range tasks.Get(ctx) {
+			<li><input type="checkbox" id={ t.Name } { BindAt(rows, t.Key, "Done")... }/></li>
+		}
+	</ul>
+}

@@ -27,15 +27,11 @@ const (
 // one that browsers or proxies may refuse.
 const MaxDestination = 4096
 
-var (
-	// absoluteForm is an absolute URL: the scheme in lower case, a host
-	// (a name, or an IPv6 address in brackets) without user information,
-	// an optional port (its digits the second group, which portFits
-	// checks), then nothing or a path, query or fragment.
-	absoluteForm = regexp.MustCompile(`^(https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::([0-9]{1,5}))?)(?:[/?#].*)?$`)
-	// originForm is an origin alone.
-	originForm = regexp.MustCompile(`^https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::([0-9]{1,5}))?$`)
-)
+// absoluteForm is an absolute URL: its origin the first group, the scheme
+// in lower case, a host (a name, or an IPv6 address in brackets) without
+// user information, an optional port (its digits the second group, which
+// portFits checks), then nothing or a path, query or fragment.
+var absoluteForm = regexp.MustCompile(`^(https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::([0-9]{1,5}))?)(?:[/?#].*)?$`)
 
 // portFits reports whether port, the digits of an optional port, names one
 // that exists: none, or at most 65535. A browser refuses a URL with a
@@ -86,9 +82,9 @@ func FormOfAnyLength(to string) (form DestinationForm, origin string) {
 
 // Origin returns s in lower case when it is an origin of the form
 // http://host or https://host, a port up to 65535 allowed, and false
-// otherwise.
+// otherwise: an absolute URL that is its origin alone.
 func Origin(s string) (string, bool) {
-	if m := originForm.FindStringSubmatch(s); m == nil || !portFits(m[1]) {
+	if m := absoluteForm.FindStringSubmatch(s); m == nil || m[1] != s || !portFits(m[2]) {
 		return "", false
 	}
 	return strings.ToLower(s), true

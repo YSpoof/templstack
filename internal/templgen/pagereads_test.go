@@ -41,6 +41,9 @@ func TestPageNavigation(t *testing.T) {
 		pkg + ".HandlerPage":     "",
 		pkg + ".Dependent":       "reads listRows with an argument that depends on the read of countRows (at dependent.templ:16:24)",
 		pkg + ".Operand":         "reads countRows in the second operand of && or ||, which may not run (at operand.templ:9:24)",
+		pkg + ".Assigned":        "reads listRows with an argument that depends on query, which only rendering gives (at assigned.templ:13:24)",
+		pkg + ".Counted":         "",
+		pkg + ".DerivedPage":     "",
 	}
 	for component, navigation := range want {
 		v, ok := g.verdicts[component]
@@ -61,7 +64,7 @@ func TestPageNavigation(t *testing.T) {
 	// result as a followed read does, and warns as one, once per resource
 	// and file, as followed when it is followed too.
 	for _, w := range []string{
-		"stats.templ:10:10: the resource statsRes is read by the view of page StatsPage, so its whole result reaches the browser on a navigation: field Stats.Drafts is read nowhere in this file; return a view type that holds only what the page shows",
+		"stats.templ:10:10: the resource statsRes is read by the view of page StatsPage, so its whole result reaches the browser on a navigation: field Stats.Drafts is read nowhere by the page; return a view type that holds only what the page shows",
 		"twice.templ:18:21: the resource listRows is followed by the browser, so its whole result is written into the page: field Row.ID is read nowhere in this file; return a view type that holds only what the page shows",
 	} {
 		if !slices.Contains(warnings, w) {
@@ -73,13 +76,10 @@ func TestPageNavigation(t *testing.T) {
 			t.Errorf("doubled: %s", w)
 		}
 	}
-	// A derived value stops the view: no read runs in its computation.
-	if v := g.verdicts[pkg+".DerivedPage"]; !strings.HasPrefix(v.Stop, "declares a derived value") {
-		t.Errorf("DerivedPage: %q", v.Stop)
-	}
-	// A component reads no resource of the page: it reads no variable
-	// outside its parameters, and a resource is passed to nothing.
-	if v := g.verdicts[pkg+".Component"]; !strings.HasPrefix(v.Stop, "has an expression the browser cannot run: using the resource listRows except to call Get") {
-		t.Errorf("Component: %q", v.Stop)
+	// A resource passed to a component is passed as the handle: the page
+	// has a view, which navigates through the server, since the component
+	// may read the resource while rendering.
+	if v := g.verdicts[pkg+".Component"]; v.Stop != "" || !strings.HasPrefix(v.Navigation, "passes listRows on whole") {
+		t.Errorf("Component: stop %q, navigation %q", v.Stop, v.Navigation)
 	}
 }

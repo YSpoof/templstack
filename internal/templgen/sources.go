@@ -37,9 +37,6 @@ func (g *Generator) sources(root string) func(*types.Package) (*types.Info, []*a
 // example nor under a testdata directory: the translator maps or refuses
 // calls of the framework's functions.
 func framework(path string) bool {
-	rest, ok := strings.CutPrefix(path, frameworkPath)
-	if !ok || rest != "" && !strings.HasPrefix(rest, "/") {
-		return false
-	}
-	return !strings.HasPrefix(rest, "/examples/") && !strings.Contains(rest+"/", "/testdata/")
+	rest := strings.TrimPrefix(path, frameworkPath)
+	return inModule(path) && !strings.HasPrefix(rest, "/examples/") && !strings.Contains(rest+"/", "/testdata/")
 }

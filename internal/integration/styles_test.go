@@ -17,10 +17,10 @@ var (
 )
 
 // TestStyles: every page inside the root layout links the one built
-// stylesheet, before the runtime; no page, the bare one included, holds a
-// <style> element or a style attribute, which the policy would refuse; and
-// the file holds the rules of /styled's classes, of the layout and of the
-// runtime's marks.
+// stylesheet, before the runtime, the bare one included (the default document
+// links it); no page holds a <style> element or a style attribute, which the
+// policy would refuse; and the file holds the rules of /styled's classes, of
+// the layout and of the runtime's marks.
 func TestStyles(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(app())
@@ -35,12 +35,6 @@ func TestStyles(t *testing.T) {
 			t.Errorf("%s holds an inline style:\n%s", path, body)
 		}
 		links := stylesLink.FindAllStringSubmatchIndex(body, -1)
-		if path == "/print" {
-			if len(links) != 0 {
-				t.Errorf("/print links a stylesheet")
-			}
-			return
-		}
 		if len(links) != 1 || !runtimeScript.MatchString(body[links[0][1]:]) {
 			t.Errorf("%s: want one stylesheet link before the runtime in\n%s", path, body)
 			return

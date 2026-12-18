@@ -108,7 +108,7 @@ func TestLayoutLiveShardOfAnotherVisitor(t *testing.T) {
 			defer stop()
 			perfOpen(t, c, server.URL+"/home")
 			got := c.evaluate(`(async () => {
-  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await new Promise((r) => setTimeout(r, 10)); return done(); };
+  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); return promise; })(); return done(); };
   const $ = (id) => document.getElementById(id);
   await until(() => document.documentElement.getAttribute("data-templstack-live") === "open");
   const before = $("who").textContent;
@@ -116,7 +116,7 @@ func TestLayoutLiveShardOfAnotherVisitor(t *testing.T) {
   document.addEventListener("templstack:navigate", (event) => resolve([event.detail.swap, $("who").textContent]), { once: true });
   $("switch").click();
   const [swap, shown] = await promise;
-  await new Promise((r) => setTimeout(r, 300));
+  await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 300); return promise; })();
   return [before, swap, shown, $("who").textContent, location.pathname, globalThis.e2eErrors.join(" ")].join(" | ");
 })()`)
 			if want := `"A | body | B | B | /home | "`; got != want {
@@ -154,7 +154,7 @@ func TestLayoutLiveShardRefreshedThenSignedOut(t *testing.T) {
 	c, stop := openPageFor(t, server.URL+"/home", time.Minute)
 	defer stop()
 	got := c.evaluate(`(async () => {
-  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await new Promise((r) => setTimeout(r, 10)); return done(); };
+  const until = async (done) => { for (let i = 0; i < 500 && !done(); i++) await (() => { const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); return promise; })(); return done(); };
   const $ = (id) => document.getElementById(id);
   await until(() => document.documentElement.getAttribute("data-templstack-live") === "open");
   const before = $("who").textContent;

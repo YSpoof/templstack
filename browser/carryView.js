@@ -1,9 +1,9 @@
 // What a refresh of the page keeps of the view (add-refresh-page,
 // refresh-keeps-open-dialogs): the open dialogs and popovers, the focus and
 // its selection, by id, and the scroll position of the page. The values of
-// bound controls are carry.js's; the refresh itself is navigatePage.js's.
+// bound controls are carry.js's; the refresh itself is navigateRefresh.js's.
 
-import { call, get, getAttribute, has, hasAttribute, localName, nodeType, parentNode } from "./dom.js";
+import { call, elementNode, get, getAttribute, has, hasAttribute, localName, nodeType, parentNode } from "./dom.js";
 import { selectionOf } from "./shardRequest.js";
 
 /**
@@ -91,7 +91,7 @@ const noteOpen = (document) => {
  */
 const rendered = (el) => {
   const parent = parentNode(el);
-  if (nodeType(parent) !== 1) return true;
+  if (nodeType(parent) !== elementNode) return true;
   if (localName(parent) === "details" && !hasAttribute(parent, "open") && localName(el) !== "summary") return false;
   return !has(parent, "checkVisibility") || call(parent, "checkVisibility") === true;
 };

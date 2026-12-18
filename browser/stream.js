@@ -7,8 +7,9 @@
 // sides.
 
 import { failure, post, redirectOf } from "./procedure.js";
+import { mediaType } from "./shardRequest.js";
 import { check, decodeValue, parseValueType } from "./wire.js";
-import { staleAnswer, staleText } from "./stale.js";
+import { refusalText } from "./stale.js";
 
 export const streamLimits = { frameBytes: 1 << 20 };
 export const streamFrames = ["value", "ping", "end", "fail", "shutdown"];
@@ -17,7 +18,42 @@ const streamPath = "/_templstack/stream/";
 
 const utf8 = new TextEncoder();
 
-const mediaType = (response) => (response.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+/**
+ * streamPost sends the request of the stream name with the encoded
+ * arguments body, and headers (an attach's, liveStreams.js), and resolves
+ * to its answer; without one it rejects with the network failure.
+ */
+export const streamPost = async (fetch, name, body, signal, headers) => {
+  try {
+    return await post(fetch, streamPath + encodeURIComponent(name), JSON.stringify(body), signal, false, headers);
+  } catch (error) {
+    throw failure(name, "network error", "network", error);
+  }
+};
+
+/**
+ * streamRedirect returns the answer of a stream request whose response
+ * redirects, { redirect, events: [] }, or null; a response that is neither
+ * 200 nor 204 throws its failure.
+ */
+export const streamRedirect = (name, response) => {
+  const { status } = response;
+  if (status !== 200 && status !== 204) throw failure(name, `status ${status}`, refusalText(response), undefined, status);
+  const to = redirectOf(response);
+  return to === null ? null : { redirect: to, events: [] };
+};
+
+/**
+ * streamRead awaits reading, the read of a stream's values, and resolves to
+ * the stream's answer; a failure while reading came with the answer's
+ * status.
+ */
+export const streamRead = async (reading, status) => {
+  await reading.catch((error) => {
+    throw error?.short === undefined ? error : Object.assign(error, { status });
+  });
+  return { value: undefined, events: [], flash: null };
+};
 
 /**
  * streamRequest reads the stream name with the encoded arguments body and
@@ -29,24 +65,14 @@ const mediaType = (response) => (response.headers.get("Content-Type") ?? "").spl
  * first frame is read.
  */
 export const streamRequest = async (fetch, name, body, signal, fn, halted, opened = () => {}) => {
-  let response;
-  try {
-    response = await post(fetch, streamPath + encodeURIComponent(name), JSON.stringify(body), signal);
-  } catch (error) {
-    throw failure(name, "network error", "network", error);
-  }
+  const response = await streamPost(fetch, name, body, signal);
   const { status } = response;
-  if (status !== 200 && status !== 204) throw failure(name, `status ${status}`, staleAnswer(response) ? staleText : `status ${status}`, undefined, status);
-  const to = redirectOf(response);
-  if (to !== null) return { redirect: to, events: [] };
+  const redirect = streamRedirect(name, response);
+  if (redirect !== null) return redirect;
   const framed = status === 200 && mediaType(response) === "application/x-ndjson" && response.body;
   if (!framed) throw failure(name, `status ${status} without frames`, "malformed stream", undefined, status);
   opened();
-  // A failure while reading the body came with the answer's status.
-  await readFrames(response.body.getReader(), name, fn, halted).catch((error) => {
-    throw error?.short === undefined ? error : Object.assign(error, { status });
-  });
-  return { value: undefined, events: [], flash: null };
+  return streamRead(readFrames(response.body.getReader(), name, fn, halted), status);
 };
 
 const malformed = (name, reason, cause) => failure(name, `malformed stream: ${reason}`, "malformed stream", cause);

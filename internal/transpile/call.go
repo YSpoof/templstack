@@ -44,6 +44,9 @@ func (t *translator) call(c *ast.CallExpr) string {
 	if fn, ok := obj.(*types.Func); ok && inPackage(fn, rxPath, "Format") {
 		return t.format(c)
 	}
+	if js, ok := t.fileCall(c); ok {
+		return js
+	}
 	if sel, ok := fun.(*ast.SelectorExpr); ok {
 		if js, ok := t.refCall(c, sel); ok {
 			return js
@@ -54,18 +57,25 @@ func (t *translator) call(c *ast.CallExpr) string {
 		if method := t.signalMethod(sel); method != "" {
 			t.reactive = t.reactive || method == "get"
 			if method == "set" {
+				if t.rootLit() == nil && !t.funcValue {
+					// A value is computed once on the server and again in
+					// the browser whenever a signal it read changes: one
+					// that writes state would show another text there. (A
+					// function value captures no signal: pureCapture.)
+					t.reject(c.Pos(), "setting a signal outside a handler")
+					return ""
+				}
 				t.lateWrite(c, sel)
 			}
 			return t.expr(sel.X) + "." + method + "(" + t.args(c.Args) + ")"
 		}
-		if t.method(sel, isEvent) == "PreventDefault" {
+		switch m := t.method(sel, isEvent); {
+		case m == "PreventDefault":
 			return t.preventDefault(c, sel)
-		}
-		if m := t.method(sel, isEvent); m == "TargetMatches" || m == "TargetData" {
+		case m == "TargetMatches" || m == "TargetData":
 			return t.targetRead(c, sel, m)
-		}
-		if method := t.eventMethod(sel); method != "" {
-			return t.eventReceiver(sel.X) + "." + method + "()"
+		case eventMethods[m] != "":
+			return t.eventReceiver(sel.X) + "." + eventMethods[m] + "()"
 		}
 		if t.isProcCall(sel) {
 			return t.procCall(c, sel)
@@ -86,13 +96,20 @@ func (t *translator) call(c *ast.CallExpr) string {
 	}
 	switch f := fun.(type) {
 	case *ast.FuncLit:
-		return "(" + t.funcLit(f) + ")(" + t.args(c.Args) + ")"
+		return "(" + t.funcLit(f) + ")(" + t.callArgs("", c) + ")"
 	case *ast.Ident:
-		if v, ok := t.info.Uses[f].(*types.Var); ok && isFunc(v.Type()) && !t.inside(v) && t.current() == nil {
+		v, ok := t.info.Uses[f].(*types.Var)
+		if !ok || !isFunc(v.Type()) {
+			break
+		}
+		if js, ok := t.funcParamCall(c, f, v); ok {
+			return js
+		}
+		if !t.inside(v) && t.current() == nil {
 			return t.sharedCall(c, f, v)
 		}
-		if v, ok := t.info.Uses[f].(*types.Var); ok && kindOf(v.Type()) == funcKind {
-			return t.ident(f) + "(" + t.args(c.Args) + ")"
+		if kindOf(v.Type()) == funcKind {
+			return t.ident(f) + "(" + t.callArgs("", c) + ")"
 		}
 	}
 	if js, ok := t.stdCall(c, obj); ok {
@@ -132,6 +149,16 @@ func (t *translator) args(list []ast.Expr) string {
 }
 
 func (t *translator) builtin(c *ast.CallExpr, b *types.Builtin) string {
+	switch b.Name() {
+	case "append":
+		return t.appendCall(c)
+	case "make":
+		return t.makeCall(c)
+	case "min", "max":
+		return t.minMax(c, b.Name())
+	case "panic":
+		return t.panicCall(c)
+	}
 	if b.Name() != "len" || len(c.Args) != 1 {
 		t.reject(c.Pos(), "calling "+b.Name())
 		return ""
@@ -143,13 +170,25 @@ func (t *translator) builtin(c *ast.CallExpr, b *types.Builtin) string {
 	case sliceKind:
 		return "$.length(" + t.expr(arg) + ")"
 	}
-	t.reject(c.Pos(), "len of "+typeName(t.typeOf(arg)))
+	t.rejectType(c.Pos(), "len of ", t.typeOf(arg))
 	return ""
 }
 
-// conversion accepts float64(int) and conversions that keep the
-// representation. int(float64) is rejected because Go's result for values
-// out of range depends on the processor.
+// panicCall translates panic of a string, whose message, the string, both
+// sides give alike. A value of another type would print by fmt's rules, or
+// by its own String or Error method.
+func (t *translator) panicCall(c *ast.CallExpr) string {
+	if typ := t.typeOf(c.Args[0]); !types.Identical(typ, types.Typ[types.String]) {
+		t.fail(c.Pos(), "panic of a value of type "+typeName(typ)+notSupported+"; panic with a string, as panic(\"...\")")
+		return ""
+	}
+	return "$.panic(" + t.expr(c.Args[0]) + ")"
+}
+
+// conversion accepts float64 of an integer, conversions between integer
+// types (ints.go) and conversions that keep the representation.
+// int(float64) is rejected because Go's result for values out of range
+// depends on the processor.
 func (t *translator) conversion(c *ast.CallExpr) string {
 	to := t.typeOf(c.Fun)
 	if len(c.Args) != 1 {
@@ -158,6 +197,9 @@ func (t *translator) conversion(c *ast.CallExpr) string {
 	}
 	arg := c.Args[0]
 	from := t.typeOf(arg)
+	if kindOf(to) == sliceKind && t.isNil(arg) {
+		return "[]"
+	}
 	if b, ok := ast.Unparen(arg).(*ast.BinaryExpr); ok && b.Op == token.MUL && kindOf(to) == floatKind {
 		// A conversion keeps Go from fusing the product (funcs.go).
 		if t.wrapped == nil {
@@ -168,6 +210,23 @@ func (t *translator) conversion(c *ast.CallExpr) string {
 	switch kt, kf := kindOf(to), kindOf(from); {
 	case kt == floatKind && kf == intKind:
 		return "$.float(" + t.expr(arg) + ")"
+	case kt == intKind && kf == intKind:
+		return intConversion(to, from, t.expr(arg))
+	case kt == stringKind && kf == intKind && isRuneOrByte(from):
+		return "$.fromRune(" + t.expr(arg) + ")"
+	case kt == stringKind && kf == intKind:
+		// go vet refuses it: the digits are meant more often than the
+		// character.
+		t.fail(c.Pos(), "conversion from "+typeName(from)+" to "+typeName(to)+notSupported+
+			"; write string(rune(n)) for the character, or strconv.Itoa(n) for the digits")
+		return ""
+	case kt == intKind && kf == floatKind:
+		// Go leaves the result to the processor for a value out of range
+		// or not a number: amd64 and arm64 differ.
+		t.fail(c.Pos(), "conversion from "+typeName(from)+" to "+typeName(to)+notSupported+
+			": Go's result for a float out of range or not a number depends on the processor; "+
+			"keep the value an integer from the start, or show the float with format.Fixed")
+		return ""
 	case kt.scalar() && kt == kf:
 		return t.expr(arg)
 	case kt.value() && types.Identical(to.Underlying(), from.Underlying()):
@@ -192,7 +251,7 @@ func (t *translator) method(sel *ast.SelectorExpr, is func(types.Type) bool) str
 // signalMethod returns the JavaScript name of a Get or Set call on a
 // rx.Signal, or "" for any other selector.
 func (t *translator) signalMethod(sel *ast.SelectorExpr) string {
-	switch t.method(sel, func(recv types.Type) bool { return kindOf(recv) == signalKind }) {
+	switch t.method(sel, isSignal) {
 	case "Get":
 		return "get"
 	case "Set":
@@ -209,12 +268,6 @@ var eventMethods = map[string]string{
 	"ClientWidth": "clientWidth", "ClientHeight": "clientHeight",
 	"ClientX": "clientX", "ClientY": "clientY", "PageX": "pageX", "PageY": "pageY",
 	"PointerType": "pointerType", "Button": "button", "Buttons": "buttons",
-}
-
-// eventMethod returns the JavaScript name of a call of one of eventMethods
-// on an rx.Event, or "" for any other selector.
-func (t *translator) eventMethod(sel *ast.SelectorExpr) string {
-	return eventMethods[t.method(sel, isEvent)]
 }
 
 // eventReceiver names the event parameter of the root literal, the only
@@ -244,7 +297,9 @@ func (t *translator) funcLit(f *ast.FuncLit) string {
 			t.reject(varPos(v, f), "a second Event parameter")
 		case isEvent(v.Type()):
 			events++
-		case kindOf(v.Type()) == unsupported:
+		case kindOf(v.Type()) == unsupported || !nested && (holdsSized(v.Type()) || isFunc(v.Type())):
+			// The runtime calls the root literal with values from outside
+			// translated code, which travel (ints.go): no function.
 			t.rejectType(varPos(v, f), "parameter of type ", v.Type())
 		case nested && isFunc(v.Type()):
 			t.reject(varPos(v, f), "function-typed parameter of a nested function literal")
@@ -262,26 +317,22 @@ func (t *translator) funcLit(f *ast.FuncLit) string {
 	case sig.Results().Len() == 1 && len(results.List[0].Names) > 0:
 		// A bare return would have to return the named variable.
 		t.reject(results.Pos(), "named result")
-	case sig.Results().Len() == 1 && kindOf(sig.Results().At(0).Type()) == unsupported:
+	case sig.Results().Len() == 1 && (kindOf(sig.Results().At(0).Type()) == unsupported || !nested && holdsSized(sig.Results().At(0).Type())):
 		t.rejectType(results.Pos(), "result of type ", sig.Results().At(0).Type())
 	case sig.Results().Len() == 1 && nested && isFunc(sig.Results().At(0).Type()):
 		t.reject(results.Pos(), "function-typed result of a nested function literal")
 	}
 
-	var params []string
-	for _, field := range f.Type.Params.List {
-		if len(field.Names) == 0 {
-			params = append(params, t.fresh("_"))
-		}
-		for _, id := range field.Names {
-			params = append(params, t.declare(id))
-		}
-		if !nested && isEvent(t.typeOf(field.Type)) {
-			t.event = params[len(params)-1] // rx.Dispatch reads it
+	params := t.declareParams(f.Type.Params)
+	for i := 0; !nested && i < sig.Params().Len(); i++ {
+		if isEvent(sig.Params().At(i).Type()) {
+			t.event = params[i] // rx.Dispatch reads it
 		}
 	}
 	t.literals++
+	t.results = append(t.results, resultType(sig))
 	body := t.block(f.Body.List)
+	t.results = t.results[:len(t.results)-1]
 	t.literals--
 	if !nested {
 		body = t.withShared(body)
@@ -303,6 +354,24 @@ func (t *translator) funcLit(f *ast.FuncLit) string {
 	return async + "(" + strings.Join(params, ", ") + ") => " + body
 }
 
+// declareParams names the parameters of list, which may be nil: one name
+// for each, also for one written without a name.
+func (t *translator) declareParams(list *ast.FieldList) []string {
+	if list == nil {
+		return nil
+	}
+	var params []string
+	for _, field := range list.List {
+		if len(field.Names) == 0 {
+			params = append(params, t.fresh("_"))
+		}
+		for _, id := range field.Names {
+			params = append(params, t.declare(id))
+		}
+	}
+	return params
+}
+
 // declare names the variable a defining identifier introduces. Every blank
 // identifier gets a name of its own: JavaScript forbids duplicate
 // parameters.
@@ -312,6 +381,14 @@ func (t *translator) declare(id *ast.Ident) string {
 		return t.fresh("_")
 	}
 	return t.name(obj)
+}
+
+// resultType is the type of the one result of sig, or nil.
+func resultType(sig *types.Signature) types.Type {
+	if sig.Results().Len() != 1 {
+		return nil
+	}
+	return sig.Results().At(0).Type()
 }
 
 func varPos(v *types.Var, f *ast.FuncLit) token.Pos {
@@ -331,7 +408,7 @@ func (t *translator) format(c *ast.CallExpr) string {
 		return ""
 	}
 	if !kindOf(t.typeOf(c.Args[0])).scalar() {
-		t.fail(c.Pos(), "calling Format on "+typeName(t.typeOf(c.Args[0]))+notSupported+convertClause(t.typeOf(c.Args[0])))
+		t.rejectType(c.Pos(), "calling Format on ", t.typeOf(c.Args[0]))
 		return ""
 	}
 	return "$.text(" + t.expr(c.Args[0]) + ")"

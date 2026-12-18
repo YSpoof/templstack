@@ -1,8 +1,6 @@
 package main
 
 import (
-	"cmp"
-
 	. "github.com/yspoof/templstack/rx"
 	"github.com/yspoof/templstack/ui"
 )
@@ -15,11 +13,11 @@ import (
 
 // Field is a text input whose value comes from the form's Values.
 templ Field[T any](f ui.Form[T], id, name, label, value string) {
-	{{ id = cmp.Or(id, name) }}
+	{{ eid := fieldID(id, name) }}
 	<p class="field">
-		<label for={ id }>{ label }</label>
-		<input id={ id } name={ name } value={ value } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ id + "-error" }/>
-		@fieldError(f, id, name)
+		<label for={ eid }>{ label }</label>
+		<input id={ eid } name={ name } value={ value } { Class("input", "input-error", f.Error(name) != "")... } aria-invalid={ If(f.Error(name) != "", "true", "false") } aria-describedby={ eid + "-error" }/>
+		@fieldError(f, eid, name)
 	</p>
 }
 
@@ -29,23 +27,23 @@ templ fieldError[T any](f ui.Form[T], id, name string) {
 	<span id={ id + "-error" } class="error" hidden?={ f.Error(name) == "" }>{ f.Error(name) }</span>
 }
 
-// FieldOptions are the options of OptionsField: a form, an id ("" for the
-// name), a name, a label and a signal the input is bound to.
-type FieldOptions[T any] struct {
-	Form  ui.Form[T]
+// FieldOptions are the options of OptionsField that are plain values: an id
+// ("" for the name), a name and a label. The form and the signal the input
+// is bound to are parameters of their own: a struct that holds a form or a
+// signal is no value the browser can build.
+type FieldOptions struct {
 	ID    string
 	Name  string
 	Label string
-	Value Signal[string]
 }
 
 // OptionsField is Field with its options in one struct and the input bound
 // to a signal.
-templ OptionsField[T any](o FieldOptions[T]) {
-	{{ id := cmp.Or(o.ID, o.Name) }}
+templ OptionsField[T any](f ui.Form[T], o FieldOptions, value Signal[string]) {
+	{{ eid := fieldID(o.ID, o.Name) }}
 	<p class="field">
-		<label for={ id }>{ o.Label }</label>
-		<input id={ id } name={ o.Name } { Bind(o.Value)... } { Class("input", "input-error", o.Form.Error(o.Name) != "")... } aria-invalid={ If(o.Form.Error(o.Name) != "", "true", "false") } aria-describedby={ id + "-error" }/>
-		@fieldError(o.Form, id, o.Name)
+		<label for={ eid }>{ o.Label }</label>
+		<input id={ eid } name={ o.Name } { Bind(value)... } { Class("input", "input-error", f.Error(o.Name) != "")... } aria-invalid={ If(f.Error(o.Name) != "", "true", "false") } aria-describedby={ eid + "-error" }/>
+		@fieldError(f, eid, o.Name)
 	</p>
 }

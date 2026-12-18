@@ -1,0 +1,38 @@
+package kit
+
+import "strconv"
+
+// Modal renders its parts, reads its values, passes a part and the whole
+// options on.
+templ Modal(o ModalOptions) {
+	<dialog title={ o.Title }>
+		<h2>{ o.Title } { strconv.Itoa(o.Count) }</h2>
+		@o.Actions
+		@frame(o.Footer)
+		@footer(o)
+	</dialog>
+}
+
+templ footer(o ModalOptions) {
+	<footer>
+		@o.Footer
+	</footer>
+}
+
+templ frame(c templ.Component) {
+	<div>
+		@c
+	</div>
+}
+
+// Buttons is a part.
+templ Buttons(label string) {
+	<button>{ label }</button>
+}
+
+// Checked compares a part with nil.
+templ Checked(o ModalOptions) {
+	if o.Actions != nil {
+		@o.Actions
+	}
+}

@@ -476,7 +476,7 @@ func TestAttachFrameBytes(t *testing.T) {
 // the attach frame is written); the connection's end ends its function,
 // and every goroutine of the stream ends with it, or the bubble would not.
 func TestAttachInBubble(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	liveBubble(t, func(t *testing.T) {
 		c := openInProcess()
 		synctest.Wait()
 		c.mu.Lock()

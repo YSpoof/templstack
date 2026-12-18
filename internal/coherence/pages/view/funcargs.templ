@@ -1,0 +1,29 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+)
+
+// PageFuncArgs gives kit.Pager, a pager of another package, a count and a
+// link function: a function of the module, a literal over a page-level
+// value and the URL state, at page level and in a block; kit.FramedPager
+// passes a literal on.
+//
+//templstack:page
+templ PageFuncArgs() {
+	{{ page := Query(ctx, "page", 2) }}
+	{{ base := "/list?n=" + strconv.Itoa(7) }}
+	@kit.Pager(4, 1, listLink)
+	if page.Get() > 0 {
+		@kit.Pager(5, page.Get(), listLink)
+		@kit.Pager(3, page.Get(), func(p int) string { return base + "&<b>\"page=" + strconv.Itoa(p) })
+	}
+	@kit.FramedPager(2, func(p int) string { return base + "/" + strconv.Itoa(p) })
+}
+
+// listLink is the address of page p of the list.
+func listLink(p int) string { return "/list?page=" + strconv.Itoa(p) }

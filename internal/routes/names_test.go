@@ -12,28 +12,35 @@ import (
 	"github.com/yspoof/templstack/internal/routes"
 )
 
-// namesTree returns a route tree of the directories rels, each with a page,
-// middleware and, with errorPages, an error page: every kind of name the
-// generated file derives from a directory. A page is the directory's index
-// unless stem names another file, so that directories with one URL can hold
-// pages.
-func namesTree(t *testing.T, errorPages bool, stem func(i int) string, rels ...string) (*token.FileSet, []routes.Dir) {
+// namesTree returns a route tree of the directories rels, each with a page
+// and, with own, middleware and an error page of its own: every kind of name
+// the generated file derives from a directory. Without own the root holds
+// the middleware, which gives every directory a chain all the same, so that
+// directories with one URL, which may differ in neither, can be in one tree.
+// A page is the directory's index unless stem names another file, so that
+// directories with one URL can hold pages.
+func namesTree(t *testing.T, own bool, stem func(i int) string, rels ...string) (*token.FileSet, []routes.Dir) {
 	t.Helper()
 	fset := token.NewFileSet()
-	dirs := []routes.Dir{{Rel: "", ImportPath: "m", Package: "app"}}
-	for i, rel := range rels {
-		src := "package x\n\nimport (\n\t\"net/http\"\n\n\t\"github.com/a-h/templ\"\n)\n\n" +
-			"//templstack:page\nfunc Page() templ.Component { return nil }\n\n" +
-			"//templstack:middleware\nfunc Guard(next http.Handler) http.Handler { return next }\n"
-		if errorPages {
-			src += "\n//templstack:error\nfunc Oops(status int) templ.Component { return nil }\n"
-		}
-		name := stem(i) + ".go"
+	const header = "package x\n\nimport (\n\t\"net/http\"\n\n\t\"github.com/a-h/templ\"\n)\n\nvar _ templ.Component\n\n"
+	const guard = "//templstack:middleware\nfunc Guard(next http.Handler) http.Handler { return next }\n"
+	parse := func(name, src string) []routes.File {
 		file, err := parser.ParseFile(fset, name, src, parser.ParseComments)
 		if err != nil {
 			t.Fatal(err)
 		}
-		dirs = append(dirs, routes.Dir{Rel: rel, ImportPath: "m/" + rel, Package: "x", Files: []routes.File{{Name: name, Syntax: file}}})
+		return []routes.File{{Name: name, Syntax: file}}
+	}
+	dirs := []routes.Dir{{Rel: "", ImportPath: "m", Package: "app"}}
+	if !own {
+		dirs[0].Files = parse("guard.go", strings.Replace(header, "package x", "package app", 1)+guard)
+	}
+	for i, rel := range rels {
+		src := header + "//templstack:page\nfunc Page() templ.Component { return nil }\n"
+		if own {
+			src += "\n" + guard + "\n//templstack:error\nfunc Oops(status int) templ.Component { return nil }\n"
+		}
+		dirs = append(dirs, routes.Dir{Rel: rel, ImportPath: "m/" + rel, Package: "x", Files: parse(stem(i)+".go", src)})
 	}
 	return fset, dirs
 }
@@ -42,9 +49,9 @@ func index(int) string { return "index" }
 
 func numbered(i int) string { return "f" + strconv.Itoa(i) }
 
-func generateNames(t *testing.T, errorPages bool, stem func(i int) string, rels ...string) string {
+func generateNames(t *testing.T, own bool, stem func(i int) string, rels ...string) string {
 	t.Helper()
-	fset, dirs := namesTree(t, errorPages, stem, rels...)
+	fset, dirs := namesTree(t, own, stem, rels...)
 	out, err := routes.Generate(routes.Config{Fset: fset}, dirs)
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +104,8 @@ func TestNameScheme(t *testing.T) {
 // confuse, and names that start with a digit or hold '-', '.', '~', '_' and
 // non-ASCII letters, give a file that parses, with as many distinct import
 // names, chains and error functions as directories. The directories that give
-// one URL, a_b and a-b, may not both hold an error page: they hold none.
+// one URL, a_b and a-b, may differ neither in their error pages nor in their
+// middleware: they hold none, below the middleware of the root.
 func TestNamesAreDistinctIdentifiers(t *testing.T) {
 	rels := []string{
 		"a_b", "a/b", "a/_b", "a_/b", "a__b", "a_ub", "a/ub", "a_x2Db", "a/x2Db", "a/xAB",
@@ -109,9 +117,9 @@ func TestNamesAreDistinctIdentifiers(t *testing.T) {
 
 // checkNames generates the tree of rels and checks that its names of each
 // kind are identifiers, distinct, and one for each directory.
-func checkNames(t *testing.T, errorPages bool, stem func(i int) string, rels []string, kinds int) {
+func checkNames(t *testing.T, own bool, stem func(i int) string, rels []string, kinds int) {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "routes_templstack.go", generateNames(t, errorPages, stem, rels...), 0)
+	file, err := parser.ParseFile(token.NewFileSet(), "routes_templstack.go", generateNames(t, own, stem, rels...), 0)
 	if err != nil {
 		t.Fatalf("the generated file does not parse: %v", err)
 	}

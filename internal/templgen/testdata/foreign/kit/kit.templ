@@ -1,0 +1,59 @@
+package kit
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Row is a keyed row with state and a handler: its markers stay entries of
+// this file's table.
+templ Row(name string) {
+	<li data-templstack-key={ name }>
+		{{ clicks := State(ctx, 0) }}
+		@label(name)
+		<button type="button" { on.Click(func() { clicks.Set(clicks.Get() + 1) })... }>{ clicks.Get() }</button>
+	</li>
+}
+
+templ label(s string) {
+	<span title={ s }>{ s }</span>
+}
+
+// Badge is static: it refers to no table.
+templ Badge(s string) {
+	<b class="badge">{ s }</b>
+}
+
+// Greet reads ctx: it stays on the server.
+templ Greet() {
+	<p>{ viewer(ctx) }</p>
+}
+
+// PersonName shows the name only.
+templ PersonName(p Person) {
+	<b>{ p.Name }</b>
+}
+
+// PersonCard shows the name and the email.
+templ PersonCard(p Person) {
+	<b>{ p.Name }</b> <i>{ p.Email }</i>
+}
+
+// Fav calls the procedure it is given in its handler.
+templ Fav(fav ui.Proc1[string, string], id string) {
+	<button type="button" { on.Click(func() { fav.Call(id) })... }>fav { id }</button>
+}
+
+// Frame renders the component it is given: it holds no state, but what it
+// renders may, which its callers' blocks hold (rendersGiven).
+templ Frame(c templ.Component) {
+	<section>
+		@c
+	</section>
+}
+
+// Plain is a keyed row without state.
+templ Plain(name string) {
+	<li data-templstack-key={ name }>{ name }</li>
+}

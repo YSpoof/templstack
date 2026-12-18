@@ -14,35 +14,28 @@ templ Words() {
 	{{ found := State(ctx, "") }}
 	{{ done := State(ctx, false) }}
 	{{ now := State(ctx, "") }}
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<title>Streams</title>
-			<link rel="icon" href="data:,"/>
-			@ui.Scripts()
-		</head>
-		<body>
-			<h1>Streams</h1>
-			<input
-				type="text"
-				class="query"
-				placeholder="Type st, or boom"
-				{ on.Input(func(e Event) {
-				found.Set("")
-				done.Set(false)
-				feed.Each(e.Value(), func(word string) { found.Set(found.Get() + word + " ") })
-				done.Set(true)
-			})... }
-			/>
-			<span class="reading" hidden?={ !feed.Pending() }>reading…</span>
-			<p class="found">{ found.Get() }</p>
-			<p class="done">{ If(done.Get(), "done", "") }</p>
-			<p class="failed">{ feed.Failed() }</p>
-			<p class="clock" { on.Visible(func() { clock.Each(func(t string) { now.Set(t) }) }, on.Once)... }>
-				Server time (UTC): <span class="now">{ now.Get() }</span>
-				<span class="reconnecting" hidden?={ clock.Failed() == "" }>reconnecting…</span>
-			</p>
-		</body>
-	</html>
+	@ui.Head() {
+		<title>Streams</title>
+		<link rel="icon" href="data:,"/>
+	}
+	<h1>Streams</h1>
+	<input
+		type="text"
+		class="query"
+		placeholder="Type st, or boom"
+		{ on.Input(func(e Event) {
+		found.Set("")
+		done.Set(false)
+		feed.Each(e.Value(), func(word string) { found.Set(found.Get() + word + " ") })
+		done.Set(true)
+	})... }
+	/>
+	<span class="reading" hidden?={ !feed.Pending() }>reading…</span>
+	<p class="found">{ found.Get() }</p>
+	<p class="done">{ If(done.Get(), "done", "") }</p>
+	<p class="failed">{ feed.Failed() }</p>
+	<p class="clock" { on.Visible(func() { clock.Each(func(t string) { now.Set(t) }) }, on.Once)... }>
+		Server time (UTC): <span class="now">{ now.Get() }</span>
+		<span class="reconnecting" hidden?={ clock.Failed() == "" }>reconnecting…</span>
+	</p>
 }

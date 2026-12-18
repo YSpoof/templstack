@@ -11,7 +11,8 @@ import "strings"
 // ref.StaticAttr (rx.Attr as generated) write # for a URL attribute whose
 // value fails SafeURL, and templ then sanitizes the value again by its own
 // rules. In the browser, the first run
-// keeps what the server wrote and each update writes #. A srcset attribute
+// keeps what the server wrote and each update applies both passes (# for a
+// value SafeURL refuses, then templ's rule: applyAttribute). A srcset attribute
 // may not be reactive: rx.Attr panics on the server, and the browser skips
 // the binding and keeps the rendered value.
 
@@ -54,6 +55,11 @@ func URLAttr(name string) bool {
 // SrcsetAttr reports whether the attribute name holds a list of URLs
 // (srcsetAttrs), which may not be reactive.
 func SrcsetAttr(name string) bool { return srcsetAttrs[attrLocalName(name)] }
+
+// SrcdocAttr reports whether the attribute name holds a document after
+// attrLocalName (srcdoc, data-srcdoc, x:srcdoc), whose value templ escapes
+// twice: it may not be reactive.
+func SrcdocAttr(name string) bool { return attrLocalName(name) == "srcdoc" }
 
 // SafeURL reports whether u is a relative URL or has the scheme http,
 // https, mailto or tel. It reads the scheme as browsers do: leading spaces

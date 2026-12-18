@@ -153,7 +153,7 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))
 	templstackPage(templstackMux, "GET /print", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
-		return Print()
+		return templstackui.Document(templstackui.PageRegion(Print()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	}))

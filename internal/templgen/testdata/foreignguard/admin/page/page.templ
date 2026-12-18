@@ -1,0 +1,24 @@
+package page
+
+import (
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/foreignguard/admin/kit"
+)
+
+// Panel is below admin, as kit is: its block renders kit.Counter in the
+// browser.
+templ Panel() {
+	{{ shown := State(ctx, true) }}
+	if shown.Get() {
+		@kit.Counter("panel")
+	}
+}
+
+// Board is a page whose view renders kit.Counter: kit's table is in the
+// view's own code group, admin's.
+//
+//templstack:page
+templ Board() {
+	@kit.Counter("board")
+}

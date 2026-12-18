@@ -1,0 +1,50 @@
+== warnings
+
+== verdicts
+testdata/genericforms.Home: stop= navigation=
+testdata/genericforms.Input: stop=spreads f.Field(name) of ui.Form[T], a form whose type holds a type parameter: the input's kind depends on the field's type, which a generic component does not know; spread the field in a component of the form's own type (at input.templ:15:23) navigation=
+testdata/genericforms.Values: stop=reads f of type ui.Form[T], which holds a type parameter: a generic component may only pass such values on to a component (at values.templ:13:10) navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/genericforms.Home
+(() => {
+const k0 = () => (b, v_f, v_o) => {
+let o = "";
+o += "<label>";
+o += b.esc(((o_Label) => o_Label)(v_o["Label"]));
+o += "</label><p";
+o += b.errorFor(v_f, ((o_Name) => o_Name)(v_o["Name"]), false);
+o += ">";
+o += b.text("3c697d81.0", [v_f, v_o["Name"]]);
+o += "</p><button";
+o += b.attr("disabled", false, "3c697d81.1", [v_f]);
+o += ">save</button> ";
+o += b.block("3c697d81.3", [v_f]);
+return o;
+};
+return [(c0, c1) => (b) => {
+let o = "";
+o += "<form";
+o += b.formAttrs(c0);
+o += "><input type=\"text\"";
+o += b.formField(c0, ("Name"), "value", "");
+o += ">";
+o += b.component(k0, c0, (({Name: "Name", Label: "Name"})));
+o += "</form><form";
+o += b.formAttrs(c1);
+o += "><input type=\"text\"";
+o += b.formField(c1, ("Plan"), "value", "");
+o += ">";
+o += b.component(k0, c1, (({Name: "Plan", Label: "Plan & <b>"})));
+o += "</form>";
+return o;
+}, ["F", "F"]];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/genericforms.Home", signups, plans); templ_7745c5c3_Err != nil {
+if templ_7745c5c3_Err = templstackref.BlockOpen(ctx, templ_7745c5c3_Buffer, "3c697d81.3", f); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/genericforms.Home", "(() => {\nconst k0 = () => (b, v_f, v_o) => {\nlet o = \"\";\no += \"<label>\";\no += b.esc(((o_Label) => o_Label)(v_o[\"Label\"]));\no += \"</label><p\";\no += b.errorFor(v_f, ((o_Name) => o_Name)(v_o[\"Name\"]), false);\no += \">\";\no += b.text(\"3c697d81.0\", [v_f, v_o[\"Name\"]]);\no += \"</p><button\";\no += b.attr(\"disabled\", false, \"3c697d81.1\", [v_f]);\no += \">save</button> \";\no += b.block(\"3c697d81.3\", [v_f]);\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<form\";\no += b.formAttrs(c0);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c0, (\"Name\"), \"value\", \"\");\no += \">\";\no += b.component(k0, c0, (({Name: \"Name\", Label: \"Name\"})));\no += \"</form><form\";\no += b.formAttrs(c1);\no += \"><input type=\\\"text\\\"\";\no += b.formField(c1, (\"Plan\"), \"value\", \"\");\no += \">\";\no += b.component(k0, c1, (({Name: \"Plan\", Label: \"Plan & <b>\"})));\no += \"</form>\";\nreturn o;\n}, [\"F\", \"F\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"signups", "plans"}, func() []any { return []any{signups, plans} })
+== input_templ.go
+== values_templ.go

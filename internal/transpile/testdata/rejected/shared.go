@@ -147,8 +147,8 @@ type sharedRow struct {
 
 // sharedErrors holds the errors whose positions TestSharedErrors checks.
 func sharedErrors(text rx.Signal[string], fn func() int) map[string]any {
-	upper := func() { text.Set(strings.ToUpper("a")) }
-	clearText := func() { text.Set(strings.ToUpper("b")) }
+	upper := func() { text.Set(strings.ToTitle("a")) }
+	clearText := func() { text.Set(strings.ToTitle("b")) }
 	choose := func() { count.Set(1); clearText() }
 	viaPkg := func() { count.Set(readRate()) }
 	return map[string]any{
