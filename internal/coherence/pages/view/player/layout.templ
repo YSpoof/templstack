@@ -1,0 +1,19 @@
+package player
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Layout is a player bar around its pages: the track that plays, a Memory
+// signal its pages declare under the same key.
+//
+//templstack:layout
+templ Layout() {
+	{{ playing := Memory(ctx, "playing", "t7") }}
+	<nav>
+		<b>{ playing.Get() }</b>
+		<button type="button" { on.Click(func() { playing.Set("") })... }>stop</button>
+	</nav>
+	{ children... }
+}

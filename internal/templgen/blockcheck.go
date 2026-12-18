@@ -140,7 +140,7 @@ var blockConstructs = []blockConstruct{
 	{key: "handle", name: "a resource, a procedure or a shard, read in {{ }}, an expression or a handler", cases: []string{"PageResources", "PageProcedures", "PageShardHandles"}, page: true},
 	{key: "pageParams", name: "the page's parameters of type string, int, []string or *string", cases: []string{"PageParams"}, page: true},
 	{key: "urlState", name: "Query and QueryFlag at page level", cases: []string{"PageQuery"}, page: true},
-	{key: "stored", name: "LocalStorage, SessionStorage and Snapshot at page level", cases: []string{"PageStorage"}, page: true},
+	{key: "stored", name: "LocalStorage, SessionStorage, Memory and Snapshot at page level", cases: []string{"PageStorage"}, page: true},
 	{key: "island", name: "a shard placed with Component, Defer or Lazy, its fallback nil or a call of a component", cases: []string{"PageIslands"}, page: true},
 	{key: "head", name: "ui.Head with title, descriptive meta and link elements, constant keys", cases: []string{"PageHead", "PageHeadTitle"}, page: true},
 	{name: "a shard placed with Component, Defer or Lazy inside a block", stop: stopShardBlock},
@@ -169,7 +169,7 @@ var blockConstructs = []blockConstruct{
 	{name: "a templ.Attributes key in the event, style, srcset, srcdoc or animation context", stop: stopSpreadContext},
 	{name: "a templ.Attributes value other than string, int, float64, bool, templ.SafeURL, templ.KV(string, bool) or nil", stop: stopSpreadValue},
 	{name: "attribute text or a component value used otherwise than spread, rendered or passed on", stop: stopValueUse},
-	{name: "Query, QueryFlag, LocalStorage, SessionStorage, Snapshot inside a block", stop: stopDeclaredBlock},
+	{name: "Query, QueryFlag, LocalStorage, SessionStorage, Memory, Snapshot inside a block", stop: stopDeclaredBlock},
 	{name: "State inside a shard", stop: stopShardState},
 	{name: "State in a row without a key", stop: stopRowState},
 	{name: "a component of another module", stop: stopForeign},
@@ -461,9 +461,13 @@ func (r *rewriter) blockStatement(n parser.Node, c *candidate) ast.Stmt {
 }
 
 // statement returns templ's statement of the structure n in the generated
-// Go: the innermost if, for, range or switch statement whose header holds
-// n's header, or nil.
-func (r *rewriter) statement(n parser.Node) ast.Stmt {
+// Go (structureStatement).
+func (r *rewriter) statement(n parser.Node) ast.Stmt { return structureStatement(r.f, r.tf, r.ast, n) }
+
+// structureStatement returns templ's statement of the structure n of f in
+// file, its generated Go, of token file tf: the innermost if, for, range
+// or switch statement whose header holds n's header, or nil.
+func structureStatement(f *file, tf *token.File, file *ast.File, n parser.Node) ast.Stmt {
 	var header parser.Expression
 	switch n := n.(type) {
 	case *parser.IfExpression:
@@ -473,12 +477,12 @@ func (r *rewriter) statement(n parser.Node) ast.Stmt {
 	case *parser.SwitchExpression:
 		header = n.Expression
 	}
-	pos, ok := r.target(header)
+	pos, ok := templTarget(f, tf, header)
 	if !ok {
 		return nil
 	}
 	var found ast.Stmt
-	ast.Inspect(r.ast, func(x ast.Node) bool {
+	ast.Inspect(file, func(x ast.Node) bool {
 		if x == nil || x.Pos() > pos || x.End() <= pos {
 			return false
 		}

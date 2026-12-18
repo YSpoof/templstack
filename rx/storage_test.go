@@ -70,6 +70,45 @@ func TestStorageDeclarations(t *testing.T) {
 	}
 }
 
+// Requirement "Declaring memory signals": Memory is a storage kind of its
+// own, m, with the key rule, the type rules and the agreement of the other
+// two; a key of Memory and the same key of SessionStorage are two signals.
+func TestMemoryDeclarations(t *testing.T) {
+	ctx := pageAt("/")
+	playing := rx.Memory(ctx, "playing", "")
+	rx.Memory(ctx, "playing", "")
+	rx.SessionStorage(ctx, "playing", 0)
+	rx.LocalStorage(ctx, "playing", false)
+	if playing.Get() != "" {
+		t.Errorf("value %q", playing.Get())
+	}
+	items := ref.AttrRef(ctx, "title", "00000a5e.0", "x", playing).Items()
+	if want := irender.Marker(ctx, `b title [[0,"t","",["m","playing"]]]`); len(items) != 2 || items[1].Value != want {
+		t.Errorf("got %v, want %q", items, want)
+	}
+	for _, c := range []struct {
+		name string
+		f    func(ctx context.Context)
+		want string
+	}{
+		{"another initial", func(ctx context.Context) { rx.Memory(ctx, "n", 1); rx.Memory(ctx, "n", 2) }, `Memory: key "n" declared in this render with another type or initial value`},
+		{"another type", func(ctx context.Context) { rx.Memory(ctx, "n", 1); rx.Memory(ctx, "n", "1") }, `Memory: key "n" declared in this render with another type or initial value`},
+		{"cannot travel", func(ctx context.Context) { rx.Memory(ctx, "m", map[string]int{}) }, `Memory: key "m": `},
+		{"too long", func(ctx context.Context) { rx.Memory(ctx, "big", strings.Repeat("a", irender.StoredBytes)) }, `Memory: key "big": its initial value is longer than 65536 bytes`},
+		{"key rule", func(ctx context.Context) { rx.Memory(ctx, "templstack:x", 0) }, `Memory: key "templstack:x" is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack`},
+		{"computed key, another type", func(ctx context.Context) {
+			suffix := ""
+			rx.Memory(ctx, "n", 0)
+			rx.Memory(ctx, "n"+suffix, "")
+		}, `Memory: key "n" declared in this render with another type or initial value`},
+		{"set on the server", func(ctx context.Context) { rx.Memory(ctx, "n", 0).Set(1) }, `rx.Signal.Set: storage signal "n": the server cannot write the browser's storage`},
+	} {
+		if got := mustPanic(t, func() { c.f(pageAt("/")) }); !strings.Contains(got, c.want) {
+			t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 // A key computed from a request can be of any length: the panic prints only
 // its start.
 func TestStorageLongKeyMessage(t *testing.T) {

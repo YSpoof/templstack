@@ -1,5 +1,5 @@
 // Package rx is the vocabulary of templ files: signals (State, LiveState,
-// Query, QueryFlag, Snapshot, LocalStorage, SessionStorage) and derived
+// Query, QueryFlag, Snapshot, LocalStorage, SessionStorage, Memory) and derived
 // values, the markers for reactive text and attributes (Text, Attr, Attrs,
 // Class, Style), the two-way bindings (Bind, BindAt, BindField, BindGroup),
 // Effect, element references (Ref, ElementByID), Keep, ConfirmLeave and
@@ -122,10 +122,10 @@ func (s Signal[T]) Get() T {
 }
 
 // Set replaces the current value. A storage signal (LocalStorage,
-// SessionStorage) refuses it on the server, which cannot write the
+// SessionStorage, Memory) refuses it on the server, which cannot write the
 // browser's storage: set it in an event handler or an Effect.
 func (s Signal[T]) Set(value T) {
-	if b := s.state.binding; len(b) == 2 && (b[0] == "l" || b[0] == "t") {
+	if b := s.state.binding; len(b) == 2 && (b[0] == "l" || b[0] == "t" || b[0] == "m") {
 		panic(fmt.Sprintf("rx.Signal.Set: storage signal %q: the server cannot write the browser's storage; set it in an event handler or an Effect function, which run in the browser", b[1]))
 	}
 	s.state.value = value

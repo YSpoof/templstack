@@ -24,8 +24,10 @@ func TestComponentReads(t *testing.T) {
 	// The reads a view lists warn, at the page, of the fields their
 	// components never read; Badge's result, a string, holds none.
 	// Viewer, which this file's HeaderBranch follows, is warned of once,
-	// as followed.
+	// as followed. HeaderDependent's p, declared from a read, is an
+	// argument of a read the browser follows: it keeps its first value.
 	for _, w := range []string{
+		"pages.templ:23:5: p is declared from Viewer.Get(ctx, id), which is state: where the browser renders p again it keeps the first render's value and does not follow Viewer.Get(ctx, id); read Viewer.Get(ctx, id) where p is used, or declare p inside the block that uses it",
 		"pages.templ:17:8: the resource Viewer is followed by the browser, so its whole result is written into the page: field Person.Email is read nowhere in this file; return a view type that holds only what the page shows",
 		"pages.templ:43:7: the resource cards is read at internal/templgen/testdata/compreads/kit/kit.templ:6:10 by a component that the view of page Lifted renders, so its whole result reaches the browser on a navigation: field Card.Secret is read nowhere by that component; return a view type that holds only what the page shows",
 	} {
@@ -33,8 +35,8 @@ func TestComponentReads(t *testing.T) {
 			t.Errorf("no warning %s\nin %q", w, warns)
 		}
 	}
-	if len(warns) != 2 {
-		t.Errorf("warnings %q, want 2", warns)
+	if len(warns) != 3 {
+		t.Errorf("warnings %q, want 3", warns)
 	}
 	want := map[string]string{
 		"Lifted":    "",

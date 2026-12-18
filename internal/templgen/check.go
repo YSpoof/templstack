@@ -56,6 +56,7 @@ func (f *file) walk(nodes []parser.Node, parent string, up ancestry) {
 		case *parser.ScriptElement:
 			f.attributes(newElement("script"), n.Attributes, false)
 		case *parser.TemplElementExpression:
+			f.ariaAttributes(n.Expression)
 			// @Text(expr) is a component call without children.
 			f.texts[at(n.Expression.Range.From)] = parent
 			if n.Expression.Value == plainChildren {
@@ -128,12 +129,14 @@ func (f *file) attributes(el *element, attrs []parser.Attribute, conditional boo
 			key, value = a.Key, strconv.Quote(a.Value)
 		case *parser.BoolConstantAttribute:
 			key, value = a.Key, `""`
+			f.ariaBare(a.Key)
 		case *parser.ExpressionAttribute:
 			key, value, expr = a.Key, strings.TrimSpace(a.Expression.Value), &a.Expression
 		case *parser.BoolExpressionAttribute:
 			key, fixed = a.Key, false
 			f.ariaState(a.Key)
 		case *parser.SpreadAttributes:
+			f.ariaAttributes(a.Expression)
 			pos := exprStart(a.Expression)
 			f.spreads[pos] = el
 			el.spreads = append(el.spreads, pos)

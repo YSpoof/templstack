@@ -322,7 +322,8 @@ the form's name. A 400 SHALL carry no reason.
 one) of the submission the render shows, or `""`. `f.Values(initial)` SHALL
 give the input of a failed submission of `f` that the render shows, the one
 `ui.Again` gave or else the decoded one, its file fields and sensitive
-fields cleared, else `initial`. `f.Pending()` SHALL be false and
+fields cleared, else `initial` whole, its file fields and sensitive fields
+included. `f.Pending()` SHALL be false and
 `f.Failed()` empty on the server. Outside a failed submission of `f` the
 errors SHALL be empty.
 
@@ -349,6 +350,14 @@ errors SHALL be empty.
 #### Scenario: File field in the input of Again
 - **WHEN** a form with `Avatar *multipart.FileHeader` receives a file and its function returns `ui.Again(in)`
 - **THEN** `f.Values(init).Avatar` is `nil` in the page rendered again
+
+#### Scenario: The initial value is given whole
+- **WHEN** a page of a form with a text field, a stored file field and a sensitive field renders `f.Values(initial)` with every field set, on a GET
+- **THEN** the page shows the text, the stored file's reference and name, and the sensitive field as set in the initial value (`ui` `TestFormValuesOfAFormWithFilesAndSecrets`)
+
+#### Scenario: The shown fields after a refusal
+- **WHEN** a submission with `Title` `invalid` (`ui.Invalid`) or `again` (`ui.Again`), a sensitive `Pass` `hunter2` and a stored file token is refused, and the page renders again
+- **THEN** the answer is 422 and `f.Values(initial)` gives the `Title` sent, with the stored file and the sensitive field zero, though the function got all three (`ui` `TestFormValuesOfAFormWithFilesAndSecrets`)
 
 ### Requirement: Form methods are rewritten in templates
 In a template `templstack generate` SHALL rewrite `f.Attrs()`, `f.Error(x)`,
@@ -1499,3 +1508,19 @@ Nothing SHALL be reported in production, and the markup SHALL be written as it i
 #### Scenario: What is executable and what is inert
 - **WHEN** `executableScript` reads the sixteen texts of executable scripts (among them `<script>x()</script>`, `<script type="module">`, `<script type="\vapplication/json">`, a no-break space after the type, `application/&#106;son`, a data block followed by `<script>x()</script>`) and the thirteen of data blocks (among them `<SCRIPT TYPE=" Application/LD+JSON\n\t">`, single-quoted and unquoted types, `<script/type="application/json" id="d">`, an unterminated data block, a data block holding `<script>`)
 - **THEN** it is true for each of the first and false for each of the second (`browser` `formRender.test.mjs`: `an executable script element is one whose type is no data block's, as the HTML parser decides`)
+
+#### Scenario: Data blocks beside scripts
+- **WHEN** `executableScript` reads a script before or after a data block, two data blocks of either type, and data blocks holding text that looks like a script
+- **THEN** a script before a data block, after one, and after a data block and a paragraph is reported; two data blocks, of `application/json` and `application/ld+json`, are not; text that looks like a script in a data block's string is not reported where the block does not end in it (a JSON-escaped `\u003cscript\u003e`, `<\/script>`, an opening tag never closed, `<script type=module>x()`) (`browser` `formRender.dataBlocks.test.mjs`)
+
+#### Scenario: A data block ends at the first closing tag
+- **WHEN** a data block's string holds an unescaped `</script`, in any letter case, followed by `<script>x()</script>`, or by `<img src=x onerror=y()>`, or by nothing
+- **THEN** the block ends there and what follows is read again: the `<script>` that follows is reported, the `<img>` (not a script element) and nothing are not (`browser` `formRender.dataBlocks.test.mjs`)
+
+#### Scenario: A data block that does not end
+- **WHEN** a data block is not closed and nothing follows it
+- **THEN** it is not reported (`browser` `formRender.dataBlocks.test.mjs`)
+
+#### Scenario: The check over-reports and never under-reports
+- **WHEN** the text holds `<!--<script>` in a data block followed by `</script><script>x()</script>`, a `</scripty` inside a data block's string followed by a script, or a script inside an HTML comment
+- **THEN** each is reported though a browser would not run it, which is the safe side: the check reports a script the browser would not run, never the reverse (`browser` `formRender.dataBlocks.test.mjs`)

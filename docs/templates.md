@@ -60,7 +60,7 @@ a page that reads it is not universal and carries `//templstack:server`
 (`docs/structure.md`, "The universal rule"): layouts, error pages and shards
 may read it.
 The dot import brings these names: `State`, `LiveState`, `Signal`, `Derived`, `Computed`,
-`Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Effect`, `If`, `Format`, `Text`, `Attr`,
+`Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Memory`, `Effect`, `If`, `Format`, `Text`, `Attr`,
 `Attrs`, `Join`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `BindOption`,
 `Lazy`, `Debounce`, `Class`, `Style`, `Append`, `With`, `Without`, `Event`,
 `Ref`, `ElementRef`, `ElementByID`, `ScrollOption`, `AlignNearest`,
@@ -284,8 +284,14 @@ WAI-ARIA reads an empty value as the default, false or undefined, so
 value: `aria-busy={ strconv.FormatBool(x.Pending()) }` for `"true"` or
 `"false"`, `aria-current={ If(n == current, "page", "false") }` for a token.
 Both follow state in the browser as on the server; the generator warns about
-`aria-NAME?={ ... }`. In a `templ.Attributes` spread write the string too,
-`"aria-modal": "true"`: a `bool` there writes the bare name.
+`aria-NAME?={ ... }`, about `aria-NAME` written bare (`<span aria-hidden>`:
+write `aria-hidden="true"`) and, in a `templ.Attributes` literal written in
+the template (spread, or passed to a component), about an `aria-*` key whose
+value is `true`, `false` or an expression that is a `bool` by its operator
+(`!`, a comparison, `&&`, `||`): write the string too, `"aria-modal": "true"`
+or `"aria-busy": strconv.FormatBool(x.Pending())`, since templ writes the bare
+name for a `bool` true and nothing for false. A `templ.Attributes` built in Go
+(a variable, a function's result) is not read.
 
 templ escapes `&`, `<`, `>`, `'` and `"` in text and attribute values but
 writes a carriage return as it is, and an HTML parser reads it, alone or in a

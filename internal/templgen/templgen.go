@@ -167,6 +167,9 @@ type file struct {
 	// candidates are the if, for and switch nodes whose header reads state,
 	// which the rewrite makes blocks (blockcheck.go).
 	candidates map[parser.Node]*candidate
+	// staleReads are the values declared from state that the browser reads
+	// again, for the rewrite to warn of (staledecl.go).
+	staleReads []staleRead
 	// verdicts are the page check's of the file's pages (pagecheck.go),
 	// views the views of those that have one.
 	verdicts []Verdict

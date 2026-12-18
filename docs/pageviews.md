@@ -328,7 +328,8 @@ work may stand in it or in the components it calls: `State`, `Derived`,
 `Ref`, the storage and snapshot signals, `Effect`, `Keep`, the bindings,
 `ConfirmLeave`, every function of package `on`, a shard placed with `Defer`
 or `Lazy`, and a shard with `Live`, `Every` or `Debounce`. Each is an error
-of `templstack generate` at its line. The check follows the calls: into the
+of `templstack generate` at its line (on a page that loads the runtime, `Keep` works in
+blocks: `docs/scripts.md`, "What a block keeps when it renders again"). The check follows the calls: into the
 components of the page's package, and into the templates of the other
 packages of the module, whose package is generated for it; such a call is
 an error at the call, naming the first construct and its place:

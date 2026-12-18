@@ -130,6 +130,9 @@ Experimental. What works, each with its guide and its example
   for every page or one audience (`ui.NewEvent`, `ui.Emit`, `ui.EmitFor`,
   `on.Window(on.Event(ev, ...))`): `docs/serverevents.md`; `live`.
 - Keep through a shard's update (`Keep()`): `docs/shards.md`; `keep`.
+- Scripts of your own: what a block keeps of their marks (`Keep` in a
+  block) and one event when content is on screen (`templstack:content`):
+  `docs/scripts.md`.
 - View transitions for shards and navigations: `docs/transitions.md`;
   `transitions`.
 - Deploying: the stale-page check, one build behind one address, the

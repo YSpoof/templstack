@@ -198,8 +198,10 @@ const sameEntries = (a, b, eq = same) =>
 
 /**
  * updateRows shows the render b in the region of record, the rows rendered
- * again one by one, and reports whether it did; when it did not, the whole
- * region is to be rendered again. It does not when the number of lists
+ * again one by one, and returns what changed: { outside, rows }, whether the
+ * markup outside rows was morphed and the elements of the rows added or
+ * changed; null when it did not, and the whole region is to be rendered
+ * again. It does not when the number of lists
  * changed, a list's keys repeat, a row other than a section goes into a
  * <table> (the page's parser gives a <tr> a <tbody>, a <col> a
  * <colgroup>), the parse of a list's rows to show, in the context of the
@@ -216,13 +218,13 @@ const sameEntries = (a, b, eq = same) =>
  * record says.
  */
 export const updateRows = (record, b, env) => {
-  if (b.lists.length !== record.lists.length) return false;
+  if (b.lists.length !== record.lists.length) return null;
   const eq = remembered();
   const plans = [];
   for (const [k, list] of record.lists.entries()) {
     const old = new Map(list.rows.map((row) => [row.key, row]));
     const keys = new Set(b.lists[k].map((row) => row.key));
-    if (keys.size !== b.lists[k].length) return false;
+    if (keys.size !== b.lists[k].length) return null;
     const next = b.lists[k].map((row) => ({ row, old: old.get(row.key) }));
     for (const n of next) n.kept = n.old !== undefined && n.old.html === n.row.html && sameEntries(n.old.live, n.row.live, eq);
     plans.push({ list, next, removed: list.rows.filter((row) => !keys.has(row.key)) });
@@ -233,23 +235,23 @@ export const updateRows = (record, b, env) => {
     const fresh = next.filter((n) => !n.kept);
     if (fresh.length === 0) continue;
     const parent = parentNode(list.anchor);
-    if (localName(parent) === "table" && get(parent, "namespaceURI") === htmlNamespace && fresh.some((n) => !tableSections.has(tagOf(n.row.html)))) return false;
+    if (localName(parent) === "table" && get(parent, "namespaceURI") === htmlNamespace && fresh.some((n) => !tableSections.has(tagOf(n.row.html)))) return null;
     const nodes = env.parse(fresh.map((n) => n.row.html).join(""), parent);
     const like = list.rows[0]?.node ?? null;
-    if (nodes.length !== fresh.length || fresh.some((n, i) => !isRow(nodes[i], n.row.html, n.old?.node ?? like))) return false;
+    if (nodes.length !== fresh.length || fresh.some((n, i) => !isRow(nodes[i], n.row.html, n.old?.node ?? like))) return null;
     fresh.forEach((n, i) => (n.node = nodes[i]));
   }
   const outside = b.skeleton !== record.skeleton || !sameEntries(b.live, record.live, eq);
   const skeleton = outside ? env.parse(b.skeleton) : null;
   const focus = focusIn(env.start, env.end);
   try {
-    if (outside && !reshape(record, b, skeleton, env)) return false;
+    if (outside && !reshape(record, b, skeleton, env)) return null;
     show(record, plans, env);
   } finally {
     restoreFocus(focus);
   }
   Object.assign(record, { skeleton: b.skeleton, live: b.live });
-  return true;
+  return { outside, rows: plans.flatMap(({ next }) => next.filter((n) => !n.kept).map((n) => n.node)) };
 };
 
 /**

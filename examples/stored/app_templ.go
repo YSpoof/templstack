@@ -57,6 +57,10 @@ func Layout() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
+		templ_7745c5c3_Err = Player().Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
 		templ_7745c5c3_Err = templ_7745c5c3_Var1.Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -144,6 +148,69 @@ func Tip() templ.Component {
 	})
 }
 
+// Player is the layout's player bar: the product that plays, a Memory
+// signal that the favourites page declares under the same key. It lasts
+// until the document loads again and is stored nowhere.
+func Player() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		playing := Memory(ctx, "stored:playing", "")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<p class=\"player\">Playing: <b class=\"now\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("63f7bfba.2", playing.Get(), playing).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</b> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<button type=\"button\" class=\"play\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "63f7bfba.3", func() { playing.Set("p3") }, playing))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, ">Play p3</button></p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
 // Heart shows and toggles one product's favourite. Every heart declares the
 // same key: in the browser they are one signal.
 func Heart(id string) templ.Component {
@@ -168,32 +235,32 @@ func Heart(id string) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<button type=\"button\" data-id=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<button type=\"button\" data-id=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
+			var templ_7745c5c3_Var5 string
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/app.templ`, Line: 51, Col: 35}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/app.templ`, Line: 63, Col: 35}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\"")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "63f7bfba.2", func() { favs.Set(toggle(favs.Get(), id)) }, favs, id))
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.ClassRef(ctx, "heart", templstackref.Toggle("on", "63f7bfba.3", has(favs.Get(), id), favs, id)))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "63f7bfba.4", func() { favs.Set(toggle(favs.Get(), id)) }, favs, id))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "aria-pressed", "63f7bfba.4", pressed(favs.Get(), id), favs, id))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.ClassRef(ctx, "heart", templstackref.Toggle("on", "63f7bfba.5", has(favs.Get(), id), favs, id)))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "aria-pressed", "63f7bfba.6", pressed(favs.Get(), id), favs, id))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -207,7 +274,7 @@ func Heart(id string) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, ">♥</button>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, ">♥</button>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -242,20 +309,20 @@ func Products() templ.Component {
 			}
 		}
 		all := catalogue.Get(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<h1>Products</h1><p class=\"featured\">Featured: ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<h1>Products</h1><p class=\"featured\">Featured: ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var6 string
-		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(all[0].Name)
+		var templ_7745c5c3_Var7 string
+		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(all[0].Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/app.templ`, Line: 61, Col: 44}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/app.templ`, Line: 73, Col: 44}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, " ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, " ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -263,25 +330,25 @@ func Products() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</p><ul class=\"cards\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</p><ul class=\"cards\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, p := range all {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<li class=\"card\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<li class=\"card\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var7 string
-			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(p.Name)
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(p.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/app.templ`, Line: 64, Col: 28}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/app.templ`, Line: 76, Col: 28}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, " ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -293,12 +360,12 @@ func Products() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -330,24 +397,24 @@ func Seen(id string) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<button type=\"button\" class=\"seen\" data-id=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<button type=\"button\" class=\"seen\" data-id=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var9 string
-			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
+			var templ_7745c5c3_Var10 string
+			templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/app.templ`, Line: 73, Col: 48}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/app.templ`, Line: 85, Col: 48}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\"")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "63f7bfba.5", func() { seen.Set(true) }, seen))
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "63f7bfba.7", func() { seen.Set(true) }, seen))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -361,15 +428,15 @@ func Seen(id string) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("63f7bfba.6", If(seen.Get(), "Seen", "Mark seen"), seen).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("63f7bfba.8", If(seen.Get(), "Seen", "Mark seen"), seen).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</button>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</button>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -381,7 +448,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of app.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("63f7bfba", "[[(closed) => closed.get(), [\"sb\"]], [(closed) => () => { closed.set(true); }, [\"sb\"]], [(favs, id$1) => { const toggle = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let i = for$; let x = range$[for$]; { if ((x === id)) { return $.remove(ids, i); } } } return $.append(ids, [id]); }; return () => { favs.set(toggle(favs.get(), id$1)); }; }, [\"s[t]\", \"t\"]], [(favs, id$1) => { const has = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id)) { return true; } } } return false; }; return has(favs.get(), id$1); }, [\"s[t]\", \"t\"]], [(favs, id$2) => { const pressed = (ids, id) => { if (has(ids, id)) { return \"true\"; } return \"false\"; }; const has = (ids$1, id$1) => { for (let range$ = ids$1, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id$1)) { return true; } } } return false; }; return pressed(favs.get(), id$2); }, [\"s[t]\", \"t\"]], [(seen) => () => { seen.set(true); }, [\"sb\"]], [(seen) => $.cond(seen.get(), \"Seen\", \"Mark seen\"), [\"sb\"]]]")
-	templstackref.RegisterCaptures("63f7bfba", [][]string{{"sb"}, {"sb"}, {"s[t]", "t"}, {"s[t]", "t"}, {"s[t]", "t"}, {"sb"}, {"sb"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/stored.Products", "(() => {\nconst k0 = () => (b, v_id) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"favorites\"), \"[t]\", ([]));\no += \"<button type=\\\"button\\\" data-id=\\\"\";\no += b.esc(((id) => id)(v_id));\no += \"\\\"\";\no += b.on(\"e\", \"click\", \"63f7bfba.2\", [v_favs, v_id]);\no += b.classes(\"heart\", [[\"on\", \"63f7bfba.3\", [v_favs, v_id]]]);\no += b.attr(\"aria-pressed\", false, \"63f7bfba.4\", [v_favs, v_id]);\no += \">\\u2665</button>\";\nreturn o;\n};\nconst k1 = () => (b, v_id) => {\nlet o = \"\";\nconst v_seen = b.stored(\"t\", ((id) => (\"stored:seen:\" + id))(v_id), \"b\", (false));\no += \"<button type=\\\"button\\\" class=\\\"seen\\\" data-id=\\\"\";\no += b.esc(((id) => id)(v_id));\no += \"\\\"\";\no += b.on(\"e\", \"click\", \"63f7bfba.5\", [v_seen]);\no += \">\";\no += b.text(\"63f7bfba.6\", [v_seen]);\no += \"</button>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_all = ((catalogue) => catalogue.get())(c0);\no += \"<h1>Products</h1><p class=\\\"featured\\\">Featured: \";\no += b.esc(((all) => $.index(all, 0n).Name)(v_all));\no += \" \";\no += b.component(k0, ((all) => $.index(all, 0n).ID)(v_all));\no += \"</p><ul class=\\\"cards\\\">\";\n{\n  const s1 = ((all) => all)(v_all);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    o += \"<li class=\\\"card\\\">\";\n    o += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\n    o += \" \";\n    o += b.component(k0, ((p_ID) => p_ID)(v_p[\"ID\"]));\n    o += b.component(k1, ((p_ID) => p_ID)(v_p[\"ID\"]));\n  o += \"</li>\";\n  }\n}\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"catalogue"}, func() []any { return []any{catalogue} })
+	templstackui.RegisterScript("63f7bfba", "[[(closed) => closed.get(), [\"sb\"]], [(closed) => () => { closed.set(true); }, [\"sb\"]], [(playing) => playing.get(), [\"st\"]], [(playing) => () => { playing.set(\"p3\"); }, [\"st\"]], [(favs, id$1) => { const toggle = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let i = for$; let x = range$[for$]; { if ((x === id)) { return $.remove(ids, i); } } } return $.append(ids, [id]); }; return () => { favs.set(toggle(favs.get(), id$1)); }; }, [\"s[t]\", \"t\"]], [(favs, id$1) => { const has = (ids, id) => { for (let range$ = ids, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id)) { return true; } } } return false; }; return has(favs.get(), id$1); }, [\"s[t]\", \"t\"]], [(favs, id$2) => { const pressed = (ids, id) => { if (has(ids, id)) { return \"true\"; } return \"false\"; }; const has = (ids$1, id$1) => { for (let range$ = ids$1, for$ = 0n; for$ < range$.length; for$++) { let x = range$[for$]; { if ((x === id$1)) { return true; } } } return false; }; return pressed(favs.get(), id$2); }, [\"s[t]\", \"t\"]], [(seen) => () => { seen.set(true); }, [\"sb\"]], [(seen) => $.cond(seen.get(), \"Seen\", \"Mark seen\"), [\"sb\"]]]")
+	templstackref.RegisterCaptures("63f7bfba", [][]string{{"sb"}, {"sb"}, {"st"}, {"st"}, {"s[t]", "t"}, {"s[t]", "t"}, {"s[t]", "t"}, {"sb"}, {"sb"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/stored.Products", "(() => {\nconst k0 = () => (b, v_id) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"favorites\"), \"[t]\", ([]));\no += \"<button type=\\\"button\\\" data-id=\\\"\";\no += b.esc(((id) => id)(v_id));\no += \"\\\"\";\no += b.on(\"e\", \"click\", \"63f7bfba.4\", [v_favs, v_id]);\no += b.classes(\"heart\", [[\"on\", \"63f7bfba.5\", [v_favs, v_id]]]);\no += b.attr(\"aria-pressed\", false, \"63f7bfba.6\", [v_favs, v_id]);\no += \">\\u2665</button>\";\nreturn o;\n};\nconst k1 = () => (b, v_id) => {\nlet o = \"\";\nconst v_seen = b.stored(\"t\", ((id) => (\"stored:seen:\" + id))(v_id), \"b\", (false));\no += \"<button type=\\\"button\\\" class=\\\"seen\\\" data-id=\\\"\";\no += b.esc(((id) => id)(v_id));\no += \"\\\"\";\no += b.on(\"e\", \"click\", \"63f7bfba.7\", [v_seen]);\no += \">\";\no += b.text(\"63f7bfba.8\", [v_seen]);\no += \"</button>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_all = ((catalogue) => catalogue.get())(c0);\no += \"<h1>Products</h1><p class=\\\"featured\\\">Featured: \";\no += b.esc(((all) => $.index(all, 0n).Name)(v_all));\no += \" \";\no += b.component(k0, ((all) => $.index(all, 0n).ID)(v_all));\no += \"</p><ul class=\\\"cards\\\">\";\n{\n  const s1 = ((all) => all)(v_all);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_p = s1[i1];\n    o += \"<li class=\\\"card\\\">\";\n    o += b.esc(((p_Name) => p_Name)(v_p[\"Name\"]));\n    o += \" \";\n    o += b.component(k0, ((p_ID) => p_ID)(v_p[\"ID\"]));\n    o += b.component(k1, ((p_ID) => p_ID)(v_p[\"ID\"]));\n  o += \"</li>\";\n  }\n}\no += \"</ul>\";\nreturn o;\n}, [\"q\"]];\n})()", "($q) => {\nreturn [[0, []]];\n}", []string{"catalogue"}, func() []any { return []any{catalogue} })
 }

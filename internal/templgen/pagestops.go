@@ -106,6 +106,7 @@ var stopClasses = []struct{ class, format string }{
 	{"query", fmt.Sprintf(stopDeclaredBlock, "QueryFlag")},
 	{"storage", fmt.Sprintf(stopDeclaredBlock, "LocalStorage")},
 	{"storage", fmt.Sprintf(stopDeclaredBlock, "SessionStorage")},
+	{"storage", fmt.Sprintf(stopDeclaredBlock, "Memory")},
 	{"snapshot", fmt.Sprintf(stopDeclaredBlock, "Snapshot")},
 	{"rowState", stopRowState},
 	{"declared", stopDeclared},

@@ -37,7 +37,7 @@ func ScrollOption() {}
 var (
 	Keep, Lazy, ParseDecimal, ParseInt int
 	ParsedInt, Query, QueryFlag, Ref   int
-	SessionStorage, Smooth             int
+	SessionStorage, Smooth, Memory     int
 	AlignNearest, AlignStart           int
 )
 

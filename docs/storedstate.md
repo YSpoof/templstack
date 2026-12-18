@@ -2,7 +2,9 @@
 
 A signal whose value lives in the browser's storage: `LocalStorage` for
 `localStorage`, which lasts until the visitor clears it, `SessionStorage` for
-the tab's `sessionStorage`, which lasts as long as the tab. Signals in general
+the tab's `sessionStorage`, which lasts as long as the tab; and `Memory`,
+which keeps it in no storage, only until the document loads again (State a
+layout and its pages share). Signals in general
 are in `docs/reactivity.md`; the other signal whose truth is in the browser is
 URL state (`docs/urlstate.md`). The example is `examples/stored`.
 
@@ -96,6 +98,53 @@ per item, `SessionStorage(ctx, "lead:sent:"+post.ID, false)`; one that breaks
 the rule fails the render, naming the function and the key. Every
 declaration that computes the same key is the same signal. Never build it
 from a request parameter unchecked (What it is not for).
+
+## State a layout and its pages share
+
+`Memory(ctx, key, initial)` has the call, the key rule, the types, the limits
+and the handlers of the two others, and keeps its value in no storage: in the
+browser's memory, for the document. Every declaration of its key in a layout,
+a page or a component is one signal until the document loads again: a
+navigation the browser renders, one the server answers in place, and a body
+swap after the layout changed keep it; a reload or a new tab starts from
+`initial`. Nothing is written to `localStorage` or `sessionStorage`, and other
+tabs never see it. Its keys are its own: `Memory(ctx, "playing", "")` and
+`SessionStorage(ctx, "playing", "")` are two signals. It is for client-only
+state that a layout holds and its pages read, such as the track that plays or
+a sidebar's open flag. The layout's player marks the playing track; a page's
+rows compare against it:
+
+```templ
+templ Player() {
+	{{ playing := Memory(ctx, "playing", "") }}
+	<p class="player">Playing: { playing.Get() }</p>
+}
+
+//templstack:page
+templ Tracks() {
+	{{ playing := Memory(ctx, "playing", "") }}
+	for _, t := range tracks.Get(ctx) {
+		<li>
+			{ t.Title }
+			if playing.Get() == t.ID {
+				<b>playing</b>
+			}
+			<button { on.Click(func() { playing.Set(t.ID) })... }>Play</button>
+		</li>
+	}
+}
+```
+
+The server renders `initial`, and only the browser sets it (`Set` during a
+render panics); no answer of the server sets it. A page that the browser
+renders shows the current value from its first paint: the view renders
+`initial`, as the server does, and the bind writes the current value in the
+swap's task; so does a page that the server answers in place. A document load
+starts from `initial`, so nothing flashes and `data-templstack-stored` needs
+no style for it. A page that declares the key with another type reads its own
+`initial`. A shard takes it as an argument only when placed with `Defer` or
+`Lazy`, as the storage signals (Shards). Without JavaScript it shows
+`initial`; a page marked `csr=false` cannot declare it.
 
 ## Writing
 

@@ -13,7 +13,7 @@ import { documentNavigation } from "./navigateDocument.js";
 import { call, commentNode, elementNode, firstChild, get, insertBefore, isHtmlNoscript, listen, localName, nextSibling, nodeType, ownerDocument, parentNode, removeChild, setAttribute, textNode } from "./dom.js";
 import { bindElement, readBuild, readContentName, readDev, readToken, readWorker } from "./bind.js";
 import { bindEffect } from "./effectMarker.js";
-import { announce, documentOf, windowOf } from "./appEvents.js";
+import { announce, announceContent, documentOf, windowOf } from "./appEvents.js";
 import { markCurrent } from "./current.js";
 import { observeLink } from "./prefetch.js";
 import { readShardMarker } from "./shardMarker.js";
@@ -341,7 +341,9 @@ const bindShard = (start, spec, ctx) => {
   const place = (nodes, signalTable, token, again) => {
     forget();
     show(nodes, signalTable, {}, token, again);
-    announce(start, "templstack:shard", { name, instance, elements: elements() });
+    const shown = elements();
+    announce(start, "templstack:shard", { name, instance, elements: shown });
+    announceContent(start, "shard", shown);
   };
 
   let first = true;
@@ -618,6 +620,7 @@ export const boot = async (document, load = loader(document)) => {
   // to input now: the attribute, and templstack:ready once per document.
   if (root !== null) setAttribute(root, "data-templstack", "ready");
   announce(document, "templstack:ready");
+  announceContent(document, "ready", [get(document, "body")].filter(Boolean));
   // The service worker of ui.ServiceWorker: only a page that announces it
   // loads the module, which registers after the page's load event.
   if (readWorker(document) !== null) {

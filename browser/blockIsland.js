@@ -103,8 +103,9 @@ export const viewSlots = (ctx, url = null) => {
     /** queryFlag is QueryFlag: whether the URL's query holds key. */
     queryFlag: (b, key) => declare("b", readFlag(query, key), ["q", key, false, "flag"]),
     /**
-     * stored is LocalStorage (kind l) or SessionStorage (kind t): the view
-     * renders initial, as the server does; the bind reads storage.
+     * stored is LocalStorage (kind l), SessionStorage (kind t) or Memory
+     * (kind m): the view renders initial, as the server does; the bind
+     * reads storage.
      */
     stored(b, kind, key, typeText, initial) {
       if (!storageKinds.includes(kind) || !isStorageKey(key)) throw new Error(`storage signal ${JSON.stringify([kind, key])}`);

@@ -8,7 +8,9 @@
 import { readBuild, readDev, readFrame, readHead, readToken, readVisitor } from "./bind.js";
 import { parseReady } from "./parsePage.js";
 import { clearMark, markLinks, setMark, showing } from "./current.js";
-import { call, get, parseUrl, getAttribute, has, hasAttribute } from "./dom.js";
+import { call, elementNode, get, parseUrl, getAttribute, has, hasAttribute, nodeType } from "./dom.js";
+import { announceContent } from "./appEvents.js";
+import { between } from "./rerender.js";
 import { navigateWith } from "./expr.js";
 import { createPrefetch, forgetPages, preloadOf } from "./prefetch.js";
 import { mayLeave as leaveAllowed, resumeGuard } from "./guard.js";
@@ -523,11 +525,18 @@ export const createPages = (document, startPage, driver, patterns, { views: view
    * "none" for a change of URL state alone) and who rendered it (render:
    * "browser" for a page its view rendered, "none" for a change of URL
    * state alone, else "server"); a refresh of the page says so (refresh
-   * true).
+   * true). Then templstack:content lists what was swapped: the region's
+   * top-level elements, or the body; a change of URL state alone swapped
+   * nothing (the blocks it renders again tell so themselves).
    */
   let shownRender = "server";
-  const announce = (address, swap, refresh = false) =>
+  const announce = (address, swap, refresh = false) => {
     call(document, "dispatchEvent", new window.CustomEvent("templstack:navigate", { detail: { url: address.href, driver, swap, render: swap === "none" ? "none" : shownRender, ...(refresh ? { refresh } : {}) } }));
+    if (swap === "none") return;
+    const region = swap === "page" ? regionOf(document) : null;
+    const swapped = region === null ? [get(document, "body")] : between(region.start, region.end);
+    announceContent(document, "navigate", (swapped ?? []).filter((n) => nodeType(n) === elementNode));
+  };
 
   const scrollToFragment = (url) => {
     const element = call(document, "getElementById", fragmentId(url.hash));

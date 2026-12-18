@@ -1,0 +1,32 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// BlockLocals declares, inside a block over n, values computed from n
+// (steps_test.go): the block computes them again at each render, so they
+// follow n on the server and in the browser alike.
+templ BlockLocals(n0 int) {
+	{{ n := State(ctx, n0) }}
+	if n.Get() > 0 {
+		{{ twice := n.Get() * 2 }}
+		{{ size := If(n.Get() > 2, "big", "small") }}
+		{{ more := twice + 1 }}
+		<p>{ twice } { size } { more }</p>
+	}
+}
+
+// BlockLocalsCalled calls, inside a block over n, a component that
+// declares a value from n in its own body (steps_test.go): the block
+// renders that body again, so the value follows n on both sides.
+templ BlockLocalsCalled(n0 int) {
+	{{ n := State(ctx, n0) }}
+	if n.Get() > 0 {
+		@blockLocal(n)
+	}
+}
+
+// blockLocal declares twice from n at the top of its body.
+templ blockLocal(n Signal[int]) {
+	{{ twice := n.Get() * 2 }}
+	<p>{ twice }</p>
+}

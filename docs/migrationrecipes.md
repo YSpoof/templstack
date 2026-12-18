@@ -594,3 +594,31 @@ with hostile data. What does not work:
   templ.Component`).
 - A data block inside `ui.Head`: refused, since a head that differs from page to page makes every navigation a
   document load; search engines read JSON-LD in the body.
+
+### 3.22 Marks a script sets on rows
+
+A script marks a row of a list that follows state (a "playing" class, a progress attribute); the next render of
+the block removes the mark, because the morph makes the row equal to its render. Two ways keep the mark:
+
+- (a) Put the mark in state: `{{ playing := State(ctx, "") }}`, the row writes `{ Class("track", "playing",
+  playing.Get() == t.ID)... }`, and the script (or a handler) sets the state; the mark is then part of the render, on
+  the server too.
+- (b) Keep what the script wrote: `<li data-templstack-key={ t.ID } class="track" { Keep("class")... }>`, or
+  `Keep("data-progress")` for an attribute. The row needs a key; the listed attributes survive the block's renders
+  (a row that changed, the whole region rendered again, rows reordered), every other attribute the script set is removed,
+  a row with a new key is a new element without the mark. `Keep("class")` keeps the whole `class`: a class the render
+  adds does not show; write the mark as a `data-*` name when the render also changes `class`.
+
+A library that moves rows or adds elements of its own inside them (drag and drop) is kept in a shard
+(`docs/shards.md`). The rules, and what they cost: `docs/scripts.md`, "What a block keeps when it renders again".
+
+### 3.23 Client-only state a layout and its pages share
+
+Before: the layout kept it in `LiveState` or a ctx value, which the page cannot read (`stopCtx`, `packageVar`), or both
+declared `SessionStorage(ctx, "playing", "")`, which persists it.
+
+After: declare `Memory(ctx, "playing", "")` with the same constant key in the layout and in each page or component that
+reads it: one signal for the document, set by handlers only, kept across navigations until the document loads again,
+stored nowhere. The server renders `initial`; a page the browser renders shows the current value from its first paint.
+Keep `LocalStorage`/`SessionStorage` for values that must survive a reload, a resource for the server's truth
+(`docs/storedstate.md`, "State a layout and its pages share").

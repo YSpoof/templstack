@@ -1,0 +1,72 @@
+// github.com/yspoof/templstack/internal/templgen/testdata/memorystate.Album
+(() => {
+const k0 = () => (b) => {
+let o = "";
+const v_playing = b.stored("m", ("playing"), "t", (""));
+o += b.block("e18bbcd8.7", [v_playing]);
+return o;
+};
+return [() => (b) => {
+let o = "";
+o += "<h1>album</h1>";
+o += b.component(k0);
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/memorystate.Seen
+(() => {
+return [(c0) => (b) => {
+let o = "";
+const v_seen = b.stored("m", ((id) => ("seen:" + id))(c0), "b", (false));
+o += "<button type=\"button\"";
+o += b.on("e", "click", "e18bbcd8.4", [v_seen]);
+o += ">seen</button> ";
+o += b.block("e18bbcd8.8", [v_seen]);
+return o;
+}, ["t"]];
+})();
+((c0, $q) => {
+return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/memorystate.Tracks
+(() => {
+const k0 = () => (b) => {
+let o = "";
+const v_playing = b.stored("m", ("playing"), "t", (""));
+o += b.block("e18bbcd8.7", [v_playing]);
+return o;
+};
+return [() => (b) => {
+let o = "";
+const v_playing = b.stored("m", ("playing"), "t", (""));
+const v_label = b.derived("e18bbcd8.0", [v_playing]);
+o += "<p>";
+o += b.text("e18bbcd8.1", [v_label]);
+o += "</p><ul>";
+{
+  const s1 = (["t6", "t7"]);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_t = s1[i1];
+    o += "<li>";
+    o += b.esc(((t) => t)(v_t));
+    o += " ";
+    o += b.block("e18bbcd8.6", [v_playing, v_t]);
+    o += "<button type=\"button\"";
+    o += b.on("e", "click", "e18bbcd8.2", [v_playing, v_t]);
+  o += ">play</button></li>";
+  }
+}
+o += "</ul>";
+o += b.component(k0);
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+

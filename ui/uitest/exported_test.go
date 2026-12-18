@@ -38,6 +38,7 @@ var exported = []string{
 	"Client struct",
 	"Client.Call func(proc any, args ...any) *Answer",
 	"Client.Cookie func(name string) string",
+	"Client.DirectHook func(page string, form any, hook string, body any) *Answer",
 	"Client.Do func(r *http.Request) *Answer",
 	"Client.From func(origin string) *Client",
 	"Client.Get func(path string) *Answer",

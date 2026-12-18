@@ -7,6 +7,5 @@ import "strconv"
 //
 //templstack:page
 templ ReadsDependent() {
-	{{ n := Count.Get(ctx) }}
-	<p>{ strconv.Itoa(len(Rows.Get(ctx, n%5))) }</p>
+	<p>{ strconv.Itoa(len(Rows.Get(ctx, Count.Get(ctx)%5))) }</p>
 }

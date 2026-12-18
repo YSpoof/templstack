@@ -1,0 +1,11 @@
+package refused
+
+import . "github.com/yspoof/templstack/rx"
+
+// Memory uses one construct that needs the runtime.
+//
+//templstack:page csr=false
+templ MemoryPage() {
+	{{ m := Memory(ctx, "m", "") }}
+	<p>{ m.Get() }</p>
+}

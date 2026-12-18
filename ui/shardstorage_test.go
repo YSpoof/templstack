@@ -40,11 +40,14 @@ func renderErr(c func(ctx context.Context) templ.Component) error {
 // Component"; Defer and Lazy render the fallback.
 func TestShardStorageArgument(t *testing.T) {
 	withTokens(t, false)
-	err := renderErr(func(ctx context.Context) templ.Component {
-		return storageGrid.Component(rx.SessionStorage(ctx, "favs", []string{}))
-	})
-	if err == nil || !strings.Contains(err.Error(), `ui: shard "uiStorageTest.grid": argument 1 is a LocalStorage or SessionStorage signal, whose value only the browser knows; place the shard with Defer or Lazy`) {
-		t.Errorf("Component: %v", err)
+	for _, declare := range []func(ctx context.Context) rx.Signal[[]string]{
+		func(ctx context.Context) rx.Signal[[]string] { return rx.SessionStorage(ctx, "favs", []string{}) },
+		func(ctx context.Context) rx.Signal[[]string] { return rx.Memory(ctx, "favs", []string{}) },
+	} {
+		err := renderErr(func(ctx context.Context) templ.Component { return storageGrid.Component(declare(ctx)) })
+		if err == nil || !strings.Contains(err.Error(), `ui: shard "uiStorageTest.grid": argument 1 is a LocalStorage, SessionStorage or Memory signal, whose value only the browser knows; place the shard with Defer or Lazy`) {
+			t.Errorf("Component: %v", err)
+		}
 	}
 	ctx := NewContext(context.Background())
 	favs := rx.LocalStorage(ctx, "favs", []string{})

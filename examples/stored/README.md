@@ -1,7 +1,8 @@
 # Stored state
 
 `LocalStorage` declares a signal whose value lives in the browser's
-`localStorage`, `SessionStorage` one in the tab's `sessionStorage`. The
+`localStorage`, `SessionStorage` one in the tab's `sessionStorage`, `Memory`
+one in the document's memory alone, shared by the layout and its pages. The
 server never knows the value: it renders the initial one, and the browser
 shows the stored one as soon as the page is bound. Here: favourites of a
 visitor without an account, a heart on every card, and a tip closed for the
@@ -21,7 +22,9 @@ in this tab, also after a reload, and shows again in a new tab. "Mark seen"
 on a card stays for the tab too: one key per product (`stored:seen:p1`),
 computed at render from its id. In the
 developer tools, Application, Local storage: the key `favorites` holds a
-plain JSON array of ids.
+plain JSON array of ids. "Play p3" in the player bar sets a `Memory` signal:
+"Favourites" shows it from its first paint; a reload starts again from
+nothing, and no storage holds it.
 
 - `app.templ`: the layout, with the style that hides the hearts and the tip
   until the runtime has read storage (`html:not([data-templstack-stored])`),
@@ -35,7 +38,8 @@ plain JSON array of ids.
 - `stored_test.go`: what the server renders, the grid for stored ids, and
   the procedure's checks.
 - `stored_e2e_test.go`: Chrome with two tabs, storage seeded before the page
-  loads, and storage blocked.
+  loads, and storage blocked; `memory_e2e_test.go`: the player's `Memory`
+  signal on a page reached by a navigation in place.
 
 The stored ids are the visitor's input wherever the server receives them:
 the grid and the procedure ignore unknown ids and count each once. Read

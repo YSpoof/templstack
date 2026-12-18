@@ -31,6 +31,7 @@ templ Layout() {
 		<body>
 			<nav><a href="/">Products</a> · <a href="/favorites">Favourites</a></nav>
 			@Tip()
+			@Player()
 			{ children... }
 		</body>
 	</html>
@@ -41,6 +42,17 @@ templ Tip() {
 	{{ closed := SessionStorage(ctx, "stored:tipClosed", false) }}
 	<p class="tip" hidden?={ closed.Get() }>
 		Tap a heart to keep a product. <button type="button" class="close" { on.Click(func() { closed.Set(true) })... }>Got it</button>
+	</p>
+}
+
+// Player is the layout's player bar: the product that plays, a Memory
+// signal that the favourites page declares under the same key. It lasts
+// until the document loads again and is stored nowhere.
+templ Player() {
+	{{ playing := Memory(ctx, "stored:playing", "") }}
+	<p class="player">
+		Playing: <b class="now">{ playing.Get() }</b>
+		<button type="button" class="play" { on.Click(func() { playing.Set("p3") })... }>Play p3</button>
 	</p>
 }
 

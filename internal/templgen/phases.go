@@ -48,6 +48,7 @@ func rewriteAll(list []*file, pkg *gosrc.Package, pkgPath string, key func(*file
 func (r *rewriter) buildBlocks() {
 	if r.clean {
 		r.edits = append(r.edits, r.blocks()...)
+		r.warnStale()
 	}
 }
 

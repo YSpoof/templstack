@@ -316,7 +316,7 @@ made is not sent to the server, kept in a snapshot or carried by
 | a page's view only: a resource, a procedure or a shard (`Refresh` in a handler, `Pending`, `Failed`; reaching every instance of the shard on the page, the islands the view placed included), read in `{{ }}`, an expression or a handler | `PageResources`, `PageProcedures`, `PageShardHandles` |
 | a page's view only: the page's parameters of type string, int, []string or *string | `PageParams` |
 | a page's view only: `Query` and `QueryFlag` at page level (the first render starts from the destination URL's query) | `PageQuery` |
-| a page's view only: `LocalStorage`, `SessionStorage` and `Snapshot` at page level (rendered with their initial, restored at the bind) | `PageStorage` |
+| a page's view only: `LocalStorage`, `SessionStorage`, `Memory` and `Snapshot` at page level (rendered with their initial, restored at the bind) | `PageStorage` |
 | a page's view only: a shard placed with `Component`, `Defer` or `Lazy` outside blocks, declared in the page's package or another of the module with a constant name and options (`ui.Debounce`, `ui.Every`, `ui.Live`), its fallback `nil` or a component call | `PageIslands`, `PageForeignIslands` |
 | a page's view only: `@ui.Head() { ... }` (here or in a component of any package of the module) with `title`, descriptive `meta` and `link` elements whose `name`/`property`/`itemprop`/`rel`/`as` are constants; `if`/`for`/`switch` that read no state among them | `PageHead`, `PageHeadTitle` |
 
@@ -346,7 +346,7 @@ app.templ:12:3: warning: reads state but is rendered once on the server; the bro
 | `ctx` other than as the first argument of a call of the framework's module | f(ctx) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server |
 | `ui.Request(ctx)`, `ui.Cookie(ctx, …)`, `ui.Flashed(ctx)`, `ui.Session(ctx)` and a value of the request (URL, query, header) | ui.Request(ctx).URL.Path reads the request: take the path from the page's parameters, the query from URL state (Query), cookies, headers, the session or the viewer from a resource; or mark the component //templstack:server |
 | a `Derived` that reads no state, or outside `{{ d := Derived(ctx, expr) }}` | declares a derived value that reads no state: write {{ x := expr }}; declares a derived value |
-| `Query`, `QueryFlag`, `LocalStorage`, `SessionStorage`, `Snapshot` declared inside | declares Query inside a block, which renders again in the browser: declare it at page level |
+| `Query`, `QueryFlag`, `LocalStorage`, `SessionStorage`, `Memory`, `Snapshot` declared inside | declares Query inside a block, which renders again in the browser: declare it at page level |
 | `State` or `Ref` inside a shard (also in a component the block calls), or in a row without a key | declares state inside a shard; ... in a row whose element has no data-templstack-key or id |
 | a component of another module (another `go.mod`, the framework's packages) | calls X, a component of another module |
 | a component of another package of the module whose package does not generate | calls X, whose package does not generate: ERROR |

@@ -14,6 +14,7 @@ import { parseRendered } from "./shardRequest.js";
 import { between, rerender } from "./rerender.js";
 import { bind, check, isIdentity, lookup, own, readsKept } from "./wire.js";
 import { reportSkipped } from "./signalTable.js";
+import { blockShown } from "./appEvents.js";
 import { asRendered, attach, rowsInPlace, rowsRecord, updateRows } from "./blockRows.js";
 
 export const blockStart = "ts% ";
@@ -110,6 +111,17 @@ export const checkView = (ctx, check, importView) =>
   );
 
 /**
+ * shownElements returns the elements a render of the block between start
+ * and end showed anew, for templstack:content (appEvents.js blockShown):
+ * the rows it added or changed, and the region's top-level elements when
+ * the markup outside rows, or the whole region, was rendered. An untouched
+ * row is not listed: its element, and what a script did to it, stay. The
+ * other choice would be the region's top-level elements on every render: a
+ * script's setUp(root) would then run over every row each time.
+ */
+const shownElements = (start, end, { outside, rows }) => [...(outside ? (between(start, end) ?? []).filter((n) => nodeType(n) === elementNode) : []), ...rows];
+
+/**
  * bindBlock sets up the block that starts at the comment start; spec is its
  * "REF PAYLOAD". walk is the runtime's walk, which binds a region. It returns
  * the node the walk continues after: the end comment, since the content is
@@ -194,7 +206,8 @@ export const bindBlock = (start, spec, ctx, walk) => {
     };
     /**
      * whole shows the render b in the whole region, as a shard's answer is
-     * shown (rerender.js), and records its rows. A render whose rows the
+     * shown (rerender.js), records its rows and returns whether it did so
+     * (not when its flat render threw). A render whose rows the
      * parser moves is made again flat, before anything is bound: a row's
      * markers name its own live list, which the region's walk cannot reach.
      */
@@ -202,7 +215,7 @@ export const bindBlock = (start, spec, ctx, walk) => {
       let nodes = parse(b.html);
       if (!flat && moved(!rowsInPlace(nodes, b, ctx.token))) {
         b = render(null);
-        if (b === null) return;
+        if (b === null) return false;
         nodes = parse(b.html);
       }
       repeatedReported = false;
@@ -223,6 +236,7 @@ export const bindBlock = (start, spec, ctx, walk) => {
           if (!flat && !moved(next.misplaced)) record = attach(next, b);
         },
       });
+      return true;
     };
     // What the rows rendered one by one need (blockRows.js updateRows).
     const rows = { parse, walk, ctx, start, end, options };
@@ -256,12 +270,17 @@ export const bindBlock = (start, spec, ctx, walk) => {
         if (b === null) return;
         untracked(() => {
           repeatedReported = false;
+          let changes = null;
           try {
-            if (record !== null && updateRows(record, b, rows)) return;
+            if (record !== null) changes = updateRows(record, b, rows);
           } catch (error) {
             console.error(`templstack: ${label} could not be updated in place; its content is replaced`, error);
           }
-          whole(b);
+          changes ??= { outside: whole(b), rows: [] };
+          // A first run's render is part of the content just bound, which
+          // the event of that moment lists (ready, navigate, shard, or the
+          // block around).
+          if (!initial) blockShown(shownElements(start, end, changes));
         });
       },
       label,

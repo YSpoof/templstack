@@ -15,6 +15,7 @@ import (
 	templstackr_guarded "github.com/yspoof/templstack/internal/coherence/pages/view/guarded"
 	_ "github.com/yspoof/templstack/internal/coherence/pages/view/guarded/secret"
 	templstackr_params__text__number "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number"
+	templstackr_player "github.com/yspoof/templstack/internal/coherence/pages/view/player"
 	templstackui "github.com/yspoof/templstack/ui/gen"
 )
 
@@ -231,6 +232,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 			return templstackui.NoPage()
 		}
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_params__text__number.PageParams(templstackP1, templstackP2, templstackP3)))
+	}, nil))
+	templstackPage(templstackMux, "GET /player/tracks", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_player.Layout(), templstackui.PageRegion(templstackr_player.PageTracks())))
 	}, nil))
 	templstackPage(templstackMux, "GET /procedures", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageProcedures()))
@@ -519,6 +523,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/otherstops",
 		"/packages",
 		"/params/{}/{}/{...}",
+		"/player/tracks",
 		"/procedures",
 		"/query",
 		"/raw",
@@ -581,6 +586,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/packages":                 "github.com/yspoof/templstack/internal/coherence/pages/view.PackageComponents",
 		"/params/{s}/{n}":           "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams",
 		"/params/{s}/{n}/{tags...}": "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number.PageParams",
+		"/player/tracks":            "github.com/yspoof/templstack/internal/coherence/pages/view/player.PageTracks",
 		"/procedures":               "github.com/yspoof/templstack/internal/coherence/pages/view.PageProcedures",
 		"/query":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageQuery",
 		"/raw":                      "github.com/yspoof/templstack/internal/coherence/pages/view.RawCase",

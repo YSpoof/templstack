@@ -1,0 +1,69 @@
+package memorystate
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Tracks reads the layout's key: a derived label, the rows of a block
+// that mark the track that plays, a handler that plays one, and the
+// component nowPlaying, which declares the key again.
+//
+//templstack:page
+templ Tracks() {
+	{{ playing := Memory(ctx, "playing", "") }}
+	{{ label := Derived(ctx, "now: "+playing.Get()) }}
+	<p>{ label.Get() }</p>
+	<ul>
+		for _, t := range []string{"t6", "t7"} {
+			<li>
+				{ t }
+				if playing.Get() == t {
+					<b>playing</b>
+				}
+				<button type="button" { on.Click(func() { playing.Set(t) })... }>play</button>
+			</li>
+		}
+	</ul>
+	@nowPlaying()
+}
+
+// Album is a second page that calls nowPlaying.
+//
+//templstack:page
+templ Album() {
+	<h1>album</h1>
+	@nowPlaying()
+}
+
+// nowPlaying declares the key again: one signal with the layout's and the
+// page's.
+templ nowPlaying() {
+	{{ playing := Memory(ctx, "playing", "") }}
+	if playing.Get() != "" {
+		<p>{ playing.Get() } plays</p>
+	}
+}
+
+// Seen declares a key computed from its parameter.
+//
+//templstack:page
+templ Seen(id string) {
+	{{ seen := Memory(ctx, "seen:"+id, false) }}
+	<button type="button" { on.Click(func() { seen.Set(true) })... }>seen</button>
+	if seen.Get() {
+		<p>seen</p>
+	}
+}
+
+// Stopped declares Memory inside a block, which renders again in the
+// browser: the page has no view.
+//
+//templstack:page
+templ Stopped() {
+	{{ open := State(ctx, false) }}
+	if open.Get() {
+		{{ late := Memory(ctx, "late", 0) }}
+		<p>{ late.Get() }</p>
+	}
+}

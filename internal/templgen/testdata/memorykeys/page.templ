@@ -1,0 +1,12 @@
+package memorykeys
+
+import . "github.com/yspoof/templstack/rx"
+
+// Keys declares Memory with constant keys outside the storage key rule.
+//
+//templstack:page
+templ Keys() {
+	{{ a := Memory(ctx, "templstack:x", 0) }}
+	{{ b := Memory(ctx, "a b", "") }}
+	<p>{ a.Get() } { b.Get() }</p>
+}

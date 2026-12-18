@@ -8,13 +8,15 @@ import (
 
 // Favorites is the page for /favorites: the grid of favourites, deferred so
 // its request carries the stored ids, and a button that sends them to the
-// server and clears the key.
+// server and clears the key. It shows what the layout's player plays.
 //
 //templstack:page
 templ Favorites() {
 	{{ favs := LocalStorage(ctx, "favorites", []string{}) }}
 	{{ saved := State(ctx, "") }}
+	{{ playing := Memory(ctx, "stored:playing", "") }}
 	<h1>Favourites</h1>
+	<p class="pagePlaying">{ playing.Get() }</p>
 	@grid.Defer(favs, GridLoading())
 	<button type="button" class="sync" { on.Click(func() { saved.Set(syncFavorites.Call(favs.Get())); favs.Set([]string{}) })... } disabled?={ len(favs.Get()) == 0 }>Save to my account</button>
 	<button type="button" class="refresh" { on.Click(func() { ui.RefreshPage() })... }>Refresh</button>

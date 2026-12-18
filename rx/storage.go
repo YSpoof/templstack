@@ -32,7 +32,19 @@ func SessionStorage[T any](ctx context.Context, key string, initial T) Signal[T]
 	return storage(ctx, "SessionStorage", "t", key, initial)
 }
 
-// storage declares a storage signal for fn of kind ("l", "t"): the key
+// Memory is LocalStorage kept in no storage, for client-only state that a
+// layout and its pages share, such as the track that plays: every
+// declaration of key in a document (layouts, pages, components) is one
+// signal, whose value lasts until the document loads again. It survives
+// every navigation without a document load, also one whose page the server
+// renders; nothing is written to localStorage or sessionStorage. The server
+// renders initial, and only the browser sets it: in an event handler or an
+// Effect. Its keys are not those of the two storage kinds.
+func Memory[T any](ctx context.Context, key string, initial T) Signal[T] {
+	return storage(ctx, "Memory", "m", key, initial)
+}
+
+// storage declares a storage signal for fn of kind ("l", "t", "m"): the key
 // rule, the type and size of initial, the agreement of the render's
 // declarations of key, and the binding [kind, key].
 func storage[T any](ctx context.Context, fn, kind, key string, initial T) Signal[T] {

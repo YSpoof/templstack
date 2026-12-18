@@ -48,7 +48,6 @@ func PageReads() templ.Component {
 		}
 		size := State(ctx, 1+1)
 		label := "a&b"
-		more := size.Get() * 2
 		echo := Echo.Get(ctx, label, size.Get())
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {
@@ -57,7 +56,7 @@ func PageReads() templ.Component {
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(echo)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/reads.templ`, Line: 19, Col: 10}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/reads.templ`, Line: 18, Col: 10}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -67,7 +66,7 @@ func PageReads() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("5b393407.0", strconv.Itoa(len(Rows.Get(templstackref.Consumed(ctx), more))), Rows, more).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("5b393407.0", strconv.Itoa(len(Rows.Get(templstackref.Consumed(ctx), size.Get()*2))), Rows, size).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -105,7 +104,7 @@ func PageReads() templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(r.ID).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/reads.templ`, Line: 25, Col: 33}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/reads.templ`, Line: 24, Col: 33}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
@@ -118,7 +117,7 @@ func PageReads() templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(r.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/reads.templ`, Line: 25, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/coherence/pages/view/reads.templ`, Line: 24, Col: 45}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -155,7 +154,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of reads.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("5b393407", "[[(Rows, more) => $.itoa($.length(Rows.get(more))), [\"q\", \"i\"]], [(Rows) => $.itoa($.length(Rows.get(2n))), [\"q\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((Count) => (Count.get() > 40n))(c0)) {\no += \"<p>many</p>\";\n}\nreturn o;\n}, [\"q\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((Rows, size) => Rows.get(size.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    b.row(o.length, ((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((r_Title) => r_Title)(v_r[\"Title\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\", \"si\"]]]")
-	templstackref.RegisterCaptures("5b393407", [][]string{{"q", "i"}, {"q"}, {"q"}, {"q", "si"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageReads", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_size = b.state(\"i\", (2n));\nconst v_label = (\"a&b\");\nconst v_more = ((size) => $.mul(size.get(), 2n))(v_size);\nconst v_echo = ((Echo, label, size) => Echo.get(label, size.get()))(c0, v_label, v_size);\no += \"<p>\";\no += b.esc(((echo) => echo)(v_echo));\no += \" \";\no += b.text(\"5b393407.0\", [c1, v_more]);\no += \"</p>\";\no += b.block(\"5b393407.2\", [c2]);\no += \"<ul>\";\no += b.block(\"5b393407.3\", [c1, v_size]);\no += \"</ul><p>\";\no += b.text(\"5b393407.1\", [c1]);\no += \" again</p>\";\nreturn o;\n}, [\"q\", \"q\", \"q\"]];\n})()", "($q) => {\nconst v_size = ((v) => ({ get: () => v }))((2n));\nconst v_label = (\"a&b\");\nconst v_more = ((size) => $.mul(size.get(), 2n))(v_size);\nreturn [[0, [((label) => label)(v_label), ((size) => size.get())(v_size)]], [1, [((more) => more)(v_more)]], [2, []], [1, [((size) => size.get())(v_size)]], [1, [(2n)]]];\n}", []string{"Echo", "Rows", "Count"}, func() []any { return []any{Echo, Rows, Count} })
+	templstackui.RegisterScript("5b393407", "[[(Rows, size) => $.itoa($.length(Rows.get($.mul(size.get(), 2n)))), [\"q\", \"si\"]], [(Rows) => $.itoa($.length(Rows.get(2n))), [\"q\"]], [(c0) => (b) => {\nlet o = \"\";\nif (((Count) => (Count.get() > 40n))(c0)) {\no += \"<p>many</p>\";\n}\nreturn o;\n}, [\"q\"]], [(c0, c1) => (b) => {\nlet o = \"\";\no += b.list();\n{\n  const s1 = ((Rows, size) => Rows.get(size.get()))(c0, c1);\n  for (let i1 = 0; i1 < s1.length; i1++) {\n    const v_r = s1[i1];\n    b.row(o.length, ((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"<li data-templstack-key=\\\"\";\n    o += b.esc(((r_ID) => r_ID)(v_r[\"ID\"]));\n    o += \"\\\">\";\n    o += b.esc(((r_Title) => r_Title)(v_r[\"Title\"]));\n    o += \"</li>\";\n    b.rowEnd(o.length);\n  }\n}\no += b.listEnd();\nreturn o;\n}, [\"q\", \"si\"]]]")
+	templstackref.RegisterCaptures("5b393407", [][]string{{"q", "si"}, {"q"}, {"q"}, {"q", "si"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.PageReads", "(() => {\nreturn [(c0, c1, c2) => (b) => {\nlet o = \"\";\nconst v_size = b.state(\"i\", (2n));\nconst v_label = (\"a&b\");\nconst v_echo = ((Echo, label, size) => Echo.get(label, size.get()))(c0, v_label, v_size);\no += \"<p>\";\no += b.esc(((echo) => echo)(v_echo));\no += \" \";\no += b.text(\"5b393407.0\", [c1, v_size]);\no += \"</p>\";\no += b.block(\"5b393407.2\", [c2]);\no += \"<ul>\";\no += b.block(\"5b393407.3\", [c1, v_size]);\no += \"</ul><p>\";\no += b.text(\"5b393407.1\", [c1]);\no += \" again</p>\";\nreturn o;\n}, [\"q\", \"q\", \"q\"]];\n})()", "($q) => {\nconst v_size = ((v) => ({ get: () => v }))((2n));\nconst v_label = (\"a&b\");\nreturn [[0, [((label) => label)(v_label), ((size) => size.get())(v_size)]], [1, [((size) => $.mul(size.get(), 2n))(v_size)]], [2, []], [1, [((size) => size.get())(v_size)]], [1, [(2n)]]];\n}", []string{"Echo", "Rows", "Count"}, func() []any { return []any{Echo, Rows, Count} })
 }

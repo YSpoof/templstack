@@ -126,6 +126,9 @@ var paths = []string{
 	// An Effect's value over a read with an argument from state, and a
 	// leave guard's condition over a read (effectsreads.templ).
 	"/effectsreads",
+	// A Memory signal its layout declares too, with a derived label and
+	// rows that mark the track that plays (player/tracks.templ).
+	"/player/tracks",
 }
 
 // serverNavigation are the case pages whose views navigate through the

@@ -4,7 +4,8 @@
 // for server and browser (render.ValidAppEvent and render.EmitHeader in
 // internal/render/appevent.go).
 
-import { call, get, nodeType, ownerDocument } from "./dom.js";
+import { call, get, nodeType, ownerDocument, precedes } from "./dom.js";
+import { whenFlushed } from "./reactive.js";
 
 export const appEventLimits = { nameBytes: 64, events: 8, detailBytes: 256, headerBytes: 4096 };
 
@@ -88,6 +89,51 @@ export const windowOf = (root) => {
  */
 export const announce = (node, name, detail) =>
   call(documentOf(node), "dispatchEvent", new CustomEvent(name, { detail }));
+
+/**
+ * announceContent dispatches templstack:content on the document of node:
+ * the one event a page's script needs to set up content that appeared or
+ * changed, after the event of the same moment. cause is "ready" (elements:
+ * the body), "navigate" (the swapped region's top-level elements, or the
+ * body), "shard" (the shard's top-level elements) or "block" (blockShown).
+ * Only elements still in the page are listed, since a listener of the event
+ * before may have removed some; with none left there is no event.
+ */
+export const announceContent = (node, cause, elements) => {
+  const doc = documentOf(node);
+  const present = [...elements].filter((el) => call(doc, "contains", el));
+  if (present.length > 0) announce(doc, "templstack:content", { cause, elements: present });
+};
+
+/**
+ * shown holds, per document, the elements blocks rendered anew in the
+ * update under way; once it is over, blockShown's task dispatches one
+ * templstack:content of cause block for each: those still in the page, in
+ * document order. A listener may mark them: the runtime does not watch the
+ * page, so nothing renders again.
+ */
+const shown = new Map();
+const announceShown = () => {
+  const all = [...shown];
+  shown.clear();
+  for (const [doc, set] of all) {
+    announceContent(doc, "block", [...set].sort((a, b) => (precedes(a, b) ? -1 : 1)));
+  }
+};
+
+/**
+ * blockShown adds elements a block rendered anew to the event of the
+ * update under way (whenFlushed): fast updates make one event each, never
+ * one per block.
+ */
+export const blockShown = (elements) => {
+  for (const el of elements) {
+    if (shown.size === 0) whenFlushed(announceShown);
+    const doc = documentOf(el);
+    if (!shown.has(doc)) shown.set(doc, new Set());
+    shown.get(doc).add(el);
+  }
+};
 
 /**
  * announceFailure dispatches templstack:error when a request of kind

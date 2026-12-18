@@ -1,0 +1,22 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// MemoryRows marks the track that plays, a Memory signal that starts from
+// initial: set in the browser, its block renders as the server renders it
+// with that value as initial (steps_test.go).
+templ MemoryRows(initial string) {
+	{{ playing := Memory(ctx, "playing", initial) }}
+	<ul>
+		if playing.Get() != "" {
+			for _, t := range []string{"t6", "t7", "<t&8>"} {
+				<li>
+					{ t }
+					if playing.Get() == t {
+						<b>playing</b>
+					}
+				</li>
+			}
+		}
+	</ul>
+}

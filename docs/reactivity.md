@@ -752,3 +752,29 @@ warning: reads state but is rendered once on the server; class does not follow s
 
 `//templstack:static` before a structure keeps it rendered once
 (`docs/structure.md`, Opt-out).
+
+A `{{ x := … }}` outside every block runs once per render, so a value it
+declares from state (`{{ n := count.Get() }}`, `{{ label := If(open.Get(), "a",
+"b") }}`, or `{{ m := n + 1 }}` after it) is the first render's. Read in markup
+rendered once, or given to a component there, that is how to keep the first
+value. Read in a block or a binding the browser renders again, it would show
+the first value beside the current state, so the generator warns at the
+declaration (`internal/templgen/testdata/staledecl`):
+
+```
+warning: n is declared from count.Get(), which is state: where the browser renders n again it keeps the first render's value and does not follow count.Get(); read count.Get() where n is used, or declare n inside the block that uses it
+```
+
+Either form follows the state: read it where it is used, `if open.Get() { <p>{
+count.Get() }</p> }`, or declare the value inside the block, which computes it
+again at each render, `if open.Get() { {{ n := count.Get() }} <p>{ n }</p> }`.
+A signal or a derived value declared outside (`{{ d := Derived(ctx,
+count.Get()*2) }}`) is state itself and follows wherever it is read. Nothing
+warns where the value only seeds a signal, `{{ s := State(ctx, n) }}`, also
+through a component of the module that does nothing else with the parameter
+(a component of another module counts as reading it), nor in a block that
+stops, which renders on the server alone.
+
+What a block keeps of what a script of yours set when it renders again
+(`Keep`), and the event that tells a script that content appeared or changed
+(`templstack:content`): `docs/scripts.md`.

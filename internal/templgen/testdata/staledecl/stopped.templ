@@ -1,0 +1,22 @@
+package staledecl
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Stopped reads a value declared from state in a block that the browser
+// cannot render: the block stays on the server, which warns of it, and the
+// value is not stale there.
+//
+//templstack:page
+templ Stopped() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ late := count.Get() }}
+	if open.Get() {
+		<p>{ late }</p>
+		<script>console.log(1)</script>
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}

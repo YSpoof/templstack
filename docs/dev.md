@@ -257,8 +257,13 @@ carries member `v`, `[FILE, PAYLOAD, [[NAME, ARGS, TYPE, VALUE], ...]]`: the
 view's module in the runtime directory, its captures (parameters, then
 resource and procedure handles) and every resource read of the page region.
 The check renders into a detached parse, binds nothing and sends no request
-but the module's; navigations are not checked. Its reports go to the
-console, prefixed `templstack: page PATH:`:
+but the module's. The first navigation the browser renders to each route of
+a document is checked as well: once the page is idle the runtime asks the
+server for the same URL and compares its region with what the view rendered
+(`rendered by its view on a navigation`); a region that changed since its
+render, as one that shows a `Memory` or stored value other than the initial
+one, is not compared. The reports go to the console, prefixed
+`templstack: page PATH:`:
 
 - `the browser renders it differently from the server: "…" on the server,
   "…" in the browser`: the first place that differs, framework comments and

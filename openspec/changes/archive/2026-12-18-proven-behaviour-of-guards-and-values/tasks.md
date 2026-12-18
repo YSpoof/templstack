@@ -1,0 +1,15 @@
+# Tasks
+
+- [x] 1.1 `ui.ErrorPage` in a slash tree: the guard's own directory's error page, on each kind of page request, for a path naming no page too (`ui/uitest` `TestErrorPageInASlashTree`); a view navigation to no page is the mux's 404 (`TestErrorPageViewNavigationToNoPageInASlashTree`); the slash redirect comes first (`TestErrorPageSlashRedirectComesFirst`)
+- [x] 1.2 A HEAD request is answered as the GET (`ui` `TestErrorPageHead`); a 503 has no `Retry-After`, the page's cache headers and no error hook told (`ui` `TestErrorPage503Headers`)
+- [x] 1.3 After an outer `ui.AnswerWithPage` (`ui` `TestErrorPageAfterAnswerWithPage`); called twice (`ui` `TestErrorPageCalledTwice`); after the middleware wrote a status or a body (`ui` `TestErrorPageAfterTheMiddlewareWrote`)
+- [x] 1.4 A stand-in past the guards answers with the error page of the innermost guarded directory of the page's chain (`ui/uitest` `TestPastGuardsStandInErrorPageOfItsDirectory`, `TestPastGuardsStandInErrorPage`); behind an endpoint's chain the plain status (`TestPastGuardsStandInErrorPage`); a real guard's call is not reached (`TestPastGuardsSkipsTheGuardsErrorPage`)
+- [x] 2.1 Past the guards: a view navigation (`ui/uitest` `TestPastGuardsViewNavigation`); an unknown path (`TestPastGuardsUnknownPath`)
+- [x] 2.2 Past the guards: the hooks of a direct upload, abort as another viewer, a whole upload (`ui/uitest` `TestDirectHooksPastGuards`, `TestDirectAbortPastGuardsAsAnotherViewer`, `TestDirectSubmitPastGuards`)
+- [x] 2.3 Past the guards: a stream (`ui/uitest` `TestPastGuardsStream`); a read that writes is still refused (`TestPastGuardsReadsDoNotWrite`); the placement check sees the real chain (`TestPastGuardsPlacementKeepsTheRealChain`)
+- [x] 3.1 `IsDataRequest` and `IsViewNavigation` in a middleware wrapped around `Handler()`, with `ui.ServerNavigation(false)` and the default, and the cross-site request (`ui/uitest` `TestPredicatesWrappedAroundTheHandler`); in the chains of a batch (`TestPredicatesInTheChainsOfABatch`)
+- [x] 4.1 The server's `Values` gives the initial value whole and, after a refusal, the shown fields (`ui` `TestFormValuesOfAFormWithFilesAndSecrets`)
+- [x] 4.2 Nested and in-slice file fields are left out and the decoder refuses a value that carries one, with its error text (`internal/render` `TestLeftOutNestedFieldsDoNotTravel`)
+- [x] 5.1 Data blocks in raw text: the cases of `browser/test/formRender.dataBlocks.test.mjs`, the check over-reporting and never under-reporting
+- [x] 6.1 Known limits: a bare `aria-hidden` and a `templ.Attributes` spread are not warned (`internal/templgen` `TestAriaStateKnownLimits`); clashing names in another function, in a literal, in a nested statement of `init`, and across packages only `main` joins are not reported (`TestRegistryClashLimits`); a clash between two imported packages is reported once per importing package (`TestRegistryClashBetweenImports`)
+- [x] 6.2 `aria-pressed={ strconv.FormatBool(pressed.Get()) }` is a reactive attribute (`internal/templgen` `TestAriaPressedFromState`)

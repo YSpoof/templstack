@@ -45,7 +45,8 @@ func StorageSignature(initial reflect.Value) (string, error) {
 }
 
 // DeclareStorage records that the render declares a storage signal of kind
-// ("l" localStorage, "t" sessionStorage) under key with signature sig
+// ("l" localStorage, "t" sessionStorage, "m" the document's memory) under
+// key with signature sig
 // (StorageSignature), and reports false when an earlier declaration of the
 // kind and key had another signature.
 func (rc *Context) DeclareStorage(kind, key, sig string) bool {

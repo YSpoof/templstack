@@ -20,7 +20,7 @@ import templstackui "github.com/yspoof/templstack/ui/gen"
 
 // Favorites is the page for /favorites: the grid of favourites, deferred so
 // its request carries the stored ids, and a button that sends them to the
-// server and clears the key.
+// server and clears the key. It shows what the layout's player plays.
 //
 //templstack:page
 func Favorites() templ.Component {
@@ -47,7 +47,16 @@ func Favorites() templ.Component {
 		}
 		favs := LocalStorage(ctx, "favorites", []string{})
 		saved := State(ctx, "")
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Favourites</h1>")
+		playing := Memory(ctx, "stored:playing", "")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>Favourites</h1><p class=\"pagePlaying\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templstackref.TextRef("756275f0.0", playing.Get(), playing).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -59,15 +68,15 @@ func Favorites() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<button type=\"button\" class=\"sync\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<button type=\"button\" class=\"sync\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "756275f0.0", func() { saved.Set(syncFavorites.Call(favs.Get())); favs.Set([]string{}) }, saved, syncFavorites, favs))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "756275f0.1", func() { saved.Set(syncFavorites.Call(favs.Get())); favs.Set([]string{}) }, saved, syncFavorites, favs))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "756275f0.1", len(favs.Get()) == 0, favs))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.AttrRef(ctx, "disabled", "756275f0.2", len(favs.Get()) == 0, favs))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -81,7 +90,7 @@ func Favorites() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, ">Save to my account</button> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, ">Save to my account</button> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -89,11 +98,11 @@ func Favorites() templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<button type=\"button\" class=\"refresh\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<button type=\"button\" class=\"refresh\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "756275f0.2", func() { ui.RefreshPage() }))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", templstackref.OnRef(ctx, "click", "756275f0.3", func() { ui.RefreshPage() }))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -107,15 +116,15 @@ func Favorites() templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, ">Refresh</button><p class=\"saved\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, ">Refresh</button><p class=\"saved\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("756275f0.3", saved.Get(), saved).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("756275f0.4", saved.Get(), saved).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -140,7 +149,7 @@ func GridLoading() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<p class=\"loading\">Loading favourites…</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<p class=\"loading\">Loading favourites…</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -169,43 +178,43 @@ func Grid(ids Signal[[]string]) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		chosen := favorite(ids.Get())
 		if len(chosen) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<p class=\"empty\">No favourites yet.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<p class=\"empty\">No favourites yet.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<ul class=\"cards grid\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<ul class=\"cards grid\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, p := range chosen {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<li class=\"card\" data-id=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<li class=\"card\" data-id=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(p.ID).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/favorites.templ`, Line: 37, Col: 34}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/favorites.templ`, Line: 39, Col: 34}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(p.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/favorites.templ`, Line: 37, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/stored/favorites.templ`, Line: 39, Col: 45}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, " ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, " ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -213,12 +222,12 @@ func Grid(ids Signal[[]string]) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</ul>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</ul>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -230,7 +239,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of favorites.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("756275f0", "[[(saved, syncFavorites, favs) => async () => { saved.set((await syncFavorites.call(favs.get()))); favs.set([]); }, [\"st\", \"p\", \"s[t]\"]], [(favs) => ($.length(favs.get()) === 0n), [\"s[t]\"]], [() => () => { $.refreshPage(); }, []], [(saved) => saved.get(), [\"st\"]]]")
-	templstackref.RegisterCaptures("756275f0", [][]string{{"st", "p", "s[t]"}, {"s[t]"}, {}, {"st"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/examples/stored.Favorites", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<p class=\\\"loading\\\">Loading favourites\\u2026</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"favorites\"), \"[t]\", ([]));\nconst v_saved = b.state(\"t\", (\"\"));\no += \"<h1>Favourites</h1>\";\no += b.island(\"defer\", \"stored.grid\", [((favs) => favs)(v_favs)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0);\n  b.leave();\n  return o;\n});\no += \"<button type=\\\"button\\\" class=\\\"sync\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.0\", [v_saved, c0, v_favs]);\no += b.attr(\"disabled\", false, \"756275f0.1\", [v_favs]);\no += \">Save to my account</button> <button type=\\\"button\\\" class=\\\"refresh\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.2\", []);\no += \">Refresh</button><p class=\\\"saved\\\">\";\no += b.text(\"756275f0.3\", [v_saved]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"syncFavorites"}, func() []any { return []any{syncFavorites} })
+	templstackui.RegisterScript("756275f0", "[[(playing) => playing.get(), [\"st\"]], [(saved, syncFavorites, favs) => async () => { saved.set((await syncFavorites.call(favs.get()))); favs.set([]); }, [\"st\", \"p\", \"s[t]\"]], [(favs) => ($.length(favs.get()) === 0n), [\"s[t]\"]], [() => () => { $.refreshPage(); }, []], [(saved) => saved.get(), [\"st\"]]]")
+	templstackref.RegisterCaptures("756275f0", [][]string{{"st"}, {"st", "p", "s[t]"}, {"s[t]"}, {}, {"st"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/stored.Favorites", "(() => {\nconst k0 = () => (b) => {\nlet o = \"\";\no += \"<p class=\\\"loading\\\">Loading favourites\\u2026</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nconst v_favs = b.stored(\"l\", (\"favorites\"), \"[t]\", ([]));\nconst v_saved = b.state(\"t\", (\"\"));\nconst v_playing = b.stored(\"m\", (\"stored:playing\"), \"t\", (\"\"));\no += \"<h1>Favourites</h1><p class=\\\"pagePlaying\\\">\";\no += b.text(\"756275f0.0\", [v_playing]);\no += \"</p>\";\no += b.island(\"defer\", \"stored.grid\", [((favs) => favs)(v_favs)], (b) => {\n  let o = \"\";\n  b.enter(\"c0\");\n  o += b.component(k0);\n  b.leave();\n  return o;\n});\no += \"<button type=\\\"button\\\" class=\\\"sync\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.1\", [v_saved, c0, v_favs]);\no += b.attr(\"disabled\", false, \"756275f0.2\", [v_favs]);\no += \">Save to my account</button> <button type=\\\"button\\\" class=\\\"refresh\\\"\";\no += b.on(\"e\", \"click\", \"756275f0.3\", []);\no += \">Refresh</button><p class=\\\"saved\\\">\";\no += b.text(\"756275f0.4\", [v_saved]);\no += \"</p>\";\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"syncFavorites"}, func() []any { return []any{syncFavorites} })
 }

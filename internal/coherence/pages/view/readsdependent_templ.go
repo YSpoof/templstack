@@ -37,16 +37,15 @@ func ReadsDependent() templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if templstackref.Dev() {
-			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsDependent", Count, Rows); templ_7745c5c3_Err != nil {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/coherence/pages/view.ReadsDependent", Rows, Count); templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		n := Count.Get(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templstackref.TextRef("7afed328.0", strconv.Itoa(len(Rows.Get(templstackref.Consumed(ctx), n%5))), Rows, n).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templstackref.TextRef("7afed328.0", strconv.Itoa(len(Rows.Get(templstackref.Consumed(ctx), Count.Get(templstackref.Consumed(ctx))%5))), Rows, Count).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -62,7 +61,7 @@ var _ = templruntime.GeneratedTemplate
 
 // init registers the JavaScript of the reactive expressions of readsdependent.templ, and the types of their captures.
 func init() {
-	templstackui.RegisterScript("7afed328", "[[(Rows, n) => $.itoa($.length(Rows.get($.rem(n, 5n)))), [\"q\", \"i\"]]]")
-	templstackref.RegisterCaptures("7afed328", [][]string{{"q", "i"}})
-	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsDependent", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\nconst v_n = ((Count) => Count.get())(c0);\no += \"<p>\";\no += b.text(\"7afed328.0\", [c1, v_n]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "null", []string{"Count", "Rows"}, func() []any { return []any{Count, Rows} })
+	templstackui.RegisterScript("7afed328", "[[(Rows, Count) => $.itoa($.length(Rows.get($.rem(Count.get(), 5n)))), [\"q\", \"q\"]]]")
+	templstackref.RegisterCaptures("7afed328", [][]string{{"q", "q"}})
+	templstackui.RegisterView("github.com/yspoof/templstack/internal/coherence/pages/view.ReadsDependent", "(() => {\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += \"<p>\";\no += b.text(\"7afed328.0\", [c0, c1]);\no += \"</p>\";\nreturn o;\n}, [\"q\", \"q\"]];\n})()", "null", []string{"Rows", "Count"}, func() []any { return []any{Rows, Count} })
 }

@@ -1,0 +1,18 @@
+package ariapressed
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Home writes aria-pressed from a state with strconv.FormatBool, which
+// follows the state, and the same call over a plain value, which does not.
+//
+//templstack:page
+templ Home() {
+	{{ pressed := State(ctx, false) }}
+	<button type="button" aria-pressed={ strconv.FormatBool(pressed.Get()) } { on.Click(func() { pressed.Set(!pressed.Get()) })... }>toggle</button>
+	<i aria-hidden={ strconv.FormatBool(true) }>icon</i>
+}

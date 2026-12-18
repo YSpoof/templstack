@@ -46,7 +46,7 @@ const (
 // runtimeOnly are the functions of package rx that only the runtime makes
 // work.
 var runtimeOnly = []string{
-	"State", "LiveState", "Derived", "LocalStorage", "SessionStorage", "Snapshot",
+	"State", "LiveState", "Derived", "LocalStorage", "SessionStorage", "Memory", "Snapshot",
 	"Effect", "Keep", "Ref", "ConfirmLeave", "Bind", "BindGroup", "BindAt", "BindField",
 }
 

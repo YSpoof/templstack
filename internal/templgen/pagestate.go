@@ -26,13 +26,13 @@ import (
 // a block, which renders again in the browser, they stop it: the builder
 // throws there.
 
-// stopDeclaredBlock: Query, QueryFlag, LocalStorage, SessionStorage and
-// Snapshot inside a block; %s is the function.
+// stopDeclaredBlock: Query, QueryFlag, LocalStorage, SessionStorage,
+// Memory and Snapshot inside a block; %s is the function.
 const stopDeclaredBlock = "declares %s inside a block, which renders again in the browser: declare it at page level"
 
 // pageSignals are the rx functions a page's view declares as page state
-// bound to the URL, to storage or to a snapshot.
-var pageSignals = []string{"Query", "QueryFlag", "LocalStorage", "SessionStorage", "Snapshot"}
+// bound to the URL, to storage, to the document's memory or to a snapshot.
+var pageSignals = []string{"Query", "QueryFlag", "LocalStorage", "SessionStorage", "Memory", "Snapshot"}
 
 // pageSignal returns the JavaScript of the declaration of the page signal
 // that call of name declares, after "const v_x = ".
@@ -53,10 +53,7 @@ func (bb *blockBuilder) pageSignal(name string, call *ast.CallExpr) string {
 		return "b.snapshot(" + key + ", " + typ + ", " + initial + ")"
 	}
 	bb.allow("stored")
-	kind := `"l"`
-	if name == "SessionStorage" {
-		kind = `"t"`
-	}
+	kind := map[string]string{"LocalStorage": `"l"`, "SessionStorage": `"t"`, "Memory": `"m"`}[name]
 	return "b.stored(" + kind + ", " + key + ", " + typ + ", " + initial + ")"
 }
 

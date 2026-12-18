@@ -1,0 +1,20 @@
+package staledecl
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Values renders in a block a component value made outside it of a value
+// declared from state: the block stops, so the value is not stale there.
+//
+//templstack:page
+templ Values() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ card := Show(count.Get()) }}
+	if open.Get() {
+		@card
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}

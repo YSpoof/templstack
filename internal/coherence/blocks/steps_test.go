@@ -85,6 +85,16 @@ var stepCases = map[string][]step{
 		{do: []action{capture(1, "true")}, server: view.SiblingFrames(true, true, 55)},
 		{do: []action{capture(2, "false")}, server: view.SiblingFrames(true, false, 55)},
 	},
+	// Elements that keep what a script set (cases_keep.templ): the rows change
+	// text, reorder, lose and gain rows.
+	"KeepRows": {
+		{server: view.KeepRows([]string{"a", "b", "c"}, "x")},
+		{do: []action{capture(2, `"y"`)}, server: view.KeepRows([]string{"a", "b", "c"}, "y")},
+		{do: []action{capture(1, `["c","a","b"]`)}, server: view.KeepRows([]string{"c", "a", "b"}, "y")},
+		{do: []action{capture(1, `["a","d"]`)}, server: view.KeepRows([]string{"a", "d"}, "y")},
+		{do: []action{capture(1, `[]`)}, server: view.KeepRows(nil, "y")},
+		{do: []action{capture(1, `["b"]`)}, server: view.KeepRows([]string{"b"}, "y")},
+	},
 	"SiblingWrapped": siblingPairSteps(view.SiblingWrapped),
 	"SiblingParts":   siblingPairSteps(view.SiblingParts),
 	"SiblingBoxes":   siblingPairSteps(view.SiblingBoxes),
@@ -120,6 +130,21 @@ var stepCases = map[string][]step{
 		{do: []action{capture(0, `"done"`)}, server: view.SwitchState("done", 7, 9)},
 		{do: []action{capture(0, `"idle"`)}, server: view.SwitchState("idle", 7, 9)},
 		{do: []action{capture(0, `"listening"`)}, server: view.SwitchState("listening", 1, 2)},
+	},
+	// Values declared inside a block from its state (cases_blocklocals.templ):
+	// each render of the block computes them again.
+	"BlockLocals": {
+		{server: view.BlockLocals(1)},
+		{do: []action{capture(0, `"3"`)}, server: view.BlockLocals(3)},
+		{do: []action{capture(0, `"0"`)}, server: view.BlockLocals(0)},
+		{do: []action{capture(0, `"2"`)}, server: view.BlockLocals(2)},
+	},
+	// A component called in the block declares the value in its own body.
+	"BlockLocalsCalled": {
+		{server: view.BlockLocalsCalled(1)},
+		{do: []action{capture(0, `"3"`)}, server: view.BlockLocalsCalled(3)},
+		{do: []action{capture(0, `"0"`)}, server: view.BlockLocalsCalled(0)},
+		{do: []action{capture(0, `"5"`)}, server: view.BlockLocalsCalled(5)},
 	},
 	"SwitchDerived": {
 		{server: view.SwitchDerived(0)},
@@ -162,6 +187,15 @@ var stepCases = map[string][]step{
 		{do: []action{capture(1, mustJSON(reordered))}, server: view.SiblingKeys(reordered, true)},
 		{do: []action{capture(2, "false")}, server: view.SiblingKeys(reordered, false)},
 		{do: []action{capture(1, mustJSON(separatorKeys)), capture(2, "true")}, server: view.SiblingKeys(separatorKeys, true)},
+	},
+	// A Memory signal set in the browser (cases_memory.templ): the block
+	// renders as the server renders it with that value as initial.
+	"MemoryRows": {
+		{server: view.MemoryRows("t7")},
+		{do: []action{capture(0, `"t6"`)}, server: view.MemoryRows("t6")},
+		{do: []action{capture(0, `"<t&8>"`)}, server: view.MemoryRows("<t&8>")},
+		{do: []action{capture(0, `""`)}, server: view.MemoryRows("")},
+		{do: []action{capture(0, `"t7"`)}, server: view.MemoryRows("t7")},
 	},
 }
 

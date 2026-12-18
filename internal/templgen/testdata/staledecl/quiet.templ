@@ -1,0 +1,43 @@
+package staledecl
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Quiet declares values from state too, but nothing the browser renders
+// again reads them, or only as the initial value of a signal, or they
+// follow the state (signals held in a slice too): nothing warns.
+//
+//templstack:page
+templ Quiet() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ q := Query(ctx, "q", "") }}
+	{{ shown := count }}
+	{{ d := Derived(ctx, count.Get() * 2) }}
+	{{ first := count.Get() }}
+	{{ total := posts.Get(ctx) }}
+	{{ unused := count.Get() }}
+	{{ _ = unused }}
+	{{ kept := count.Get() }}
+	{{ clicked := count.Get() }}
+	{{ start := count.Get() }}
+	{{ held := []Signal[int]{count, State(ctx, 1)} }}
+	<p>{ first }</p>
+	@Total(total)
+	if open.Get() {
+		{{ inner := count.Get() * 2 }}
+		<p>{ inner } { shown.Get() } { d.Get() } { q.Get() }</p>
+		{{ s := State(ctx, start) }}
+		<i>{ s.Get() }</i>
+	}
+	if open.Get() {
+		<p>{ len(held) }</p>
+	}
+	//templstack:static
+	if open.Get() {
+		<p>{ kept }</p>
+	}
+	<button { on.Click(func() { count.Set(clicked + 1) })... }>go</button>
+}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -38,12 +39,16 @@ import (
 //
 // ErrorPage is the middleware's whole answer: call it once, before the
 // middleware writes a header or a body, and return. As with http.Error, what
-// was written before stays, and a second call writes a second page.
+// was written before stays, and the page follows it. A second call for the
+// same request does nothing and logs a warning.
 func ErrorPage(w http.ResponseWriter, r *http.Request, status int) {
 	if status < 400 || status > 599 {
 		panic(fmt.Sprintf("ui.ErrorPage: status %d is not from 400 to 599", status))
 	}
-	record(r.Context(), "ui.ErrorPage")
+	if answered(r.Context()) {
+		slog.WarnContext(r.Context(), "ui.ErrorPage: called again for a request it already answered", "path", r.URL.Path)
+		return
+	}
 	errorPages, page := callerErrorPages(r)
 	if !page || !answersPage(r) {
 		answerFailure(w, status)
@@ -51,6 +56,17 @@ func ErrorPage(w http.ResponseWriter, r *http.Request, status int) {
 	}
 	AnswerWithPage(r.Context()) // a view navigation: the page, no read
 	servePage(func(*http.Request) templ.Component { return Fail(status) }, errorPages).ServeHTTP(w, r)
+}
+
+// answeredKey is the key of the value kept for a request (OncePerRequest)
+// that ErrorPage sets when it answers.
+type answeredKey struct{}
+
+// answered reports whether ErrorPage already answered the request of ctx,
+// and marks it answered.
+func answered(ctx context.Context) bool {
+	v, _ := record(ctx, "ui.ErrorPage").Once(answeredKey{}, func() any { return new(atomic.Bool) })
+	return v.(*atomic.Bool).Swap(true)
 }
 
 // answersPage reports whether r is answered with a page, as servePage

@@ -1,0 +1,25 @@
+== warnings
+
+== verdicts
+testdata/ariapressed.Home: stop= navigation=
+== views
+// github.com/yspoof/templstack/internal/templgen/testdata/ariapressed.Home
+(() => {
+return [() => (b) => {
+let o = "";
+const v_pressed = b.state("b", (false));
+o += "<button type=\"button\"";
+o += b.attr("aria-pressed", false, "ca113db6.0", [v_pressed]);
+o += b.on("e", "click", "ca113db6.1", [v_pressed]);
+o += ">toggle</button> <i aria-hidden=\"";
+o += b.esc(($.formatBool(true)));
+o += "\">icon</i>";
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+== app_templ.go
+if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/ariapressed.Home"); templ_7745c5c3_Err != nil {
+templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/ariapressed.Home", "(() => {\nreturn [() => (b) => {\nlet o = \"\";\nconst v_pressed = b.state(\"b\", (false));\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"aria-pressed\", false, \"ca113db6.0\", [v_pressed]);\no += b.on(\"e\", \"click\", \"ca113db6.1\", [v_pressed]);\no += \">toggle</button> <i aria-hidden=\\\"\";\no += b.esc(($.formatBool(true)));\no += \"\\\">icon</i>\";\nreturn o;\n}, []];\n})()", "($q) => {\nreturn [];\n}", nil, nil)

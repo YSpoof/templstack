@@ -297,6 +297,10 @@ document.addEventListener("templstack:navigate", () => setUp(document));
 element removes it, and the next `setUp` runs on the element again. Keep it
 with `Keep("data-ready")` when setting up twice does harm.
 
+`templstack:content` covers shards, navigations, the first load and the
+blocks the browser renders again with one listener
+(`docs/scripts.md`, Running a script when content appears or changes).
+
 ## Deferred shards
 
 A slow part (a report, a call to another service) need not hold the page:
@@ -409,6 +413,8 @@ not kept: it is morphed like any other, and development mode says so once.
   Do not list an attribute a binding writes: the binding writes it again
   after the update. An element the update replaces (see "Updated in place")
   is replaced, list or not.
+- `Keep` works in the rows of a block that renders again too, with the same rules
+  (`docs/scripts.md`, "What a block keeps when it renders again").
 - The answer must carry the mark too: an answer that drops it, or drops
   the element, ends the keeping. Keys must not repeat among the siblings;
   with repeated keys nothing is kept.

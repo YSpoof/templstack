@@ -24,7 +24,7 @@ test("b.snapshot binds its signal as [\"s\", KEY]; an island's payload carries i
 });
 
 test("b.stored binds its signal as [KIND, KEY] for each kind", () => {
-  for (const kind of ["l", "t"]) {
+  for (const kind of ["l", "t", "m"]) {
     const entry = payloadOf(render((b) => b.island("defer", "twin.feed", [b.stored(kind, "fav:v1", "i", 3n)], null)))[0];
     assert.deepEqual(entry.slice(1), ["i", "3", [kind, "fav:v1"]], kind);
   }
@@ -37,12 +37,12 @@ test("a snapshot key is a letter then up to 31 letters, digits, dots, underscore
   }
 });
 
-test("a storage key is a letter then up to 63 letters, digits, dots, underscores, colons or hyphens, not starting with templstack; the kind is l or t", () => {
+test("a storage key is a letter then up to 63 letters, digits, dots, underscores, colons or hyphens, not starting with templstack; the kind is l, t or m", () => {
   for (const key of ["a", "fav:v1.x_y-z", "a".repeat(64), "templ"]) assert.equal(render((b) => b.stored("l", key, "t", "x").value()), "x", key);
   for (const key of ["", "1a", "a b", "a/b", "a".repeat(65), "templstack", "TemplStack.x", "templstackKey", 7]) {
     assert.throws(() => render((b) => b.stored("l", key, "t", "x")), /storage signal/, String(key));
   }
-  for (const kind of ["s", "q", "", "L"]) assert.throws(() => render((b) => b.stored(kind, "fav", "t", "x")), /storage signal/, kind);
+  for (const kind of ["s", "q", "", "L", "M"]) assert.throws(() => render((b) => b.stored(kind, "fav", "t", "x")), /storage signal/, kind);
 });
 
 const parts = {

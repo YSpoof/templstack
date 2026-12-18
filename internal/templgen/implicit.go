@@ -95,6 +95,9 @@ type implicitPass struct {
 	// inBlock counts the candidates for a block around the node (blockcheck.go);
 	// static counts the structures opted out with //templstack:static.
 	inBlock, static int
+	// stale are the values declared from state outside every block
+	// (staledecl.go).
+	stale staleLocals
 }
 
 // implicit rewrites the reactive plain expressions of f's tree, using the
@@ -118,8 +121,10 @@ func (f *file) implicit(pkg *gosrc.Package, shards map[string]map[int]bool, wher
 			}
 			p.signalParams = p.hasSignalParam(name)
 			h.Children = p.nodes(h.Children, nil, true)
+			p.markersReadAgain(name)
 		}
 	}
+	p.staleReads()
 	if p.changed { // every change is a marker written through rxAlias
 		f.alias(rxPath, rxAlias)
 	}
@@ -195,6 +200,8 @@ func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) [
 			n.Children = p.nodes(n.Children, nil, false)
 		case *parser.CallTemplateExpression:
 			p.componentArgs(n.Expression)
+		case *parser.GoCode:
+			p.declaration(n)
 		case *parser.IfExpression:
 			headers := []parser.Expression{n.Expression}
 			for _, e := range n.ElseIfs {
@@ -450,6 +457,7 @@ func (p *implicitPass) reactive(e parser.Expression) (start, end int, ok bool) {
 		p.errorAt(expr.Pos(), "this expression reads state, but its type "+types.TypeString(t, nil)+" has no text form")
 		return 0, 0, false
 	}
+	p.readAgain(expr, nil)
 	return start, end, true
 }
 

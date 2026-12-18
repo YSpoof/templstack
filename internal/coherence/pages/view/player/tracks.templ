@@ -1,0 +1,28 @@
+package player
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageTracks declares the layout's key again, a derived label over it, and
+// rows that mark the track that plays: its view renders the initial, as
+// the server does.
+//
+//templstack:page
+templ PageTracks() {
+	{{ playing := Memory(ctx, "playing", "t7") }}
+	{{ label := Derived(ctx, "now: "+playing.Get()) }}
+	<p>{ label.Get() }</p>
+	<ul>
+		for _, t := range []string{"t6", "t7", "<t&8>"} {
+			<li>
+				{ t }
+				if playing.Get() == t {
+					<b>playing</b>
+				}
+				<button type="button" { on.Click(func() { playing.Set(t) })... }>play</button>
+			</li>
+		}
+	</ul>
+}

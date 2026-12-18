@@ -676,6 +676,7 @@
   {"value": "s", "valid": true},
   {"value": "l", "valid": true},
   {"value": "t", "valid": true},
+  {"value": "m", "valid": true},
   {"value": "", "valid": false},
   {"value": "Q", "valid": false},
   {"value": "x", "valid": false},

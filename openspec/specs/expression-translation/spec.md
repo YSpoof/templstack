@@ -2032,3 +2032,7 @@ server.
 #### Scenario: An ARIA state in a view
 - **WHEN** a page's view writes `aria-current={ If(n == current.Get(), "page", "false") }` in a loop and `aria-busy={ strconv.FormatBool(results.Pending()) }` on a section
 - **THEN** each is a `b.attr` binding of the view that reads the state (`internal/templgen` `TestAriaStates`)
+
+#### Scenario: aria-pressed over a state
+- **WHEN** a page's view writes `aria-pressed={ strconv.FormatBool(pressed.Get()) }` on a button over a state, and `aria-hidden={ strconv.FormatBool(true) }` over a constant
+- **THEN** the first is a reactive attribute that follows the state (`b.attr("aria-pressed", false, ..., [v_pressed])`) and the second is written once as an escaped value (`b.esc($.formatBool(true))`), with no warning (`internal/templgen` `TestAriaPressedFromState`, `testdata/ariapressed`)

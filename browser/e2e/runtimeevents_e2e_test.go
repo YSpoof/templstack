@@ -103,7 +103,9 @@ func TestRuntimeEventsInTheBrowser(t *testing.T) {
 		"ready": true,
 		// One event per refresh, on the document, after the new markup.
 		"shards": []any{map[string]any{"name": "e2eRuntimeEvents.stamp", "instanceIsText": true, "stamp": "2", "elements": []any{"stamp:true"}, "bubbles": false, "cancelable": false}},
-		"errors": []any{map[string]any{"kind": "procedure", "name": "e2eRuntimeEvents.fail", "status": 500.0, "reason": "status 500", "bubbles": false}},
+		// templstack:content follows it, with the same elements.
+		"contents": []any{map[string]any{"cause": "shard", "afterShard": 1.0, "elements": []any{"stamp:true"}, "bubbles": false, "cancelable": false}},
+		"errors":   []any{map[string]any{"kind": "procedure", "name": "e2eRuntimeEvents.fail", "status": 500.0, "reason": "status 500", "bubbles": false}},
 		// The slow call shows data-templstack-busy, removed when it ends.
 		"busyBefore": false, "busyShown": true, "busyAfter": false,
 	}

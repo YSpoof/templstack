@@ -1,7 +1,8 @@
 {
   "appEvents.js": {
     "static": [
-      "dom.js"
+      "dom.js",
+      "reactive.js"
     ],
     "dynamic": []
   },
@@ -36,6 +37,7 @@
       "rerender.js",
       "wire.js",
       "signalTable.js",
+      "appEvents.js",
       "blockRows.js"
     ],
     "dynamic": [
@@ -451,6 +453,8 @@
       "parsePage.js",
       "current.js",
       "dom.js",
+      "appEvents.js",
+      "rerender.js",
       "expr.js",
       "prefetch.js",
       "guard.js",

@@ -645,6 +645,12 @@ func TestSignUp(t *testing.T) {
   answer `Submit` returns. `uitest.Stored("Cover", ref, name, typ, size)`
   sends a sealed token instead, to test the function alone. A stored field
   without either is sent empty.
+  `c.DirectHook("/page", form, "begin", body)` sends one hook request,
+  `"begin"`, `"sign"`, `"complete"` or `"abort"` with its JSON body, and
+  returns its answer whatever the status: the guard's 401 for the plain
+  client, the hook's refusal (404) for a viewer who is not the owner
+  (`PastGuards`), 200 and the fields for the owner, 204 for abort. `Direct`
+  fails the test on a refusal, so a test of the refusal uses this.
 - Bodies are written as a browser writes them: line breaks in names and
   values as CRLF, and in a part's name or file name a quote, CR and LF
   percent-encoded.

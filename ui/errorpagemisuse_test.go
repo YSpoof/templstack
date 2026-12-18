@@ -71,15 +71,20 @@ func misuseKinds(h http.Handler) map[string]*httptest.ResponseRecorder {
 	return errKinds(h, "/admin/x")
 }
 
-// A middleware that calls ErrorPage twice is answered by the first: the
-// status stays its, and the error page shows for each kind of page request;
-// none panics.
+// A middleware that calls ErrorPage twice is answered by the first, once:
+// the second call writes nothing and logs one warning for the request, so
+// the page is not doubled, whatever the second status.
 func TestErrorPageCalledTwice(t *testing.T) {
+	log := captureCallLog(t)
 	h := errChainTree(t, nil, refusingWith(nil, http.StatusNotFound, http.StatusServiceUnavailable))
-	for kind, rw := range misuseKinds(h) {
-		if rw.Code != http.StatusNotFound || !strings.Contains(rw.Body.String(), "admin error 404") {
-			t.Errorf("%s: %d\n%s", kind, rw.Code, rw.Body)
+	kinds := misuseKinds(h)
+	for kind, rw := range kinds {
+		if body := rw.Body.String(); rw.Code != http.StatusNotFound || strings.Count(body, "admin error") != 1 || !strings.Contains(body, "admin error 404") {
+			t.Errorf("%s: %d\n%s", kind, rw.Code, body)
 		}
+	}
+	if n := strings.Count(log.String(), "ui.ErrorPage: called again for a request it already answered"); n != len(kinds) || !strings.Contains(log.String(), "level=WARN") {
+		t.Errorf("%d warnings for %d requests\n%s", n, len(kinds), log)
 	}
 }
 

@@ -1,0 +1,59 @@
+package staledecl
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/templgen/testdata/staledecl/kit"
+)
+
+// Seeds gives values declared from state to components called in a block:
+// a component that only seeds a signal with its parameter, directly or
+// through another component, of this package or another of the module, is
+// meant to take the first value, and does not warn; one that also shows
+// the parameter warns.
+//
+//templstack:page
+templ Seeds() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ seed := count.Get() }}
+	{{ passed := count.Get() }}
+	{{ shown := count.Get() }}
+	{{ far := count.Get() }}
+	{{ farShown := count.Get() }}
+	if open.Get() {
+		@Seed(seed)
+		@SeedOn(passed)
+		@Show(shown)
+		@kit.Seed(far)
+		@kit.Show(farShown)
+		@Badge(count)
+	}
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}
+
+// Seed seeds a signal with start and shows only the signal.
+templ Seed(start int) {
+	{{ s := State(ctx, start) }}
+	<i>{ s.Get() }</i>
+}
+
+// SeedOn passes start on to Seed.
+templ SeedOn(start int) {
+	@Seed(start)
+}
+
+// Show seeds a signal with start and shows start too.
+templ Show(start int) {
+	{{ s := State(ctx, start) }}
+	<i>{ s.Get() } { start }</i>
+}
+
+// Badge declares a value from the state it is given, in its own body: a
+// block of its caller renders that body again, so the value follows, and
+// nothing warns.
+templ Badge(count Signal[int]) {
+	{{ n := count.Get() }}
+	<b>{ n }</b>
+}

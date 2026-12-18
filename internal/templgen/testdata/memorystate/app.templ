@@ -1,0 +1,26 @@
+package memorystate
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout holds the player: the track that plays, which its button stops
+// and every page reads under the same key.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			{{ playing := Memory(ctx, "playing", "") }}
+			<p>{ playing.Get() }</p>
+			<button type="button" { on.Click(func() { playing.Set("") })... }>stop</button>
+			{ children... }
+		</body>
+	</html>
+}

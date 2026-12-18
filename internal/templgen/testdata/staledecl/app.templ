@@ -1,0 +1,49 @@
+package staledecl
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Warns declares values from state outside every block and reads each
+// where the browser renders again: each declaration warns.
+//
+//templstack:page
+templ Warns() {
+	{{ open := State(ctx, false) }}
+	{{ count := State(ctx, 0) }}
+	{{ q := Query(ctx, "q", "") }}
+	{{ n := count.Get() }}
+	{{ label := If(open.Get(), "open", "closed") }}
+	{{ doubled := twice(count.Get()) }}
+	{{ a := count.Get() }}
+	{{ b := a + 1 }}
+	{{ text := q.Get() }}
+	{{ total := posts.Get(ctx) }}
+	{{ busy := save.Pending() }}
+	{{ mixed := count.Get() }}
+	{{ given := count.Get() }}
+	if open.Get() {
+		<p>{ n } { label } { doubled } { b } { text } { total }</p>
+		@Total(given)
+	}
+	for range count.Get() {
+		<i>{ busy }</i>
+	}
+	<p>{ mixed + count.Get() }</p>
+	<button { on.Click(func() { open.Set(!open.Get()); count.Set(count.Get() + 1) })... }>go</button>
+}
+
+// Total shows a value it is given.
+templ Total(n int) {
+	<b>{ n }</b>
+}
+
+// Part is a component that declares a value from the state it is given
+// and reads it in a block: it warns as a page does.
+templ Part(count Signal[int]) {
+	{{ n := count.Get() }}
+	if count.Get() > 0 {
+		<p>{ n }</p>
+	}
+}

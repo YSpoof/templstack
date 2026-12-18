@@ -1465,9 +1465,23 @@ An attribute whose name starts with `aria-`, in any letter case, written
 `aria-NAME?={ ... }` SHALL be a warning at the position of its name, also
 inside a conditional attribute: `aria-NAME?={ ... } writes aria-NAME with no
 value, which assistive technology reads as false: write aria-NAME={
-strconv.FormatBool(...) }`. Generation SHALL still succeed. An `aria-*`
-attribute written with a value, and a boolean HTML attribute written with
-`?=`, SHALL NOT be warned.
+strconv.FormatBool(...) }`. One written bare SHALL be a warning at its name
+too: `aria-NAME is written with no value, which assistive technology reads as
+false: write aria-NAME="true"`. A `templ.Attributes` literal written in the
+template, in a spread or as an argument of a component call, whose key is an
+`aria-*` name and whose value is `true`, `false` or an expression that is a
+bool by its operator SHALL be a warning at the key: for `true`, `"aria-NAME":
+true writes aria-NAME with no value, which assistive technology reads as
+false: write "aria-NAME": "true"`; for `false`, `"aria-NAME": false writes no
+aria-NAME, which assistive technology reads as unset: write "aria-NAME":
+"false"`; for the expression `X`, `"aria-NAME": X writes aria-NAME with no
+value when it holds and no aria-NAME when it does not, which assistive
+technology reads as false: write "aria-NAME": strconv.FormatBool(X)`.
+Generation SHALL still succeed. An `aria-*` attribute written with a value,
+and a boolean HTML attribute written with `?=` or bare, SHALL NOT be warned.
+A `templ.Attributes` the template does not build in place (a variable, a
+function's result), a literal's value that is a string, a variable or a call,
+a key that is not an `aria-*` constant and a computed key SHALL NOT be read.
 
 #### Scenario: Attributes written with ?=
 - **WHEN** a template writes `<p aria-busy?={ true }>`, or `<p aria-current?={ true } aria-hidden?={ false }>`, or `<p ARIA-Disabled?={ true }>`, or `aria-expanded?={ true }` inside an `if` of the opening tag
@@ -1481,6 +1495,26 @@ attribute written with a value, and a boolean HTML attribute written with
 - **WHEN** a page writes `<b aria-busy?={ results.Pending() }>` beside bindings of `aria-current` and `aria-busy` with a value
 - **THEN** generation succeeds with the warning at the `?=` attribute alone, and the other attributes are bindings (`internal/templgen` `TestAriaStates`)
 
+#### Scenario: Written bare
+- **WHEN** a template writes `<p aria-hidden>`, `<p ARIA-Hidden>`, `<p aria-label="x" aria-busy>`, or `aria-expanded` bare inside an `if` of the opening tag
+- **THEN** generation succeeds with one warning per attribute at its name, as `page.templ:8:5: aria-hidden is written with no value, which assistive technology reads as false: write aria-hidden="true"`, the second of two at its own column, and the case of the name as written (`internal/templgen` `TestAriaStateBare`)
+
+#### Scenario: Another attribute bare
+- **WHEN** a template writes `<p hidden data-x>`
+- **THEN** generation gives no warning (`TestAriaStateBare`)
+
+#### Scenario: A literal spread or passed to a component
+- **WHEN** a template writes `<p { templ.Attributes{"aria-busy": true}... }>`, the same with `false`, with `busy == true` or `!busy`, with the key `"ARIA-Busy"`, as the second key of the literal, as the argument `@Card(templ.Attributes{"aria-busy": true})`, or inside an `if`
+- **THEN** generation succeeds with one warning at the key, as `page.templ:8:24: "aria-busy": true writes aria-busy with no value, which assistive technology reads as false: write "aria-busy": "true"`, `"aria-busy": false writes no aria-busy, which assistive technology reads as unset: write "aria-busy": "false"` and `"aria-busy": busy == true writes aria-busy with no value when it holds and no aria-busy when it does not, which assistive technology reads as false: write "aria-busy": strconv.FormatBool(busy == true)` (`internal/templgen` `TestAriaStateLiteral`)
+
+#### Scenario: A literal of other names and values
+- **WHEN** a literal has the key `"data-busy"` with `true`, or `"aria-busy"` with the string `"true"`
+- **THEN** generation gives no warning (`TestAriaStateLiteral`)
+
+#### Scenario: Known limit: other ways to write a state without a value
+- **WHEN** a template spreads a variable `attrs...` or a call `built()...`, or writes `templ.Attributes{"aria-busy": busy}` or `{"aria-busy": built()}` (a variable, a call), `{"aria-busy": "true"}`, `{"data-busy": true, "hidden": true}`, `{key: true}` (a computed key), `data-x hidden` bare, or `aria-label="x" aria-busy=""`
+- **THEN** generation succeeds with no warning: the warnings read the template as written, before the types of its Go are known. This limit is pinned, not promised: a test fails the day a warning lifts it (`internal/templgen` `TestAriaStateKnownLimits`)
+
 ### Requirement: Clashing names of one registry are a generation error
 Two declarations of the module whose constant names clash in one registry of
 `ui` SHALL be a generation error at the later declaration, naming the earlier
@@ -1492,7 +1526,11 @@ each, so a shard with the name of a procedure is no clash. The generator SHALL
 read package variables and the top-level statements of `func init` that call a
 constructor of `ui` with a constant name, in the package it generates and in
 the packages of its module that package imports, directly or not. A name
-computed at run time SHALL stay with the panic at start.
+computed at run time SHALL stay with the panic at start, as SHALL a declaration
+inside a function other than `init`, inside a function literal or inside a
+nested statement of `init`, and a clash between packages that only a package
+the generator does not generate imports together. A clash between two imported
+packages SHALL be reported once for each generated package that imports both.
 
 #### Scenario: One package
 - **WHEN** a package declares `ui.NewProc1("room.offer", ...)` and later `ui.NewResource0("room.offer", ...)`
@@ -1505,3 +1543,76 @@ computed at run time SHALL stay with the panic at start.
 #### Scenario: Another registry, and a computed name
 - **WHEN** the same package declares the shard `room.offer`, and a procedure whose name is a function's result
 - **THEN** neither is an error (`TestRegistryClash`)
+
+#### Scenario: Known limit: declarations the generator does not read
+- **WHEN** a package declares one procedure name at its top level and again inside a function other than `init`, inside a function literal called in a declaration, and inside a nested statement of `init`
+- **THEN** generation reports none of them; the program panics at start (`internal/templgen` `TestRegistryClashLimits`, `testdata/registryscope/fn`)
+
+#### Scenario: Known limit: two packages only `main` joins
+- **WHEN** two packages declare one name and only a package `main`, which has no templates, imports both
+- **THEN** generating either reports nothing, nor does generating `main` (nothing of it is generated), whether one generator generates the two in turn or each has its own (`internal/templgen` `TestRegistryClashLimits`, `testdata/registryscope/{left,right,main}`)
+
+#### Scenario: Two imported packages clash
+- **WHEN** two packages declare the procedure name `scope.kit`, and two generated packages each import both
+- **THEN** each generated package reports the clash once, at the later declaration (`k2.go:6:23`), naming the earlier (`k1/k1.go:6:23`): the two messages are the same, one for each importing package, which a build of both lists twice (`internal/templgen` `TestRegistryClashBetweenImports`)
+
+### Requirement: A declaration from state that the browser does not follow is warned
+A `{{ x := … }}` outside every block, in a page or a component, whose
+expression reads state, directly (`count.Get()`, `res.Get(ctx)`,
+`save.Pending()`), through a call (`twice(count.Get())`, `If(open.Get(), …)`)
+or through another such local, and which a block or a reactive binding that
+the browser renders again reads, SHALL be a generation warning at the name
+declared: `x is declared from READ, which is state: where the browser renders
+x again it keeps the first render's value and does not follow READ; read READ
+where x is used, or declare x inside the block that uses it`, READ being the
+first read of state in the declaration. Generation SHALL still succeed. A
+value read in a block counts only when the block builds in the browser: a
+block that stops renders on the server alone, which warns of it, and holds
+nothing stale. The warning SHALL NOT be made for a value that is read only in
+markup rendered once, in a handler or in a block marked
+`//templstack:static`; that is never read; that is a signal or a derived
+value, which follow; whose only reads are the initial value of a signal, also
+as the argument of a component of the module that only seeds a signal with
+that parameter, directly or through components it passes it to; or that is
+declared inside the block that reads it, which renders it again, also in the
+body of a component the block calls.
+
+#### Scenario: Values that stay as they were
+- **WHEN** a page declares `n := count.Get()`, `label := If(open.Get(), …)`, `doubled := twice(count.Get())`, `b := a + 1` from `a := count.Get()`, `text := q.Get()`, `total := posts.Get(ctx)` and `busy := save.Pending()`, and reads them in an `if`, in a `for` and in a binding
+- **THEN** generation succeeds with one warning at each name read there, as `app.templ:16:5: n is declared from count.Get(), which is state: where the browser renders n again it keeps the first render's value and does not follow count.Get(); read count.Get() where n is used, or declare n inside the block that uses it`, `a` having none, `b` naming `count.Get()` (`internal/templgen` `TestStaleDeclarations`, `testdata/staledecl/app.templ`)
+
+#### Scenario: A value given to a component in a block
+- **WHEN** a block calls `@Total(given)`, `Total` showing its parameter
+- **THEN** the warning is made for `given` (`TestStaleDeclarations`)
+
+#### Scenario: A component's own declaration
+- **WHEN** a component declares `n := count.Get()` from a signal it is given and reads `n` in an `if` of its own
+- **THEN** it warns like a page, at its declaration (`TestStaleDeclarations`, `Part`)
+
+#### Scenario: Read where nothing renders again
+- **WHEN** values declared from state are read only in markup rendered once, given to a component there, kept by `//templstack:static`, read in a handler, never used, or only the initial value of a signal
+- **THEN** generation gives no warning (`TestStaleDeclarations`, `quiet.templ`)
+
+#### Scenario: State itself, and a value declared in the block
+- **WHEN** a local is `count` itself, a `Derived(...)` value, a slice that holds signals, or is declared inside the block that reads it
+- **THEN** no warning is made (`TestStaleDeclarations`, `quiet.templ`)
+
+#### Scenario: A value declared in a block follows
+- **WHEN** a block over a signal declares values from it, directly or in the body of a component it calls, and the signal changes, reaches 0 and changes again
+- **THEN** the browser's markup equals the server's after each step (coherence cases `BlockLocals` and `BlockLocalsCalled`, `TestBlocksCoherence`)
+
+#### Scenario: A component that only seeds a signal
+- **WHEN** a block calls a component of the module, of its package or another, that only seeds a signal with the parameter, directly or through another component, with a value declared from state
+- **THEN** no warning is made for it; the one that also shows the parameter warns (`TestStaleDeclarations`, `seeds.templ`, `kit`)
+
+#### Scenario: A component that declares from the state it is given
+- **WHEN** a block calls `@Badge(count)`, `Badge` declaring `n := count.Get()` in its own body
+- **THEN** no warning is made: the block renders that body again (`TestStaleDeclarations`, `seeds.templ`)
+
+#### Scenario: A block that stops
+- **WHEN** a value declared from state is read in a block that writes a `<script>` element, or renders a component value made outside it
+- **THEN** only the warning that the block is rendered once on the server is made, none for the value (`TestStaleDeclarations`, `stopped.templ`, `values.templ`)
+
+#### Scenario: The argument of a read the browser follows
+- **WHEN** a page declares `p := Viewer.Get(ctx, id)` and the browser follows a read of a resource with `p`
+- **THEN** the warning `p is declared from Viewer.Get(ctx, id), which is state: …` is made at the declaration (`internal/templgen` `TestComponentReads`)

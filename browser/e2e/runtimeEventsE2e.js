@@ -30,6 +30,15 @@ document.addEventListener("templstack:shard", (e) => {
   });
 });
 document.addEventListener("templstack:error", (e) => errors.push({ ...e.detail, bubbles: e.bubbles }));
+// templstack:content of the shard's answer: after templstack:shard, with
+// the same elements. Ready may come before this script runs: not recorded.
+const contents = [];
+document.addEventListener("templstack:content", (e) => {
+  const { cause, elements } = e.detail;
+  if (cause !== "shard") return;
+  const stamp = document.querySelector("#stamp");
+  contents.push({ cause, afterShard: shards.length, elements: elements.map((el) => `${el.id}:${el.isConnected && el === stamp}`), bubbles: e.bubbles, cancelable: e.cancelable });
+});
 
 const ready = await e2eReady();
 document.querySelector("#refresh").click();
@@ -43,4 +52,4 @@ await fetch("/e2e/releaseFail", { method: "POST" });
 await until(() => errors.length > 0);
 await wait(300); // a second event would come now
 const busyAfter = busy();
-await fetch("/e2e/result", { method: "POST", body: JSON.stringify({ ready, shards, errors, busyBefore, busyShown, busyAfter }) });
+await fetch("/e2e/result", { method: "POST", body: JSON.stringify({ ready, shards, contents, errors, busyBefore, busyShown, busyAfter }) });

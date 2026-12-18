@@ -901,7 +901,11 @@ body of a request from the network SHALL turn it on. The copy SHALL share the
 cookies of `c`; `c`, and a client `With` or `From` makes of `c` before or
 after, SHALL stay behind the real chains, while a client `With` or `From` makes
 of the copy SHALL be past the guards too. A nil `stand` SHALL fail the test,
-naming `uitest.PastGuards`.
+naming `uitest.PastGuards`. A path that names no page SHALL be answered past
+the guards as it is without them, the guard's own answer aside: with the 404
+error page of the deepest directory the path is under, or the plain 404 where
+the tree has none. A stand-in that answers with `ui.ErrorPage` SHALL be
+answered as `routing` says.
 
 #### Scenario: The function's own check answers
 - **WHEN** a resource, a procedure, a form, a shard, a page data read, a page and a navigation, each behind a guard that answers 401 without a visitor, are reached anonymously, as a visitor the guard refuses, past the guards as a viewer who is not the owner, and past the guards as the owner
@@ -927,6 +931,42 @@ naming `uitest.PastGuards`.
 - **WHEN** a plain client sends, with every request, headers named like a stand-in or a viewer, an `Authorization` header, cookies `viewer` and `stand-in`, and a query naming the owner
 - **THEN** a resource, a call and a page answer 401 from the guard (`ui/uitest` `TestPastGuardsNotFromTheNetwork`)
 
+#### Scenario: A view navigation
+- **WHEN** a view navigation of a guarded page is sent from the page on screen to the page of a note, anonymously, past the guards as a viewer who is not the owner, and past the guards as the owner
+- **THEN** the first is 401 from the guard, not viewed; the second 404 from the function's own check, not viewed, with the body of the page's navigation; the owner's 200, viewed, with the read's result as its first item (`ui/uitest` `TestPastGuardsViewNavigation`)
+
+#### Scenario: A path that names no page
+- **WHEN** a document load and a navigation in place ask for `/nothing` and `/admin/nothing` of a tree with error pages, by a plain client and by one past the guards, and a guarded tree without error pages is asked for `/nothing` by each
+- **THEN** both clients get 404 with the error page of the deepest directory the path is under inside its layouts (`<root>root oops 404</root>`, `<root><admin>admin oops 404</admin></root>`); in the guarded tree the plain client gets 401 from the guard, and the client past the guards 404 `Not Found` (`ui/uitest` `TestPastGuardsUnknownPath`)
+
+#### Scenario: The hooks of a direct upload
+- **WHEN** the begin, sign and complete hooks of a guarded direct upload form are sent anonymously, by a visitor the guard refuses, past the guards as a viewer who is not the owner, and the hooks, then abort, past the guards as the owner
+- **THEN** the first two get 401 from the guard and the third 404 from the hook's own check, and no hook but the owner's begin ran; as the owner begin, sign (one URL for each of two parts) and complete (the stored file) answer 200; abort answers 401 anonymously and 204 as the owner, and its `Abort` ran (`ui/uitest` `TestDirectHooksPastGuards`)
+
+#### Scenario: Abort past the guards as another viewer
+- **WHEN** the abort hook is sent with an owner's begun token, anonymously and past the guards as another viewer
+- **THEN** the first is 401 and `Abort` did not run; the second is 204 and `Abort` ran seeing a viewer who is not the owner (`ui/uitest` `TestDirectAbortPastGuardsAsAnotherViewer`)
+
+#### Scenario: A whole direct upload
+- **WHEN** `Submit` with `Direct` sends a file of ten bytes past the guards as the owner, as another viewer and by the plain client
+- **THEN** as the owner the answer is 204, the function got the file and the store holds its ten bytes, with one sign and one complete; as another viewer the test fails naming `uitest.Direct` and `begin: status 404`, and for the plain client `begin: status 401` (`ui/uitest` `TestDirectSubmitPastGuards`)
+
+#### Scenario: A stream
+- **WHEN** a guarded stream is read anonymously, by a visitor the guard refuses, past the guards as a viewer who is not the owner and as the owner, the owner's also with `StreamFirst(2, ...)`
+- **THEN** the first two are 401, the third 404, and the owner gets the frames `one two three` (`one two` for `StreamFirst`) with no failure frame (`ui/uitest` `TestPastGuardsStream`)
+
+#### Scenario: A read that writes is still refused
+- **WHEN** a resource whose function sets a cookie is read anonymously, and past the guards as the owner, as another viewer and as the owner by name
+- **THEN** the first is 401, and each of the others is a 500 whose body does not hold what the function wrote and which carries no `Set-Cookie` (`ui/uitest` `TestPastGuardsReadsDoNotWrite`)
+
+#### Scenario: The placement check sees the real chain
+- **WHEN** a page data request and a view navigation of `/`, `/pub/` and `/items/7/`, none of them in the members' guarded package, read a resource of that package beside a public one, by a plain client and by a client past the guards
+- **THEN** both answer 400 with the same body, which holds no secret; a read of resources outside every guard answers 200; the members' own page reads the secret with 403 for the plain client and 200 past the guards (`ui/uitest` `TestPastGuardsPlacementKeepsTheRealChain`)
+
+#### Scenario: A stand-in that answers with the error page
+- **WHEN** the stand-in answers every request with `ui.ErrorPage(w, r, 404)`
+- **THEN** the answers are those of the scenarios of `ui.ErrorPage` in `routing` (`ui/uitest` `TestPastGuardsStandInErrorPage`, `TestPastGuardsStandInErrorPageOfItsDirectory`, `TestPastGuardsSkipsTheGuardsErrorPage`)
+
 ### Requirement: The resources are listed through a recovering middleware
 `Client.Resources()` and `ResourceByName` SHALL find the route tree through
 the tree's probe request, which the tree's handler ends at once, so that a
@@ -935,3 +975,22 @@ panic SHALL NOT reach a middleware an application wraps around the handler.
 #### Scenario: A recovery middleware around the handler
 - **WHEN** a client of a handler wrapped in a recovering middleware lists the resources and, past the guards, reads one by name
 - **THEN** the list is the tree's one resource, the read gives its value, and the middleware recovered nothing (`ui/uitest` `TestResourcesThroughRecovery`)
+
+### Requirement: One hook request of a direct upload
+`Client.DirectHook(page, form, hook, body) *Answer` SHALL send one request of
+a direct upload (`ui.Direct`, as `Direct` runs it) to the form's URL from
+`page`, as the runtime does, and return its answer whatever the status:
+`hook` is `begin`, `sign`, `complete` or `abort`, `body` the JSON the runtime
+sends for it. It SHALL be answered by the guard's chain for the plain client
+and by the hook for a client past the guards, so that a test asserts what a
+hook answers for a viewer it refuses, which `Direct` does not (it fails the
+test on a refusal). Any other hook, a page the client cannot reach and a form
+that is none SHALL fail the test, naming `uitest.DirectHook`.
+
+#### Scenario: Each hook, for each viewer
+- **WHEN** `begin`, `sign`, `complete` and `abort` are sent to the owned upload of the `ownedup` fixture by the plain client, by a client past the guards as another viewer, and as the owner
+- **THEN** begin is 401 for the plain client and 404 for the other viewer; as the owner begin is 200 with a token and 3 parts, sign is 200 with the two part URLs of the store, complete is 200 with `stored`, and abort is 204 with an empty body; sign and complete are 404 for the other viewer (`ui/uitest` `TestDirectHook`)
+
+#### Scenario: A hook, a page or a form that is none
+- **WHEN** the hook is `put`, the page is another site's address, or the form is no form of the page
+- **THEN** the test fails, naming `uitest.DirectHook`, and for the hook `"put"` (`ui/uitest` `TestDirectHookMisuse`)

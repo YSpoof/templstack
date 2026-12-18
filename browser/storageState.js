@@ -1,6 +1,8 @@
 // Storage signals (add-storage-signals): signals declared with LocalStorage
 // and SessionStorage keep their value in the browser's storage, as the JSON
-// text of the wire encoding under the key given. Every declaration of one
+// text of the wire encoding under the key given; Memory keeps that text in
+// the window's memory alone, until the document loads again
+// (memory-state-shared-by-a-document). Every declaration of one
 // area and key in a page is one signal, read while the page is bound: the
 // declaration's own signal (decodeSignal's, in ctx.signals) keeps the
 // server's initial value, and storedOf maps it to the page's storage
@@ -23,10 +25,10 @@ export const storedBytes = 65536;
 
 /**
  * storageKinds are the kinds of a signal entry's binding member that name a
- * storage area: l localStorage, t sessionStorage (testdata/markers.json,
- * signalBindings).
+ * storage area: l localStorage, t sessionStorage, m the window's memory
+ * (testdata/markers.json, signalBindings).
  */
-export const storageKinds = ["l", "t"];
+export const storageKinds = ["l", "t", "m"];
 const areaNames = { l: "localStorage", t: "sessionStorage" };
 
 /**
@@ -48,15 +50,16 @@ export const storedOf = new WeakMap();
 
 /**
  * memories holds per window, for each area, the keys the browser refused to
- * store (blocked storage, a full quota): key -> text, null for removed.
- * They outlive the page, so a navigation in place keeps them; a document
- * load starts without. reported holds the failures reported once.
+ * store (blocked storage, a full quota), and for m every key: key -> text,
+ * null for removed. They outlive the page, so a navigation in place, also
+ * one that swaps the body, keeps them; a document load starts without.
+ * reported holds the failures reported once.
  */
 const memories = new WeakMap();
 const noWindow = {};
 
 const memoryOf = (view) => {
-  if (!memories.has(view)) memories.set(view, { l: new Map(), t: new Map(), reported: new Set() });
+  if (!memories.has(view)) memories.set(view, { l: new Map(), t: new Map(), m: new Map(), reported: new Set() });
   return memories.get(view);
 };
 
@@ -78,7 +81,7 @@ const areaOf = (view, area) => {
  */
 const readText = (view, area, key) => {
   const memory = memoryOf(view);
-  if (memory[area].has(key)) return memory[area].get(key);
+  if (area === "m" || memory[area].has(key)) return memory[area].get(key) ?? null;
   try {
     return view[areaNames[area]].getItem(key);
   } catch (error) {
@@ -92,6 +95,10 @@ const readText = (view, area, key) => {
  */
 const writeText = (view, area, key, text) => {
   const memory = memoryOf(view);
+  if (area === "m") {
+    memory.m.set(key, text);
+    return;
+  }
   try {
     const storage = view[areaNames[area]];
     if (text === null) storage.removeItem(key);
@@ -192,7 +199,7 @@ const registryOf = (ctx) => {
   if (typeof view?.addEventListener !== "function") return registry;
   const listeners = {
     storage: (e) => {
-      const area = storageKinds.find((a) => e.storageArea !== null && e.storageArea === areaOf(view, a));
+      const area = Object.keys(areaNames).find((a) => e.storageArea !== null && e.storageArea === areaOf(view, a));
       if (area === undefined) return;
       // The other tab's write is the truth now, also for a key this window
       // kept in memory.

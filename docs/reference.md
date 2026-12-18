@@ -51,7 +51,7 @@ explains them. Every entry was checked against the code.
 | `data-templstack-current` | `exact`, `prefix` or `off` on a link or ancestor: how links to the page on screen get `aria-current`; `docs/navigation.md` |
 | `aria-current="page"` | set by the runtime on links to the page on screen, unless the link has `aria-current` already; `docs/navigation.md` |
 | `data-templstack-transition` | on `html`, a link, a form or an ancestor: navigations in place run in a view transition of type `forward` or `back`; on an element around a shard (not `html`): its updates, of type `shard`; `off` wins; `docs/transitions.md` |
-| `data-templstack-keep` | written by `{ Keep()... }` (the render's token) or `{ Keep("class", ...)... }` (the token, then the names; package `rx`) on an element with an `id` or `data-templstack-key`: the whole element, or those attributes, keep the visitor's version when a shard renders again or a navigation in place leads to a page that marks the same element; a mark without the token of its render is ignored; `docs/shards.md`, `docs/navigation.md` |
+| `data-templstack-keep` | written by `{ Keep()... }` (the render's token) or `{ Keep("class", ...)... }` (the token, then the names; package `rx`) on an element with an `id` or `data-templstack-key`: the whole element, or those attributes, keep the visitor's version when a shard or a block (its rows too) renders again or a navigation in place leads to a page that marks the same element; a mark without the token of its render is ignored; `docs/shards.md`, `docs/scripts.md` ("What a block keeps when it renders again"), `docs/navigation.md` |
 | `data-templstack-key` | on an element in a shard: its key among its siblings when the shard renders again (else its `id`); `docs/shards.md` |
 | `data-templstack-live` | set by the runtime on the `html` element of a page that holds a live connection (live shards, server events, restarting streams): `connecting`, `open`, or the cause of the last end, `reconnect`, `hidden`, `shutdown`, `lost`, `capped` or `refused`: the documented signal of the connection's state for styles and scripts, with no event; `docs/liveshards.md` |
 
@@ -452,8 +452,10 @@ digest.
   `QueryFlag`, URL state (`docs/urlstate.md`); `Snapshot`, state kept with the history entry
   (`docs/reactivity.md`); `LocalStorage` and `SessionStorage`, state kept in the
   browser's storage (`docs/storedstate.md`);
-  `Keep`, an element that keeps the visitor's version (`docs/shards.md`,
-  `docs/navigation.md`); `ParseInt` and `ParseDecimal`, which read a decimal
+  `Memory`, client-only state a layout and its pages share until the document loads again (`docs/storedstate.md`);
+  `Keep`, an element that keeps the visitor's version, in a shard or in a
+  block's rows (`docs/shards.md`, `docs/scripts.md` "What a block keeps
+  when it renders again", `docs/navigation.md`); `ParseInt` and `ParseDecimal`, which read a decimal
   `int` and a decimal text times 10^places into a `ParsedInt` (`Value`, `OK`)
   (`docs/functions.md`).
   `Signal` has `Get`, `Set` and, in handlers, `SetOptimistic`
@@ -717,6 +719,30 @@ follows (`examples/runtime_events`):
   no longer pending, before its application events. A value that breaks the
   rules of `ui.Flash` is reported in the console and fires nothing
   (`docs/sessions.md`).
+- `templstack:content` when content appeared or changed on the page: the one
+  event a script listens to for setting up what it adds to elements
+  (`docs/scripts.md`, Running a script when content appears or changes).
+  `detail: { cause, elements }`, `elements` the elements to set up, in
+  document order. `cause` is `ready` right after `templstack:ready`
+  (`elements`: the body); `navigate` right after a `templstack:navigate`
+  that swapped something, whichever side rendered the page (the page
+  region's top-level elements for `swap` `page`, the body for `body`; none
+  for `none`); `shard` right after `templstack:shard`, with the same
+  elements in a list of its own, less those its listeners removed from the
+  page; `block` when blocks rendered again in the
+  browser (`docs/structure.md`): the rows of a loop added or changed, and,
+  when the markup outside rows or the whole block was rendered, the
+  block's top-level elements; an untouched row, a removed row and an
+  element no longer in the page are not listed. One `block` event per
+  update of the page's state, once every binding of the update ran, for
+  every block it rendered: writes in one task make one event, three live
+  answers three; an update that changed nothing in the page fires none. A
+  block's first render, when its content was just put on the page (a
+  navigation, a shard's answer, the block around it), is part of that
+  moment's event: a view's region rendered in the browser fires `navigate`,
+  never also `block`. A listener may change the elements: the runtime does
+  not watch the page; a later render of a changed row resets what it wrote,
+  as for shards, but for the attributes `Keep` names.
 
 `templstack:shard` and `templstack:error` are dispatched after the runtime's
 bookkeeping: `Failed()` is set, `Pending()` is false and the request's policy

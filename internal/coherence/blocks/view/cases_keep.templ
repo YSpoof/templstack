@@ -1,0 +1,21 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// KeepRows lists keyed rows that keep what a script sets on them (Keep with
+// the names class and data-progress), beside a container that is kept whole:
+// the browser's markup equals the server's after each change, the mark's
+// token included (steps_test.go).
+templ KeepRows(rows []string, label string) {
+	{{ shown := State(ctx, true) }}
+	{{ list := State(ctx, rows) }}
+	{{ text := State(ctx, label) }}
+	if shown.Get() {
+		<ul>
+			for _, s := range list.Get() {
+				<li data-templstack-key={ s } class="row" { Keep("class", "data-progress")... }>{ s } { text.Get() }</li>
+			}
+		</ul>
+		<p id="note" { Keep()... }>{ text.Get() }</p>
+	}
+}

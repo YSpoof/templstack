@@ -44,6 +44,7 @@ func TestNoRuntimeRefused(t *testing.T) {
 	want := map[string][]string{
 		"derived.templ":   {"9:10: Derived"},
 		"session.templ":   {"9:10: SessionStorage"},
+		"memory.templ":    {"9:10: Memory"},
 		"local.templ":     {"9:10: LocalStorage"},
 		"snapshot.templ":  {"9:10: Snapshot"},
 		"effect.templ":    {"10:3: Effect"},

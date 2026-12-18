@@ -45,6 +45,7 @@ var exported = []string{
 	"Lazy",
 	"LiveState",
 	"LocalStorage",
+	"Memory",
 	"ParseDecimal",
 	"ParseInt",
 	"ParsedInt",

@@ -7,7 +7,7 @@
 import { follow } from "./expr.js";
 import { ownerDocument, precedes } from "./dom.js";
 import { loadAnswerCode } from "./code.js";
-import { announce, announceFailure } from "./appEvents.js";
+import { announce, announceContent, announceFailure } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { currentEntry, mediaType, responseToken, scopedSignals } from "./shardRequest.js";
 import { inlineResponse } from "./shardRefresh.js";
@@ -265,7 +265,11 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       // Scripts set up what the markup holds (its top-level elements, as
       // they are now), or show the failure, and may ask again from their
       // listener.
-      if (replaced && !ctx.owner.disposed) announce(start, "templstack:shard", { name, instance, elements: elements() });
+      if (replaced && !ctx.owner.disposed) {
+        const shown = elements();
+        announce(start, "templstack:shard", { name, instance, elements: shown });
+        announceContent(start, "shard", shown);
+      }
       if (failed !== null) announceFailure(start, "shard", name, status, failed);
     }
   };
