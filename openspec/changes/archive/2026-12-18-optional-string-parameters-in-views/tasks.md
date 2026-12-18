@@ -1,0 +1,15 @@
+# Tasks
+
+- [x] 1.1 The wire reads `?t` as a capture type and refuses an optional of another type or inside a value or a signal (`browser` `wire.optional.test.mjs`: `?t is a capture type, the optional string`, `an optional of anything but a string, or inside a value or a signal, is refused`)
+- [x] 1.2 An optional string decodes from `null` or a string, nothing else (`browser` `wire.optional.test.mjs`: `an optional string decodes from null or a string, nothing else`)
+- [x] 1.3 The server writes `null` for a nil `*string` and the string otherwise (`internal/render` `TestPayloadOptionalString`)
+- [x] 1.4 A `*string` capture has the descriptor `?t` (`rx/ref` `TestCaptureTypeOptionalString`)
+- [x] 2.1 Translated code holds an optional string in variables, compares it with nil on either side, dereferences it, passes it on, takes and returns one, with the result or panic of Go (`internal/transpile` `TestOptionalRun`: `OptionalText`, `OptionalPresent`, `OptionalDeref`, `OptionalPass`, `OptionalLocal`, `OptionalBack`)
+- [x] 2.2 What would tell a pointer from its value or hold one where only values go is refused with its message (`internal/transpile` `TestRejected`, `testdata/rejected/optional.go`)
+- [x] 3.1 The page check lets a page take a last `*string` and stops one that takes `*int`, `*Code`, `float64` or a named type, with the messages (`internal/templgen` `TestPageParamTypes`)
+- [x] 3.2 A page that compares its `*string` with nil, shows its value and passes it, nil included, to a component has a view whose source is pinned (`internal/templgen` `TestPageViewSources`, `testdata/pageviews/views.js.golden`; `TestPageViewsChangeOnlyTheirLines`, `views.diff.golden`)
+- [x] 3.3 The browser reads an optional last parameter on the route's two patterns, refusing what the server refuses (`browser` `navigateView.params.test.mjs`: `an optional string, last, is read from the route's two patterns: absent null, present read as a string`)
+- [x] 3.4 The view of `/optional`, `/optional/en` and four hostile values renders what the server renders (`internal/coherence/pages` `TestPagesCoherence`, page `Optional`)
+- [x] 4.1 The link function of an optional `*string` parameter is written with `templstackOptionalString` (`internal/routes` `TestGolden`, the `links_templstack.go` goldens)
+- [x] 4.2 The link runs in the browser with the same URLs and refusals as in Go, beside a more specific route (`internal/transpile` `TestLinksRun`, program `LinkDocs`; `TestLinkCopiesCurrent`)
+- [x] 4.3 `links.Docs(&x)` is refused in a view with the message about addresses, `links.Docs(nil)` and `links.Docs(lang)` translate (`cmd/templstack` `TestExamplesExplainAll`, `examples_explainall.golden`)

@@ -1,0 +1,13 @@
+package kit
+
+import "strconv"
+
+// URLPager is Pager with its links through templ.URL, which sanitises
+// them, as the migration guide writes it.
+templ URLPager(count, current int, link func(page int) string) {
+	<nav>
+		for p := 1; p <= count; p++ {
+			<a href={ templ.URL(link(p)) } title={ link(p) } aria-current?={ p == current }>{ strconv.Itoa(p) }</a>
+		}
+	</nav>
+}

@@ -1,0 +1,18 @@
+package derivedreads
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Both derives a value from two resources.
+//
+//templstack:page
+templ Both() {
+	{{ shown := State(ctx, false) }}
+	{{ both := Derived(ctx, status.Get(ctx) + strconv.Itoa(count.Get(ctx))) }}
+	if shown.Get() {
+		<p>{ both.Get() }</p>
+	}
+}

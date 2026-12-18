@@ -19,3 +19,13 @@ func TestPayloadNilSignalValue(t *testing.T) {
 		}
 	}
 }
+
+// An optional string, a page's *string parameter, is written null when it
+// is nil and as its string otherwise (descriptor ?t).
+func TestPayloadOptionalString(t *testing.T) {
+	s := "café"
+	got, err := Payload([]any{(*string)(nil), &s})
+	if err != nil || got != `[null,"café"]` {
+		t.Errorf("Payload = %s, %v; want [null,\"café\"]", got, err)
+	}
+}

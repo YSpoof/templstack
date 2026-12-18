@@ -1,0 +1,50 @@
+package view
+
+import (
+	. "github.com/yspoof/templstack/rx"
+	"github.com/yspoof/templstack/ui"
+
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+)
+
+// HelperPaths passes paths of Signup to generic field helpers, which leave
+// them to their callers: constants, through two levels of helpers, to a
+// helper of another package, each row's field through f.Name, a field of
+// an options struct, to a helper's select.
+templ HelperPaths(rows int) {
+	{{ n := State(ctx, rows) }}
+	if n.Get() >= 0 {
+		<form { Signups.Attrs()... }>
+			@pathError(Signups, "Email")
+			@pathTwice(Signups, "Tags")
+			@kit.PathError(Signups, "Agree")
+			for i := range n.Get() {
+				@pathError(Signups, Signups.Name("Items", i, "Title"))
+			}
+			@pathOptions(Signups, PathOptions{Name: "Email", Label: "E-mail & <b>"})
+			@pathSelect(Signups, "Email")
+		</form>
+	}
+}
+
+// PathOptions names the field a helper shows and its label.
+type PathOptions struct{ Name, Label string }
+
+templ pathError[T any](f ui.Form[T], path string) {
+	<p { f.ErrorFor(path)... }>{ f.Error(path) }</p>
+}
+
+templ pathTwice[T any](f ui.Form[T], path string) {
+	<div>
+		@pathError(f, path)
+	</div>
+}
+
+templ pathOptions[T any](f ui.Form[T], o PathOptions) {
+	<label>{ o.Label }</label>
+	<b role="status" { f.ErrorFor(o.Name)... }></b>
+}
+
+templ pathSelect[T any](f ui.Form[T], path string) {
+	<select { f.Field(path)... }></select>
+}

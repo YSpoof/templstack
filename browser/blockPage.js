@@ -41,12 +41,29 @@ const scratchOf = (ctx, owner, key, entry, reads) => {
 };
 
 /**
+ * evaluateDeferred evaluates what the server evaluates at render and a
+ * view's render leaves for later, so that its reads count as the view's:
+ * each derived value of owner, which the view computes once something reads
+ * it (a signal's get reads nothing), and, of the render's live entries, an
+ * Effect's value (its first pair) and a leave guard's condition (the entry
+ * with a message), which run once the page is bound.
+ */
+export const evaluateDeferred = (owner, live) => {
+  for (const s of owner.signals.values()) s.get();
+  for (const entry of live) {
+    if (entry.pairs !== undefined) entry.pairs[0][0](...entry.pairs[0][1]);
+    else if (entry.message !== undefined) entry.fn(...entry.captures);
+  }
+};
+
+/**
  * checkPage checks the view of the page bound with ctx; check is { view,
  * start, server }: view the table's member v, start the region's start
  * comment, server the region's markup as the server wrote it (block.js
  * markup); importView(name) imports the view's module (code.js importCode).
  * It reports, in the console: a read the view makes of a set the server's
- * render did not read, each set the server read that the view does not, a
+ * render did not read, each set the server read that the view does not
+ * (what the view evaluates later counts: evaluateDeferred), a
  * view that fails, and the first place where the two markups differ, the
  * islands' tokens, generations and Component content aside.
  */
@@ -69,7 +86,10 @@ export const checkPage = async (ctx, { view: { file, payload, reads }, start, se
     });
     let html;
     try {
-      html = fn(...watched)(renderContext(scratch, viewSlots(scratch), true));
+      // URL state starts from the page's query, as the server's render did.
+      const b = renderContext(scratch, viewSlots(scratch, ctx.view?.location ?? null), true);
+      html = fn(...watched)(b);
+      evaluateDeferred(owner, b.live);
     } catch (error) {
       if (!isNotYet(error) || missing === null) throw error;
       console.error(`templstack: ${label}: the browser reads resource ${missing}, which the server's render of the page did not read`);

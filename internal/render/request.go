@@ -8,8 +8,8 @@ import (
 )
 
 // Request is the record of one HTTP request the framework serves: the
-// cookies set so far, whether the answer's header is written, and whether
-// the request's code read the session. Every entry of the framework (a
+// cookies set so far, whether the answer's header is written, whether the
+// request's code read the session, and the values kept for it. Every entry of the framework (a
 // generated route handler, ui.Page, ui.Assets) installs one, once: an
 // entry inside another finds the outer one's in the request's context.
 type Request struct {
@@ -26,6 +26,10 @@ type Request struct {
 	// cookies are the cookies set so far, one per name, the last value,
 	// in the order their names were first set.
 	cookies []*http.Cookie
+	// onceCookies are the cookies set while a function of Once ran that
+	// returned, in the order set: they belong to its kept value, so Reset
+	// keeps them.
+	onceCookies []*http.Cookie
 	// written is set once the answer's header is written: a cookie set
 	// after it would be lost.
 	written bool
@@ -40,6 +44,15 @@ type Request struct {
 	// visitorNamed whether it was called.
 	visitor      string
 	visitorNamed bool
+	// values are the values kept for the request (Once), by key.
+	values map[any]*onceValue
+}
+
+// onceValue is a value kept for a request under a key (Once).
+type onceValue struct {
+	mu    sync.Mutex
+	done  bool
+	value any
 }
 
 type requestKey struct{}
@@ -98,8 +111,7 @@ func (rec *Request) Set(c *http.Cookie) bool {
 	if rec.written {
 		return false
 	}
-	rec.cookies = slices.DeleteFunc(rec.cookies, func(old *http.Cookie) bool { return old.Name == c.Name })
-	rec.cookies = append(rec.cookies, c)
+	rec.set(c)
 	return true
 }
 
@@ -149,21 +161,24 @@ func (rec *Request) Flash(fn func(f *FlashState, written bool)) {
 }
 
 // Saved is what Cookies returns and Reset restores: the cookies and the
-// flash set so far.
+// flash set so far, and how many cookies Once kept.
 type Saved struct {
 	cookies []*http.Cookie
 	flash   FlashState
+	once    int
 }
 
 // Cookies returns the cookies and the flash set so far, for Reset.
 func (rec *Request) Cookies() Saved {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	return Saved{cookies: slices.Clone(rec.cookies), flash: rec.flash}
+	return Saved{cookies: slices.Clone(rec.cookies), flash: rec.flash, once: len(rec.onceCookies)}
 }
 
 // Reset makes the cookies and the flash set so far saved, as Cookies
-// returned them: those of a render that failed are dropped, but for a
+// returned them: those of a render that failed are dropped, but for the
+// cookies a function of Once set since, which stay with its kept value
+// (every later call returns it without setting them again), and a
 // deletion of the kept cookie.
 func (rec *Request) Reset(saved Saved) {
 	rec.mu.Lock()
@@ -171,10 +186,18 @@ func (rec *Request) Reset(saved Saved) {
 	deletion := rec.keptDeletion()
 	rec.cookies = slices.Clone(saved.cookies)
 	rec.flash = saved.flash
-	if deletion != nil {
-		rec.cookies = slices.DeleteFunc(rec.cookies, func(c *http.Cookie) bool { return c.Name == rec.kept })
-		rec.cookies = append(rec.cookies, deletion)
+	for _, c := range rec.onceCookies[saved.once:] {
+		rec.set(c)
 	}
+	if deletion != nil {
+		rec.set(deletion)
+	}
+}
+
+// set records c, replacing a cookie of its name. The caller holds mu.
+func (rec *Request) set(c *http.Cookie) {
+	rec.cookies = slices.DeleteFunc(rec.cookies, func(old *http.Cookie) bool { return old.Name == c.Name })
+	rec.cookies = append(rec.cookies, c)
 }
 
 // Write marks the answer's header as written and returns the cookies to
@@ -218,6 +241,52 @@ func (rec *Request) SetVisitor(id string) {
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
 	rec.visitor, rec.visitorNamed = id, true
+}
+
+// Once returns the value kept for the request under key, a comparable
+// value, calling fn and keeping its result when there is none yet (package
+// ui checks its type). Calls for one key wait for each other; fn runs
+// outside the record's lock, so it may set cookies: those set while it
+// runs are kept with its value (Reset). When fn panics nothing is kept: a
+// later call calls fn again.
+func (rec *Request) Once(key any, fn func() any) any {
+	rec.mu.Lock()
+	v := rec.values[key]
+	if v == nil {
+		if rec.values == nil {
+			rec.values = map[any]*onceValue{}
+		}
+		v = &onceValue{}
+		rec.values[key] = v
+	}
+	rec.mu.Unlock()
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !v.done {
+		before := rec.current()
+		v.value, v.done = fn(), true
+		rec.keep(before)
+	}
+	return v.value
+}
+
+// current returns the cookies set so far.
+func (rec *Request) current() []*http.Cookie {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	return slices.Clone(rec.cookies)
+}
+
+// keep adds to the cookies of Once those set since before, which current
+// returned.
+func (rec *Request) keep(before []*http.Cookie) {
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	for _, c := range rec.cookies {
+		if !slices.Contains(before, c) {
+			rec.onceCookies = append(rec.onceCookies, c)
+		}
+	}
 }
 
 // Visitor returns the name SetVisitor gave, and whether it was called.

@@ -1,0 +1,69 @@
+package passedfields
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/passedfields/kit"
+
+// Cards ranges the cards, which the browser follows, and passes each to
+// kit.ItemCard, which shows Title and passes the card on to kit.Badge,
+// which shows Kind: Extra is read nowhere.
+//
+//templstack:page
+templ Cards() {
+	<ul>
+		for _, c := range cards.Get(ctx) {
+			<li id={ c.ID }>
+				@kit.ItemCard(c)
+			</li>
+		}
+	</ul>
+}
+
+// Tracks passes a field of the shelf, a struct, on to kit.Row.
+//
+//templstack:page
+templ Tracks() {
+	{{ s := shelf.Get(ctx) }}
+	<h2>{ s.Name }</h2>
+	@kit.Row(s.Top)
+}
+
+// Deals passes the deal whole to a shard placement.
+//
+//templstack:page
+templ Deals() {
+	{{ d := deal.Get(ctx) }}
+	@dealShard.Component(d)
+}
+
+// Locals passes the value whole to a component of this package, which
+// shows Label: Note is read nowhere.
+//
+//templstack:page
+templ Locals() {
+	{{ l := local.Get(ctx) }}
+	@label(l)
+}
+
+templ label(l Local) {
+	<p>{ l.Label }</p>
+}
+
+// Followed reads the secret where the browser follows it, and hands it
+// to a component marked //templstack:server.
+templ Followed() {
+	{{ s := secret.Get(ctx) }}
+	<p>{ secret.Get(ctx).Code }</p>
+	@kit.Vault(s)
+}
+
+// Top renders topCard, whose read the page's view lists: the component
+// passes the card to kit.ItemCard, so only Extra is read nowhere.
+//
+//templstack:page
+templ Top() {
+	@topCard()
+}
+
+templ topCard() {
+	{{ c := top.Get(ctx) }}
+	@kit.ItemCard(c)
+}

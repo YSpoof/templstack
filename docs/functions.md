@@ -31,7 +31,11 @@ Shape of the JavaScript (`internal/transpile/funcs_test.go`):
 Each expression defines every function it reaches, directly or through other
 functions, once, callers before callees, and then returns its value. Each
 expression carries its own copy: two expressions that call `lineTotal` hold it
-twice in the page's script. An expression that calls no package function is
+twice. An expression inside a component is copied with the component's browser
+form, once into each `.templ` file whose view or blocks render the component
+(into that file's table when a block calls it, else as a constant of the
+view): call sites within one file cost nothing more, the number of files is
+what counts. An expression that calls no package function is
 translated as before. The function's parameters and locals are no captures.
 
 A called function:
@@ -238,13 +242,14 @@ again with its bodies, only for a package a translated call reaches.
 The typed links of a route tree (`docs/routing.md`, "Typed links") are such
 functions: `links.PostsPost(p.ID)`, `links.TagsTag(name)` and
 `links.Files(parts...)` translate, panics included
-(`internal/transpile/testdata/run/links.go`). A link whose parameter has a type
-of the application, `links.ColorsColor(colors.Hex("e8590c"))`, is rejected
+(`internal/transpile/testdata/run/links.go`), and so does an optional string,
+`links.Docs(lang)` with a `*string` the page was given or `links.Docs(nil)`;
+taking an address, `links.Docs(&code)`, does not. A link whose parameter has a
+type of the application, `links.ColorsColor(colors.Hex("e8590c"))`, is rejected
 (`calling links.ColorsColor, whose parameter hex has a type of the
 application`): it writes the value with `MarshalText` and checks it with
-`UnmarshalText`, which run on the server only. An optional parameter is a
-pointer, which does not travel (`parameter lang of links.Docs of type
-*string`).
+`UnmarshalText`, which run on the server only. An optional `*int` is no value
+of the browser (`parameter page of links.PostsPost of type *int`).
 
 Only code that runs in the browser anyway may call them: a handler, an
 explicit reactive construct (`Derived`, `Effect`, a marker such as `Attr`),

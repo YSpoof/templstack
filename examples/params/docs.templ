@@ -1,28 +1,38 @@
 package main
 
-import (
-	"net/http"
+import "github.com/yspoof/templstack/ui"
 
-	"github.com/yspoof/templstack/ui"
-)
-
-// greetings are the languages of the docs page; English is the default.
-var greetings = map[string]string{"en": "Hello", "pt": "Olá"}
+// greeting returns the greeting of the docs page in the language code, or
+// "" for a language it does not have.
+func greeting(code string) string {
+	switch code {
+	case "en":
+		return "Hello"
+	case "pt":
+		return "Olá"
+	}
+	return ""
+}
 
 // Docs is the page for /docs and /docs/{lang}: its last parameter is a
-// pointer, so it may be left out and is nil then.
+// pointer, so it may be left out and is nil then; English is the default.
 //
 //templstack:page
-//templstack:server its optional *string parameter does not travel to a view
 templ Docs(lang *string) {
 	{{ code := "en" }}
 	if lang != nil {
 		{{ code = *lang }}
 	}
-	if greeting, ok := greetings[code]; ok {
-		<h1 class="docs">{ greeting }</h1>
+	if greeting(code) != "" {
+		<h1 class="docs">{ greeting(code) }</h1>
 		<p>Language: <code>{ code }</code></p>
 	} else {
-		@ui.Fail(http.StatusNotFound)
+		@ui.NotFound(noDocs(code))
 	}
+}
+
+// noDocs is the docs page in a language it does not have, answered 404.
+templ noDocs(code string) {
+	<h1 class="missing">Not found</h1>
+	<p>The docs have no language <code>{ code }</code>.</p>
 }

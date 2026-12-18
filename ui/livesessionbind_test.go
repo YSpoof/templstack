@@ -78,8 +78,10 @@ func TestLiveConnectionID(t *testing.T) {
 	}
 }
 
-// Requirement "A connection bound to its session": the session the cookie
-// carried as it arrived, never one a chain set during the checks.
+// Requirement "A connection bound to its session": the session its answer
+// leaves the browser with, the one the cookie carried as it arrived unless
+// a chain of the checks started one, whose cookie goes out with the
+// answer.
 func TestLiveConnectionSession(t *testing.T) {
 	setDev(t, false)
 	withChain(t, "uiLiveTest.guarded", func(next http.Handler) http.Handler {
@@ -90,9 +92,13 @@ func TestLiveConnectionSession(t *testing.T) {
 	})
 	server := liveServer(t)
 	_, carried := openRaw(t, server, liveBody("uiLiveTest.public"), withSession(plantedToken))
-	_, started := openRaw(t, server, liveBody("uiLiveTest.guarded"), nil)
+	c, started := openRaw(t, server, liveBody("uiLiveTest.guarded"), nil)
 	_, none := openRaw(t, server, liveBody("uiLiveTest.public"), withSession("not a token"))
-	for id, want := range map[string]string{carried: sessionID(false, plantedToken), started: "", none: ""} {
+	token := sentSession(c.res)
+	if token == "" {
+		t.Fatalf("started: Set-Cookie %q", c.res.Header.Values("Set-Cookie"))
+	}
+	for id, want := range map[string]string{carried: sessionID(false, plantedToken), started: sessionID(false, token), none: ""} {
 		if c := liveByID(id); c == nil || c.session != want {
 			t.Errorf("connection %s: session %+v, want %q", id, c, want)
 		}

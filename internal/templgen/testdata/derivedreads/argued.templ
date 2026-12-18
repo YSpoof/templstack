@@ -1,0 +1,16 @@
+package derivedreads
+
+import . "github.com/yspoof/templstack/rx"
+
+// Argued derives a value from a read whose argument is state: the
+// argument at the first render is listed.
+//
+//templstack:page
+templ Argued() {
+	{{ shown := State(ctx, false) }}
+	{{ id := State(ctx, "a") }}
+	{{ it := Derived(ctx, item.Get(ctx, id.Get())) }}
+	if shown.Get() {
+		<p>{ it.Get() }</p>
+	}
+}

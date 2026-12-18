@@ -327,6 +327,10 @@ func TestWarnings(t *testing.T) {
 			`events.templ:14:63: event "webkitanimationend" is not a known event; if it is a standard event of elements, report it; binding it as written`,
 		},
 		"blocks": nil,
+		"switchblocks": { // every other switch builds
+			"switch.templ:55:3: reads state but is rendered once on the server" + stops("has a fallthrough: list the values in one case, or repeat the markup", "switch.templ:57:4") + hint,
+			"switch.templ:100:3: reads state but is rendered once on the server" + stops(noRun("capturing x of type any"), "switch.templ:99:9") + hint,
+		},
 		"blockcaptures": {
 			"captures.templ:13:5: reads state but is rendered once on the server" + stops("reads users, whose fields User.Email, User.Admin, User.Team, User.Phone, User.Office and 1 more the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:14:21") + hint,
 			"captures.templ:43:5: reads state but is rendered once on the server" + stops("reads projects, whose field Owner.Email the block does not show; they would be written into the page: range a view type that holds only what the block shows, keep the value in state knowingly with State, or write //templstack:static", "captures.templ:44:21") + hint,

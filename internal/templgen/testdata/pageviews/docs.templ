@@ -1,8 +1,21 @@
 package pageviews
 
-// Docs has an optional parameter.
+// Docs has an optional parameter: nil when the address leaves it out.
 //
 //templstack:page
 templ Docs(lang *string) {
-	<p>Docs</p>
+	if lang == nil {
+		<p>Docs</p>
+	} else {
+		<p>Docs in { *lang }</p>
+	}
+	@docsLang(lang)
+	@docsLang(nil)
+}
+
+// docsLang shows the optional string it is given.
+templ docsLang(lang *string) {
+	if lang != nil {
+		<small>{ *lang }</small>
+	}
 }

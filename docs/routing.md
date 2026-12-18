@@ -136,7 +136,8 @@ page (`wiki/index.go`) it takes the directory's URL and everything below.
 may be missing, and is `nil` then: `func Docs(lang *string) templ.Component`
 serves `/docs` and `/docs/en`, not `/docs/en/more`; `/docs/intro` belongs to
 `docs/intro.go`. `posts/post.go` has `func Post(id int, page *int)`: `/posts/7`
-and `/posts/7/2`.
+and `/posts/7/2`. A page whose optional parameter is a `*string` renders in the
+browser too (`docs/pageviews.md`); one of another type stays on the server.
 
 Only the last parameter may be rest or optional: `parameter lang of page B is
 *string, an optional parameter: only the last parameter may be one`. A directory
@@ -460,10 +461,10 @@ the parameter, and its doc comment says when:
   `/_templstack%2Fx`, and reaches the page.
 
 The panic's message names the value escaped, `UsersUserLikes: parameter user
-is "a%2Fb" (escaped), which names no page`. A link of `string`, `int` and rest
-parameters runs in the browser too, with the same URLs and panics; one of a
-typed or optional parameter does not (`docs/functions.md`, "Functions of other
-packages").
+is "a%2Fb" (escaped), which names no page`. A link of `string`, `int`, rest
+and `*string` parameters runs in the browser too, with the same URLs and
+panics; one of a typed parameter, or an optional one of another type, does
+not (`docs/functions.md`, "Functions of other packages").
 
 A link panics because a refused value is a bug in the caller, but a value a
 user chose and the application stores (a slug, a file name) reaches every page

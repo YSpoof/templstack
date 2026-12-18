@@ -1,0 +1,19 @@
+package derivedreads
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Hidden reads its derived value only in a block over state, closed at
+// the first render.
+//
+//templstack:page
+templ Hidden() {
+	{{ shown := State(ctx, false) }}
+	{{ st := Derived(ctx, status.Get(ctx)) }}
+	<button { on.Click(func() { shown.Set(true) })... }>show</button>
+	if shown.Get() {
+		<p>{ st.Get() }</p>
+	}
+}

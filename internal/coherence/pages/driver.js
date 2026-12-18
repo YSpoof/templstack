@@ -9,7 +9,8 @@
 // markup and server the region's, ids the state identities the view took
 // and shown those its markers capture, the islands set aside on both
 // (islandsAside); reads are the sets the view
-// read, "NAME ARGS", sorted; listed the sets its reads export gives for
+// read, what it evaluates once bound included (blockPage.js
+// evaluateDeferred), "NAME ARGS", sorted; listed the sets its reads export gives for
 // the captures, in order, each once, as a navigation sends them, or null;
 // head, for a page with before and after, the parts of its frame
 // document's head region, the region the browser merges from them and the
@@ -24,6 +25,7 @@ const { resolve, lookup, encodeArgument, signalInfo } = await import(urls.wire);
 const { createOwner } = await import(urls.reactive);
 const { fillResources, resourceCache } = await import(urls.resource);
 const { headKey, mergeHead } = await import(urls.head);
+const { evaluateDeferred } = await import(new URL("blockPage.js", urls.render));
 // The builder's methods of field bindings and the leave guard, which a
 // module of generated code that calls them imports (ui/assets.go builderImports).
 await import(new URL("blockMarkers.js", urls.render));
@@ -99,6 +101,8 @@ for (const page of plan) {
     const slots = viewSlots(ctx, url);
     const b = renderContext(ctx, slots, true);
     const html = fn(...watched)(b);
+    // What the view evaluates later counts, as in the check.
+    evaluateDeferred(owner, b.live);
     const head = page.before === null ? "" : mergeHead([headElements(page.before), ...b.head, headElements(page.after)]).map(([, h]) => h).join("");
     let listed = null;
     if (readsOf[page.file] !== null) {

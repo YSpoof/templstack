@@ -47,6 +47,7 @@ examples/leave  /steps  github.com/yspoof/templstack/examples/leave.Steps  SSR+C
 examples/leave  /{$}  github.com/yspoof/templstack/examples/leave.Home  SSR+CSR
 examples/leave_guard  /other  github.com/yspoof/templstack/examples/leave_guard.Other  SSR+CSR
 examples/leave_guard  /{$}  github.com/yspoof/templstack/examples/leave_guard.Home  SSR+CSR
+examples/links  /docs/{lang}  github.com/yspoof/templstack/examples/links.Docs  SSR+CSR
 examples/links  /files/{path...}  github.com/yspoof/templstack/examples/links.Files  SSR+CSR
 examples/links  /posts  github.com/yspoof/templstack/examples/links/posts.Index  SSR+CSR
 examples/links  /posts/{id}  github.com/yspoof/templstack/examples/links/posts.Post  SSR+CSR
@@ -81,6 +82,7 @@ examples/page_head  /{$}  github.com/yspoof/templstack/examples/page_head.Home  
 examples/page_modes  /about  github.com/yspoof/templstack/examples/page_modes.About  SSR+CSR
 examples/page_modes  /tool  github.com/yspoof/templstack/examples/page_modes.Tool  CSR, ssr=false: the browser renders the first load
 examples/page_modes  /{$}  github.com/yspoof/templstack/examples/page_modes.Home  SSR+CSR
+examples/params  /docs/{lang}  github.com/yspoof/templstack/examples/params.Docs  SSR+CSR
 examples/params  /files/{path...}  github.com/yspoof/templstack/examples/params.Files  SSR+CSR
 examples/params  /tags/{name}  github.com/yspoof/templstack/examples/params/tags.Tag  SSR+CSR
 examples/params  /users/{name}  github.com/yspoof/templstack/examples/params/users/user.Profile  SSR+CSR
@@ -138,4 +140,4 @@ examples/universal  /{$}  github.com/yspoof/templstack/examples/universal.List  
 examples/uploads  /{$}  github.com/yspoof/templstack/examples/uploads.Page  SSR+CSR
 examples/url_state  /{$}  github.com/yspoof/templstack/examples/url_state.Search  SSR+CSR
 examples/window_events  /{$}  github.com/yspoof/templstack/examples/window_events.WindowEvents  SSR+CSR
-pages with a view: 140 of 150, navigable: 140
+pages with a view: 142 of 150, navigable: 142

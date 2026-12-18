@@ -167,6 +167,8 @@ func zeroValue(typ types.Type) string {
 		return `""`
 	case sliceKind:
 		return "[]"
+	case optionalKind:
+		return "null"
 	}
 	var parts []string
 	for _, f := range fields(typ) {

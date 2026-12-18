@@ -28,6 +28,11 @@ func (t *translator) expr(e ast.Expr) string {
 		return t.funcLit(e)
 	case *ast.CompositeLit:
 		return t.compositeLit(e)
+	case *ast.StarExpr:
+		if kindOf(t.typeOf(e.X)) == optionalKind {
+			return "$.deref(" + t.expr(e.X) + ")"
+		}
+		t.reject(e.Pos(), describe(e))
 	case *ast.IndexExpr:
 		switch kindOf(t.typeOf(e.X)) {
 		case sliceKind:
@@ -159,7 +164,7 @@ func (t *translator) capture(id *ast.Ident, v *types.Var) string {
 // another handle would make the function read state. It reports whether
 // the capture may stand.
 func (t *translator) pureCapture(pos token.Pos, goExpr string, typ types.Type) bool {
-	if !t.funcValue || kindOf(typ).value() || kindOf(typ) == funcKind {
+	if !t.funcValue || kindOf(typ).local() || kindOf(typ) == funcKind {
 		return true
 	}
 	t.fail(pos, "capturing "+goExpr+" of type "+typeName(typ)+" in a function value"+notSupported+
@@ -170,7 +175,7 @@ func (t *translator) pureCapture(pos token.Pos, goExpr string, typ types.Type) b
 // carries reports a type a capture may have: a value that travels or a
 // signal, and under BrowserLocals any value.
 func (t *translator) carries(typ types.Type) bool {
-	return isSignal(typ) || travels(typ) || t.browserLocals && kindOf(typ).value()
+	return isSignal(typ) || travels(typ) || kindOf(typ) == optionalKind || t.browserLocals && kindOf(typ).value()
 }
 
 // addCapture records v with goExpr, the Go expression that names it at the
@@ -209,12 +214,17 @@ func (t *translator) unary(e *ast.UnaryExpr) string {
 
 func (t *translator) binary(e *ast.BinaryExpr) string {
 	before := len(t.errs)
-	x, y := t.expr(e.X), t.expr(e.Y)
+	x, y := t.beside(e.X, e.Y), t.beside(e.Y, e.X)
 	if len(t.errs) > before {
 		// The operand error already explains the problem.
 		return ""
 	}
 	operand := t.operandType(e)
+	if kindOf(operand) == optionalKind && x != "null" && y != "null" {
+		// Go compares the pointers, which the browser does not have.
+		t.fail(e.OpPos, "comparing two optional strings"+notSupported+": Go compares the pointers; compare each with nil, then their values")
+		return ""
+	}
 	js := t.operate(e.OpPos, e.Op, operand, x, y)
 	if e.Op == token.MUL && kindOf(operand) == floatKind {
 		// Constant products never get here: expr writes them as literals.
@@ -230,6 +240,15 @@ func (t *translator) binary(e *ast.BinaryExpr) string {
 		}
 	}
 	return js
+}
+
+// beside translates e, an operand of a binary expression whose other
+// operand is other: nil beside an optional string is null.
+func (t *translator) beside(e, other ast.Expr) string {
+	if kindOf(t.typeOf(other)) == optionalKind {
+		return t.valueAs(e, t.typeOf(other))
+	}
+	return t.expr(e)
 }
 
 // operandType is the type both operands share. An untyped operand takes
@@ -262,11 +281,11 @@ func operator(op token.Token, k kind, x, y string) (string, bool) {
 			return infix(op.String()), true
 		}
 	case token.EQL:
-		if k.scalar() {
+		if k.scalar() || k == optionalKind {
 			return infix("==="), true
 		}
 	case token.NEQ:
-		if k.scalar() {
+		if k.scalar() || k == optionalKind {
 			return infix("!=="), true
 		}
 	case token.LSS, token.LEQ, token.GTR, token.GEQ:
@@ -335,6 +354,15 @@ func (t *translator) operate(pos token.Pos, op token.Token, typ types.Type, x, y
 		t.reject(pos, "operator "+op.String()+" on "+typeName(typ))
 	}
 	return wrapResult(op, typ, js)
+}
+
+// Equal translates x == y, both of type typ, as the translator's == does,
+// and reports whether it can: a block's switch compares its tag so.
+func Equal(typ types.Type, x, y string) (string, bool) {
+	if js, ok := structEqual(token.EQL, typ, x, y); ok {
+		return js, true
+	}
+	return operator(token.EQL, kindOf(typ), x, y)
 }
 
 // wrapResult reduces js, the result of x op y on operands of type typ, to

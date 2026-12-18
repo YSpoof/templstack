@@ -632,9 +632,11 @@ func (bb *blockBuilder) switchStatement(n *parser.SwitchExpression, stmt ast.Stm
 	if s.Init != nil && !bb.initializer(s.Init) {
 		return
 	}
-	tag := "true"
+	// A tagless switch compares true with each case, as Go does.
+	tag, typ := "true", types.Type(types.Typ[types.Bool])
 	if s.Tag != nil {
 		tag, _ = bb.js(s.Tag, true)
+		typ = bb.r.pkg.Info.TypeOf(s.Tag)
 	}
 	t := "t" + strconv.Itoa(bb.depth)
 	bb.line("const " + t + " = " + tag + ";")
@@ -653,7 +655,12 @@ func (bb *blockBuilder) switchStatement(n *parser.SwitchExpression, stmt ast.Stm
 		var tests []string
 		for _, e := range cc.List {
 			v, _ := bb.js(e, true)
-			tests = append(tests, t+" === "+v)
+			test, ok := transpile.Equal(typ, t, v)
+			if !ok {
+				bb.failGo(e.Pos(), exprStop+"operator == on "+types.TypeString(typ, bb.r.qualifier)+" is not supported in a reactive expression")
+				return
+			}
+			tests = append(tests, test)
 		}
 		keyword := "} else if ("
 		if first {

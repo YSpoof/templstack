@@ -13,7 +13,7 @@ route tree internal/templgen/testdata/pageviews
 /ctxvalue  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.CtxValue  SSR: ctx.Value(viewerKey{}) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server (at ctxvalue.templ:7:7)
 /dependent  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Dependent  SSR+CSR; CSR navigation through the server: reads listRows with an argument that depends on the read of countRows (at dependent.templ:16:24)
 /derived  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.DerivedPage  SSR+CSR
-/docs/{lang}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Docs  SSR: parameter lang is optional (*string): pointers do not travel (at docs.templ:6:12)
+/docs/{lang}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Docs  SSR+CSR
 /effect  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.EffectPage  SSR+CSR
 /fail  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Fail  SSR: calls ui.Fail: decide in the resource, with cx.Fail(status) or cx.Redirect(to), and read it; ui.NotFound(c) may stay in a template; or mark the page //templstack:server (at fail.templ:10:3)
 /float  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Float  SSR: multiplies floating-point values: a page's view does not change the Go of the page (at float.templ:10:15)
@@ -61,5 +61,5 @@ route tree internal/templgen/testdata/pageviews
 /{$}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Home  SSR+CSR
 /{q}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Titled  SSR+CSR
   note: the view reads listRows (at headtitle.templ:15:14): its whole result and every branch that depends on it reach the browser on a navigation
-pages: 56; SSR+CSR: 30 (7 navigate through the server); ssr=false: 1; csr=false: 1; server: 24 (views navigate after ui.ServerNavigation(false) only); marked //templstack:server: 2 (todo: 0); not universal: 22
-universal rule: 31 of 56 pages universal; 2 marked //templstack:server (0 todo); 22 not universal; components marked //templstack:server: 0
+pages: 56; SSR+CSR: 31 (7 navigate through the server); ssr=false: 1; csr=false: 1; server: 23 (views navigate after ui.ServerNavigation(false) only); marked //templstack:server: 2 (todo: 0); not universal: 21
+universal rule: 32 of 56 pages universal; 2 marked //templstack:server (0 todo); 21 not universal; components marked //templstack:server: 0

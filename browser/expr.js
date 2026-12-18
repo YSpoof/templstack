@@ -79,6 +79,14 @@ export const panic = (msg) => {
 };
 
 /**
+ * *p of an optional string, null or a string: nil panics as in Go.
+ */
+export const deref = (p) => {
+  if (p === null) throw new Panic("runtime error: invalid memory address or nil pointer dereference");
+  return p;
+};
+
+/**
  * Go integers wrap around at 64 bits in two's complement.
  */
 const wrap = (x) => BigInt.asIntN(64, x);

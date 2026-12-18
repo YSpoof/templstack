@@ -1,0 +1,26 @@
+package view
+
+import (
+	"time"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageBindStorage binds controls to storage signals, a snapshot and states
+// initialised from expressions: its view writes their initials, as the
+// server does.
+//
+//templstack:page
+templ PageBindStorage() {
+	{{ theme := LocalStorage(ctx, "theme", "light & \"dark\"") }}
+	{{ size := SessionStorage(ctx, "size", 3) }}
+	{{ open := Snapshot(ctx, "open", true) }}
+	{{ word := State(ctx, "é <"+theme.Get()+">") }}
+	{{ count := State(ctx, size.Get()*2) }}
+	<input { Bind(theme)... }/>
+	<input type="number" { Bind(size, Debounce(100*time.Millisecond))... }/>
+	<input type="checkbox" { Bind(open)... }/>
+	<textarea { Bind(word)... }>{ word.Get() }</textarea>
+	<input { Bind(word)... }/>
+	<input type="number" { Bind(count)... }/>
+}

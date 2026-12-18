@@ -80,7 +80,7 @@ func ColorsShadeOK(c *templstackx_github_x2Ecom__yspoof__templstack__internal__r
 // It panics when lang is empty, . or .., or holds /, \ or a NUL byte,
 // which the page refuses.
 func Docs(lang *string) templstackc.SafeURL {
-	return templstackURL("/docs" + templstackOptional("Docs", "lang", lang, templstackString))
+	return templstackURL("/docs" + templstackOptionalString("Docs", "lang", lang))
 }
 
 // DocsOK returns the URL Docs gives and true, or "" and false where Docs panics:
@@ -250,6 +250,16 @@ func templstackOptional[T any](link, param string, v *T, write func(string, stri
 		return ""
 	}
 	return "/" + write(link, param, *v)
+}
+
+// templstackOptionalString writes an optional string path value after a
+// slash, or nothing for nil: not generic, as templstackOptional is, so
+// that the browser, which runs the links too, translates it.
+func templstackOptionalString(link, param string, v *string) string {
+	if v == nil {
+		return ""
+	}
+	return "/" + templstackString(link, param, *v)
 }
 
 // templstackRest writes the values of a rest parameter, each after a slash.

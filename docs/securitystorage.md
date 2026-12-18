@@ -34,7 +34,10 @@ cookie a page a shared cache may keep.
 
 An application that keeps its sessions by a cookie of its own gets no tag from
 the framework: its visitors share one. Call `ui.SnapshotVisitor(ctx, id)` in
-its middleware with the session's id (only a digest reaches the page), or keep
+the tree's middleware (`//templstack:middleware`) with the session's id
+(only a digest reaches the page; in a plain wrapper around `Handler()` it
+panics, "ui.SnapshotVisitor: the context belongs to no request the framework
+serves"), or keep
 no per-visitor text in a `Snapshot`. The digest is unsalted and readable by
 every script of the page, so the id must be bound to the session and not
 guessable: a random session id that changes at each sign-in, never a user id

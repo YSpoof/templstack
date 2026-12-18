@@ -152,6 +152,35 @@ return o;
 return [];
 });
 
+// github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Docs
+(() => {
+const k0 = () => (b, v_lang) => {
+let o = "";
+if (((lang) => (lang !== null))(v_lang)) {
+  o += "<small>";
+  o += b.esc(((lang) => $.deref(lang))(v_lang));
+o += "</small>";
+}
+return o;
+};
+return [(c0) => (b) => {
+let o = "";
+if (((lang) => (lang === null))(c0)) {
+o += "<p>Docs</p>";
+} else {
+  o += "<p>Docs in ";
+  o += b.esc(((lang) => $.deref(lang))(c0));
+o += "</p>";
+}
+o += b.component(k0, ((lang) => lang)(c0));
+o += b.component(k0, null);
+return o;
+}, ["?t"]];
+})();
+((c0, $q) => {
+return [];
+});
+
 // github.com/yspoof/templstack/internal/templgen/testdata/pageviews.EffectPage
 (() => {
 return [(c0, c1) => (b) => {
@@ -299,9 +328,9 @@ let o = "";
 const v_n = ((countRows) => countRows.get())(c0);
 {
   const t1 = ((n) => n)(v_n);
-  if (t1 === (0n)) {
+  if ((t1 === (0n))) {
     o += b.component(k0, ((n) => $.itoa(n))(v_n));
-  } else if (t1 === (1n)) {
+  } else if ((t1 === (1n))) {
   } else {
     o += "<p>";
     o += b.esc(String(((n) => n)(v_n)));
@@ -672,7 +701,7 @@ if (((id) => (id > 0n))(c0)) {
 }
 {
   const t1 = ((tags) => $.length(tags))(c1);
-  if (t1 === (0n)) {
+  if ((t1 === (0n))) {
     b.enter("s1b0");
     o += "<i>no tags</i>";
     b.leave();

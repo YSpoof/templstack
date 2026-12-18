@@ -99,6 +99,9 @@ func captureType(c any) string {
 	if _, _, ok := render.FormOf(c); ok {
 		return "F"
 	}
+	if _, ok := c.(*string); ok {
+		return "?t" // an optional string, nil or not
+	}
 	value, signal := c, ""
 	if _, v, _, _, ok := render.DerivedOf(c); ok {
 		value, signal = v, "s"
@@ -130,6 +133,8 @@ func describe(d string) string {
 		return "a form"
 	case d == "q":
 		return "a resource"
+	case d == "?t":
+		return "an optional string"
 	case strings.HasPrefix(d, "s"):
 		return "a signal of type " + d[1:]
 	}

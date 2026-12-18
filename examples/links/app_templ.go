@@ -91,7 +91,7 @@ func Layout() templ.Component {
 // parameters take.
 //
 //templstack:page
-//templstack:server its links take a typed and an optional parameter, which only the server writes
+//templstack:server it links with a typed parameter, which only the server writes, and with the address of a string, which a view does not take
 func Home() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

@@ -117,8 +117,11 @@ prefers to carry `aria-invalid`, is the author's.
   and `ErrorFor` need a constant path, or `f.Name` with constant rows and
   field; anything else stops it (`spreads f.Field(path) with a path the
   generator cannot follow: write a constant path, or f.Name with constant
-  parts`). A generic helper `Field[T]` still takes the path as a parameter;
-  its call passes a constant.
+  parts`). A generic helper `Field[T]` takes the path as a parameter, or a
+  field of one (`o.Name`); each call of it, also through other helpers and
+  packages, passes a constant, `f.Name` with constant parts or a struct
+  literal's constant field: one the form's input lacks fails generation at
+  the call, anything else stops the view or the block that makes it.
 - An element's own `value` (a text-like input) or `checked` wins: `Field`
   writes none then. So do a binding spread on it (`Bind`, `BindAt`,
   `BindField`, with or without `Lazy` or `Debounce`, and `BindGroup`) and a

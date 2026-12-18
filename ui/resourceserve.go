@@ -64,15 +64,16 @@ func serveResource(rw http.ResponseWriter, r *http.Request, protection *http.Cro
 	if !checkPost(rw, r, protection, resourceEndpoint, name) {
 		return
 	}
-	serveResourceChain(rw, r, name, func(rw http.ResponseWriter, r *http.Request) {
+	serveResourceChain(rw, r, name, func(rw http.ResponseWriter, r *http.Request) bool {
 		reads, err := decodeSets(http.MaxBytesReader(rw, r.Body, maxBody), p, name)
 		if err != nil {
 			refuseBody(rw, err)
-			return
+			return false
 		}
 		if items, _, ended := readItems(rw, r, reads); !ended {
 			writeItems(rw, items)
 		}
+		return false
 	})
 }
 
@@ -255,9 +256,27 @@ func itemsHeader(h http.Header) {
 // endpoint's form, behind the resource's chain: the one way a resource's
 // middleware runs, for its endpoint (serveResource), for each resource of
 // a page data request (answerBatch) and for the reads that ride in a
-// mutation's answer (rideBatch).
-func serveResourceChain(rw http.ResponseWriter, r *http.Request, name string, serve http.HandlerFunc) {
-	serveBehind(rw, r, chainOf(resourceEndpoint.key, name), serve)
+// mutation's answer (rideBatch). serve reports pending when its read gave
+// items that go out after the chain returned (a batch's). The chain writes
+// through an answerWriter: what it writes once the read answered is
+// dropped, the read having answered when serve returned with items
+// pending, or once what serve wrote itself (the endpoint's items, a
+// redirect, a 503) went through that writer before serve returned. A read
+// that ended the request into a middleware's buffer (http.TimeoutHandler),
+// never through the writer, has not answered: the middleware's own answer,
+// which it writes when it returns or at its deadline, is the request's.
+func serveResourceChain(rw http.ResponseWriter, r *http.Request, name string, serve func(rw http.ResponseWriter, r *http.Request) (pending bool)) {
+	m := chainOf(resourceEndpoint.key, name)
+	if m == nil {
+		serve(rw, r)
+		return
+	}
+	w := &answerWriter{ResponseWriter: rw, r: r, name: name, dir: guardOf(m)}
+	serveBehind(w, r, m, func(rw http.ResponseWriter, r *http.Request) {
+		if serve(rw, r) || w.wrote.Load() {
+			w.answered.Store(true)
+		}
+	})
 }
 
 // callResource calls the function of the resource p with cx and args.

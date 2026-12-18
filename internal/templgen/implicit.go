@@ -212,7 +212,12 @@ func (p *implicitPass) nodes(nodes []parser.Node, after parser.Node, all bool) [
 			n.Children = p.nodes(n.Children, next, false)
 			leave()
 		case *parser.SwitchExpression:
-			leave := p.structure(n, []parser.Expression{n.Expression}, optOut)
+			// A case reads state as an else if does: also a tagless one.
+			headers := []parser.Expression{n.Expression}
+			for _, c := range n.Cases {
+				headers = append(headers, c.Expression)
+			}
+			leave := p.structure(n, headers, optOut)
 			for j := range n.Cases {
 				n.Cases[j].Children = p.nodes(n.Cases[j].Children, next, false)
 			}

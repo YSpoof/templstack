@@ -275,11 +275,20 @@ func (r *rewriter) openPasswords(callee *types.Func, call *ast.CallExpr, open ma
 		return nil
 	}
 	key := callee.Pkg().Path() + "." + funcKey(callee)
-	passesForm := slices.ContainsFunc(call.Args, func(a ast.Expr) bool { return isNamed(r.pkg.Info.TypeOf(a), uiPath, "Form") })
-	if dir := g.loader.Dir(callee.Pkg()); passesForm && g.passwords[key] == nil && r.sameModule(callee.Pkg().Path(), dir) {
-		_ = g.generated(dir) // a package that does not generate leaves nothing open
-	}
+	r.generateFor(callee, call, g.passwords[key] == nil)
 	return g.passwords[key]
+}
+
+// generateFor generates in memory the package of callee, a component of
+// another package, when call passes it a form, missing tells that no run
+// generated what the caller needs of it, and the package is of the
+// module: a package that does not generate leaves nothing open.
+func (r *rewriter) generateFor(callee *types.Func, call *ast.CallExpr, missing bool) {
+	g := r.f.gen
+	passesForm := slices.ContainsFunc(call.Args, func(a ast.Expr) bool { return isNamed(r.pkg.Info.TypeOf(a), uiPath, "Form") })
+	if dir := g.loader.Dir(callee.Pkg()); passesForm && missing && r.sameModule(callee.Pkg().Path(), dir) {
+		_ = g.generated(dir)
+	}
 }
 
 // passwordsRegistration returns the init of the file of r that registers

@@ -139,21 +139,23 @@ func rideBatch(r, in *http.Request, name string, sets []resourceRead) (got [][]b
 		}
 	}()
 	defer recoverPanic(&err) // a panic of the chain
-	serveResourceChain(&discardWriter{header: http.Header{}}, endpointRequest(r, in, name, sets), name, func(rw http.ResponseWriter, e *http.Request) {
+	serveResourceChain(&discardWriter{header: http.Header{}}, endpointRequest(r, in, name, sets), name, func(rw http.ResponseWriter, e *http.Request) bool {
 		g, live, failed := func() (g uint64, live bool, failed error) {
 			defer recoverPanic(&failed) // a panic of the audience's function, not the chain's to recover
 			return liveGenOf(e.Context(), name)
 		}()
 		if failed != nil {
 			err = failed
-			return
+			return false
 		}
 		if live {
 			gen = &ridingGen{name, g}
 		}
-		if items, _, ended := readItems(rw, e, sets); !ended {
+		items, _, ended := readItems(rw, e, sets)
+		if !ended {
 			got = items
 		}
+		return !ended
 	})
 	return got, gen
 }

@@ -1,0 +1,36 @@
+package kit
+
+// Card is a view type: ItemCard shows Title, and Kind through Badge;
+// Extra is shown by no component.
+type Card struct {
+	ID, Title, Kind, Extra string
+}
+
+// Track is a view type a shelf holds: Row shows Name and Length.
+type Track struct {
+	Name   string
+	Length int
+}
+
+// Secret's fields are shown by the server alone.
+type Secret struct {
+	Code, Owner string
+}
+
+templ ItemCard(c Card) {
+	<i>{ c.Title }</i>
+	@Badge(c)
+}
+
+templ Badge(c Card) {
+	<b>{ c.Kind }</b>
+}
+
+templ Row(t Track) {
+	<p>{ t.Name } { t.Length }</p>
+}
+
+//templstack:server
+templ Vault(s Secret) {
+	<p>{ s.Code } { s.Owner }</p>
+}

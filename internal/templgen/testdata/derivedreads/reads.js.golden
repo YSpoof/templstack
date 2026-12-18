@@ -1,0 +1,44 @@
+// github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Argued
+(($q) => {
+const v_id = ((v) => ({ get: () => v }))(("a"));
+return [[0, [((id) => id.get())(v_id)]]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Both
+(($q) => {
+return [[0, []], [1, []]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Carded
+(($q) => {
+return [...((v_status, $q) => {
+return [[v_status, []]];
+})(0, $q)];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.EffectArgued
+(($q) => {
+const v_id = ((v) => ({ get: () => v }))(("a"));
+return [[0, [((id) => id.get())(v_id)]]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Effected
+(($q) => {
+return [[0, []]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Guarded
+(($q) => {
+return [[0, []]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Hidden
+(($q) => {
+return [[0, []]];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Shown
+(($q) => {
+return [[0, []]];
+});
+

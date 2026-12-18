@@ -73,8 +73,10 @@ var CommentEscaper = strings.NewReplacer("-", `\u002d`, "<", `\u003c`, ">", `\u0
 // stream declared with ui.Restart, [name, policy, SHARDS] for one declared
 // with ui.Refreshes) or a shard, the name for a resource ([NAME, WORD...]
 // with the words of its options), [NAME, ERRORS] for a
-// form (FormCapture), [NAME, KEY, ERRORS] for an instance with a key, and the encoded value (EncodeValue) for any other
-// value. A derived value reached several times is written in full once.
+// form (FormCapture), [NAME, KEY, ERRORS] for an instance with a key, null
+// or the string for a *string, and the encoded value (EncodeValue) for any
+// other value. A derived value reached several times is written in full
+// once.
 func Payload(captures []any) (string, error) { return (*Context)(nil).Payload(captures) }
 
 // Payload is the function Payload for a marker of the render rc. In a
@@ -110,6 +112,8 @@ func (rc *Context) Payload(captures []any) (string, error) {
 // valid and compact, which json.Marshal would copy as it is.
 func appendEntry(dst []byte, e any) (out []byte, ok bool) {
 	switch e := e.(type) {
+	case nil:
+		return append(dst, "null"...), true
 	case string:
 		out, err := jsontext.AppendQuote(dst, e)
 		return out, err == nil
@@ -188,6 +192,14 @@ func (w writer) entry(c any) (any, error) {
 			return t.recordSignal(id, full, w.rc.opaque == 0)
 		}
 		return full()
+	}
+	if p, ok := c.(*string); ok {
+		// An optional string, a page's *string parameter (type ?t): null
+		// for nil.
+		if p == nil {
+			return nil, nil
+		}
+		return EncodeValue(reflect.ValueOf(*p))
 	}
 	if c == nil {
 		return nil, fmt.Errorf("nil is not a value of the reactive vocabulary")

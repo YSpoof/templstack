@@ -35,3 +35,27 @@ templ Optional(n *int) {
 templ notPage() {
 	<p>Component</p>
 }
+
+// Code is a string type whose pointer has UnmarshalText.
+type Code string
+
+func (c *Code) UnmarshalText(text []byte) error {
+	*c = Code(text)
+	return nil
+}
+
+// Lang takes an optional string: nil when the address leaves it out.
+//
+//templstack:page
+templ Lang(lang *string) {
+	if lang != nil {
+		<p>{ *lang }</p>
+	}
+}
+
+// OptionalCode takes an optional value of a typed parameter.
+//
+//templstack:page
+templ OptionalCode(c *Code) {
+	<p>Code</p>
+}

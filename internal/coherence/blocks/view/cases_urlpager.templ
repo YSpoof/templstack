@@ -1,0 +1,19 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+)
+
+// URLPager passes kit.URLPager, whose links templ.URL sanitises, literals
+// over the block's value s: s itself, and s with the page.
+templ URLPager(s string) {
+	{{ page := State(ctx, len(s)%3) }}
+	if page.Get() >= 0 {
+		@kit.URLPager(2, page.Get(), func(p int) string { return s })
+		@kit.URLPager(2, page.Get(), func(p int) string { return s + strconv.Itoa(p) })
+	}
+}

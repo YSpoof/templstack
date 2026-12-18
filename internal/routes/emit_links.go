@@ -132,6 +132,17 @@ func templstackOK(link string, url func() templstackc.SafeURL) (u templstackc.Sa
 	return url(), true
 }
 `},
+	"templstackOptionalString": {nil, []string{"templstackString"}, `
+// templstackOptionalString writes an optional string path value after a
+// slash, or nothing for nil: not generic, as templstackOptional is, so
+// that the browser, which runs the links too, translates it.
+func templstackOptionalString(link, param string, v *string) string {
+	if v == nil {
+		return ""
+	}
+	return "/" + templstackString(link, param, *v)
+}
+`},
 	"templstackOptional": {nil, nil, `
 // templstackOptional writes an optional path value after a slash, or
 // nothing for nil.
@@ -300,9 +311,12 @@ func (e *linkEmitter) link(b *bytes.Buffer, l *link) {
 			e.use("templstackRest")
 			params = append(params, p.name+" ...string")
 			parts = append(parts, "templstackRest("+args(p)+")")
+		} else if write, typ := e.writer(p, &typeParams, used); write == "templstackString" {
+			e.use("templstackOptionalString")
+			params = append(params, p.name+" *string")
+			parts = append(parts, "templstackOptionalString("+args(p)+")")
 		} else {
 			e.use("templstackOptional")
-			write, typ := e.writer(p, &typeParams, used)
 			params = append(params, p.name+" *"+typ)
 			parts = append(parts, "templstackOptional("+args(p)+", "+write+")")
 		}

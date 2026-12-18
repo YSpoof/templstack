@@ -55,7 +55,7 @@ func (bb *blockBuilder) unreadStop(stmt ast.Node) *blockStop {
 			continue // state, or no struct
 		}
 		if u == nil {
-			u = bb.r.fieldUses(spans, captured, nil)
+			u = bb.r.fieldUses(spans, captured, nil, false)
 			for _, name := range bb.reads {
 				u.named[name] = true
 			}
@@ -112,7 +112,9 @@ func (r *rewriter) handlerLiterals(call *ast.CallExpr) []*ast.FuncLit {
 // functions of the package they call, each once, and the structs of the
 // values of captured, or of the expressions root reports (nil for none),
 // handed whole to a call inside a handler or effect function of spans.
-func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool, root func(ast.Expr) bool) *fieldUse {
+// passed counts, too, what the other calls of spans read of the structs
+// passed to them (passedFields).
+func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool, root func(ast.Expr) bool, passed bool) *fieldUse {
 	info := r.pkg.Info
 	u := &fieldUse{read: map[*types.Var]bool{}, whole: map[*types.Struct]bool{}, named: map[string]bool{}}
 	h := &roots{info: info, captured: captured, root: root, bound: map[types.Object]ast.Expr{}, moved: map[types.Object]bool{}}
@@ -133,9 +135,13 @@ func (r *rewriter) fieldUses(spans []ast.Node, captured map[captureKey]bool, roo
 				for _, f := range r.boundFields(n) { // bindreads.go
 					u.read[f] = true
 				}
-				if fd := r.funcDecl(n); fd != nil && !visited[fd] {
+				fd := r.funcDecl(n)
+				switch {
+				case fd != nil && !visited[fd]:
 					visited[fd] = true
 					spans = append(spans, fd)
+				case fd == nil && passed:
+					r.passedFields(n, u)
 				}
 				handlers = append(handlers, r.handlerLiterals(n)...)
 			default:

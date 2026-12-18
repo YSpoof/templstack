@@ -56,8 +56,8 @@ table.e7 = [[(s) => (s.pending() ? "busy" : "idle"), ["h"]]]; // e7.0: app.cards
 // The view of viewIslands that shows app.cards' Pending() before its
 // islands, as the generator writes a view holding the handle. A binding
 // keeps on its first run what was rendered (bind.js), on a server page as
-// in a region: a Pending() bound after the island that loads shows the
-// change only at the next one, as the server's page does.
+// in a region; a Pending() bound after the island that loads reads the
+// state that has moved (blockIsland.lateState.test.mjs).
 const [islands] = viewIslands.default;
 const pendingIslands = {
   ...viewIslands,

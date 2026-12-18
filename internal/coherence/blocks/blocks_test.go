@@ -308,7 +308,7 @@ func runDriver(t *testing.T, program string, plan any, table string) []string {
 	t.Helper()
 	urls := map[string]string{}
 	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "wire": "wire.js", "reactive": "reactive.js",
-		"forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs"} {
+		"forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs", "resource": "resource.js"} {
 		abs, _ := filepath.Abs(filepath.Join("../../../browser", file))
 		urls[name] = (&url.URL{Scheme: "file", Path: abs}).String()
 	}

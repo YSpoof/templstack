@@ -95,6 +95,9 @@ type packageForms struct {
 	// passwordStops are the stops of the spreads and calls whose password
 	// inputs the generator cannot follow (passwords.go).
 	passwordStops map[*ast.CallExpr]string
+	// pathStops are those of the spreads and calls whose field path the
+	// generator cannot follow (helperpaths.go).
+	pathStops map[*ast.CallExpr]string
 }
 
 // qualified returns name, a name of the file's package, qualified by the

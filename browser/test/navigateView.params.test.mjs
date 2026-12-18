@@ -53,3 +53,21 @@ test("readParams reads a path's wildcards in pattern order by the view's capture
   assert.equal(readParams("/rows/{}", "/rows/5", types("b")), null);
   assert.equal(readParams("/rows/{}", "/rows/5", types("f")), null);
 });
+
+test("an optional string, last, is read from the route's two patterns: absent null, present read as a string", () => {
+  const types = (...texts) => texts.map(parseCaptureType);
+  assert.deepEqual(readParams("/docs", "/docs", types("?t")), [null]);
+  assert.deepEqual(readParams("/docs/{}", "/docs/en", types("?t")), ["en"]);
+  assert.deepEqual(readParams("/docs/{}", "/docs/caf%C3%A9%20%3F%23", types("?t")), ["café ?#"]);
+  assert.deepEqual(readParams("/docs/{}", "/docs/pt-BR/", types("?t")), ["pt-BR"]);
+  assert.deepEqual(readParams("/{}/x/{}", "/a/x/b", types("t", "?t")), ["a", "b"]);
+  assert.deepEqual(readParams("/{}/x", "/a/x", types("t", "?t")), ["a", null]);
+  // Refused as the server's reader refuses a string: the server decides.
+  for (const path of ["/docs/a%2Fb", "/docs/%2E", "/docs/%2E%2E", "/docs/a%5Cb", "/docs/a%00b", "/docs/%FF"]) {
+    assert.equal(readParams("/docs/{}", path, types("?t")), null, path);
+  }
+  // Only an optional last parameter may be left out.
+  assert.equal(readParams("/docs", "/docs", types("t")), null);
+  assert.equal(readParams("/x/{}", "/x/a", types("?t", "t")), null);
+  assert.equal(readParams("/docs", "/docs", types("?t", "?t")), null);
+});

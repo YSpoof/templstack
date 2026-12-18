@@ -549,6 +549,36 @@ func TestViewOfThePage(t *testing.T) {
 }
 ```
 
+### Every resource refuses an anonymous visitor
+
+`c.Resources()` lists the resources the client's handler serves (those its
+route tree owns), sorted by name, each a `uitest.ResourceInfo`: `Name`, `Args`
+(the Go type of each argument, as text), `Live` and `ZeroArgs()`.
+`c.ResourceByName(name, args...)` reads one as `c.Resource` does. Procedures,
+shards, forms and streams are other endpoints and are not listed.
+
+```go
+func TestResourcesRefuseAnonymous(t *testing.T) {
+	c := uitest.New(t, Handler()) // no cookie: an anonymous visitor
+	// the resources meant for everyone:
+	open := map[string]bool{"data.where": true, "fixture.mine": true, "fixture.visits": true}
+	for _, r := range c.Resources() {
+		a := c.ResourceByName(r.Name, r.ZeroArgs()...)
+		if !open[r.Name] && a.Status == http.StatusOK {
+			t.Errorf("%s (%v) answers an anonymous visitor", r.Name, r.Args)
+		}
+	}
+}
+```
+
+It proves that a guard in the package's middleware refuses the visitor: the
+middleware runs before the arguments are read, so zero values are as good as
+any. It does not prove the check inside the function: that runs after
+decoding, on zero values, and an answer other than 200 may come from the
+function failing for them (`cx.Fail(404)` for page 0) rather than from the rule.
+Test those resources with arguments of a real record, by handle.
+`ResourceByName` fails the test for a name the handler does not serve.
+
 ## Forms
 
 ```go

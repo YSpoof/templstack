@@ -61,9 +61,18 @@ func runGenerate(ctx context.Context, args []string, wd string, stdout, stderr i
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
-	roots := flags.Args()
-	if len(roots) == 0 {
-		roots = []string{"."}
+	roots := []string{"."}
+	if flags.NArg() > 0 {
+		roots = roots[:0]
+		for _, arg := range flags.Args() {
+			root, err := walkRoot(arg)
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				fmt.Fprint(stderr, usage)
+				return 2
+			}
+			roots = append(roots, root)
+		}
 	}
 	if *mark {
 		return markPages(ctx, roots, wd, stderr)
@@ -92,6 +101,24 @@ func runGenerate(ctx context.Context, args []string, wd string, stdout, stderr i
 		return 1
 	}
 	return 0
+}
+
+// walkRoot returns the directory an argument of templstack generate names.
+// A directory stands for it and everything below it; dir/... and ..., the
+// go command's spelling of the same, are dir and the working directory.
+// ... anywhere else is an error.
+func walkRoot(arg string) (string, error) {
+	dir, cut := strings.CutSuffix(arg, "...")
+	switch {
+	case cut && dir == "":
+		return ".", nil
+	case cut && os.IsPathSeparator(dir[len(dir)-1]) && !strings.Contains(dir, "..."):
+		return filepath.Clean(dir), nil
+	}
+	if strings.Contains(arg, "...") {
+		return "", fmt.Errorf("templstack generate: %s: ... is accepted only as the last element, as dir/... or ...: like dir alone, it means the directory and everything below it", arg)
+	}
+	return arg, nil
 }
 
 // newCommand returns a command run as if started in the directory wd,

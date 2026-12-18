@@ -1,0 +1,42 @@
+package bad
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/helperpaths/kit"
+	"github.com/yspoof/templstack/ui"
+)
+
+type SignUp struct {
+	Email string
+	Items []struct{ Title string }
+}
+
+type Opts struct{ Name, Label string }
+
+var signUp = ui.NewForm("bad.signUp", func(cx *ui.Cx, in SignUp) error { return nil })
+
+templ Bad() {
+	<form { signUp.Attrs()... }>
+		@errorOf(signUp, "Nope")
+		@twice(signUp, "Items.Title")
+		@kit.ErrorOf(signUp, "Items")
+		@optionsError(signUp, Opts{Name: "Nope"})
+		@optionsError(signUp, Opts{Label: "no name"})
+		@selectOf(signUp, "Items.0.Nope")
+	</form>
+}
+
+templ errorOf[T any](f ui.Form[T], path string) {
+	<p { f.ErrorFor(path)... }></p>
+}
+
+templ twice[T any](f ui.Form[T], path string) {
+	@errorOf(f, path)
+}
+
+templ optionsError[T any](f ui.Form[T], o Opts) {
+	<p { f.ErrorFor(o.Name)... }></p>
+}
+
+templ selectOf[T any](f ui.Form[T], path string) {
+	<select { f.Field(path)... }></select>
+}

@@ -18,7 +18,8 @@ import (
 // blocks built, before the call is.
 //
 //  1. newRewriter: the marker calls, in their generated forms, then the
-//     password inputs of the package (passwords);
+//     password inputs of the package (passwords) and the paths its
+//     generic field helpers leave to their callers (helperPaths);
 //  2. buildBlocks: the blocks;
 //  3. checkPages: the verdicts and views of the pages;
 //  4. assemble: the generated Go.
@@ -33,6 +34,7 @@ func rewriteAll(list []*file, pkg *gosrc.Package, pkgPath string, key func(*file
 		rs[i] = f.newRewriter(pkg, pkgPath, key(f), where, pf)
 	}
 	passwords(rs)
+	helperPaths(rs)
 	for _, r := range rs {
 		r.buildBlocks()
 	}

@@ -39,6 +39,16 @@ func run(job *Job) {
 - `ui.Invalidate(s)` tells every open page that shows `s` that it is stale,
   whatever its audience; `ui.InvalidateFor(s, audience)` tells only the
   pages of that audience.
+  Both take a `ui.Refreshable`, the type of every shard and resource of any
+  argument count (`cx.Refresh` and `ui.Refreshes` take it too), so a helper
+  serves both:
+
+  ```go
+  func changed(it ui.Refreshable) { ui.Invalidate(it) }
+  changed(cards)   // a shard
+  changed(counter) // a resource
+  ```
+
   It is safe from any goroutine, inside a request or not, and never waits for
   a connection: a client that stopped reading holds neither the call nor the
   other pages. A procedure of one route tree may invalidate a shard of
@@ -186,7 +196,7 @@ is no event for it.
 
 | Cause | When | Next |
 | --- | --- | --- |
-| `reconnect` | `["reconnect"]` | at once; nothing in the console |
+| `reconnect` | `["reconnect"]` | at once; nothing in the console. One that ends a connection which brought no frame after its open one, right after another reconnect end, waits as `lost` (1 s doubling to the bound, plus up to a tenth), so a faulty server does not get a connection per round trip |
 | `hidden` | the page is hidden or left | when it is shown |
 | `shutdown` | `["shutdown"]` | after a uniform 0 to 5 s, never shortened, then as `lost` |
 | `lost` | network error, end without one of the two frames above, a bad line, 45 s of silence, another status | 1 s doubling to the bound (30 s, or `ui.Reconnect`'s), plus up to a tenth, never past the bound; back to 1 s only after a connection stayed open 30 s; at once on a hint (below) |
@@ -264,14 +274,16 @@ next planned reconnection, after at most 11 minutes. A frame never carries
 content: the shard request it causes passes the middleware again, which
 refuses a signed-out visitor (`ui/live_test.go`, `TestLiveSignOut`).
 
-Cookies a chain sets during the checks are dropped after each run, but a
-deletion of the session cookie, which the connection's answer carries so a
-sign-out at the checks is never undone; the answer sets no other cookie. A
-store that slides a session's expiry on each request slides it once per
-listed name of its chain at each connect and once per frame-caused shard
-request. A chain cannot skip the checks by path, which is the shard's: it
-tells one by its empty body (`r.ContentLength == 0`). One that replaces the
-session's token on each request must skip them: the new cookie is dropped.
+The chain runs of one connect are the runs of one HTTP request
+(`docs/middleware.md`, How often a middleware runs): they share its record,
+so a later run reads the cookies an earlier one set, the session it started
+and the values `ui.OncePerRequest` kept, and the cookies they set, a
+refusing run's included, go out with the connection's answer, before its
+first frame; a run that panics or answers 5xx sends none of its own. A store that slides a
+session's expiry on each request slides it once per listed name of its chain
+at each connect and once per frame-caused shard request. A chain cannot skip
+the checks by path, which is the shard's: it tells one by its empty body
+(`r.ContentLength == 0`).
 
 ## Audiences
 
@@ -315,12 +327,13 @@ ui.InvalidateFor(payment, event.AccountID)
   (a procedure, a form submitted in place, a shard) or on a page fetched by
   navigation in place, the page makes its connection again, retrying names
   refused before; a document load connects anew anyway. The live
-  connection's own answer carries it when its checks ended the session,
-  and is not acted on, or the page would connect in a loop.
+  connection's own answer carries it when its checks started or ended the
+  session, and is not acted on, or the page would connect in a loop.
   After a sign-out, frames of the old audience may arrive until the page
   connects again; they only cause renders, which see the signed-out
-  session. The connection records the session its request's cookie carried
-  as it arrived; such an answer, unless it is a connection's own, also ends
+  session. The connection records the session its answer leaves the
+  browser with: the one its request's cookie carried, unless its checks
+  started or ended one; such an answer, unless it is a connection's own, also ends
   every other connection of this process that carried the old session with
   `["reconnect"]`, so the other tabs of the browser connect again at once.
   Gaps that stay, each closed by the connection's maximum age, 11 minutes

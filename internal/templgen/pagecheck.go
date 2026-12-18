@@ -12,8 +12,9 @@ import (
 
 // Page views: a page has a view when it is a templ component marked
 // //templstack:page (every page has a page region, inside its layouts or
-// the framework's default document), whose parameters are string, int or
-// []string, that carries no //templstack:server (on itself or above its
+// the framework's default document), whose parameters are string, int,
+// []string or *string (optional: null when the address leaves it out),
+// that carries no //templstack:server (on itself or above its
 // package clause), and whose body and the components of the module it calls
 // follow the rules of a block (docs/structure.md, "What a body may hold")
 // with the additions the construct table marks page (blockConstructs):
@@ -38,8 +39,8 @@ const (
 	StopServer       = "//" + serverDirective
 	StopGoFunction   = "a page function written in Go: write it as a templ page, or mark it //templstack:server"
 	stopParamText    = "parameter %s has type %s, whose UnmarshalText runs only on the server"
-	stopParamPointer = "parameter %s is optional (%s): pointers do not travel"
-	stopParamType    = "parameter %s has type %s; a view takes string, int or []string"
+	stopParamPointer = "parameter %s is optional (%s): a view's optional parameter has type *string"
+	stopParamType    = "parameter %s has type %s; a view takes string, int, []string or *string"
 	stopPageLocal    = "reads %s, which the view has no value for"
 	stopPackageVar   = "reads %s, a package variable: the browser has no value for it; use a constant, a parameter or a resource"
 	stopHandle       = "uses %s, a %s, which a page view cannot hold yet"
@@ -176,12 +177,12 @@ func (r *rewriter) paramStop(name string, t types.Type) string {
 	text := types.TypeString(t, r.qualifier)
 	switch {
 	case types.Identical(t, types.Typ[types.String]), types.Identical(t, types.Typ[types.Int]),
-		types.Identical(t, types.NewSlice(types.Typ[types.String])):
+		types.Identical(t, types.NewSlice(types.Typ[types.String])), isOptionalString(t):
 		return ""
+	case types.NewMethodSet(types.NewPointer(elemOf(t))).Lookup(nil, "UnmarshalText") != nil:
+		return fmt.Sprintf(stopParamText, name, text)
 	case isPointer(t):
 		return fmt.Sprintf(stopParamPointer, name, text)
-	case types.NewMethodSet(types.NewPointer(t)).Lookup(nil, "UnmarshalText") != nil:
-		return fmt.Sprintf(stopParamText, name, text)
 	}
 	return fmt.Sprintf(stopParamType, name, text)
 }
@@ -193,6 +194,19 @@ func (r *rewriter) qualifier(p *types.Package) string {
 		return ""
 	}
 	return p.Name()
+}
+
+// isOptionalString reports *string, an optional parameter a view takes.
+func isOptionalString(t types.Type) bool {
+	return t != nil && types.Identical(t, types.NewPointer(types.Typ[types.String]))
+}
+
+// elemOf returns the type a pointer type t points to, or t.
+func elemOf(t types.Type) types.Type {
+	if p, ok := types.Unalias(t).(*types.Pointer); ok {
+		return p.Elem()
+	}
+	return t
 }
 
 func isPointer(t types.Type) bool {

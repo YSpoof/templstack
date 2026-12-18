@@ -109,6 +109,36 @@ var stepCases = map[string][]step{
 		{do: []action{capture(1, `["c","b"]`)}, server: view.SiblingRowSwitch([]string{"c", "b"}, 1)},
 		{do: []action{capture(2, `"2"`)}, server: view.SiblingRowSwitch([]string{"c", "b"}, 2)},
 	},
+	// Switches over state (cases_switches.templ): the matching case moves
+	// with the state, the first true one in Go's order; a case that leaves
+	// drops its state, a case list keeps it.
+	"SwitchState": {
+		{server: view.SwitchState("listening", 1, 2)},
+		{do: []action{model(0, `"7"`)}, server: view.SwitchState("listening", 7, 2), same: true},
+		{do: []action{capture(0, `"matched"`)}, server: view.SwitchState("matched", 7, 2)},
+		{do: []action{model(0, `"9"`)}, server: view.SwitchState("matched", 7, 9)},
+		{do: []action{capture(0, `"done"`)}, server: view.SwitchState("done", 7, 9)},
+		{do: []action{capture(0, `"idle"`)}, server: view.SwitchState("idle", 7, 9)},
+		{do: []action{capture(0, `"listening"`)}, server: view.SwitchState("listening", 1, 2)},
+	},
+	"SwitchDerived": {
+		{server: view.SwitchDerived(0)},
+		{do: []action{capture(1, `"3"`)}, server: view.SwitchDerived(3)},
+		{do: []action{capture(1, `"-1"`)}, server: view.SwitchDerived(-1)},
+		{do: []action{capture(1, `"-9"`)}, server: view.SwitchDerived(-9)},
+		{do: []action{capture(1, `"0"`)}, server: view.SwitchDerived(0)},
+	},
+	"SwitchKind": {
+		{server: view.SwitchKind("b", "a")},
+		{do: []action{capture(1, `"b"`)}, server: view.SwitchKind("b", "b")},
+		{do: []action{capture(1, `"c"`)}, server: view.SwitchKind("b", "c")},
+	},
+	"SwitchWhole": {
+		{server: view.SwitchWhole(view.Listen{Phase: "a", Count: 1}, view.Listen{Phase: "a", Count: 1})},
+		{do: []action{capture(0, `{"Phase":"matched","Count":"2"}`)}, server: view.SwitchWhole(view.Listen{Phase: "matched", Count: 2}, view.Listen{Phase: "a", Count: 1})},
+		{do: []action{capture(0, `{"Phase":"x","Count":"5"}`)}, server: view.SwitchWhole(view.Listen{Phase: "x", Count: 5}, view.Listen{Phase: "a", Count: 1})},
+		{do: []action{capture(0, `{"Phase":"a","Count":"1"}`)}, server: view.SwitchWhole(view.Listen{Phase: "a", Count: 1}, view.Listen{Phase: "a", Count: 1})},
+	},
 	// Keys that hold the path's separators, a slot's form and the names of
 	// scopes: no row takes another's state when a row leaves.
 	"SiblingKeys": {

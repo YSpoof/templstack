@@ -243,8 +243,18 @@ func TestViewOfThePage(t *testing.T) {
 	}
 }
 
-// TestDocsSnippets: every Go snippet of docs/testing.md is a test of this
-// file, so the guide's code runs.
+func TestResourcesRefuseAnonymous(t *testing.T) {
+	c := uitest.New(t, Handler()) // no cookie: an anonymous visitor
+	// the resources meant for everyone:
+	open := map[string]bool{"data.where": true, "fixture.mine": true, "fixture.visits": true}
+	for _, r := range c.Resources() {
+		a := c.ResourceByName(r.Name, r.ZeroArgs()...)
+		if !open[r.Name] && a.Status == http.StatusOK {
+			t.Errorf("%s (%v) answers an anonymous visitor", r.Name, r.Args)
+		}
+	}
+}
+
 func TestSaveTellsPages(t *testing.T) {
 	c := uitest.New(t, Handler())
 	emits := uitest.RecordEmits(t)
@@ -254,6 +264,8 @@ func TestSaveTellsPages(t *testing.T) {
 	}
 }
 
+// TestDocsSnippets: every Go snippet of docs/testing.md is a test of this
+// file, so the guide's code runs.
 func TestDocsSnippets(t *testing.T) {
 	guide, err := os.ReadFile("../../docs/testing.md")
 	if err != nil {

@@ -39,6 +39,10 @@ var paths = []string{
 	"/", "/state", "/blocks", "/components", "/resources", "/procedures",
 	"/params/plain/0", "/params/a%26b%3Cc%3E/7/x/y%26z", "/params/%C3%A9%F0%9F%98%80/-3/one",
 	"/params/javascript:alert(1)/9223372036854775807/a/b/c",
+	// An optional string: absent, present, escaped, non-ASCII, a scheme
+	// and dots (optional.templ).
+	"/optional", "/optional/en", "/optional/a%3Cb%3E%26%22'%3F%23%25%2B%20", "/optional/caf%C3%A9%F0%9F%98%80",
+	"/optional/javascript:alert(1)", "/optional/...",
 	"/reads", "/readsbranch", "/readsrow", "/readshandler", "/readseffect", "/readsdependent", "/readsstate", "/others",
 	"/statements", "/formats", "/head", "/headtitle",
 	"/children", "/refs", "/spreads", "/streams",
@@ -94,6 +98,22 @@ var paths = []string{
 	// with keys that hold the names of a state's scopes (siblings.templ).
 	"/siblings", "/siblings?y=7", "/siblings?a=false&y=7", "/siblings?y=7&editing=5", "/siblings?y=7&editing=5&todo=6&done=5",
 	"/siblings?y=7&n=77", "/siblings?a=false&y=7&n=77", "/siblings?todo=a+a%5D%230+ri0b0+i0b0+l0+c0+r&done=a+r+l0",
+	// A tagless switch over a State and a followed resource read, at each
+	// step of steps_test.go (switches.templ).
+	"/switches", "/switches?x=7", "/switches?phase=matched&x=7", "/switches?phase=matched&x=7&y=9", "/switches?phase=idle&x=7&y=9",
+	// Controls bound to URL state, the query absent, present, empty and
+	// hostile; a search page's shape; storage signals and states from
+	// expressions (bindquery.templ).
+	"/bindquery", "/bindquery?q=test&t=x&n=7&f=-0.25&on=true&all&size=big", "/bindquery?q=&t=&n=&f=&on=&all=&size=",
+	"/bindquery?q=%22%3E%3Cb%3E%26amp;%C3%A9t%C3%A9+a%20b%2B&t=%3C/textarea%3E&size=%22", "/bindquery?q=1&q=2&n=x&f=NaN&size=big&size=small",
+	"/bindsearch", "/bindsearch?q=test", "/bindsearch?q=", "/bindsearch?q=%22%3E%3C/input%3E+%26",
+	"/bindstorage",
+	// A derived value over a resource that only a block over state shows,
+	// closed and open (derivedhidden.templ).
+	"/derivedhidden", "/derivedhidden?shown=true",
+	// An Effect's value over a read with an argument from state, and a
+	// leave guard's condition over a read (effectsreads.templ).
+	"/effectsreads",
 }
 
 // serverNavigation are the case pages whose views navigate through the
@@ -101,13 +121,8 @@ var paths = []string{
 // server's render read.
 var serverNavigation = map[string]bool{
 	"/readsbranch": true, "/readsrow": true, "/readsdependent": true, "/readsstate": true,
+	"/switches": true, "/switches?x=7": true, "/switches?phase=matched&x=7": true, "/switches?phase=matched&x=7&y=9": true, "/switches?phase=idle&x=7&y=9": true,
 }
-
-// boundReads are the sets the server reads while rendering a case page
-// and its view only once the page is bound: an Effect's value, which the
-// view's render does not evaluate. Its reads export lists them, so that
-// a navigation's answer carries them.
-var boundReads = map[string][]string{"/readseffect": {"pages.count []"}}
 
 // page is a case page as the server answered it in development mode: the
 // address it was asked at, its table when it carries forms (members d and
@@ -459,7 +474,7 @@ func TestPagesCoherence(t *testing.T) {
 		if server, err := markerSignals(got.Server, p.Derived); err != nil || !reflect.DeepEqual(server, got.Signals) {
 			t.Errorf("%s: the signals of each marker, in order: view %v, server %v (%v)", p.Path, got.Signals, server, err)
 		}
-		if rendered := slices.Sorted(slices.Values(append(got.Reads, boundReads[p.Path]...))); !slices.Equal(rendered, p.Sets) {
+		if !slices.Equal(got.Reads, p.Sets) {
 			t.Errorf("%s: reads: view %v, server %v", p.Path, got.Reads, p.Sets)
 		}
 		switch {

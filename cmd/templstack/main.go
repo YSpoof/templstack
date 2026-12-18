@@ -9,6 +9,8 @@
 // the server does (the universal rule): -explain prints each page's
 // verdict, -explain=all every construct that stops one (-json: a page per
 // line), and -mark writes //templstack:server todo: above each such page.
+// templstack generate walks each directory given, the current one without
+// any; dir/... and ... (./...), the go command's spelling, mean the same.
 //
 //	templstack generate [-explain | -explain=all [-json] | -mark] [directory...]
 //	templstack dev [package] [-- args...]

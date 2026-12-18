@@ -230,10 +230,13 @@ func (t *translator) minMax(c *ast.CallExpr, name string) string {
 }
 
 // valueAs translates e, a value given where want is expected: an untyped
-// nil there is an empty slice.
+// nil there is an empty slice, or null for an optional string.
 func (t *translator) valueAs(e ast.Expr, want types.Type) string {
-	if kindOf(want) == sliceKind && t.isNil(e) {
+	switch {
+	case kindOf(want) == sliceKind && t.isNil(e):
 		return "[]"
+	case kindOf(want) == optionalKind && t.isNil(e):
+		return "null"
 	}
 	return t.expr(e)
 }

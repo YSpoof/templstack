@@ -16,6 +16,8 @@ import "../blockPage.js"; // loaded on demand by the runtime; here ahead, so one
 import * as posts from "./viewPosts.mjs";
 import * as throws from "./viewThrows.mjs";
 import * as plain from "./viewPlain.mjs";
+import * as derived from "./viewDerived.mjs";
+import * as deferred from "./viewDeferred.mjs";
 
 const file = "view-0123456789abcdef01234567.js";
 
@@ -37,6 +39,9 @@ const table = {
     [(n) => n.get(), ["si"]], // e.1: the count
     [(n) => () => n.set(n.get() + 1n), ["si"]], // e.2: count up
     [() => (b, s) => `<i>${b.esc(s)}</i>`, []], // e.3: a component
+    [(status) => status.get(), ["q"]], // e.4: Derived(ctx, status.Get(ctx))
+    [() => () => {}, []], // e.5: an Effect's function
+    [(draft) => draft.get() !== "", ["q"]], // e.6: ConfirmLeave(draft.Get(ctx) != "", …)
   ],
 };
 
@@ -130,6 +135,42 @@ test("a read only the server made is reported", async (t) => {
   assert.deepEqual(messages(p), ['templstack: page /posts: the server read resource shop.price("a", "2"), which the browser\'s view does not read']);
 });
 
+// The server computes a derived value where it is declared, the view's
+// once something reads it: the check reads each, so a resource only a
+// derived value reads, shown or not, is read on both sides.
+test("a read of a derived value the first render does not show is the view's", async (t) => {
+  const status = ["shop.status", [], "t", "ok"];
+  const p = page(t, { region: [h("h1", {}, "Status")], data: { r: [status], v: [file, ["shop.status"], [status]] }, module: derived });
+  await checked(p);
+  assert.deepEqual(messages(p), []);
+  assert.deepEqual(p.fetched, [], "no request");
+});
+
+test("a read of a derived value the server did not make is reported", async (t) => {
+  const p = page(t, { region: [h("h1", {}, "Status")], data: { r: [], v: [file, ["shop.status"], []] }, module: derived });
+  await checked(p);
+  assert.deepEqual(messages(p), ['templstack: page /posts: the browser reads resource shop.status(), which the server\'s render of the page did not read']);
+  assert.deepEqual(p.fetched, [], "no request");
+});
+
+// An Effect's value and a leave guard's condition too: the server
+// evaluates them at render, the view once the page is bound.
+test("the reads of an Effect's value and a leave guard's condition are the view's", async (t) => {
+  const status = ["shop.status", [], "t", "ok"];
+  const draft = ["shop.draft", [], "t", ""];
+  const p = page(t, { region: [h("form", {})], data: { r: [status, draft], v: [file, ["shop.status", "shop.draft"], [status, draft]] }, module: deferred });
+  await checked(p);
+  assert.deepEqual(messages(p), []);
+  assert.deepEqual(p.fetched, [], "no request");
+});
+
+test("a read of an Effect's value the server did not make is reported", async (t) => {
+  const draft = ["shop.draft", [], "t", ""];
+  const p = page(t, { region: [h("form", {})], data: { r: [draft], v: [file, ["shop.status", "shop.draft"], [draft]] }, module: deferred });
+  await checked(p);
+  assert.deepEqual(messages(p), ['templstack: page /posts: the browser reads resource shop.status(), which the server\'s render of the page did not read']);
+});
+
 test("a view that throws, or fails to load, is reported; the page works", async (t) => {
   for (const module of [throws, null]) {
     const p = page(t, { module });
@@ -149,6 +190,49 @@ test("a view of the expression table's components alone checks the region", asyn
   await checked(p);
   assert.equal(p.renders.length, 1);
   assert.deepEqual(messages(p), []);
+});
+
+// A search page: Query(ctx, "q", "") bound to an input, shown in a text and
+// a hidden attribute, and an island's argument. The view's URL state starts
+// from the page's own query, as the server's render did.
+test("URL state starts from the page's query: a bound input, a condition and an island's argument agree", async (t) => {
+  const search = {
+    default: [
+      () => (b) => {
+        const q = b.query("q", "t", "");
+        const typed = q.get() !== "";
+        return `<input type="search"${b.bind("value", q, null, "debounce:300")}><div${b.attrValue("hidden", false, typed)}>none</div><p>${b.esc(q.get())}</p>` + b.island("defer", "app.echoes", [q, 1n], null);
+      },
+      [],
+    ],
+  };
+  for (const [query, value] of [
+    ["?q=test", "test"],
+    ["", ""],
+    ["?q=", ""],
+    ["?q=%22%3C%26%C3%A9+a%20b", '"<&é a b'],
+  ]) {
+    const errors = captureErrors(t);
+    const region = [
+      h("input", { type: "search", value }),
+      h("div", value === "" ? {} : { hidden: "" }, "none"),
+      h("p", {}, value),
+      comment(`ts# app.echoes 0.1 defer [["0:0","t",${JSON.stringify(value)},["q","q",""]],"1"]`),
+      comment("/ts#"),
+    ];
+    const doc = makeDocument(h("html", {}, h("body", {}, comment("ts& page"), ...region, comment("/ts&"), comment(`ts= ${JSON.stringify({ v: [file, [], []] })}`))));
+    withWindow(doc, `https://site.test/search${query}`);
+    parsing(doc);
+    const fetch = () => Promise.reject(new Error("no network"));
+    start(doc, {}, { dev: true, importView: async () => search, fetch, loadFetch: fetch });
+    await settle();
+    await settle();
+    assert.deepEqual(
+      errors.map(([message]) => message).filter((m) => m.includes("differently") || m.includes("the view failed")),
+      [],
+      query,
+    );
+  }
 });
 
 test("no view, no region, or production: nothing is imported or rendered", async (t) => {

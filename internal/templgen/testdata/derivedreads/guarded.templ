@@ -1,0 +1,12 @@
+package derivedreads
+
+import . "github.com/yspoof/templstack/rx"
+
+// Guarded guards leaving with a condition over a resource: the server
+// evaluates it at render, the view when the visitor leaves.
+//
+//templstack:page
+templ Guarded() {
+	{{ draft := State(ctx, "") }}
+	<form { ConfirmLeave(draft.Get() != status.Get(ctx), "Discard your changes?")... }></form>
+}

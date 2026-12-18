@@ -1,0 +1,87 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// Switches over state (steps_test.go): a switch is a block when its tag or
+// any of its case expressions reads state; the matching case moves when
+// the state changes, and each case keeps a state of its own.
+
+// Listen is what a dialog shows: its phase picks the body.
+type Listen struct {
+	Phase string
+	Count int
+}
+
+// phaseOf names the phase of n matches: none yet, some, or none to wait
+// for.
+func phaseOf(n int) string {
+	switch {
+	case n == 0:
+		return "listening"
+	case n > 0:
+		return "matched"
+	}
+	return "idle"
+}
+
+// SwitchState is a tagless switch over a State, a state bound to an input
+// in each of its first two cases.
+templ SwitchState(phase0 string, x0, y0 int) {
+	{{ phase := State(ctx, phase0) }}
+	switch {
+		case phase.Get() == "listening":
+			{{ x := State(ctx, x0) }}
+			<input type="number" { Bind(x)... }/>
+			<i>{ x.Get() }</i>
+		case phase.Get() == "matched", phase.Get() == "done":
+			{{ y := State(ctx, y0) }}
+			<input type="number" { Bind(y)... }/>
+			<u>{ y.Get() }</u>
+		default:
+			<p>idle</p>
+	}
+}
+
+// SwitchDerived is a tagless switch over a Derived of a State a case
+// reads too.
+templ SwitchDerived(n0 int) {
+	{{ n := State(ctx, n0) }}
+	{{ v := Derived(ctx, Listen{Phase: phaseOf(n.Get()), Count: n.Get()}) }}
+	switch {
+		case v.Get().Phase == "listening":
+			<p>listening</p>
+		case v.Get().Phase == "matched":
+			<p>{ v.Get().Count } matches</p>
+		case n.Get() < -5:
+			<p>far</p>
+		default:
+			<p>idle</p>
+	}
+}
+
+// SwitchKind switches on a parameter with a case value that reads state.
+templ SwitchKind(kind, cur0 string) {
+	{{ cur := State(ctx, cur0) }}
+	switch kind {
+		case cur.Get():
+			<p>current { kind }</p>
+		case "b":
+			<p>b</p>
+		default:
+			<p>other { cur.Get() }</p>
+	}
+}
+
+// SwitchWhole switches on a State holding a struct: its cases compare
+// field by field, as Go's == does.
+templ SwitchWhole(v0, first Listen) {
+	{{ v := State(ctx, v0) }}
+	switch v.Get() {
+		case first:
+			<p>first { first.Phase } { first.Count }</p>
+		case Listen{Phase: "matched", Count: 2}:
+			<p>two</p>
+		default:
+			<p>other</p>
+	}
+}

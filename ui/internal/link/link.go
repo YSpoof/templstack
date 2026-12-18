@@ -171,6 +171,18 @@ type ResourceRead struct {
 	Args     []any
 }
 
+// ResourceInfo is a resource a tree serves, as Resources lists it: its
+// name, the types of its parameters and of its result, whether it is live,
+// and Encode, which returns the path and the body of a request of it with
+// args, checked against its parameters.
+type ResourceInfo struct {
+	Name   string
+	Params []reflect.Type
+	Result reflect.Type
+	Live   bool
+	Encode func(args []any) (path string, body []byte, err error)
+}
+
 // LiveResource is a resource the live connection lists
 // (uitest.Client.Live): the declared resource and its generation, the one
 // the page's table carries unless AtGen is set.
@@ -226,6 +238,9 @@ var (
 	// declared resource with one set of args, checked against its
 	// parameters, and the type of its result.
 	EncodeResource func(resource any, args []any) (path string, body []byte, result reflect.Type, err error)
+	// Resources returns the resources the handler of t serves, sorted by
+	// name (uitest.Client.Resources).
+	Resources func(t *Tree) []ResourceInfo
 	// EncodeStream is EncodeCall for a declared stream; the type is the one
 	// of its values.
 	EncodeStream func(stream any, args []any) (path string, body []byte, value reflect.Type, err error)

@@ -72,7 +72,7 @@ export const readParam = (kind, escaped) => {
  * read.
  */
 const kindOf = (wildcard, type) => {
-  if (wildcard === "{}" && type.kind === "t") return "string";
+  if (wildcard === "{}" && (type.kind === "t" || type.kind === "optional")) return "string";
   if (wildcard === "{}" && type.kind === "i") return "int";
   if (wildcard === "{...}" && type.kind === "slice" && type.element.kind === "t") return "[]string";
   return null;
@@ -100,7 +100,9 @@ export const addressOf = (pathname, pattern, slash) => {
  * read by types, the capture types of the view's parameters in pattern
  * order; null when one is refused or the types do not fit the pattern. A
  * final slash is the form of the address, not part of a value
- * (navigateRules.js formless).
+ * (navigateRules.js formless). An optional string, last, has a pattern
+ * with its segment, where it reads as a string, and one without, where it
+ * is null.
  */
 export const readParams = (pattern, pathname, types) => {
   const want = segments(pattern);
@@ -110,9 +112,11 @@ export const readParams = (pattern, pathname, types) => {
     if (part === "{}") escaped.push([part, have[i]]);
     else if (part === "{...}") escaped.push([part, have.slice(i).join("/")]);
   });
-  if (escaped.length !== types.length) return null;
+  const absent = escaped.length === types.length - 1 && types.at(-1).kind === "optional";
+  if (escaped.length !== types.length && !absent) return null;
   const values = escaped.map(([wildcard, text], i) => readParam(kindOf(wildcard, types[i]), text));
-  return values.includes(null) ? null : values;
+  if (values.includes(null)) return null;
+  return absent ? [...values, null] : values;
 };
 
 /**

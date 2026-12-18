@@ -55,6 +55,14 @@ func ApiFiles(path ...string) templstackc.SafeURL {
 	return templstackURL("/api/files" + templstackRest("ApiFiles", "path", path) + "/")
 }
 
+// Docs returns the URL of page Docs in docs.go: /docs or /docs/{lang}.
+// It panics when lang is empty, . or .., or holds /, \ or a NUL byte,
+// which the page refuses.
+// It panics when it gives a URL that a more specific route serves: /docs/intro.
+func Docs(lang *string) templstackc.SafeURL {
+	return templstackURL(templstackShadow("Docs", "/docs"+templstackOptionalString("Docs", "lang", lang), "lang", "/docs/intro"))
+}
+
 // templstackURL returns the path s, or / for an empty one.
 func templstackURL(s string) templstackc.SafeURL {
 	if s == "" {
@@ -76,6 +84,16 @@ func templstackAssets(link, param, p string) string {
 
 // templstackInt writes an int path value in its canonical form.
 func templstackInt(link, param string, v int) string { return strconv.Itoa(v) }
+
+// templstackOptionalString writes an optional string path value after a
+// slash, or nothing for nil: not generic, as templstackOptional is, so
+// that the browser, which runs the links too, translates it.
+func templstackOptionalString(link, param string, v *string) string {
+	if v == nil {
+		return ""
+	}
+	return "/" + templstackString(link, param, *v)
+}
 
 // templstackRest writes the values of a rest parameter, each after a slash.
 func templstackRest(link, param string, v []string) string {
@@ -150,3 +168,7 @@ func LinkHome(path []string) string { return string(Home(path...)) }
 
 // LinkSlash links with a rest in a tree with trailing slashes.
 func LinkSlash(path []string) string { return string(ApiFiles(path...)) }
+
+// LinkDocs links with an optional string beside a more specific route,
+// /docs/intro: nil leaves the segment out.
+func LinkDocs(lang *string) string { return string(Docs(lang)) }

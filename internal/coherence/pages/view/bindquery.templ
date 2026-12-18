@@ -1,0 +1,35 @@
+package view
+
+import (
+	"time"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageBindQuery binds controls of every kind to URL state: its view writes
+// each control's value or checked from the URL's query, as the server
+// does, with the query present, absent, empty and hostile.
+//
+//templstack:page
+templ PageBindQuery() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ t := Query(ctx, "t", "start") }}
+	{{ n := Query(ctx, "n", 3) }}
+	{{ f := Query(ctx, "f", 0.5) }}
+	{{ yes := Query(ctx, "on", false) }}
+	{{ all := QueryFlag(ctx, "all") }}
+	{{ size := Query(ctx, "size", "small") }}
+	<input { Bind(q)... }/>
+	<input type="search" { Bind(q, Debounce(300*time.Millisecond))... }/>
+	<input type="text" { Bind(t, Lazy)... }/>
+	<textarea { Bind(t)... }>{ t.Get() }</textarea>
+	<select { Bind(size)... }><option value="small">small</option><option value="big">big</option></select>
+	<input type="checkbox" { Bind(yes)... }/>
+	<input type="checkbox" { Bind(all)... }/>
+	<input type="number" { Bind(n)... }/>
+	<input type="number" step="any" { Bind(f)... }/>
+	<input type="radio" name="size" { BindGroup(size, "small")... }/>
+	<input type="radio" name="size" { BindGroup(size, "big")... }/>
+	<details { Bind(yes)... }><summary>more</summary></details>
+	<p>{ q.Get() }</p>
+}

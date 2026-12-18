@@ -2,7 +2,12 @@
 
 An `if`, `for` or `switch` whose header reads state is rendered again in the
 browser whenever that state changes, unless the line before it is
-`//templstack:static`. Its header and body must translate: elements, text,
+`//templstack:static`. The headers of an `if` are its conditions, each
+`else if`'s included; those of a `switch` are its tag and every `case`
+expression, so a tagless `switch { case v.Get() > 0: … }` follows state as
+the `if` chain does. Its cases are tried in order, the first true one
+renders, else `default`; a tag compares with Go's `==` (a struct field by
+field). Its header and body must translate: elements, text,
 `{ expr }`, attributes, nested `if`/`for`/`switch`, `{{ x := expr }}`,
 `{{ x := State(ctx, v) }}`, calls of components of the module (any file of
 the package, or another package of the same `go.mod`) that follow the same
@@ -158,7 +163,11 @@ when one may go.
 A row keeps its element across renders by morph's key rule: its
 `data-templstack-key`, else its `id`, as in a shard. With unique keys, rows
 match by key, keeping focus, caret, typed text and kept elements; without,
-by position. The generator warns when a row holds a field, a button or a
+by position. The key stands on the loop body's one top-level element, the first
+node after the `{{ }}` declarations: an `@Effect(…)` or an element before it
+becomes the row, and a row that declares state (`State` in it or in a component
+it calls) then stops the page (`rowState`); put the `@Effect` inside the keyed
+element. The generator warns when a row holds a field, a button or a
 binding but no key:
 
 ```
@@ -188,6 +197,11 @@ and its element goes; rows are moved into the new order. Captured values
 compare by value for data (strings, numbers, structs, slices) and by
 identity for anything else (a signal, a procedure, a shard, a form, a ref):
 a handler capturing a field that changed but is not shown is bound anew.
+
+The runtime dispatches no event when a block renders again. To react, use a
+row's own `on.Mount` (once per new keyed row element) or classes computed from
+state; an application script can observe the list's parent element, which a
+re-render keeps.
 
 Key the rows: rows without a key are compared by position, so removing the
 first renders every later row again in its place. A row with a `Bind`
@@ -267,6 +281,7 @@ made is not sent to the server, kept in a snapshot or carried by
 | conditional attributes | `BoolAttributes`, `CondAttrs` |
 | `{ expr }` of a string, int, float64 or bool (and types based on them) | `Escaping`, `Numbers`, `Named` |
 | `if`/`else if`/`else`, `switch` with `default`, `for` over a slice | `Branches`, `Switch`, `Rows` |
+| a `switch` whose tag or any `case` reads state: tagless, over a `State`, a `Derived` or a resource read, a struct tag | `SwitchState`, `SwitchDerived`, `SwitchKind`, `SwitchWhole` |
 | `{{ x := expr }}`, `{{ x := State(ctx, v) }}` in a keyed row or a branch | `Declarations`, `RowState`, `BranchState` |
 | `{{ }}` statements that write the template's own locals: `=`, `op=`, `++`, `var`, `if`, `for`, `switch` | `Statements` |
 | an `if` or a `switch` with an initializer | `Initializers` |
@@ -297,7 +312,7 @@ made is not sent to the server, kept in a snapshot or carried by
 | a page's view only (`docs/pageviews.md`): `{{ x := State(ctx, v) }}` at page level | `PageState` in `internal/coherence/pages` |
 | a page's view only: a block in the page or in a component of the module it calls | `PageBlocks`, `ComponentBlocks`, `PackageComponents` |
 | a page's view only: a resource, a procedure or a shard (`Refresh` in a handler, `Pending`, `Failed`; reaching every instance of the shard on the page, the islands the view placed included), read in `{{ }}`, an expression or a handler | `PageResources`, `PageProcedures`, `PageShardHandles` |
-| a page's view only: the page's parameters of type string, int or []string | `PageParams` |
+| a page's view only: the page's parameters of type string, int, []string or *string | `PageParams` |
 | a page's view only: `Query` and `QueryFlag` at page level (the first render starts from the destination URL's query) | `PageQuery` |
 | a page's view only: `LocalStorage`, `SessionStorage` and `Snapshot` at page level (rendered with their initial, restored at the bind) | `PageStorage` |
 | a page's view only: a shard placed with `Component`, `Defer` or `Lazy` outside blocks, declared in the page's package with a constant name and options (`ui.Debounce`, `ui.Every`, `ui.Live`), its fallback `nil` or a component call | `PageIslands` |

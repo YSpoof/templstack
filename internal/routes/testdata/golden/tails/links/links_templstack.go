@@ -15,7 +15,7 @@ import (
 // which the page refuses.
 // It panics when it gives a URL that a more specific route serves: /docs/intro.
 func Docs(lang *string) templstackc.SafeURL {
-	return templstackURL(templstackShadow("Docs", "/docs"+templstackOptional("Docs", "lang", lang, templstackString), "lang", "/docs/intro"))
+	return templstackURL(templstackShadow("Docs", "/docs"+templstackOptionalString("Docs", "lang", lang), "lang", "/docs/intro"))
 }
 
 // DocsOK returns the URL Docs gives and true, or "" and false where Docs panics:
@@ -110,6 +110,16 @@ func templstackOptional[T any](link, param string, v *T, write func(string, stri
 		return ""
 	}
 	return "/" + write(link, param, *v)
+}
+
+// templstackOptionalString writes an optional string path value after a
+// slash, or nothing for nil: not generic, as templstackOptional is, so
+// that the browser, which runs the links too, translates it.
+func templstackOptionalString(link, param string, v *string) string {
+	if v == nil {
+		return ""
+	}
+	return "/" + templstackString(link, param, *v)
 }
 
 // templstackRest writes the values of a rest parameter, each after a slash.

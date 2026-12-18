@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -104,8 +105,11 @@ func serveLive(rw http.ResponseWriter, r *http.Request, protection *http.CrossOr
 	_ = w.rc.SetWriteDeadline(time.Time{})
 	defer endDeadline(rc)
 	defer w.close() // before the handler returns: attached streams write no more
-	kept := keptNames(r, body)
-	kept.listed, kept.w, kept.session = len(body.shards)+len(body.resources)+len(body.events), w, body.session
+	// Every chain runs here, before the header goes out with the first
+	// frame: the cookies they set go with it. The connection belongs to
+	// the session the answer leaves the browser with.
+	kept := keptNames(r, rw.Header(), body)
+	kept.listed, kept.w, kept.session = len(body.shards)+len(body.resources)+len(body.events), w, answerSession(r)
 	conn = hub.register(kept)
 	// Registered before the first write, so a shutdown that begins right
 	// after it still ends the connection.
@@ -146,6 +150,16 @@ func readLiveRequest(rw http.ResponseWriter, r *http.Request, update bool) (body
 func requestSession(r *http.Request) string {
 	if rec := render.RequestFrom(r.Context()); rec != nil {
 		return incomingSession(rec)
+	}
+	return ""
+}
+
+// answerSession returns the id of the session r's answer leaves the
+// browser with: one a chain of r started, "" for one it ended, else the
+// one r's cookie carried.
+func answerSession(r *http.Request) string {
+	if rec := render.RequestFrom(r.Context()); rec != nil {
+		return currentSession(rec)
 	}
 	return ""
 }
@@ -412,10 +426,13 @@ func readLiveEvents(dec *jsontext.Decoder, count func() error) ([]string, error)
 // that has one: those of live shards, live resources and declared events
 // that r's handler serves and whose own chain hands on a request to the
 // item's path. Unknown, not live, other-tree and refused names are left
-// out alike. The cookies a chain sets are dropped after each run, but for a
-// deletion of the session cookie; a run's failures are told before the
-// first frame.
-func keptNames(r *http.Request, body liveRequestBody) liveKept {
+// out alike. The chain runs are those of one HTTP request, r (handsOn):
+// they share its record, and the Set-Cookie lines they add are added to
+// h, the header of r's answer, the last line of each cookie
+// (lastCookieLines); the record's own cookies follow when the header is
+// written, so a name set both ways ends with the record's. A run's
+// failures are told before the first frame.
+func keptNames(r *http.Request, h http.Header, body liveRequestBody) liveKept {
 	fs := &failures{}
 	defer fs.report()
 	r = r.WithContext(context.WithValue(r.Context(), failuresKey{}, fs))
@@ -423,7 +440,7 @@ func keptNames(r *http.Request, body liveRequestBody) liveKept {
 	// keep keeps the live shard or resource of key, which the page saw at
 	// seen, when its chain hands on.
 	keep := func(kind, name, path, key string, seen uint64, audienceFn func(ctx context.Context) string) {
-		if audience, handed := handsOn(r, kind, name, path, audienceFn); handed {
+		if audience, handed := handsOn(r, h, kind, name, path, audienceFn); handed {
 			kept.names[key] = seen
 			if audience != "" {
 				kept.audiences[key] = audience
@@ -442,12 +459,37 @@ func keptNames(r *http.Request, body liveRequestBody) liveKept {
 	}
 	for _, name := range slices.Sorted(slices.Values(body.events)) {
 		if ev := lookupEvent(name); ev != nil {
-			if audience, handed := handsOn(r, eventKey, name, eventPath+name, ev.audience); handed {
+			if audience, handed := handsOn(r, h, eventKey, name, eventPath+name, ev.audience); handed {
 				kept.events[name] = audience
 			}
 		}
 	}
+	if lines := h.Values("Set-Cookie"); len(lines) > 0 {
+		h["Set-Cookie"] = lastCookieLines(lines)
+	}
 	return kept
+}
+
+// lastCookieLines returns of the Set-Cookie lines the last one of each
+// cookie, a name with a path and a domain, in the order of these last
+// lines: a middleware that sets a fresh value on every run sends one line,
+// whatever the number of names, and the header stays bounded. A line that
+// does not parse stands for itself.
+func lastCookieLines(lines []string) []string {
+	ids := make([]string, len(lines))
+	for i, line := range lines {
+		ids[i] = line
+		if c, err := http.ParseSetCookie(line); err == nil {
+			ids[i] = c.Name + "\x00" + c.Path + "\x00" + strings.ToLower(c.Domain)
+		}
+	}
+	var last []string
+	for i, line := range lines {
+		if !slices.Contains(ids[i+1:], ids[i]) {
+			last = append(last, line)
+		}
+	}
+	return last
 }
 
 // handsOn runs the chain of name, a live shard, a live resource or a
@@ -456,40 +498,78 @@ func keptNames(r *http.Request, body liveRequestBody) liveKept {
 // empty body, discarding its answer, and reports whether it handed the
 // request on, and the audience of the page by audienceFn (nil for none)
 // for the context it handed on. A panic of the chain, or a failed
-// audience, is logged and told, and refuses. The request record's cookies
-// are restored afterwards.
-func handsOn(r *http.Request, kind, name, path string, audienceFn func(ctx context.Context) string) (audience string, handed bool) {
+// audience, is logged and told, and refuses.
+//
+// The run is one of the chain runs of the HTTP request r, as a resource's
+// run is in a page data request: it shares r's record, so it reads the
+// cookies an earlier run set (Cookie), the session it started (Session)
+// and the values kept (OncePerRequest), and what it sets with SetCookie,
+// StartSession or EndSession goes out with r's answer; the Set-Cookie
+// lines it adds to its writer are added to h, the rest of its answer goes
+// nowhere. A refusing run's cookies go out too: whether a middleware sets
+// a cookie is its own decision, as on every other path, and no item's
+// value is involved. A failed run sends none of its own (but those of
+// OncePerRequest): one that panics, whose audience fails or whose chain
+// answers 5xx, which also leaves the item out. The audience's
+// context is the request as it arrived with what this run's chain handed
+// on: nothing of another item's chain but what the record shares.
+func handsOn(r *http.Request, h http.Header, kind, name, path string, audienceFn func(ctx context.Context) string) (audience string, handed bool) {
 	if !servedHere(r.Context(), kind, name) {
 		return "", false
 	}
-	var failed error
+	var failed, dropped error // dropped: the run failed, its cookies are dropped
+	defer dropCookies(r, &dropped)()
+	// A chain may hand on from a goroutine of its own after it returned
+	// (http.TimeoutHandler past its deadline): what such a late run gives
+	// is ignored.
+	var mu sync.Mutex
+	ended := false
 	listen := func(_ http.ResponseWriter, r *http.Request) {
-		handed = true
-		defer recoverPanic(&failed) // a panic of the audience's function
-		audience, failed = audienceOf(r.Context(), audienceFn)
+		var got string
+		var err error
+		func() {
+			defer recoverPanic(&err) // a panic of the audience's function
+			got, err = audienceOf(r.Context(), audienceFn)
+		}()
+		mu.Lock()
+		defer mu.Unlock()
+		if !ended {
+			handed, audience, failed = true, got, err
+		}
 	}
 	if m := chainOf(kind, name); m == nil {
 		listen(nil, r)
 	} else {
-		if rec := render.RequestFrom(r.Context()); rec != nil {
-			saved := rec.Cookies()
-			defer rec.Reset(saved) // keeps a deletion of the session cookie
-		}
 		check := r.Clone(r.Context())
 		check.URL.Path, check.URL.RawPath, check.RequestURI = path, "", path
 		check.Body, check.ContentLength, check.GetBody = http.NoBody, 0, nil
+		run := &discardWriter{header: http.Header{}}
 		var err error
 		func() {
 			defer recoverPanic(&err)
-			serveChain(&discardWriter{header: http.Header{}}, check, m, listen)
+			serveChain(run, check, m, listen)
 		}()
+		mu.Lock()
+		ended = true
+		mu.Unlock()
 		if err != nil {
+			dropped = err
 			logFailure(check, Failure{Kind: kind, Name: name, Status: http.StatusInternalServerError, Err: err},
 				"ui: a "+kind+"'s middleware panicked during a live connection's checks", kind, name, "error", err)
 			return "", false
 		}
+		if run.status >= http.StatusInternalServerError {
+			dropped = fmt.Errorf("the chain answered %d", run.status)
+			return "", false
+		}
+		if failed == nil {
+			for _, line := range run.header.Values("Set-Cookie") {
+				h.Add("Set-Cookie", line)
+			}
+		}
 	}
 	if failed != nil {
+		dropped = failed
 		logFailure(r, Failure{Kind: kind, Name: name, Status: http.StatusInternalServerError, Err: failed},
 			"ui: the audience of a live "+kind+" failed during a live connection's checks", kind, name, "error", failed)
 		return "", false
@@ -498,9 +578,21 @@ func handsOn(r *http.Request, kind, name, path string, audienceFn func(ctx conte
 }
 
 // discardWriter is the writer of a chain's run during the checks: its
-// answer goes nowhere.
-type discardWriter struct{ header http.Header }
+// answer goes nowhere but its header and its status, 0 until written.
+type discardWriter struct {
+	header http.Header
+	status int
+}
 
-func (w *discardWriter) Header() http.Header       { return w.header }
-func (*discardWriter) Write(b []byte) (int, error) { return len(b), nil }
-func (*discardWriter) WriteHeader(int)             {}
+func (w *discardWriter) Header() http.Header { return w.header }
+
+func (w *discardWriter) Write(b []byte) (int, error) {
+	w.WriteHeader(http.StatusOK)
+	return len(b), nil
+}
+
+func (w *discardWriter) WriteHeader(status int) {
+	if w.status == 0 && status >= 200 {
+		w.status = status
+	}
+}

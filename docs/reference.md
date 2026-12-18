@@ -209,8 +209,8 @@ branch that depends on it reach the browser on a navigation`. The stops beyond a
 block's (`docs/structure.md`): `//templstack:server`; `a page function written
 in Go`; `parameter X has type T,
 whose UnmarshalText runs only on the server`; `parameter X is optional (*T):
-pointers do not travel`; `parameter X has type T; a view takes string, int or
-[]string`; `reads X, a package variable: the browser has no value for it; use
+a view's optional parameter has type *string`; `parameter X has type T; a view
+takes string, int, []string or *string`; `reads X, a package variable: the browser has no value for it; use
 a constant, a parameter or a resource`; `uses X, a T, which a page view cannot hold yet`;
 `holds the shard X, whose declaration the generator cannot read: declare it
 in its package as var X = ui.NewShardN("name", Component, options), or assign

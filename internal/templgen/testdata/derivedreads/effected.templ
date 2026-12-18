@@ -1,0 +1,13 @@
+package derivedreads
+
+import . "github.com/yspoof/templstack/rx"
+
+// Effected runs an Effect over a resource: the server evaluates its value
+// at render, the view once the page is bound.
+//
+//templstack:page
+templ Effected() {
+	{{ msg := State(ctx, "") }}
+	@Effect(status.Get(ctx), func(s string) { msg.Set(s) })
+	<p>{ msg.Get() }</p>
+}

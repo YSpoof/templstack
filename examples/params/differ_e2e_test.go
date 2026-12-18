@@ -13,6 +13,6 @@ import (
 // one interaction (internal/differ).
 func TestDifferParams(t *testing.T) {
 	differ.Run(t, differ.Tree{Name: "params", Handler: Handler, Pages: differ.Patterns(
-		"/files/{path...}", "/tags/{name}", "/users/{name}", "/users/{name}/likes", "/{$}",
+		"/docs", "/docs/{lang}", "/files/{path...}", "/tags/{name}", "/users/{name}", "/users/{name}/likes", "/{$}",
 	)})
 }

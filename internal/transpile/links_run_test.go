@@ -19,6 +19,7 @@ var linkPrograms = []program{
 	{"LinkFiles", run.LinkFiles, [][]any{{[]string{}}, {[]string{"new"}}, {[]string{"new", "x"}}, {[]string{"a"}}, {[]string{""}}, {[]string{"é", "%"}}}},
 	{"LinkHome", run.LinkHome, [][]any{{[]string{}}, {[]string{"_templstack"}}, {[]string{"_templstack", "x"}}, {[]string{"a", "_templstack"}}, {[]string{"."}}}},
 	{"LinkSlash", run.LinkSlash, [][]any{{[]string{}}, {[]string{"a", "b"}}, {[]string{"a/b"}}}},
+	{"LinkDocs", run.LinkDocs, [][]any{{(*string)(nil)}, {new("en")}, {new("a b?#%é😀")}, {new("")}, {new(".")}, {new("..")}, {new("a/b")}, {new(`a\b`)}, {new("a\x00b")}, {new("intro")}, {new("...")}}},
 }
 
 // TestLinksRun runs typed links as the route generator writes them in Go

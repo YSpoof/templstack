@@ -87,6 +87,7 @@ var exported = []string{
 	"NoLimit",
 	"NotFound",
 	"OnError",
+	"OncePerRequest",
 	"Overlap",
 	"Page",
 	"PageRegion",

@@ -1,0 +1,9 @@
+package kit
+
+import "github.com/yspoof/templstack/ui"
+
+// ErrorOf writes the error element of the field path of f: the calls of
+// its callers check the path against their form's input.
+templ ErrorOf[T any](f ui.Form[T], path string) {
+	<p { f.ErrorFor(path)... }>{ f.Error(path) }</p>
+}

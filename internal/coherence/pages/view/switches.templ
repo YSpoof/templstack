@@ -1,0 +1,31 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// PageSwitches holds a tagless switch over a State and a followed resource
+// read, which its first case always reads, its first two cases each with a
+// state bound to an input. The query
+// sets the values the visitor may give the states (steps_test.go): phase,
+// the switch's state; x and y, the cases' states.
+//
+//templstack:page
+templ PageSwitches() {
+	{{ qp := Query(ctx, "phase", "listening") }}
+	{{ qx := Query(ctx, "x", 1) }}
+	{{ qy := Query(ctx, "y", 2) }}
+	{{ x0 := qx.Get() }}
+	{{ y0 := qy.Get() }}
+	{{ phase := State(ctx, qp.Get()) }}
+	switch {
+		case Count.Get(ctx) > 0 && phase.Get() == "listening":
+			{{ x := State(ctx, x0) }}
+			<input type="number" { Bind(x)... }/>
+			<i>{ x.Get() }</i>
+		case Count.Get(ctx) > 40 && phase.Get() == "matched":
+			{{ y := State(ctx, y0) }}
+			<input type="number" { Bind(y)... }/>
+			<u>{ y.Get() } of { Count.Get(ctx) }</u>
+		default:
+			<p>idle</p>
+	}
+}

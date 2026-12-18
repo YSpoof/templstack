@@ -111,6 +111,19 @@ the header reaches it. Middleware wrapped around `Handler()` instead sees it
 once, at the page's URL: one that decides by path must apply to it the rule
 it applies to `/_templstack/resource/` (`docs/pageviews.md`).
 
+A resource's middleware may refuse or redirect before calling `next`: that
+answer is the whole request's, at the endpoint, in a page data request and in
+a view navigation. Once the read behind it answered, what it writes to the
+status or the body after `next` returned is dropped and logged once (`WARN`
+"the middleware of DIR wrote after the resource NAME had answered: dropped"),
+on every path, a read that rides in a mutation's answer included. Header lines
+it adds, before or after `next`, go out with the answer (after `next` only in a
+batch: the endpoint sent its header with the items). A cookie added inside a
+wrapper's `WriteHeader` or `Write` hook is sent at the endpoint, which writes
+the items through that wrapper, and not in a batch, which writes them after
+every chain returned: set cookies from the page's middleware or a procedure,
+never from a read's chain.
+
 The handler registers a chain for every directory with Go files at or below
 one with middleware, with its package's import path (`main` for a root
 package `main`), and imports each such package, blank when it holds no marked
@@ -453,3 +466,91 @@ outside the tree with `//templstack:attach`, so that the directory's
 middleware guards it. What a handler serves, the attach directive, the move
 from programs that served every name, and two trees on two listeners are in
 `docs/trees.md`.
+
+### How often a middleware runs
+
+A middleware runs once each time a request passes a chain it is in, and one
+HTTP request may pass several chains: its own (the page's, the endpoint's,
+the procedure's), then, for a page data request, a view navigation or a
+mutation whose answer carries resources, one more for each resource it
+reads, behind that resource's own chain. Each read is answered as the
+resource's endpoint would answer it (`docs/resources.md`): its chain runs
+against the request the endpoint would get, built from the request as it
+arrived, so a data path never gives a visitor more than the endpoint does. A
+root middleware is in every chain, so it runs:
+
+| Request | Runs of a root middleware |
+| --- | --- |
+| A page's GET or HEAD, the reads of its render included | 1 |
+| A resource endpoint's request, any number of reads | 1 |
+| A page data request, a view navigation | 1 for the page, + 1 per resource read |
+| A procedure call whose answer carries resources | 1 for the procedure, + 1 per resource |
+| A form submission in place whose answer carries resources | 1 for the page, + 1 per resource |
+| A live connection | 1 per live shard, live resource and server event it lists, none of its own; an update of its names likewise |
+
+"Per resource" counts resources, not reads or directories: two reads of one
+resource are one run, two resources of one directory are two. Every run gets
+the request as it arrived, its cookies (`r.Cookie`) unchanged; a resource's
+run gets `POST /_templstack/resource/NAME`, the endpoint's request. The runs
+of one HTTP request share its record: a cookie an earlier run set with
+`ui.SetCookie` is what `ui.Cookie` reads in a later one, and a session it
+started is what `ui.Session` gives. A live connection is one HTTP request
+too: every check runs before its answer's header, which carries the cookies
+of every run, a refusing run's included, with the `Set-Cookie` lines the
+runs add to their writers, the last line of each cookie (its name, path and
+domain), before the record's own, so a name set both ways ends with
+`ui.SetCookie`'s value; a run that panics or answers 5xx sends none, as an
+endpoint's 5xx answer does; an item listed later comes in an update of the
+connection's names, an HTTP request of its own whose answer carries its
+runs' cookies; when they start or end a session, that answer is a 409 and
+the page connects again. Nothing a run puts in the request's context reaches
+another run.
+
+Header lines a resource's run adds to its writer go out with the page's
+answer (a page data request, a view navigation), each repeated line once; a
+riding resource's run writes nowhere, but its `ui.SetCookie` goes out with
+the mutation's answer.
+
+So a middleware with a side effect does it once per run: a token refresh at
+an identity provider, a rate counter, an audit log line. Make it idempotent
+per request with `ui.OncePerRequest(ctx, key, fn)`: the first call for `key`
+in the HTTP request calls `fn` and keeps its result; every later call, in
+any run of any chain of that request, returns it without calling `fn`.
+Without it, a refresh runs again with the same expired cookie, a provider
+that revokes a used refresh token fails it, and the failed run's clearing of
+the cookies goes out with the page: a navigation signs the visitor out.
+
+```go
+type identityKey struct{}
+
+//templstack:middleware
+func Identity(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user := ui.OncePerRequest(r.Context(), identityKey{}, func() *auth.User {
+			user, fresh, err := auth.Verify(r.Context(), ui.Cookie(r.Context(), "access"), ui.Cookie(r.Context(), "refresh"))
+			if err != nil { // the provider refused the refresh: signed out
+				ui.SetCookie(r.Context(), "access", "", -1)
+				ui.SetCookie(r.Context(), "refresh", "", -1)
+				return nil
+			}
+			if fresh != nil { // refreshed: the new tokens go out once
+				ui.SetCookie(r.Context(), "access", fresh.Access, fresh.AccessLife)
+				ui.SetCookie(r.Context(), "refresh", fresh.Refresh, fresh.RefreshLife)
+			}
+			return user
+		})
+		next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), user)))
+	})
+}
+```
+
+The key is a value of an unexported type, as a context key is; `fn` sets
+cookies with `ui.SetCookie`, which every run's answer carries, not with
+header lines of one run's writer. The cookies `fn` sets belong to the kept
+value: a run that fails after it (a page render that fails, a live
+connection's check that panics or answers 5xx) drops its own cookies but
+not those, since no later run sets them again. Keep only what every run would compute
+alike from the request as it arrived, the middleware's own result: a value
+a run derived from the page's URL kept this way reaches the resources, which
+must answer as their endpoints do. A refresh at a live connection's checks
+goes out with the connection's answer, as on every other path.

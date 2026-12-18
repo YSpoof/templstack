@@ -1,0 +1,14 @@
+package derivedreads
+
+import . "github.com/yspoof/templstack/rx"
+
+// EffectArgued runs an Effect over a read whose argument is state: the
+// argument at the first render is listed.
+//
+//templstack:page
+templ EffectArgued() {
+	{{ id := State(ctx, "a") }}
+	{{ msg := State(ctx, "") }}
+	@Effect(item.Get(ctx, id.Get()), func(s string) { msg.Set(s) })
+	<p>{ msg.Get() }</p>
+}

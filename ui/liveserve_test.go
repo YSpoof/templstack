@@ -337,7 +337,8 @@ func TestLiveServeMiddlewarePanics(t *testing.T) {
 }
 
 // Scenarios "Middleware renews the session" and "Middleware ends the
-// session", and a cookie of a refusing run.
+// session", and a cookie of a refusing run: the connection's answer sets
+// what the chains set, as any answer does.
 func TestLiveServeCookies(t *testing.T) {
 	var ending atomic.Bool
 	withChain(t, "uiLiveTest.guarded", func(next http.Handler) http.Handler {
@@ -357,8 +358,10 @@ func TestLiveServeCookies(t *testing.T) {
 		})
 	})
 	server := liveServer(t)
+	refused := wireName(render.Dev, "refused") + "=x;"
 	c := connect(t, server, liveBody("uiLiveTest.guarded", "uiLiveTest.panics"), nil)
-	if cookies := c.res.Header.Values("Set-Cookie"); len(cookies) != 0 {
+	if cookies := c.res.Header.Values("Set-Cookie"); len(cookies) != 2 || !strings.HasPrefix(cookies[0], wireName(render.Dev, sessionCookie)+"=") ||
+		strings.Contains(cookies[0], "Max-Age=0") || !strings.HasPrefix(cookies[1], refused) {
 		t.Errorf("renewing middleware: Set-Cookie %q", cookies)
 	}
 	ending.Store(true)
@@ -366,7 +369,8 @@ func TestLiveServeCookies(t *testing.T) {
 		r.AddCookie(&http.Cookie{Name: wireName(render.Dev, sessionCookie), Value: strings.Repeat("A", 43)})
 	})
 	cookies := c.res.Header.Values("Set-Cookie")
-	if len(cookies) != 1 || !strings.HasPrefix(cookies[0], wireName(render.Dev, sessionCookie)+"=") || !strings.Contains(cookies[0], "Max-Age=0") {
+	if len(cookies) != 2 || !strings.HasPrefix(cookies[0], wireName(render.Dev, sessionCookie)+"=") ||
+		!strings.Contains(cookies[0], "Max-Age=0") || !strings.HasPrefix(cookies[1], refused) {
 		t.Errorf("ending middleware: Set-Cookie %q", cookies)
 	}
 }

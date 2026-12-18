@@ -1,0 +1,10 @@
+route tree internal/templgen/testdata/derivedreads
+/argued  github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Argued  SSR+CSR
+/both  github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Both  SSR+CSR
+/carded  github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Carded  SSR+CSR
+/effectargued  github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.EffectArgued  SSR+CSR
+/effected  github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Effected  SSR+CSR
+/guarded  github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Guarded  SSR+CSR
+/hidden  github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Hidden  SSR+CSR
+/shown  github.com/yspoof/templstack/internal/templgen/testdata/derivedreads.Shown  SSR+CSR
+pages with a view: 8 of 8; marked: 0 (todo: 0)

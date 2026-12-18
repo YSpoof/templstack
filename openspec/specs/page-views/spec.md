@@ -11,7 +11,7 @@ alone through the page data request, without rendering the page.
 
 ### Requirement: The page check
 The generator SHALL give a page a view only when the page has a page
-region, parameters of type `string`, `int` or `[]string`, no
+region, parameters of type `string`, `int`, `[]string` or, last, `*string`, no
 `//templstack:server`, and a body that follows the rules of a block plus
 page-level state, blocks of its own and reads of resources, procedures and
 forms, and, at page level outside every block, calls of `ui.Head`, `Query`,
@@ -32,7 +32,7 @@ first construct that stops it.
 - **THEN** the page has a view, as with an alias of it in its own package
 
 #### Scenario: Each stop has its text
-- **WHEN** a page has no layout, takes a `*string`, reads a package variable, writes a checkbox of a `bool` field without a value, or multiplies floating-point values
+- **WHEN** a page has no layout, takes a `*int`, reads a package variable, writes a checkbox of a `bool` field without a value, or multiplies floating-point values
 - **THEN** its verdict is `SSR:` with that construct's text and place
 
 #### Scenario: A defect of the builder
@@ -171,7 +171,10 @@ In development, on the first load of a page whose table has member `v` and
 whose document has a region, the runtime SHALL render the region with the
 view, detached, and report in the console the first difference, a read
 only one side made, or a failure, once; it SHALL change nothing on the
-page and send no request but the module's.
+page and send no request but the module's. After the render it SHALL evaluate
+what the server computes where it is declared and the view defers: each derived
+value, each `Effect`'s value and each leave guard's condition, so that what
+they read counts as read by the view.
 
 #### Scenario: Equal pages
 - **WHEN** a qualifying page loads in development
@@ -184,6 +187,18 @@ page and send no request but the module's.
 #### Scenario: Reads on one side
 - **WHEN** the view reads a set the server did not, or the server read one the view did not
 - **THEN** the message names that resource and its arguments, and the page's busy state and error events are untouched
+
+#### Scenario: A derived value the first render does not show
+- **WHEN** a resource is read only by a derived value that the view's first render does not show, and the server read it where the `Derived` is declared
+- **THEN** nothing is reported and no request is sent (`browser` `blockPage.test.mjs`: `a read of a derived value the first render does not show is the view's`)
+
+#### Scenario: A derived value the server did not read
+- **WHEN** a derived value of the view reads a resource the server's render did not read
+- **THEN** one message says the browser reads that resource, which the server's render did not read, and no request is sent (`browser` `blockPage.test.mjs`: `a read of a derived value the server did not make is reported`)
+
+#### Scenario: An Effect's value and a leave guard's condition
+- **WHEN** the value of an `Effect` reads one resource and the condition of a `ConfirmLeave` another, and the server read both
+- **THEN** nothing is reported and no request is sent; when the server read only the guard's, one message names the `Effect`'s (`browser` `blockPage.test.mjs`: `the reads of an Effect's value and a leave guard's condition are the view's`, `a read of an Effect's value the server did not make is reported`)
 
 #### Scenario: Nothing to check
 - **WHEN** the page has no member `v`, runs in production, navigates in place, or has no region
@@ -273,7 +288,12 @@ render SHALL run.
 The generator SHALL write with each view its reads, a function of the
 page's parameters listing every read of its first render, or null when a
 read depends on what only rendering gives; `-explain` SHALL name the first
-such read.
+such read. The server evaluates the expression of a `Derived(ctx, EXPR)` where
+it is declared, an `Effect`'s value and a `ConfirmLeave` condition at render,
+so the reads inside them SHALL be listed too, with the arguments of the first
+render, whether or not the first render shows the value, at page level and at
+the top level of a component rendered at page level; a page whose only such
+reads these are SHALL navigate in the browser.
 
 #### Scenario: Reads at page level
 - **WHEN** a page reads a resource at page level with its parameter
@@ -282,6 +302,14 @@ such read.
 #### Scenario: A read only rendering finds
 - **WHEN** a page reads a resource in a branch, a row or a function literal, or with an argument from another read
 - **THEN** its reads are null and `-explain` prints `SSR+CSR; CSR navigation through the server:` with the reason and place
+
+#### Scenario: Reads of deferred values
+- **WHEN** pages declare a derived value over a resource at page level, in a component rendered at page level, over two resources, shown or only by a closed block, or over a read whose argument is state, and pages run an `Effect` over a resource, over a read whose argument is state, or guard leaving with a condition that reads a resource
+- **THEN** each view's reads list those reads, none of the pages stops or navigates through the server (`internal/templgen` `TestDerivedReadsListed`)
+
+#### Scenario: Explain lists such pages as browser navigations
+- **WHEN** `-explain=all` runs over that tree
+- **THEN** every page is `SSR+CSR` with no reason to navigate through the server (`cmd/templstack` `TestExplainAllDerivedReads`)
 
 ### Requirement: Views named for navigation
 With `ui.ServerNavigation(false)`, `pages.js` SHALL export `views`, the
@@ -1060,7 +1088,8 @@ page's own reads, with `through C` naming the component), `renders C, which read
 R in a branch` (the component's own reason, at its place), `renders C, which
 reads R with an argument that depends on the read of R`, `passes C, which reads
 R, to another component as a value, which renders it where and as often as it
-chooses`. A result whose fields the component's file never reads SHALL warn once,
+chooses`. A result whose fields neither the component's file nor the components it passes
+the result to read SHALL warn once,
 at the page, when the view lists the read: `the resource R is read at FILE:L:C by
 a component that the view of page P renders, so its whole result reaches the
 browser on a navigation: field T.F is read nowhere in that component's file;
@@ -1164,7 +1193,14 @@ never reads SHALL count the reads of what the page renders, not of what its
 file reads: a field read only by a component marked `//templstack:server`, by a
 component the page does not render, or by a Go function such a component calls
 SHALL be named as read nowhere. A field a method the page calls reads, or a
-component of another file the page renders reads, SHALL count as read. The
+component of another file the page renders reads, SHALL count as read. A
+struct the page or a component it renders passes to a component counts the
+fields that component reads, through the components it renders, when the
+generator can read it (of the page's package or of another package of the
+module); passed to anything else (a Go function, a component value, a component
+of another module, a component marked `//templstack:server`, a shard
+placement) it counts every field; a call of `rx`, `on` or `templ` counts
+nothing. A field no one reads SHALL still be named. The
 reads of a component a view lists count that component's function the same
 way. The texts SHALL say `read nowhere by the page`, and `by that component` for
 a component's.
@@ -1172,6 +1208,10 @@ a component's.
 #### Scenario: Five pages of one file set
 - **WHEN** `GoFunc`, `Marked`, `Method`, `Shown` and `Whole` of `testdata/viewfields` list the reads of `rc`, `ra`, `rb`, `person` and `rd`
 - **THEN** the warnings name `field C.Email` (read only by a Go function of a component the page does not render), `field A.Email` (by a marked component), `field B.Email` (a method reads `Name`), `fields Person.Email, Person.Secret`, and `field D.Email` (a component of another file reads `Name`), each as `the resource R is read by the view of page P, so its whole result reaches the browser on a navigation: ... read nowhere by the page; return a view type that holds only what the page shows` (`internal/templgen` `TestViewReadsCountThePageOnly`)
+
+#### Scenario: Structs passed to components
+- **WHEN** `Locals` passes the followed `local` whole to `label`, a component of its package that shows `Label`, and `Top` renders `topCard`, which passes the read of `top`, a `Card`, to `kit.ItemCard` (shows `Title`, and `Kind` through `Badge`)
+- **THEN** the warnings name `field Local.Note` as read nowhere by the page, and `fields Card.ID, Card.Extra` as read nowhere by that component, and name no field of `Card` that `kit.ItemCard` or `kit.Badge` reads (`internal/templgen` `TestPassedReadsCountTheCallee`, pages `Locals`, `Top`)
 
 ### Requirement: A failed read of a view navigation is told once
 A view navigation whose read fails (an error, a panic of the resource's
@@ -1233,3 +1273,126 @@ name (`markerSignals`), the derived values of the page's table counted.
 #### Scenario: Every case page
 - **WHEN** the suite renders each case page in development and its view in Node
 - **THEN** the signals of each marker, in order, are equal in the view and the server (`internal/coherence/pages` `TestPagesCoherence`)
+
+### Requirement: An optional string parameter in a view
+The last parameter of a page of type `*string` (nil when the address leaves its
+segment out) SHALL travel to the view as `null` or its string. In the view,
+`p == nil`, `p != nil`, `*p` and passing `p` or `nil` to a component or a
+function that takes a `*string` SHALL run as on the server, a link among them
+(`links.Docs(p)`, `links.Docs(nil)`), in the page and in its blocks; `*p` of nil
+SHALL panic as Go does, so the navigation goes to the server. A page whose
+parameter is a typed one (`UnmarshalText`), also optional, an optional `*int` or
+any other type SHALL keep its place on the server with a stop that says what a
+view takes. For a navigation, the browser SHALL read the parameter from the
+address on both patterns of the route: `null` for the one without its segment,
+the string, escaped as the server reads it, for the one with it; a value the
+server refuses SHALL leave the navigation to the server, and only the last
+parameter MAY be left out.
+
+#### Scenario: The parameter types
+- **WHEN** the page check judges a page without parameters and pages that take `float64`, a named string type `Slug`, `*int`, `*string` and `*Code` whose pointer has `UnmarshalText`
+- **THEN** only the plain page and the one that takes `*string` have a view; the others stop with `parameter x has type float64; a view takes string, int, []string or *string`, `parameter s has type Slug; a view takes string, int, []string or *string`, `parameter n is optional (*int): a view's optional parameter has type *string` and `parameter c has type *Code, whose UnmarshalText runs only on the server` (`internal/templgen` `TestPageParamTypes`)
+
+#### Scenario: The view of a page with an optional parameter
+- **WHEN** a page branches on `lang == nil`, shows `*lang`, and passes `lang` and `nil` to a component that shows it when it is not nil
+- **THEN** it has a view whose source and reads are pinned, and its generated Go differs from the server-only build only by the view's lines (`internal/templgen` `TestPageViewSources`, `testdata/pageviews/views.js.golden`; `TestPageViewsChangeOnlyTheirLines`, `views.diff.golden`)
+
+#### Scenario: Both patterns of the route
+- **WHEN** the browser reads `/docs` and `/docs/en` for the pattern `/docs` and `/docs/{}`, `/docs/caf%C3%A9%20%3F%23` and `/docs/pt-BR/`, and `/{}/x` and `/{}/x/{}` for a page of a string and an optional one
+- **THEN** the values are `[null]`, `["en"]`, `["café ?#"]`, `["pt-BR"]`, `["a", null]` and `["a", "b"]` (`browser` `navigateView.params.test.mjs`: `an optional string, last, is read from the route's two patterns: absent null, present read as a string`)
+
+#### Scenario: What the browser refuses
+- **WHEN** the address holds `a%2Fb`, `%2E`, `%2E%2E`, `a%5Cb`, `a%00b` or `%FF` for the optional segment, or the pattern `/docs` has no optional last parameter, or the optional one is not last, or two are optional
+- **THEN** the browser reads nothing and the server decides (`browser` `navigateView.params.test.mjs`: `an optional string, last, is read from the route's two patterns: absent null, present read as a string`)
+
+#### Scenario: Server and view agree
+- **WHEN** the case page `Optional` renders at `/optional`, `/optional/en`, `/optional/a%3Cb%3E%26%22'%3F%23%25%2B%20`, `/optional/caf%C3%A9%F0%9F%98%80`, `/optional/javascript:alert(1)` and `/optional/...`
+- **THEN** the view writes the server's markup, identities and reads (`internal/coherence/pages` `TestPagesCoherence`)
+
+### Requirement: A redirect or a chosen status answers a view navigation
+A redirect of the page's directory chain (an HTTP redirect of 302, 303, 307 or
+308) SHALL answer a view navigation as it answers the page's `GET` navigation:
+204, the destination in `X-Templstack-Redirect`, the build in
+`X-Templstack-Page`, `Cache-Control: no-store`, no body and no `Location`,
+with nothing behind the chain run, and a page data request alone SHALL get the
+same answer without the page header. A destination with a query SHALL go whole,
+a relative one as `http.Redirect` resolves it against the page's path, and
+one the redirect rule refuses (another site, a scheme-relative address, a
+backslash in the path or the query) SHALL be a 500 equal to the `GET`
+navigation's, logged and told to the error hook with that navigation's, with no
+redirect header and no `Location`. A read whose function calls `cx.Redirect(to)`
+SHALL end the request alike in a view navigation and a page data request: the
+same redirect answer, the reads after it not run, none of the reads' results
+sent, and a destination refused as a chain's is. A read whose function calls
+`cx.Fail(403)` or `cx.Fail(410)` SHALL be no redirect: the page data request
+answers 200 with the item `[STATUS]`, a view navigation the `GET`
+navigation's answer with that status, the reads around it all run.
+
+#### Scenario: A chain redirects
+- **WHEN** the page's chain answers `http.Redirect` with each of the four statuses to `/login`, `/login?next=%2Fposts%2F3` and `login`
+- **THEN** a view navigation gets 204 with `X-Templstack-Redirect` `/login`, `/login?next=%2Fposts%2F3` and `/posts/login`, the build in `X-Templstack-Page`, `no-store`, `Vary` naming the navigate header, no body; a page data request the same without the page header; no page function and no read ran (`ui` `TestViewNavigationChainRedirectAnswers`)
+
+#### Scenario: A destination the rule refuses
+- **WHEN** the chain redirects to `https://evil.example/x`, `//evil.example/x`, `/login?next=a\b` or `/a\b`
+- **THEN** the view navigation is the `GET` navigation's 500, both logged `ui: redirect destination refused` and told, nothing ran behind the chain (`ui` `TestViewNavigationChainRedirectRefused`)
+
+#### Scenario: A resource redirects
+- **WHEN** a batch reads `a`, one that calls `cx.Redirect("/signin")` and `b`
+- **THEN** a view navigation and a page data request answer 204 with `X-Templstack-Redirect` `/signin`, the page header, no `Location`, `no-store` and no body, and two reads ran (`ui` `TestViewNavigationResourceRedirect`)
+
+#### Scenario: A resource redirects off the site
+- **WHEN** a read calls `cx.Redirect("https://evil.example/x")`
+- **THEN** both paths answer 500 without a redirect header or `Location`, and each is logged and told (`ui` `TestViewNavigationResourceRedirectRefused`)
+
+#### Scenario: A resource chooses a status
+- **WHEN** a read among others calls `cx.Fail(403)` or `cx.Fail(410)`
+- **THEN** the page data request is 200 with `[["t","a"],[STATUS],["t","b"]]`, and the view navigation equals the `GET` navigation's page with that status, byte for byte but the render's token (`ui` `TestViewNavigationResourceFail`)
+
+### Requirement: The first-load check renders with the page's query
+The development check of a first load SHALL render the view with the page's
+query as the address carries it, so that URL state (`Query`, `QueryFlag`) and
+what is bound to it start from the same values as the server's render did:
+a bound control's value or checked, a condition on the state, a text and an
+island's argument, whether the query is present, absent, empty or hostile. A
+page that agrees with its server render SHALL report nothing.
+
+#### Scenario: A search page
+- **WHEN** the check renders a view that binds `Query(ctx, "q", "")` to a search input, shows it in a text, a `hidden` attribute and an island's argument, for `?q=test`, no query, `?q=` and `?q=%22%3C%26%C3%A9+a%20b`
+- **THEN** it reports neither a difference nor a failure of the view (`browser` `blockPage.test.mjs`: `URL state starts from the page's query: a bound input, a condition and an island's argument agree`)
+
+### Requirement: Bound controls in the pages coherence suite
+The pages coherence suite SHALL hold pages that bind every control kind
+(text, search, textarea, select, checkbox, number, radio group, `details`) to
+URL state, a debounced search input to URL state with live shards and a
+procedure's form, and controls to storage signals, a snapshot and states
+initialised from expressions, rendered with the query absent, present, empty,
+repeated and hostile: the view SHALL write the server's region for each.
+
+#### Scenario: Controls bound to URL state
+- **WHEN** `/bindquery` renders with no query, with every parameter, with every parameter empty, with hostile values and with repeated or malformed ones, and `/bindsearch` with no query, `?q=test`, `?q=` and a hostile one
+- **THEN** the view's region equals the server's, with the same reads and state identities (`internal/coherence/pages` `TestPagesCoherence`)
+
+#### Scenario: Storage, snapshot and expression states
+- **WHEN** `/bindstorage` renders
+- **THEN** the view writes the initials of its storage signals, snapshot and expression states as the server does (`internal/coherence/pages` `TestPagesCoherence`)
+
+### Requirement: A block opened later shows a derived value alike
+A derived value that a block over state shows, closed at the first render, SHALL
+read its resource from the results the server's table carries when the block
+opens, on a first load and after a navigation the browser renders, and the
+block's markup SHALL be the server's for the page opened. The pages coherence
+suite SHALL evaluate what the view defers as the check does, and SHALL hold a
+page whose derived value only a block shows, shown or hidden, and a page
+whose `Effect` and leave guard read resources.
+
+#### Scenario: A first load
+- **WHEN** the block of `/derivedhidden` is bound as a first load binds it, then opened
+- **THEN** the derived value reads its resource from the table's results and the block's markup equals the server's for `/derivedhidden?shown=true` (`internal/coherence/pages` `TestDerivedOpensOnFirstLoad`)
+
+#### Scenario: A navigation
+- **WHEN** the view of `/derivedhidden` is rendered as a navigation the browser renders does, from the results of the reads its module lists, then its block is opened
+- **THEN** the markup equals the server's for the page opened (`internal/coherence/pages` `TestDerivedOpensOnNavigation`)
+
+#### Scenario: The coherence pages
+- **WHEN** the suite renders `/derivedhidden`, `/derivedhidden?shown=true` and `/effectsreads` on the server and the view in Node
+- **THEN** markup, identities and reads agree (`internal/coherence/pages` `TestPagesCoherence`)

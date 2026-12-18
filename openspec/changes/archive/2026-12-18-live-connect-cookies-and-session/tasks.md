@@ -1,0 +1,16 @@
+# Tasks
+
+- [x] 1.1 The runs of a connect share its record: a later run reads the cookie an earlier one set and the session it started, and the answer sets both once each (`ui` `TestLiveConnectSharesTheRecord`, `TestMiddlewareRunsShareTheRecord`: the live connection)
+- [x] 1.2 A middleware that starts a session renews it in the answer; one that ends a carried session deletes the cookie; a refusing run's cookie goes out as well (`ui` `TestLiveServeCookies`)
+- [x] 1.3 A refusing run's cookies and the `Set-Cookie` lines it added go out, its other header lines do not, a run that panics sends none, the session's deletion goes last (`ui` `TestLiveConnectRefusedItemCookies`)
+- [x] 1.4 A token refresh at a connect asks the provider once with `OncePerRequest` and sends each cookie once; without it every cookie set goes out, each line once (`ui` `TestLiveConnectTokenRefresh`)
+- [x] 1.5 A run that fails after a kept refresh keeps the refresh's cookies: an audience that panics and a chain that panics (`ui` `TestLiveConnectFailedRunKeepsTheRefresh`: `audience panics`, `chain panics`)
+- [x] 1.6 A chain that answers 5xx leaves its item out and sends no cookie of its own but the session's deletion (`ui` `TestLiveConnectServerErrorRun`)
+- [x] 1.7 One `Set-Cookie` line per cookie at a connection of the most names (`ui` `TestLiveConnectOneLinePerCookie`)
+- [x] 1.8 A session ended at connect leaves every item on the connection with the audiences described and no session, and the answer deletes the cookie (`ui` `TestLiveConnectSessionEnded`)
+- [x] 1.9 What a chain hands on after its run ended is ignored (`ui` `TestLiveConnectLateHandOn`, run with `-race`)
+- [x] 2.1 The connection's session is the one its answer leaves the browser with: carried, started, none for an invalid token (`ui` `TestLiveConnectionSession`); an update that carries the started session is taken (`ui` `TestLiveConnectSharesTheRecord`)
+- [x] 3.1 An update's checks send their cookies with the 204 (`ui` `TestLiveNamesUpdateCookies`)
+- [x] 3.2 An update whose checks start a session is answered 409 with the session's cookie, the connection keeps its names and no session, and ending that session leaves no connection listening for it (`ui` `TestLiveNamesUpdateStartsASession`)
+- [x] 3.3 An update whose checks end a session carries `X-Templstack-Live: reconnect` and the connection ends with `["reconnect"]` (`ui` `TestLiveNamesSessionEnded`)
+- [x] 4.1 The cookies set inside a `OncePerRequest` function survive a rolled-back run (`ui` `TestLiveConnectFailedRunKeepsTheRefresh`)

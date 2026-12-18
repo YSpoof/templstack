@@ -1,6 +1,7 @@
 package templgen
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/token"
@@ -185,8 +186,8 @@ func (bb *blockBuilder) call(n *parser.TemplElementExpression) {
 			return
 		}
 	}
-	if stop := bb.r.pf.passwordStops[call]; stop != "" {
-		bb.fail(at, stop) // passwords.go
+	if stop := cmp.Or(bb.r.pf.passwordStops[call], bb.r.pf.pathStops[call]); stop != "" {
+		bb.fail(at, stop) // passwords.go, helperpaths.go
 		return
 	}
 	if ref, takes, ok := bb.callee(call, name, at); ok {
@@ -285,8 +286,8 @@ func (bb *blockBuilder) writeCall(ref string, call *ast.CallExpr, children []par
 // a capture of the block (or a local of the component being built), which
 // the component calls in its handlers and reads with Get, Pending or
 // Failed; for a parameter of type param, a templ.Component as a component
-// value and attributes as attribute text (blockspread.go); any other
-// argument is translated.
+// value, attributes as attribute text (blockspread.go) and nil for a
+// *string as null; any other argument is translated.
 func (bb *blockBuilder) argument(a ast.Expr, param types.Type) string {
 	if name, ok := bb.passedOn(a); ok {
 		return name
@@ -305,6 +306,8 @@ func (bb *blockBuilder) argument(a ast.Expr, param types.Type) string {
 	case isNamed(param, templPath, "Attributes") && isNil(bb.r.pkg.Info, a):
 		bb.allow("attrsArg")
 		return `("")` // a nil map, which templ spreads as nothing
+	case isOptionalString(param) && isNil(bb.r.pkg.Info, a):
+		return "null" // an optional string that is nil
 	case isAttributes(param):
 		return bb.attributesArgument(a)
 	}
@@ -401,7 +404,7 @@ func (bb *blockBuilder) rowKey(body []parser.Node) func() string {
 		// callComponent wraps the arguments' products in the Go already.
 		c := ast.Unparen(bb.expr(call.Expression)).(*ast.CallExpr)
 		for i, a := range c.Args {
-			if param := bb.r.paramType(c, i); bb.r.isComponent(param) || isAttributes(param) {
+			if param := bb.r.paramType(c, i); bb.r.isComponent(param) || isAttributes(param) || isOptionalString(param) {
 				args = append(args, bb.argument(a, param))
 				continue
 			}

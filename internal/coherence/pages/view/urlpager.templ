@@ -1,0 +1,31 @@
+package view
+
+import (
+	"net/url"
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+)
+
+// PageURLPager gives kit.URLPager, whose links templ.URL sanitises,
+// hostile links: schemes templ refuses, in any case and after a space, an
+// address of another host, a query and relative paths with a colon; and,
+// in a block, links over the URL state.
+//
+//templstack:page
+templ PageURLPager() {
+	{{ page := Query(ctx, "page", 2) }}
+	@kit.URLPager(2, 1, func(p int) string { return "javascript:alert(" + strconv.Itoa(p) + ")" })
+	@kit.URLPager(2, 1, func(p int) string { return " JaVaScRiPt:alert(" + strconv.Itoa(p) + ")" })
+	@kit.URLPager(2, 1, func(p int) string { return "java\tscript:" + strconv.Itoa(p) })
+	@kit.URLPager(2, 1, func(p int) string { return "//host/" + strconv.Itoa(p) })
+	@kit.URLPager(2, 1, func(p int) string { return "?q=a:b&page=" + strconv.Itoa(p) })
+	@kit.URLPager(2, 1, func(p int) string { return "a:b/" + strconv.Itoa(p) })
+	@kit.URLPager(2, 1, func(p int) string { return "./a:b/" + strconv.Itoa(p) })
+	@kit.URLPager(2, 1, func(p int) string { return "MailTo:a@b.c?n=" + strconv.Itoa(p) })
+	if page.Get() > 0 {
+		@kit.URLPager(3, page.Get(), func(p int) string { return "/list?q=" + url.QueryEscape("a:b <&>") + "&page=" + strconv.Itoa(p) })
+	}
+}

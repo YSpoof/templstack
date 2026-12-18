@@ -42,13 +42,14 @@ export const reference = /^[0-9a-f]+\.[0-9]+$/;
 //         | "h"                              shard
 //         | "F"                              form (form.js)
 //         | "q"                              resource (resource.js)
+//         | "?t"                             optional string (*string): null or a string
 //   field = name ":" type
 //
 // Parsed, a type is { kind } with kind one of i f t b, or { kind: "slice",
 // element }, { kind: "struct", fields: [[name, type], ...] }, { kind:
 // "signal", value } (value null: the payload entry says), { kind:
 // "procedure" }, { kind: "ref" }, { kind: "shard" }, { kind: "form" },
-// { kind: "resource" }.
+// { kind: "resource" }, { kind: "optional" }.
 
 const scalarKinds = new Set(["i", "f", "t", "b"]);
 export const isScalarType = (type) => scalarKinds.has(type.kind);
@@ -72,9 +73,9 @@ export const maxDepth = 8;
 
 /**
  * parseAt reads one type of text from index i and returns it with the index
- * after it. Signals, procedures, element references, shards, forms and
- * resources exist only at the top of a capture's type. depth counts the
- * slices and structs around it.
+ * after it. Signals, procedures, element references, shards, forms,
+ * resources and optional strings exist only at the top of a capture's
+ * type. depth counts the slices and structs around it.
  */
 const parseAt = (text, i, top, depth = 0) => {
   const c = text[i];
@@ -111,6 +112,7 @@ const parseAt = (text, i, top, depth = 0) => {
   if (top && c === "h") return [{ kind: "shard" }, i + 1];
   if (top && c === "F") return [{ kind: "form" }, i + 1];
   if (top && c === "q") return [{ kind: "resource" }, i + 1];
+  if (top && c === "?" && text[i + 1] === "t") return [{ kind: "optional" }, i + 2];
   throw new Error(`type expected at ${i}`);
 };
 
@@ -199,6 +201,9 @@ export const decodeValue = (type, v) => {
       return Number(v);
     case "t":
       check(typeof v === "string", () => `string expected, got ${JSON.stringify(v)}`);
+      return v;
+    case "optional":
+      check(v === null || typeof v === "string", () => `string expected, got ${JSON.stringify(v)}`);
       return v;
     case "b":
       check(typeof v === "boolean", () => `bool expected, got ${JSON.stringify(v)}`);
@@ -352,11 +357,12 @@ export const redeclaration = (instance, sent, region = false) => ({ instance, se
  * value was kept over a different value the server rendered there (in a
  * new page region, a layout's signal whose browser value moved), or the
  * runtime's own state of the page (runtimeState: a form's, a procedure's, a
- * shard's), which the server rendered at rest. Such a binding writes on its
- * first run when what the server rendered differs.
+ * shard's), which the server rendered at rest: anywhere once it moved from
+ * rest (a shard's load that started before the binding's first run). Such a
+ * binding writes on its first run when what the server rendered differs.
  */
 export const readsKept = (ctx) => {
-  if (readsUnrendered()) return true;
+  if (readsUnrendered() || readsRuntimeState(true)) return true;
   const r = ctx.redeclaration;
   return r !== undefined && ((!r.region && readsRuntimeState()) || (r.kept.size > 0 && readsAny(r.kept)));
 };

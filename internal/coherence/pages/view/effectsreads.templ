@@ -1,0 +1,21 @@
+package view
+
+import (
+	"strconv"
+
+	. "github.com/yspoof/templstack/rx"
+)
+
+// EffectsReads evaluates at render, on the server, what its view evaluates
+// once the page is bound: an Effect's value, which reads Rows with an
+// argument from state, and a leave guard's condition, which reads Count.
+//
+//templstack:page
+templ EffectsReads() {
+	{{ n := State(ctx, 2) }}
+	{{ out := State(ctx, "") }}
+	@Effect(len(Rows.Get(ctx, n.Get())), func(k int) { out.Set(strconv.Itoa(k)) })
+	<form { ConfirmLeave(out.Get() != strconv.Itoa(Count.Get(ctx)), "Discard your changes?")... }>
+		<p>{ out.Get() }</p>
+	</form>
+}

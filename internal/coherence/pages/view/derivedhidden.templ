@@ -1,0 +1,18 @@
+package view
+
+import . "github.com/yspoof/templstack/rx"
+
+// DerivedHidden declares a derived value over Count that only a block over
+// state shows, closed unless the query opens it: the server reads Count
+// where the Derived is declared, the view's derived value once something
+// reads it.
+//
+//templstack:page
+templ DerivedHidden() {
+	{{ q := Query(ctx, "shown", false) }}
+	{{ shown := State(ctx, q.Get()) }}
+	{{ twice := Derived(ctx, Count.Get(ctx)*2) }}
+	if shown.Get() {
+		<p>{ twice.Get() }</p>
+	}
+}

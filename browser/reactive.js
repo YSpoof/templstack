@@ -274,19 +274,24 @@ export const readsAny = (targets) => {
 /**
  * runtimeState marks signal s as the runtime's own state of a page (a
  * form's, a procedure's, a shard's), which only the browser knows: the
- * server renders it at rest. It returns s.
+ * server renders it at rest, the value s is made with. It returns s.
  */
-const runtimeNodes = new WeakSet();
+const runtimeNodes = new WeakMap(); // node -> [signal, its value at rest]
 export const runtimeState = (s) => {
-  runtimeNodes.add(nodeOf.get(s));
+  runtimeNodes.set(nodeOf.get(s), [s, untracked(() => s.get())]);
   return s;
 };
 
 /**
  * readsRuntimeState reports whether the computation running now has read a
- * signal of runtimeState, directly or through computeds.
+ * signal of runtimeState, directly or through computeds; with moved, only
+ * one whose value is no longer its value at rest.
  */
-export const readsRuntimeState = () => reads((node) => runtimeNodes.has(node));
+export const readsRuntimeState = (moved = false) =>
+  reads((node) => {
+    const entry = runtimeNodes.get(node);
+    return entry !== undefined && (!moved || !sameValue(untracked(() => entry[0].get()), entry[1]));
+  });
 
 /**
  * storedState marks signal s as a storage signal (storageState.js), whose

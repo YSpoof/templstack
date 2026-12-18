@@ -1,0 +1,81 @@
+package helperpaths
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/helperpaths/kit"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Good passes paths of SignUp: constants, directly, through two levels of
+// helpers, to a helper of another package and through one; a row's field
+// through f.Name; a field of an options struct; to a helper's select. The
+// view builds.
+//
+//templstack:page
+templ Good() {
+	<form { signUp.Attrs()... }>
+		@errorOf(signUp, "Email")
+		@twice(signUp, "Email")
+		@kit.ErrorOf(signUp, "Email")
+		@throughKit(signUp, "Email")
+		for i := range 2 {
+			@errorOf(signUp, signUp.Name("Items", i, "Title"))
+		}
+		@optionsError(signUp, Opts{Name: "Email", Label: "E-mail"})
+		@selectOf(signUp, "Email")
+	</form>
+}
+
+// Computed passes a path the generator cannot follow: the view stops.
+//
+//templstack:page
+templ Computed() {
+	@errorOf(signUp, computed())
+}
+
+// Concrete passes the path on with a form of a named input type, whose
+// path its view needs as a constant: the view stops.
+//
+//templstack:page
+templ Concrete() {
+	@concrete(signUp, "Email")
+}
+
+// Assigned calls a helper that assigns the path it was given: the view
+// stops.
+//
+//templstack:page
+templ Assigned() {
+	@assigned(signUp, "Email")
+}
+
+templ errorOf[T any](f ui.Form[T], path string) {
+	<p { f.ErrorFor(path)... }>{ f.Error(path) }</p>
+}
+
+templ twice[T any](f ui.Form[T], path string) {
+	<div>
+		@errorOf(f, path)
+	</div>
+}
+
+templ throughKit[T any](f ui.Form[T], path string) {
+	@kit.ErrorOf(f, path)
+}
+
+templ optionsError[T any](f ui.Form[T], o Opts) {
+	<label>{ o.Label }</label>
+	<p { f.ErrorFor(o.Name)... }></p>
+}
+
+templ selectOf[T any](f ui.Form[T], path string) {
+	<select { f.Field(path)... }></select>
+}
+
+templ concrete(f ui.Form[SignUp], path string) {
+	@errorOf(f, path)
+}
+
+templ assigned[T any](f ui.Form[T], path string) {
+	{{ path = "Nope" }}
+	<p { f.ErrorFor(path)... }></p>
+}

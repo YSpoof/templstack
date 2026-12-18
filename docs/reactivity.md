@@ -126,7 +126,9 @@ in a snapshot (`docs/security.md`).
 signal, in a `{{ }}` statement of a component, with the component's `ctx`. The
 expression follows the vocabulary of `docs/expressions.md`. `Get()` reads it,
 and nothing can write it: an assignment is rejected. On the server the
-expression runs once and gives the first render. In the browser it is computed
+expression runs once, where it is declared, and gives the first render: the
+resources it reads are read then, whether or not anything shows the value,
+and are among a page view's reads (`docs/pageviews.md`). In the browser it is computed
 at most once per change of what it reads, only while something reads it, and
 a result equal to the last one notifies nobody. A derived value may read other
 derived values and hold a struct or a slice:

@@ -48,7 +48,7 @@ func ApiPing() templstackc.SafeURL {
 // It panics when lang is empty, . or .., or holds /, \ or a NUL byte,
 // which the page refuses.
 func Docs(lang *string) templstackc.SafeURL {
-	return templstackURL("/docs" + templstackOptional("Docs", "lang", lang, templstackString) + "/")
+	return templstackURL("/docs" + templstackOptionalString("Docs", "lang", lang) + "/")
 }
 
 // DocsOK returns the URL Docs gives and true, or "" and false where Docs panics:
@@ -140,13 +140,14 @@ func templstackOK(link string, url func() templstackc.SafeURL) (u templstackc.Sa
 	return url(), true
 }
 
-// templstackOptional writes an optional path value after a slash, or
-// nothing for nil.
-func templstackOptional[T any](link, param string, v *T, write func(string, string, T) string) string {
+// templstackOptionalString writes an optional string path value after a
+// slash, or nothing for nil: not generic, as templstackOptional is, so
+// that the browser, which runs the links too, translates it.
+func templstackOptionalString(link, param string, v *string) string {
 	if v == nil {
 		return ""
 	}
-	return "/" + write(link, param, *v)
+	return "/" + templstackString(link, param, *v)
 }
 
 // templstackRest writes the values of a rest parameter, each after a slash.

@@ -34,6 +34,16 @@ func TestExplainAll(t *testing.T) {
 	checkGolden(t, "testdata/explainall_json.golden", js.Bytes())
 }
 
+// A page that declares a derived value over a resource navigates in the
+// browser, the value shown or not: the read is among its view's reads, not
+// a reason to navigate through the server: testdata/explainall_derived.golden.
+func TestExplainAllDerivedReads(t *testing.T) {
+	c := collecting(t, "internal/templgen/testdata/derivedreads")
+	var out bytes.Buffer
+	c.explainAll(&out, false)
+	checkGolden(t, "testdata/explainall_derived.golden", out.Bytes())
+}
+
 // A page with three stops of its own lists them, then the stops of the
 // component of another package it calls below that call, and the component
 // of another file, which calls the same component again, without repeating

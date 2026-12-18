@@ -15,6 +15,7 @@ const { renderContext, blockState } = await import(urls.render);
 const { resolve, signalInfo, decodeValue } = await import(urls.wire);
 const { createOwner } = await import(urls.reactive);
 const { takeTable } = await import(urls.table);
+const { fillResources, resourceCache } = await import(urls.resource);
 const { comment, h, makeDocument } = await import(urls.dom);
 await import(urls.forms);
 await import(new URL("blockMarkers.js", urls.render));
@@ -41,6 +42,10 @@ for (const { region, steps } of plan) {
     const ctx = { table, signals, owner, page: owner, token: region.token, procedures: new Map(), shards: new Map(), forms: new Map(), dev: false };
     // A page's block refers to the page's signals in its table.
     if (region.table) [ctx.signalTable] = takeTable([makeDocument(h("body", {}, comment(`ts= ${region.token} ${region.table}`)))], region.token);
+    // A block that reads a resource finds the results the page's table
+    // carries; the suite sends no request.
+    ctx.resources = resourceCache(owner, null, () => Promise.reject(new Error("the suite sends no request")));
+    if (ctx.signalTable) fillResources(ctx, ctx.signalTable);
     const [fn, captures] = resolve(region.ref, region.payload, ctx);
     const slots = blockState(ctx);
     let last = null;

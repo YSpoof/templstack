@@ -36,8 +36,7 @@ route tree internal/templgen/testdata/pageviews
   ctxRead  ctx.Value(viewerKey{}) reads the request through ctx: a universal template reads data only through resources; call a resource and pass what it returns, or mark the component //templstack:server (at internal/templgen/testdata/pageviews/ctxvalue.templ:7:7)
 /dependent  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Dependent  SSR+CSR; CSR navigation through the server: reads listRows with an argument that depends on the read of countRows (at dependent.templ:16:24)
 /derived  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.DerivedPage  SSR+CSR
-/docs/{lang}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Docs  SSR: parameter lang is optional (*string): pointers do not travel (at docs.templ:6:12)
-  paramType  parameter lang is optional (*string): pointers do not travel (at internal/templgen/testdata/pageviews/docs.templ:6:12)
+/docs/{lang}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Docs  SSR+CSR
 /effect  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.EffectPage  SSR+CSR
 /fail  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Fail  SSR: calls ui.Fail: decide in the resource, with cx.Fail(status) or cx.Redirect(to), and read it; ui.NotFound(c) may stay in a template; or mark the page //templstack:server (at fail.templ:10:3)
   fail  calls ui.Fail: decide in the resource, with cx.Fail(status) or cx.Redirect(to), and read it; ui.NotFound(c) may stay in a template; or mark the page //templstack:server (at internal/templgen/testdata/pageviews/fail.templ:10:3)
@@ -100,7 +99,7 @@ route tree internal/templgen/testdata/pageviews
   packageVar  reads people, a package variable: the browser has no value for it; use a constant, a parameter or a resource (at internal/templgen/testdata/pageviews/unread.templ:11:21)
 /{$}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Home  SSR+CSR
 /{q}  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Titled  SSR+CSR
-pages with a view: 31 of 56; marked: 2 (todo: 0)
+pages with a view: 32 of 56; marked: 2 (todo: 0)
   csrFalse  on 1 pages
   ctxRead  on 2 pages
   fail  on 1 pages
@@ -111,7 +110,7 @@ pages with a view: 31 of 56; marked: 2 (todo: 0)
   headBlock  on 1 pages
   headChild  on 4 pages
   packageVar  on 2 pages
-  paramType  on 2 pages
+  paramType  on 1 pages
   query  on 1 pages
   rawHtml  on 1 pages
   requestRead  on 2 pages

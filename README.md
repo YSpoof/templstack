@@ -237,7 +237,8 @@ own (`unshare`).
   `if`, `for` and `switch` rendered again in the browser, and the universal
   rule; server data followed in the browser; page views, page modes and
   navigations the browser renders (experimental).
-- `docs/migration.md`: moving an application to universal templates.
+- `docs/migration.md`: moving an application to universal templates; its recipes, one per stop, are in
+  `docs/migrationrecipes.md`.
 - `docs/singleflight.md`: shards rendered inside a procedure's or a form's
   answer, one round trip (`ui.Refreshes`).
 - `docs/liveshards.md`, `docs/refresh.md`: shards the server renders again

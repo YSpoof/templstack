@@ -1,0 +1,43 @@
+package view
+
+import (
+	"net/url"
+
+	"github.com/a-h/templ"
+
+	"github.com/yspoof/templstack/rx"
+)
+
+// Optional takes an optional string, nil at /optional: a state that starts
+// from it, a branch on nil, its value shown, and passed to a component that
+// links with it, escaped, and without it.
+//
+//templstack:page
+templ Optional(lang *string) {
+	{{ shown := rx.State(ctx, langOr(lang, "all")) }}
+	if lang == nil {
+		<h1>all languages</h1>
+	} else {
+		<h1 title={ *lang }>{ *lang }</h1>
+	}
+	<p>{ shown.Get() }</p>
+	@optionalLinks(lang)
+	@optionalLinks(nil)
+}
+
+// optionalLinks links to the page with the language it is given, escaped,
+// and without one.
+templ optionalLinks(lang *string) {
+	if lang != nil {
+		<a href={ templ.URL("/optional/" + url.PathEscape(*lang)) }>this</a>
+	}
+	<a href="/optional">all</a>
+}
+
+// langOr returns the language, or def for none.
+func langOr(lang *string, def string) string {
+	if lang == nil {
+		return def
+	}
+	return *lang
+}

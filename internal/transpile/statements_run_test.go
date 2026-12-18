@@ -204,6 +204,12 @@ func jsLiteral(t *testing.T, a any) string {
 		return strconv.FormatUint(v.Uint(), 10) + "n"
 	case reflect.Bool:
 		return strconv.FormatBool(v.Bool())
+	case reflect.Pointer:
+		// An optional string: null or its string.
+		if v.IsNil() {
+			return "null"
+		}
+		return jsLiteral(t, v.Elem().Interface())
 	case reflect.Slice:
 		parts := make([]string, v.Len())
 		for i := range parts {

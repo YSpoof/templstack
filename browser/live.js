@@ -138,6 +138,7 @@ const liveRegistry = (doc) => {
   let lostWaits = 0;
   let cappedWaits = 0;
   let afterLoss = false; // the next attempt is the first after a lost or shutdown end
+  let asked = false; // the last end was a reconnect, with no frame after an open one since
   let reached = false; // the last attempt got an HTTP answer
   let warned = false; // a warning was written since the last open
   const reportedDrops = new Set();
@@ -415,6 +416,7 @@ const liveRegistry = (doc) => {
           buffered = buffered.slice(newline + 1);
           if (utf8.encode(line).length > limitOf(line)) throw new Error("a line over the limit");
           const end = opened ? frame(mine, JSON.parse(line)) : open(mine, JSON.parse(line), listed);
+          if (opened && end === null) asked = false;
           opened = true;
           if (end === "refused") return;
           if (end !== null) {
@@ -564,9 +566,16 @@ const liveRegistry = (doc) => {
     // A stream waiting reads directly while the connection cannot open.
     if (cause === "lost" || cause === "capped") settle(null);
     let wait = 0;
+    const again = asked;
+    asked = cause === "reconnect";
     switch (cause) {
       case "reconnect":
         afterLoss = true; // only a failure of the new connection counts
+        // At once, as a deploy hands its connections over; one right after
+        // another, with no other end or frame after the open one between,
+        // waits as after a loss: a faulty server does not get a connection
+        // per round trip.
+        if (again) wait = backoff({ first: lostFirst, max: bound }, lostWaits++, bound);
         break;
       case "capped":
         if (!warned) console.warn("templstack: the server holds the most live connections; the page connects again later");

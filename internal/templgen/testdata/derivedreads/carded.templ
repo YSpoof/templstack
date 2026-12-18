@@ -1,0 +1,19 @@
+package derivedreads
+
+import . "github.com/yspoof/templstack/rx"
+
+// Carded renders a component that declares the derived value.
+//
+//templstack:page
+templ Carded() {
+	@card()
+}
+
+// card shows its derived value only in a block over closed state.
+templ card() {
+	{{ shown := State(ctx, false) }}
+	{{ st := Derived(ctx, status.Get(ctx)) }}
+	if shown.Get() {
+		<p>{ st.Get() }</p>
+	}
+}

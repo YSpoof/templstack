@@ -11,8 +11,8 @@ import (
 // (render.KnownField); the browser knows the grammar of a path only. So a
 // path of a form with an input type builds only when the generator checked
 // it: a constant, or f.Name with constant rows and field. A form whose type
-// holds a type parameter has no input in its helper: its paths are the
-// helper's parameters.
+// holds a type parameter has no input in its helper: its callers pass the
+// path, which they check as theirs.
 var formPaths = []struct {
 	params, body string
 	builds       bool
@@ -22,8 +22,9 @@ var formPaths = []struct {
 	{"name string", `<p { Signups.ErrorFor(Signups.Name("Items", len(name), "Title"))... }></p>`, true},
 	{"name string", `<select { Signups.Field("Email")... }></select>`, true},
 	{"name string", `<input type="text" { Signups.Field(Signups.Name("Items", len(name), "Title"))... }/>`, true},
-	{"name string", `@genericError(Signups, name)`, true},
-	{"name string", `@genericSelect(Signups, name)`, true},
+	{"name string", `@genericError(Signups, "Email")`, true},
+	{"name string", `@genericError(Signups, Signups.Name("Items", len(name), "Title"))`, true},
+	{"name string", `@genericSelect(Signups, "Email")`, true},
 	// A path that is no constant: of ErrorFor, and of Field on every kind
 	// of control.
 	{"name string", `<p { Signups.ErrorFor(name)... }></p>`, false},
@@ -37,6 +38,9 @@ var formPaths = []struct {
 	{"name string", `<input type="hidden" value="x" { Signups.Field(name)... }/>`, false},
 	{"name string", "{{ rf := Signups.At(\"k\") }}\n\t\t<p { rf.ErrorFor(name)... }></p>", false},
 	{"name string", `@signupError(Signups, name)`, false},
+	// A generic helper's path, which its callers pass (helperpaths.go).
+	{"name string", `@genericError(Signups, name)`, false},
+	{"name string", `@genericSelect(Signups, name)`, false},
 }
 
 const formPathsHead = `package p

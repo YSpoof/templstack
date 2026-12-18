@@ -76,25 +76,32 @@ A returned error is a failure, logged, status 500. `cx.Fail(status)` chooses
 a status, `cx.Redirect(to)` redirects, as in a procedure. A resource only
 reads: `cx.Emit`, `cx.Refresh`, `cx.RefreshPage`, `cx.Stay`, `ui.SetCookie`,
 `ui.Flash`, `ui.Flashed`, `ui.StartSession`, `ui.EndSession` and
-`ui.SnapshotVisitor` panic in its function, in a render and on the wire
-alike. Reading cookies and the session is fine. A resource's function
+`ui.SnapshotVisitor` panic in its function, whether it runs inline in a render
+or at an endpoint; the resource's directory middleware may call them (it runs
+before the function's read-only context exists). Reading cookies and the
+session is fine. A resource's function
 cannot call another resource's `Get`: its context carries no render, so the
 call panics (`ui: resource "NAME": Get needs the ctx of a component; outside
 a render call its function`); share a Go function between the two.
 
 ## Where Get may stand
 
-| Place | Server | Browser |
+| Place | Server | Browser, after a refresh or an argument change |
 | --- | --- | --- |
 | `{ expr }`, an attribute, `Class`, `Style`, `Attr` | runs the function | follows it; the page carries the read |
 | an `if`, `for` or `switch` header, or anywhere in its body | runs the function | the block renders again; carried |
 | `Derived(ctx, expr)`, `@Effect`'s value | runs the function | the derived value or effect runs again; carried |
-| `{{ x := res.Get(ctx, a) }}` outside a block | runs the function | nothing: a server-only value |
+| `{{ x := res.Get(ctx, a) }}` outside a block | runs the function | not followed: read once per render (the server's, or the view's on a navigation, where it is listed and carried) |
 | a structure after `//templstack:static` | runs the function | nothing |
-| a component's argument outside a block, `@List(res.Get(ctx))` | runs the function | nothing, and a warning |
+| a component's argument outside a block, `@List(res.Get(ctx))` | runs the function | not followed, and the warning `… is read once here: a component given the value does not show a later refresh or argument change; read the resource in the component, or keep the first value with {{ v := … }}` |
 | a handler, an `Effect`'s function | does not run | waits for the server when the page holds no value |
 | Go code during a render | runs the function | - |
 | Go code outside a render | panics: call the function itself | - |
+
+A page's view lists and carries both forms (the `{{ }}` declaration and a call
+written as a component's or a shard placement's argument) in the one request
+of a navigation the browser renders, and the browser's render uses them
+(`docs/pageviews.md`; `docs/migrationrecipes.md` 3.1 and 3.18 show them).
 
 On the server `Get` runs the function inline, once per render for the same
 arguments: a page, its layouts and the shards placed in it share one run.
@@ -159,8 +166,13 @@ reading it where the browser follows it publishes it.
 The generator warns, once per resource and file, when a followed resource's
 result holds an exported field the file never reads: a selector in the
 file or in a function of the package it calls counts, and so does a result
-handed whole to a call in a handler. It only warns, since you may want the
-data in the browser:
+handed whole to a call in a handler. A struct passed to a component of
+another package of the module (`@kit.Card(c)`, also an element of a ranged
+slice or a field of struct type) counts the fields that component, and those
+it renders, read; one passed to anything the generator cannot read (a Go
+function, a component of another module or marked `//templstack:server`, a
+shard placement) counts every field, since the whole value travels. It only
+warns, since you may want the data in the browser:
 
 ```
 the resource account is followed by the browser, so its whole result is written into the page: field Account.Email is read nowhere in this file; return a view type that holds only what the page shows
@@ -284,6 +296,10 @@ another URL and no path values. A page data request, which a view
 navigation sends (`docs/pageviews.md`), gives each read that endpoint
 request too, not the page's. Pass what the function needs of the page's URL
 as arguments. The
+same holds when the resource rides in a mutation's answer and for a live
+resource's `Audience` function at connect. Inline in a page's render the
+resource also sees what the page's chain stored: do not rely on that; a
+resource may rely only on what its own directory's middleware provides. The
 middleware is the resource's own, that of the package that created it; a
 render never runs a second chain, so a page reads a guarded resource only
 when its own request ran that middleware.
@@ -319,14 +335,25 @@ of a resource request (403 cross-site, cross-origin or without
 400 for an empty body, more than 32 reads, a read twice, bad arguments or a
 resource the page may not read), then the page's middleware, then each
 resource's own middleware, run against the request its endpoint would get,
-built from the request as it arrived (nothing the page's middleware stored
-reaches it), which a refusal there answers for the whole request. A data request naming
+built from the request as it reached the page's middleware (values a wrapper
+around `Handler()` put into its context, and a deadline it set, are there;
+nothing the page's own chain stored is: context values, deadlines, header
+edits), which a refusal there answers for the whole request. A data request naming
 N resources runs their middleware N times, as N endpoint calls do: a rate
 limiter there should count it as N calls (a header line those runs add
 alike, a session's `Set-Cookie`, goes out once). Its arguments are the
 visitor's, as at the endpoint: authorise them in the function. It publishes
 nothing the endpoint would not answer the same visitor. No page function,
 layout or render runs.
+
+A resource's middleware may refuse or redirect before `next`, which answers
+the whole request. What it writes to the status or the body after `next`
+returned, once the read answered, is dropped and logged once (`WARN`), at the
+endpoint, in a batch and for a read that rides; header lines it adds go out. A
+cookie added inside a wrapper's `WriteHeader` or `Write` hook is sent at the
+endpoint, which writes the items through the wrapper, and not in a batch,
+which writes them after every chain returned: set cookies from the page's
+middleware or a procedure, never from a read's chain (`docs/middleware.md`).
 
 ## Testing
 

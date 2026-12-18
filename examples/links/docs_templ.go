@@ -9,11 +9,14 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import templstackref "github.com/yspoof/templstack/rx/ref"
+
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
 // Docs is the page for /docs and /docs/{lang}; its link is Docs(lang *string),
 // and nil gives /docs.
 //
 //templstack:page
-//templstack:server its optional *string parameter does not travel to a view
 func Docs(lang *string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -31,6 +34,11 @@ func Docs(lang *string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/links.Docs", lang); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		if lang == nil {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"docs\">Docs</h1>")
 			if templ_7745c5c3_Err != nil {
@@ -44,7 +52,7 @@ func Docs(lang *string) templ.Component {
 			var templ_7745c5c3_Var2 string
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(*lang)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/links/docs.templ`, Line: 12, Col: 34}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/links/docs.templ`, Line: 11, Col: 34}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 			if templ_7745c5c3_Err != nil {
@@ -60,3 +68,8 @@ func Docs(lang *string) templ.Component {
 }
 
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of docs.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/links.Docs", "(() => {\nreturn [(c0) => (b) => {\nlet o = \"\";\nif (((lang) => (lang === null))(c0)) {\no += \"<h1 class=\\\"docs\\\">Docs</h1>\";\n} else {\n  o += \"<h1 class=\\\"docs\\\">Docs in \";\n  o += b.esc(((lang) => $.deref(lang))(c0));\no += \"</h1>\";\n}\nreturn o;\n}, [\"?t\"]];\n})()", "(c0, $q) => {\nreturn [];\n}", nil, nil)
+}

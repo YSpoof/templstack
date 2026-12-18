@@ -187,7 +187,9 @@ func signOut(ctx context.Context) {
   deletes the old id.
 - Expiry: the cookie's `Max-Age` bounds it in the browser; the store holds and
   checks the real expiry. There is no sliding renewal: start a new session to
-  renew.
+  renew. A middleware that renews a session or refreshes an access token may
+  run more than once in one request; do it once with `ui.OncePerRequest`
+  (`docs/middleware.md`, "How often a middleware runs").
 - Sign-out everywhere: delete every id of the user from the store.
 - Data that needs no server state (a theme) goes in a plain cookie.
 

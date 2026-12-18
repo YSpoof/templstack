@@ -1,0 +1,27 @@
+package view
+
+import (
+	"time"
+
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageBindSearch is a search page's shape: a form whose handler calls a
+// procedure with the URL state a debounced search input binds, a section
+// hidden while the query is empty and live shards that take the signal.
+//
+//templstack:page
+templ PageBindSearch() {
+	{{ q := Query(ctx, "q", "") }}
+	{{ out := State(ctx, "") }}
+	<form { on.Submit(func() { out.Set(Rename.Call(q.Get())) }, on.Prevent)... }>
+		<input id="searchInput" type="search" name="q" maxlength="200" autocomplete="off" { Bind(q, Debounce(300*time.Millisecond))... }/>
+	</form>
+	<div hidden?={ q.Get() != "" }>
+		<p>type to search</p>
+	</div>
+	@echoes.Defer(q, 1, nil)
+	@echoes.Lazy(q, 2, nil)
+	<p>{ out.Get() }</p>
+}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/ast"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -103,12 +104,67 @@ func (r *rewriter) publishedFields(views []pageView) {
 // readFieldUses returns the field reads of span, the file's Go or a
 // template's function, and of the functions of the package it calls, the
 // result of a resource's Get handed whole to a call in a handler counted
-// as read (fieldUses).
+// as read, and what the other calls read of the structs passed to them
+// (fieldUses).
 func (r *rewriter) readFieldUses(span ast.Node) *fieldUse {
 	return r.fieldUses([]ast.Node{span}, nil, func(e ast.Expr) bool {
 		c, ok := e.(*ast.CallExpr)
 		return ok && resourceGet(r.pkg.Info, c)
-	})
+	}, true)
+}
+
+// handNothing are the packages whose calls hand a struct passed to them to
+// no one (passedFields).
+var handNothing = []string{rxPath, onPath, templPath, templPath + "/runtime"}
+
+// passedFields counts what call, which calls no function of the package,
+// reads of the structs passed to it: a component of another package of the
+// module, what its form reads (namedReads), through the components it
+// renders; anything the generator cannot read (a Go function, a component
+// value, a component of another module or marked //templstack:server, a
+// shard placement), every field: the whole value travels, handed over by
+// the author. A call of rx, on or templ hands nothing: State holds the
+// value by the author's declaration, which a binding of a field does not
+// read whole.
+func (r *rewriter) passedFields(call *ast.CallExpr, u *fieldUse) {
+	if tv := r.pkg.Info.Types[call.Fun]; tv.IsType() || tv.IsBuiltin() {
+		return // a conversion or a builtin hands nothing
+	}
+	if fn := funcOf(r.pkg.Info, call); fn != nil && fn.Pkg() != nil && slices.Contains(handNothing, fn.Pkg().Path()) {
+		return
+	}
+	if f := r.readableForm(call); f != nil {
+		for _, name := range f.reads {
+			u.named[name] = true
+		}
+		return
+	}
+	for _, arg := range call.Args {
+		for _, s := range orderedStructs(r.pkg.Info.TypeOf(arg)) {
+			u.whole[s.st] = true
+		}
+	}
+}
+
+// readableForm returns the form, for a view, of the component of another
+// package of the module that call makes, when the generator reads it: one
+// that builds and is not marked //templstack:server; else nil. A package
+// whose generation fails gives none, and no error: the call's own builder
+// reports it.
+func (r *rewriter) readableForm(call *ast.CallExpr) *componentForm {
+	fn, g := r.foreignFunc(call), r.f.gen
+	if fn == nil || g == nil || !isModuleComponentCall(r.pkg.Info, call) {
+		return nil
+	}
+	dir := g.loader.Dir(fn.Pkg())
+	if !r.sameModule(fn.Pkg().Path(), dir) || g.generated(dir) != nil {
+		return nil
+	}
+	f := g.forms[formKey{fn.Pkg().Path() + "." + fn.Name(), true}]
+	if f == nil || f.stop != nil || f.server != "" {
+		return nil
+	}
+	return f
 }
 
 // liftedFields warns, once per read and file, of the reads of components

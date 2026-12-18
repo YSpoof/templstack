@@ -43,19 +43,34 @@ func setCapture(at int, value string) pageAction {
 }
 func typeInto(at int, value string) pageAction { return pageAction{"model", at, jsontext.Value(value)} }
 
-// pageSteps: the captures of the block are a (1), b (2), todo (4) and done
-// (6); its bindings x, y, the todo rows', the done rows', then the
-// toggles'.
-var pageSteps = []pageStep{
-	{path: "/siblings"},
-	{do: []pageAction{typeInto(1, `"7"`)}, path: "/siblings?y=7", same: true},
-	{do: []pageAction{setCapture(1, "false")}, path: "/siblings?a=false&y=7"},
-	{do: []pageAction{setCapture(1, "true")}, path: "/siblings?y=7"},
-	{do: []pageAction{typeInto(2, "true")}, path: "/siblings?y=7&editing=5"},
-	{do: []pageAction{setCapture(4, `["6"]`), setCapture(6, `["5"]`)}, path: "/siblings?y=7&editing=5&todo=6&done=5"},
-	{do: []pageAction{setCapture(4, `["5","6"]`), setCapture(6, `[]`)}, path: "/siblings?y=7"},
-	{do: []pageAction{typeInto(5, `"77"`)}, path: "/siblings?y=7&n=77"},
-	{do: []pageAction{setCapture(1, "false")}, path: "/siblings?a=false&y=7&n=77"},
+// pageStepCases are the cases of TestPageSiblingSteps, each the steps of
+// the one block of a page.
+var pageStepCases = [][]pageStep{
+	// The captures of the block of PageSiblings (siblings.templ) are a (1),
+	// b (2), todo (4) and done (6); its bindings x, y, the todo rows', the
+	// done rows', then the toggles'.
+	{
+		{path: "/siblings"},
+		{do: []pageAction{typeInto(1, `"7"`)}, path: "/siblings?y=7", same: true},
+		{do: []pageAction{setCapture(1, "false")}, path: "/siblings?a=false&y=7"},
+		{do: []pageAction{setCapture(1, "true")}, path: "/siblings?y=7"},
+		{do: []pageAction{typeInto(2, "true")}, path: "/siblings?y=7&editing=5"},
+		{do: []pageAction{setCapture(4, `["6"]`), setCapture(6, `["5"]`)}, path: "/siblings?y=7&editing=5&todo=6&done=5"},
+		{do: []pageAction{setCapture(4, `["5","6"]`), setCapture(6, `[]`)}, path: "/siblings?y=7"},
+		{do: []pageAction{typeInto(5, `"77"`)}, path: "/siblings?y=7&n=77"},
+		{do: []pageAction{setCapture(1, "false")}, path: "/siblings?a=false&y=7&n=77"},
+	},
+	// The tagless switch of PageSwitches (switches.templ): its captures are
+	// Count (0) and phase (1); each case's state starts again when the
+	// case returns.
+	{
+		{path: "/switches"},
+		{do: []pageAction{typeInto(0, `"7"`)}, path: "/switches?x=7", same: true},
+		{do: []pageAction{setCapture(1, `"matched"`)}, path: "/switches?phase=matched&x=7"},
+		{do: []pageAction{typeInto(0, `"9"`)}, path: "/switches?phase=matched&x=7&y=9"},
+		{do: []pageAction{setCapture(1, `"idle"`)}, path: "/switches?phase=idle&x=7&y=9"},
+		{do: []pageAction{setCapture(1, `"listening"`)}, path: "/switches"},
+	},
 }
 
 // pageBlock is the one block of a page region: what the step driver takes,
@@ -98,7 +113,7 @@ func blockOf(t *testing.T, path, token string) pageBlock {
 	return b
 }
 
-// TestPageSiblingSteps binds the block of a page as the browser does,
+// TestPageSiblingSteps binds the block of each case's page as the browser does,
 // adopting the region identities its end comment lists, then renders it
 // again after each step's actions: the markup must be the block's in the
 // page the server answers for the step's values; a step marked same keeps
@@ -106,49 +121,57 @@ func blockOf(t *testing.T, path, token string) pageBlock {
 // render only where that render showed it, under the same ref.
 func TestPageSiblingSteps(t *testing.T) {
 	t.Cleanup(render.SwitchDev(true))
-	first := blockOf(t, pageSteps[0].path, "")
-	var steps [][]pageAction
-	for _, s := range pageSteps[1:] {
-		steps = append(steps, s.do)
-	}
-	plan := []struct {
+	type stepPlan struct {
 		Region pageBlock      `json:"region"`
 		Steps  [][]pageAction `json:"steps"`
-	}{{first, steps}}
-	lines := runSteps(t, plan, moduleValue(t, get(t, view.Handler(), "/_templstack/exprs.js")))
-	if len(lines) != len(pageSteps) {
-		t.Fatalf("%d renders for %d steps: %q", len(lines), len(pageSteps), lines)
 	}
-	var signals0 string
-	var firstSignals [][]jsontext.Value
-	for i, s := range pageSteps {
-		var got struct {
-			HTML    string             `json:"html"`
-			Signals [][]jsontext.Value `json:"signals"`
-			Error   string             `json:"error"`
+	var plan []stepPlan
+	total := 0
+	for _, c := range pageStepCases {
+		p := stepPlan{Region: blockOf(t, c[0].path, "")}
+		for _, s := range c[1:] {
+			p.Steps = append(p.Steps, s.do)
 		}
-		if err := json.Unmarshal([]byte(lines[i]), &got, jsontext.AllowInvalidUTF8(true)); err != nil {
-			t.Fatalf("decoding %.200q: %v", lines[i], err)
-		}
-		if got.Error != "" {
-			t.Fatalf("step %d failed in the browser: %s", i, got.Error)
-		}
-		want := blockOf(t, s.path, first.Token)
-		if normalized(got.HTML) != normalized(want.Body) {
-			t.Errorf("step %d (%s):\nserver  %q\nbrowser %q", i, s.path, normalized(want.Body), normalized(got.HTML))
-		}
-		text, _ := json.Marshal(got.Signals)
-		switch {
-		case i == 0:
-			signals0, firstSignals = string(text), got.Signals
-			continue
-		case s.same && string(text) != signals0:
-			t.Errorf("step %d: the signals %s are not the first render's %s", i, text, signals0)
-		}
-		for _, pair := range got.Signals {
-			pairText, _ := json.Marshal(pair)
-			if string(pair[1]) != "null" && !slices.ContainsFunc(firstSignals, func(f []jsontext.Value) bool { b, _ := json.Marshal(f); return string(b) == string(pairText) }) {
-				t.Errorf("step %d: the signal %s is no signal the first render showed there: %s", i, pairText, signals0)
+		plan = append(plan, p)
+		total += len(c)
+	}
+	lines := runSteps(t, plan, moduleValue(t, get(t, view.Handler(), "/_templstack/exprs.js")))
+	if len(lines) != total {
+		t.Fatalf("%d renders for %d steps: %q", len(lines), total, lines)
+	}
+	for k, c := range pageStepCases {
+		var signals0 string
+		var firstSignals [][]jsontext.Value
+		for i, s := range c {
+			var got struct {
+				HTML    string             `json:"html"`
+				Signals [][]jsontext.Value `json:"signals"`
+				Error   string             `json:"error"`
+			}
+			if err := json.Unmarshal([]byte(lines[0]), &got, jsontext.AllowInvalidUTF8(true)); err != nil {
+				t.Fatalf("decoding %.200q: %v", lines[0], err)
+			}
+			lines = lines[1:]
+			if got.Error != "" {
+				t.Fatalf("%s: step %d failed in the browser: %s", c[0].path, i, got.Error)
+			}
+			want := blockOf(t, s.path, plan[k].Region.Token)
+			if normalized(got.HTML) != normalized(want.Body) {
+				t.Errorf("step %d (%s):\nserver  %q\nbrowser %q", i, s.path, normalized(want.Body), normalized(got.HTML))
+			}
+			text, _ := json.Marshal(got.Signals)
+			switch {
+			case i == 0:
+				signals0, firstSignals = string(text), got.Signals
+				continue
+			case s.same && string(text) != signals0:
+				t.Errorf("step %d (%s): the signals %s are not the first render's %s", i, s.path, text, signals0)
+			}
+			for _, pair := range got.Signals {
+				pairText, _ := json.Marshal(pair)
+				if string(pair[1]) != "null" && !slices.ContainsFunc(firstSignals, func(f []jsontext.Value) bool { b, _ := json.Marshal(f); return string(b) == string(pairText) }) {
+					t.Errorf("step %d (%s): the signal %s is no signal the first render showed there: %s", i, s.path, pairText, signals0)
+				}
 			}
 		}
 	}
@@ -164,7 +187,7 @@ func runSteps(t *testing.T, plan any, exprs string) []string {
 	}
 	urls := map[string]string{}
 	for name, file := range map[string]string{"expr": "expr.js", "render": "blockRender.js", "wire": "wire.js", "reactive": "reactive.js",
-		"forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs"} {
+		"forms": "formRender.js", "table": "signalTable.js", "dom": "test/fakeDom.mjs", "resource": "resource.js"} {
 		abs, _ := filepath.Abs(filepath.Join("../../../browser", file))
 		urls[name] = (&url.URL{Scheme: "file", Path: abs}).String()
 	}

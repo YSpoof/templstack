@@ -30,7 +30,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/templgen/pagetest.SignInForm":    "53559ad6",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Spaces":        "facf71b6",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.TextInner":     "a849e973",
-		"github.com/yspoof/templstack/internal/templgen/pagetest.TextSpaces":    "59e18e44",
+		"github.com/yspoof/templstack/internal/templgen/pagetest.TextSpaces":    "00c16f27",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.TextTop":       "60411fbe",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.TextWrap":      "57f93f65",
 		"github.com/yspoof/templstack/internal/templgen/pagetest.Watch":         "d977bf0d",

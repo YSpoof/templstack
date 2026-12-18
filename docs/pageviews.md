@@ -13,8 +13,8 @@ served without views.
 ## What exists
 
 - **The page check.** `templstack generate` judges every page. A page gets
-  a view when it takes parameters of type `string`, `int` or `[]string`,
-  carries no `//templstack:server` (`docs/routing.md`), and its body
+  a view when it takes parameters of type `string`, `int`, `[]string` or
+  `*string` (optional, `docs/routing.md`), carries no `//templstack:server` (`docs/routing.md`), and its body
   follows the rules of a block (`docs/structure.md`, "What a body may
   hold") plus what the sections below add: state declared at page level
   (`State`, `LiveState`), blocks of its own, and reads of resources,
@@ -134,6 +134,12 @@ module is not loaded yet (a page fetched ahead, or one made before the runtime
 read `pages.js`, too) is that `GET` and loads the module, so every later one
 is the browser's. `templstack:navigate`'s `detail.render`
 says which one rendered: `browser`, `server` or `none` (`docs/reference.md`).
+
+A derived value's expression runs on the server where the `Derived` is
+declared, so a resource it reads at page level is among the page's reads,
+sent with the navigation's request, even when only a closed block shows the
+value; the browser computes the value once something reads it, from those
+results.
 
 A tree whose addresses end in a slash (`//templstack:slash`,
 `docs/routing.md`) navigates the same way; its `pages.js` says so after
@@ -350,7 +356,8 @@ branch is in the view's module for every visitor who may load it.
 `templstack generate -explain` prints a note under each such page (`note:
 the view reads R: its whole result and every branch that depends on it
 reach the browser on a navigation`), and the generator warns of each
-exported field of such a result that the file never reads:
+exported field of such a result that the page never reads, counting what
+the components it passes the value to read (`docs/resources.md`):
 
 ```
 the resource account is read by the view of page Home, so its whole result reaches the browser on a navigation: field Account.Email is read nowhere by the page; return a view type that holds only what the page shows
@@ -437,11 +444,23 @@ The points to settle before `ui.ServerNavigation` could default to
 
 ## Parameters
 
-A view takes an `int` parameter as a BigInt and `[]string` as a list. For a
-navigation it renders, the browser reads the parameters from the address
-as the generated readers do (`readParam` in `browser/navigateView.js`,
-pinned by `browser/testdata/params.json`); a value the server would refuse,
-or of which the browser is not sure, leaves the navigation to the server.
+A view takes an `int` parameter as a BigInt, `[]string` as a list and an
+optional `*string` as `null` or its string. For a navigation it renders, the
+browser reads the parameters from the address as the generated readers do
+(`readParam` in `browser/navigateView.js`, pinned by
+`browser/testdata/params.json`); an optional one is `null` when the address
+leaves its segment out. A value the server would refuse, or of which the
+browser is not sure, leaves the navigation to the server.
+
+In the view, `p == nil`, `p != nil`, `*p` and passing `p` to a component or
+a function that takes a `*string`, a link among them (`links.Docs(p)`,
+`links.Docs(nil)`), run as on the server; `*p` of nil panics in both. Two
+optional strings are not compared with each other (Go compares the
+pointers), and `&s` is refused: a view has no pointers of its own. A typed
+parameter (`UnmarshalText`), also optional, or an optional `*int` keeps the
+page on the server: `parameter c has type *Code, whose UnmarshalText runs
+only on the server`; `parameter n is optional (*int): a view's optional
+parameter has type *string`.
 
 ## Text that is not UTF-8
 

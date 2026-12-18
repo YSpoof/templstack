@@ -36,8 +36,8 @@ type JS struct {
 	// Codes has one letter per capture, saying how its value travels to
 	// the browser: s for a signal, i for int, f for float64, t for string,
 	// b for bool, p for a procedure, r for an element reference, h for a
-	// shard, F for a form, q for a resource, c for a struct or slice
-	// (captureCode). Under BrowserLocals, also n for a value that does not
+	// shard, F for a form, q for a resource, c for a struct or slice, o
+	// for an optional string (captureCode). Under BrowserLocals, also n for a value that does not
 	// travel (an integer of another type than int, or a struct or slice
 	// holding one) and x for a function value.
 	Codes string

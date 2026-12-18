@@ -144,7 +144,8 @@ func bodyReads(rw http.ResponseWriter, r *http.Request) ([]resourceRead, error) 
 // writer).
 //
 // rw is the writer the page's chain handed on: a resource's chain writes
-// through the page's wrappers of it, as the page's own answer would; a
+// through the page's wrappers of it, as the page's own answer would, until
+// its read answered: what it writes afterwards is dropped (answerWriter). A
 // wrapper decides how the answer is sent, not what a resource tells.
 func answerBatch(rw http.ResponseWriter, r, in *http.Request, reads []resourceRead, done func(items [][]byte, values []reflect.Value)) {
 	answerAdmitted(rw, r, in, reads, nil, done)
@@ -166,7 +167,7 @@ func answerAdmitted(rw http.ResponseWriter, r, in *http.Request, reads []resourc
 		// that run gives once the chain returned is dropped.
 		var mu sync.Mutex
 		ran, stopped, returned := false, false, false
-		serveResourceChain(rw, endpointRequest(r, in, name, sets), name, func(rw http.ResponseWriter, r *http.Request) {
+		serveResourceChain(rw, endpointRequest(r, in, name, sets), name, func(rw http.ResponseWriter, r *http.Request) bool {
 			ok := admitted == nil || admitted(name)
 			var got [][]byte
 			var results []reflect.Value
@@ -177,12 +178,13 @@ func answerAdmitted(rw http.ResponseWriter, r, in *http.Request, reads []resourc
 			mu.Lock()
 			defer mu.Unlock()
 			if returned {
-				return
+				return false
 			}
 			for j, item := range got {
 				items[at[j]], values[at[j]] = item, results[j]
 			}
 			ran, stopped = ok && !ended, !ok
+			return !ended // done answers with the items, or for a resource not admitted
 		})
 		mu.Lock()
 		returned = true

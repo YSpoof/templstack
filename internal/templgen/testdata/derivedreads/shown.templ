@@ -1,0 +1,11 @@
+package derivedreads
+
+import . "github.com/yspoof/templstack/rx"
+
+// Shown reads its derived value at page level.
+//
+//templstack:page
+templ Shown() {
+	{{ st := Derived(ctx, status.Get(ctx)) }}
+	<p>{ st.Get() }</p>
+}

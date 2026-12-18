@@ -1,0 +1,114 @@
+package switchblocks
+
+import . "github.com/yspoof/templstack/rx"
+
+// Tagged switches on a state's field.
+templ Tagged() {
+	{{ v := State(ctx, Listen{Phase: "listening"}) }}
+	switch v.Get().Phase {
+		case "listening":
+			<p>listening</p>
+		case "matched", "done":
+			<p>{ v.Get().Count } matches</p>
+		default:
+			<p>idle</p>
+	}
+}
+
+// Tagless reads a derived value in every case.
+templ Tagless() {
+	{{ n := State(ctx, 0) }}
+	{{ v := Derived(ctx, Listen{Phase: "listening", Count: n.Get()}) }}
+	switch {
+		case v.Get().Phase == "listening":
+			<p>listening</p>
+		case v.Get().Phase == "matched":
+			<p>{ v.Get().Count } matches</p>
+		default:
+			<p>idle</p>
+	}
+}
+
+// Some reads state in its second case only.
+templ Some(limit int) {
+	{{ n := State(ctx, 0) }}
+	switch {
+		case limit < 0:
+			<p>none</p>
+		case n.Get() > limit:
+			<p>over</p>
+	}
+}
+
+// Init has an initializer, a list of conditions and a fallthrough. templ
+// reads no tagless switch with an initializer, switch h := f(); { }, so
+// the tag is true.
+templ Init() {
+	{{ n := State(ctx, 0) }}
+	switch h := half(n.Get()); true {
+		case h < 0, h > 10:
+			<p>out</p>
+		default:
+			<p>{ h }</p>
+	}
+	switch {
+		case n.Get() == 1:
+			<p>one</p>
+			fallthrough
+		case n.Get() == 2:
+			<p>two</p>
+	}
+}
+
+// Rows has a switch in each row of a list that reads no state.
+templ Rows(ids []string) {
+	{{ picked := State(ctx, "") }}
+	<ul>
+		for _, id := range ids {
+			<li id={ id }>
+				switch {
+					case picked.Get() == id:
+						<b>{ id }</b>
+					default:
+						<i>{ id }</i>
+				}
+			</li>
+		}
+	</ul>
+}
+
+// Kind switches on a parameter with case values that read state.
+templ Kind(kind string) {
+	{{ cur := State(ctx, "a") }}
+	switch kind {
+		case cur.Get():
+			<p>current</p>
+		case "b":
+			<p>b</p>
+	}
+}
+
+// Whole switches on a struct, compared field by field as Go's == does, and
+// on an interface value, which the browser cannot compare.
+templ Whole(first Listen, x any) {
+	{{ v := State(ctx, Listen{}) }}
+	switch v.Get() {
+		case first:
+			<p>{ first.Phase } { first.Count }</p>
+	}
+	switch x {
+		case v.Get().Count:
+			<p>count</p>
+	}
+}
+
+// Followed switches on a resource's result, read where the browser
+// follows it.
+templ Followed() {
+	switch {
+		case listen.Get(ctx).Phase == "listening":
+			<p>listening</p>
+		default:
+			<p>{ listen.Get(ctx).Count } matches</p>
+	}
+}

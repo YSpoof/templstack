@@ -9,9 +9,10 @@ import (
 
 // Typed links: the functions of the links file the route generator writes
 // are translated as any function of another package. A link of a string,
-// an int or a rest parameter translates; one whose parameter has a type of
-// the application writes it with MarshalText and checks it with
-// UnmarshalText, generic or not, which run on the server only.
+// an int, a rest or an optional string parameter translates; one whose
+// parameter has a type of the application writes it with MarshalText and
+// checks it with UnmarshalText, generic or not, which run on the server
+// only.
 
 // typedLink rejects the call c of fn, declared in d, when fn is such a
 // link, with what to write instead, and reports whether it rejected.

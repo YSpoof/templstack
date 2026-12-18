@@ -30,9 +30,17 @@ const (
 	funcKind
 	structKind
 	sliceKind
+	// optionalKind is *string, a page's optional parameter: null or a
+	// string. Translated code compares it with nil, dereferences it and
+	// passes it on; no value holds one.
+	optionalKind
 )
 
 func (k kind) scalar() bool { return k >= boolKind && k <= stringKind }
+
+// local reports a kind translated code holds in a variable, passes and
+// returns: a value or an optional string.
+func (k kind) local() bool { return k.value() || k == optionalKind }
 
 // value reports a kind that is a plain value: a scalar, a struct or a
 // slice. Only values can be struct fields, slice elements and signal
@@ -61,6 +69,10 @@ func kindAt(t types.Type, depth int) kind {
 		return intKind
 	}
 	switch u := t.Underlying().(type) {
+	case *types.Pointer:
+		if types.Identical(u.Elem(), types.Typ[types.String]) {
+			return optionalKind
+		}
 	case *types.Basic:
 		switch u.Kind() {
 		case types.Bool:
@@ -311,13 +323,14 @@ func captureCode(t types.Type) byte {
 // captureCodes gives the wire code of each kind a capture can have. A
 // struct or slice is c, for composite; JS.Types describes it in full.
 var captureCodes = map[kind]byte{
-	signalKind: 's',
-	intKind:    'i',
-	floatKind:  'f',
-	stringKind: 't',
-	boolKind:   'b',
-	structKind: 'c',
-	sliceKind:  'c',
+	signalKind:   's',
+	intKind:      'i',
+	floatKind:    'f',
+	stringKind:   't',
+	boolKind:     'b',
+	structKind:   'c',
+	sliceKind:    'c',
+	optionalKind: 'o',
 }
 
 // descriptor writes the full type of a capture in the grammar documented on
@@ -340,6 +353,8 @@ func descriptor(t types.Type) string {
 			parts = append(parts, f.Name()+":"+descriptor(f.Type()))
 		}
 		return "{" + strings.Join(parts, ",") + "}"
+	case k == optionalKind:
+		return "?t"
 	default:
 		return string(captureCodes[k])
 	}

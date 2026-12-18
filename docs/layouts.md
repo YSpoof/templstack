@@ -18,8 +18,8 @@ tree without a root layout, a `bare` page) renders it in the framework's
 default document (`ui.Document`): the doctype, `<html lang="en-US">`, a head with the
 charset, the viewport, `ui.Styles()` in a program with a stylesheet and
 `ui.Scripts()`, and the region in `<body>`; no title (a page sets it with
-`ui.Head`) and `lang="en-US"` unless `ui.Lang("pt-BR")` is called at start-up
-(a BCP 47 tag, panics when malformed; `ui.Lang("")` restores the default; the
+`ui.Head`) and `lang="en-US"` unless `ui.Lang("pt-BR")` is called
+(a BCP 47 tag, panics when malformed; `ui.Lang("")` restores the default; it is one setting for the process, not per tree or handler: call it before the first request, and also in a binary that builds the handler without the program's `main` (tests, tools), where an `init` of the tree's root package covers every binary; the
 document never goes without a `lang`; the frame digest counts it, the head
 digest does not). A page or an error page never writes the document
 itself: a template that writes a doctype, `<html>`, `<head>` or `<body>`, or
@@ -81,10 +81,10 @@ body. Your job, for an application that keeps its own session cookie: it gets
 no tag, and two pages of no tag count as one visitor, so a layout whose bytes
 are the same for every visitor stays on screen across a sign-out and a
 sign-in, with its signals and what its handlers loaded into them. Call
-`ui.SnapshotVisitor(ctx, id)` in the middleware, on every request that
-renders a page, with the session's id (random, new at each sign-in, never a
+`ui.SnapshotVisitor(ctx, id)` in the tree's middleware
+(`//templstack:middleware`), on every request that renders a page, with the session's id (random, new at each sign-in, never a
 user id or an email: `docs/securitystorage.md`, "Snapshots"), so that a change of
-visitor replaces the body. Without it, a layout that holds visitor data in
+visitor replaces the body. In a plain wrapper around `Handler()` it panics, because the request has no record yet ("ui.SnapshotVisitor: the context belongs to no request the framework serves"). Without it, a layout that holds visitor data in
 signals clears it at sign-out, or the sign-out leaves the frame by a document
 load: a redirect to a path another handler serves (an HTTP 3xx of another
 handler loads as a document, `docs/redirects.md`).
@@ -257,8 +257,8 @@ What still makes the frame differ, so the body is replaced:
   once and spread on two elements, or a reactive text written beside a
   block over the same live state and again in its body. The frame then
   holds more copies than places, and counts them all. Copies inside the
-  page region do not count as places: a layout's `LiveState` handed to the
-  page (through `ctx`) and bound there keeps the layout's own copy in the
+  page region do not count as places: a layout's `LiveState` handed to a
+  `//templstack:server` page (through `ctx`) and bound there keeps the layout's own copy in the
   comparison.
 - `State` and anything else the server renders differently: declare with
   `LiveState` only what the page keeps current. Live state that nothing
@@ -280,9 +280,15 @@ reference to its template line.
 The browser keeps a kept layout's live state with its own value: the
 destination's table never declares it again, and its bindings do not run
 with the server's value (`browser/test/navigate.regionLiveState.test.mjs`).
-A page reaches a layout's signal through the context the layout sets
-before `{ children... }` (`{{ ctx = context.WithValue(ctx, key, pos) }}`):
-a reactive text, attribute or block of the new page region over a layout's
+A page marked `//templstack:server` reaches a layout's signal through the
+context the layout sets before `{ children... }`
+(`{{ ctx = context.WithValue(ctx, key, pos) }}`). In a universal page any use
+of `ctx` other than as the first argument of a framework call stops it (class
+`ctxRead`). To share a value with a universal page, declare `LocalStorage` or
+`SessionStorage` with one key constant in the layout and in the page (one
+signal per key for the whole page; the server renders the constant initial
+value), or let the page read a (live) resource; declaring `LiveState` again in
+the page builds but is another signal. For such a page: a reactive text, attribute or block of the new page region over a layout's
 signal, live or plain `State`, whose browser value differs from the one
 the destination declares runs on its first bind and shows the browser's
 value at once (`browser/region.js` `startRegion`, `wire.js` `readsKept`).

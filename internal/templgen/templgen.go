@@ -134,6 +134,9 @@ type Generator struct {
 	// packages generated leaves to its callers, by qualified name
 	// (passwords.go).
 	passwords map[string][]passwordField
+	// helperPaths are the field paths that each component of the packages
+	// generated leaves to its callers, by qualified name (helperpaths.go).
+	helperPaths map[string][]pathUse
 }
 
 // viewText is a page's view as the generator registers it: its source and
@@ -144,7 +147,7 @@ type viewText struct{ source, reads string }
 func New() *Generator {
 	return &Generator{loader: gosrc.NewLoader(), verdicts: map[string]Verdict{}, views: map[string]viewText{}, stops: map[string][]Stop{}, loaded: map[string]error{},
 		forms: map[formKey]*componentForm{}, tables: map[string]string{}, documents: map[string]*documentPart{}, guards: map[string]*treeGuards{}, attaches: map[string]map[string][]string{},
-		passwords: map[string][]passwordField{}}
+		passwords: map[string][]passwordField{}, helperPaths: map[string][]pathUse{}}
 }
 
 // file is one template and what templ generated from it.

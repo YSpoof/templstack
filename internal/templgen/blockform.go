@@ -73,9 +73,15 @@ func (bb *blockBuilder) formSpread(call *ast.CallExpr, sel *ast.SelectorExpr, re
 // against the form's input (fieldType): the server refuses a path its input
 // lacks, and the browser, which knows the grammar of a path only, would
 // render it. A form whose type holds a type parameter has no input here:
-// its paths are the parameters of its helper (genericforms.go).
+// its helper leaves the path to its callers, which check it, or stops
+// (helperpaths.go).
 func (bb *blockBuilder) pathStop(call *ast.CallExpr, recv types.Type, at parser.Position) {
-	if !holdsTypeParam(recv) && bb.fieldType(formInput(recv), call.Args[0]) == nil {
+	switch {
+	case holdsTypeParam(recv):
+		if stop := bb.r.pf.pathStops[call]; stop != "" {
+			bb.fail(at, stop)
+		}
+	case bb.fieldType(formInput(recv), call.Args[0]) == nil:
 		bb.fail(at, fmt.Sprintf(stopFieldPath, types.ExprString(call)))
 	}
 }

@@ -9,20 +9,28 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import (
-	"net/http"
+import "github.com/yspoof/templstack/ui"
 
-	"github.com/yspoof/templstack/ui"
-)
+import templstackref "github.com/yspoof/templstack/rx/ref"
 
-// greetings are the languages of the docs page; English is the default.
-var greetings = map[string]string{"en": "Hello", "pt": "Olá"}
+import templstackui "github.com/yspoof/templstack/ui/gen"
+
+// greeting returns the greeting of the docs page in the language code, or
+// "" for a language it does not have.
+func greeting(code string) string {
+	switch code {
+	case "en":
+		return "Hello"
+	case "pt":
+		return "Olá"
+	}
+	return ""
+}
 
 // Docs is the page for /docs and /docs/{lang}: its last parameter is a
-// pointer, so it may be left out and is nil then.
+// pointer, so it may be left out and is nil then; English is the default.
 //
 //templstack:page
-//templstack:server its optional *string parameter does not travel to a view
 func Docs(lang *string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -40,19 +48,24 @@ func Docs(lang *string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		if templstackref.Dev() {
+			if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/examples/params.Docs", lang); templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
 		code := "en"
 		if lang != nil {
 			code = *lang
 		}
-		if greeting, ok := greetings[code]; ok {
+		if greeting(code) != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1 class=\"docs\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(greeting)
+			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(greeting(code))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/params/docs.templ`, Line: 23, Col: 29}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/params/docs.templ`, Line: 27, Col: 35}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 			if templ_7745c5c3_Err != nil {
@@ -65,7 +78,7 @@ func Docs(lang *string) templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(code)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/params/docs.templ`, Line: 24, Col: 27}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/params/docs.templ`, Line: 28, Col: 27}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -76,7 +89,7 @@ func Docs(lang *string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = ui.Fail(http.StatusNotFound).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = ui.NotFound(noDocs(code)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -85,4 +98,48 @@ func Docs(lang *string) templ.Component {
 	})
 }
 
+// noDocs is the docs page in a language it does not have, answered 404.
+func noDocs(code string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<h1 class=\"missing\">Not found</h1><p>The docs have no language <code>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var5 string
+		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(code)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `examples/params/docs.templ`, Line: 37, Col: 42}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</code>.</p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
 var _ = templruntime.GeneratedTemplate
+
+// init registers the views of the pages of docs.templ.
+func init() {
+	templstackui.RegisterView("github.com/yspoof/templstack/examples/params.Docs", "(() => {\nconst k0 = () => (b, v_code) => {\nlet o = \"\";\no += \"<h1 class=\\\"missing\\\">Not found</h1><p>The docs have no language <code>\";\no += b.esc(((code) => code)(v_code));\no += \"</code>.</p>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\nlet v_code = (\"en\");\nif (((lang) => (lang !== null))(c0)) {\n  [v_code] = ((code, lang) => { code = $.deref(lang); return [code]; })(v_code, c0);\n}\nif (((code$1) => { const greeting = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"en\"): { return \"Hello\"; } break; case (switch$ === \"pt\"): { return \"Ol\\u00e1\"; } break; } } return \"\"; }; return (greeting(code$1) !== \"\"); })(v_code)) {\n  o += \"<h1 class=\\\"docs\\\">\";\n  o += b.esc(((code$1) => { const greeting = (code) => { { let switch$ = code; switch (true) { case (switch$ === \"en\"): { return \"Hello\"; } break; case (switch$ === \"pt\"): { return \"Ol\\u00e1\"; } break; } } return \"\"; }; return greeting(code$1); })(v_code));\n  o += \"</h1><p>Language: <code>\";\n  o += b.esc(((code) => code)(v_code));\no += \"</code></p>\";\n} else {\n  o += b.component(k0, ((code) => code)(v_code));\n}\nreturn o;\n}, [\"?t\"]];\n})()", "(c0, $q) => {\nreturn [];\n}", nil, nil)
+}

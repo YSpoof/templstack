@@ -114,25 +114,20 @@ route tree examples/links
 /colors/{hex}  github.com/yspoof/templstack/examples/links/colors.Color  SSR: //templstack:server its parameter's UnmarshalText runs on the server only
   server  //templstack:server (at examples/links/colors/color.templ:7:1)
   paramType  parameter hex has type Hex, whose UnmarshalText runs only on the server (at examples/links/colors/color.templ:7:13)
-/docs/{lang}  github.com/yspoof/templstack/examples/links.Docs  SSR: //templstack:server its optional *string parameter does not travel to a view
-  server  //templstack:server (at examples/links/docs.templ:8:1)
-  paramType  parameter lang is optional (*string): pointers do not travel (at examples/links/docs.templ:8:12)
-  expr  has an expression the browser cannot run: capturing lang of type *string is not supported in a reactive expression (at examples/links/docs.templ:9:5)
-  expr  has an expression the browser cannot run: pointer dereference is not supported in a reactive expression (at examples/links/docs.templ:12:30)
+/docs/{lang}  github.com/yspoof/templstack/examples/links.Docs  SSR+CSR
 /files/{path...}  github.com/yspoof/templstack/examples/links.Files  SSR+CSR
 /posts  github.com/yspoof/templstack/examples/links/posts.Index  SSR+CSR
 /posts/{id}  github.com/yspoof/templstack/examples/links/posts.Post  SSR+CSR
 /tags/new  github.com/yspoof/templstack/examples/links/tags.New  SSR+CSR
 /tags/{name}  github.com/yspoof/templstack/examples/links/tags.Tag  SSR+CSR
-/{$}  github.com/yspoof/templstack/examples/links.Home  SSR: //templstack:server its links take a typed and an optional parameter, which only the server writes
+/{$}  github.com/yspoof/templstack/examples/links.Home  SSR: //templstack:server it links with a typed parameter, which only the server writes, and with the address of a string, which a view does not take
   server  //templstack:server (at examples/links/app.templ:34:1)
   expr  has an expression the browser cannot run: calling links.ColorsColor, whose parameter hex has a type of the application, is not supported in a reactive expression: the link writes it with MarshalText and checks it with UnmarshalText, which run on the server only; to link to the page from the browser, give its parameter the type string or int (at examples/links/app.templ:42:17)
-  expr  has an expression the browser cannot run: parameter lang of links.Docs of type *string is not supported in a reactive expression (at examples/links/app.templ:43:17)
-  expr  has an expression the browser cannot run: parameter lang of links.Docs of type *string is not supported in a reactive expression (at examples/links/app.templ:44:17)
-pages with a view: 5 of 8; marked: 3 (todo: 0)
-  expr  on 2 pages
-  paramType  on 2 pages
-  server  on 3 pages
+  expr  has an expression the browser cannot run: taking the address of a value is not supported in a reactive expression: pointers do not travel; pass the value (at examples/links/app.templ:44:28)
+pages with a view: 6 of 8; marked: 2 (todo: 0)
+  expr  on 1 pages
+  paramType  on 1 pages
+  server  on 2 pages
 route tree examples/listeners/lan
 /p/{token}  github.com/yspoof/templstack/examples/listeners/lan/p.Page  SSR+CSR
 pages with a view: 1 of 1; marked: 0 (todo: 0)
@@ -203,23 +198,15 @@ route tree examples/params
   server  //templstack:server (at examples/params/colors/color.templ:7:1)
   paramType  parameter hex has type Hex, whose UnmarshalText runs only on the server (at examples/params/colors/color.templ:7:13)
   styleExpr  writes style={ ... }, which is removed: write { Style("STATIC", "property", value)... } (reactive or not), a constant style="…", or a class (at examples/params/colors/color.templ:9:5)
-/docs/{lang}  github.com/yspoof/templstack/examples/params.Docs  SSR: //templstack:server its optional *string parameter does not travel to a view
-  server  //templstack:server (at examples/params/docs.templ:17:1)
-  paramType  parameter lang is optional (*string): pointers do not travel (at examples/params/docs.templ:17:12)
-  expr  has an expression the browser cannot run: capturing lang of type *string is not supported in a reactive expression (at examples/params/docs.templ:19:5)
-  stmt  has a {{ }} statement the browser cannot run: pointer dereference is not supported in a reactive expression (at examples/params/docs.templ:20:13)
-  initStmt  has an initializer the browser cannot run: greeting, ok := greetings[code] takes two values from one expression, which a template cannot: load the data in a resource, whose errors are cx.Fail (at examples/params/docs.templ:22:5)
+/docs/{lang}  github.com/yspoof/templstack/examples/params.Docs  SSR+CSR
 /files/{path...}  github.com/yspoof/templstack/examples/params.Files  SSR+CSR
 /tags/{name}  github.com/yspoof/templstack/examples/params/tags.Tag  SSR+CSR
 /users/{name}  github.com/yspoof/templstack/examples/params/users/user.Profile  SSR+CSR
 /users/{name}/likes  github.com/yspoof/templstack/examples/params/users/user.Likes  SSR+CSR
 /{$}  github.com/yspoof/templstack/examples/params.Home  SSR+CSR
-pages with a view: 5 of 7; marked: 2 (todo: 0)
-  expr  on 1 pages
-  initStmt  on 1 pages
-  paramType  on 2 pages
-  server  on 2 pages
-  stmt  on 1 pages
+pages with a view: 6 of 7; marked: 1 (todo: 0)
+  paramType  on 1 pages
+  server  on 1 pages
   styleExpr  on 1 pages
 route tree examples/prefetch
 /pages/{name}  github.com/yspoof/templstack/examples/prefetch/pages.Page  SSR+CSR
