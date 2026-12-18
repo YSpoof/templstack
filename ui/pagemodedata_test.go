@@ -21,10 +21,10 @@ import (
 func markedHandler(t *testing.T, m *link.Middleware) http.Handler {
 	withRouteView(t, viewIndex)
 	withRouteMode(t, link.SSROff)
-	page := behind(m, Page(func(*http.Request) templ.Component {
+	page := behind(m, route(func(*http.Request) templ.Component {
 		dataPageRuns.Add(1)
 		return Wrap(layoutOf(shownFrame), PageRegion(text("<p>post</p>")))
-	}))
+	}, nil))
 	mux := http.NewServeMux()
 	mux.Handle("GET /posts/{id}", page)
 	mux.Handle("POST /posts/{id}", formPost(page))

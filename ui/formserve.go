@@ -50,33 +50,66 @@ type checkedKey struct{}
 
 func init() { link.FormPost = formPost }
 
-// formPost returns h behind checkForm, for the POST of a page of a route
-// tree, or behind checkData for a page data request (pagedata.go): the
-// checks run before the page's middleware, so it never sees a forged
-// submission or data request.
+// formPost returns h behind screen, for the POST of a page of a route
+// tree: the checks run before the page's middleware, so it never sees a
+// forged submission or data request. Any other POST, a page data request
+// the page does not serve included (isData), gets 405 once the page's
+// middleware handed it on, as a path that names no page gets its 404.
 func formPost(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		if isData(r) {
-			if checkData(rw, r) {
-				h.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), dataKey{}, entered(r))))
-			}
+		if r = screen(rw, r); r == nil {
 			return
 		}
-		f, ok := checkForm(rw, r)
-		if !ok {
-			return
+		_, data := r.Context().Value(dataKey{}).(*http.Request)
+		_, answered := r.Context().Value(answerKey{}).(routeAnswerOf) // the route handler's own answer, as the 308 of the other form
+		if _, form := r.Context().Value(checkedKey{}).(*form); !form && !(data && isData(r)) && !answered {
+			r = routeAnswer(r, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { methodNotAllowed(rw, "GET, HEAD") }))
 		}
-		ctx := context.WithValue(r.Context(), checkedKey{}, f)
-		if f.refreshes().resources != nil {
-			// The request its riding reads are built from (resourceride.go).
-			ctx = context.WithValue(ctx, formEnteredKey{}, entered(r))
-		}
-		h.ServeHTTP(rw, r.WithContext(ctx))
+		h.ServeHTTP(rw, r)
 	})
 }
 
-// checkForm answers a POST that is no acceptable form submission and
-// reports whether r passed: 405 without _form, 403 for a request from
+// screenedKey is the key of the request context that marks a request
+// screen passed.
+type screenedKey struct{}
+
+// screen runs the checks of a POST to a route tree's URL that read no
+// application code, before any middleware, alike at a page (formPost), at
+// a path that names no page and at an endpoint behind middleware (behind),
+// so that what they answer tells none of them from another: a route tree
+// reserves the query words _form and _upload and the header
+// X-Templstack-Data on all its addresses. checkData's for a page data
+// request, once the tree serves one anywhere (dataScreened), checkForm's
+// for a form submission or an upload hook, a POST that carries _form or
+// _upload. It returns r with what passed in
+// its context, or nil once it answered; another request passes unchanged.
+func screen(rw http.ResponseWriter, r *http.Request) *http.Request {
+	r = r.WithContext(context.WithValue(r.Context(), screenedKey{}, true))
+	switch {
+	case r.Method != http.MethodPost:
+		return r
+	case dataScreened(r):
+		if !checkData(rw, r) {
+			return nil
+		}
+		return r.WithContext(context.WithValue(r.Context(), dataKey{}, entered(r)))
+	case r.URL.Query().Get(formQuery) == "" && !r.URL.Query().Has(uploadQuery):
+		return r
+	}
+	f, ok := checkForm(rw, r)
+	if !ok {
+		return nil
+	}
+	ctx := context.WithValue(r.Context(), checkedKey{}, f)
+	if f.refreshes().resources != nil {
+		// The request its riding reads are built from (resourceride.go).
+		ctx = context.WithValue(ctx, formEnteredKey{}, entered(r))
+	}
+	return r.WithContext(ctx)
+}
+
+// checkForm answers a POST with _form that is no acceptable form
+// submission and reports whether r passed: 403 for a request from
 // another site or origin (as procedures: no token and no custom header
 // needed, so a form without JavaScript passes), 412 for a submission of the
 // runtime from a page of another build (refuseStale), 400 for a _key that
@@ -100,10 +133,6 @@ func checkForm(rw http.ResponseWriter, r *http.Request) (*form, bool) {
 func checkFormRequest(rw http.ResponseWriter, r *http.Request) bool {
 	query := r.URL.Query()
 	name := query.Get(formQuery)
-	if name == "" {
-		methodNotAllowed(rw, "GET, HEAD")
-		return false
-	}
 	rw.Header().Set("Cache-Control", "no-store")
 	if crossSite(r) {
 		refuse(rw, r, formEndpoint, name, "cross-site request")
@@ -236,8 +265,7 @@ func serveForm(rw http.ResponseWriter, r *http.Request, page func(*http.Request)
 		return nil, true
 	}
 	if !named && !namesPage(r, page) {
-		http.NotFound(rw, r)
-		return nil, true
+		return r, false // the 404 page, as for the path's GET
 	}
 	if _, ok := r.URL.Query()[uploadQuery]; ok {
 		serveDirect(rw, r, f, name)

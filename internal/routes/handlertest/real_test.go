@@ -95,7 +95,8 @@ func TestRealUI(t *testing.T) {
 		{"GET", "/abc", 404, "<main>[oops 404]</main>", true},
 		{"GET", "/1/nothing", 404, "<main>[oops 404]</main>", true},
 		{"HEAD", "/1/nothing", 404, "", true},
-		{"POST", "/1/nothing", 404, "<main>[oops 404]</main>", false},
+		// A request that reads no page gets the plain 404, as from a guard's ui.ErrorPage.
+		{"POST", "/1/nothing", 404, "404 page not found\n", false},
 		// A page's URL answers POST for forms only: without _form, 405.
 		{"POST", "/1", 405, "405 method not allowed\n", false},
 	} {

@@ -327,7 +327,7 @@ one in the resource's middleware. Do not call `ui.Invalidate` in a
 resource: a visitor could make every page of a live shard or resource ask
 again, 32 times per request. A live resource's name on the connection tells
 whoever passes its middleware that it exists and when it changes; unknown,
-not live and refused names look alike. `docs/security.md` lists the checks every endpoint has.
+not live and refused names look alike. `docs/security.md` lists the checks every endpoint has, `docs/securityanswers.md` the order they run in.
 
 A POST to a page's URL with `X-Templstack-Data: 1`, the page data request
 (`docs/pageviews.md`), off until `ui.ServerNavigation(false)` turns it on, is a

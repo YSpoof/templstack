@@ -9,6 +9,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/yspoof/templstack/internal/render"
 	"github.com/yspoof/templstack/ui/internal/link"
 )
 
@@ -21,7 +22,8 @@ import (
 // a page there that fails with status (Fail): the whole document for a
 // document load, the page shown in place for a navigation in place and for
 // a view navigation (IsViewNavigation), which runs none of the page's
-// reads; the plain answer of status, as http.Error writes it, when no
+// reads, and for a page data request shaped as one where no view is, a
+// path that names no page included; the plain answer of status, as http.Error writes it, when no
 // error page renders. A request that expects no page, a page data request
 // without navigation, a form submission, and every request of a
 // resource, procedure, shard or stream's chain, gets the plain answer of
@@ -31,7 +33,12 @@ import (
 // Called from a handler behind no chain (a route's handler with no
 // middleware above it, or a middleware wrapped around Handler() inside
 // another handler that serves the request), the root directory's error page
-// renders; a request the framework does not serve panics. A chain built by
+// renders. A request the framework does not serve, as a unit test builds
+// it with httptest.NewRequest, gets the plain answer of status, the same
+// bytes as where no page is read, and the first one of the process logs at
+// WARN that it is not served by a route tree's Handler, the mistake of a
+// middleware wrapped outside Handler(): the error page itself is seen only
+// through a served request (ui/uitest). A chain built by
 // a handler generated before ErrorPage existed has no error pages: the
 // answer is the plain status, and the first such call of the process logs
 // that the tree is to be generated again. A status outside 400 to 599
@@ -45,23 +52,55 @@ func ErrorPage(w http.ResponseWriter, r *http.Request, status int) {
 	if status < 400 || status > 599 {
 		panic(fmt.Sprintf("ui.ErrorPage: status %d is not from 400 to 599", status))
 	}
+	if render.RequestFrom(r.Context()) == nil {
+		// A request built by hand, or one a middleware wrapped outside
+		// Handler() passes: the second is a mistake, told once.
+		if !unservedTold.Swap(true) {
+			slog.WarnContext(r.Context(), "ui.ErrorPage: the request is not served by a route tree's Handler, so the plain status is answered", "path", r.URL.Path)
+		}
+		plainFailure(w, status)
+		return
+	}
 	if answered(r.Context()) {
 		slog.WarnContext(r.Context(), "ui.ErrorPage: called again for a request it already answered", "path", r.URL.Path)
 		return
 	}
 	errorPages, page := callerErrorPages(r)
-	if !page || !answersPage(r) {
-		// As every plain answer of an endpoint, a form post or a page data
-		// request, also for a path that names no page, which no check ran
-		// before: one never kept, the same for a name hidden and unknown.
-		if w.Header().Get("Cache-Control") == "" {
-			w.Header().Set("Cache-Control", "no-store")
-		}
-		answerFailure(w, status)
+	if !page {
+		plainFailure(w, status)
 		return
 	}
 	AnswerWithPage(r.Context()) // a view navigation: the page, no read
-	servePage(func(*http.Request) templ.Component { return Fail(status) }, errorPages).ServeHTTP(w, r)
+	answerStatus(w, r, func(*http.Request) templ.Component { return Fail(status) }, status, errorPages)
+}
+
+// answerStatus answers r with page, which fails with status, inside its
+// error pages, as ErrorPage does and a path that names no page does: the
+// page for a request that reads one (answersPage), in place, as a view
+// navigation gets it (serveViewNavigation), for a page data request shaped
+// as one, whether its route has a view or not, so the answer tells no
+// page; the plain answer of status for any other.
+func answerStatus(w http.ResponseWriter, r *http.Request, page func(*http.Request) templ.Component, status int, errorPages link.ErrorPages) {
+	switch {
+	case !answersPage(r):
+		plainFailure(w, status)
+	case IsDataRequest(r):
+		w.Header().Set("Cache-Control", "no-store")
+		answerPage(w, asNavigation(r), page, errorPages)
+	default:
+		servePage(page, errorPages).ServeHTTP(w, r)
+	}
+}
+
+// plainFailure writes the plain answer of status, as every plain answer
+// of an endpoint, a form post or a page data request, also for a path that
+// names no page, which no check ran before: one never kept, the same for a
+// name hidden and unknown.
+func plainFailure(w http.ResponseWriter, status int) {
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-store")
+	}
+	answerFailure(w, status)
 }
 
 // answeredKey is the key of the value kept for a request (OncePerRequest)
@@ -77,9 +116,12 @@ func answered(ctx context.Context) bool {
 
 // answersPage reports whether r is answered with a page, as servePage
 // tells: a view navigation, or a GET or HEAD that is no page data request.
+// A page data request with the headers of a view navigation is answered
+// with one wherever its route has no view, a path that names no page
+// included.
 func answersPage(r *http.Request) bool {
 	if IsDataRequest(r) {
-		return viewNavigation(r)
+		return navigates(r) && r.Header.Values(frameHeader) != nil
 	}
 	return r.Method == http.MethodGet || r.Method == http.MethodHead
 }
@@ -118,6 +160,10 @@ func callerErrorPages(r *http.Request) (link.ErrorPages, bool) {
 	}
 	return nil, false
 }
+
+// unservedTold is set once ErrorPage logged a request the framework does
+// not serve.
+var unservedTold atomic.Bool
 
 // oldChainTold is set once ErrorPage logged a chain of an old generated
 // handler.

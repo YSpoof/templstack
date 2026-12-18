@@ -23,7 +23,7 @@ func TestMiddlewareScenarios(t *testing.T) {
 		"imported for its procedures": "\t_ " + pkg + `/admin/jobs"`,
 		"page behind its chain":       `templstackPage(templstackMux, "GET /admin", true, templstackui.Behind(templstackM_admin, templstackui.Route(`,
 		"bare page keeps middleware":  `templstackPage(templstackMux, "GET /admin/print", true, templstackui.Behind(templstackM_admin, templstackui.Route(`,
-		"endpoint inside protection":  `templstackMux.Handle("POST /admin/export", templstackui.RouteProtect(templstackui.Behind(templstackM_admin, http.HandlerFunc(`,
+		"protection inside the chain": `templstackMux.Handle("POST /admin/export", templstackui.Behind(templstackM_admin, templstackui.RouteProtect(http.HandlerFunc(`,
 		"safe endpoint behind chain":  `templstackMux.Handle("GET /admin/feed", templstackui.Behind(templstackM_admin, http.HandlerFunc(`,
 		"group guarding pages":        `templstackPage(templstackMux, "GET /dashboard", true, templstackui.Behind(templstackM_staff, templstackui.Route(`,
 		"value converted in chain":    "templstackPage(templstackMux, \"GET /{team}\", true, templstackui.Behind(templstackM_team, templstackui.Route(func(templstackR *http.Request) templstackc.Component {\n\t\ttemplstackP1, templstackOK := templstackString(",

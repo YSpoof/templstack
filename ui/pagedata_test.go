@@ -65,10 +65,10 @@ func withPageData(tb testing.TB) {
 func dataHandler(t *testing.T, m *link.Middleware) http.Handler {
 	withRouteView(t, "uiDataTest.page")
 	withPageData(t)
-	page := behind(m, Page(func(*http.Request) templ.Component {
+	page := behind(m, route(func(*http.Request) templ.Component {
 		dataPageRuns.Add(1)
 		return text("<p>post</p>")
-	}))
+	}, nil))
 	mux := http.NewServeMux()
 	mux.Handle("GET /posts/{id}", page)
 	mux.Handle("POST /posts/{id}", formPost(page))

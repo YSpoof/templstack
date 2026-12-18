@@ -1,0 +1,10 @@
+package posts
+
+// New is the page for /admin/posts/new: the form Create.
+//
+//templstack:page
+templ New() {
+	<form { Create.Attrs()... }>
+		<input name="Title"/>
+	</form>
+}

@@ -25,7 +25,7 @@ type seen struct {
 // onceKey is the key of membership's OncePerRequest.
 type onceKey struct{}
 
-// membership is a middleware under test, of the kind docs/testing.md
+// membership is a middleware under test, of the kind docs/testingguards.md
 // shows: an anonymous visitor gets ui.ErrorPage 404; a member is the
 // viewer, gets the cookie seen, and a view navigation is answered with the
 // whole page.
@@ -50,7 +50,7 @@ func membership(s *seen) func(http.Handler) http.Handler {
 }
 
 // handing returns mw with what it hands on recorded in *handed: the
-// recorder closure docs/testing.md shows.
+// recorder closure docs/testingguards.md shows.
 func handing(mw func(http.Handler) http.Handler, handed **http.Request) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { *handed = r; next.ServeHTTP(w, r) }))

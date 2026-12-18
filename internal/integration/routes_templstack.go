@@ -52,36 +52,72 @@ func Handler() http.Handler {
 			return
 		}
 		escaped := r.URL.EscapedPath()
-		canonical := templstackCanonical(escaped)
-		form, served, route := templstackForm(templstackMux, r.Method, canonical)
-		if form != escaped {
-			status := http.StatusPermanentRedirect
-			if canonical != escaped {
-				status = http.StatusTemporaryRedirect
-			}
-			unescaped, _ := url.PathUnescape(form) // valid: the escaped path was
-			templstackui.RouteRedirect(w, r, (&url.URL{Path: unescaped, RawPath: form, RawQuery: r.URL.RawQuery}).String(), status)
+		if canonical := templstackCanonical(escaped); canonical != escaped {
+			// Another spelling of the path, whatever it names.
+			templstackui.RouteRedirect(w, r, templstackTo(canonical, r), http.StatusTemporaryRedirect)
 			return
 		}
 		if templstackAsset(escaped) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
+		form, served, route := templstackForm(templstackMux, r.Method, escaped)
 		if route == nil {
 			templstackMissing(r).ServeHTTP(w, r)
 			return
 		}
+		in := r
 		if served != escaped {
-			// The slash form of a route that answers both: served without
-			// the slash, the address as sent kept for templstackForms.
+			// The slash form of a route that answers both, or the other form
+			// of a page's address: served without the slash, or with it, the
+			// address as sent kept for templstackForms.
 			u := *r.URL
 			u.Path, _ = url.PathUnescape(served) // valid: the escaped path was
 			u.RawPath = served
-			r = r.WithContext(templstackctx.WithValue(r.Context(), templstackSent{}, r.URL))
-			r.URL = &u
+			in = r.WithContext(templstackctx.WithValue(r.Context(), templstackSent{}, r.URL))
+			in.URL = &u
 		}
-		templstackMux.ServeHTTP(w, r)
+		answer, pattern := templstackMux.Handler(in)
+		switch {
+		case form != escaped:
+			// The other form of a page's address.
+			to := templstackTo(form, r)
+			answer = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				templstackui.RouteRedirect(w, r, to, http.StatusPermanentRedirect)
+			})
+		case pattern != "":
+			templstackMux.ServeHTTP(w, in)
+			return
+		}
+		// The other form's 308, or the mux's 405 for a method no pattern of
+		// the path takes, behind the route's own middleware.
+		templstackAnswer(templstackMux, w, in, answer)
 	})
+}
+
+// templstackAnswer answers r, whose path the mux serves a route under, with
+// h once that route's middleware handed it on (RouteAnswer): r goes through
+// the mux under the first method templstackMatch looks the route up with,
+// so its pattern and path values are the route's, and the middleware sees
+// r's own method; a path no method finds a route for is not found.
+func templstackAnswer(mux *http.ServeMux, w http.ResponseWriter, r *http.Request, h http.Handler) {
+	for _, m := range []string{r.Method, "GET", "POST"} {
+		marked := templstackui.RouteAnswer(r, h)
+		marked.Method = m
+		if _, pattern := mux.Handler(marked); pattern != "" {
+			mux.ServeHTTP(w, marked)
+			return
+		}
+	}
+	templstackMissing(r).ServeHTTP(w, r) // no route after all: the path names nothing
+}
+
+// templstackTo returns the address p, a canonical escaped path, with the
+// raw query of r: a path-absolute reference, never a copy of the request
+// URL, which a proxy-style request line gives a scheme and host.
+func templstackTo(p string, r *http.Request) string {
+	unescaped, _ := url.PathUnescape(p) // valid: the escaped path was
+	return (&url.URL{Path: unescaped, RawPath: p, RawQuery: r.URL.RawQuery}).String()
 }
 
 // Serves reports whether the tree has something of its own for r's path (a
@@ -110,55 +146,55 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
-	templstackPage(templstackMux, "GET /account", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	templstackPage(templstackMux, "GET /account", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_account.Layout(), templstackui.PageRegion(templstackr_account.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /account/settings", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /account/settings", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_account.Layout(), templstackui.PageRegion(templstackr_account.Settings())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
+	})))
 	templstackPage(templstackMux, "GET /admin", true, templstackui.Behind(templstackM_admin, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_admin.Layout(), templstackui.PageRegion(templstackr_admin.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
 	})))
-	templstackMux.Handle("POST /admin/export", templstackui.RouteProtect(templstackui.Behind(templstackM_admin, http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
+	templstackMux.Handle("POST /admin/export", templstackui.Behind(templstackM_admin, templstackui.RouteProtect(http.HandlerFunc(func(templstackW http.ResponseWriter, templstackR *http.Request) {
 		templstackr_admin.Export(templstackW, templstackR)
 	}))))
-	templstackPage(templstackMux, "GET /counter", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	templstackPage(templstackMux, "GET /counter", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Counters()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /loading", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /loading", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_loading.Index()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /loading/slow", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /loading/slow", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_loading.Slow()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /notes", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /notes", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_notes.Layout(), templstackui.PageRegion(templstackr_notes.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /notes/edit", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /notes/edit", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_notes.Layout(), templstackui.PageRegion(templstackr_notes.Edit())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /posts", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /posts", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackui.PageRegion(templstackr_posts.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_posts, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /posts/{id}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /posts/{id}", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		templstackP1, templstackOK := templstackInt(templstackR.PathValue("id"))
 		if !templstackOK {
 			return templstackui.NoPage()
@@ -166,77 +202,77 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_posts.Layout(), templstackui.PageRegion(templstackr_posts.Post(templstackP1))))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_posts, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /print", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /print", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Document(templstackui.PageRegion(Print()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /profile", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /profile", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(profile()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /search", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /search", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Search()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /searching", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /searching", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Searching()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /signin", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /signin", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(SignIn()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /signup", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /signup", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(SignUp()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /staff", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /staff", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(templstackr_staff.Index()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_staff, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /staff/admin", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /staff/admin", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_staff__admin.Layout(), templstackui.PageRegion(templstackr_staff__admin.Index())))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE_staff, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /stream", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /stream", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Stream()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /styled", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /styled", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Styled()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /theme", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /theme", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Theme()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /todos", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /todos", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Todos()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /upload", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /upload", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Upload()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
-	templstackPage(templstackMux, "GET /{$}", true, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+	})))
+	templstackPage(templstackMux, "GET /{$}", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(Home()))
 	}, func(templstackR *http.Request, templstackStatus int) []func() templstackc.Component {
 		return templstackErrors(templstackSegments(templstackR), templstackStatus, templstackE)
-	}))
+	})))
 	return templstackMux
 })
 

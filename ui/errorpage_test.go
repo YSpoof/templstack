@@ -240,8 +240,9 @@ func TestErrorPageWhereNoPageIsRead(t *testing.T) {
 
 // Requirement "A middleware answers with the error page": behind no chain,
 // a request of a route tree gets the root's error page; one of no tree the
-// plain status; a request the framework does not serve, or a status outside
-// 400 to 599, panics.
+// plain status; a request the framework does not serve, as a unit test
+// builds it, the plain status too, its helpers telling by its headers; a
+// status outside 400 to 599 panics.
 func TestErrorPageBehindNoChain(t *testing.T) {
 	inTreeWith := func(pages link.ErrorPages) http.Handler {
 		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -259,10 +260,27 @@ func TestErrorPageBehindNoChain(t *testing.T) {
 	if rw := getPage(inTreeWith(nil), "/x", nil); rw.Code != http.StatusUnauthorized || rw.Body.String() != "Unauthorized\n" {
 		t.Errorf("in no tree: %d\n%s", rw.Code, rw.Body)
 	}
+	for _, c := range []struct {
+		header []string
+		data   bool
+	}{{nil, false}, {[]string{navigateHeader, "1"}, false}, {[]string{dataHeader, "1", navigateHeader, "1", frameHeader, "f"}, true}} {
+		r := httptest.NewRequest(http.MethodGet, "/x", nil)
+		if c.data {
+			r.Method = http.MethodPost
+		}
+		errHeaders(c.header...)(r)
+		rw := httptest.NewRecorder()
+		ErrorPage(rw, r, http.StatusNotFound)
+		if rw.Code != http.StatusNotFound || rw.Body.String() != "404 page not found\n" || rw.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("built by hand, %v: %d %v %q", c.header, rw.Code, rw.Header(), rw.Body)
+		}
+		if IsViewNavigation(r) || IsNavigation(r) != (len(c.header) == 2) || IsDataRequest(r) {
+			t.Errorf("built by hand, %v: view %t, navigation %t, data %t", c.header, IsViewNavigation(r), IsNavigation(r), IsDataRequest(r))
+		}
+	}
 	for status, want := range map[int]string{
-		http.StatusNotFound: "ui.ErrorPage: the context belongs to no request the framework serves",
-		399:                 "ui.ErrorPage: status 399 is not from 400 to 599",
-		600:                 "ui.ErrorPage: status 600 is not from 400 to 599",
+		399: "ui.ErrorPage: status 399 is not from 400 to 599",
+		600: "ui.ErrorPage: status 600 is not from 400 to 599",
 	} {
 		func() {
 			defer func() {
@@ -330,5 +348,21 @@ func TestErrorPageIndirectForm(t *testing.T) {
 	}
 	if r := resourceRuns.Load() - reads; r != 0 {
 		t.Errorf("reads %d run", r)
+	}
+}
+
+// A request without the framework's request record, as a middleware
+// wrapped outside a tree's Handler() passes it, gets the plain status, and
+// the process logs the cause once, at WARN.
+func TestErrorPageOutsideATreeWarnsOnce(t *testing.T) {
+	unservedTold.Store(false)
+	t.Cleanup(func() { unservedTold.Store(false) })
+	log := captureCallLog(t)
+	for range 2 {
+		ErrorPage(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/x", nil), http.StatusNotFound)
+	}
+	const want = "ui.ErrorPage: the request is not served by a route tree's Handler, so the plain status is answered"
+	if got := log.String(); strings.Count(got, want) != 1 || !strings.Contains(got, "level=WARN") {
+		t.Errorf("log:\n%s", got)
 	}
 }

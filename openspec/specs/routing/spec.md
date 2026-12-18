@@ -1278,8 +1278,13 @@ leave layouts out, never middleware.
 
 ### Requirement: Middleware of endpoints
 An endpoint below a directory with middleware SHALL be served behind it. For
-an endpoint with cross-origin protection, the protection SHALL run first, so a
-refused cross-site request never reaches the middleware.
+an endpoint with cross-origin protection, the protection SHALL run behind the
+middleware and before the endpoint's function, so a guard answers a
+cross-site request first and a refused one never reaches the function. Every
+address of a route tree, an endpoint's with or without middleware, open or
+not, SHALL reserve the query words `_form` and `_upload` and the header
+`X-Templstack-Data`: a request that carries one SHALL be checked as a form
+post, upload hook or page data request before any middleware.
 
 #### Scenario: Endpoint behind middleware
 - **WHEN** `admin/export.go` holds `//templstack:handler POST` and a signed-out visitor posts to `/admin/export`
@@ -1287,7 +1292,15 @@ refused cross-site request never reaches the middleware.
 
 #### Scenario: Cross-site request
 - **WHEN** a browser posts to `/admin/export` from another site
-- **THEN** the response is 403 and the middleware does not run
+- **THEN** the middleware runs, a signed-out visitor gets its answer, a signed-in one 403, and `Export` is not called (`internal/routes/handlertest` `TestMiddlewareHandler`, `ui/uitest` `TestGuardedPageForAVisitor`)
+
+#### Scenario: The reserved words at an endpoint
+- **WHEN** a cross-site `POST` with `?_form=` reaches an open endpoint and a protected one, each with and without middleware, a page and a path that names no page
+- **THEN** each answers the form post's 403 before any middleware and no function runs; without `_form` another site's request reaches the open endpoints; a well-formed one reaches an endpoint whose answer carries no `Cache-Control` the endpoint did not set (`ui/uitest` `TestTreeReservesTheFrameworkWords`)
+
+#### Scenario: A wrong method at an endpoint without middleware
+- **WHEN** `GET`, `HEAD`, `PUT` or `get` reaches a `POST` endpoint behind no middleware, open or not
+- **THEN** the answer is 405 with `Allow: POST` and its function does not run (`ui/uitest` `TestWrongMethodAtAnEndpointWithoutAChain`)
 
 ### Requirement: Middleware of groups
 The middleware of a group SHALL cover the pages, endpoints, procedures and
@@ -1748,6 +1761,7 @@ method, with a 308 redirect to the tree's form, keeping the query: in a
 default tree a path ending in `/` (not the root) whose form without the slash
 is a page; in a slash tree a path without the final `/` that is a page that
 is not file-like. The root `/` and unknown paths SHALL NOT be redirected.
+The redirect SHALL come behind the page's own middleware.
 
 #### Scenario: Slash tree, page without the slash
 - **WHEN** a slash tree has the page `/about` and `GET /about?x=1` is requested
@@ -1765,17 +1779,26 @@ is not file-like. The root `/` and unknown paths SHALL NOT be redirected.
 - **WHEN** `GET /` is requested of a slash tree
 - **THEN** the root page renders without a redirect
 
-### Requirement: One redirect for spelling and form
-The form step SHALL apply to the canonical spelling, so a request gets one
-redirect to the final address: 307 when the spelling changed, with or
-without a form change, 308 when only the form changed. A path holding an
-encoded slash or an encoded dot segment SHALL never be redirected by the
-form step. A `GET` or `HEAD` of the runtime's navigation in place SHALL get
-the framework's redirect answer to the same address.
+#### Scenario: Under a guard
+- **WHEN** the guard of `admin` answers a visitor with `ui.ErrorPage(w, r, 404)` and that visitor asks `/admin` of a slash tree whose page is `/admin/`
+- **THEN** the answer is the one of `/admin/nothing`, not the 308; a visitor the guard admits gets the 308 (`ui/uitest` `TestErrorPageSlashRedirectBehindTheGuard`)
+
+#### Scenario: A group's page
+- **WHEN** `GET /dashboard/` is sent to a default tree whose page `/dashboard` is in group `staff`, beside a parameter directory `/{team}` with middleware
+- **THEN** the middleware of `staff` runs, not that of `{team}` (`internal/routes/handlertest` `TestMiddlewareHandler`)
+
+### Requirement: The spelling's redirect before the form's
+The handler SHALL redirect another spelling of any path to its canonical
+spelling with 307 before any middleware, whatever the path names, and apply
+the form step to the canonical spelling only: a path in another spelling and
+the other form takes a 307, then a 308. A path holding an encoded slash or an
+encoded dot segment SHALL never be redirected by the form step. A `GET` or
+`HEAD` of the runtime's navigation in place SHALL get the framework's
+redirect answer to the same address.
 
 #### Scenario: Wrong spelling and wrong form
 - **WHEN** `GET /%61bout` is sent to a slash tree with the page `/about`
-- **THEN** the response is one 307 redirect to `/about/`
+- **THEN** the response is a 307 redirect to `/about`, whose answer is the 308 to `/about/` (`internal/routes/handlertest` `TestSlashForm`)
 
 #### Scenario: Navigation in place
 - **WHEN** the runtime fetches `/about` for navigation in place from a slash tree
@@ -1990,11 +2013,19 @@ a real guard's call SHALL NOT be reached there.
 
 #### Scenario: A view navigation to no page in a slash tree
 - **WHEN** either guard of that tree answers a view navigation to `/admin/nothing/`, which names no page and so has no view
-- **THEN** the answer is the mux's plain 404 `Not Found`, not viewed (`ui/uitest` `TestErrorPageViewNavigationToNoPageInASlashTree`)
+- **THEN** the answer is the one to a view navigation to the page `/admin/`: 404 with the guard's error page in place, not viewed (`ui/uitest` `TestErrorPageViewNavigationToNoPageInASlashTree`)
+
+#### Scenario: The slash redirect behind the guard
+- **WHEN** admin's guard answers with `ui.ErrorPage` and the address `/admin` is asked without the slash
+- **THEN** the answer is the guard's, the one of `/admin/nothing`, on a document load and a navigation in place (`ui/uitest` `TestErrorPageSlashRedirectBehindTheGuard`)
 
 #### Scenario: The slash redirect comes first
-- **WHEN** admin's guard answers with `ui.ErrorPage` and the address `/admin` is asked without the slash
-- **THEN** the answer is the redirect to `/admin/` (308 for a document load; 204 with the redirect to `/admin/` for a navigation in place), as for an unguarded page, and no error page shows for it (`ui/uitest` `TestErrorPageSlashRedirectComesFirst`)
+- **WHEN** admin's guard hands the request on and the address `/admin` is asked without the slash
+- **THEN** the answer is the redirect to `/admin/` (308 for a document load; 204 with the redirect to `/admin/` for a navigation in place), before any page renders (`ui/uitest` `TestErrorPageSlashRedirectBehindTheGuard`)
+
+#### Scenario: A request built by hand
+- **WHEN** `ui.ErrorPage` is called with a request the framework does not serve, as `httptest.NewRequest` builds it
+- **THEN** the answer is the plain status, as `http.Error` writes it, with `Cache-Control: no-store`, and nothing panics (`ui` `TestErrorPageBehindNoChain`)
 
 #### Scenario: A HEAD request
 - **WHEN** admin's middleware answers a `HEAD` request of a page of its directory with `ui.ErrorPage(w, r, 404)`
@@ -2159,3 +2190,27 @@ it SHALL NOT decide access.
 #### Scenario: Each kind of page request
 - **WHEN** a middleware of the page's chain records it for a document load, a `GET` and a `HEAD` navigation, a page data request and a view navigation
 - **THEN** it is true for the two navigations alone (`ui` `TestIsDataRequestAndViewNavigation`)
+
+### Requirement: A guarded page answers as a path that names no page
+Under a directory whose middleware answers a visitor with
+`ui.ErrorPage(w, r, 404)`, a page's or an endpoint's address SHALL answer that
+visitor as an address that names no page: the same status, body and headers
+but `Date`, for every kind of request, well formed or not. Checks that read no
+application code SHALL run before any middleware; answers of the route
+handler SHALL come behind the route's own chain.
+
+#### Scenario: Every kind of request, every flaw
+- **WHEN** an anonymous visitor sends a document load, `HEAD`, a navigation in place, a page data request, a view navigation, a form post, an upload hook, or `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS` without a marker, well formed or with a wrong body type, an empty or oversized body, a foreign `Origin`, `Sec-Fetch-Site: cross-site`, no `X-Templstack-Request` or another build, to `/admin/posts/new` and to `/admin/nothing`, to `/admin/posts/123` and to `/admin/posts/123/x`, to the other form or another spelling of each
+- **THEN** both answers are the same, with `ui.ServerNavigation` on and off, in a tree with and without the final slash (`ui/uitest` `TestGuardedPageAnswersAsNoPage`)
+
+#### Scenario: A group, nested guards, a parameter directory, an endpoint
+- **WHEN** the same requests reach a page of a guarded group and a path beside it, a page under an outer middleware that passes and an inner guard and a path below it, a page of a guarded parameter directory and a path below it, and an endpoint of a guarded directory and a path beside it
+- **THEN** each pair answers alike (`ui/uitest` `TestGuardedPageAnswersAsNoPage`)
+
+#### Scenario: A visitor the guard admits
+- **WHEN** a signed-in visitor asks the same addresses
+- **THEN** the page answers 200, another method 405 with `Allow`, the other form 308 (as written to a submission of the runtime), another spelling 307, a form post with a wrong body type 415, a well-formed form post to a path that names no page the plain 404, and the middleware of the page's own directory saw the request's method, the page's pattern and its path values for the 405 and the 308 (`ui/uitest` `TestGuardedPageForAVisitor`)
+
+#### Scenario: A body read by the chain
+- **WHEN** a middleware reads the whole body of any request to a page's address or to a path that names no page
+- **THEN** its read ends at 1 MiB; an endpoint's body is its own (`ui` `TestPageBodyBoundedBeforeTheChain`)

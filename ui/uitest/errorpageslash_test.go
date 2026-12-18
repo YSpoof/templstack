@@ -56,9 +56,10 @@ func TestErrorPageInASlashTree(t *testing.T) {
 	}
 }
 
-// The view navigation to a path that names no page has no view to render:
-// the plain 404 of the mux, whichever guard refuses (the tree's own 404 for
-// a navigation in place is the error page above).
+// The view navigation to a path that names no page, which has no view
+// to render, gets the guard's error page in place, as the view navigation
+// to a page of the directory does: the same answer, whichever guard
+// refuses.
 func TestErrorPageViewNavigationToNoPageInASlashTree(t *testing.T) {
 	withPageData(t)
 	base := New(t, slasherr.Handler())
@@ -66,18 +67,26 @@ func TestErrorPageViewNavigationToNoPageInASlashTree(t *testing.T) {
 	for _, guard := range []string{"root", "admin"} {
 		c := base.With(t)
 		c.Header.Set("X-Refuse", guard)
-		if a := c.ViewNavigate(from, "/admin/nothing/"); a.Status != http.StatusNotFound || a.Body != "404 page not found\n" || a.Viewed() {
-			t.Errorf("%s: %d %q", guard, a.Status, a.Body)
+		page, nothing := c.ViewNavigate(from, "/admin/"), c.ViewNavigate(from, "/admin/nothing/")
+		if nothing.Status != http.StatusNotFound || nothing.Viewed() || !strings.Contains(nothing.Body, guard+" error 404") ||
+			page.Status != nothing.Status || alikeDrawn.ReplaceAllString(page.Body, "") != alikeDrawn.ReplaceAllString(nothing.Body, "") {
+			t.Errorf("%s: %d %q\nthe page: %d %q", guard, nothing.Status, nothing.Body, page.Status, page.Body)
 		}
 	}
 }
 
-// A guard's refusal answers the address without the slash with the
-// redirect to the slash form, as an unguarded page does: the redirect comes
-// before the guard, so no error page shows for the other form.
-func TestErrorPageSlashRedirectComesFirst(t *testing.T) {
+// A guard's refusal answers the address without the slash as a path that
+// names no page: the redirect to the slash form comes behind the guard,
+// as a path's 404 does; a request the guard hands on gets it.
+func TestErrorPageSlashRedirectBehindTheGuard(t *testing.T) {
 	c := New(t, slasherr.Handler())
 	c.Header.Set("X-Refuse", "admin")
+	for _, pair := range [][2]*Answer{{c.Get("/admin"), c.Get("/admin/nothing")}, {c.Navigate("/admin"), c.Navigate("/admin/nothing")}} {
+		if a, want := pair[0], pair[1]; a.Status != http.StatusNotFound || alikeDrawn.ReplaceAllString(a.Body, "") != alikeDrawn.ReplaceAllString(want.Body, "") {
+			t.Errorf("refused: %d %v %q", a.Status, a.Header, a.Body)
+		}
+	}
+	c.Header.Del("X-Refuse")
 	if a := c.Get("/admin"); a.Status != http.StatusPermanentRedirect || a.Header.Get("Location") != "/admin/" {
 		t.Errorf("document load: %d %v", a.Status, a.Header)
 	}

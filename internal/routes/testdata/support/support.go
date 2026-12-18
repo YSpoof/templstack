@@ -4,6 +4,7 @@
 package support
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"runtime"
@@ -69,6 +70,24 @@ func RouteNotFound(errorPages func(*http.Request, int) []func() templ.Component)
 	return Route(func(*http.Request) templ.Component { return noPage }, errorPages)
 }
 
+// answerKey is the key of the request context that holds the answer of
+// RouteAnswer.
+type answerKey struct{}
+
+// answer is what RouteAnswer marks a request with: the handler that
+// answers it and the method it was sent with.
+type answer struct {
+	h      http.Handler
+	method string
+}
+
+// RouteAnswer returns r marked to be answered with h once the middleware
+// of its route (Behind) handed it on, with r's method, as the real one
+// does.
+func RouteAnswer(r *http.Request, h http.Handler) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), answerKey{}, answer{h, r.Method}))
+}
+
 // NoPage is what a page function returns when the path names no page.
 func NoPage() templ.Component { return noPage }
 
@@ -129,14 +148,16 @@ func Pages(part string) []string {
 	return out
 }
 
-// FormPost answers a POST without the query parameter _form with 405, as
-// the real one does, and serves any other with h.
+// FormPost answers a POST without the query parameter _form with 405
+// behind the page's middleware, as the real one does, and serves any other
+// with h.
 func FormPost(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("_form") == "" {
-			w.Header().Set("Allow", "GET, HEAD")
-			http.Error(w, "405 method not allowed", http.StatusMethodNotAllowed)
-			return
+		if _, answered := r.Context().Value(answerKey{}).(answer); !answered && r.URL.Query().Get("_form") == "" {
+			r = RouteAnswer(r, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Allow", "GET, HEAD")
+				http.Error(w, "405 method not allowed", http.StatusMethodNotAllowed)
+			}))
 		}
 		h.ServeHTTP(w, r)
 	})
@@ -237,12 +258,27 @@ func ChainErrorPages(m *Middleware, _ func(*http.Request, int) []func() templ.Co
 	return m
 }
 
-// Behind returns h behind m's middleware, outermost first; for nil m, h.
+// Behind returns h behind m's middleware, outermost first. A request
+// RouteAnswer marked runs the middleware with the method it was sent with,
+// then gets its answer instead of h.
 func Behind(m *Middleware, h http.Handler) http.Handler {
+	inner := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a, ok := r.Context().Value(answerKey{}).(answer); ok {
+			a.h.ServeHTTP(w, r)
+			return
+		}
+		h.ServeHTTP(w, r)
+	}))
 	for ; m != nil; m = m.parent {
 		for _, mw := range slices.Backward(m.own) {
-			h = mw(h)
+			inner = mw(inner)
 		}
 	}
-	return h
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a, ok := r.Context().Value(answerKey{}).(answer); ok && a.method != r.Method {
+			r = r.WithContext(r.Context())
+			r.Method = a.method
+		}
+		inner.ServeHTTP(w, r)
+	})
 }

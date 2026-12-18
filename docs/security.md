@@ -21,8 +21,8 @@ file, `/_templstack/exprs.js` of its handler (a program without route trees
 serves one for the whole program), which anyone can fetch, as that handler's
 `/_templstack/pages.js` too: it lists every page pattern of the tree, also of
 pages behind authentication, and `!` entries for endpoints a page pattern
-covers. The 308 of a page's other form is answered before middleware too
-(`docs/routing.md`, Trailing slash). [`internal/render/payload.go`,
+covers. A guarded page's answers tell no more than that list: they are a
+path's that names no page (`docs/securityanswers.md`). [`internal/render/payload.go`,
 `table.go`, `ui/assets.go`]
 
 A block, an `if`, `for` or `switch` the browser renders again
@@ -237,49 +237,12 @@ aborts the connection, as for a wrapper around `Handler()`. Middleware compare
 as functions when two chains are matched: the generated handler passes the
 declared functions of the directive.
 
-A refused name and an unknown name answer alike. A guard that answers
-`ui.ErrorPage(w, r, http.StatusNotFound)` (or `http.NotFound`) for a
-procedure, resource, shard, stream, form or upload hook of its directory, a
-procedure, shard, stream or form that fails with `cx.Fail(404)` or
-`@ui.Fail(404)` at its endpoint (not a resource, whose request answers 200
-with `[404]` for that set, which only a visitor its guard let through sees),
-and a page data request or form post refused on a path that names no page,
-get the status, body (`404 page not found`) and headers (`Content-Type`,
-`X-Content-Type-Options`, `Cache-Control: no-store`) of a name nothing
-declares: every plain 404 is `http.NotFound`'s [`ui/fail.go`,
-`ui/notfoundalike_test.go`: `TestRefusedNameAnswersAsUnknown`]. That covers
-the framework's bytes only. What the application adds is its own: the time its
-chain takes, and any header a middleware before the guard sets (a session's
-`Set-Cookie`, a `Vary`), which an unknown name, served by no chain, never gets;
-a guard that must hide a name answers before such middleware or keeps it
-quiet. A guard's own `http.NotFound` on a page's `GET` lacks the page's
-`Cache-Control`, which the framework sets once the chain ran: answer
-`ui.ErrorPage`.
-
-A malformed request tells no name either. Every endpoint that addresses a
-declaration by name (procedure, resource, shard, stream, form post, upload
-hook) checks in four steps: (1) what reads no declaration, for any name,
-known or not: the method (405), `X-Templstack-Request`, the site and the
-origin (403), the build (412), the body's type (415: JSON, or for a form
-URL-encoded or multipart), a form's `_key` and an upload hook's `_upload`
-(400); (2) the name: the one plain 404 for a name nothing declares, or one
-this handler does not serve, or a form or upload hook posted at a page whose
-chain does not include the chain of the form's directory, answered before any
-middleware of that page runs [`ui/formplace_test.go`:
-`TestFormNameBehindAnotherPage`]; (3) the declaration's chain, where a guard
-refuses (`ui.ErrorPage(w, r, 404)`, a 401, a redirect), for a form the page's
-chain, which includes it; (4) what depends on
-the declaration: a form's own body type (415: multipart for a form with a
-file field, URL-encoded for another), the body's size and arguments (413,
-400), an upload hook's tokens (400), the function. The body is bounded before
-step 3 (1 MiB; a form's limit for a body of its own type), so a middleware that
-reads it reads no more [`ui/endpointbound_test.go`]. A refused visitor never
-reaches step 4, so a name
-whose guard answers 404 answers every request, well formed or not, as a name
-nothing declares, and a guard that answers 401 answers 401 there; only a
-visitor the guard lets through learns what the declaration accepts
-[`ui/namesalike_test.go`: `TestDeclaredNameAnswersBadRequestsAsUnknown`]. A
-name's existence is no secret by itself; what it lets a visitor do is.
+A refused name and an unknown name answer alike, and so do a guarded page and
+a path that names no page, malformed requests included: `docs/securityanswers.md`,
+Refused names, unknown names and pages. A directory's middleware sees every
+method and both slash forms of its pages' addresses, with the page's pattern
+and path values and a body bounded at 1 MiB, an endpoint's body unbounded
+(`docs/middleware.md`); a guard needs no match on the path.
 
 A procedure's call policy (`ui.Drop`, `ui.Latest`, `ui.Queue`) is applied by
 the runtime in one page; the server serves every call it receives. Another

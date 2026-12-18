@@ -23,13 +23,81 @@ import (
 // 404. A function that returns nil, because the layouts cannot take the
 // path's parameters, is passed over.
 func route(page func(r *http.Request) templ.Component, errorPages link.ErrorPages) http.Handler {
-	return servePage(page, errorPages)
+	return routed{Handler: answering(servePage(page, errorPages))}
 }
 
-// routeNotFound serves a path that names no page of a route tree: an error
-// page of errorPages with status 404, as route does for noPage.
+// routeNotFound serves a path that names no page of a route tree as a
+// guard's ErrorPage with 404 answers it (answerStatus): an error page of
+// errorPages for a request that reads a page, the plain 404 for one that
+// reads none, so a page a guard refuses and a path that names no page
+// answer alike, also where they are behind different chains, as a group's
+// page and a path beside it. The checks of a page's POST run first, unless
+// behind ran them before the chain (screen).
 func routeNotFound(errorPages link.ErrorPages) http.Handler {
-	return servePage(func(*http.Request) templ.Component { return noPage }, errorPages)
+	noPages := func(*http.Request) templ.Component { return noPage }
+	return routed{Handler: answering(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if _, screened := r.Context().Value(screenedKey{}).(bool); !screened {
+			if r = screen(rw, r); r == nil {
+				return
+			}
+		}
+		answerStatus(rw, r, noPages, http.StatusNotFound, errorPages)
+	})), missing: true}
+}
+
+// routed is the handler of a route tree's page (route), or of a path that
+// names no page (routeNotFound, missing), which behind serves after the
+// checks of a page's POST (screen).
+type routed struct {
+	http.Handler
+	missing bool
+}
+
+// answerKey is the key of the request context that holds the answer of the
+// route handler (routeAnswer).
+type answerKey struct{}
+
+// routeAnswerOf is the answer of the route handler a request carries: the
+// handler that writes it, and the method the request was sent with.
+type routeAnswerOf struct {
+	h      http.Handler
+	method string
+}
+
+// routeAnswer returns r marked to be answered with h once the chain of its
+// route handed it on (answering), with r's method: the route handler may
+// look the route up under another (sentMethod).
+func routeAnswer(r *http.Request, h http.Handler) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), answerKey{}, routeAnswerOf{h, r.Method}))
+}
+
+// sentMethod returns r with the method it was sent with, when the route
+// handler marked it with an answer (routeAnswer).
+func sentMethod(r *http.Request) *http.Request {
+	a, ok := r.Context().Value(answerKey{}).(routeAnswerOf)
+	if !ok || a.method == r.Method {
+		return r
+	}
+	r = r.WithContext(r.Context())
+	r.Method = a.method
+	return r
+}
+
+// answering returns h, which serves a request that carries no answer of the
+// route handler; one that carries one gets that answer, a redirect of it
+// written as it is (redirectWriter).
+func answering(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		a, ok := r.Context().Value(answerKey{}).(routeAnswerOf)
+		if !ok {
+			h.ServeHTTP(rw, r)
+			return
+		}
+		if t, ok := r.Context().Value(targetKey{}).(*target); ok {
+			t.answered.Store(true)
+		}
+		a.h.ServeHTTP(rw, r)
+	})
 }
 
 // noPage and skipped are markers that servePage recognizes by identity.
@@ -58,6 +126,7 @@ func init() {
 	link.RegisterScript = registerScript
 	link.Route = route
 	link.RouteNotFound = routeNotFound
+	link.RouteAnswer = routeAnswer
 	link.NoPage = noPage
 	link.Protect = routeProtect
 }

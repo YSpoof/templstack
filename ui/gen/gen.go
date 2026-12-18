@@ -154,6 +154,17 @@ func RouteRedirect(w http.ResponseWriter, r *http.Request, to string, status int
 	link.RouteRedirect(w, r, to, status)
 }
 
+// RouteAnswer returns r marked to be answered with h, with r's method,
+// once the middleware of the route the route handler serves it through
+// (Behind, also with a nil chain) handed it on: the route handler's 405 for
+// a method no pattern of the path takes and its redirect to the other form
+// of a page's address. The route handler serves the marked request through
+// its mux under a method the route takes, so the middleware sees the
+// route's pattern and path values, and Behind gives it back r's method. A
+// guard so answers a page's address as it answers a path that names none.
+// A redirect of h reaches the runtime's submission as written.
+func RouteAnswer(r *http.Request, h http.Handler) *http.Request { return link.RouteAnswer(r, h) }
+
 // Middleware is the middleware chain of a directory of a route tree, which
 // Chain builds.
 type Middleware = link.Middleware
@@ -195,8 +206,12 @@ func ChainErrorPages(m *Middleware, errorPages func(r *http.Request, status int)
 }
 
 // Behind returns h behind the middleware of m, the outermost first; for a
-// nil m it returns h. The request carries the chain, so a shard placed in
-// the page renders only when its own chain ran. A redirect (3xx with
+// nil m, h behind none. Either way a request RouteAnswer marked gets the
+// method it was sent with back before the middleware, and its answer
+// instead of h after it, and an endpoint's or a path's that names no page
+// gets FormPost's checks of a request that carries _form, _upload or
+// X-Templstack-Data first, so they tell no page. The request carries the
+// chain, so a shard placed in the page renders only when its own chain ran. A redirect (3xx with
 // Location) that the middleware answers to a page fetched for navigation in
 // place becomes the redirect answer the runtime follows; a document load
 // gets it unchanged.
@@ -280,11 +295,12 @@ func Install(w http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http
 
 // FormPost returns h, a page's handler, behind the checks of a form
 // submission, for the POST the route handler registers on every page URL:
-// 405 without a _form query parameter, 403 from another site or origin, 415
-// for a body neither URL-encoded nor multipart, then 404 when _form names no
-// form. They run before the page's middleware, which h holds; Behind
-// answers 404 too, before that middleware, for a form whose directory's
-// middleware the page's does not include.
+// 403 from another site or origin, 415 for a body neither URL-encoded nor
+// multipart, then 404 when _form names no form. They run before the page's
+// middleware, which h holds, as Behind runs them for a path that names no
+// page; Behind answers 404 too, before that middleware, for a form whose
+// directory's middleware the page's does not include. A POST without a
+// _form query parameter gets 405 once that middleware handed it on.
 func FormPost(h http.Handler) http.Handler { return link.FormPost(h) }
 
 // Document is ui.Document, the framework's default document, which the

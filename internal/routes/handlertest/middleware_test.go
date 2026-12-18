@@ -49,10 +49,11 @@ func TestMiddlewareHandler(t *testing.T) {
 		{"GET", "/admin/posts/x", admin, 404, "app.Layout{app.Oops 404}", logAdmin},
 		{"GET", "/admin/posts/7", admin, 200, "app.Layout{posts.Post 7}", logAdmin},
 		// Endpoints: behind the middleware; a cross-site request is refused by
-		// the protection first.
+		// the protection behind it, before the endpoint.
 		{"POST", "/admin/export", nil, 303, "", log},
 		{"POST", "/admin/export", admin, 200, "admin.Export", logAdmin},
-		{"POST", "/admin/export", append([]string{"Sec-Fetch-Site", "cross-site"}, admin...), 403, "", nil},
+		{"POST", "/admin/export", append([]string{"Sec-Fetch-Site", "cross-site"}, admin...), 403, "", logAdmin},
+		{"POST", "/admin/export", []string{"Sec-Fetch-Site", "cross-site"}, 303, "", log},
 		{"GET", "/admin/feed", nil, 303, "", log},
 		{"GET", "/admin/feed", admin, 200, "admin.Feed", logAdmin},
 		// A group's middleware guards its pages without a segment; an unknown
@@ -62,10 +63,21 @@ func TestMiddlewareHandler(t *testing.T) {
 		{"GET", "/nothing/else", nil, 404, "app.Layout{app.Oops 404}", []string{"log", "team"}},
 		{"GET", "/about/nothing", nil, 404, "app.Layout{app.Oops 404}", log},
 		{"GET", "/", nil, 200, "app.Layout{app.Home}", log},
-		// Not behind middleware: the browser files, the mux's 405 on a page
-		// URL, the clean-path redirect.
+		// Behind the page's own middleware, a group's too: the mux's 405 on a
+		// page URL, the other form's 308.
+		{"POST", "/admin", nil, 303, "", log},
+		{"POST", "/admin", admin, 405, "", logAdmin},
+		{"PUT", "/admin/posts/7", admin, 405, "", logAdmin},
+		{"GET", "/admin/posts/7/", nil, 303, "", log},
+		{"GET", "/admin/posts/7/", admin, 308, "", logAdmin},
+		{"PUT", "/dashboard", nil, 403, "staff only\n", log},
+		{"PUT", "/dashboard", []string{"X-Staff", "1"}, 405, "", log},
+		{"GET", "/dashboard/", nil, 403, "staff only\n", log},
+		{"GET", "/dashboard/", []string{"X-Staff", "1"}, 308, "", log},
+		{"PUT", "/nothing/else", nil, 404, "app.Layout{app.Oops 404}", []string{"log", "team"}},
+		{"PUT", "/red", nil, 405, "", []string{"log", "team"}},
+		// Not behind middleware: the browser files, the clean-path redirect.
 		{"GET", "/_templstack/runtime.js", nil, 200, "assets /_templstack/runtime.js", nil},
-		{"POST", "/admin", nil, 405, "", nil},
 		{"GET", "/admin//users", nil, 307, "", nil},
 	} {
 		rec := request(h, c.method, c.path, c.header...)
@@ -75,6 +87,20 @@ func TestMiddlewareHandler(t *testing.T) {
 		}
 		if c.status == 303 && rec.Header().Get("Location") != "/signin" {
 			t.Errorf("%s %s: Location %q", c.method, c.path, rec.Header().Get("Location"))
+		}
+	}
+	// What the root's middleware sees of the 405 and the 308 of a page: the
+	// request's method, the page's pattern and its path values.
+	for _, c := range []struct{ method, path, seen string }{
+		{"GET", "/admin/posts/7", "GET GET /admin/posts/{id} 7"},
+		{"PUT", "/admin/posts/7", "PUT GET /admin/posts/{id} 7"},
+		{"GET", "/admin/posts/7/", "GET GET /admin/posts/{id} 7"},
+		{"DELETE", "/red", "DELETE GET /{team} red"},
+		{"GET", "/red/", "GET GET /{team} red"},
+		{"PUT", "/dashboard", "PUT GET /dashboard "},
+	} {
+		if rec := request(h, c.method, c.path, "X-Admin", "1", "X-Staff", "1"); rec.Header().Get("X-Seen") != c.seen {
+			t.Errorf("%s %s: %d, the middleware saw %q, want %q", c.method, c.path, rec.Code, rec.Header().Get("X-Seen"), c.seen)
 		}
 	}
 }

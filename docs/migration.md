@@ -190,7 +190,7 @@ to an exempt page reach resources that `POST /_templstack/resource/NAME` refuses
 `//templstack:middleware`, or apply to a `POST` carrying `X-Templstack-Data: 1` the rule you apply to
 `/_templstack/resource/` (`docs/pageviews.md`). Write one test per resource that reads it as an anonymous visitor,
 `c.Resource(res, args...)` of `uitest`, and expects the refusal status; `c.Resources()` lists every resource of the
-tree, so one test can cover them all (`docs/testing.md`, "Every resource refuses an anonymous visitor").
+tree, so one test can cover them all (`docs/testingguards.md`, "Every resource refuses an anonymous visitor").
 
 ## 2. The workflow
 

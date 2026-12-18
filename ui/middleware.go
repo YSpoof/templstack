@@ -419,33 +419,75 @@ func funcPackage(fn string) string {
 }
 
 // behind returns h behind the middleware of m, outermost first, which
-// generated code calls as gen.Behind for pages and endpoints; nil m returns
-// h. Every route and unknown path behind m shares m's one composition. For
+// generated code calls as gen.Behind for pages and endpoints; nil m for
+// none. A request the route handler marked with its own answer
+// (routeAnswer) runs the chain with the method it was sent with, then gets
+// that answer instead of h. Every route and unknown path behind m shares
+// m's one composition. For
 // a page fetched for navigation in place, a view navigation included, and
 // for a form submission of the runtime, a middleware's redirect becomes
-// the redirect answer. A form submission whose form m does not guard
-// (formElsewhere) answers as an unknown name before any middleware.
+// the redirect answer. A path that names no page and an endpoint, with a
+// chain or none, get the checks of a page's POST first (screenRoute), as a
+// page's POST does in formPost, so they tell neither from a page. A form
+// submission whose form m does not guard (formElsewhere) answers as an
+// unknown name before any middleware.
 func behind(m *link.Middleware, h http.Handler) http.Handler {
+	page, route := h.(routed)
+	screens := !route || page.missing // an endpoint or a path that names no page: formPost screens a page's POST
+	h = answering(h)
 	if m == nil {
-		return h
+		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			if r = screenRoute(rw, sentMethod(r), screens, !route); r != nil {
+				h.ServeHTTP(rw, r)
+			}
+		})
 	}
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r = screenRoute(rw, sentMethod(r), screens, !route); r == nil {
+			return
+		}
 		if formElsewhere(r, m) {
 			http.NotFound(rw, r)
 			return
 		}
+		// The body of a page's request, a path's that names no page, or one
+		// the route handler answers itself, bounded for the chain as a form
+		// post's and a page data request's are (screen).
+		_, form := r.Context().Value(checkedKey{}).(*form)
+		_, data := r.Context().Value(dataKey{}).(*http.Request)
+		if _, answer := r.Context().Value(answerKey{}).(routeAnswerOf); (route || answer) && !form && !data && r.Body != nil {
+			r.Body = http.MaxBytesReader(rw, r.Body, maxBody)
+		}
 		r, report := collectFailures(r)
 		defer report()
-		_, data := r.Context().Value(dataKey{}).(*http.Request)
+		t := &target{serve: h.ServeHTTP, chain: m, route: true}
 		switch {
 		case (r.Method == http.MethodGet || r.Method == http.MethodHead || data && viewNavigation(r)) && navigates(r):
 			// A view navigation (viewnav.go), checked by formPost, is a page's.
-			rw = &redirectWriter{ResponseWriter: rw, r: r, page: true}
+			rw = &redirectWriter{ResponseWriter: rw, r: r, page: true, t: t}
 		case r.Method == http.MethodPost && r.Header.Get(requestHeader) == "1": // a form submission of the runtime
-			rw = &redirectWriter{ResponseWriter: rw, r: r}
+			rw = &redirectWriter{ResponseWriter: rw, r: r, t: t}
 		}
-		runChain(rw, r, &target{serve: h.ServeHTTP, chain: m, route: true})
+		runChain(rw, r, t)
 	})
+}
+
+// screenRoute returns r through screen when screens is set and screen did
+// not run for r yet, or nil once screen answered. For an endpoint the
+// Cache-Control screen sets for its own answers is taken back once r
+// passed: the endpoint's answer carries the cache headers it sets.
+func screenRoute(rw http.ResponseWriter, r *http.Request, screens, endpoint bool) *http.Request {
+	if _, screened := r.Context().Value(screenedKey{}).(bool); !screens || screened {
+		return r
+	}
+	kept := slices.Clone(rw.Header().Values("Cache-Control"))
+	if r = screen(rw, r); r != nil && endpoint {
+		rw.Header().Del("Cache-Control")
+		if kept != nil {
+			rw.Header()["Cache-Control"] = kept
+		}
+	}
+	return r
 }
 
 // formElsewhere reports whether r is a form submission or upload hook,
@@ -536,12 +578,13 @@ func runChain(rw http.ResponseWriter, r *http.Request, t *target) {
 // target is what a request behind a chain serves once the chain handed it
 // on: serve, behind chain; route is set for a route's handler (behind), a
 // page, an endpoint or an unknown path, where ErrorPage renders a page.
-// used is set by the first run.
+// used is set by the first run; answered once the route handler's own
+// answer (answering) is written, which redirectWriter passes as written.
 type target struct {
-	serve http.HandlerFunc
-	chain *link.Middleware
-	route bool
-	used  atomic.Bool
+	serve          http.HandlerFunc
+	chain          *link.Middleware
+	route          bool
+	used, answered atomic.Bool
 }
 
 // compositionOf returns the function that composes m's middleware once and
@@ -585,7 +628,8 @@ func serveTarget(rw http.ResponseWriter, r *http.Request) {
 // The destination rule applies; a refused one is a 500, logged. Any other
 // answer passes unchanged. Document loads never get one. The handlers
 // inside never write a 3xx to a request of the runtime, so only a
-// middleware's answer is translated.
+// middleware's answer is translated; but the route handler's own redirect
+// to the other form of a page's address (answering), which passes as written.
 type redirectWriter struct {
 	http.ResponseWriter
 	r *http.Request
@@ -593,6 +637,8 @@ type redirectWriter struct {
 	// carries the page header; unset for a procedure call or a shard
 	// request.
 	page bool
+	// t is the target of a route's chain (behind), nil for an endpoint's.
+	t *target
 	// decided is set once the status is written; replaced once the
 	// answer is the translation, whose body the middleware may not add to.
 	decided, replaced bool
@@ -610,7 +656,7 @@ func (w *redirectWriter) WriteHeader(status int) {
 	w.decided = true
 	h := w.Header()
 	to := h.Get("Location")
-	if status < 300 || status > 399 || to == "" {
+	if status < 300 || status > 399 || to == "" || w.t != nil && w.t.answered.Load() {
 		w.ResponseWriter.WriteHeader(status)
 		return
 	}

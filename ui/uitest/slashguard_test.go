@@ -83,7 +83,9 @@ func noneOf(body string, allowed []string) string {
 // behind middleware the page did not run is refused (400), and every other
 // item equals the endpoint's; a frame document carries the reads sent, as
 // the endpoint answers them, and no other result. At the form without the
-// slash both get the tree's 308 to the slash form, with no data in it. For
+// slash both get the tree's 308 to the slash form, with no data in it, or
+// from a guard that refuses the visitor the answer of a path below it that
+// names no page. For
 // every visitor (anonymous, member, wrong role), page, set of reads (the
 // view's own, each resource alone) and request.
 func TestSlashTreeNeverMoreThanTheEndpoint(t *testing.T) {
@@ -115,8 +117,13 @@ func TestSlashTreeNeverMoreThanTheEndpoint(t *testing.T) {
 				nav := c.ViewNavigate(screens[p.path], p.path, reads...)
 				checkSlashFrame(t, "view navigation "+name, nav, want, values)
 				short := strings.TrimSuffix(p.path, "/")
-				for kind, a := range map[string]*Answer{"page data": c.PageData(short, reads...), "view navigation": c.ViewNavigate(screens[p.path], short, reads...)} {
-					if a.Status != http.StatusPermanentRedirect || a.Redirect() != p.path || noneOf(a.Body, nil) != "" || a.Header.Get("X-Templstack-View") != "" {
+				for kind, pair := range map[string][2]*Answer{
+					"page data":       {c.PageData(short, reads...), c.PageData(short+"/nothing", reads...)},
+					"view navigation": {c.ViewNavigate(screens[p.path], short, reads...), c.ViewNavigate(screens[p.path], short+"/nothing", reads...)},
+				} {
+					a, none := pair[0], pair[1]
+					redirected := a.Status == http.StatusPermanentRedirect && a.Redirect() == p.path
+					if !redirected && (a.Status != none.Status || a.Body != none.Body) || noneOf(a.Body, nil) != "" || a.Header.Get("X-Templstack-View") != "" {
 						t.Errorf("%s %s at %s: %d to %q %v\n%s", kind, name, short, a.Status, a.Redirect(), a.Header, a.Body)
 					}
 				}

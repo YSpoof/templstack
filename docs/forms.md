@@ -187,13 +187,14 @@ to the old path with its own status, `_form` kept in the query: with 307 or
 served; with 301, 302 or 303 it asks for the destination with GET, which
 shows the page.
 
-The checks, in order: 405 without `_form`, the cross-site check (403), the
+The checks, in order: the cross-site check (403), the
 build of a submission in place (412), a malformed `_key` (400), a body neither
 URL-encoded nor multipart (415), all for any name; 404 for an unknown form,
 or for one whose directory's middleware the page's does not include, as for
 an unknown one;
-they run before the page's middleware; then the middleware; then the page
-function (404 for a path that names no page), the form's own body type (415:
+they run before the page's middleware, also at a path that names no page, so
+they tell no page; then the middleware (405 without `_form`); then the page
+function (the 404 page for a path that names no page), the form's own body type (415:
 multipart for a form with a file field, URL-encoded for another), the body
 (413, 400), decoding, the function. A directory's middleware runs before the
 form's own checks, so it may see a body the form will refuse; it is bounded

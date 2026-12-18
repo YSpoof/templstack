@@ -19,7 +19,7 @@ import (
 	"github.com/yspoof/templstack/ui/uitest/internal/owned"
 )
 
-// The tests below are the snippets of docs/testing.md, which
+// The tests below are the snippets of docs/testing.md and docs/testingguards.md, which
 func TestListPushed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := uitest.New(t, Handler())
@@ -282,24 +282,26 @@ func TestSaveTellsPages(t *testing.T) {
 	}
 }
 
-// TestDocsSnippets: every Go snippet of docs/testing.md is a test of this
-// file, so the guide's code runs.
+// TestDocsSnippets: every Go snippet of docs/testing.md and
+// docs/testingguards.md is a test of this file, so the guides' code runs.
 func TestDocsSnippets(t *testing.T) {
-	guide, err := os.ReadFile("../../docs/testing.md")
-	if err != nil {
-		t.Fatal(err)
-	}
 	source, err := os.ReadFile("example_test.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	snippets := regexp.MustCompile("(?s)```go\n(.*?)```").FindAllStringSubmatch(string(guide), -1)
-	if len(snippets) < 5 {
-		t.Fatalf("%d snippets in docs/testing.md", len(snippets))
-	}
-	for _, s := range snippets {
-		if !strings.Contains(string(source), s[1]) {
-			t.Errorf("a snippet of docs/testing.md is no test of example_test.go:\n%s", s[1])
+	for _, path := range []string{"docs/testing.md", "docs/testingguards.md"} {
+		guide, err := os.ReadFile("../../" + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snippets := regexp.MustCompile("(?s)```go\n(.*?)```").FindAllStringSubmatch(string(guide), -1)
+		if len(snippets) < 3 {
+			t.Fatalf("%d snippets in %s", len(snippets), path)
+		}
+		for _, s := range snippets {
+			if !strings.Contains(string(source), s[1]) {
+				t.Errorf("a snippet of %s is no test of example_test.go:\n%s", path, s[1])
+			}
 		}
 	}
 }

@@ -78,15 +78,16 @@ func TestSlashForm(t *testing.T) {
 		{"PUT", "/about/", nil, 405, "", "", "", true},
 		{"POST", "/about/?_form=f", nil, 200, "", "slash.Layout{slash.About}", "/about/", true},
 		{"POST", "/about/", nil, 405, "", "", "", true},
-		// Another spelling and the other form: one redirect, 307.
-		{"GET", "/%61bout", nil, 307, "/about/", "", "", true},
+		// Another spelling: 307 to it, whatever the path names, before any
+		// middleware; the other form's 308 follows there.
+		{"GET", "/%61bout", nil, 307, "/about", "", "", true},
 		{"GET", "/%61bout/", nil, 307, "/about/", "", "", true},
-		{"GET", "/posts/../about?q=1", nil, 307, "/about/?q=1", "", "", true},
-		{"POST", "/%61bout?_form=f", nil, 307, "/about/?_form=f", "", "", true},
+		{"GET", "/posts/../about?q=1", nil, 307, "/about?q=1", "", "", true},
+		{"POST", "/%61bout?_form=f", nil, 307, "/about?_form=f", "", "", true},
 		// Navigation in place gets the framework's redirect answer.
 		{"GET", "/about", navigate, 204, "/about/", "", "", true},
 		{"GET", "/about?x=1", navigate, 204, "/about/?x=1", "", "", true},
-		{"GET", "/%61bout", navigate, 204, "/about/", "", "", true},
+		{"GET", "/%61bout", navigate, 204, "/about", "", "", true},
 		{"HEAD", "/about", navigate, 204, "/about/", "", "", true},
 		{"POST", "/about?_form=f", navigate, 308, "/about/?_form=f", "", "", true},
 		// Parameters.
@@ -170,7 +171,7 @@ func TestDefaultForm(t *testing.T) {
 		{"GET", "/%61bout", navigate, 204, "/about", "", "", true},
 		{"HEAD", "/%61bout?x=1", navigate, 204, "/about?x=1", "", "", true},
 		{"GET", "/%61bout", nil, 307, "/about", "", "", true},
-		{"GET", "/%61bout/", nil, 307, "/about", "", "", true},
+		{"GET", "/%61bout/", nil, 307, "/about/", "", "", true},
 		{"GET", "/posts/7/", nil, 308, "/posts/7", "", "", true},
 		{"GET", "/posts/", nil, 308, "/posts", "", "", true},
 		{"GET", "/nothing/", nil, 404, "", "basic.Layout{basic.Missing 404}", "", false},

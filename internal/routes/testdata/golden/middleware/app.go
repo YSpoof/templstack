@@ -10,12 +10,14 @@ import (
 )
 
 // logRequests is the root's middleware: it runs first for every page,
-// endpoint and unknown path of the tree.
+// endpoint and unknown path of the tree, and tells in X-Seen the method,
+// the pattern and the path values id and team it saw.
 //
 //templstack:middleware
 func logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("X-Chain", "log")
+		w.Header().Set("X-Seen", r.Method+" "+r.Pattern+" "+r.PathValue("id")+r.PathValue("team"))
 		next.ServeHTTP(w, r)
 	})
 }

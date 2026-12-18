@@ -91,10 +91,14 @@ func (t *tree) emit(routes []*route) *Output {
 	// goes to the mux, which answers it with 400, as it does without this
 	// handler.
 	//
-	// The form step (emit_form.go) runs on the canonical path, so one
-	// redirect goes to the final address: 307 when the spelling changed,
-	// 308 when only the form did. RouteRedirect answers the runtime's
-	// navigation in place with the framework's redirect answer.
+	// The spelling's 307 comes first, for every path alike, so it tells no
+	// page. The form step (emit_form.go) runs on the canonical path: its
+	// 308 to the other form of a page's address is answered behind the
+	// page's own middleware (templstackAnswer, RouteAnswer), after the
+	// checks of a page's POST, so a guard there answers a page's address
+	// as one that names none. A path in another spelling and form so takes
+	// two redirects. RouteRedirect answers the runtime's navigation in
+	// place with the framework's redirect answer.
 	//
 	// The browser files are served before the mux: their pattern would have
 	// no method, and beside a page pattern that starts with a parameter,
@@ -108,9 +112,11 @@ func (t *tree) emit(routes []*route) *Output {
 	//
 	// A path that matches no page or handler under GET, or under a method a
 	// handler lists, is not found, whatever the method; one that does is
-	// the mux's, which answers 405 for a method that matches nothing there.
-	// Registering the not-found page on "/" instead would match every method
-	// and path, and keep the mux from answering 405.
+	// the mux's. For a method that matches nothing there the mux's 405 is
+	// answered behind the middleware of the route the lookup found, as the
+	// other form's 308 is. Registering the not-found page on "/" instead
+	// would match every method and path, and keep the mux from answering
+	// 405.
 	fmt.Fprintf(b, `)
 
 // Handler serves every page of the route tree inside its layouts, its
@@ -143,36 +149,72 @@ func Handler() http.Handler {
 			return
 		}
 		escaped := r.URL.EscapedPath()
-		canonical := templstackCanonical(escaped)
-		form, served, route := templstackForm(templstackMux, r.Method, canonical)
-		if form != escaped {
-			status := http.StatusPermanentRedirect
-			if canonical != escaped {
-				status = http.StatusTemporaryRedirect
-			}
-			unescaped, _ := url.PathUnescape(form) // valid: the escaped path was
-			%[1]s.RouteRedirect(w, r, (&url.URL{Path: unescaped, RawPath: form, RawQuery: r.URL.RawQuery}).String(), status)
+		if canonical := templstackCanonical(escaped); canonical != escaped {
+			// Another spelling of the path, whatever it names.
+			%[1]s.RouteRedirect(w, r, templstackTo(canonical, r), http.StatusTemporaryRedirect)
 			return
 		}
 		if templstackAsset(escaped) {
 			templstackAssets.ServeHTTP(w, r)
 			return
 		}
+		form, served, route := templstackForm(templstackMux, r.Method, escaped)
 		if route == nil {
 			%[2]s.ServeHTTP(w, r)
 			return
 		}
+		in := r
 		if served != escaped {
-			// The slash form of a route that answers both: served without
-			// the slash, the address as sent kept for templstackForms.
+			// The slash form of a route that answers both, or the other form
+			// of a page's address: served without the slash, or with it, the
+			// address as sent kept for templstackForms.
 			u := *r.URL
 			u.Path, _ = url.PathUnescape(served) // valid: the escaped path was
 			u.RawPath = served
-			r = r.WithContext(templstackctx.WithValue(r.Context(), templstackSent{}, r.URL))
-			r.URL = &u
+			in = r.WithContext(templstackctx.WithValue(r.Context(), templstackSent{}, r.URL))
+			in.URL = &u
 		}
-		templstackMux.ServeHTTP(w, r)
+		answer, pattern := templstackMux.Handler(in)
+		switch {
+		case form != escaped:
+			// The other form of a page's address.
+			to := templstackTo(form, r)
+			answer = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				%[1]s.RouteRedirect(w, r, to, http.StatusPermanentRedirect)
+			})
+		case pattern != "":
+			templstackMux.ServeHTTP(w, in)
+			return
+		}
+		// The other form's 308, or the mux's 405 for a method no pattern of
+		// the path takes, behind the route's own middleware.
+		templstackAnswer(templstackMux, w, in, answer)
 	})
+}
+
+// templstackAnswer answers r, whose path the mux serves a route under, with
+// h once that route's middleware handed it on (RouteAnswer): r goes through
+// the mux under the first method templstackMatch looks the route up with,
+// so its pattern and path values are the route's, and the middleware sees
+// r's own method; a path no method finds a route for is not found.
+func templstackAnswer(mux *http.ServeMux, w http.ResponseWriter, r *http.Request, h http.Handler) {
+	for _, m := range []string{r.Method, %[4]s} {
+		marked := %[1]s.RouteAnswer(r, h)
+		marked.Method = m
+		if _, pattern := mux.Handler(marked); pattern != "" {
+			mux.ServeHTTP(w, marked)
+			return
+		}
+	}
+	%[2]s.ServeHTTP(w, r) // no route after all: the path names nothing
+}
+
+// templstackTo returns the address p, a canonical escaped path, with the
+// raw query of r: a path-absolute reference, never a copy of the request
+// URL, which a proxy-style request line gives a scheme and host.
+func templstackTo(p string, r *http.Request) string {
+	unescaped, _ := url.PathUnescape(p) // valid: the escaped path was
+	return (&url.URL{Path: unescaped, RawPath: p, RawQuery: r.URL.RawQuery}).String()
 }
 
 // Serves reports whether the tree has something of its own for r's path (a
@@ -201,7 +243,7 @@ func templstackAsset(p string) bool {
 // Handler and Serves share: built on the first call, and read only after.
 var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackMux := http.NewServeMux()
-`, e.support, e.notFound(), e.checkModesCall(routes))
+`, e.support, e.notFound(), e.checkModesCall(routes), e.lookupMethods(routes))
 	for _, r := range routes {
 		for _, withTail := range r.variants() {
 			if r.page.kind == handlerKind {
@@ -321,7 +363,7 @@ func pageList(routes []*route) string {
 // page writes the registration of a page inside its layouts, with the tail
 // or without, for GET and for the POST of its forms (templstackPage).
 func (e *emitter) page(r *route, withTail bool) {
-	behind, end := e.behind(r.page.dir)
+	behind, end := e.routeBehind(r.page.dir)
 	fmt.Fprintf(&e.b, "\ttemplstackPage(templstackMux, %q, %t, %s%s.Route(func(%s *http.Request) %s {\n", r.patterns(withTail)[0], e.marked(r), behind, e.support, reqName, e.comp)
 	vars, code := e.convert(r, withTail, "return "+e.support+".NoPage()")
 	e.b.WriteString(code)
@@ -603,17 +645,14 @@ func (e *emitter) handler(r *route, withTail bool) {
 	patterns := r.patterns(withTail)
 	vars, code := e.convert(r, withTail, "http.NotFound(templstackW, "+reqName+")\n\t\t\treturn")
 	body := fmt.Sprintf("func(templstackW http.ResponseWriter, %s *http.Request) {\n%s\t\t%s\n\t}", reqName, code, e.call(r.page, vars, "templstackW", reqName))
-	protected := !r.page.open && !safe(r.page.methods)
-	behind, end := e.behind(r.page.dir)
-	marked := e.marked(r)
-	if len(patterns) == 1 && !protected && behind == "" && !marked {
-		fmt.Fprintf(b, "\ttemplstackMux.HandleFunc(%q, %s)\n", patterns[0], body)
-		return
-	}
-	body = behind + "http.HandlerFunc(" + body + ")" + end
-	if protected {
+	body = "http.HandlerFunc(" + body + ")"
+	if !r.page.open && !safe(r.page.methods) {
+		// Behind the middleware, so its guard answers before the refusal.
 		body = e.support + ".RouteProtect(" + body + ")"
 	}
+	behind, end := e.routeBehind(r.page.dir)
+	body = behind + body + end
+	marked := e.marked(r)
 	if marked {
 		body = "templstackForms{Handler: " + body + "}"
 	}

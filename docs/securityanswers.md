@@ -1,7 +1,8 @@
 # Security: answers, addresses and events
 
 For an application author: what a redirect, a failure, a path rule, an error
-report, the address of the page, an emitted event, a server event, a message,
+report, a refused or unknown name, a guarded page, the address of the page, an
+emitted event, a server event, a message,
 a storage event, a response taken for a page and the development mode's
 event stream can and cannot do. The rest of the security page is
 `docs/security.md`.
@@ -217,6 +218,74 @@ value computed in the browser must be a path.
 A guard in a layout (`examples/statuses/staff/layout.templ`) runs when the
 layout renders, after the page function of a Go page ran: do the check in the
 page function too, or keep its work lazy.
+
+## Refused names, unknown names and pages
+
+A refused name and an unknown name answer alike. A guard that answers
+`ui.ErrorPage(w, r, http.StatusNotFound)` (or `http.NotFound`) for a
+procedure, resource, shard, stream, form or upload hook of its directory, a
+procedure, shard, stream or form that fails with `cx.Fail(404)` or
+`@ui.Fail(404)` at its endpoint (not a resource, whose request answers 200
+with `[404]` for that set, which only a visitor its guard let through sees),
+and a page data request or form post refused on a path that names no page,
+get the status, body (`404 page not found`) and headers (`Content-Type`,
+`X-Content-Type-Options`, `Cache-Control: no-store`) of a name nothing
+declares: every plain 404 is `http.NotFound`'s [`ui/fail.go`,
+`ui/notfoundalike_test.go`: `TestRefusedNameAnswersAsUnknown`]. That covers
+the framework's bytes only. What the application adds is its own: the time its
+chain takes, and any header a middleware before the guard sets (a session's
+`Set-Cookie`, a `Vary`), which an unknown name, served by no chain, never gets;
+a guard that must hide a name answers before such middleware or keeps it
+quiet. One applications create themselves: a root middleware that upgrades
+`Cache-Control` to `private, no-store` for a signed-in visitor on every
+answer upgrades it on a refused name's 404 too, while an unknown name keeps
+the framework's `no-store`, so a signed-in visitor tells them apart; leave a
+plain 404's headers as the framework wrote them (check the status in the
+wrapper, or set such headers only on the application's own answers;
+`docs/middleware.md`). A guard's own `http.NotFound` on a page's `GET` lacks the page's
+`Cache-Control`, which the framework sets once the chain ran: answer
+`ui.ErrorPage`.
+
+A guarded page answers as a path that names no page: under a directory whose
+guard answers `ui.ErrorPage(w, r, 404)`, a page's address and one that names
+no page get the same status, body and headers for every kind of request, well
+formed or not [`ui/uitest/pagesalike_test.go`: `TestGuardedPageAnswersAsNoPage`].
+The checks of a `POST` that read no application code run before any
+middleware at both, the 307 to another spelling before it for every path; the
+308 to a page's other form and the 405 of a method the address does not take
+come behind the chain, as a path's 404. `pages.js` still lists every page.
+Those answers come behind the page's own chain, a group's or a parameter
+directory's too, with the page's pattern and path values; an endpoint's 405
+and cross-origin 403 behind the endpoint's; a path that names no page answers
+as a guard's `ui.ErrorPage(w, r, 404)` does, also beside a group's page. A
+middleware so sees every method and both slash forms of a page's address,
+with a body bounded at 1 MiB (`docs/middleware.md`, what a directory's
+middleware sees).
+
+A malformed request tells no name either. Every endpoint that addresses a
+declaration by name (procedure, resource, shard, stream, form post, upload
+hook) checks in four steps: (1) what reads no declaration, for any name,
+known or not: the method (405), `X-Templstack-Request`, the site and the
+origin (403), the build (412), the body's type (415: JSON, or for a form
+URL-encoded or multipart), a form's `_key` and an upload hook's `_upload`
+(400); (2) the name: the one plain 404 for a name nothing declares, or one
+this handler does not serve, or a form or upload hook posted at a page whose
+chain does not include the chain of the form's directory, answered before any
+middleware of that page runs [`ui/formplace_test.go`:
+`TestFormNameBehindAnotherPage`]; (3) the declaration's chain, where a guard
+refuses (`ui.ErrorPage(w, r, 404)`, a 401, a redirect), for a form the page's
+chain, which includes it; (4) what depends on
+the declaration: a form's own body type (415: multipart for a form with a
+file field, URL-encoded for another), the body's size and arguments (413,
+400), an upload hook's tokens (400), the function. The body is bounded before
+step 3 (1 MiB; a form's limit for a body of its own type), so a middleware that
+reads it reads no more [`ui/endpointbound_test.go`]. A refused visitor never
+reaches step 4, so a name
+whose guard answers 404 answers every request, well formed or not, as a name
+nothing declares, and a guard that answers 401 answers 401 there; only a
+visitor the guard lets through learns what the declaration accepts
+[`ui/namesalike_test.go`: `TestDeclaredNameAnswersBadRequestsAsUnknown`]. A
+name's existence is no secret by itself; what it lets a visitor do is.
 
 ## Failing with a status
 

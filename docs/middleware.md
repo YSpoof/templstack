@@ -64,10 +64,43 @@ It covers, for its directory and those below:
 
 Not covered: the redirect to the canonical path, the browser files under
 `/_templstack/` other than a directory's code module (Code behind middleware),
-`OPTIONS *`, the mux's 405 for another method on a page URL, and the checks
-of a form submission that need no application code (405 without `_form`,
-400, 403, 404, 412, 415 for a body neither URL-encoded nor multipart): they
-run before it. A directory's middleware runs before the form's own checks, so
+`OPTIONS *`, and the checks of a form submission, upload hook or page data
+request that need no application code (400, 403, 404, 412, 415 for a body
+neither URL-encoded nor multipart): they run before it, alike at a page's
+address, at an endpoint's and at a path that names no page, so they tell
+none from another. Behind the page's own chain, as a path that names no page
+gets its 404: the 308 of a page's other form, the 405 for a method a page's
+address does not take, a `POST` without `_form` included; behind an
+endpoint's, its 405 and its cross-origin 403 (`TestGuardedPageAnswersAsNoPage`).
+
+What a directory's middleware sees (`TestGuardedPageForAVisitor`,
+`handlertest` `TestMiddlewareHandler`):
+
+| Request | `r.Method` | `r.Pattern`, path values | Body | Answer after the chain |
+| --- | --- | --- | --- | --- |
+| `GET`, `HEAD` of a page | as sent | the page's (`GET /posts/{id}`, `id`) | at most 1 MiB | the page |
+| `POST` with `_form`, page data request | `POST` | the page's `POST` pattern | the form's limit, else `FormBodyBytes`; 1 MiB | the form, the data |
+| any other method at a page (`PUT`, `DELETE`, `PATCH`, `OPTIONS`, `TRACE`, one of its own), `POST` without `_form` | as sent | the page's `GET` pattern (`POST` for a `POST`) and its values | at most 1 MiB | 405 with `Allow` |
+| the other slash form of a page | as sent | the page's pattern, its values | at most 1 MiB, or as above | 308 |
+| an endpoint | as sent | the endpoint's | its own, unbounded | the endpoint, or 405, 403 |
+| a path that names no page | as sent | none (`""`) | at most 1 MiB | 404 |
+| any address, a `POST` with `_form` or `_upload`, or `X-Templstack-Data` | `POST` | the address's | as a form post's, a data request's | refused before the chain as one is, else as above |
+
+A route tree reserves `_form`, `_upload` and `X-Templstack-Data` on all its
+addresses, endpoints with or without middleware and `open` ones included: a
+request that carries one is checked as a form post, upload hook or page data
+request before any chain. For a wrong method the middleware sees the method
+as sent and the `r.Pattern` of the route the address names (method `GET`
+with pattern `POST /admin/export`): never infer the method from the pattern.
+An endpoint's cross-origin check (`RouteProtect`) runs inside the chain, so
+a middleware that rewrites `r.Method`, `r.Host` or `Origin` changes what the
+check sees: do not rewrite them before `next`.
+
+`r.URL.Path` is the address as sent, with or without the final slash. A
+guard is directory middleware: it runs for every address of its directory and
+needs no match on the path; one that matches `r.URL.Path` by prefix anyway
+must match the directory with and without its final slash. A directory's
+middleware runs before the form's own checks, so
 it may see a body the form will refuse; it is bounded at `FormBodyBytes`; a
 middleware that parses the body handles its error as for any request. A form
 submission's function runs behind the page's chain. For logging,
@@ -231,6 +264,16 @@ its redirect answer carry. What the visitor gets for what a guard writes:
 | `http.Redirect` | the browser follows it | the redirect answer (204, `X-Templstack-Redirect`), followed in place | the same |
 | a value in the context that a layout answers with `@ui.Fail(404)` | the error page, 404 | the error page in place, 404 | the page's answer: the error page in place, 404 |
 
+The framework writes a refused name's 404 as an unknown name's, byte for
+byte; a header the application's own middleware changes on every answer
+undoes that. A root middleware that upgrades `Cache-Control` to
+`private, no-store` for a signed-in visitor also upgrades it on the 404 an
+inner guard answers for a name or page it refuses that visitor, while an
+unknown name, which no chain serves, keeps the framework's `no-store`: that
+visitor tells the two apart. Leave a plain 404's headers as the framework
+wrote them: check the status in the wrapper before changing a header, or set
+such headers only on answers the application itself produces.
+
 For "not found for this visitor", or any refusal the site's error page should
 show, answer with `ui.ErrorPage(w, r, status)` instead of calling `next`: the
 site's error page, in place on every kind of navigation.
@@ -267,11 +310,15 @@ without navigation, a form submission, and every request of a procedure,
 resource, shard or stream's chain. A 404 there is what a name nothing declares
 gets, `http.NotFound`'s `404 page not found`, so a refused procedure, resource,
 shard, stream, form or upload hook answers as an unknown one
-(`docs/security.md`, A refused name and an unknown name answer alike;
+(`docs/securityanswers.md`, Refused names, unknown names and pages;
 `TestRefusedNameAnswersAsUnknown`). Called by a handler behind
 no chain inside the tree's `Handler()`, it renders the root's error page; with
-no request the framework serves (a middleware wrapped around `Handler()`), it
-panics. A handler generated before `ui.ErrorPage` existed gives its chains no
+a request the framework does not serve (a middleware wrapped around
+`Handler()`, a request a unit test builds with `httptest.NewRequest`), it
+answers the plain status, so a guard needs no other branch for such a test;
+the first such call of the process logs at WARN that the request is not
+served by a route tree's Handler, the mistake of a middleware wrapped outside
+it. A handler generated before `ui.ErrorPage` existed gives its chains no
 error pages: the answer is the plain status and the first call logs, at WARN,
 that the tree is to be generated again (`templstack generate`).
 
@@ -697,5 +744,7 @@ such a wrapper compare the header itself
 (`r.Method == http.MethodPost && r.Header.Get("X-Templstack-Data") == "1"`).
 `ui.IsViewNavigation(r)` and `ui.ErrorPage(w, r, status)` need a request the
 tree is serving: for a request built by hand outside a route tree,
-`ui.IsViewNavigation` is false and `ui.ErrorPage` panics. Test such
-middleware through the tree, with `ui/uitest` (`docs/testing.md`).
+`ui.IsViewNavigation` is false and `ui.ErrorPage` answers the plain status,
+the same bytes as where no page is read. The error page itself is seen only
+through a served request: test such middleware through the tree, with
+`ui/uitest` (`docs/testingguards.md`).

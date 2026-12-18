@@ -53,7 +53,8 @@ it the name must be exported, since the handler calls it from the root.
 A page's URL answers `GET` and `HEAD`, and `POST` for the submissions of
 forms (`docs/forms.md`): a `POST` whose query's `_form` names a form, behind
 the cross-origin protection and the page's middleware; a `POST` without
-`_form` gets 405.
+`_form`, and any other method, gets 405 once the page's middleware handed it
+on, as a path that names no page gets its 404.
 
 A Go page function runs before its layouts render: a check a layout makes,
 such as a sign-in guard that renders `@ui.Redirect(...)`, comes after the
@@ -385,6 +386,16 @@ and `//templstack:handler GET open: open lets other sites send requests that cha
 state, and GET, HEAD and OPTIONS reach the handler from any site anyway: leave
 open out`.
 
+The protection runs behind the directory's middleware and before the
+endpoint's function, so a guard answers first. A route tree reserves the
+query words `_form` and `_upload` and the header `X-Templstack-Data` on all its
+addresses: a request to an endpoint, `open` or not, with or without
+middleware, that carries one is checked as a form post, upload hook or page
+data request is, before any middleware, and refused as one is (a cross-site
+`POST /hook?_form=x` gets 403); the endpoint's own answer keeps the cache
+headers it sets. Without them another site's request reaches an `open`
+endpoint unchanged (`ui/uitest` `TestTreeReservesTheFrameworkWords`).
+
 An endpoint a page pattern covers is not a page: the page list names it as
 never a page, so its links load as documents (`docs/navigation.md`). A page and
 a handler cannot share a URL. A handler with no method list, more specific than
@@ -612,7 +623,8 @@ the root package, which imports every route package (`testdata/errors/cycle`).
 The handler answers `GET` and `HEAD` on a page's URL, and `POST` for a form
 submission (`?_form=NAME`, `docs/forms.md`); `templstackPage` registers both.
 Any other method there gets 405, and so does a `POST` without `_form`, also
-with a wrong parameter type (`POST /posts/abc`). The other form of a page's
+with a wrong parameter type (`POST /posts/abc`), behind the page's
+middleware. The other form of a page's
 address is redirected (Trailing slash). Any other path gets the error page.
 
 Each path has one canonical spelling, the normal form of RFC 3986 (section
@@ -679,24 +691,21 @@ route is looked up under the request's method first: a `POST` endpoint
 in a slash tree, `POST /posts/hook/`, without a redirect (`golden/postbeside`
 in a default tree: `POST /posts/hook/` is a 404).
 
-The redirect of a page's other form is answered before the directory's
-middleware runs (`internal/routes/emit.go`, `Handler`), so for a visitor the
-middleware refuses, a page's other form (308) and an unknown path (the error
-page) still differ. Page addresses under a guarded directory are not secret:
-the tree's `/_templstack/pages.js` lists every page pattern of it, guarded
-ones included (`docs/security.md`). What a page shows is what the middleware
-guards.
+The redirect of a page's other form is answered behind the page's own
+middleware, with its pattern and path values, after the checks of a page's
+`POST` (`internal/routes/emit.go`, `Handler`, `templstackAnswer`): for a visitor the
+middleware refuses, a page's other form and an unknown path get the same
+answer (`docs/securityanswers.md`, Refused names, unknown names and pages); for a visitor it admits, the 308. A
+public tree answers as before; its middleware also runs for the 308, so a
+header it sets is on the redirect too. Page addresses under a guarded
+directory are not secret: the tree's `/_templstack/pages.js` lists every page
+pattern of it, guarded ones included. What a page shows is what the
+middleware guards.
 
-Since the 308 of the other form is answered before the directory's
-middleware, a header that middleware sets (`Clear-Site-Data`, a session
-refresh) is on the answer of the tree's form only, never on the 308
-(`/about` in a slash tree). A header that must be on both goes in a header
-rule of `ui.Rules` (`docs/rules.md`), whose headers are set on every answer
-of its paths, redirects included.
-
-The form is applied to the canonical spelling (Requests), so one redirect goes
-to the final address: `/%61bout` in a slash tree is one 307 to `/about/`; 308
-only when the form alone changed. The runtime's navigation in place gets the
+The 307 to the canonical spelling (Requests) comes first, before any
+middleware, for every path alike, so it tells no page; the form is applied
+there: `/%61bout` in a slash tree is a 307 to `/about`, then a 308 to
+`/about/`; one redirect when the spelling or the form alone changed. The runtime's navigation in place gets the
 framework's redirect answer instead, 204 with `X-Templstack-Redirect`, and
 follows it in place. A path holding an encoded slash or dot is never
 redirected for its form. A value that does not convert is found inside the
@@ -705,8 +714,7 @@ the 404.
 
 A tree without the directive changed with it in exactly these points: a
 page's slash form (`/about/`, `/files/`) answers 308 for every method where
-it was the error page with 404, and the directory's middleware does not run
-for it; `Serves` is true for it; and the 307 to the canonical spelling answers
+it was the error page with 404, behind the page's middleware; `Serves` is true for it; and the 307 to the canonical spelling answers
 a navigation in place with 204 and `X-Templstack-Redirect`, and every redirect
 of the handler carries `Vary: X-Templstack-Navigate`. The runtime itself never
 fetches another spelling in place (`docs/navigation.md`): it loads it as a

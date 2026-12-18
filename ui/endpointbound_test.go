@@ -63,3 +63,40 @@ func TestEndpointBodyBoundedBeforeTheChain(t *testing.T) {
 		}
 	}
 }
+
+// The body of any request to a page's address or to a path that names no
+// page, of any method, is bounded at maxBody before the chain, as a form
+// post's and a page data request's are: a middleware that reads it whole is
+// cut there; an endpoint's body is its own.
+func TestPageBodyBoundedBeforeTheChain(t *testing.T) {
+	captureCallLog(t)
+	chain := &link.Middleware{
+		Package:    "example.com/bound/page",
+		Own:        []func(http.Handler) http.Handler{boundReader},
+		ErrorPages: func(*http.Request, int) []func() templ.Component { return nil },
+	}
+	page := behind(chain, route(func(*http.Request) templ.Component { return text("<p>page</p>") }, nil))
+	endpoint := behind(chain, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	for _, c := range []struct {
+		name   string
+		h      http.Handler
+		method string
+		cut    bool
+	}{
+		{"a page's PUT", page, http.MethodPut, true},
+		{"a page's DELETE", page, http.MethodDelete, true},
+		{"a page's POST without _form", page, http.MethodPost, true},
+		{"no page", behind(chain, routeNotFound(nil)), http.MethodPatch, true},
+		{"an endpoint", endpoint, http.MethodPost, false},
+	} {
+		boundSeen = bodySeen{}
+		r := httptest.NewRequest(c.method, "/x", strings.NewReader(strings.Repeat(" ", 2*maxBody)))
+		rw := httptest.NewRecorder()
+		rw2, r := install(rw, r)
+		c.h.ServeHTTP(rw2, r)
+		_, cut := errors.AsType[*http.MaxBytesError](boundSeen.err)
+		if c.cut && (!cut || boundSeen.n != maxBody) || !c.cut && (cut || boundSeen.n != 2*maxBody) {
+			t.Errorf("%s: the middleware read %d bytes, %v", c.name, boundSeen.n, boundSeen.err)
+		}
+	}
+}

@@ -63,6 +63,20 @@ func isData(r *http.Request) bool {
 	return r.Method == http.MethodPost && r.Header.Get(dataHeader) == "1" && (dataServed.Load() || routeMode(r) == link.SSROff)
 }
 
+// dataScreened reports whether r gets checkData's checks before any
+// middleware (screen): a page data request of its route (isData), or a
+// POST with the header to any URL of a tree that has an ssr=false page,
+// which answers one at that page whatever ServerNavigation says, so that
+// the checks tell no page of the tree from another or from a path that
+// names none.
+func dataScreened(r *http.Request) bool {
+	if isData(r) {
+		return true
+	}
+	t := treeOf(r.Context())
+	return r.Method == http.MethodPost && r.Header.Get(dataHeader) == "1" && t != nil && hasBrowserPages(t)
+}
+
 // checkData answers a page data request that fails a check of a resource
 // request (checkPost: 403 without X-Templstack-Request: 1 or from another
 // site or origin, 412 for a page of another build, 415 for a body that is

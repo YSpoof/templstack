@@ -114,6 +114,16 @@ func (e *emitter) behind(d *dir) (start, end string) {
 	return "", ""
 }
 
+// routeBehind is behind for the handler of a route: with nil for no
+// middleware, so that the route's middleware, none included, comes before
+// an answer of the route handler (gen.RouteAnswer).
+func (e *emitter) routeBehind(d *dir) (start, end string) {
+	if start, end = e.behind(d); start != "" {
+		return start, end
+	}
+	return e.support + ".Behind(nil, ", ")"
+}
+
 // middlewareKey identifies the middleware that serves d, for comparing two
 // directories: equal keys, equal chains.
 func (e *emitter) middlewareKey(d *dir) string {
