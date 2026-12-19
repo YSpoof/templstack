@@ -32,13 +32,21 @@ var Read atomic.Int64
 
 // Guard is the middleware of the directory dir: it answers a visitor
 // without the cookie user as a path that names no page, ui.ErrorPage with
-// 404, and records each request it hands on; with X-Read-Body, it reads
+// 404, or as X-Guard says: redirect, a 303 to /login; 401, http.Error with
+// 401. It records each request it hands on; with X-Read-Body, it reads
 // the body whole first, as a middleware that checks a signature does, and
 // hands on what it read.
 func Guard(dir string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, err := r.Cookie("user"); err != nil {
-			ui.ErrorPage(w, r, http.StatusNotFound)
+			switch r.Header.Get("X-Guard") {
+			case "redirect":
+				http.Redirect(w, r, "/login", http.StatusSeeOther)
+			case "401":
+				http.Error(w, "401 unauthorized", http.StatusUnauthorized)
+			default:
+				ui.ErrorPage(w, r, http.StatusNotFound)
+			}
 			return
 		}
 		if r.Header.Get("X-Read-Body") != "" {

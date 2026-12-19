@@ -729,7 +729,12 @@ A handler that can be reached with a method other than `GET`, `HEAD` or
 `OPTIONS` SHALL get the same cross-origin protection as procedures: the
 protection wraps handlers that answer such a method. A cross-site browser
 request SHALL be refused with 403, requests from clients that are not
-browsers SHALL pass, and `ui.TrustOrigin` SHALL apply.
+browsers SHALL pass, and `ui.TrustOrigin` SHALL apply to endpoints. The
+check SHALL run before any middleware at every address of a route tree, a
+page and a path that names no page included, with one answer, so a
+cross-site request with an unsafe method reaches application code only at
+an endpoint that admits it, for a method it lists: an open one, or a
+protected one for a trusted origin.
 
 #### Scenario: Cross-site form post
 - **WHEN** a browser submits a form from `https://other.example` to a handler that accepts `POST`
@@ -737,7 +742,23 @@ browsers SHALL pass, and `ui.TrustOrigin` SHALL apply.
 
 #### Scenario: Endpoint marked open
 - **WHEN** the same handler is marked `//templstack:handler POST open`
-- **THEN** the cross-site post is accepted
+- **THEN** the cross-site post is accepted, through the handler's middleware (`ui/uitest` `TestOpenEndpointTakesOtherSites`)
+
+#### Scenario: No application code for a cross-site request
+- **WHEN** a browser sends `POST`, `PUT`, `DELETE` or `PATCH` from another site, or with a foreign `Origin` and no `Sec-Fetch-Site`, to a page, a path that names no page, an endpoint or a form post address, behind a root middleware that refreshes a session token, under a guard or not
+- **THEN** each answers the same 403, the middleware does not run and no `Set-Cookie` is sent; a same-origin request reaches the middleware (`ui/uitest` `TestCrossSiteReachesNoChain`, `TestSameOriginReachesTheChain`)
+
+#### Scenario: A trusted origin
+- **WHEN** a browser marks a `POST` from an origin `ui.TrustOrigin` names cross-site, to a protected endpoint, an open one, a page, a path that names no page, a form post address or a procedure
+- **THEN** both endpoints serve it through their middleware; every other address answers 403 before any middleware, a guarded page as a path that names none; without `Sec-Fetch-Site` its `Origin` passes everywhere, as behind a proxy that rewrites `Host` (`ui/uitest` `TestTrustedOriginReachesOnlyEndpoints`)
+
+#### Scenario: An endpoint's cache headers
+- **WHEN** a form post or page data request reaches an endpoint whose middleware or function sets `Cache-Control`, or neither does
+- **THEN** the answer carries exactly that, or none; a guard's refusal there carries the `no-store` of a path that names no page (`ui/uitest` `TestEndpointKeepsTheCacheItsChainSets`, `TestGuardedPageAnswersAsNoPage`)
+
+#### Scenario: Handler generated before the rule
+- **WHEN** a program upgrades `ui` without generating its handler again
+- **THEN** `Behind` knows a protected endpoint by the `RouteProtect` wrapper around it or outside it, so every address is protected and an open endpoint keeps taking other sites' requests
 
 #### Scenario: Safe method from another site
 - **WHEN** a cross-site browser sends `GET` to a handler without a method list
@@ -1278,9 +1299,9 @@ leave layouts out, never middleware.
 
 ### Requirement: Middleware of endpoints
 An endpoint below a directory with middleware SHALL be served behind it. For
-an endpoint with cross-origin protection, the protection SHALL run behind the
-middleware and before the endpoint's function, so a guard answers a
-cross-site request first and a refused one never reaches the function. Every
+an endpoint with cross-origin protection, the protection SHALL run before
+the middleware, so a refused request reaches neither the middleware nor the
+function; only an open endpoint takes another site's request to its chain. Every
 address of a route tree, an endpoint's with or without middleware, open or
 not, SHALL reserve the query words `_form` and `_upload` and the header
 `X-Templstack-Data`: a request that carries one SHALL be checked as a form
@@ -1292,7 +1313,7 @@ post, upload hook or page data request before any middleware.
 
 #### Scenario: Cross-site request
 - **WHEN** a browser posts to `/admin/export` from another site
-- **THEN** the middleware runs, a signed-out visitor gets its answer, a signed-in one 403, and `Export` is not called (`internal/routes/handlertest` `TestMiddlewareHandler`, `ui/uitest` `TestGuardedPageForAVisitor`)
+- **THEN** the answer is 403 before the middleware, signed in or not, and `Export` is not called (`internal/routes/handlertest` `TestMiddlewareHandler`, `ui/uitest` `TestGuardedPageForAVisitor`)
 
 #### Scenario: The reserved words at an endpoint
 - **WHEN** a cross-site `POST` with `?_form=` reaches an open endpoint and a protected one, each with and without middleware, a page and a path that names no page
@@ -2193,8 +2214,9 @@ it SHALL NOT decide access.
 
 ### Requirement: A guarded page answers as a path that names no page
 Under a directory whose middleware answers a visitor with
-`ui.ErrorPage(w, r, 404)`, a page's or an endpoint's address SHALL answer that
-visitor as an address that names no page: the same status, body and headers
+`ui.ErrorPage(w, r, 404)`, a redirect or another status it writes itself, a
+page's or an endpoint's address SHALL answer that
+visitor as an address below it that names no page: the same status, body and headers
 but `Date`, for every kind of request, well formed or not. Checks that read no
 application code SHALL run before any middleware; answers of the route
 handler SHALL come behind the route's own chain.
@@ -2202,6 +2224,10 @@ handler SHALL come behind the route's own chain.
 #### Scenario: Every kind of request, every flaw
 - **WHEN** an anonymous visitor sends a document load, `HEAD`, a navigation in place, a page data request, a view navigation, a form post, an upload hook, or `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS` without a marker, well formed or with a wrong body type, an empty or oversized body, a foreign `Origin`, `Sec-Fetch-Site: cross-site`, no `X-Templstack-Request` or another build, to `/admin/posts/new` and to `/admin/nothing`, to `/admin/posts/123` and to `/admin/posts/123/x`, to the other form or another spelling of each
 - **THEN** both answers are the same, with `ui.ServerNavigation` on and off, in a tree with and without the final slash (`ui/uitest` `TestGuardedPageAnswersAsNoPage`)
+
+#### Scenario: A guard that redirects or answers 401
+- **WHEN** the guard answers `http.Redirect(w, r, "/login", 303)` or `http.Error` with 401 to the same requests, a view navigation included
+- **THEN** each pair but a group's page beside unguarded paths answers alike; a view navigation gets the redirect answer with `X-Templstack-Page` at both, which the runtime follows in place (`ui/uitest` `TestGuardedPageAnswersAsNoPage`, `TestRedirectingGuardAnswersAViewNavigation`)
 
 #### Scenario: A group, nested guards, a parameter directory, an endpoint
 - **WHEN** the same requests reach a page of a guarded group and a path beside it, a page under an outer middleware that passes and an inner guard and a path below it, a page of a guarded parameter directory and a path below it, and an endpoint of a guarded directory and a path beside it

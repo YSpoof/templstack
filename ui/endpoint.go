@@ -33,9 +33,11 @@ var (
 // "https://example.com". A request from a browser that sends no
 // Sec-Fetch-Site header is checked by comparing its Origin with the
 // request's Host; behind a reverse proxy that rewrites Host, call
-// TrustOrigin with the origin the browser sees. For procedure calls and
-// shard requests it does not admit requests that the browser itself marks as
-// coming from another site; a protected endpoint accepts those from origin.
+// TrustOrigin with the origin the browser sees. Only a protected endpoint
+// accepts from origin a request that the browser itself marks as coming
+// from another site; procedure calls, shard requests, form posts and every
+// other address of a route tree (a page, a path that names no page, a
+// method an endpoint does not take) refuse it before any middleware.
 func TrustOrigin(origin string) error {
 	return crossOrigin.AddTrustedOrigin(origin)
 }

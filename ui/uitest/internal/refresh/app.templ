@@ -1,0 +1,42 @@
+package refresh
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout wraps every page of the tree.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>Refresh</title>
+			@ui.Scripts()
+		</head>
+		<body>
+			<main>
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// Home is the page for /: the form Note.
+//
+//templstack:page
+templ Home() {
+	<form { Note.Attrs()... }>
+		<input name="Text"/>
+	</form>
+}
+
+// Oops is the root's error page.
+//
+//templstack:error
+templ Oops(status int) {
+	<p>error { strconv.Itoa(status) }</p>
+}

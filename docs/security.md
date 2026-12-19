@@ -146,7 +146,7 @@ input, its result travels whole, no rate limit (`docs/securityanswers.md`).
 those below: pages with their layouts and error pages, endpoints (inside their
 cross-origin protection), paths that name no page (as the error page picks
 them), and procedures, streams, shards, resources and forms created by code
-of the directory's package or of any package below it [`ui/middleware.go`]. A package without a chain of
+of the directory's package or of any package below it [`ui/middleware.go`, `ui/behind.go`]. A package without a chain of
 its own is behind the chain of the nearest registered package above it by
 import path, decided at run time: one the generator did not see (its only file
 is for another system or behind a build tag, its directory is one the walk
@@ -332,7 +332,9 @@ OPTIONS has the cross-origin check of procedures: a request a browser marks as
 cross-site, or whose `Origin` differs from its `Host`, gets 403 unless
 `ui.TrustOrigin` admitted its origin. Unlike a procedure or a shard, an endpoint
 accepts a trusted origin's cross-site request: that is how another site of
-yours calls it. A client that is not a browser passes. `//templstack:handler POST open` turns it
+yours calls it. Every other address of a route tree (a page, a path that
+names no page, a method the endpoint does not take) refuses it before any
+middleware, as a form post does. A client that is not a browser passes. `//templstack:handler POST open` turns it
 off. No other check of procedures applies [`ui/route.go`]. GET, HEAD and OPTIONS
 reach handlers from any site: an endpoint must not change state on a safe
 method, and lists its methods in the directive rather than switching on the

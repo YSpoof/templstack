@@ -50,9 +50,10 @@ It covers, for its directory and those below:
   `root` or `bare` leaves out layouts, never middleware (`admin/print.go`).
   Path parameters are converted inside the chain, so the middleware runs
   before a 404 for a value that does not parse.
-- endpoints. One behind the cross-origin protection has it outside the
-  middleware: a forged cross-site `POST /admin/export` gets 403 and the
-  middleware does not run.
+- endpoints. The cross-origin protection runs before the middleware: a
+  forged cross-site `POST /admin/export` gets 403 and the middleware does not
+  run. Only an endpoint marked `open` takes another site's request to its
+  chain.
 - a path that names no page, as the error page picks it: the directory,
   not a group, whose URL starts the path, a literal segment winning over a
   parameter beside it, then the deeper one (The error page, in Routing; the
@@ -64,14 +65,16 @@ It covers, for its directory and those below:
 
 Not covered: the redirect to the canonical path, the browser files under
 `/_templstack/` other than a directory's code module (Code behind middleware),
-`OPTIONS *`, and the checks of a form submission, upload hook or page data
+`OPTIONS *`, the checks of a form submission, upload hook or page data
 request that need no application code (400, 403, 404, 412, 415 for a body
-neither URL-encoded nor multipart): they run before it, alike at a page's
-address, at an endpoint's and at a path that names no page, so they tell
-none from another. Behind the page's own chain, as a path that names no page
+neither URL-encoded nor multipart), and the cross-origin 403 of a request
+with an unsafe method from another site, at every address but an `open`
+endpoint (`TestCrossSiteReachesNoChain`): they run before it, alike at a
+page's address, at an endpoint's and at a path that names no page, so they
+tell none from another. Behind the page's own chain, as a path that names no page
 gets its 404: the 308 of a page's other form, the 405 for a method a page's
 address does not take, a `POST` without `_form` included; behind an
-endpoint's, its 405 and its cross-origin 403 (`TestGuardedPageAnswersAsNoPage`).
+endpoint's, its 405 (`TestGuardedPageAnswersAsNoPage`).
 
 What a directory's middleware sees (`TestGuardedPageForAVisitor`,
 `handlertest` `TestMiddlewareHandler`):
@@ -82,7 +85,7 @@ What a directory's middleware sees (`TestGuardedPageForAVisitor`,
 | `POST` with `_form`, page data request | `POST` | the page's `POST` pattern | the form's limit, else `FormBodyBytes`; 1 MiB | the form, the data |
 | any other method at a page (`PUT`, `DELETE`, `PATCH`, `OPTIONS`, `TRACE`, one of its own), `POST` without `_form` | as sent | the page's `GET` pattern (`POST` for a `POST`) and its values | at most 1 MiB | 405 with `Allow` |
 | the other slash form of a page | as sent | the page's pattern, its values | at most 1 MiB, or as above | 308 |
-| an endpoint | as sent | the endpoint's | its own, unbounded | the endpoint, or 405, 403 |
+| an endpoint | as sent | the endpoint's | its own, unbounded | the endpoint, or 405 |
 | a path that names no page | as sent | none (`""`) | at most 1 MiB | 404 |
 | any address, a `POST` with `_form` or `_upload`, or `X-Templstack-Data` | `POST` | the address's | as a form post's, a data request's | refused before the chain as one is, else as above |
 
@@ -92,9 +95,9 @@ request that carries one is checked as a form post, upload hook or page data
 request before any chain. For a wrong method the middleware sees the method
 as sent and the `r.Pattern` of the route the address names (method `GET`
 with pattern `POST /admin/export`): never infer the method from the pattern.
-An endpoint's cross-origin check (`RouteProtect`) runs inside the chain, so
-a middleware that rewrites `r.Method`, `r.Host` or `Origin` changes what the
-check sees: do not rewrite them before `next`.
+The cross-origin check runs before the chain, on the request as it arrived:
+a middleware never sees an unsafe request of another site, but at an `open`
+endpoint, or a protected one for an origin `ui.TrustOrigin` names.
 
 `r.URL.Path` is the address as sent, with or without the final slash. A
 guard is directory middleware: it runs for every address of its directory and
@@ -184,7 +187,7 @@ registered package above it by path segments: `admin/audit` is behind
 
 ```go
 templstackPage(templstackMux, "GET /admin", templstackui.Behind(templstackM_admin, templstackui.Route(...)))
-templstackMux.Handle("POST /admin/export", templstackui.RouteProtect(templstackui.Behind(templstackM_admin, http.HandlerFunc(...))))
+templstackMux.Handle("POST /admin/export", templstackui.Behind(templstackM_admin, templstackui.RouteProtect(http.HandlerFunc(...))))
 ...
 var templstackM = templstackui.Chain(nil, ".../golden/middleware", logRequests)
 var templstackM_admin = templstackui.Chain(templstackM, ".../golden/middleware/admin", templstackr_admin.RequireAdmin)
@@ -261,7 +264,7 @@ its redirect answer carry. What the visitor gets for what a guard writes:
 | --- | --- | --- | --- |
 | `ui.ErrorPage(w, r, http.StatusNotFound)` (where no page is read: the answer of a name nothing declares, byte for byte and header for header) | the error page, 404 | the error page in place, 404 | the error page in place, 404, no read run |
 | `http.NotFound`, `http.Error(w, …, 401/403/404)` | the plain text | not a page: the runtime loads the document, one more request, and shows the plain text | refused: the runtime turns that page's view off for this document, sends the `GET` navigation, then loads the document: two more requests |
-| `http.Redirect` | the browser follows it | the redirect answer (204, `X-Templstack-Redirect`), followed in place | the same |
+| `http.Redirect` | the browser follows it | the redirect answer (204, `X-Templstack-Redirect`, `X-Templstack-Page`), followed in place, at a page and at a path that names no page alike | the same |
 | a value in the context that a layout answers with `@ui.Fail(404)` | the error page, 404 | the error page in place, 404 | the page's answer: the error page in place, 404 |
 
 The framework writes a refused name's 404 as an unknown name's, byte for
@@ -678,6 +681,24 @@ alike from the request as it arrived, the middleware's own result: a value
 a run derived from the page's URL kept this way reaches the resources, which
 must answer as their endpoints do. A refresh at a live connection's checks
 goes out with the connection's answer, as on every other path.
+
+Which requests reach a root middleware at all: every same-origin request,
+any method, at every address of the tree (a page, an endpoint, a path that
+names no page), and every `GET`, `HEAD` or `OPTIONS` from anywhere; a
+cross-site request with another method reaches none, but at an endpoint
+that admits it: an `open` one, or a protected one for a trusted origin
+(`docs/securityanswers.md`, What stays yours). Two rules follow:
+
+- A middleware with a side effect (refreshing tokens, rotating a session,
+  writing an audit line) must itself be safe for any request that reaches
+  it. A cross-site `POST` never does, but a cross-site `GET` of any
+  address and a same-origin `PUT` to a page do, so do not spend a token for
+  a request you will refuse.
+- A middleware that adds a header to "everything that is not X" also adds it
+  where you did not think of: a `Clear-Site-Data` for "not a data request,
+  not a navigation" lands on the 405 of a `PUT` to a page, which runs the
+  page's chain. Decide by what the request is (`r.Method`,
+  `ui.IsNavigation(r)`, `ui.IsDataRequest(r)`), never by what it is not.
 
 A value a middleware updates for the later runs of the request (a counter,
 the latest of a rotating token) is kept as a pointer to a small struct:

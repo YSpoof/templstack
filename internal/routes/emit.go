@@ -647,7 +647,9 @@ func (e *emitter) handler(r *route, withTail bool) {
 	body := fmt.Sprintf("func(templstackW http.ResponseWriter, %s *http.Request) {\n%s\t\t%s\n\t}", reqName, code, e.call(r.page, vars, "templstackW", reqName))
 	body = "http.HandlerFunc(" + body + ")"
 	if !r.page.open && !safe(r.page.methods) {
-		// Behind the middleware, so its guard answers before the refusal.
+		// Inside Behind, which reads the mark: it refuses before the
+		// middleware, so that only an open endpoint takes another site's
+		// request to its chain.
 		body = e.support + ".RouteProtect(" + body + ")"
 	}
 	behind, end := e.routeBehind(r.page.dir)

@@ -109,8 +109,10 @@ var alikeDrawn = regexp.MustCompile(`\b[A-Z2-7]{26}\b`)
 // with ui.ErrorPage and 404, a page's address answers as an address that
 // names no page, for every kind of request, well formed or not, and for
 // every way to write it: the status, the body and every header but Date
-// are the same, so no answer tells which addresses are pages. The tree
-// hidden ends its addresses without a slash, slasherr with one.
+// are the same, so no answer tells which addresses are pages. The same
+// holds under a guard that redirects to a sign-in page or answers 401
+// (hidden's X-Guard). The tree hidden ends its addresses without a slash,
+// slasherr with one.
 func TestGuardedPageAnswersAsNoPage(t *testing.T) {
 	t.Cleanup(func() { ui.ServerNavigation(true) })
 	for _, pair := range []struct {
@@ -137,17 +139,72 @@ func TestGuardedPageAnswersAsNoPage(t *testing.T) {
 		{"slasherr", slasherr.Handler(), "admin", "/admin/", "/admin/nothing/", "", ""},
 		{"slasherr", slasherr.Handler(), "admin", "/admin", "/admin/nothing", "", ""},
 	} {
+		guards := []string{""}
+		// /report is a group's page beside the root's paths, which no guard
+		// covers: only a guard that answers 404 answers it as nothing there.
+		if pair.tree == "hidden" && !strings.HasPrefix(pair.page, "/report") {
+			guards = append(guards, "redirect", "401")
+		}
 		for _, served := range []bool{true, false} {
 			ui.ServerNavigation(served)
-			for _, k := range alikeKinds {
-				for _, flaw := range alikeFlaws {
-					s, b, h := alikeSend(pair.h, k, pair.page, flaw.change, pair.refuse, pair.from, pair.to)
-					ws, wb, wh := alikeSend(pair.h, k, pair.nothing, flaw.change, pair.refuse, "", "")
-					if s != ws || b != wb || !maps.EqualFunc(h, wh, slices.Equal) {
-						at := alikeFrom(b, wb)
-						t.Errorf("%s %s, ServerNavigation(%t), %s, %s: %d %v %.80q\nno page %s: %d %v %.80q", pair.tree, pair.page, served, k.name, flaw.name, s, h, b[at:], pair.nothing, ws, wh, wb[at:])
+			for _, guard := range guards {
+				for _, k := range alikeKinds {
+					for _, flaw := range alikeFlaws {
+						change := func(r *http.Request, body *string) {
+							if guard != "" {
+								r.Header.Set("X-Guard", guard)
+							}
+							flaw.change(r, body)
+						}
+						s, b, h := alikeSend(pair.h, k, pair.page, change, pair.refuse, pair.from, pair.to)
+						ws, wb, wh := alikeSend(pair.h, k, pair.nothing, change, pair.refuse, "", "")
+						if s != ws || b != wb || !maps.EqualFunc(h, wh, slices.Equal) {
+							at := alikeFrom(b, wb)
+							t.Errorf("%s %s, ServerNavigation(%t), guard %q, %s, %s: %d %v %.80q\nno page %s: %d %v %.80q", pair.tree, pair.page, served, guard, k.name, flaw.name, s, h, b[at:], pair.nothing, ws, wh, wb[at:])
+						}
 					}
 				}
+			}
+		}
+	}
+}
+
+// A guard's redirect answers a view navigation with the redirect answer the
+// runtime follows in place, with this build's page header, at a page and
+// at a path that names no page alike.
+func TestRedirectingGuardAnswersAViewNavigation(t *testing.T) {
+	ui.ServerNavigation(false)
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	view := alikeKinds[slices.IndexFunc(alikeKinds, func(k alikeKind) bool { return k.name == "view navigation" })]
+	guard := func(r *http.Request, _ *string) { r.Header.Set("X-Guard", "redirect") }
+	for _, target := range []string{"/admin/posts/new", "/admin/nothing", "/teams/x/nothing"} {
+		s, _, h := alikeSend(hidden.Handler(), view, target, guard, "", "", "")
+		if s != http.StatusNoContent || h.Get("X-Templstack-Redirect") != "/login" || h.Get("X-Templstack-Page") == "" || !strings.Contains(strings.Join(h.Values("Vary"), ","), "X-Templstack-Navigate") {
+			t.Errorf("%s: %d %v", target, s, h)
+		}
+	}
+}
+
+// Only a request whose headers make it a view navigation gets the page's
+// redirect answer from a guard; a page data request, with
+// X-Templstack-Navigate but no frame or without either, gets the redirect
+// answer of a submission, without the page header, at a page and at a path
+// that names no page alike.
+func TestRedirectingGuardAnswersADataRequest(t *testing.T) {
+	ui.ServerNavigation(false)
+	t.Cleanup(func() { ui.ServerNavigation(true) })
+	data := alikeKinds[slices.IndexFunc(alikeKinds, func(k alikeKind) bool { return k.name == "page data request" })]
+	for _, navigate := range []bool{false, true} {
+		change := func(r *http.Request, _ *string) {
+			r.Header.Set("X-Guard", "redirect")
+			if navigate {
+				r.Header.Set("X-Templstack-Navigate", "1")
+			}
+		}
+		for _, target := range []string{"/admin/posts/new", "/admin/nothing"} {
+			s, _, h := alikeSend(hidden.Handler(), data, target, change, "", "", "")
+			if s != http.StatusNoContent || h.Get("X-Templstack-Redirect") != "/login" || h.Get("X-Templstack-Page") != "" || strings.Contains(h.Get("Vary"), "X-Templstack-Navigate") {
+				t.Errorf("%s, navigate %t: %d %v", target, navigate, s, h)
 			}
 		}
 	}
@@ -169,7 +226,7 @@ func alikeFrom(a, b string) int {
 // 404 for a well-formed form post, which reads no page. The 405 and the 308 come behind the page's own
 // chain, in a group, a nested and a parameter directory too, with the
 // request's method, the page's pattern and its path values; an endpoint's
-// cross-origin refusal behind its chain, its function not run.
+// cross-origin refusal before its chain, its function not run.
 func TestGuardedPageForAVisitor(t *testing.T) {
 	h := hidden.Handler()
 	form := []string{"Content-Type", "application/x-www-form-urlencoded"}
@@ -205,8 +262,9 @@ func TestGuardedPageForAVisitor(t *testing.T) {
 		{http.MethodGet, "/report/", nil, http.StatusPermanentRedirect, "", "/report", "staff", "", "GET", "GET /report", ""},
 		{http.MethodPatch, "/outer/inner", nil, http.StatusMethodNotAllowed, "GET, HEAD, POST", "", "inner", "", "PATCH", "GET /outer/inner", ""},
 		{http.MethodGet, "/outer/inner/", nil, http.StatusPermanentRedirect, "", "/outer/inner", "outer", "", "GET", "GET /outer/inner", ""},
-		// An endpoint: its cross-origin refusal behind its chain.
-		{http.MethodPost, "/admin/export", cross, http.StatusForbidden, "", "", "admin", "", "POST", "POST /admin/export", ""},
+		// An endpoint: its cross-origin refusal before its chain.
+		{http.MethodGet, "/admin/nothing", nil, http.StatusNotFound, "", "", "admin", "", "GET", "", ""},
+		{http.MethodPost, "/admin/export", cross, http.StatusForbidden, "", "", "admin", "", "", "", ""},
 		{http.MethodGet, "/admin/export", nil, http.StatusMethodNotAllowed, "POST", "", "admin", "", "GET", "POST /admin/export", ""},
 	} {
 		r := httptest.NewRequest(c.method, c.target, strings.NewReader("Title=a"))

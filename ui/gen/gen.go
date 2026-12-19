@@ -141,7 +141,9 @@ func NoPage() templ.Component { return link.NoPage }
 // a safe method (GET, HEAD, OPTIONS), which reach handlers from any site,
 // and requests without Sec-Fetch-Site and Origin, as from programs other
 // than browsers, pass. The route handler puts every endpoint that answers
-// an unsafe method behind it, unless the endpoint is marked open.
+// an unsafe method behind it, unless the endpoint is marked open; Behind
+// tells the two apart by it, and runs the check before the middleware of
+// every route but an open endpoint.
 func RouteProtect(h http.Handler) http.Handler { return link.Protect(h) }
 
 // RouteRedirect answers the redirect of the route handler's path step to
@@ -206,11 +208,17 @@ func ChainErrorPages(m *Middleware, errorPages func(r *http.Request, status int)
 }
 
 // Behind returns h behind the middleware of m, the outermost first; for a
-// nil m, h behind none. Either way a request RouteAnswer marked gets the
+// nil m, h behind none. It is for generated code only: a handler given to
+// it that the generator did not wrap (Route, RouteNotFound, RouteProtect)
+// is taken for an endpoint opened to other sites. Either way a request RouteAnswer marked gets the
 // method it was sent with back before the middleware, and its answer
 // instead of h after it, and an endpoint's or a path's that names no page
 // gets FormPost's checks of a request that carries _form, _upload or
-// X-Templstack-Data first, so they tell no page. The request carries the
+// X-Templstack-Data first, so they tell no page. Then a request with an
+// unsafe method from another site or origin gets RouteProtect's 403, before
+// any middleware, unless h is an endpoint that admits it: one generated
+// without RouteProtect, marked open, or a protected one for an origin
+// ui.TrustOrigin admitted. The request carries the
 // chain, so a shard placed in the page renders only when its own chain ran. A redirect (3xx with
 // Location) that the middleware answers to a page fetched for navigation in
 // place becomes the redirect answer the runtime follows; a document load

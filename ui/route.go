@@ -31,13 +31,13 @@ func route(page func(r *http.Request) templ.Component, errorPages link.ErrorPage
 // errorPages for a request that reads a page, the plain 404 for one that
 // reads none, so a page a guard refuses and a path that names no page
 // answer alike, also where they are behind different chains, as a group's
-// page and a path beside it. The checks of a page's POST run first, unless
-// behind ran them before the chain (screen).
+// page and a path beside it. The checks before a chain run first, unless
+// behind ran them (screenRoute).
 func routeNotFound(errorPages link.ErrorPages) http.Handler {
 	noPages := func(*http.Request) templ.Component { return noPage }
 	return routed{Handler: answering(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if _, screened := r.Context().Value(screenedKey{}).(bool); !screened {
-			if r = screen(rw, r); r == nil {
+			if r = screenRoute(rw, r, true, false, false); r == nil {
 				return
 			}
 		}
@@ -114,12 +114,43 @@ type marker string
 func (marker) Render(context.Context, io.Writer) error { return nil }
 
 // routeProtect returns h behind the cross-origin protection of procedure
-// calls: a request a browser marks as coming from another site, or whose
-// Origin differs from its Host when the browser sends no Sec-Fetch-Site,
-// gets 403, unless TrustOrigin admitted its origin. Requests with a safe
-// method (GET, HEAD, OPTIONS), and requests without Sec-Fetch-Site and
-// Origin, as from programs other than browsers, pass.
-func routeProtect(h http.Handler) http.Handler { return crossOrigin.Handler(h) }
+// calls (refuseCrossOrigin), marked protected for behind, which runs the
+// same check before the chain: an endpoint without the mark, of the
+// generated code, is one marked open or one of safe methods only.
+func routeProtect(h http.Handler) http.Handler {
+	return protected{http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if !refuseCrossOrigin(rw, r, true) {
+			h.ServeHTTP(rw, r)
+		}
+	})}
+}
+
+// untrusted is the cross-origin protection without TrustOrigin's origins.
+var untrusted = http.NewCrossOriginProtection()
+
+// protected is the handler of an endpoint routeProtect returns.
+type protected struct{ http.Handler }
+
+// refuseCrossOrigin answers 403 to a request with an unsafe method that a
+// browser marks as coming from another site, or whose Origin differs from
+// its Host when the browser sends no Sec-Fetch-Site, unless TrustOrigin
+// admitted its origin, and reports whether it answered: the check of
+// http.CrossOriginProtection, with its answer. Unless trusted is set, as
+// for an endpoint, TrustOrigin does not admit a request the browser marks
+// cross-site, as for a form post: the check without the trusted origins
+// (untrusted) answers it. Requests with a safe method (GET, HEAD,
+// OPTIONS), and requests without Sec-Fetch-Site and Origin, as from
+// programs other than browsers, pass.
+func refuseCrossOrigin(rw http.ResponseWriter, r *http.Request, trusted bool) bool {
+	err := crossOrigin.Check(r)
+	if err == nil && !trusted && crossSite(r) {
+		err = untrusted.Check(r)
+	}
+	if err != nil {
+		http.Error(rw, err.Error(), http.StatusForbidden)
+	}
+	return err != nil
+}
 
 // The functions of ui/gen, which generated code calls.
 func init() {

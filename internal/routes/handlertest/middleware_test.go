@@ -49,11 +49,11 @@ func TestMiddlewareHandler(t *testing.T) {
 		{"GET", "/admin/posts/x", admin, 404, "app.Layout{app.Oops 404}", logAdmin},
 		{"GET", "/admin/posts/7", admin, 200, "app.Layout{posts.Post 7}", logAdmin},
 		// Endpoints: behind the middleware; a cross-site request is refused by
-		// the protection behind it, before the endpoint.
+		// the protection before it.
 		{"POST", "/admin/export", nil, 303, "", log},
 		{"POST", "/admin/export", admin, 200, "admin.Export", logAdmin},
-		{"POST", "/admin/export", append([]string{"Sec-Fetch-Site", "cross-site"}, admin...), 403, "", logAdmin},
-		{"POST", "/admin/export", []string{"Sec-Fetch-Site", "cross-site"}, 303, "", log},
+		{"POST", "/admin/export", append([]string{"Sec-Fetch-Site", "cross-site"}, admin...), 403, "", nil},
+		{"POST", "/admin/export", []string{"Sec-Fetch-Site", "cross-site"}, 403, "", nil},
 		{"GET", "/admin/feed", nil, 303, "", log},
 		{"GET", "/admin/feed", admin, 200, "admin.Feed", logAdmin},
 		// A group's middleware guards its pages without a segment; an unknown

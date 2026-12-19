@@ -64,17 +64,13 @@ func TestPredicatesWrappedAroundTheHandler(t *testing.T) {
 		name string
 		off  bool
 		want [6]string
-		// cross is the status of the cross-site request: the framework's
-		// 403 where the page data request is served, else the page's 405
-		// for a POST without a form.
-		cross int
 	}{
 		{"ServerNavigation(false)", true, [6]string{
 			"GET /note --", "GET /note --", "POST /note d-", "POST /note d-", "POST / --", "POST /note d-",
-		}, http.StatusForbidden},
+		}},
 		{"the default", false, [6]string{
 			"GET /note --", "GET /note --", "POST /note --", "POST /note --", "POST / --", "POST /note --",
-		}, http.StatusMethodNotAllowed},
+		}},
 	} {
 		t.Run(k.name, func(t *testing.T) {
 			ui.ServerNavigation(!k.off)
@@ -104,8 +100,8 @@ func TestPredicatesWrappedAroundTheHandler(t *testing.T) {
 			if got != k.want {
 				t.Errorf("the wrapper saw\n%q\nwant\n%q", got, k.want)
 			}
-			if cross.Status != k.cross {
-				t.Errorf("the cross-site page data request: %d %q, want %d", cross.Status, cross.Body, k.cross)
+			if cross.Status != http.StatusForbidden { // before any chain, served or not
+				t.Errorf("the cross-site page data request: %d %q", cross.Status, cross.Body)
 			}
 		})
 	}

@@ -60,12 +60,18 @@ const (
 type viewSlotKey struct{}
 
 // viewNavigation reports whether r, a page data request, is the one of a
-// navigation the browser renders: it carries X-Templstack-Navigate: 1 and
-// X-Templstack-Frame, to a page whose view pages.js names (navigable).
-// Any other is the page data request alone. IsViewNavigation exports both
-// checks.
+// navigation the browser renders: its headers say so (viewNavigationShaped),
+// to a page whose view pages.js names (navigable). Any other is the page
+// data request alone. IsViewNavigation exports both checks.
 func viewNavigation(r *http.Request) bool {
-	return navigates(r) && r.Header.Values(frameHeader) != nil && navigable(viewOf(routeView(r)))
+	return viewNavigationShaped(r) && navigable(viewOf(routeView(r)))
+}
+
+// viewNavigationShaped reports whether r, a page data request, carries the
+// headers of a view navigation, X-Templstack-Navigate: 1 and
+// X-Templstack-Frame, whatever its address names.
+func viewNavigationShaped(r *http.Request) bool {
+	return navigates(r) && r.Header.Values(frameHeader) != nil
 }
 
 // serveViewNavigation answers the view navigation r to the page of the

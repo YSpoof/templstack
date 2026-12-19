@@ -250,17 +250,50 @@ A guarded page answers as a path that names no page: under a directory whose
 guard answers `ui.ErrorPage(w, r, 404)`, a page's address and one that names
 no page get the same status, body and headers for every kind of request, well
 formed or not [`ui/uitest/pagesalike_test.go`: `TestGuardedPageAnswersAsNoPage`].
+A guard that refuses otherwise, with a redirect to its sign-in page or a 401,
+answers both alike too: what it writes before `next` does not depend on
+whether the address names a page, a view navigation's redirect answer
+included, which carries `X-Templstack-Page` (an answer of this build, not
+"a page exists") at both so the runtime follows it in place. A group's page
+beside paths no guard covers answers as them only under a guard that answers
+404.
 The checks of a `POST` that read no application code run before any
 middleware at both, the 307 to another spelling before it for every path; the
 308 to a page's other form and the 405 of a method the address does not take
 come behind the chain, as a path's 404. `pages.js` still lists every page.
 Those answers come behind the page's own chain, a group's or a parameter
 directory's too, with the page's pattern and path values; an endpoint's 405
-and cross-origin 403 behind the endpoint's; a path that names no page answers
+behind the endpoint's; a path that names no page answers
 as a guard's `ui.ErrorPage(w, r, 404)` does, also beside a group's page. A
 middleware so sees every method and both slash forms of a page's address,
 with a body bounded at 1 MiB (`docs/middleware.md`, what a directory's
 middleware sees).
+
+A cross-site request with an unsafe method reaches no application code. A
+`POST`, `PUT`, `DELETE`, `PATCH` or other method but `GET`, `HEAD` and
+`OPTIONS` that `http.CrossOriginProtection` refuses (`Sec-Fetch-Site` of
+another site, or an `Origin` other than the `Host` without it, unless
+`ui.TrustOrigin` admitted that origin, as behind a proxy that rewrites
+`Host`) gets its
+403 before any middleware, at every address of a route tree: a page, a path
+that names no page, an endpoint, the other slash form of each; one writer,
+the same answer
+[`ui/uitest/crosssite_test.go`: `TestCrossSiteReachesNoChain`]. So a root
+middleware that refreshes a session token, rotates a session or writes an
+audit line never runs for a forged request, and no answer tells a page from
+an endpoint from nothing. The exception is an endpoint marked `open`
+(`//templstack:handler POST open`): another site's request for a method it
+lists reaches its chain and its function, as before. The price: a cross-site
+unsafe request tells an open endpoint (its guard's answer, say 404) from
+every other address under that directory (403). An endpoint opened to other
+sites is known to them by its nature; keep its address out of what a guard
+must hide. Likewise a protected endpoint admits an origin `ui.TrustOrigin`
+names, so that origin tells it from nothing; at every other address the
+trusted origin's cross-site request gets the same 403, before any
+middleware, as a form post's and a procedure call's [`TestTrustedOriginReachesOnlyEndpoints`]. A handler generated before this rule keeps the same protection
+without generating again: `Behind` reads the `RouteProtect` wrapper that
+every generation put on exactly the endpoints not marked open, so an open
+endpoint of old generated code is not broken.
 
 A malformed request tells no name either. Every endpoint that addresses a
 declaration by name (procedure, resource, shard, stream, form post, upload
@@ -286,6 +319,26 @@ nothing declares, and a guard that answers 401 answers 401 there; only a
 visitor the guard lets through learns what the declaration accepts
 [`ui/namesalike_test.go`: `TestDeclaredNameAnswersBadRequestsAsUnknown`]. A
 name's existence is no secret by itself; what it lets a visitor do is.
+
+## What stays yours
+
+The framework decides which requests reach your middleware; what it does
+with them is yours. Every same-origin request, any method, at every address,
+and every `GET`, `HEAD` or `OPTIONS` from anywhere reach every root
+middleware; a cross-site request with another method reaches none, but at an
+endpoint that admits it: an `open` one, or a protected one for an origin
+`ui.TrustOrigin` names [`ui/uitest/crosssite_test.go`]. Two lessons from an
+application:
+
+- A middleware with a side effect (refreshing tokens, rotating a session,
+  writing an audit line) must itself be safe for any request that reaches
+  it. Refresh only for a request you will serve, never for one your guard
+  refuses next.
+- A middleware that adds a header to "everything that is not X" (a
+  `Clear-Site-Data` for "not a data request, not a navigation") also adds it
+  to the 405 of another method, which runs the page's chain. Decide by what
+  the request is (`r.Method`, `ui.IsNavigation(r)`, `ui.IsDataRequest(r)`),
+  not by what it is not.
 
 ## Failing with a status
 

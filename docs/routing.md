@@ -54,7 +54,8 @@ A page's URL answers `GET` and `HEAD`, and `POST` for the submissions of
 forms (`docs/forms.md`): a `POST` whose query's `_form` names a form, behind
 the cross-origin protection and the page's middleware; a `POST` without
 `_form`, and any other method, gets 405 once the page's middleware handed it
-on, as a path that names no page gets its 404.
+on, as a path that names no page gets its 404; from another site, an unsafe
+method gets 403 before any middleware.
 
 A Go page function runs before its layouts render: a check a layout makes,
 such as a sign-in guard that renders `@ui.Redirect(...)`, comes after the
@@ -372,7 +373,10 @@ defer r.MultipartForm.RemoveAll()
 An endpoint that answers a method other than GET, HEAD or OPTIONS (also one with
 no method list) has the cross-origin protection of procedures: a request a
 browser marks as cross-site, or whose `Origin` differs from its `Host`, gets 403
-unless `ui.TrustOrigin` admitted its origin. A client that is not a
+unless `ui.TrustOrigin` admitted its origin; a trusted origin's request
+reaches only endpoints: at a page, a path that names no page or a method an
+endpoint does not take, one its browser marks cross-site gets 403 as from
+any other site. A client that is not a
 browser passes. No other check of procedures applies (`docs/security.md`). GET,
 HEAD and OPTIONS pass from any site, so an endpoint's code runs for them: it
 must not change state on a safe method. List the methods in the directive
@@ -386,8 +390,11 @@ and `//templstack:handler GET open: open lets other sites send requests that cha
 state, and GET, HEAD and OPTIONS reach the handler from any site anyway: leave
 open out`.
 
-The protection runs behind the directory's middleware and before the
-endpoint's function, so a guard answers first. A route tree reserves the
+The protection runs before the directory's middleware, at every address of
+the tree, a page and a path that names no page too, so another site's
+request with an unsafe method reaches no middleware; only an `open`
+endpoint takes it to its chain, whose guard answers first
+(`docs/securityanswers.md`). A route tree reserves the
 query words `_form` and `_upload` and the header `X-Templstack-Data` on all its
 addresses: a request to an endpoint, `open` or not, with or without
 middleware, that carries one is checked as a form post, upload hook or page

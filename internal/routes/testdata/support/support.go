@@ -230,8 +230,13 @@ func Install(w http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http
 }
 
 // RouteProtect is the cross-origin protection of the standard library, as
-// the real one is.
-func RouteProtect(h http.Handler) http.Handler { return http.NewCrossOriginProtection().Handler(h) }
+// the real one is, marked for Behind, which checks before the middleware.
+func RouteProtect(h http.Handler) http.Handler { return protected{protection.Handler(h)} }
+
+// protected is the handler RouteProtect returns.
+type protected struct{ http.Handler }
+
+var protection = http.NewCrossOriginProtection()
 
 // Middleware is a chain of middleware, as Chain builds it.
 type Middleware struct {
@@ -260,8 +265,13 @@ func ChainErrorPages(m *Middleware, _ func(*http.Request, int) []func() templ.Co
 
 // Behind returns h behind m's middleware, outermost first. A request
 // RouteAnswer marked runs the middleware with the method it was sent with,
-// then gets its answer instead of h.
+// then gets its answer instead of h. For an endpoint RouteProtect marked,
+// the cross-origin check runs before the middleware. It does not mirror
+// the real check before the chain of pages, paths that name no page and
+// route answers, nor the screen of the framework's words: ui/uitest
+// crosssite_test.go and pagesalike_test.go test the real behaviour.
 func Behind(m *Middleware, h http.Handler) http.Handler {
+	_, guarded := h.(protected)
 	inner := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if a, ok := r.Context().Value(answerKey{}).(answer); ok {
 			a.h.ServeHTTP(w, r)
@@ -278,6 +288,10 @@ func Behind(m *Middleware, h http.Handler) http.Handler {
 		if a, ok := r.Context().Value(answerKey{}).(answer); ok && a.method != r.Method {
 			r = r.WithContext(r.Context())
 			r.Method = a.method
+		}
+		if err := protection.Check(r); err != nil && guarded {
+			http.Error(w, err.Error(), http.StatusForbidden)
+			return
 		}
 		inner.ServeHTTP(w, r)
 	})
