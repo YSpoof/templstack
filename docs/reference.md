@@ -453,6 +453,7 @@ digest.
   (`docs/reactivity.md`); `LocalStorage` and `SessionStorage`, state kept in the
   browser's storage (`docs/storedstate.md`);
   `Memory`, client-only state a layout and its pages share until the document loads again (`docs/storedstate.md`);
+  `NewMemory`, `NewLocal` and `NewSession`, a `Stored` handle of one of the three declared once at package level, whose `Use(ctx)` is the direct call (`docs/storedstate.md`, "State a layout and its pages share");
   `Keep`, an element that keeps the visitor's version, in a shard or in a
   block's rows (`docs/shards.md`, `docs/scripts.md` "What a block keeps
   when it renders again", `docs/navigation.md`); `ParseInt` and `ParseDecimal`, which read a decimal

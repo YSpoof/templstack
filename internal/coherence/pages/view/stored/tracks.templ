@@ -1,0 +1,34 @@
+package stored
+
+import (
+	"strconv"
+
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageTracks uses the layout's handle, a derived label over it, rows that
+// mark the track that plays, and a read whose argument is a handle's
+// value: its view renders the initials, as the server does, and its reads
+// list the read they give.
+//
+//templstack:page
+templ PageTracks() {
+	{{ playing := kit.Playing.Use(ctx) }}
+	{{ size := kit.Size.Use(ctx) }}
+	{{ label := Derived(ctx, "now: "+playing.Get()) }}
+	{{ echo := kit.Echo.Get(ctx, size.Get()*2) }}
+	<p>{ label.Get() } { strconv.Itoa(size.Get()) } { echo }</p>
+	<ul>
+		for _, t := range []string{"t6", "t7", "<t&8>"} {
+			<li>
+				{ t }
+				if playing.Get() == t {
+					<b>playing</b>
+				}
+				<button type="button" { on.Click(func() { playing.Set(t) })... }>play</button>
+			</li>
+		}
+	</ul>
+}

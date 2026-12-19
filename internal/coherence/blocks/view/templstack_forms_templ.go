@@ -93,6 +93,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.Spreads":             "0c094ed7",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.Statements":          "5e4de1a9",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.StaticAttrs":         "fd4e9e7c",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view.StoredRows":          "87105107",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.Stringers":           "dd3b30f9",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.StructComponents":    "18b98fcd",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.StyleText":           "368aedbf",

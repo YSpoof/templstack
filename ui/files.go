@@ -128,7 +128,8 @@ func (s *FileSet) URL(name string) string {
 //
 // Content-Type comes from the extension, by a fixed table (.html is sent
 // as text/plain), else application/octet-stream; the content is never
-// sniffed. Text types up to 4 MiB go gzip-compressed to a browser that
+// sniffed. An SVG or XML file also gets Content-Security-Policy:
+// script-src 'none', added beside a policy already on rw. Text types up to 4 MiB go gzip-compressed to a browser that
 // accepts it; other files answer range requests. A set whose hash pass
 // failed answers 500 to every request. In development mode every answer is
 // revalidated, a hashed address answers 404, and a request for a host
@@ -182,6 +183,9 @@ func (s *FileSet) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	}
 	kind := typeOf(name)
 	rw.Header().Set("X-Content-Type-Options", "nosniff")
+	if slices.Contains(documentTypes, kind.contentType) {
+		rw.Header().Add("Content-Security-Policy", "script-src 'none'")
+	}
 	if file.held != nil {
 		serveFile(rw, r, name, file.held, kind.contentType, cache)
 		return
@@ -398,10 +402,10 @@ type fileType struct {
 }
 
 // fileTypes holds the types of the extensions a set knows, fixed rather
-// than read from the host (mime.TypeByExtension). HTML goes as plain text;
-// an SVG or XML file opened as a document can still run script on the
-// site, so a set is for files the application ships, never for uploads.
-// WebAssembly is binary but compresses well.
+// than read from the host (mime.TypeByExtension). HTML goes as plain text,
+// and SVG and XML, the documentTypes, with a policy that runs no script:
+// a set is for files the application ships, never for uploads. WebAssembly
+// is binary but compresses well.
 var fileTypes = map[string]fileType{
 	".js":          {"text/javascript; charset=utf-8", true},
 	".mjs":         {"text/javascript; charset=utf-8", true},
@@ -411,6 +415,8 @@ var fileTypes = map[string]fileType{
 	".webmanifest": {"application/manifest+json", true},
 	".svg":         {"image/svg+xml", true},
 	".txt":         {"text/plain; charset=utf-8", true},
+	".md":          {"text/markdown; charset=utf-8", true},
+	".csv":         {"text/csv; charset=utf-8", true},
 	".html":        {"text/plain; charset=utf-8", true},
 	".htm":         {"text/plain; charset=utf-8", true},
 	".xml":         {"application/xml", true},
@@ -433,6 +439,16 @@ var fileTypes = map[string]fileType{
 	".webm":        {"video/webm", false},
 	".pdf":         {"application/pdf", false},
 }
+
+// documentTypes are the types of fileTypes a browser opens as a document
+// that can run script with the site's origin, by a link, a navigation, an
+// iframe, an object or an embed. Their answers carry
+// Content-Security-Policy: script-src 'none': no script, event handler or
+// javascript: address runs there, while images and CSS url(...) never run
+// script and <use href> takes a sprite's elements, not its scripts. sandbox
+// is left out: a browser that applies it to the document <use> loads may
+// give that document an opaque origin and refuse the sprite.
+var documentTypes = []string{"image/svg+xml", "application/xml"}
 
 // typeOf returns the type of the file name by its extension, in any case.
 func typeOf(name string) fileType {

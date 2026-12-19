@@ -1,7 +1,7 @@
 # Migration recipes
 
 Section 3 of `docs/migration.md`, the guide for migrating an application to universal templates: one recipe per
-kind of stop. Section numbers (3.1 to 3.19) are those the guide and its table of classes cite.
+kind of stop. Section numbers (3.1 to 3.24) are those the guide and its table of classes cite.
 
 ## 3. Recipes
 
@@ -485,7 +485,7 @@ cannot read`.
 A placement at page level is written in a view as the server writes it: in a browser render the runtime loads the
 content with one shard request after the bind (`Component` shows nothing for one round trip). The fallback is `nil`
 or a call of a component. An island takes no children. A placement inside a block (an `if`, `for` or `switch` over
-state) stops it (class `shard`): place it at page level. A page or component holds the shard's handle: `Pending()`,
+state) stops it (class `shard`): place it at page level, inside an element that state hides (3.24). A page or component holds the shard's handle: `Pending()`,
 `Failed()` and `Refresh()` reach every instance of the shard on the page, the islands the view placed included
 (3.9).
 
@@ -622,3 +622,36 @@ reads it: one signal for the document, set by handlers only, kept across navigat
 stored nowhere. The server renders `initial`; a page the browser renders shows the current value from its first paint.
 Keep `LocalStorage`/`SessionStorage` for values that must survive a reload, a resource for the server's truth
 (`docs/storedstate.md`, "State a layout and its pages share").
+
+### 3.24 Showing a shard by client state: tabs and panels (`shard`)
+
+Before: `if tab.Get() == "files" { @files.Lazy(Spinner()) }` stops the page's view (`places a shard inside a block, which
+renders again in the browser`): the block renders again in the browser, an island is the server's alone.
+
+After: keep the island at page level and hide its wrapper; `hidden?=` is a reactive attribute, not a block, so the
+switch needs no server round trip:
+
+```templ
+{{ tab := State(ctx, "docs") }}
+<button { on.Click(func() { tab.Set("docs") })... }>Docs</button>
+<button { on.Click(func() { tab.Set("files") })... }>Files</button>
+<div hidden?={ tab.Get() != "docs" }>@docs.Component()</div>
+<div hidden?={ tab.Get() != "files" }>@files.Lazy(Spinner())</div>
+```
+
+What each placement costs:
+
+- `Component` and `Defer` load at bind, hidden or not: the request is sent for the panel nobody has opened.
+- `Lazy` with a fallback that writes an element (`Spinner()` writes `<p>`, not bare text) loads when that element first
+  comes near the viewport. An element under a `hidden` ancestor has no box and never intersects, so the load waits for
+  the first show. `Lazy` with `nil` or a text-only fallback has nothing to watch and loads at once.
+- After the load the island stays mounted and keeps following its arguments while hidden; hiding and showing again
+  sends no request and keeps the content.
+
+What it does not do: free the island when hidden (it keeps its content and its subscriptions); give each row of a
+client-side list its own island: a shard inside a `for` over state stops too, so render the list in one shard and pass
+what it needs as arguments. Author CSS that sets `display` on the wrapper beats the browser's `[hidden]` rule: add
+`[hidden] { display: none }` there, or the panel is visible, its `Lazy` loads at once.
+
+Pinned by `browser/test/runtime.lazyHidden.test.mjs` (the observer's part, with a fake layout), a Chrome case
+`browser/e2e` `TestLazyShardBehindHiddenInRealTime` and the case page `/islandhidden` of the coherence pages.

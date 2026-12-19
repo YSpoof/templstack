@@ -86,7 +86,7 @@ func serveDevEvents(rw http.ResponseWriter, r *http.Request) {
 	// on plain-http hosts that are not loopback, but send Origin with a
 	// stream another origin opens.
 	if crossSite(r) || otherOrigin(r) {
-		http.Error(rw, "403 forbidden: cross-site request", http.StatusForbidden)
+		crossSiteAnswer(rw)
 		return
 	}
 	flusher, ok := rw.(http.Flusher)

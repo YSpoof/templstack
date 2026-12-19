@@ -125,31 +125,20 @@ func routeProtect(h http.Handler) http.Handler {
 	})}
 }
 
-// untrusted is the cross-origin protection without TrustOrigin's origins.
-var untrusted = http.NewCrossOriginProtection()
-
 // protected is the handler of an endpoint routeProtect returns.
 type protected struct{ http.Handler }
 
 // refuseCrossOrigin answers 403 to a request with an unsafe method that a
 // browser marks as coming from another site, or whose Origin differs from
 // its Host when the browser sends no Sec-Fetch-Site, unless TrustOrigin
-// admitted its origin, and reports whether it answered: the check of
-// http.CrossOriginProtection, with its answer. Unless trusted is set, as
+// admitted its origin, and reports whether it answered: refuseCrossSite,
+// whose answer is the one of every address. Unless trusted is set, as
 // for an endpoint, TrustOrigin does not admit a request the browser marks
-// cross-site, as for a form post: the check without the trusted origins
-// (untrusted) answers it. Requests with a safe method (GET, HEAD,
+// cross-site, as for a form post. Requests with a safe method (GET, HEAD,
 // OPTIONS), and requests without Sec-Fetch-Site and Origin, as from
 // programs other than browsers, pass.
 func refuseCrossOrigin(rw http.ResponseWriter, r *http.Request, trusted bool) bool {
-	err := crossOrigin.Check(r)
-	if err == nil && !trusted && crossSite(r) {
-		err = untrusted.Check(r)
-	}
-	if err != nil {
-		http.Error(rw, err.Error(), http.StatusForbidden)
-	}
-	return err != nil
+	return refuseCrossSite(rw, r, crossOrigin, trusted, routeEndpoint, r.URL.Path)
 }
 
 // The functions of ui/gen, which generated code calls.

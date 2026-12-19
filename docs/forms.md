@@ -179,7 +179,10 @@ without one), so a layout's control that must work there, a sign-out say, is
 a procedure (`docs/server.md`), which posts to its own endpoint. A page
 address longer than 4096 bytes, `_form` left out, is answered 414 before the
 form's function runs. In a shard rendered again the action is
-`?_form=NAME`; the runtime posts to the document's URL.
+`?_form=NAME`, in its own answer and in a procedure's or form's answer it
+rides in alike: a shard's render is the same bytes whichever answer carries
+it, so a ridden render's digest gets the shard's own 204. The runtime posts
+to the document's URL.
 
 A redirect rule of `ui.Rules` over a page with a form answers a submission
 to the old path with its own status, `_form` kept in the query: with 307 or

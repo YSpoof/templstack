@@ -1,0 +1,13 @@
+package storedinitial
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/errors/storedinitial/kit"
+
+// Page uses three handles: two initial values are errors at their use.
+//
+//templstack:page
+templ Page() {
+	{{ started := kit.Started.Use(ctx) }}
+	{{ base := kit.Base.Use(ctx) }}
+	{{ fine := kit.Fine.Use(ctx) }}
+	<p>{ started.Get() } { base.Get() } { fine.Get() }</p>
+}

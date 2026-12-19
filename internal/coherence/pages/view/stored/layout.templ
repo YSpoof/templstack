@@ -1,0 +1,19 @@
+package stored
+
+import (
+	"github.com/yspoof/templstack/internal/coherence/pages/view/kit"
+	"github.com/yspoof/templstack/on"
+)
+
+// Layout is a player bar around its pages, through kit's handle: the
+// track that plays, which its pages use too.
+//
+//templstack:layout
+templ Layout() {
+	{{ playing := kit.Playing.Use(ctx) }}
+	<nav>
+		<b>{ playing.Get() }</b>
+		<button type="button" { on.Click(func() { playing.Set("") })... }>stop</button>
+	</nav>
+	{ children... }
+}

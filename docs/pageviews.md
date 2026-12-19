@@ -237,7 +237,10 @@ it only in a render that ran that middleware, so the server refuses such a
 page. Reading its handle (`Pending`, `Failed`, `Refresh`) builds, as the
 server answers those without a check. Children of a placement are an error in any template: the shard's
 request does not carry them. Inside a block, which renders again in the
-browser, each of these stops the block. The development check
+browser, each of these stops the block: to show an island by state, keep it at
+page level inside an element whose `hidden?={ … }` follows the state (a
+`Lazy` island with a fallback element then loads when first shown;
+`docs/migrationrecipes.md` 3.24). The development check
 (`docs/dev.md`) compares the islands' comments too. `examples/page_modes`
 holds a `ui.Head`, a `Query` pager and an island.
 

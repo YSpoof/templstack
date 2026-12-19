@@ -1,0 +1,111 @@
+// github.com/yspoof/templstack/internal/templgen/testdata/sharedstate.Album
+(() => {
+const k0 = () => (b) => {
+let o = "";
+const v_playing = b.stored("m", ("playing"), "t", (""));
+o += b.block("eee59660.8", [v_playing]);
+return o;
+};
+return [() => (b) => {
+let o = "";
+o += "<h1>album</h1>";
+o += b.component(k0);
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/sharedstate.Tags
+(() => {
+return [() => (b) => {
+let o = "";
+const v_tags = b.stored("l", ("tags"), "[t]", (["new", ""]));
+const v_s = b.stored("t", ("seen"), "b", (false));
+o += "<button type=\"button\"";
+o += b.on("e", "click", "eee59660.5", [v_s, v_tags]);
+o += ">seen</button> ";
+o += b.block("eee59660.9", [v_s, v_tags]);
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/sharedstate.Tracks
+(() => {
+const k0 = () => (b, v_playing) => {
+let o = "";
+o += "<span>";
+o += b.text("eee59660.4", [v_playing]);
+o += "</span>";
+return o;
+};
+const k1 = () => (b) => {
+let o = "";
+const v_playing = b.stored("m", ("playing"), "t", (""));
+o += b.block("eee59660.8", [v_playing]);
+return o;
+};
+return [() => (b) => {
+let o = "";
+const v_playing = b.stored("m", ("playing"), "t", (""));
+const v_label = b.derived("eee59660.0", [v_playing]);
+o += "<p>";
+o += b.text("eee59660.1", [v_label]);
+o += "</p><ul>";
+{
+  const s1 = (["t6", "t7"]);
+  for (let i1 = 0; i1 < s1.length; i1++) {
+    const v_t = s1[i1];
+    o += "<li>";
+    o += b.esc(((t) => t)(v_t));
+    o += " ";
+    o += b.block("eee59660.7", [v_playing, v_t]);
+    o += "<button type=\"button\"";
+    o += b.on("e", "click", "eee59660.2", [v_playing, v_t]);
+  o += ">play</button></li>";
+  }
+}
+o += "</ul>";
+o += b.component(k0, ((playing) => playing)(v_playing));
+o += b.component(k1);
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/sharedstate.TwinDirect
+(() => {
+return [() => (b) => {
+let o = "";
+const v_playing = b.stored("m", ("playing"), "t", (""));
+o += "<p>";
+o += b.text("30ff1adf.1", [v_playing]);
+o += "</p>";
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+
+// github.com/yspoof/templstack/internal/templgen/testdata/sharedstate.TwinHandle
+(() => {
+return [() => (b) => {
+let o = "";
+const v_playing = b.stored("m", ("playing"), "t", (""));
+o += "<p>";
+o += b.text("30ff1adf.0", [v_playing]);
+o += "</p>";
+return o;
+}, []];
+})();
+(($q) => {
+return [];
+});
+

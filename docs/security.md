@@ -494,8 +494,9 @@ for that value. Use them only for text you wrote or sanitized yourself.
   files), `Service-Worker-Allowed: /` (the service worker), `Location` (the clean-path redirect and redirects), `Allow`
   (405), `X-Accel-Buffering: no` and `X-Content-Type-Options: nosniff` (streams, live connections; the latter on error answers too,
   and on every file a `ui.Files` set serves, with `Cache-Control`, `ETag`, `Content-Type` from a fixed table, never sniffed,
-  `.html` as `text/plain`: `docs/files.md`; not for user-supplied files)
-  [`ui/`]; no Content-Security-Policy or frame options. No policy helper. When
+  `.html` as `text/plain`, and `.svg` and `.xml` with `Content-Security-Policy: script-src 'none'`, added beside the
+  application's own, so that one opened as a document runs no script: `docs/files.md`; not for user-supplied files)
+  [`ui/`]; no other Content-Security-Policy, no frame options. No policy helper. When
   the render has a nonce (`templ.WithNonce`), `@ui.Scripts()` writes it on the
   framework's script element and on each of its `modulepreload` links (no `Link` header preload: it would carry
   no nonce), so the runtime loads under a nonce-based content security policy; the nonce's value does not change the head digest. What a

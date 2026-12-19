@@ -360,7 +360,7 @@ func TestWarnings(t *testing.T) {
 			"raw.templ:15:5: reads state but is rendered once on the server" + stops("writes templ.Raw with errors: pass the HTML alone, and handle the errors where it is made", "raw.templ:16:4") + hint,
 			"stops.templ:14:5: reads state that is not an argument of this shard, so a change of it does not render the shard again" + stops("declares state inside a shard", "stops.templ:15:6") + "; pass the signal as an argument of the shard, or read it in a reactive text",
 			"stops.templ:47:5: reads state but is rendered once on the server" + stops("renders { children... }", "stops.templ:48:1") + hint,
-			"stops.templ:56:5: reads state but is rendered once on the server" + stops("places a shard inside a block, which renders again in the browser: place it at page level", "stops.templ:57:4") + hint,
+			"stops.templ:56:5: reads state but is rendered once on the server" + stops("places a shard inside a block, which renders again in the browser: place it at page level, inside an element that state hides (hidden?={ … }), and with Lazy it loads when first shown", "stops.templ:57:4") + hint,
 			"stops.templ:62:5: reads state but is rendered once on the server" + stops("calls ui.Scripts, which belongs to the head of a layout or of the framework's document", "stops.templ:63:4") + hint,
 			"stops.templ:76:5: reads state but is rendered once on the server" + stops("declares LocalStorage inside a block, which renders again in the browser: declare it at page level", "stops.templ:77:6") + hint,
 			"stops.templ:80:6: reads state but is rendered once on the server" + stops("declares state in a row whose element has no data-templstack-key or id", "stops.templ:80:6") + hint,

@@ -38,7 +38,7 @@ import (
 
 // The stops of a shard placement, after "its body".
 const (
-	stopShardBlock      = "places a shard inside a block, which renders again in the browser: place it at page level"
+	stopShardBlock      = "places a shard inside a block, which renders again in the browser: place it at page level, inside an element that state hides (hidden?={ … }), and with Lazy it loads when first shown"
 	stopShardDecl       = "places the shard %s, whose declaration the generator cannot read: declare it in its package as var %s = ui.NewShardN(\"name\", Component, options), each option a call of ui.Debounce, ui.Every or ui.Live with constant durations"
 	stopShardName       = "places the shard %s, whose name the generator cannot read: %s is not a constant; give ui.NewShardN a constant string"
 	stopShardOption     = "places the shard %s, whose option the generator cannot read: %s; each option a call of ui.Debounce, ui.Every or ui.Live with constant durations"

@@ -50,7 +50,7 @@ route tree internal/templgen/testdata/pageviews
 /row  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.RowPage  SSR+CSR; CSR navigation through the server: reads countRows in a row (at row.templ:11:33)
 /serverpkg  github.com/yspoof/templstack/internal/templgen/testdata/pageviews/serverpkg.Index  SSR: //templstack:server
 /shard  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Shard  SSR+CSR
-/shardblock  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ShardBlock  SSR: places a shard inside a block, which renders again in the browser: place it at page level (at shardblock.templ:11:4)
+/shardblock  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ShardBlock  SSR: places a shard inside a block, which renders again in the browser: place it at page level, inside an element that state hides (hidden?={ … }), and with Lazy it loads when first shown (at shardblock.templ:11:4)
 /shardfallback  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ShardFallback  SSR: places a shard whose fallback is not nil or a call of a component: write nil or @Component(args) there (at shardfallback.templ:7:3)
 /statement  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Statement  SSR+CSR
 /stats  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.StatsPage  SSR+CSR

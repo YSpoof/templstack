@@ -35,7 +35,8 @@ import (
 // FIELDS, SENSITIVE, SHARDS], SENSITIVE [] without sensitive fields, and
 // one that declares resources [NAME, LIMIT, KEY, FIELDS, SENSITIVE,
 // SHARDS, RESOURCES], SHARDS [] without shards. In a
-// shard rendered again, or outside HTTP, the action is "?_form=NAME" (and
+// shard rendered again (in its own answer or in a mutation's), or outside
+// HTTP, the action is "?_form=NAME" (and
 // "&_key=KEY"): the runtime posts to the document's URL. It panics when
 // form is no form, and when the form's package is behind middleware that
 // did not run for the render's request: a form is submitted only there.
@@ -59,10 +60,12 @@ func FormRef(ctx context.Context, form any) templ.Attributer {
 }
 
 // formAction returns the action of the instance key of the form name in
-// the render of ctx.
+// the render of ctx. A shard rendered again writes "?_form=NAME" whichever
+// answer carries it, its own or a mutation's, whose request has the page's
+// address: one content, one digest.
 func formAction(ctx context.Context, name, key string) string {
 	var r *url.URL
-	if rc := render.From(ctx); rc != nil && rc.Request != nil {
+	if rc := render.From(ctx); rc != nil && rc.Request != nil && !rc.ShardRender {
 		r = rc.Request.URL
 	}
 	return render.FormAction(r, name, key)

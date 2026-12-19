@@ -134,12 +134,7 @@ func checkFormRequest(rw http.ResponseWriter, r *http.Request) bool {
 	query := r.URL.Query()
 	name := query.Get(formQuery)
 	rw.Header().Set("Cache-Control", "no-store")
-	if crossSite(r) {
-		refuse(rw, r, formEndpoint, name, "cross-site request")
-		return false
-	}
-	if err := crossOrigin.Check(r); err != nil {
-		refuse(rw, r, formEndpoint, name, "cross-origin request: "+err.Error())
+	if refuseCrossSite(rw, r, crossOrigin, false, formEndpoint, name) {
 		return false
 	}
 	// A submission of the runtime carries its page's build: another build

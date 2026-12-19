@@ -1,0 +1,30 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// PageIslandHidden shows islands by client state (show-an-island-by-state):
+// each tab's panel is an island at page level inside an element whose
+// hidden attribute follows the tab, one placed with Lazy and a fallback
+// element, the other with Defer; a block beside them, over the same state,
+// is the one steps_test.go renders again (its capture is the tab). The
+// query is the state's start: a tab that is neither hides both panels.
+//
+//templstack:page
+templ PageIslandHidden() {
+	{{ qt := Query(ctx, "tab", "docs") }}
+	{{ tab := State(ctx, qt.Get()) }}
+	<button type="button" { on.Click(func() { tab.Set("docs") })... }>Docs</button>
+	<button type="button" { on.Click(func() { tab.Set("files") })... }>Files</button>
+	<div hidden?={ tab.Get() != "docs" }>
+		@later.Lazy(Waiting("docs & <b>"))
+	</div>
+	<div hidden?={ tab.Get() != "files" }>
+		@echoes.Defer(tab, 4, nil)
+	</div>
+	if tab.Get() == "files" {
+		<p>the files tab</p>
+	}
+}

@@ -740,17 +740,27 @@ answers with the page: the `GET` (or `HEAD`, a prefetch too) with
 `X-Templstack-Navigate: 1`. It stands for a document load, so a middleware
 that treats a document load in a way a page on screen must not see (it answers
 `Clear-Site-Data`, which would end the page the runtime keeps) asks it to tell
-the two apart. The three predicates give each of the runtime's page requests
+the two apart. The four predicates give each of the runtime's page requests
 its own answer:
 
-| Request | `IsDataRequest` | `IsViewNavigation` | `IsNavigation` |
-| --- | --- | --- | --- |
-| document load (`GET`) | false | false | false |
-| navigation in place (`GET`, `X-Templstack-Navigate: 1`) | false | false | true |
-| page data request (`POST`, `X-Templstack-Data: 1`) | true | false | false |
-| view navigation (that `POST` with `X-Templstack-Navigate` and `X-Templstack-Frame`) | true | true | false |
+| Request | `IsDataRequest` | `IsViewNavigation` | `IsNavigation` | `IsPrefetch` |
+| --- | --- | --- | --- | --- |
+| document load (`GET`) | false | false | false | false |
+| navigation in place (`GET`, `X-Templstack-Navigate: 1`) | false | false | true | false |
+| page fetched ahead (that `GET` with `X-Templstack-Prefetch: 1`) | false | false | true | true |
+| browser's own prefetch of a link (`GET`, `Sec-Purpose: prefetch`) | false | false | false | true |
+| page data request (`POST`, `X-Templstack-Data: 1`) | true | false | false | false |
+| view navigation (that `POST` with `X-Templstack-Navigate` and `X-Templstack-Frame`) | true | true | false | false |
 
 Every navigation in place is `ui.IsNavigation(r) || ui.IsViewNavigation(r)`.
+`ui.IsPrefetch(r)` is true for a request sent ahead of a navigation: the
+runtime's page fetched on hover, press or focus (its `GET` is a navigation
+too), and the browser's own prefetch or prerender of a link. A view navigation
+is never one. The answer to a runtime prefetch is shown as the page when the
+visitor navigates, without a second request, so what a middleware skips for a
+prefetch does not run at the navigation either: a `GET` that changes state is
+wrong (`docs/navigation.md`); `ui.IsPrefetch` leaves out a counter or an
+analytics mark that the navigation should not double (`TestIsPrefetch`).
 `ui.IsNavigation` reads the method and a header alone, so it answers the same
 in a page's chain and in a wrapper around `Handler()`; any client sends the
 header: it tells what the runtime asks for, never who sent it, and decides no

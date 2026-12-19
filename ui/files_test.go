@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -267,6 +268,66 @@ func TestFilesContentTypes(t *testing.T) {
 	} {
 		if got := fileRequest(set, http.MethodGet, set.URL(name)).Header().Get("Content-Type"); got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}
+
+// A query names no version: the plain address with ?v= stays no-cache, so
+// a wrong or stale value never pins a file for a year; the hashed address
+// keeps its answer with any query.
+func TestFilesQueryNoVersion(t *testing.T) {
+	set := ui.Files("/static/", staticFiles())
+	for target, cache := range map[string]string{
+		"/static/app.js?v=1": "no-cache",
+		"/static/img/logo.png?v=" + strings.Repeat("a", 24): "no-cache",
+		set.URL("app.js") + "?v=1":                          "public, max-age=31536000, immutable",
+	} {
+		if rec := fileRequest(set, http.MethodGet, target); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != cache {
+			t.Errorf("%s: %d %q, want 200 %q", target, rec.Code, rec.Header().Get("Cache-Control"), cache)
+		}
+	}
+}
+
+// A set is an http.Handler: the application's own host rule goes around
+// it, as around the mux that holds it (docs/files.md, "Hosts").
+func TestFilesBehindHostRule(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle("/static/", ui.Files("/static/", staticFiles()))
+	h := ui.HostsFunc(mux, func(host string) bool { return host == "console.lan:8081" })
+	for host, code := range map[string]int{"console.lan:8081": http.StatusOK, "evil.example:8081": http.StatusForbidden, "": http.StatusForbidden} {
+		req := httptest.NewRequest(http.MethodGet, "/static/app.js", nil)
+		req.Host = host
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != code {
+			t.Errorf("host %q: %d, want %d", host, rec.Code, code)
+		}
+	}
+}
+
+// The types come from the framework's table, never from the host's
+// database: an extension the host knows and the table does not stays
+// application/octet-stream, so every machine answers alike.
+func TestFilesContentTypesFixed(t *testing.T) {
+	if err := mime.AddExtensionType(".zzhost", "text/x-zzhost"); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"notes.md": "text/markdown; charset=utf-8", "rows.csv": "text/csv; charset=utf-8", "a.txt": "text/plain; charset=utf-8",
+		"a.json": "application/json", "app.webmanifest": "application/manifest+json", "a.wasm": "application/wasm",
+		"a.js.map": "application/json", "a.svg": "image/svg+xml", "a.avif": "image/avif", "a.webp": "image/webp",
+		"a.woff2": "font/woff2", "favicon.ico": "image/x-icon", "a.xml": "application/xml", "a.pdf": "application/pdf",
+		"LICENSE": "application/octet-stream", "a.zzhost": "application/octet-stream",
+	}
+	files := fstest.MapFS{}
+	for name := range want {
+		files[name] = &fstest.MapFile{Data: []byte("x")}
+	}
+	set := ui.Files("/static/", files)
+	for name, contentType := range want {
+		h := fileRequest(set, http.MethodGet, set.URL(name)).Header()
+		if h.Get("Content-Type") != contentType || h.Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s: %q %q, want %q nosniff", name, h.Get("Content-Type"), h.Get("X-Content-Type-Options"), contentType)
 		}
 	}
 }

@@ -1,0 +1,13 @@
+package storednojs
+
+import "github.com/yspoof/templstack/rx"
+
+var playing = rx.NewMemory("storednojs:playing", "")
+
+// Page uses a handle on a page without the runtime.
+//
+//templstack:page csr=false
+templ Page() {
+	{{ p := playing.Use(ctx) }}
+	<p>{ p.Get() }</p>
+}

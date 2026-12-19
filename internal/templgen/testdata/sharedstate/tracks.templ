@@ -1,0 +1,65 @@
+package sharedstate
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedstate/kit"
+	"github.com/yspoof/templstack/on"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Tracks uses kit's handle: a derived label, the rows of a block that mark
+// the track that plays, a handler that plays one, the signal passed to a
+// component, and the component nowPlaying, which uses the handle again.
+//
+//templstack:page
+templ Tracks() {
+	{{ playing := kit.Playing.Use(ctx) }}
+	{{ label := Derived(ctx, "now: "+playing.Get()) }}
+	<p>{ label.Get() }</p>
+	<ul>
+		for _, t := range []string{"t6", "t7"} {
+			<li>
+				{ t }
+				if playing.Get() == t {
+					<b>playing</b>
+				}
+				<button type="button" { on.Click(func() { playing.Set(t) })... }>play</button>
+			</li>
+		}
+	</ul>
+	@badge(playing)
+	@nowPlaying()
+}
+
+// Album is a second page that calls nowPlaying.
+//
+//templstack:page
+templ Album() {
+	<h1>album</h1>
+	@nowPlaying()
+}
+
+// nowPlaying uses the handle: one signal with the layout's and the page's.
+templ nowPlaying() {
+	{{ playing := kit.Playing.Use(ctx) }}
+	if playing.Get() != "" {
+		<p>{ playing.Get() } plays</p>
+	}
+}
+
+// badge shows the signal it is given.
+templ badge(playing Signal[string]) {
+	<span>{ playing.Get() }</span>
+}
+
+// Tags uses a handle whose initial value is a literal, and Seen one of
+// its own package.
+//
+//templstack:page
+templ Tags() {
+	{{ tags := kit.Tags.Use(ctx) }}
+	{{ s := seen.Use(ctx) }}
+	<button type="button" { on.Click(func() { s.Set(true); tags.Set(Append(tags.Get(), "seen")) })... }>seen</button>
+	if s.Get() {
+		<p>{ Format(len(tags.Get())) } tags</p>
+	}
+}

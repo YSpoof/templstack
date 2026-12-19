@@ -65,6 +65,18 @@ content). One hash per set, as a directory, so `import "./util.js"` in a
 module and `url(logo.png)` in a stylesheet resolve to files of the same
 version without rewriting any file. The plain address is served too.
 
+Only the HASH in the path makes an address immutable. A query is never read:
+`/static/app.css?v=3` is the plain address, `no-cache`, revalidated on
+every use (one request, then 304), never cached for a year, since a stale or
+mistyped `?v=` would pin an old file in browsers for a year. An
+application's own `?v=` scheme gets immutable addresses by writing them with
+`URL` instead, which every place that needs an address can reach: a
+template or Go code (`assets.Static.URL("app.css")`), a block or a view
+(below), a service worker's list (`PublicFiles`, below), and the files of
+the set themselves, whose relative references (`url(img/logo.png)` in a
+stylesheet, `import "./util.js"`, a manifest's `"src": "icon.png"`) resolve
+inside the same HASH directory.
+
 Each address has one spelling, the one browsers give a relative reference:
 ASCII letters, digits and `-._~!$&'()*+,;=:@[]` as they are, every other
 byte percent-escaped in upper case. `image (1).png` is `image%20(1).png`,
@@ -86,18 +98,33 @@ not agree on, is never served, and `URL` panics on it.
 
 Every answer carries `X-Content-Type-Options: nosniff`; a 200 an `ETag` and
 no `Last-Modified`. `Content-Type` comes from a fixed table of extensions
-(js, mjs, css, json, map, webmanifest, svg, txt, xml, wasm, png, jpg, jpeg,
-gif, webp, avif, ico, woff, woff2, ttf, otf, mp3, ogg, wav, mp4, webm, pdf),
-the same on every host; any other is `application/octet-stream`. `.html`
-and `.htm` go as `text/plain`. An `.svg` or `.xml` file opened as a
-document can run script on the site: a set is for files the application
-ships, never for uploads.
+(js, mjs, css, json, map, webmanifest, svg, txt, md, csv, xml, wasm, png,
+jpg, jpeg, gif, webp, avif, ico, woff, woff2, ttf, otf, mp3, ogg, wav, mp4,
+webm, pdf), the same on every host, never the host's `/etc/mime.types`; any
+other, and a name without extension, is `application/octet-stream`. `.html`
+and `.htm` go as `text/plain`. A set is for files the application ships,
+never for uploads.
 
-Text types (scripts, stylesheets, JSON, SVG, text, XML, WebAssembly) up to
-4 MiB are kept in memory and go gzip-compressed when accepted (`Vary:
-Accept-Encoding`, the ETag of the bytes sent). Larger text files and all
-other files are streamed from `fsys` on every request, with ranges, never
-compressed: megabytes of audio are never held in memory.
+Files a browser can open as a document: an `.svg` (`image/svg+xml`) or
+`.xml` (`application/xml`) file opened by a link, a navigation, an
+`iframe`, an `object` or an `embed` is a document of the site, and its
+script would run with the site's origin. Every answer for one (GET, HEAD,
+304, ranges, gzip or not, either address) carries
+`Content-Security-Policy: script-src 'none'`: no script, event handler or
+`javascript:` address runs there, a guard for third-party icons and
+vendored files nobody audited. The header is added beside a policy the
+application already set on the answer; browsers enforce both. It is not
+`sandbox`, which a browser may apply to the document a `<use>` reference
+loads and so refuse the sprite. Images, CSS `url(...)` and `<use href>`
+sprites are unaffected (verified by `TestFilesNoScriptInTheBrowser`,
+`examples/files/filesbox_e2e_test.go`). There is no opt-out: an SVG that
+needs its script is a page or an endpoint, not a file of a set.
+
+Text types (scripts, stylesheets, JSON, SVG, text, Markdown, CSV, XML,
+WebAssembly) up to 4 MiB are kept in memory and go gzip-compressed when
+accepted (`Vary: Accept-Encoding`, the ETag of the bytes sent). Larger text
+files and all other files are streamed from `fsys` on every request, with
+ranges, never compressed: megabytes of audio are never held in memory.
 
 `URL` of a name that is no file of the set panics with the set's path and
 the name: in a page's render the page fails with 500 and the error page,
@@ -181,6 +208,27 @@ The loop rebuilds on changed `.go`, `.templ`, `.css`, `.js` and `.mjs` files
 and `go.mod` below the directory it runs in: a set over `embed.FS` shows an
 edited image, font or JSON file after the next rebuild; one over `os.DirFS`
 of the source directory shows every edit at once.
+
+## Hosts
+
+A set is an `http.Handler`, mounted by the application itself: any middleware
+goes around it. Give the application's own host rule to `ui.HostsFunc`
+around the mux, so one check covers the set and the tree, and the tree sees
+its host checked (`docs/listeners.md`):
+
+```go
+consoleHost := func(host string) bool { return slices.Contains(cfg.ConsoleHosts, host) }
+
+mux := http.NewServeMux()
+mux.Handle("/static/", assets.Static)
+mux.Handle("/", Handler())
+server := &http.Server{Addr: *addr, Handler: ui.HostsFunc(mux, consoleHost)}
+```
+
+A rule for the set alone wraps it where it is mounted:
+`mux.Handle("/static/", myHostCheck(assets.Static))`. In development mode
+the set refuses, by itself, a host that is not local (403, see
+`TEMPLSTACK_DEV_HOSTS`), as the tree does: DNS rebinding reaches neither.
 
 ## Service worker and Content Security Policy
 

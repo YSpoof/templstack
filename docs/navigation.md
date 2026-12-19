@@ -158,6 +158,13 @@ a prefetch while a flash message waits in its cookie (`docs/sessions.md`,
 The click then fetches the page, which shows the message. A prefetch that has not answered within 30 seconds is
 aborted.
 
+To the server a prefetch is the page's `GET` that the visitor may never
+follow; `ui.IsPrefetch(r)` tells it (and the browser's own `Sec-Purpose:
+prefetch` request for a link) from a navigation. Its answer is the page the
+click shows, once and without a second request, so what a middleware or page
+skips for a prefetch is not done at the click either: do not move a side effect
+to the click, drop it from `GET`.
+
 A `GET` page must never change state: a prefetch runs it without a click, and
 with `visible` without any intent, and pages fetched ahead are kept for up to
 30 seconds, also after a page shown in place changed the session. Sign-out and

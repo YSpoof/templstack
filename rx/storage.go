@@ -48,6 +48,20 @@ func Memory[T any](ctx context.Context, key string, initial T) Signal[T] {
 // rule, the type and size of initial, the agreement of the render's
 // declarations of key, and the binding [kind, key].
 func storage[T any](ctx context.Context, fn, kind, key string, initial T) Signal[T] {
+	sig := storageSignature(fn, key, initial)
+	// Not State: the value is the browser's alone, so the signal is neither
+	// started from a value a shard request sent nor held for the table.
+	rc, id := render.NextState(ctx, reflect.TypeFor[T]())
+	if !rc.DeclareStorage(kind, key, sig) {
+		panic(fmt.Sprintf("%s: key %.80q declared in this render with another type or initial value; every declaration of a key must agree", fn, key))
+	}
+	return Signal[T]{state: &signalState[T]{id: id, rc: rc, value: initial, binding: []any{kind, key}}}
+}
+
+// storageSignature returns the signature of initial (render.StorageSignature)
+// and panics, for fn, at a key outside the key rule and at an initial value
+// that cannot be stored.
+func storageSignature[T any](fn, key string, initial T) string {
 	// %.80q: a key computed from a request may be of any length; 80 runes
 	// show more than every valid key.
 	if !render.ValidStorageKey(key) {
@@ -57,11 +71,5 @@ func storage[T any](ctx context.Context, fn, kind, key string, initial T) Signal
 	if err != nil {
 		panic(fmt.Sprintf("%s: key %.80q: %v", fn, key, err))
 	}
-	// Not State: the value is the browser's alone, so the signal is neither
-	// started from a value a shard request sent nor held for the table.
-	rc, id := render.NextState(ctx, reflect.TypeFor[T]())
-	if !rc.DeclareStorage(kind, key, sig) {
-		panic(fmt.Sprintf("%s: key %.80q declared in this render with another type or initial value; every declaration of a key must agree", fn, key))
-	}
-	return Signal[T]{state: &signalState[T]{id: id, rc: rc, value: initial, binding: []any{kind, key}}}
+	return sig
 }

@@ -1,0 +1,15 @@
+# Tasks
+
+- [x] 1.1 `Use` is the direct call of the handle's kind, key and initial: the same value and entry, one signal with a direct call that agrees, the direct call's panic for one that does not, in either order (`rx` `TestStoredUseIsTheDirectCall`)
+- [x] 1.2 A constructor panics when the package starts, for a key outside the rule, a type outside the vocabulary, a value that cannot travel and an initial value over the limit, under its own name; a zero `Stored` panics at `Use` (`rx` `TestStoredConstructorChecks`, `TestStoredZeroValue`)
+- [x] 1.3 The new names collide like rx's others (`rx` `TestExportedNames`; `internal/templgen` `TestCollisionNames`)
+- [x] 2.1 The page's view declares a handle of its own or another package with the `b.stored` entry of the direct call; a Derived, a block, a handler and a component argument read it; `TwinHandle` and `TwinDirect` write the same declaration byte for byte (`internal/templgen` `TestSharedStateViews`, `testdata/sharedstate/views.js.golden`)
+- [x] 2.2 A handle read otherwise than by `Use` stops the page: `kit.Playing` in a selector, a handle of the page's own package captured (`TestSharedStateViews`, pages `Bare` and `BareOwn`)
+- [x] 2.3 `Use` inside a block stops the page as a declaration there does (`TestSharedStateViews`, page `Late`)
+- [x] 2.4 An initial value that is a call or a variable is a generation error with its message (`internal/templgen` `TestErrors/storedinitial`)
+- [x] 2.5 Two handles of one kind and key clash at generation (`TestErrors/storedclash`)
+- [x] 2.6 A handle and a direct call of one key that disagree in type or initial value are a generation error naming both places; two direct calls that disagree are none (`TestErrors/storeddisagree`)
+- [x] 2.7 A page without the runtime refuses `Use` (`TestErrors/storednojs`)
+- [x] 3.1 A page and its layout through one handle: the view renders the server's bytes (`internal/coherence/pages` `TestPagesCoherence`, `/stored/tracks`)
+- [x] 3.2 Set in the browser, a block over a handle renders as the server renders the direct call with that value as initial (`internal/coherence/blocks` `TestSiblingSteps`, case `StoredRows`)
+- [x] 3.3 No browser file changed: the handle lowers to `b.stored` as the direct call does (no test of its own; `git diff` of the unit's commits touches no `browser/` path)

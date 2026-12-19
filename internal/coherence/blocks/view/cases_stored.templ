@@ -1,0 +1,22 @@
+package view
+
+import "github.com/yspoof/templstack/internal/coherence/blocks/view/kit"
+
+// StoredRows is MemoryRows through kit's handle, whose initial is "t7":
+// set in the browser, its block renders as the server renders MemoryRows
+// with that value as initial (steps_test.go).
+templ StoredRows() {
+	{{ playing := kit.Playing.Use(ctx) }}
+	<ul>
+		if playing.Get() != "" {
+			for _, t := range []string{"t6", "t7", "<t&8>"} {
+				<li>
+					{ t }
+					if playing.Get() == t {
+						<b>playing</b>
+					}
+				</li>
+			}
+		}
+	</ul>
+}

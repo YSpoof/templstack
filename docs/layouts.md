@@ -284,12 +284,13 @@ A page marked `//templstack:server` reaches a layout's signal through the
 context the layout sets before `{ children... }`
 (`{{ ctx = context.WithValue(ctx, key, pos) }}`). In a universal page any use
 of `ctx` other than as the first argument of a framework call stops it (class
-`ctxRead`). To share a value with a universal page, declare `Memory` with one
-key constant in the layout and in the page for client-only state, such as the
-track that plays (one signal per key for the document, kept across
-navigations until the document loads again, stored nowhere; the server
-renders the constant initial value; `docs/storedstate.md`); declare
-`LocalStorage` or `SessionStorage` the same way when the value must persist;
+`ctxRead`). To share a value with a universal page, declare a handle once at
+package level, `var Playing = rx.NewMemory("playing", "")`, and use it in the
+layout and in the page, `{{ playing := Playing.Use(ctx) }}`, for client-only
+state such as the track that plays (one signal per key for the document, kept
+across navigations until the document loads again, stored nowhere; the server
+renders the constant initial value; `docs/storedstate.md`); declare it with
+`rx.NewLocal` or `rx.NewSession` when the value must persist;
 let the page read a (live) resource when the server holds the truth.
 Declaring `LiveState` again in the page builds but is another signal. For such a page: a reactive text, attribute or block of the new page region over a layout's
 signal, live or plain `State`, whose browser value differs from the one

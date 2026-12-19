@@ -101,39 +101,60 @@ from a request parameter unchecked (What it is not for).
 
 ## State a layout and its pages share
 
-`Memory(ctx, key, initial)` has the call, the key rule, the types, the limits
-and the handlers of the two others, and keeps its value in no storage: in the
-browser's memory, for the document. Every declaration of its key in a layout,
-a page or a component is one signal until the document loads again: a
-navigation the browser renders, one the server answers in place, and a body
-swap after the layout changed keep it; a reload or a new tab starts from
-`initial`. Nothing is written to `localStorage` or `sessionStorage`, and other
-tabs never see it. Its keys are its own: `Memory(ctx, "playing", "")` and
-`SessionStorage(ctx, "playing", "")` are two signals. It is for client-only
-state that a layout holds and its pages read, such as the track that plays or
-a sidebar's open flag. The layout's player marks the playing track; a page's
-rows compare against it:
+Declare shared state once, at package level, with a handle, and use it in
+the layout, its pages and their components:
+
+```go
+package player // the state of the player bar
+
+import "github.com/yspoof/templstack/rx"
+
+var Playing = rx.NewMemory("playing", "") // the track that plays, "" for none
+```
 
 ```templ
-templ Player() {
-	{{ playing := Memory(ctx, "playing", "") }}
+templ Layout() {
+	{{ playing := player.Playing.Use(ctx) }}
 	<p class="player">Playing: { playing.Get() }</p>
+	{ children... }
 }
 
 //templstack:page
-templ Tracks() {
-	{{ playing := Memory(ctx, "playing", "") }}
-	for _, t := range tracks.Get(ctx) {
-		<li>
-			{ t.Title }
-			if playing.Get() == t.ID {
-				<b>playing</b>
-			}
-			<button { on.Click(func() { playing.Set(t.ID) })... }>Play</button>
-		</li>
-	}
+templ Track(id string) {
+	{{ playing := player.Playing.Use(ctx) }}
+	<button { on.Click(func() { playing.Set(id) })... }>Play</button>
 }
 ```
+
+`rx.NewMemory(key, initial)`, `rx.NewLocal` and `rx.NewSession` return a
+`Stored[T]` for `Memory`, `LocalStorage` and `SessionStorage`; they panic when
+the package starts for a key outside the key rule and an initial value outside
+the types above. `Use(ctx)` is the direct call, `Memory(ctx, "playing", "")`
+here, at the place of a declaration: everything below holds for it, and a
+direct call of the same kind and key that agrees is the same signal. A page's
+view writes the initial value from the handle's declaration, so it is a
+constant or a literal built of constants (`""`, `0`, `false`,
+`[]string{"a"}`, a constant of the declaring package); a value computed at
+start-up, a function call or a variable is an error at the use: set it in an
+event handler or an `Effect` instead. Use it at page level, as the direct
+call; the handle itself is no value a template reads. `templstack generate`
+reports two handles of one kind and key in a package and the packages of its
+module it imports, and a declaration of a handle's key, a handle's or a
+direct call's with constants, whose type or initial value differs from the
+handle's in any page of the module.
+
+The direct calls declare the same signal where the state belongs to one
+template. `Memory(ctx, key, initial)` has the call, the key rule, the types,
+the limits and the handlers of the two others, and keeps its value in no
+storage: in the browser's memory, for the document. Every declaration of its
+key in a layout, a page or a component is one signal until the document loads
+again: a navigation the browser renders, one the server answers in place, and
+a body swap after the layout changed keep it; a reload or a new tab starts
+from `initial`. Nothing is written to `localStorage` or `sessionStorage`, and
+other tabs never see it. Its keys are its own: `Memory(ctx, "playing", "")`
+and `SessionStorage(ctx, "playing", "")` are two signals. It is for
+client-only state that a layout holds and its pages read, such as the track
+that plays or a sidebar's open flag.
 
 The server renders `initial`, and only the browser sets it (`Set` during a
 render panics); no answer of the server sets it. A page that the browser
@@ -148,19 +169,9 @@ or `Lazy`, as the storage signals (Shards). Without JavaScript it shows
 `initial`; a page marked `csr=false` cannot declare it.
 
 One key has one type and one initial value across the pages of a document.
-The server checks the declarations of one render only, so a page and another
-page are not compared: declare the key and its initial value as constants in
-one place, beside the layout that holds the state, and write every
-declaration with them:
-
-```go
-// The track that plays, shared by the layout and every page:
-// Memory(ctx, playingKey, noTrack).
-const (
-	playingKey = "playing"
-	noTrack    = ""
-)
-```
+The server checks the declarations of one render only, and the generator
+compares two direct calls of different pages only through a handle: declare
+the state with a handle, so it has one key, type and initial value.
 
 Where two pages still disagree, the browser keeps them apart by type: the
 value carries the type of the declaration that set it, a page that declares

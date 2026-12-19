@@ -274,11 +274,19 @@ A cross-site request with an unsafe method reaches no application code. A
 `OPTIONS` that `http.CrossOriginProtection` refuses (`Sec-Fetch-Site` of
 another site, or an `Origin` other than the `Host` without it, unless
 `ui.TrustOrigin` admitted that origin, as behind a proxy that rewrites
-`Host`) gets its
+`Host`; an empty `Sec-Fetch-Site`, which no browser sends, counts as none,
+as the library takes it, at every address) gets its
 403 before any middleware, at every address of a route tree: a page, a path
 that names no page, an endpoint, the other slash form of each; one writer,
 the same answer
-[`ui/uitest/crosssite_test.go`: `TestCrossSiteReachesNoChain`]. So a root
+[`ui/uitest/crosssite_test.go`: `TestCrossSiteReachesNoChain`]. That answer
+is one at every address, a form post, an upload hook, a page data request
+and the framework's own endpoints (procedure, resource, shard, stream, live
+connection) included, with the runtime's header or without: `403`,
+`403 forbidden: cross-site request`, `Content-Type: text/plain;
+charset=utf-8`, `X-Content-Type-Options: nosniff`, `Cache-Control:
+no-store`, nothing else [`ui/uitest/crosssitealike_test.go`:
+`TestCrossSiteRefusalIsOneAnswer`]. So a root
 middleware that refreshes a session token, rotates a session or writes an
 audit line never runs for a forged request, and no answer tells a page from
 an endpoint from nothing. The exception is an endpoint marked `open`
@@ -298,8 +306,8 @@ endpoint of old generated code is not broken.
 A malformed request tells no name either. Every endpoint that addresses a
 declaration by name (procedure, resource, shard, stream, form post, upload
 hook) checks in four steps: (1) what reads no declaration, for any name,
-known or not: the method (405), `X-Templstack-Request`, the site and the
-origin (403), the build (412), the body's type (415: JSON, or for a form
+known or not: the method (405), the site and the origin, then
+`X-Templstack-Request` (403), the build (412), the body's type (415: JSON, or for a form
 URL-encoded or multipart), a form's `_key` and an upload hook's `_upload`
 (400); (2) the name: the one plain 404 for a name nothing declares, or one
 this handler does not serve, or a form or upload hook posted at a page whose

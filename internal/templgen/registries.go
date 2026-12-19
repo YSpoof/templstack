@@ -14,7 +14,10 @@ import (
 )
 
 // Names of ui's registries: a program panics at start when two
-// declarations give one registry the same name. Procedures, streams and
+// declarations give one registry the same name. The keys of the handles
+// of storage signals (rx.NewMemory, NewLocal, NewSession; storedhandle.go)
+// are checked alike, a registry per kind: rx keeps no registry, and a key
+// of a kind is one signal, which one handle declares. Procedures, streams and
 // resources share one (ui/proc.go addProc); shards (ui/shard.go), forms
 // (ui/form.go) and events (ui/event.go) have one each. The generator reads
 // the declarations of a package and of the packages of its module it
@@ -26,21 +29,32 @@ import (
 // none of those it generates (two siblings that only main brings together)
 // are left to the panic at start.
 
-// registry is the registry of a constructor of package ui and the kind of
-// what it declares, or "" for any other function.
-func registry(fn string) (reg, kind string) {
-	switch {
-	case strings.HasPrefix(fn, "NewProc"):
+// registry is the registry of a constructor of package ui, or of a
+// handle of package rx, and the kind of what it declares, or "" for any
+// other function.
+func registry(fn *types.Func) (reg, kind string) {
+	switch fn.Pkg().Path() {
+	case rxPath:
+		if name := storedConstructors[fn.Name()]; name != "" {
+			return name + " key", name + " handle"
+		}
+		return "", ""
+	case uiPath:
+	default:
+		return "", ""
+	}
+	switch name := fn.Name(); {
+	case strings.HasPrefix(name, "NewProc"):
 		return "procedure, stream and resource", "procedure"
-	case strings.HasPrefix(fn, "NewStream"):
+	case strings.HasPrefix(name, "NewStream"):
 		return "procedure, stream and resource", "stream"
-	case strings.HasPrefix(fn, "NewResource"):
+	case strings.HasPrefix(name, "NewResource"):
 		return "procedure, stream and resource", "resource"
-	case strings.HasPrefix(fn, "NewShard"):
+	case strings.HasPrefix(name, "NewShard"):
 		return "shard", "shard"
-	case fn == "NewForm":
+	case name == "NewForm":
 		return "form", "form"
-	case fn == "NewEvent":
+	case name == "NewEvent":
 		return "event", "event"
 	}
 	return "", ""
@@ -65,10 +79,10 @@ func nameClashes(pkg *gosrc.Package, sources func(*types.Package) (*types.Info, 
 	visit = func(info *types.Info, files []*ast.File, imports []*types.Package) {
 		for _, call := range registeringCalls(files) {
 			fn := funcOf(info, call)
-			if fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != uiPath || len(call.Args) == 0 {
+			if fn == nil || fn.Pkg() == nil || len(call.Args) == 0 {
 				continue
 			}
-			reg, kind := registry(fn.Name())
+			reg, kind := registry(fn)
 			name := info.Types[call.Args[0]].Value
 			if reg == "" || name == nil || name.Kind() != constant.String {
 				continue
@@ -83,9 +97,12 @@ func nameClashes(pkg *gosrc.Package, sources func(*types.Package) (*types.Info, 
 			if err != nil {
 				rel = first.at.Filename
 			}
+			msg := "%s %q has the name of the %s at %s:%d:%d: %s names are unique in a program, which panics at start otherwise; rename one"
+			if fn.Pkg().Path() == rxPath {
+				msg = "%s %q has the key of the %s at %s:%d:%d: a %s names one signal, which one handle declares; use that handle, or rename one"
+			}
 			errs = append(errs, Error{File: at.Filename, Line: at.Line, Column: at.Column,
-				Msg: fmt.Sprintf("%s %q has the name of the %s at %s:%d:%d: %s names are unique in a program, which panics at start otherwise; rename one",
-					kind, key[1], first.kind, filepath.ToSlash(rel), first.at.Line, first.at.Column, reg)})
+				Msg: fmt.Sprintf(msg, kind, key[1], first.kind, filepath.ToSlash(rel), first.at.Line, first.at.Column, reg)})
 		}
 		imports = slices.Clone(imports)
 		slices.SortFunc(imports, func(a, b *types.Package) int { return strings.Compare(a.Path(), b.Path()) })

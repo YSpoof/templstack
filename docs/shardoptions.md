@@ -39,10 +39,13 @@ the fallback an element with the height the content will have. A fallback
 without an element, or a browser without `IntersectionObserver`, loads at
 once, as `Defer` does. Before its first load a lazy shard ignores
 `Refresh()` and changes of its arguments (nothing is shown that could be
-stale); its load carries the values of that moment. Two ways it never loads:
-inside an element with `display: none` (a closed tab, a collapsed panel) the
-fallback has no box and never comes near the viewport, so place a lazy shard
-in a part that is shown, or use `Defer` there; and the runtime watches the
+stale); its load carries the values of that moment. Inside an element that
+is not shown (`display: none`, or one that state hides with `hidden?={ … }`:
+a closed tab, a collapsed panel) the fallback has no box and does not come
+near the viewport: the shard loads when the element is first shown, once, and
+stays mounted afterwards: the way to show a shard by client state
+(`docs/migrationrecipes.md` 3.24); use `Defer` to load it while hidden. One
+way it never loads: the runtime watches the
 fallback's first element as it was bound, so code that replaces that element
 (a script of the application, a widget that rebuilds it) leaves it watching
 a removed node: keep the fallback's first element in place. Inside a render again `Lazy` renders like `Component`. A

@@ -110,7 +110,10 @@ func TestShardRejected(t *testing.T) {
 		{"wrong request header", "uiShardTest.plain", ok, setHeader("X-Templstack-Request", "true"), http.StatusForbidden},
 		{"cross-site", "uiShardTest.plain", ok, setHeader("Sec-Fetch-Site", "cross-site"), http.StatusForbidden},
 		{"same-site", "uiShardTest.plain", ok, setHeader("Sec-Fetch-Site", "same-site"), http.StatusForbidden},
-		{"empty fetch site", "uiShardTest.plain", ok, setHeader("Sec-Fetch-Site", ""), http.StatusForbidden},
+		{"empty fetch site, foreign origin", "uiShardTest.plain", ok, func(r *http.Request) {
+			r.Header.Set("Sec-Fetch-Site", "")
+			r.Header.Set("Origin", "https://evil.example")
+		}, http.StatusForbidden},
 		{"cross-origin without fetch site", "uiShardTest.plain", ok, func(r *http.Request) {
 			r.Header.Del("Sec-Fetch-Site")
 			r.Header.Set("Origin", "https://evil.example")
@@ -204,6 +207,11 @@ func TestShardRejected(t *testing.T) {
 		if got := rw.Header().Get("Cache-Control"); got != "no-store" {
 			t.Errorf("%s: Cache-Control %q", test.name, got)
 		}
+	}
+	// An empty Sec-Fetch-Site is none: without Origin the request passes,
+	// as one without the header does.
+	if rw := postShard("uiShardTest.plain", ok, setHeader("Sec-Fetch-Site", "")); rw.Code != http.StatusOK {
+		t.Errorf("empty fetch site: status %d, want 200 (%s)", rw.Code, rw.Body)
 	}
 	if allow := postShard("uiShardTest.plain", ok, func(r *http.Request) { r.Method = http.MethodPut }).Header().Get("Allow"); allow != "POST" {
 		t.Errorf("Allow %q, want POST", allow)

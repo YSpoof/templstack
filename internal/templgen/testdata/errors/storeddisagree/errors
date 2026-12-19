@@ -1,0 +1,2 @@
+pages.templ:22:16: Memory key "storeddisagree:playing" declared here with another type or initial value than at internal/templgen/testdata/errors/storeddisagree/kit/kit.go:8:15; every declaration of a key must agree, in every page of the module
+pages.templ:23:13: SessionStorage key "storeddisagree:size" declared here with another type or initial value than at internal/templgen/testdata/errors/storeddisagree/kit/kit.go:11:12; every declaration of a key must agree, in every page of the module

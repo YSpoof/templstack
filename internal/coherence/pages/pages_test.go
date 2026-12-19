@@ -120,6 +120,10 @@ var paths = []string{
 	"/bindquery?q=%22%3E%3Cb%3E%26amp;%C3%A9t%C3%A9+a%20b%2B&t=%3C/textarea%3E&size=%22", "/bindquery?q=1&q=2&n=x&f=NaN&size=big&size=small",
 	"/bindsearch", "/bindsearch?q=test", "/bindsearch?q=", "/bindsearch?q=%22%3E%3C/input%3E+%26",
 	"/bindstorage",
+	// Islands behind a hidden attribute that follows state, the tab docs,
+	// files, neither and hostile (islandhidden.templ), and the step of
+	// steps_test.go.
+	"/islandhidden", "/islandhidden?tab=files", "/islandhidden?tab=other", "/islandhidden?tab=%22%3E%3Cb%3E%26+%C3%A9",
 	// A derived value over a resource that only a block over state shows,
 	// closed and open (derivedhidden.templ).
 	"/derivedhidden", "/derivedhidden?shown=true",
@@ -129,6 +133,10 @@ var paths = []string{
 	// A Memory signal its layout declares too, with a derived label and
 	// rows that mark the track that plays (player/tracks.templ).
 	"/player/tracks",
+	// The same through a handle of another package, which the layout uses
+	// too, and a read whose argument is a handle's value
+	// (stored/tracks.templ).
+	"/stored/tracks",
 }
 
 // serverNavigation are the case pages whose views navigate through the

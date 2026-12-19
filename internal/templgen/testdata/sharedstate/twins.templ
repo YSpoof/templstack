@@ -1,0 +1,52 @@
+package sharedstate
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedstate/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// TwinHandle and TwinDirect declare one signal, through the handle and by
+// the direct call: their views write the same declaration.
+//
+//templstack:page
+templ TwinHandle() {
+	{{ playing := kit.Playing.Use(ctx) }}
+	<p>{ playing.Get() }</p>
+}
+
+// TwinDirect is TwinHandle with the direct call.
+//
+//templstack:page
+templ TwinDirect() {
+	{{ playing := Memory(ctx, "playing", "") }}
+	<p>{ playing.Get() }</p>
+}
+
+// Bare reads the handle otherwise than by Use: the page has no view.
+//
+//templstack:page
+templ Bare() {
+	{{ h := kit.Playing }}
+	{{ playing := h.Use(ctx) }}
+	<p>{ playing.Get() }</p>
+}
+
+// Late uses the handle inside a block, which renders again in the
+// browser: the page has no view.
+//
+//templstack:page
+templ Late() {
+	{{ open := State(ctx, false) }}
+	if open.Get() {
+		{{ late := kit.Playing.Use(ctx) }}
+		<p>{ late.Get() }</p>
+	}
+}
+
+// BareOwn reads a handle of its own package otherwise than by Use: the
+// page has no view.
+//
+//templstack:page
+templ BareOwn() {
+	<p>{ Format(seen == seen) }</p>
+}

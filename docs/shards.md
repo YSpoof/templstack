@@ -594,7 +594,9 @@ whatever the page places. The `0.` prefix is no level of nesting.
 On a render again, `ui.Request(ctx)` is the shard request, not the page's, so
 `PathValue("id")` is empty: pass a path parameter as an argument. Rendered
 inside a mutation's answer (`ui.Refreshes`) it is the call's or the
-submission's request. A status set
+submission's request; what the framework writes from the request (a form's
+action: `?_form=NAME`) is the same there, so a shard's render is the same
+bytes whichever answer carries it. A status set
 inside (`ui.NotFound`) is ignored. A failed or panicking render answers 500
 with no detail; the message and stack go to the log. A failure with a status
 (`ui.Fail`) answers that status (see Failing with a status).

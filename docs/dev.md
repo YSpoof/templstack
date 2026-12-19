@@ -230,7 +230,8 @@ build differs from the page's, and the page reloads once. A page without
 `ui.Scripts()` does not reload.
 
 The stream answers `403 forbidden: cross-site request` to a request the browser
-marks cross-site (`Sec-Fetch-Site` neither `same-origin` nor `none`) and to one
+marks cross-site (`Sec-Fetch-Site` neither `same-origin` nor `none`; an empty
+one counts as none) and to one
 whose `Origin` names another host and port than `Host`. In development mode,
 the generated route handler answers 403, for every path (pages, endpoints,
 form submissions, the browser files, procedure calls, shard and resource requests,

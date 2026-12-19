@@ -14,7 +14,8 @@ import (
 // crossSend answers the request with method to target of the tree refresh,
 // with the cookie refresh, user too when signed, Sec-Fetch-Site:
 // same-origin, then the headers of pairs (an empty value deletes the
-// header), and reports whether the root's middleware and an endpoint ran.
+// header, presentEmpty sends it with an empty value), and reports whether
+// the root's middleware and an endpoint ran.
 func crossSend(method, target string, signed bool, pairs ...string) (rw *httptest.ResponseRecorder, chain, endpoint bool) {
 	r := httptest.NewRequest(method, target, strings.NewReader("Text=a"))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -23,16 +24,30 @@ func crossSend(method, target string, signed bool, pairs ...string) (rw *httptes
 		r.AddCookie(&http.Cookie{Name: "user", Value: "ann"})
 	}
 	r.Header.Set("Sec-Fetch-Site", "same-origin")
-	for i := 0; i < len(pairs); i += 2 {
-		r.Header.Del(pairs[i])
-		if pairs[i+1] != "" {
-			r.Header.Set(pairs[i], pairs[i+1])
-		}
-	}
+	setPairs(r, pairs)
 	runs, ran := refresh.Runs.Load(), refresh.Ran.Load()+guarded.Ran.Load()
 	rw = httptest.NewRecorder()
 	refresh.Handler().ServeHTTP(rw, r)
 	return rw, refresh.Runs.Load() != runs, refresh.Ran.Load()+guarded.Ran.Load() != ran
+}
+
+// presentEmpty marks a header of crossSend's pairs sent with an empty
+// value, where "" deletes it.
+const presentEmpty = "\x00present and empty"
+
+// setPairs sets the headers of pairs on r: an empty value deletes the
+// header, presentEmpty sends it with an empty value.
+func setPairs(r *http.Request, pairs []string) {
+	for i := 0; i < len(pairs); i += 2 {
+		r.Header.Del(pairs[i])
+		switch pairs[i+1] {
+		case "":
+		case presentEmpty:
+			r.Header[http.CanonicalHeaderKey(pairs[i])] = []string{""}
+		default:
+			r.Header.Set(pairs[i], pairs[i+1])
+		}
+	}
 }
 
 // crossFrom are the ways a browser's request says it comes from another

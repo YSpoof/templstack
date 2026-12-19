@@ -19,6 +19,7 @@ type (
 	Computed     struct{}
 	ConfirmLeave struct{}
 	Debounce     struct{}
+	Stored       struct{}
 )
 
 func Derived()      {}
@@ -32,6 +33,9 @@ func If()           {}
 func Join()         {}
 func LiveState()    {}
 func LocalStorage() {}
+func NewLocal()     {}
+func NewMemory()    {}
+func NewSession()   {}
 func ScrollOption() {}
 
 var (

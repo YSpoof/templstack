@@ -1,0 +1,43 @@
+package storeddisagree
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/errors/storeddisagree/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Handles uses the handles.
+//
+//templstack:page
+templ Handles() {
+	{{ playing := kit.Playing.Use(ctx) }}
+	{{ size := kit.Size.Use(ctx) }}
+	<p>{ playing.Get() } { Format(size.Get()) }</p>
+}
+
+// Direct declares their keys with another initial value and another type:
+// errors that name the handles.
+//
+//templstack:page
+templ Direct() {
+	{{ playing := Memory(ctx, "storeddisagree:playing", "b") }}
+	{{ size := SessionStorage(ctx, "storeddisagree:size", "0") }}
+	{{ agrees := Memory(ctx, "storeddisagree:playing", "a") }}
+	<p>{ playing.Get() } { size.Get() } { agrees.Get() }</p>
+}
+
+// Theme and OtherTheme declare one key by direct calls that disagree,
+// which only a render that declares both refuses.
+//
+//templstack:page
+templ Theme() {
+	{{ theme := LocalStorage(ctx, "storeddisagree:theme", "light") }}
+	<p>{ theme.Get() }</p>
+}
+
+// OtherTheme is Theme with another initial value.
+//
+//templstack:page
+templ OtherTheme() {
+	{{ theme := LocalStorage(ctx, "storeddisagree:theme", "dark") }}
+	<p>{ theme.Get() }</p>
+}

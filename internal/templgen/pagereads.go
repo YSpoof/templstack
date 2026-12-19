@@ -394,6 +394,9 @@ func (a *readArgs) argument(name string, e ast.Expr) (string, string) {
 // declaration of such a value, state only by Get; those declarations are
 // marked needed.
 func (a *readArgs) check(name string, e ast.Expr) (why string) {
+	if e == nil {
+		return "" // a handle's initial, a constant (valueJS)
+	}
 	info := a.bb.r.pkg.Info
 	ast.Inspect(e, func(n ast.Node) bool {
 		switch n := n.(type) {
@@ -449,9 +452,13 @@ func (a *readArgs) local(name string, obj types.Object) string {
 
 // value returns the value of the page-level declaration of obj: its
 // expression, or what the first render of state depends on: its initial,
-// and a page signal's key and initial.
+// and a page signal's key and initial; nil for a handle's Use, whose
+// initial is a constant of its declaration.
 func (a *readArgs) value(obj types.Object) ast.Expr {
 	d := a.decls[obj]
+	if isStoredUse(a.bb.r.pkg.Info, d.Rhs[0]) {
+		return nil
+	}
 	if stateDecl(a.bb.r.pkg.Info, d) {
 		call := ast.Unparen(d.Rhs[0]).(*ast.CallExpr)
 		return call.Args[len(call.Args)-1]
@@ -460,14 +467,15 @@ func (a *readArgs) value(obj types.Object) ast.Expr {
 }
 
 // stateDecl reports whether d declares state: State, or LiveState, which
-// is State in a page, or a page signal (pagestate.go), whose first render
-// holds its initial, or for URL state the URL's (stateValue).
+// is State in a page, or a page signal (pagestate.go), also through a
+// handle, whose first render holds its initial, or for URL state the URL's
+// (stateValue).
 func stateDecl(info *types.Info, d *ast.AssignStmt) bool {
 	if d == nil {
 		return false
 	}
 	call := rxCall(info, d.Rhs[0])
-	return call == "State" || call == "LiveState" || slices.Contains(pageSignals, call)
+	return call == "State" || call == "LiveState" || slices.Contains(pageSignals, call) || isStoredUse(info, d.Rhs[0])
 }
 
 // js returns the JavaScript of e, a value a read of name depends on,
@@ -495,7 +503,7 @@ func (a *readArgs) locals() (string, string) {
 	var b strings.Builder
 	for _, obj := range objs {
 		local, ok := a.bb.locals[obj]
-		value, why := a.js(obj.Name(), a.value(obj))
+		value, why := a.valueJS(obj)
 		switch {
 		case !ok:
 			return "", navDefect

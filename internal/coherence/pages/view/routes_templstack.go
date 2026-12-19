@@ -16,6 +16,7 @@ import (
 	_ "github.com/yspoof/templstack/internal/coherence/pages/view/guarded/secret"
 	templstackr_params__text__number "github.com/yspoof/templstack/internal/coherence/pages/view/params/text/number"
 	templstackr_player "github.com/yspoof/templstack/internal/coherence/pages/view/player"
+	templstackr_stored "github.com/yspoof/templstack/internal/coherence/pages/view/stored"
 	templstackui "github.com/yspoof/templstack/ui/gen"
 )
 
@@ -212,6 +213,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	templstackPage(templstackMux, "GET /headtitle", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageHeadTitle()))
 	}, nil)))
+	templstackPage(templstackMux, "GET /islandhidden", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageIslandHidden()))
+	}, nil)))
 	templstackPage(templstackMux, "GET /islands", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageIslands()))
 	}, nil)))
@@ -331,6 +335,9 @@ var templstackRoutes = sync.OnceValue(func() *http.ServeMux {
 	}, nil)))
 	templstackPage(templstackMux, "GET /storage", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageStorage()))
+	}, nil)))
+	templstackPage(templstackMux, "GET /stored/tracks", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
+		return templstackui.Wrap(Layout(), templstackui.Wrap(templstackr_stored.Layout(), templstackui.PageRegion(templstackr_stored.PageTracks())))
 	}, nil)))
 	templstackPage(templstackMux, "GET /streams", true, templstackui.Behind(nil, templstackui.Route(func(templstackR *http.Request) templstackc.Component {
 		return templstackui.Wrap(Layout(), templstackui.PageRegion(PageStreams()))
@@ -549,6 +556,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/guarded/inside",
 		"/head",
 		"/headtitle",
+		"/islandhidden",
 		"/islands",
 		"/latecapture",
 		"/markers",
@@ -580,6 +588,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/state",
 		"/statements",
 		"/storage",
+		"/stored/tracks",
 		"/streams",
 		"/structs",
 		"/structureddata",
@@ -611,6 +620,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/guarded/inside":           "github.com/yspoof/templstack/internal/coherence/pages/view/guarded.PageInside",
 		"/head":                     "github.com/yspoof/templstack/internal/coherence/pages/view.PageHead",
 		"/headtitle":                "github.com/yspoof/templstack/internal/coherence/pages/view.PageHeadTitle",
+		"/islandhidden":             "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslandHidden",
 		"/islands":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageIslands",
 		"/latecapture":              "github.com/yspoof/templstack/internal/coherence/pages/view.LateCapture",
 		"/markers":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageMarkers",
@@ -643,6 +653,7 @@ var templstackTree = templstackui.Tree(templstackui.TreeSpec{
 		"/state":                    "github.com/yspoof/templstack/internal/coherence/pages/view.PageState",
 		"/statements":               "github.com/yspoof/templstack/internal/coherence/pages/view.PageStatements",
 		"/storage":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageStorage",
+		"/stored/tracks":            "github.com/yspoof/templstack/internal/coherence/pages/view/stored.PageTracks",
 		"/streams":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageStreams",
 		"/structs":                  "github.com/yspoof/templstack/internal/coherence/pages/view.PageStructComponents",
 		"/structureddata":           "github.com/yspoof/templstack/internal/coherence/pages/view.StructuredDataCase",

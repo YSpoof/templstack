@@ -53,9 +53,12 @@ func (bb *blockBuilder) pageSignal(name string, call *ast.CallExpr) string {
 		return "b.snapshot(" + key + ", " + typ + ", " + initial + ")"
 	}
 	bb.allow("stored")
-	kind := map[string]string{"LocalStorage": `"l"`, "SessionStorage": `"t"`, "Memory": `"m"`}[name]
-	return "b.stored(" + kind + ", " + key + ", " + typ + ", " + initial + ")"
+	return "b.stored(" + storageKinds[name] + ", " + key + ", " + typ + ", " + initial + ")"
 }
+
+// storageKinds are the kinds of the storage signals, as a view writes
+// them, by the rx function that declares one.
+var storageKinds = map[string]string{"LocalStorage": `"l"`, "SessionStorage": `"t"`, "Memory": `"m"`}
 
 // signalType returns the type text of the value of a signal of type t.
 func signalType(t types.Type) string {

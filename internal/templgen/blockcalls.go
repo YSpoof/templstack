@@ -19,7 +19,7 @@ import (
 // declaration writes {{ x := expr }}, or {{ x := F(...) }} of a function
 // of package rx that declares: State, LiveState, Derived, Ref, and in a
 // page's view Query, QueryFlag, LocalStorage, SessionStorage, Memory and
-// Snapshot.
+// Snapshot, and the Use of a storage signal's handle (storedhandle.go).
 // A function of package rx that computes a value (valueHelpers) declares
 // nothing: its x is a plain value, as any expression's. Any other {{ }} is
 // statements (blockstmts.go).
@@ -43,6 +43,10 @@ func (bb *blockBuilder) declaration(n *parser.GoCode) {
 		return
 	}
 	obj := bb.r.pkg.Info.Defs[identOf(a.Lhs[0])]
+	if h := bb.r.storedUse(a.Rhs[0]); h != nil {
+		bb.storedDeclaration(obj, h, ast.Unparen(a.Rhs[0]).(*ast.CallExpr), n.Expression.Range.From)
+		return
+	}
 	name := rxCall(bb.r.pkg.Info, a.Rhs[0])
 	if slices.Contains(valueHelpers, name) {
 		name = ""

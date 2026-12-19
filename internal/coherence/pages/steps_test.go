@@ -71,6 +71,14 @@ var pageStepCases = [][]pageStep{
 		{do: []pageAction{setCapture(1, `"idle"`)}, path: "/switches?phase=idle&x=7&y=9"},
 		{do: []pageAction{setCapture(1, `"listening"`)}, path: "/switches"},
 	},
+	// The block of PageIslandHidden (islandhidden.templ) beside islands
+	// behind hidden attributes of the same state: its capture is the tab.
+	{
+		{path: "/islandhidden"},
+		{do: []pageAction{setCapture(0, `"files"`)}, path: "/islandhidden?tab=files"},
+		{do: []pageAction{setCapture(0, `"other"`)}, path: "/islandhidden?tab=other"},
+		{do: []pageAction{setCapture(0, `"docs"`)}, path: "/islandhidden"},
+	},
 }
 
 // pageBlock is the one block of a page region: what the step driver takes,

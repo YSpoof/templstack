@@ -197,6 +197,15 @@ var stepCases = map[string][]step{
 		{do: []action{capture(0, `""`)}, server: view.MemoryRows("")},
 		{do: []action{capture(0, `"t7"`)}, server: view.MemoryRows("t7")},
 	},
+	// The same signal through kit's handle (cases_stored.templ), whose
+	// initial is "t7": after a set, its block renders as the server renders
+	// the direct call with that value as initial.
+	"StoredRows": {
+		{server: view.StoredRows()},
+		{do: []action{capture(0, `"t6"`)}, server: view.MemoryRows("t6")},
+		{do: []action{capture(0, `""`)}, server: view.MemoryRows("")},
+		{do: []action{capture(0, `"<t&8>"`)}, server: view.MemoryRows("<t&8>")},
+	},
 }
 
 // siblingPairSteps are the steps of a case of cases_frames.templ that takes

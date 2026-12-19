@@ -1,0 +1,15 @@
+package storedclash
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/errors/storedclash/kit"
+
+// Page uses the handles.
+//
+//templstack:page
+templ Page() {
+	{{ a := playing.Use(ctx) }}
+	{{ b := kit.Playing.Use(ctx) }}
+	{{ v := volume.Use(ctx) }}
+	{{ w := kit.Volume.Use(ctx) }}
+	{{ m := mutedToo.Use(ctx) }}
+	<p>{ a.Get() } { b.Get() } { v.Get() } { w.Get() } { m.Get() }</p>
+}

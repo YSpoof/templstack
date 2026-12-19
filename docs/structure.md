@@ -333,7 +333,7 @@ app.templ:12:3: warning: reads state but is rendered once on the server; the bro
 
 | Stops the block | Its body ... |
 | --- | --- |
-| a shard placed with `Component`, `Defer` or `Lazy` | places a shard inside a block, which renders again in the browser: place it at page level |
+| a shard placed with `Component`, `Defer` or `Lazy` | places a shard inside a block, which renders again in the browser: place it at page level, inside an element that state hides (hidden?={ … }), and with Lazy it loads when first shown |
 | a form's `Field` of any kind, or its `ErrorFor`, with a path that is no constant nor `f.Name` with constant rows and field (on a form with a concrete input type; a generic helper's `Field[T]` takes the path as a parameter, and its call passes a constant) | spreads f.Field(path) with a path the generator cannot follow: write a constant path, or f.Name with constant parts |
 | a form's `Field` on a checkbox or radio whose value its field reads in another form (`on` for a bool, `01` for an int), whose value is of another type than its field, or of a float64 field | spreads f.Field("Agree") on a checkbox or radio whose value "on" its field reads as true: write value="true", ... |
 | a form's spread on a form that is no variable | spreads the attributes of o.Form, which is no variable: ... |

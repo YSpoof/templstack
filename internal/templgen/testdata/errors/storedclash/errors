@@ -1,0 +1,2 @@
+handles.go:15:30: SessionStorage handle "storedclash:muted" has the key of the SessionStorage handle at internal/templgen/testdata/errors/storedclash/handles.go:12:37: a SessionStorage key names one signal, which one handle declares; use that handle, or rename one
+kit/kit.go:7:28: Memory handle "storedclash:playing" has the key of the Memory handle at internal/templgen/testdata/errors/storedclash/handles.go:6:25: a Memory key names one signal, which one handle declares; use that handle, or rename one

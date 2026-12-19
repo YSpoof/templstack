@@ -280,8 +280,8 @@ func (r *rewriter) uncheckable(t types.Type) bool {
 }
 
 // runtimeConstruct returns the need of call when it is a construct that
-// needs the runtime: a function of package on, one of rx's runtimeOnly, a
-// shard placed with Defer or Lazy, or with Component when it is live or
+// needs the runtime: a function of package on, one of rx's runtimeOnly or
+// a handle's Use (storedhandle.go), a shard placed with Defer or Lazy, or with Component when it is live or
 // its declaration cannot be read.
 func (r *rewriter) runtimeConstruct(call *ast.CallExpr) (need, bool) {
 	info := r.pkg.Info
@@ -299,6 +299,8 @@ func (r *rewriter) runtimeConstruct(call *ast.CallExpr) (need, bool) {
 	}
 	fn := funcOf(info, call)
 	switch {
+	case isStoredUse(info, call):
+		return need{what: types.ExprString(call.Fun)}, true
 	case fn == nil || fn.Pkg() == nil:
 	case fn.Pkg().Path() == onPath:
 		return need{what: "on." + fn.Name()}, true

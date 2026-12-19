@@ -138,10 +138,11 @@ func TestDevEventsPing(t *testing.T) {
 	t.Error("no comment line on an idle stream")
 }
 
-// Another site's page cannot open the stream.
+// Another site's page cannot open the stream. An empty Sec-Fetch-Site is
+// none: the Origin decides (TestDevEventsRefuseOtherOrigin).
 func TestDevEventsRefuseCrossSite(t *testing.T) {
 	setDev(t, true)
-	for _, site := range []string{"cross-site", "same-site", ""} {
+	for _, site := range []string{"cross-site", "same-site"} {
 		// A deadline, so a stream served by mistake ends the test.
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -238,8 +239,8 @@ func TestDevBuildIdentityIsRandomPerStart(t *testing.T) {
 }
 
 // The stream accepts a request without Sec-Fetch-Site (a browser that sends
-// none, a command-line client) and the values same-origin and none; it
-// refuses every other value.
+// none, a command-line client), with an empty one, which is none, and the
+// values same-origin and none; it refuses every other value.
 func TestDevEventsSecFetchSiteValues(t *testing.T) {
 	setDev(t, true)
 	server := httptest.NewServer(Assets())
@@ -249,7 +250,7 @@ func TestDevEventsSecFetchSiteValues(t *testing.T) {
 		status int
 	}{
 		{"-", 200}, {"same-origin", 200}, {"none", 200},
-		{"cross-site", 403}, {"same-site", 403}, {"SAME-ORIGIN", 403}, {"", 403}, {"x", 403},
+		{"", 200}, {"cross-site", 403}, {"same-site", 403}, {"SAME-ORIGIN", 403}, {"x", 403},
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+devEventsPath, nil)

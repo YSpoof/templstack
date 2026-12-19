@@ -40,6 +40,7 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/pages/view.PageGenericUploads":   "5277e370",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.PageHead":             "585fa398",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.PageHeadTitle":        "40ca2332",
+		"github.com/yspoof/templstack/internal/coherence/pages/view.PageIslandHidden":     "eb940ee5",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.PageIslands":          "a3cd612d",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.PageMarkers":          "4e35b50a",
 		"github.com/yspoof/templstack/internal/coherence/pages/view.PageProcedures":       "c49f9d29",

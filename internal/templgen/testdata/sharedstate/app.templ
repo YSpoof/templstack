@@ -1,0 +1,26 @@
+package sharedstate
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/sharedstate/kit"
+	"github.com/yspoof/templstack/on"
+	"github.com/yspoof/templstack/ui"
+)
+
+// Layout holds the player through kit's handle: the track that plays,
+// which its button stops and every page reads.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html>
+		<head>
+			@ui.Scripts()
+		</head>
+		<body>
+			{{ playing := kit.Playing.Use(ctx) }}
+			<p>{ playing.Get() }</p>
+			<button type="button" { on.Click(func() { playing.Set(kit.Silence) })... }>stop</button>
+			{ children... }
+		</body>
+	</html>
+}

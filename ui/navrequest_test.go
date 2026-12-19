@@ -169,3 +169,74 @@ func TestAnswerWithPageElsewhere(t *testing.T) {
 		t.Errorf("from a resource's chain: %d %v\n%s", got.Code, got.Header(), got.Body)
 	}
 }
+
+// Every request that is ahead of a navigation, or is not, with the answers
+// of IsDataRequest, IsViewNavigation, IsNavigation and IsPrefetch (d, v, n
+// and p) on the page's chain. The runtime's prefetch of a page, its
+// development check of a view navigation included, is a GET with
+// X-Templstack-Navigate and X-Templstack-Prefetch: a navigation too. The
+// request of a view navigation sends no X-Templstack-Prefetch, and a
+// request that is not a GET or a HEAD is never a prefetch. The browser's
+// own prefetch is a document load with Sec-Purpose; Purpose, the older
+// name, is not read.
+func TestIsPrefetch(t *testing.T) {
+	var seen []string
+	record := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			mark := func(yes bool, c string) string {
+				if yes {
+					return c
+				}
+				return "-"
+			}
+			seen = append(seen, mark(IsDataRequest(r), "d")+mark(IsViewNavigation(r), "v")+mark(IsNavigation(r), "n")+mark(IsPrefetch(r), "p"))
+			next.ServeHTTP(rw, r)
+		})
+	}
+	vh := viewNavHandler(t, withResourceChain(t, "uiResourceTest.how", record))
+	_, frame := navigation(vh, "/posts/3", nil)
+	headers := func(method string, kv ...string) func(r *http.Request) {
+		return func(r *http.Request) {
+			r.Method = method
+			for i := 0; i < len(kv); i += 2 {
+				r.Header.Set(kv[i], kv[i+1])
+			}
+		}
+	}
+	get := func(kv ...string) func(r *http.Request) { return headers(http.MethodGet, kv...) }
+	reads := `[["uiResourceTest.how",["3"]]]`
+	for _, c := range []struct {
+		name string
+		edit func(r *http.Request)
+		want string
+	}{
+		{"document load", get(), "----"},
+		{"GET navigation", get(navigateHeader, "1"), "--n-"},
+		{"runtime prefetch", get(navigateHeader, "1", prefetchHeader, "1"), "--np"},
+		{"runtime prefetch, HEAD", headers(http.MethodHead, navigateHeader, "1", prefetchHeader, "1"), "--np"},
+		{"prefetch header 0", get(navigateHeader, "1", prefetchHeader, "0"), "--n-"},
+		{"prefetch header alone", get(prefetchHeader, "1"), "----"},
+		{"browser prefetch", get("Sec-Purpose", "prefetch"), "---p"},
+		{"browser prefetch, HEAD", headers(http.MethodHead, "Sec-Purpose", "prefetch"), "---p"},
+		{"browser prerender", get("Sec-Purpose", "prefetch;prerender"), "---p"},
+		{"browser prefetch of a navigation", get(navigateHeader, "1", "Sec-Purpose", "prefetch"), "--np"},
+		{"another purpose", get("Sec-Purpose", "preview"), "----"},
+		{"the older Purpose", get("Purpose", "prefetch"), "----"},
+	} {
+		seen = nil
+		if rw := getPage(vh, "/posts/3", c.edit); rw.Code != http.StatusOK || len(seen) != 1 || seen[0] != c.want {
+			t.Errorf("%s: %d %v, want %s", c.name, rw.Code, seen, c.want)
+		}
+	}
+	// The POSTs: a view navigation, as the runtime sends it, and the same
+	// with both headers of a prefetch, which no runtime or browser sends.
+	for name, edit := range map[string]func(r *http.Request){
+		"view navigation":                       nil,
+		"view navigation with prefetch headers": headers(http.MethodPost, prefetchHeader, "1", "Sec-Purpose", "prefetch"),
+	} {
+		seen = nil
+		if rw := postView(vh, "/posts/3", reads, frame, "", edit); rw.Code != http.StatusOK || len(seen) < 1 || seen[0] != "dv--" {
+			t.Errorf("%s: %d %v, want dv-- first", name, rw.Code, seen)
+		}
+	}
+}

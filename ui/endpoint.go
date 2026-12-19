@@ -49,6 +49,7 @@ type endpoint struct {
 }
 
 var (
+	routeEndpoint    = endpoint{refused: "ui: request refused", key: "path"}
 	procEndpoint     = endpoint{refused: "ui: procedure call refused", key: "procedure"}
 	shardEndpoint    = endpoint{refused: "ui: shard request refused", key: "shard"}
 	resourceEndpoint = endpoint{refused: "ui: resource request refused", key: "resource"}
@@ -61,6 +62,37 @@ func refuse(rw http.ResponseWriter, r *http.Request, e endpoint, name, reason st
 	slog.DebugContext(r.Context(), e.refused, e.key, name, "reason", reason,
 		"host", r.Host, "origin", r.Header.Get("Origin"))
 	http.Error(rw, "403 forbidden: "+reason, http.StatusForbidden)
+}
+
+// refuseCrossSite answers 403 to a request with an unsafe method from
+// another site or origin, by protection's check (http.CrossOriginProtection:
+// Sec-Fetch-Site of another site, or without it an Origin other than the
+// Host), and reports whether it answered. Unless trusted, as only an
+// endpoint of a route tree is, a request with an unsafe method its browser
+// marks cross-site (crossSite) is refused also from an origin TrustOrigin
+// admitted. The answer is one at
+// every address, a route tree's and the framework's own endpoints alike
+// (crossSiteAnswer), so it tells none from another; why goes to the log at
+// debug level.
+func refuseCrossSite(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection, trusted bool, e endpoint, name string) bool {
+	reason := "cross-site request"
+	if err := protection.Check(r); err != nil {
+		reason = err.Error()
+	} else if trusted || !crossSite(r) || r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+		return false
+	}
+	slog.DebugContext(r.Context(), e.refused, e.key, name, "reason", reason,
+		"host", r.Host, "origin", r.Header.Get("Origin"))
+	crossSiteAnswer(rw)
+	return true
+}
+
+// crossSiteAnswer writes the one answer to a request refused as coming
+// from another site or origin: 403, "403 forbidden: cross-site request",
+// never stored.
+func crossSiteAnswer(rw http.ResponseWriter) {
+	rw.Header().Set("Cache-Control", "no-store")
+	http.Error(rw, "403 forbidden: cross-site request", http.StatusForbidden)
 }
 
 // failed answers a request whose function, called name, failed with err: 500
@@ -83,31 +115,26 @@ func methodNotAllowed(rw http.ResponseWriter, allow string) {
 }
 
 // crossSite reports whether the browser marks r as coming from another
-// site.
+// site. An empty Sec-Fetch-Site is none, as http.CrossOriginProtection
+// takes it: no browser sends one, and a request without the header passes
+// the site check everywhere already (the Origin decides), so this admits
+// nothing new.
 func crossSite(r *http.Request) bool {
 	site := r.Header.Values("Sec-Fetch-Site")
-	return len(site) > 0 && site[0] != "same-origin" && site[0] != "none"
+	return len(site) > 0 && site[0] != "" && site[0] != "same-origin" && site[0] != "none"
 }
 
 // checkPost answers a request to the endpoint e that is not a same-origin
 // POST with a JSON body from the browser runtime, and reports whether the
-// request passed: 405 for another method, 403 without the header
-// X-Templstack-Request: 1 or from another site or origin, 412 for a page of
-// another build (refuseStale), 415 for a body that is not JSON.
+// request passed: 405 for another method, 403 from another site or origin
+// (refuseCrossSite) or without the header X-Templstack-Request: 1, 412 for
+// a page of another build (refuseStale), 415 for a body that is not JSON.
 func checkPost(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection, e endpoint, name string) bool {
 	if r.Method != http.MethodPost {
 		methodNotAllowed(rw, http.MethodPost)
 		return false
 	}
-	if !fromRuntime(rw, r, e, name) {
-		return false
-	}
-	if crossSite(r) {
-		refuse(rw, r, e, name, "cross-site request")
-		return false
-	}
-	if err := protection.Check(r); err != nil {
-		refuse(rw, r, e, name, "cross-origin request: "+err.Error())
+	if refuseCrossSite(rw, r, protection, false, e, name) || !fromRuntime(rw, r, e, name) {
 		return false
 	}
 	if refuseStale(rw, r) {

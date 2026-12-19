@@ -87,8 +87,8 @@ route tree internal/templgen/testdata/pageviews
 /serverpkg  github.com/yspoof/templstack/internal/templgen/testdata/pageviews/serverpkg.Index  SSR: //templstack:server
   server  //templstack:server (at internal/templgen/testdata/pageviews/serverpkg/index.templ:9:1)
 /shard  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Shard  SSR+CSR
-/shardblock  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ShardBlock  SSR: places a shard inside a block, which renders again in the browser: place it at page level (at shardblock.templ:11:4)
-  shard  places a shard inside a block, which renders again in the browser: place it at page level (at internal/templgen/testdata/pageviews/shardblock.templ:11:4)
+/shardblock  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ShardBlock  SSR: places a shard inside a block, which renders again in the browser: place it at page level, inside an element that state hides (hidden?={ … }), and with Lazy it loads when first shown (at shardblock.templ:11:4)
+  shard  places a shard inside a block, which renders again in the browser: place it at page level, inside an element that state hides (hidden?={ … }), and with Lazy it loads when first shown (at internal/templgen/testdata/pageviews/shardblock.templ:11:4)
 /shardfallback  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.ShardFallback  SSR: places a shard whose fallback is not nil or a call of a component: write nil or @Component(args) there (at shardfallback.templ:7:3)
   shardFallback  places a shard whose fallback is not nil or a call of a component: write nil or @Component(args) there (at internal/templgen/testdata/pageviews/shardfallback.templ:7:3)
 /statement  github.com/yspoof/templstack/internal/templgen/testdata/pageviews.Statement  SSR+CSR
