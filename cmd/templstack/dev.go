@@ -9,11 +9,12 @@ import (
 
 	"github.com/yspoof/templstack/internal/dev"
 	"github.com/yspoof/templstack/internal/routes"
+	"github.com/yspoof/templstack/internal/templgen"
 )
 
 // generatedNames are the names of the generated files besides templ's,
 // whose writes the development loop ignores.
-var generatedNames = []string{routes.FileName, routes.LinksFileName, stylesGo, stylesCSS}
+var generatedNames = []string{routes.FileName, routes.LinksFileName, templgen.FormsFile, stylesGo, stylesCSS}
 
 // runDev runs the development loop: it generates, builds and runs the
 // application in wd, and does so again after every change, until ctx ends.

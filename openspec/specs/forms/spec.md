@@ -1524,3 +1524,12 @@ Nothing SHALL be reported in production, and the markup SHALL be written as it i
 #### Scenario: The check over-reports and never under-reports
 - **WHEN** the text holds `<!--<script>` in a data block followed by `</script><script>x()</script>`, a `</scripty` inside a data block's string followed by a script, or a script inside an HTML comment
 - **THEN** each is reported though a browser would not run it, which is the safe side: the check reports a script the browser would not run, never the reverse (`browser` `formRender.dataBlocks.test.mjs`)
+
+### Requirement: A form post that got no answer is not sent again
+A form submission whose request failed without an answer SHALL NOT be sent
+again by the runtime, since it may have reached the server; the form SHALL
+report the failure as `network`.
+
+#### Scenario: Post without an answer
+- **WHEN** a form's post fails without an answer
+- **THEN** one request was sent and the form's error shows `network` (`browser` `networkChange.reads.test.mjs`)

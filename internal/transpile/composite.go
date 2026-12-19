@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 )
 
@@ -109,12 +110,21 @@ func (t *translator) compositeLit(e *ast.CompositeLit) string {
 	return ""
 }
 
-// structLit keeps the source order of the elements, which is the order Go
-// evaluates them in, and adds the zero value of every field left out.
+// structLit writes a struct value in its one spelling, as the server
+// encodes it: every field in the order of the type, a field left out as its
+// zero value, so that literals of one value are one text, however their
+// elements are ordered. Go runs the elements in source order: when two
+// that run code (runs) would change places, the elements are passed in
+// source order to a function, called in place, that builds the object.
 func (t *translator) structLit(e *ast.CompositeLit, typ types.Type) string {
-	all := fields(typ)
-	given := map[string]bool{}
-	var parts []string
+	st := typ.Underlying().(*types.Struct)
+	at := map[string]int{}
+	for i := range st.NumFields() {
+		at[st.Field(i).Name()] = i
+	}
+	given := map[string]string{}
+	var names []string
+	var running []int
 	for i, elt := range e.Elts {
 		name, value := "", elt
 		if kv, ok := elt.(*ast.KeyValueExpr); ok {
@@ -125,29 +135,53 @@ func (t *translator) structLit(e *ast.CompositeLit, typ types.Type) string {
 			}
 			name, value = id.Name, kv.Value
 		} else {
-			name = typ.Underlying().(*types.Struct).Field(i).Name()
+			name = st.Field(i).Name()
 		}
-		given[name] = true
-		var want types.Type
-		for f := range typ.Underlying().(*types.Struct).Fields() {
-			if f.Name() == name {
-				want = f.Type()
-			}
-		}
+		want := st.Field(at[name]).Type()
 		if kind := leftOutKind(want); kind != "" {
 			t.fail(elt.Pos(), "sets "+name+" of "+typeName(typ)+", a "+kind+", which does not reach the browser: leave it out of the literal")
 			return ""
 		}
-		parts = append(parts, key(name)+": "+t.valueAs(value, want))
-	}
-	for _, f := range all {
-		if !given[f.Name()] {
-			parts = append(parts, key(f.Name())+": "+zeroValue(f.Type()))
+		given[name] = t.valueAs(value, want)
+		names = append(names, name)
+		if t.runs(value) {
+			running = append(running, at[name])
 		}
+	}
+	var params, args []string
+	if !slices.IsSorted(running) {
+		for _, name := range names {
+			params, args = append(params, t.fresh(name)), append(args, given[name])
+			given[name] = params[len(params)-1]
+		}
+	}
+	var parts []string
+	for _, f := range fields(typ) {
+		value, ok := given[f.Name()]
+		if !ok {
+			value = zeroValue(f.Type())
+		}
+		parts = append(parts, key(f.Name())+": "+value)
 	}
 	// Parenthesized, so an arrow function returns the object instead of
 	// reading a block.
-	return "({" + strings.Join(parts, ", ") + "})"
+	object := "({" + strings.Join(parts, ", ") + "})"
+	if params == nil {
+		return object
+	}
+	return "((" + strings.Join(params, ", ") + ") => " + object + ")(" + strings.Join(args, ", ") + ")"
+}
+
+// runs reports an element of a literal whose running can be seen beside
+// another's: it calls a function, or may panic (seen).
+func (t *translator) runs(e ast.Expr) bool {
+	found := false
+	ast.Inspect(e, func(n ast.Node) bool {
+		c, isCall := n.(*ast.CallExpr)
+		found = found || isCall && t.realCall(c) || n != nil && t.seen(n)
+		return !found
+	})
+	return found
 }
 
 // ZeroValue returns the zero value of typ as translated code holds it, as

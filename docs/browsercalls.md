@@ -34,6 +34,17 @@ page was left meanwhile, as a procedure call does (an `Effect` function's
 when its part of the page was released). Browsers want the click's activation for it, which a wait
 for the server can outlast: call it before any procedure call of the handler.
 
+`ui.CopyTextOf(ref)` copies what an element shows, so the handler does not
+hold the text a second time: the browser reads the ref's element when the
+call runs, the `value` of an input or a textarea, else its text without the
+white space around it (nothing inside is collapsed). It stands, waits and
+answers as `ui.CopyText`; false also when the element is not in the page:
+
+```templ
+<code { link.Attr()... }>{ inviteURL }</code>
+<button { on.Click(func() { copied.Set(ui.CopyTextOf(link)) })... }>Copy</button>
+```
+
 ## Waiting a moment
 
 `ui.After(d, func() { ... })` runs the function once, `d` from now. A check
@@ -75,7 +86,7 @@ site's number. For something that repeats, use `on.Interval`
 ## One timer for several handlers
 
 `ui.After` keeps one timer per binding, also when several handlers share one
-function (`docs/reactivity.md`, "Shared handler functions"): the function
+function (`docs/handlers.md`, "Shared handler functions"): the function
 given to `on.Wheel`, `on.TouchMove` and `on.KeyDown` holds three timers,
 and the first to end clears the state while another kind of scroll goes on.
 `ui.AfterKeyed(key, d, func() { ... })` keeps one timer per key instead:

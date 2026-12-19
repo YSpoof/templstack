@@ -32,7 +32,7 @@ func TestSharedStateViews(t *testing.T) {
 	}
 	for page, want := range map[string]string{
 		"Bare":    "selector kit.Playing is not supported in a reactive expression",
-		"BareOwn": "capturing seen of type rx.Stored[bool] with the unexported field fn of rx.Stored[bool] is not supported in a reactive expression",
+		"BareOwn": "capturing seen of type rx.StoredHandle[bool] with the unexported field fn of rx.StoredHandle[bool] is not supported in a reactive expression",
 		"Late":    "declares Memory inside a block, which renders again in the browser: declare it at page level",
 	} {
 		if !strings.Contains(stops[page], want) {

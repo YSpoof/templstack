@@ -73,7 +73,7 @@ the workspace included, and never one of another tree
 a package at or below a directory with middleware are not in it, unless the
 middleware is marked `publiccode`: each such directory's code is a module of the tree, `code-ID.js` in the runtime
 directory, served only behind that directory's middleware
-(`docs/middleware.md`, Code behind middleware); another tree's handler answers
+(`docs/middlewarecode.md`, Code behind middleware); another tree's handler answers
 its name as an unknown file (`TestCodeModuleOfATree`).
 
 ## How a mistake fails

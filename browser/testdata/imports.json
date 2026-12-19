@@ -194,7 +194,8 @@
   "device.js": {
     "static": [
       "dom.js",
-      "reactive.js"
+      "reactive.js",
+      "refs.js"
     ],
     "dynamic": []
   },
@@ -253,7 +254,9 @@
     "dynamic": []
   },
   "formDirect.js": {
-    "static": [],
+    "static": [
+      "procedure.js"
+    ],
     "dynamic": []
   },
   "formRender.js": {
@@ -471,6 +474,7 @@
       "leave.js",
       "navigateDocument.js",
       "reactive.js",
+      "handlers.js",
       "navigateRules.js",
       "navigateSwap.js",
       "navigateFetch.js"
@@ -638,6 +642,7 @@
       "procedure.js",
       "reactive.js",
       "shardMarker.js",
+      "shardTiming.js",
       "signalTable.js",
       "stale.js",
       "wire.js"

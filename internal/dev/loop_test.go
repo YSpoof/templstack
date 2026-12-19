@@ -274,7 +274,7 @@ func TestIgnoredChangesDoNothing(t *testing.T) {
 		"/app/page_templ.go", "/app/routes_templstack.go", "/app/main_test.go", "/app/notes.md",
 		"/app/testdata/x.go", "/app/node_modules/x.templ", "/app/vendor/x.go", "/app/.templstack/dev/x.go",
 		"/app/_old/x.go", "/app/.git/x.go", "/elsewhere/x.go", "/app/sub/testdata/y.templ",
-		"/app/styles_templstack.css", "/app/styles_templstack.go", "/app/node_modules/x/index.js", "/app/node_modules/x.css",
+		"/app/styles_templstack.css", "/app/styles_templstack.go", "/app/forms_templstack.go", "/app/node_modules/x/index.js", "/app/node_modules/x.css",
 	} {
 		h.events <- p
 	}
@@ -287,7 +287,7 @@ func TestIgnoredChangesDoNothing(t *testing.T) {
 func TestIgnoreFunc(t *testing.T) {
 	ignore := ignoreFunc(generatedNames)
 	var counted []string
-	for _, rel := range []string{"a.go", "a.templ", "go.mod", "sub/b.go", "a_templ.go", "routes_templstack.go", "a_test.go", "go.sum", "testdata/a.go", ".x/a.go",
+	for _, rel := range []string{"a.go", "a.templ", "go.mod", "sub/b.go", "a_templ.go", "routes_templstack.go", "forms_templstack.go", "a_test.go", "go.sum", "testdata/a.go", ".x/a.go",
 		".#a.templ", "#a.go#", "_a.go", ".a.go.swp", "sub/.#b.go",
 		// Stylesheets and their plugins count; the built stylesheet and its
 		// Go file do not, nor temporary files.
@@ -309,7 +309,7 @@ func TestIgnoreFunc(t *testing.T) {
 }
 
 // generatedNames are the names cmd/templstack passes as Options.Generated.
-var generatedNames = []string{"routes_templstack.go", "links_templstack.go", "styles_templstack.go", "styles_templstack.css"}
+var generatedNames = []string{"routes_templstack.go", "links_templstack.go", "forms_templstack.go", "styles_templstack.go", "styles_templstack.css"}
 
 // The paths the watcher reports: stylesheets, plugins and scripts too.
 func TestWatchPattern(t *testing.T) {

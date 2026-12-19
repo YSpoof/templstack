@@ -5,6 +5,8 @@ import * as $ from "../expr.js";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { serverUrl } from "../procedure.js";
 import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
+import { withTimers } from "./liveFake.mjs";
+import { outlast } from "./rereadFake.mjs";
 
 const shard = (name, instance, payload, ...content) => [
   comment(`ts# ${name} ${instance} ${JSON.stringify(payload)}`),
@@ -177,25 +179,30 @@ test("the old content's bindings stop when the shard is rendered again", async (
 
 // Scenario "Server error", browser side.
 test("a failed render keeps the content and the next change tries again", async (t) => {
+  withTimers(t);
   const errors = captureErrors(t);
   const answers = [
     [500, "text/plain", "500 internal server error"],
     [200, "application/json", "[]"],
-    null, // network failure
+    null, // network failure, also of each retry
     html("<li>go</li>"),
   ];
+  let step = 0;
   const { query, requests, shown } = searchPage({
     answer: (request) => {
-      const answer = answers[requests.length - 1];
+      const answer = answers[step];
       if (answer === null) request.fail(new TypeError("Failed to fetch"));
       return answer;
     },
   });
-  for (const text of ["g", "go", "gop"]) {
+  for (const [i, text] of ["g", "go", "gop"].entries()) {
+    step = i;
     query.set(text);
     await settle();
     assert.deepEqual(shown(), ["none"]);
   }
+  await outlast();
+  step = 3;
   assert.deepEqual(
     errors.map(([message, error]) => [message, error.message]),
     [
@@ -206,7 +213,7 @@ test("a failed render keeps the content and the next change tries again", async 
   );
   query.set("go");
   await settle();
-  assert.equal(requests.length, 4);
+  assert.equal(requests.length, 9, "three, five retries, one");
   assert.deepEqual(shown(), ["go"]);
 });
 
@@ -286,8 +293,10 @@ test("malformed shards are reported and their content is bound as usual", async 
 });
 
 test("a redirected shard response is a failure and the content stays", async (t) => {
+  withTimers(t);
   const errors = captureErrors(t);
-  // fetch with redirect: "error" rejects when the server redirects.
+  // fetch with redirect: "error" rejects when the server redirects, as
+  // without an answer: it is sent again until its retries are used up.
   const { query, shown } = searchPage({
     answer: (request) => {
       if (request.init.redirect === "error") request.fail(new TypeError("Failed to fetch: redirect"));
@@ -296,6 +305,7 @@ test("a redirected shard response is a failure and the content stays", async (t)
   });
   query.set("go");
   await settle();
+  await outlast();
   assert.deepEqual(shown(), ["none"]);
   assert.equal(errors.length, 1);
   assert.equal(errors[0][0], "templstack: shard search failed");

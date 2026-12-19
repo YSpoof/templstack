@@ -117,6 +117,21 @@ const showPopoverAt = (el, anchor) => {
 };
 
 /**
+ * textOf returns what ui.CopyTextOf copies of the element of ref, a ref's
+ * object: the value of an input or a textarea, else its text without the
+ * white space around it, which the template's indentation adds; null
+ * without an element in the page. It is the one read of a ref's element,
+ * made for the clipboard only (device.js copyText).
+ */
+export const textOf = (ref) => {
+  const el = finders.get(ref)?.() ?? null;
+  if (el === null || get(el, "isConnected") !== true) return null;
+  const name = localName(el);
+  if (name === "input" || name === "textarea") return get(el, "value");
+  return get(el, "textContent").trim();
+};
+
+/**
  * focusable reports whether node may take the focus now: rendered (no
  * hidden attribute, display: none or content-visibility: hidden on it or an
  * ancestor, so not in a closed <details>), visibility not hidden, not

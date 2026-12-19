@@ -17,8 +17,15 @@ import (
 // request, and that one, gets status with Location, as http.Redirect
 // writes it, so a submission keeps its method and body and the runtime
 // loads the address as a document (an opaque redirect to its fetch).
-// Vary keeps a cache from giving one answer for the other.
+// Vary keeps a cache from giving one answer for the other. An unsafe
+// request from another site or origin gets the one refusal instead
+// (refuseCrossOrigin), as at every address: the 307 comes before the
+// route is known, so no open endpoint or trusted origin passes there; the
+// 308 comes behind the page's chain, which refused such a request already.
 func routeRedirect(w http.ResponseWriter, r *http.Request, to string, status int) {
+	if refuseCrossOrigin(w, r, false) {
+		return
+	}
 	w.Header().Add("Vary", navigateHeader)
 	safe := r.Method == http.MethodGet || r.Method == http.MethodHead
 	if form, _ := render.RedirectForm(to); safe && navigates(r) && form != render.Refused {

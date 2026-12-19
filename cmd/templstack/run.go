@@ -177,9 +177,12 @@ func (c *command) generateAll(ctx context.Context, roots []string) (written []st
 			written = append(written, path)
 		}
 		c.removeStale(dir, results[dir])
-		// What the directory no longer is leaves no file behind: the root
-		// of a tree (its route handler), the links package of one, a root
-		// with styles/app.css.
+		// What the directory no longer is leaves no file behind: a package
+		// with forms, the root of a tree (its route handler), the links
+		// package of one, a root with styles/app.css.
+		if results[dir][templgen.FormsFile] == nil {
+			c.removeGenerated(filepath.Join(dir, templgen.FormsFile), templgen.Header)
+		}
 		if !isRoot(dir) {
 			c.removeGenerated(filepath.Join(dir, routes.FileName), routes.Header)
 		}
@@ -402,7 +405,7 @@ func (c *command) packageDirs(roots []string) []string {
 				}
 				return nil
 			case !d.IsDir() && (strings.HasSuffix(d.Name(), templgen.TemplateExt) || templgen.IsOutput(d.Name()) || d.Name() == routes.FileName ||
-				d.Name() == routes.LinksFileName || d.Name() == stylesGo || d.Name() == stylesCSS):
+				d.Name() == routes.LinksFileName || d.Name() == templgen.FormsFile || d.Name() == stylesGo || d.Name() == stylesCSS):
 				dirs[filepath.Dir(path)] = true
 			}
 			return nil

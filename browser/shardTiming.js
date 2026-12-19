@@ -5,7 +5,7 @@
 // it creates is released with the instance's owner.
 
 import { elementNode, get, listen, nextSibling, nodeType, ownerDocument, unlisten } from "./dom.js";
-import { finalStatus } from "./liveRetry.js";
+import { backoff, finalStatus, readRetries, readWaits } from "./liveRetry.js";
 
 /**
  * lazyMargin is how near the viewport a lazy shard's fallback has to come.
@@ -33,6 +33,42 @@ export const pollHeaderOf = (response) => response.headers.get("X-Templstack-Pol
 const maxDoublings = 3;
 
 /**
+ * reread returns the answer of send(), a request that only reads (a shard's,
+ * a resource's). One that got no answer, its fetch rejected with a TypeError
+ * (Chrome fails the requests still connecting when a network interface of
+ * the machine changes), is sent again after a wait (liveRetry.js
+ * readWaits), at most readRetries times, while signal is not aborted and
+ * wanted() holds; then its failure is thrown, as any other is. An answer of
+ * any status is an answer: it is returned.
+ */
+export const reread = async (send, signal, wanted = () => true) => {
+  for (let n = 0; ; n++) {
+    try {
+      return await send();
+    } catch (error) {
+      if (!(error instanceof TypeError) || n === readRetries || signal.aborted) throw error;
+      await pause(backoff(readWaits, n), signal);
+      if (signal.aborted || !wanted()) throw error;
+    }
+  }
+};
+
+/**
+ * pause waits ms, or until signal aborts.
+ */
+const pause = (ms, signal) => {
+  const { promise, resolve } = Promise.withResolvers();
+  const end = () => {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", end);
+    resolve();
+  };
+  const timer = setTimeout(end, ms);
+  signal.addEventListener("abort", end);
+  return promise;
+};
+
+/**
  * firstElement returns the first element between the comments start and
  * end, or null.
  */
@@ -55,9 +91,11 @@ const firstElement = (start, end) => {
  * none); pushed(done), a frame of a live shard, done called when the
  * request it caused ended (at once when it caused none). label names the
  * instance in reports; underWay() reports a request under way and none
- * queued.
+ * queued; resting() reports that the request under way waits to be sent
+ * again (reread); covered() reports a request queued, or the latest sent,
+ * that carries the arguments' current values.
  */
-export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait, idle, underWay }) => {
+export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait, idle, underWay, resting = () => false, covered }) => {
   const debounce = words.get("debounce");
   const every = words.get("every");
   const doc = ownerDocument(start);
@@ -79,6 +117,11 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
 
   let debounceTimer = null;
   /**
+   * owed: something skipped for the debounced wait under way (a poll, a
+   * frame), which trusts the wait's request to carry it.
+   */
+  let owed = false;
+  /**
    * stopWaiting ends a debounced wait: the request goes out with the latest
    * values instead, and the instance stays pending throughout.
    */
@@ -87,6 +130,15 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
     clearTimeout(debounceTimer);
     debounceTimer = null;
     queue();
+    wait(false);
+  };
+  /**
+   * endWait ends a debounced wait without a request of its own.
+   */
+  const endWait = () => {
+    if (debounceTimer === null) return;
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
     wait(false);
   };
 
@@ -115,15 +167,21 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
    */
   let refused = false;
   const hidden = () => doc !== null && get(doc, "visibilityState") === "hidden";
+  /**
+   * ask sends a poll now. A request queued or under way schedules the next
+   * poll at its end; a debounced wait's request does, and owes it.
+   */
+  const ask = () => {
+    if (debounceTimer !== null) owed = true;
+    else if (idle()) quiet();
+  };
   const poll = () => {
     pollTimer = null;
     if (hidden()) {
       due = true;
       return;
     }
-    // A request queued or under way, or a debounced change: its end
-    // schedules the next poll.
-    if (idle() && debounceTimer === null) quiet();
+    ask();
   };
   const schedule = () => {
     clearTimeout(pollTimer);
@@ -135,7 +193,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   const shown = () => {
     if (!due || hidden()) return;
     due = false;
-    if (idle() && debounceTimer === null) quiet();
+    ask();
   };
 
   /**
@@ -202,13 +260,25 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
   return {
     changed: () => {
       if (unseen()) return;
+      // A request already carries the new values: a refresh of the same
+      // turn, or a change undone while waiting. A covered change sends
+      // nothing only when nothing else was folded into its wait: one owed
+      // sends the waiting request after all.
+      if (covered()) {
+        if (owed) stopWaiting();
+        else endWait();
+        return;
+      }
       refused = false;
       if (debounce === undefined) {
         queue();
         return;
       }
       clearTimeout(debounceTimer);
-      if (debounceTimer === null) wait(true);
+      if (debounceTimer === null) {
+        owed = false;
+        wait(true);
+      }
       debounceTimer = setTimeout(() => {
         debounceTimer = null;
         queue();
@@ -229,11 +299,7 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
     ride: () => {
       if (unseen()) return false;
       refused = false;
-      if (debounceTimer !== null) {
-        clearTimeout(debounceTimer);
-        debounceTimer = null;
-        wait(false);
-      }
+      endWait();
       return true;
     },
     bound: () => {
@@ -247,18 +313,24 @@ export const shardTiming = ({ ctx, label, start, end, words, queue, quiet, wait,
     },
     pushed: (done) => {
       // Nothing seen to render again, or a request queued or waiting that
-      // carries the latest values: nothing more to send.
+      // carries the latest values: nothing more to send. The waiting one
+      // owes it.
+      if (debounceTimer !== null) owed = true;
       if (ctx.owner.disposed || unseen() || debounceTimer !== null || (!idle() && !underWay())) {
         done();
         return;
       }
       // The request under way may already carry the change: not aborted,
-      // one more follows it, whatever the number of frames.
-      if (underWay()) {
+      // one more follows it, whatever the number of frames. One that waits
+      // to be sent again carries nothing yet: the frame's goes now, in its
+      // place, and also covers the one more an earlier frame asked for.
+      if (underWay() && !resting()) {
         if (pushAfter === null) pushAfter = done;
         else done();
         return;
       }
+      pushAfter?.();
+      pushAfter = null;
       endPush();
       pushDone = done;
       refused = false;

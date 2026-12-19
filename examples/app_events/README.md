@@ -30,6 +30,6 @@ a procedure that emits a refused name fails with a 500.
 - `app_events_test.go`: the two listeners in the page, and the event in the
   `X-Templstack-Emit` header, cut and escaped.
 
-Read `docs/server.md` (Events for the page) and `docs/reactivity.md` (Events of
+Read `docs/server.md` (Events for the page) and `docs/handlers.md` (Events of
 the application). After editing, regenerate:
 `go run ./cmd/templstack generate examples/app_events`.

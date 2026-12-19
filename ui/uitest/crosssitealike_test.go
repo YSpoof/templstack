@@ -2,6 +2,7 @@ package uitest
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,15 +21,27 @@ func wholeAnswer(rw *httptest.ResponseRecorder) string {
 	return fmt.Sprintf("%d %v %q", rw.Code, h, rw.Body)
 }
 
+// unsafeMethods are the methods of the tables below: every unsafe method a
+// browser sends, and a token of no standard method.
+var unsafeMethods = []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch, "PROPFIND"}
+
 // Security: a browser's request with an unsafe method from another site
 // or origin gets one answer wherever it is refused, status, headers but
 // Date and body alike: at every address of a route tree, with a chain
 // above it or none (a page, a parameter page, the other slash form, a
-// path that names nothing, a form post, an upload hook, a page data
-// request, a protected endpoint, an open endpoint for a method it does
-// not list), and at the framework's own endpoints (procedure, shard,
-// resource, stream, live connection), with the runtime's header or
-// without. So no refusal tells one kind of address from another.
+// path that names nothing, another spelling of a path, a form post, an
+// upload hook, a page data request, a protected endpoint, an open endpoint
+// for a method it does not list), at the framework's own endpoints
+// (endpointAddresses) with the runtime's header or without, and at the
+// files it serves (fileAddresses: the runtime's modules, a view, a code
+// module, pages.js, exprs.js, the service worker, a file set, a name of
+// none), for every unsafe method: the refusal comes before the method's
+// check and before the name's. So no refusal tells one kind of address or
+// method from another; TestSameOriginKeepsItsAnswer is the control. A path
+// a redirect rule of ui.Rules matches is not among them: it is the
+// application's rule, which answers every request
+// (TestRulesRedirectAnswersEveryRequest); the 307 to another spelling,
+// which the framework makes, is.
 func TestCrossSiteRefusalIsOneAnswer(t *testing.T) {
 	withPageData(t)
 	const trusted = "https://partner.trusted.example"
@@ -43,58 +56,43 @@ func TestCrossSiteRefusalIsOneAnswer(t *testing.T) {
 		"empty, foreign": {"Sec-Fetch-Site", presentEmpty, "Origin", "https://evil.example"},
 		"trusted":        {"Sec-Fetch-Site", "cross-site", "Origin", trusted},
 	}
-	runtime := []string{"Content-Type", "application/json", "X-Templstack-Request", "1"}
-	data := append([]string{"X-Templstack-Data", "1"}, runtime...)
-	type address struct {
-		tree    http.Handler
-		target  string
-		headers []string
-		post    bool // POST only: another method is no request of this kind
+	data := append([]string{"X-Templstack-Data", "1"}, runtimeHeaders...)
+	addresses := map[string]siteAddress{
+		"page":                  {refresh.Handler(), "/", nil},
+		"guarded page":          {refresh.Handler(), "/guarded", nil},
+		"other slash form":      {refresh.Handler(), "/guarded/", nil},
+		"other spelling":        {refresh.Handler(), "/guarded//export", nil},
+		"nothing":               {refresh.Handler(), "/nothing", nil},
+		"guarded nothing":       {refresh.Handler(), "/guarded/nothing", nil},
+		"form post":             {refresh.Handler(), "/?_form=refresh.note", nil},
+		"form post, runtime":    {refresh.Handler(), "/?_form=refresh.note", []string{"X-Templstack-Request", "1"}},
+		"form post at nothing":  {refresh.Handler(), "/nothing?_form=refresh.note", nil},
+		"upload hook":           {refresh.Handler(), "/?_form=refresh.note&_upload=start", runtimeHeaders},
+		"page data":             {refresh.Handler(), "/", data},
+		"page data, no runtime": {refresh.Handler(), "/", []string{"X-Templstack-Data", "1"}},
+		"protected endpoint":    {refresh.Handler(), "/submit", nil},
+		"guarded endpoint":      {refresh.Handler(), "/guarded/export", nil},
+		"open endpoint, PUT":    {refresh.Handler(), "/hook", nil},
+		"no chain, page":        {slashed.Handler(), "/", nil},
+		"no chain, parameter":   {slashed.Handler(), "/items/7", nil},
+		"no chain, rest":        {slashed.Handler(), "/files/a/b", nil},
+		"no chain, nothing":     {slashed.Handler(), "/nothing/here", nil},
+		"no chain, form post":   {slashed.Handler(), "/items/7?_form=nothing.here", nil},
 	}
-	addresses := map[string]address{
-		"page":                  {refresh.Handler(), "/", nil, false},
-		"guarded page":          {refresh.Handler(), "/guarded", nil, false},
-		"other slash form":      {refresh.Handler(), "/guarded/", nil, false},
-		"nothing":               {refresh.Handler(), "/nothing", nil, false},
-		"guarded nothing":       {refresh.Handler(), "/guarded/nothing", nil, false},
-		"form post":             {refresh.Handler(), "/?_form=refresh.note", nil, false},
-		"form post, runtime":    {refresh.Handler(), "/?_form=refresh.note", []string{"X-Templstack-Request", "1"}, false},
-		"form post at nothing":  {refresh.Handler(), "/nothing?_form=refresh.note", nil, false},
-		"upload hook":           {refresh.Handler(), "/?_form=refresh.note&_upload=start", runtime, false},
-		"page data":             {refresh.Handler(), "/", data, false},
-		"page data, no runtime": {refresh.Handler(), "/", []string{"X-Templstack-Data", "1"}, false},
-		"protected endpoint":    {refresh.Handler(), "/submit", nil, false},
-		"guarded endpoint":      {refresh.Handler(), "/guarded/export", nil, false},
-		"open endpoint, PUT":    {refresh.Handler(), "/hook", nil, false},
-		"no chain, page":        {slashed.Handler(), "/", nil, false},
-		"no chain, parameter":   {slashed.Handler(), "/items/7", nil, false},
-		"no chain, rest":        {slashed.Handler(), "/files/a/b", nil, false},
-		"no chain, nothing":     {slashed.Handler(), "/nothing/here", nil, false},
-		"no chain, form post":   {slashed.Handler(), "/items/7?_form=nothing.here", nil, false},
-		"procedure":             {refresh.Handler(), "/_templstack/call/nothing.here", runtime, true},
-		"procedure, no runtime": {refresh.Handler(), "/_templstack/call/nothing.here", nil, true},
-		"shard":                 {refresh.Handler(), "/_templstack/shard/nothing.here", runtime, true},
-		"resource":              {refresh.Handler(), "/_templstack/resource/nothing.here", runtime, true},
-		"stream":                {refresh.Handler(), "/_templstack/stream/nothing.here", runtime, true},
-		"live":                  {refresh.Handler(), "/_templstack/live", runtime, true},
-	}
+	addresses["rules, other spelling"] = siteAddress{ui.Rules(refresh.Handler()), "/guarded//export", nil}
+	maps.Copy(addresses, endpointAddresses())
+	maps.Copy(addresses, fileAddresses(t))
 	var first, firstWhat string
 	for fromName, from := range froms {
 		for name, a := range addresses {
-			for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch} {
-				if a.post && method != http.MethodPost || name == "open endpoint, PUT" && method == http.MethodPost {
+			for _, method := range unsafeMethods {
+				if name == "open endpoint, PUT" && method == http.MethodPost {
 					continue
 				}
 				if fromName == "trusted" && method == http.MethodPost && strings.HasSuffix(name, "endpoint") {
 					continue // admitted: TestTrustedOriginReachesOnlyEndpoints
 				}
-				r := httptest.NewRequest(method, a.target, strings.NewReader("Text=a"))
-				r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-				r.AddCookie(&http.Cookie{Name: "refresh", Value: "token"})
-				setPairs(r, a.headers)
-				setPairs(r, from)
-				rw := httptest.NewRecorder()
-				a.tree.ServeHTTP(rw, r)
+				rw := a.send(method, from)
 				what := fmt.Sprintf("%s %s %s", fromName, method, name)
 				got := wholeAnswer(rw)
 				switch {

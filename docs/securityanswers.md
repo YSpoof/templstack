@@ -128,7 +128,7 @@ origin, the source or the data of the message. The same holds for
 Your job: such a handler must never grant anything or trust the message. Use
 it only as a signal to do something harmless, such as setting a signal to
 refresh a shard, and have the server decide what is allowed.
-[`rx/event.go`, `browser/bind.js`: `eventView`, `docs/reactivity.md`]
+[`rx/event.go`, `browser/bind.js`: `eventView`, `docs/handlers.md`]
 
 ## URL state
 
@@ -277,21 +277,38 @@ another site, or an `Origin` other than the `Host` without it, unless
 `Host`; an empty `Sec-Fetch-Site`, which no browser sends, counts as none,
 as the library takes it, at every address) gets its
 403 before any middleware, at every address of a route tree: a page, a path
-that names no page, an endpoint, the other slash form of each; one writer,
+that names no page, an endpoint, the other slash form of each, another
+spelling of a path (instead of its 307, also the one of `ui.Rules`); one
+writer,
 the same answer
 [`ui/uitest/crosssite_test.go`: `TestCrossSiteReachesNoChain`]. That answer
-is one at every address, a form post, an upload hook, a page data request
-and the framework's own endpoints (procedure, resource, shard, stream, live
-connection) included, with the runtime's header or without: `403`,
+is one at every address, a form post, an upload hook, a page data request,
+the framework's own endpoints (procedure, resource, shard, stream, live
+connection, live names, detach) and the files it serves (the runtime's
+modules, a page's view and code modules, `pages.js`, `exprs.js`, the
+service worker and its build module, a `ui.Files` set's files, a name of
+none) included, with the runtime's header or without, for every unsafe
+method: the refusal comes before the method's check and the name's, so a
+cross-site `PUT` to a `POST`-only endpoint or to a module gets it, not the
+405 a same-origin `PUT` gets: `403`,
 `403 forbidden: cross-site request`, `Content-Type: text/plain;
 charset=utf-8`, `X-Content-Type-Options: nosniff`, `Cache-Control:
 no-store`, nothing else [`ui/uitest/crosssitealike_test.go`:
-`TestCrossSiteRefusalIsOneAnswer`]. So a root
+`TestCrossSiteRefusalIsOneAnswer`]. A same-origin request keeps its own
+answer there, each error never stored: an endpoint's 405 with `Allow:
+POST`, a file's 405 with `Allow: GET, HEAD`, a name of no file 404, all with
+`Cache-Control: no-store` [`ui/uitest/crosssiteaddresses_test.go`:
+`TestSameOriginKeepsItsAnswer`]. A redirect rule of `ui.Rules` is the
+application's own and answers every request, a cross-site one included;
+its destination runs its own check, so a moved open endpoint keeps taking
+another site's post [`ui/uitest/crosssiteaddresses_test.go`:
+`TestRulesRedirectAnswersEveryRequest`]. So a root
 middleware that refreshes a session token, rotates a session or writes an
 audit line never runs for a forged request, and no answer tells a page from
 an endpoint from nothing. The exception is an endpoint marked `open`
 (`//templstack:handler POST open`): another site's request for a method it
-lists reaches its chain and its function, as before. The price: a cross-site
+lists reaches its chain and its function, as before, at the address's own
+spelling (another spelling is refused before the route is known). The price: a cross-site
 unsafe request tells an open endpoint (its guard's answer, say 404) from
 every other address under that directory (403). An endpoint opened to other
 sites is known to them by its nature; keep its address out of what a guard
@@ -306,7 +323,8 @@ endpoint of old generated code is not broken.
 A malformed request tells no name either. Every endpoint that addresses a
 declaration by name (procedure, resource, shard, stream, form post, upload
 hook) checks in four steps: (1) what reads no declaration, for any name,
-known or not: the method (405), the site and the origin, then
+known or not: the site and the origin (the one 403, for any unsafe method,
+before the method is read), the method (405), then
 `X-Templstack-Request` (403), the build (412), the body's type (415: JSON, or for a form
 URL-encoded or multipart), a form's `_key` and an upload hook's `_upload`
 (400); (2) the name: the one plain 404 for a name nothing declares, or one

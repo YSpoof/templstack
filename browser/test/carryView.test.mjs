@@ -137,6 +137,28 @@ test("a dialog or popover the new page does not render is not opened again", () 
   assert.equal(next.getElementById("d").matches(":modal"), true);
 });
 
+// A popover or dialog whose new render carries hidden (its state was reset:
+// a toast back to empty and hidden) stays closed: open, it would sit in the
+// top layer with nothing on screen, and no effect runs to close it. One the
+// new render shows opens again; one the new page's code opened is left.
+test("a dialog or popover whose new render is hidden is not opened again", () => {
+  const page = (...els) => makeDocument(h("html", {}, h("body", {}, ...els)));
+  const old = page(h("div", { id: "toast", popover: "" }), h("div", { id: "shown", popover: "" }), h("div", { id: "own", popover: "" }), h("dialog", { id: "modal" }));
+  for (const id of ["toast", "shown", "own"]) old.getElementById(id).showPopover();
+  old.getElementById("modal").showModal();
+  const noted = noteView(old).open;
+  const next = page(
+    h("div", { id: "toast", popover: "", hidden: "" }),
+    h("div", { id: "shown", popover: "" }),
+    h("div", { id: "own", popover: "" }),
+    h("dialog", { id: "modal", hidden: "" }),
+  );
+  next.getElementById("own").showPopover(); // the new page's own code
+  reopen(next, noted);
+  const state = (id) => [next.getElementById(id).hasAttribute("open"), next.getElementById(id).matches(":popover-open")];
+  assert.deepEqual(["toast", "shown", "own", "modal"].map(state), [[false, false], [false, true], [false, true], [false, false]]);
+});
+
 // A modal dialog inside a kept element that a browser without moveBefore
 // moved (removed and inserted again) is open but no longer modal: it is
 // made modal again, the same node.

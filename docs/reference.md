@@ -274,13 +274,15 @@ printed, exit status 1, no file edited. With `-explain` it is a usage error.
   a route tree, which declares `Handler()`, `Serves(r)` (whether the tree has
   something of its own for r's path, `docs/routing.md`) and
   `ServiceWorker(next, ui.Worker)` (`docs/serviceworker.md`): commit both (`docs/dev.md`).
-- `templstack_forms_templ.go` in each package other than a `main` with a
+- `forms_templstack.go` in each package other than a `main` with a
   component whose browser form builds: it registers each such form's
   fingerprint (`RegisterForms`). A block or a view that copied a component of
   another package records the fingerprint in its `RegisterUses`; start-up
   panics with "generate both packages in one run" when the two differ, so a
   markup change of a component with only its own package generated again is
-  refused. No template may be named `templstack_forms.templ`. Commit it.
+  refused. A hand-written file of that name where the generator writes one
+  is refused; elsewhere it is the application's. Commit it. Its old name,
+  `templstack_forms_templ.go`, is removed by `templstack generate`.
 - `.templstack/dev/app`, and `app.new` while building: `templstack dev`'s binary.
 - `.templstack-*.tmp`: a file being written, gone after the rename.
 - `styles_templstack.css` and `styles_templstack.go` in the root of a route tree
@@ -305,7 +307,7 @@ runtime loads at start (its static imports and the navigation module with
 its imports; not `dev.js` or the service worker's module), then one for
 `exprs.js` and one for `pages.js` under the names the page loads them by,
 and after them one for each code module the page uses
-(`docs/middleware.md`, Code behind middleware), so the browser asks for all of
+(`docs/middlewarecode.md`, Code behind middleware), so the browser asks for all of
 them while it reads the page. The
 list is read from the modules' import statements. There is one link per module of the
 runtime's static graph, about 70 today; each costs every document load about
@@ -367,7 +369,7 @@ digest.
   `if err := ui.AllowRedirect(origin); err != nil { log.Fatal(err) }`.
   `CodeRequest(r *http.Request) bool` reports a request for a code module
   (`GET` or `HEAD` of its address), for a middleware to leave out side
-  effects, never to decide access (`docs/middleware.md`, "Code requests in a
+  effects, never to decide access (`docs/middlewarecode.md`, "Code requests in a
   middleware").
   `Secret(key []byte) error` sets the program's secret, at least 32 bytes,
   from which the keys of the flash cookie and of direct uploads' references
@@ -378,7 +380,7 @@ digest.
   one content hash, with `FileSet.URL(name)` (`docs/files.md`).
   Browser navigation: `Go`, `Replace`, `Back`, `BackOr`, `RefreshPage` in event handlers and `Effect` functions, which panic on the server;
   `Cx.RefreshPage` from a procedure or a form's function that stays (`docs/refresh.md`).
-  Browser calls: `CopyText` (awaited, a `bool`), `After`, `AfterKeyed` (one timer per key for the page's handlers), `Vibrate`, `PostToWorker`, `ExitFullscreen` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
+  Browser calls: `CopyText` and `CopyTextOf` (the text of a ref's element; awaited, a `bool`), `After`, `AfterKeyed` (one timer per key for the page's handlers), `Vibrate`, `PostToWorker`, `ExitFullscreen` in event handlers, triggers and `Effect` functions, which panic on the server (`docs/browsercalls.md`).
   Procedure options (`ProcOption`) of `NewProc0` to `NewProc3`: `Refreshes`
   (a `RefreshOption`, also a `FormOption`), the shards and resources whose
   new content the answer may carry (`docs/singleflight.md`), and the call policy, `CallPolicy`
@@ -453,7 +455,7 @@ digest.
   (`docs/reactivity.md`); `LocalStorage` and `SessionStorage`, state kept in the
   browser's storage (`docs/storedstate.md`);
   `Memory`, client-only state a layout and its pages share until the document loads again (`docs/storedstate.md`);
-  `NewMemory`, `NewLocal` and `NewSession`, a `Stored` handle of one of the three declared once at package level, whose `Use(ctx)` is the direct call (`docs/storedstate.md`, "State a layout and its pages share");
+  `NewMemoryState`, `NewLocalState` and `NewSessionState`, a `StoredHandle` of one of the three declared once at package level, whose `Use(ctx)` is the direct call (`docs/storedstate.md`, "State a layout and its pages share");
   `Keep`, an element that keeps the visitor's version, in a shard or in a
   block's rows (`docs/shards.md`, `docs/scripts.md` "What a block keeps
   when it renders again", `docs/navigation.md`); `ParseInt` and `ParseDecimal`, which read a decimal
@@ -482,13 +484,13 @@ digest.
   `on.Document(h)` bind `h` to the window or the document, with the functions
   of their own events (`on.PopState`, `on.HashChange`, `on.Storage`,
   `on.Online`, `on.Offline`, `on.Message`, `on.PageShow`, `on.PageHide`,
-  `on.VisibilityChange`, ...; `docs/reactivity.md`). Handler options (`docs/handleroptions.md`), of type
+  `on.VisibilityChange`, ...; `docs/handlers.md`). Handler options (`docs/handleroptions.md`), of type
   `on.Option`: `on.Prevent`, `on.Stop`, `on.Once`, `on.Self`, `on.Capture`,
   `on.Passive`, `on.Outside`, `on.NotEditable`, `on.Debounce(d)`, `on.Throttle(d)`,
   `on.Keys(keys...)`, and `on.BeforeFetch`, of `on.Leave` only; a handler that prevents only sometimes calls
   `e.PreventDefault()` instead of `on.Prevent` (`docs/handleroptions.md`). Triggers (`docs/triggers.md`): `on.Visible`, `on.SizeChange`, `on.Interval`, `on.Leave`, `on.Mount`, `on.Flash`, `on.Failure` (with the values `on.FlashMessage` and `on.RequestFailure`).
 - `github.com/yspoof/templstack/rx/debug`: `Signals()`, the list of the page's
-  signals in development mode (`docs/reactivity.md`).
+  signals in development mode (`docs/dev.md`).
 - `github.com/yspoof/templstack/rx/ref`: the forms only generated code uses; a Go helper imports it
   (`docs/templates.md`). `FormRef`, `FormError`, `FormValues` are what a
   form's `Attrs`, `Error` and `Values` become in a template (`docs/forms.md`);
@@ -743,7 +745,11 @@ follows (`examples/runtime_events`):
   moment's event: a view's region rendered in the browser fires `navigate`,
   never also `block`. A listener may change the elements: the runtime does
   not watch the page; a later render of a changed row resets what it wrote,
-  as for shards, but for the attributes `Keep` names.
+  as for shards, but for the attributes `Keep` names. With no listed element
+  left in the page there is no event: a shard whose answer rendered no
+  element (text only, or nothing) and a navigation that swapped nothing
+  (`swap` `none`) fire none; a script that must act on every shard answer
+  or every navigation listens to `templstack:shard` or `templstack:navigate`.
 
 `templstack:shard` and `templstack:error` are dispatched after the runtime's
 bookkeeping: `Failed()` is set, `Pending()` is false and the request's policy

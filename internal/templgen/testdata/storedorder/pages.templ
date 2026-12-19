@@ -1,0 +1,28 @@
+package storedorder
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/storedorder/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Handles uses the handles.
+//
+//templstack:page
+templ Handles() {
+	{{ pos := kit.Pos.Use(ctx) }}
+	{{ cur := kit.Cur.Use(ctx) }}
+	{{ tags := kit.Tags.Use(ctx) }}
+	<p>{ Format(pos.Get().X) } { Format(cur.Get().Y) } { Format(len(tags.Get())) }</p>
+}
+
+// Same declares the keys with the same values and the fields in the
+// order of the type: positional against keyed, and with the zero fields
+// left out or written.
+//
+//templstack:page
+templ Same() {
+	{{ pos := Memory(ctx, "storedorder:pos", kit.Point{1, 2, "p"}) }}
+	{{ cur := LocalStorage(ctx, "storedorder:cur", kit.Point{X: 1, Y: 2, Name: "p"}) }}
+	{{ tags := SessionStorage(ctx, "storedorder:tags", []kit.Point{{X: 1, Y: 0, Name: ""}, {Y: 2}}) }}
+	<p>{ Format(pos.Get().X) } { Format(cur.Get().Y) } { Format(len(tags.Get())) }</p>
+}

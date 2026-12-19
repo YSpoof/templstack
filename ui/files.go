@@ -124,7 +124,9 @@ func (s *FileSet) URL(name string) string {
 // carry an ETag and X-Content-Type-Options: nosniff. Another HASH, a name
 // that is no file of the set, a path in another spelling than URL writes
 // and a request outside the set's path answer 404 with Cache-Control:
-// no-store; other methods 405.
+// no-store; other methods 405, also no-store. An unsafe request from
+// another site or origin gets the framework's one 403 before any of these
+// (TrustOrigin).
 //
 // Content-Type comes from the extension, by a fixed table (.html is sent
 // as text/plain), else application/octet-stream; the content is never
@@ -135,7 +137,7 @@ func (s *FileSet) URL(name string) string {
 // revalidated, a hashed address answers 404, and a request for a host
 // name other than a local one gets 403 (see TEMPLSTACK_DEV_HOSTS).
 func (s *FileSet) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
-	if refuseDevHost(rw, r) {
+	if refuseDevHost(rw, r) || refuseCrossSite(rw, r, crossOrigin, false, routeEndpoint, r.URL.Path) {
 		return
 	}
 	name, inside := strings.CutPrefix(r.URL.Path, s.path)

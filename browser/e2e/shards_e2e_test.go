@@ -37,7 +37,9 @@ const shardsExpressions = `[` +
 	`[(add) => async () => { (await add.call("milk")); }, "p"],` + // 0: a call whose procedure refreshes the list
 	`[(mark, list) => async () => { (await mark.call()); list.refresh(); }, "ph"],` + // 1: a call, then the handler refreshes
 	`[(toggle, i) => async () => { (await toggle.call(i)); }, "pi"],` + // 2: a checkbox inside the list it refreshes
-	`[(panel) => () => { panel.refresh(); }, "h"]` + // 3: a refresh of the keep page's panel
+	`[(panel) => () => { panel.refresh(); }, "h"],` + // 3: a refresh of the keep page's panel
+	`[(s) => s.get(), "s"],` + // 4: the held page's effect reads the name
+	`[() => (v) => { (globalThis.e2eSaved ??= []).push(v); }, ""]` + // 5: and records each value it saves
 	`]`
 
 // The server's data behind the shards of these pages.
@@ -183,6 +185,24 @@ var (
 	})
 )
 
+// shardsHeld is the shard of /held: a field bound to the page's signal 0
+// with a debounce, an effect that saves it (records each value), and a
+// stamp that changes with every render. It renders again by itself every
+// second: a handler's click would make the focused field's waiting write
+// before it ran (handlers.js), and nothing would be left to hand over.
+var (
+	shardsHeldRenders atomic.Int64
+	shardsHeld        = ui.NewShard0("e2eShards.held", func() templ.Component {
+		n := strconv.FormatInt(shardsHeldRenders.Add(1), 10)
+		return rawHTML(func(ctx context.Context) string {
+			rc := render.From(ctx)
+			return `<input id="heldName" value="old" data-ts-model="` + html.EscapeString(rc.Marker(`[[0,"t","old"]] debounce:2500`)) + `">` +
+				`<!--ts! ` + rc.Marker(shardsKey+`.4 `+shardsKey+`.5 [[[0,"t","old"]],[]]`) + `-->` +
+				`<p id="heldStamp">` + n + `</p>`
+		})
+	}, ui.Every(time.Second))
+)
+
 // shardsRows is the shard of /handlers: a field, and rows whose inline
 // handlers (templ's onclick={ templ.JSFuncCall(...) }) name the render, so
 // every render changes them. The driver never clicks them: writing the
@@ -282,6 +302,7 @@ var shardsPages = map[string]func() templ.Component{
 		})
 		return shardsPage("Handlers", button, shardsRows.Component())
 	},
+	"/held": func() templ.Component { return shardsPage("Held", shardsHeld.Component()) },
 	"/state": func() templ.Component {
 		button := rawHTML(func(ctx context.Context) string {
 			return `<button id="again"` + handler(ctx, "3", "click", `["e2eShards.counter"]`) + `>again</button>`
@@ -318,6 +339,7 @@ func shardsServer() *http.ServeMux {
 	shardsTicks.Store(0)
 	shardsRenders.Store(0)
 	shardsRowRenders.Store(0)
+	shardsHeldRenders.Store(0)
 	slow := newGate()
 	shardsSlowGate.Store(slow)
 	mux := http.NewServeMux()
@@ -367,6 +389,14 @@ func TestShardsInTheBrowser(t *testing.T) {
 			// follows the answer.
 			"stampChanged": true, "samePlayer": true, "playerState": "playing", "note": "hello",
 			"playerText": "server 1", "menuClass": "open", "menuLink": "link 2", "noteFocused": true,
+			"consoleErrors": []any{},
+		},
+		"/held": {
+			"ready": true,
+			// Typed, then the shard's poll rendered it again inside the
+			// debounce: the field kept its text and focus, and the effect
+			// saved the text once, when the wait ended.
+			"rendered": true, "keptField": true, "savedBefore": "", "saved": "new",
 			"consoleErrors": []any{},
 		},
 		"/state": {

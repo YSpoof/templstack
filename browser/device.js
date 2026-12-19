@@ -1,5 +1,5 @@
 // Browser calls of handlers (add-browser-abilities, add-browser-calls-two):
-// the clipboard (ui.CopyText), timers of a handler's page or an Effect's
+// the clipboard (ui.CopyText, ui.CopyTextOf), timers of a handler's page or an Effect's
 // part of it (ui.After, ui.AfterKeyed), vibration (ui.Vibrate), messages to the page's
 // service worker (ui.PostToWorker) and leaving fullscreen
 // (ui.ExitFullscreen). Each does nothing, and throws nothing, where the
@@ -7,6 +7,7 @@
 
 import { call, get, has } from "./dom.js";
 import { isNotYet, stoppedWaiting } from "./reactive.js";
+import { textOf } from "./refs.js";
 
 /**
  * awaitRun awaits promise for run, the run of a handler, a trigger or an
@@ -28,11 +29,14 @@ export const awaitRun = async (run, promise) => {
  * copyText writes text to the clipboard for run and resolves to whether it
  * did: false without navigator.clipboard (a page that is not a secure
  * context) or when the browser refuses the write, as without a user
- * activation. It stops run as awaitRun does.
+ * activation. It stops run as awaitRun does. For ui.CopyTextOf text is a
+ * ref's object, whose element's text is read now (refs.js textOf): false
+ * without an element in the page.
  */
-export const copyText = (run, text) => awaitRun(run, writeClipboard(text));
+export const copyText = (run, text) => awaitRun(run, writeClipboard(typeof text === "string" ? text : textOf(text)));
 
 const writeClipboard = async (text) => {
+  if (text === null) return false;
   try {
     await globalThis.navigator.clipboard.writeText(text);
     return true;

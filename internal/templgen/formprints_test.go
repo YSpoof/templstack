@@ -46,7 +46,7 @@ func refused(forms, uses map[string]string) []string {
 // TestFormPrints copies the packages of testdata/foreign, generates both,
 // then changes kit.templ and generates kit alone, as a run over kit only
 // does: page's copied forms are checked at start-up against the
-// fingerprints kit's templstack_forms_templ.go registers. A markup change
+// fingerprints kit's forms_templstack.go registers. A markup change
 // of kit.Badge, whose form page's block copied, is refused; a change of
 // kit.PersonName, whose form only a stopped block copied, and of kit.Greet,
 // which has no form, is not; everything generated again passes.

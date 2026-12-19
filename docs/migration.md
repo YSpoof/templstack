@@ -26,7 +26,8 @@ fields of a type the visitor may see. Moving the load, the viewer and the failur
    EVERYTHING in one run, `templstack generate ./...`. Generated files of the old shape do not compile, and a
    package generated alone leaves stale fingerprints, form, handle and file registrations: the start-up panics
    name the stale package. Fix what the build breaks (the notice lists the breaking changes); commit, with the new
-   `templstack_forms_templ.go` files.
+   `forms_templstack.go` files. The forms file is `forms_templstack.go`; `templstack generate` removes the old
+   `templstack_forms_templ.go`.
 2. The first run reports every page that breaks the rule of 1 as an ERROR and writes nothing for its route tree.
    Run `templstack generate -mark` once. It generates in memory, writes `//templstack:server todo: CLASSES` on the
    line above the declaration of every violating page (the stop classes of 2, in source order), prints `marked
@@ -174,7 +175,7 @@ Each word is written once and only as `false`. `ssr=true`, both words together, 
   file never reads (a count resource, 3.5); `-explain` prints `note: the view reads R` under a page whose view
   evaluates a read itself.
 - **The markup of every branch** a template can render: an `if me.Admin { … }` branch is in the code module whether
-  or not the visitor is an admin (behind the package's middleware for a guarded package, `docs/middleware.md`). Put
+  or not the visitor is an admin (behind the package's middleware for a guarded package, `docs/middlewarecode.md`). Put
   no secret in markup. A `//templstack:server` page has no view; a block in it still publishes its branches.
 - **Arguments** of resources, procedures and islands come from the visitor. **The bodies** of the package functions
   and methods a template calls, and the constants they read, are in the code module too (`docs/functions.md`), and

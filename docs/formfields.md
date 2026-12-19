@@ -57,7 +57,7 @@ instance that the page shows, what the visitor sent there:
 | `<input>` of a text-like type (`text`, `email`, `number`, `hidden`, none...) | `value`: the text sent, as typed (`0`, `042`, and `abc` beside `is not a whole number`); nothing for a sensitive field |
 | `<input type="checkbox">`, `type="radio"` | `checked` when the field's name was sent with its own `value` (`on` without one); in a checkbox group over a slice, each box sent |
 | `<input type="password">`, `type="file"` | no value: a password is never written back, sensitive or not (below), and a file input always comes back empty |
-| `<select>`, `<textarea>` | no value: write the selected `<option>` (`selected?={ v.Plan == "pro" }`) or the text (`{ v.Notes }`) from `f.Values` |
+| `<select>`, `<textarea>` | no value: write the selected `<option>` (`selected?={ v.Plan == "pro" }`) or the text (`{ v.Notes }`) from `f.Values`, as for every binding ("A bound select or textarea", `docs/templates.md`) |
 
 After `ui.Again` the input is the function's, not what was sent: a
 text-like input shows the field's value (a number in its shortest form,

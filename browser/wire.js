@@ -608,6 +608,49 @@ const shard = (name, ctx) => {
 };
 
 // ---------------------------------------------------------------------------
+// Zero handles
+
+/**
+ * unset returns a method that throws for method of a zero handle of type:
+ * acting on it fails as on the server, which panics there.
+ */
+const unset = (method, type) => () => {
+  throw new Error(`templstack: ${method} of a zero ${type}: an options field or a variable left unset; its state reads as nothing pending and nothing failed, but it cannot act`);
+};
+
+const atRest = { pending: () => false, failed: () => "" };
+const zeroForm = Object.freeze({
+  ...atRest,
+  name: "",
+  key: "",
+  errors: () => ({}),
+  outcome: () => null,
+  at: () => zeroForm,
+  error: () => "",
+  progress: () => 0,
+  sent: () => 0n,
+  total: () => 0n,
+  // As on the server: nothing to reset, nothing to cancel.
+  reset: () => {},
+  cancel: () => {},
+});
+
+/**
+ * zeroHandles are the objects translated code uses for a procedure or
+ * stream, a shard, a resource and a form left at its Go zero value, an
+ * options field a caller leaves out, which the server writes null
+ * (render.Payload): their state reads as the server reads it, nothing
+ * pending, nothing failed, no error, no progress; a call, a refresh and a
+ * resource's value throw, naming the zero handle.
+ */
+const zeroHandles = {
+  procedure: Object.freeze({ ...atRest, call: unset("Call", "ui.Proc"), each: unset("Each", "ui.Stream") }),
+  shard: Object.freeze({ ...atRest, refresh: unset("Refresh", "ui.Shard") }),
+  resource: Object.freeze({ ...atRest, get: unset("Get", "ui.Resource"), fetch: unset("Get", "ui.Resource"), refresh: unset("Refresh", "ui.Resource") }),
+  form: zeroForm,
+};
+
+// ---------------------------------------------------------------------------
 // Expressions
 
 /**
@@ -630,6 +673,7 @@ export const lookup = (ref, table) => {
 const decodeCaptures = (payload, types, ctx, scope = payloadScope()) => {
   check(Array.isArray(payload) && payload.length === types.length, () => `payload must be an array of ${types.length}`);
   return payload.map((value, i) => {
+    if (value === null && Object.hasOwn(zeroHandles, types[i].kind)) return zeroHandles[types[i].kind];
     if (types[i].kind === "signal") return decodeReactive(value, ctx, scope, types[i].value);
     if (types[i].kind === "procedure") return procedure(value, ctx);
     if (types[i].kind === "ref") return decodeRef(isIdentity(value) ? value : null, ctx);

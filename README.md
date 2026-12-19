@@ -30,7 +30,7 @@ Experimental. What works, each with its guide and its example
 - Derived values, effects, class and style toggles, structs and slices in
   state: `docs/reactivity.md`; `counter`, `effects`, `toggles`, `lists`.
 - Handler options, window and document events: `docs/handleroptions.md`,
-  `docs/reactivity.md`; `handler_options`, `window_events`.
+  `docs/handlers.md`; `handler_options`, `window_events`.
 - Element references, `ElementByID` for an element of another shard:
   `docs/refs.md`; `refs`. `FocusFirst` and `FocusLast`, for a menu that takes
   the focus: `docs/refs.md`; no example.
@@ -48,7 +48,7 @@ Experimental. What works, each with its guide and its example
   `on.Failure`): `docs/triggers.md`; `triggers`, `toasts`.
 - Conditional `e.PreventDefault()` in a handler: `docs/handleroptions.md`;
   `handler_options`.
-- The development signal list: `docs/reactivity.md`, `docs/dev.md`;
+- The development signal list: `docs/dev.md`;
   `dev_signals`.
 - Optimistic writes: `docs/reactivity.md`; `optimistic`.
 - Procedures, their request policy, events of the application, streams
@@ -227,12 +227,13 @@ own (`unshare`).
 
 ## More
 
-- `docs/templates.md`, `reactivity.md`, `shards.md`, `server.md`, `routing.md`,
-  `trees.md`, `navigation.md`, `dev.md`: templates; derived values, effects,
-  toggles; re-rendering parts of a page; procedures; URLs; route trees, what
+- `docs/templates.md`, `reactivity.md`, `handlers.md`, `shards.md`, `server.md`,
+  `routing.md`, `trees.md`, `navigation.md`, `dev.md`: templates; derived values, effects,
+  toggles; handlers and events; re-rendering parts of a page; procedures; URLs; route trees, what
   each handler serves; links followed in place; `templstack generate` and
   `templstack dev`.
-- `docs/middleware.md`, `docs/rules.md`, `docs/shardoptions.md`: middleware of
+- `docs/middleware.md`, `docs/middlewarecode.md`, `docs/middlewareruns.md`,
+  `docs/rules.md`, `docs/shardoptions.md`: middleware of
   a directory, and its code served behind it unless marked `publiccode`; redirects and headers by path; when a shard asks (debounce,
   polling, lazy loading).
 - `docs/layouts.md`, `docs/structure.md`, `docs/resources.md`,

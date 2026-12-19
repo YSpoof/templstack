@@ -76,7 +76,10 @@ var CommentEscaper = strings.NewReplacer("-", `\u002d`, "<", `\u003c`, ">", `\u0
 // form (FormCapture), [NAME, KEY, ERRORS] for an instance with a key, null
 // or the string for a *string, and the encoded value (EncodeValue) for any
 // other value. A derived value reached several times is written in full
-// once.
+// once. A procedure, stream, shard, resource or form of no name, a handle
+// left at its zero value (an options field a caller leaves out), is null:
+// the browser reads its state as the server does, nothing pending and
+// nothing failed, and refuses to act on it (wire.js zeroHandles).
 func Payload(captures []any) (string, error) { return (*Context)(nil).Payload(captures) }
 
 // Payload is the function Payload for a marker of the render rc. In a
@@ -147,23 +150,33 @@ type writer struct {
 
 // entry writes one capture.
 func (w writer) entry(c any) (any, error) {
+	// A handle of no name, left at its zero value, is null.
 	if name, words, ok := ResourceOf(c); ok {
 		// The expression table gives the type q: the name and options are
 		// enough. What the table carries is decided by the reads
 		// (ConsumeResource), not by the capture.
 		if name == "" {
-			return nil, fmt.Errorf("a resource that was never created")
+			return nil, nil
 		}
 		return resourceWire(name, words), nil
 	}
 	if name, ok := ProcOf(c); ok {
+		if name == "" {
+			return nil, nil
+		}
 		return procEntry(name), nil
 	}
 	if name, ok := ShardOf(c); ok {
 		// The same with the type h.
+		if name == "" {
+			return nil, nil
+		}
 		return name, nil
 	}
 	if f, ok := c.(FormCapture); ok {
+		if f.Name == "" {
+			return nil, nil
+		}
 		// The type F: the name and the errors the page starts from.
 		if f.Errors == nil {
 			f.Errors = map[string]string{}

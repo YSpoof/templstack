@@ -160,10 +160,11 @@ test("the event stays what it was while the handler awaits", async () => {
   assert.equal(seen, "typed");
 });
 
+// null is no bad capture: the zero procedure (wire.zeroHandles.test.mjs).
 test("a bad procedure capture is reported and skipped", (t) => {
   const errors = captureErrors(t);
   const t2 = { c: [[(p) => () => p, "p"]] };
-  for (const name of ["", 1, null]) start(makeDocument(h("b", { ...on("click", "c.0", [name]) })), t2);
-  assert.equal(errors.length, 3);
+  for (const name of ["", 1]) start(makeDocument(h("b", { ...on("click", "c.0", [name]) })), t2);
+  assert.equal(errors.length, 2);
   for (const [message] of errors) assert.equal(message, "templstack: binding c.0 skipped");
 });

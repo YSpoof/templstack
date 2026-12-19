@@ -1,3 +1,3 @@
-storage.templ:19:28: the key "templstack:favs" of LocalStorage is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack
-storage.templ:20:30: the key "TemplStack.x" of SessionStorage is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack
-storage.templ:21:30: the key "a b" of SessionStorage is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack
+storage.templ:19:28: the key "templstack:favs" of LocalStorage is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack: it starts with "templstack"
+storage.templ:20:30: the key "TemplStack.x" of SessionStorage is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack: it starts with "TemplStack"
+storage.templ:21:30: the key "a b" of SessionStorage is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack: it holds " "

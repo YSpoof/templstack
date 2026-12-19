@@ -8,15 +8,15 @@ testdata/foreignhandles/public.Status: stop=calls reader.Busy, whose expressions
 import templstackh0 "github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/kit"
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles.Home", templstackh0.Rename, templstackh0.Feed); templ_7745c5c3_Err != nil {
 templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles.Home", "(() => {\nconst k0 = () => (b, v_Rename, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"1f60106c.0\", [v_Rename]);\no += b.on(\"e\", \"click\", \"1f60106c.1\", [v_Rename, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n};\nconst k1 = () => (b, v_Feed) => {\nlet o = \"\";\no += \"<i\";\no += b.attr(\"aria-busy\", false, \"1f60106c.2\", [v_Feed]);\no += \">feed</i>\";\nreturn o;\n};\nreturn [(c0, c1) => (b) => {\nlet o = \"\";\no += b.component(k0, c0, (\"a\"));\no += b.component(k1, c1);\nreturn o;\n}, [\"p\", \"h\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"templstackh0.Rename", "templstackh0.Feed"}, func() []any { return []any{templstackh0.Rename, templstackh0.Feed} })
-== ./templstack_forms_templ.go
+== ./forms_templstack.go
+== admin/reader/forms_templstack.go
 == admin/reader/reader_templ.go
-== admin/reader/templstack_forms_templ.go
+== kit/forms_templstack.go
 == kit/kit_templ.go
-== kit/templstack_forms_templ.go
+== page/forms_templstack.go
 == page/local_templ.go
 import templstackh0 "github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/kit"
 if templ_7745c5c3_Err = templstackref.PageView(ctx, "github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/page.Local", templstackh0.Rename); templ_7745c5c3_Err != nil {
 templstackui.RegisterView("github.com/yspoof/templstack/internal/templgen/testdata/foreignhandles/page.Local", "(() => {\nconst k0 = () => (b, v_Rename, v_s) => {\nlet o = \"\";\no += \"<button type=\\\"button\\\"\";\no += b.attr(\"disabled\", false, \"1f60106c.0\", [v_Rename]);\no += b.on(\"e\", \"click\", \"1f60106c.1\", [v_Rename, v_s]);\no += \">\";\no += b.esc(((s) => s)(v_s));\no += \"</button>\";\nreturn o;\n};\nreturn [(c0) => (b) => {\nlet o = \"\";\no += b.component(k0, c0, (\"b\"));\nreturn o;\n}, [\"p\"]];\n})()", "($q) => {\nreturn [];\n}", []string{"templstackh0.Rename"}, func() []any { return []any{templstackh0.Rename} })
 == page/page_templ.go
-== page/templstack_forms_templ.go
 == public/public_templ.go

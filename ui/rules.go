@@ -385,7 +385,9 @@ func (rr *redirectRule) build(value func(name string) string) string {
 // set the request's wildcard values. A destination longer than the
 // destination rule allows is the visitor's doing, since Rules checked the
 // rule's own text: 414, not logged. answerPageRedirect checks the
-// destination again.
+// destination again. It answers every request, one from another site
+// included: the rule is the application's own, and the destination runs
+// its own cross-site check (an open endpoint that moved keeps working).
 func (rr *redirectRule) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r, report := collectFailures(r)
 	defer report()
@@ -423,7 +425,12 @@ func (pr *pathRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// http.ServeMux decodes segments) sees it. A request without a path
 	// (CONNECT host:port) has no spelling: it goes to next untouched.
 	escaped := r.URL.EscapedPath()
+	// An unsafe request from another site or origin gets the one refusal
+	// instead, as at every address (refuseCrossOrigin).
 	if canonical := canonicalPath(escaped); r.RequestURI != "*" && escaped != "" && canonical != escaped {
+		if refuseCrossOrigin(w, r, false) {
+			return
+		}
 		unescaped, _ := url.PathUnescape(canonical) // valid: the escaped path was
 		http.Redirect(w, r, (&url.URL{Path: unescaped, RawPath: canonical, RawQuery: r.URL.RawQuery}).String(), http.StatusTemporaryRedirect)
 		return

@@ -249,7 +249,7 @@ Components of other files and packages of the module render in the browser with 
 markers: no change needed. Three cases stay server-rendered, with a warning naming the component: another module
 (`foreignComponent`), written in Go (`goComponent`, 3.4), and a guarded package called by a caller that did not run
 its middleware (`guarded`: move the component out of the guarded directory or put the caller behind the middleware,
-`docs/middleware.md`).
+`docs/middlewarecode.md`).
 
 ### 3.10 Children, spreads, `class`, `style`, structs (`styleExpr`: 6 / 0; the rest built)
 

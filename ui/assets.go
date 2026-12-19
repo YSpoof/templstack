@@ -230,7 +230,10 @@ func Assets() http.Handler {
 	startForms()
 	calls, shards, streams, resources := newCallHandler(), newShardHandler(), newStreamHandler(), newResourceHandler()
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		if refuseDevHost(rw, r) {
+		// A request with an unsafe method from another site or origin gets
+		// the one refusal before anything that reads the address or the
+		// method, at an endpoint and a file alike.
+		if refuseDevHost(rw, r) || refuseCrossSite(rw, r, crossOrigin, false, routeEndpoint, r.URL.Path) {
 			return
 		}
 		shutdownOf(r) // the server's shutdown reaches its streams

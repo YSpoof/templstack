@@ -26,6 +26,12 @@ page's address (`docs/routing.md`, Trailing slash).
 
 For each request, in order [`ui/rules.go`]:
 
+0. A request with an unsafe method from another site or origin is refused 403
+   with the one answer of every address (`docs/securityanswers.md`), before
+   the redirect to a path's canonical spelling, which the framework makes. A
+   rule's own redirect (step 5) answers every request, cross-site ones too:
+   the destination runs its own check, so an old address of an open endpoint
+   (an identity provider's form post) keeps working.
 1. A path not in its canonical spelling (`docs/routing.md`, Requests), unclean
    ones included, is redirected with 307 to it, query kept, as `Handler()`
    does, before any rule or handler sees it.

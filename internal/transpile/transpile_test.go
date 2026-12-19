@@ -349,7 +349,7 @@ func TestCompositeSources(t *testing.T) {
 		"withWithout":  "() => (s) => { return $.remove($.replace(s, 0n, 9n), 1n); }",
 		"nestedAssign": `() => (u) => { u = $.put("x", u, "Address", "City"); ` +
 			`u = $.put($.add(u.Age, 1n), u, "Age"); u = $.put($.mul(u.Age, 2n), u, "Age"); return u; }`,
-		"keyedLiteral":          `() => () => { return ({Age: 3n, Name: "a", Tags: [], Address: ({City: ""})}); }`,
+		"keyedLiteral":          `() => () => { return ({Name: "a", Age: 3n, Tags: [], Address: ({City: ""})}); }`,
 		"positional":            "() => () => { return ({X: 1, Y: 2.5}); }",
 		"sliceLiteral":          "() => () => { return [({X: 1, Y: 0}), ({X: 0, Y: 0})]; }",
 		"structEqual":           "() => (a, b) => { return ($.equal(a, b) && (!$.equal(a, ({X: 0, Y: 0})))); }",

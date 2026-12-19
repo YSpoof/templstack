@@ -166,15 +166,15 @@ func TestTableResourcesAfterForms(t *testing.T) {
 }
 
 // The payload entry of a resource: its name, with its words; one never
-// created is refused. A consumer read in a paused table (a discarded
+// created, a zero handle, is null. A consumer read in a paused table (a discarded
 // fallback) or in a render without a table carries nothing.
 func TestResourcePayload(t *testing.T) {
 	withFakeResources(t)
 	if got, err := Payload([]any{fakeResource{name: "shop.quote", words: []string{"debounce=300"}}}); err != nil || got != `[["shop.quote","debounce=300"]]` {
 		t.Errorf("payload %s %v", got, err)
 	}
-	if _, err := Payload([]any{fakeResource{}}); err == nil || !strings.Contains(err.Error(), "never created") {
-		t.Errorf("never created: %v", err)
+	if got, err := Payload([]any{fakeResource{}}); err != nil || got != "[null]" {
+		t.Errorf("never created: %s %v", got, err)
 	}
 	rc := &Context{}
 	rc.KeepTable()

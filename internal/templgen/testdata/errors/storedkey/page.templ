@@ -1,0 +1,17 @@
+package storedkey
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/errors/storedkey/kit"
+
+// Page uses six handles whose keys are errors at their use, each naming
+// the part of the storage key rule it breaks.
+//
+//templstack:page
+templ Page() {
+	{{ computed := kit.Computed.Use(ctx) }}
+	{{ empty := kit.Empty.Use(ctx) }}
+	{{ long := kit.Long.Use(ctx) }}
+	{{ digit := kit.Digit.Use(ctx) }}
+	{{ spaced := kit.Spaced.Use(ctx) }}
+	{{ framework := kit.Framework.Use(ctx) }}
+	<p>{ computed.Get() } { empty.Get() } { long.Get() } { digit.Get() } { spaced.Get() } { framework.Get() }</p>
+}

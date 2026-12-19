@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"reflect"
@@ -193,6 +194,9 @@ func placeShard(name string, args []any, content func() templ.Component) templ.C
 // place of the content, whose function is not called (see sharddefer.go).
 func placeShardAs(name string, args []any, content func() templ.Component, later *deferral) templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		if name == "" {
+			return errors.New("ui: a zero ui.Shard was placed: an options field or a variable left unset; assign it with ui.Shard0 to ui.Shard3 first")
+		}
 		if render.PlainText(ctx) {
 			// The browser would show the shard's comments as text, and
 			// could never replace the content.

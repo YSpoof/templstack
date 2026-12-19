@@ -120,6 +120,8 @@ func init() {
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.attrDialog":          "7394fb11",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.attrMap":             "eef5fe5d",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.blockLocal":          "7f873d53",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view.busyOptions":         "2dab6212",
+		"github.com/yspoof/templstack/internal/coherence/blocks/view.busyRow":             "ad6108d0",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.formBox":             "5fd457f8",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.frameCard":           "cbfa6e48",
 		"github.com/yspoof/templstack/internal/coherence/blocks/view.genericLabel":        "dba358e5",

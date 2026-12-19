@@ -19,24 +19,24 @@ type (
 	Computed     struct{}
 	ConfirmLeave struct{}
 	Debounce     struct{}
-	Stored       struct{}
+	StoredHandle struct{}
 )
 
-func Derived()      {}
-func Dispatch()     {}
-func Effect()       {}
-func ElementByID()  {}
-func ElementRef()   {}
-func Event()        {}
-func Format()       {}
-func If()           {}
-func Join()         {}
-func LiveState()    {}
-func LocalStorage() {}
-func NewLocal()     {}
-func NewMemory()    {}
-func NewSession()   {}
-func ScrollOption() {}
+func Derived()         {}
+func Dispatch()        {}
+func Effect()          {}
+func ElementByID()     {}
+func ElementRef()      {}
+func Event()           {}
+func Format()          {}
+func If()              {}
+func Join()            {}
+func LiveState()       {}
+func LocalStorage()    {}
+func NewLocalState()   {}
+func NewMemoryState()  {}
+func NewSessionState() {}
+func ScrollOption()    {}
 
 var (
 	Keep, Lazy, ParseDecimal, ParseInt int

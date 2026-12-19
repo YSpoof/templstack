@@ -58,12 +58,17 @@ func wouldRemove(t *testing.T, path string) bool {
 		}
 		return stale
 	}
-	if name != routes.FileName && name != routes.LinksFileName {
+	header := routes.Header
+	switch name {
+	case routes.FileName, routes.LinksFileName:
+	case templgen.FormsFile:
+		header = templgen.Header
+	default:
 		return false
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.HasPrefix(string(content), routes.Header)
+	return strings.HasPrefix(string(content), header)
 }

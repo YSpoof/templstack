@@ -142,8 +142,10 @@ func serviceWorker(next http.Handler, w Worker, t *link.Tree, name string) http.
 			plain = ""
 		}
 		// The wrapper's own files are below AssetsPath, whose handler refuses
-		// another host's name in development mode before anything else.
-		if (plain == AssetsPath+workerFile && registered || plain == AssetsPath+workerBuildFile) && refuseDevHost(rw, r) {
+		// another host's name in development mode, then an unsafe request
+		// from another site or origin, before anything else.
+		if (plain == AssetsPath+workerFile && registered || plain == AssetsPath+workerBuildFile) &&
+			(refuseDevHost(rw, r) || refuseCrossSite(rw, r, crossOrigin, false, routeEndpoint, plain)) {
 			return
 		}
 		switch plain {

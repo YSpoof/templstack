@@ -1,0 +1,12 @@
+package treeb
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/storedtrees/kit"
+
+// Page is a page of the second tree: it uses the handle the first tree's
+// layout uses.
+//
+//templstack:page
+templ Page() {
+	{{ playing := kit.Playing.Use(ctx) }}
+	<p>{ playing.Get() }</p>
+}

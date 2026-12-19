@@ -60,10 +60,36 @@ const clicking = new WeakMap();
 const followers = new WeakMap();
 
 /**
- * waiting holds the fields with a waiting write (Lazy, Debounce): they show
- * what is typed, whatever the signal shows meanwhile (a layer that ends).
+ * held holds, per field with a waiting write (Lazy, Debounce), { make,
+ * timer }: make, the write of its binding, and the debounce's timer. The
+ * field shows what is typed, whatever the signal shows meanwhile (a layer
+ * that ends). A new binding of the field to the same target takes the write
+ * over (claimTarget, listenWrites).
  */
-const waiting = new WeakSet();
+const held = new WeakMap();
+
+/**
+ * boundTo holds, per field, the target of its latest binding: { root, id },
+ * the signal and, for a view of it, the row and field the view writes.
+ */
+const boundTo = new WeakMap();
+
+/**
+ * claimTarget records that el is bound to target now, before the binding
+ * shows anything. A waiting write of el held for another target is not this
+ * binding's (an unkeyed list pairs its rows by position, so a row's field
+ * may now be another row's; a field may be bound to another record): it
+ * leaves the field, so the field shows its new target, and the released
+ * binding makes it into its own target (listenWrites).
+ */
+const claimTarget = (el, { root, id }) => {
+  const before = boundTo.get(el);
+  boundTo.set(el, { root, id });
+  const waiting = held.get(el);
+  if (waiting === undefined || (before?.root === root && before.id === id)) return;
+  clearTimeout(waiting.timer);
+  held.delete(el);
+};
 
 /**
  * follow makes the field's property name show show(value) whenever the
@@ -76,7 +102,7 @@ const waiting = new WeakSet();
  */
 const follow = (el, name, s, ctx, show, corrects = false) => {
   const write = () => {
-    if (waiting.has(el)) return;
+    if (held.has(el)) return;
     const next = show(untracked(() => s.get()));
     if (el[name] === next) return;
     el[name] = next;
@@ -91,50 +117,67 @@ const follow = (el, name, s, ctx, show, corrects = false) => {
   }, "data-ts-model");
 };
 
+/** flushHeld makes the waiting write of the field el, if it holds one. */
+const flushHeld = (el) => {
+  const waiting = held.get(el);
+  if (waiting === undefined) return;
+  held.delete(el);
+  clearTimeout(waiting.timer);
+  waiting.make();
+};
+
 /**
- * listenWrites runs write, which sets the signal from the field, on events.
+ * listenWrites runs write, which sets the signal from the field's text (or
+ * the text it is given), on events.
  * With options the write on input waits: lazy until change, debounce until
  * the delay after the last input. A waiting write is made at once by
  * change, before a handler of el runs (pendingWrites) and in the capture phase of the submit of the
- * field's form, before any submit handler. When the field's owner is
- * disposed it is made while the field is in the page, and dropped
- * otherwise. The field shows what is typed meanwhile.
+ * field's form, before any submit handler. The field shows what is typed
+ * meanwhile. A shard or block rendered again disposes its content before
+ * the morph keeps the field: the field's new binding to the same target
+ * takes the waiting write over, with the rest of its wait, so the write
+ * reaches the new content's effects as a change. A write no binding takes
+ * over (the field is gone, bound no more or bound elsewhere) is made into
+ * its own target once the update is bound.
  */
 const listenWrites = (el, ctx, write, events, options) => {
   if (options === null) {
-    listenOwned(el, events, write, ctx.owner);
+    listenOwned(el, events, () => write(), ctx.owner);
     return;
   }
-  let pending = false;
-  let timer;
-  const flush = () => {
-    clearTimeout(timer);
-    if (!pending) return;
-    pending = false;
-    waiting.delete(el);
-    write();
+  const hold = () => {
+    const waiting = held.get(el) ?? { timer: undefined };
+    waiting.make = write;
+    held.set(el, waiting);
+    return waiting;
   };
+  if (held.has(el)) hold();
+  const flush = () => flushHeld(el);
   pendingWrites.set(el, flush);
   ctx.owner.onDispose(() => {
-    // A shard rendered again disposes its content before the morph keeps
-    // the field: what was typed goes to the signal, which the new binding
-    // then shows. A field already gone takes its waiting write with it.
-    if (get(el, "isConnected") === true) flush();
-    clearTimeout(timer);
-    pending = false;
-    waiting.delete(el);
     if (pendingWrites.get(el) === flush) pendingWrites.delete(el);
+    const waiting = held.get(el);
+    if (waiting?.make !== write) return;
+    // The update binds its content in this task: a microtask finds the
+    // write taken over, or makes it with the text typed, which the field's
+    // new binding may have replaced by its own value meanwhile.
+    const typed = el.value;
+    queueMicrotask(() => {
+      if (waiting.make !== write) return;
+      if (held.get(el) === waiting) held.delete(el);
+      clearTimeout(waiting.timer);
+      write(typed);
+    });
   });
   listenOwned(el, ["input"], () => {
-    pending = true;
-    waiting.add(el);
+    const waiting = hold();
     if (options.debounce) {
-      clearTimeout(timer);
-      timer = setTimeout(flush, options.debounce);
+      clearTimeout(waiting.timer);
+      waiting.timer = setTimeout(flush, options.debounce);
     }
   }, ctx.owner);
   listenOwned(el, ["change"], () => {
-    pending = true;
+    hold();
     flush();
   }, ctx.owner);
   const form = formOf(el);
@@ -149,7 +192,7 @@ const textModel = (el, s, ctx, options) => {
   // A number or range input corrects what is written to it.
   const type = getAttribute(el, "type")?.toLowerCase();
   follow(el, "value", s, ctx, (v) => v, type === "number" || type === "range");
-  const read = () => input(s, el.value);
+  const read = (typed = el.value) => input(s, typed);
   listenWrites(el, ctx, read, ["input", "change"], options);
   return read;
 };
@@ -274,7 +317,7 @@ const numberModel = (code) => (el, s, ctx, options) => {
     const value = s.get();
     const doc = ownerDocument(el);
     const typing = doc !== null && get(doc, "activeElement") === el && Object.is(parse(el.value), value);
-    if (typing || waiting.has(el) || el.value === text(value)) return;
+    if (typing || held.has(el) || el.value === text(value)) return;
     el.value = text(value);
     // The control may correct what it was given, to fit its step, min or
     // max. The signal follows what the control shows; the run this causes
@@ -283,8 +326,8 @@ const numberModel = (code) => (el, s, ctx, options) => {
     const shown = parse(el.value);
     if (shown !== undefined && !Object.is(shown, value) && !hasLayers(layered(s))) s.set(shown);
   }, "data-ts-model");
-  const write = () => {
-    const value = parse(el.value);
+  const write = (typed = el.value) => {
+    const value = parse(typed);
     if (value !== undefined) input(s, value);
   };
   listenWrites(el, ctx, write, ["input"], options);
@@ -373,7 +416,7 @@ const plainTarget = ([entry, radioValue], ctx) => {
   const { type, typeText } = signalInfo.get(s);
   // Two-way bindings hold scalars only; a struct or slice has no field to
   // show it.
-  return { s, root: s, pick: (value) => value, kind: isScalarType(type) ? type.kind : null, what: `${typeText} signal`, radioValue };
+  return { s, root: s, id: "", pick: (value) => value, kind: isScalarType(type) ? type.kind : null, what: `${typeText} signal`, radioValue };
 };
 
 /**
@@ -409,6 +452,7 @@ export const bindModel = (el, value, ctx) => {
     check(model !== null, `no two-way binding of a ${what} to ${localName(el)}${type ? ` type=${type}` : ""}`);
     check(options === null || waits(el), "Lazy and Debounce apply to text and number fields");
     const [kind, setup] = model;
+    claimTarget(el, target);
     followReset(el, setup(el, s, ctx, options), ctx);
     keepBinding(el, kind, code, radioValue, target, ctx);
   } catch (error) {

@@ -62,8 +62,9 @@ func IsNavigation(r *http.Request) bool {
 // IsPrefetch reports whether r is a request sent ahead of a navigation, that
 // no visitor has asked to follow yet: the runtime's fetch of a page on press,
 // hover, focus, touch or viewport (docs/navigation.md), a GET or HEAD with
-// X-Templstack-Navigate: 1 and X-Templstack-Prefetch: 1, which is
-// IsNavigation too, and the browser's own prefetch or prerender of a link, a
+// X-Templstack-Prefetch: 1, which the runtime sends beside
+// X-Templstack-Navigate: 1 (IsNavigation too) and which counts without it,
+// and the browser's own prefetch or prerender of a link, a
 // GET or HEAD with Sec-Purpose: prefetch (possibly followed by
 // ";prerender"), which is a document load. Purpose, the older name, is not
 // read, and a view navigation (IsViewNavigation) is never one: the browser
@@ -78,11 +79,20 @@ func IsNavigation(r *http.Request) bool {
 // sends, and IsPrefetch is for the GET that has one anyway. It reads headers,
 // which any client can send: it never decides access.
 func IsPrefetch(r *http.Request) bool {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		return false
-	}
 	purpose, _, _ := strings.Cut(r.Header.Get("Sec-Purpose"), ";")
-	return navigates(r) && r.Header.Get(prefetchHeader) == "1" || strings.TrimSpace(purpose) == "prefetch"
+	return runtimePrefetch(r) || isGetOrHead(r) && strings.TrimSpace(purpose) == "prefetch"
+}
+
+// runtimePrefetch reports whether r is the runtime's prefetch of a page: a
+// GET or HEAD with X-Templstack-Prefetch: 1, which the runtime sends beside
+// X-Templstack-Navigate: 1, read with it or without.
+func runtimePrefetch(r *http.Request) bool {
+	return isGetOrHead(r) && r.Header.Get(prefetchHeader) == "1"
+}
+
+// isGetOrHead reports whether r is a GET or a HEAD.
+func isGetOrHead(r *http.Request) bool {
+	return r.Method == http.MethodGet || r.Method == http.MethodHead
 }
 
 // AnswerWithPage, called by a middleware of a page's chain before it hands

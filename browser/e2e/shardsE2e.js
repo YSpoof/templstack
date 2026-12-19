@@ -127,6 +127,27 @@ const pages = {
     seen.sameRows = one("#rows") === rows;
     seen.typedKept = one("#typed") === typed && typed.value === "typed" && document.activeElement === typed;
   },
+  // Typed, then the shard's poll renders it again inside the debounce of
+  // the field: the write waits on, and the new content's effect saves it
+  // once. No handler runs meanwhile: one would make the focused field's
+  // waiting write before it ran.
+  "/held": async (seen) => {
+    const field = one("#heldName");
+    field.focus();
+    field.select();
+    field.setRangeText("new", field.selectionStart, field.selectionEnd, "end");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    const stamp = text("#heldStamp");
+    await until(() => text("#heldStamp") !== stamp, "the shard rendered again");
+    seen.rendered = true;
+    seen.savedBefore = (globalThis.e2eSaved ?? []).join(",");
+    seen.keptField = one("#heldName") === field && field.value === "new" && document.activeElement === field;
+    // The debounce is two and a half seconds, the poll one: the save is
+    // watched for, never timed.
+    await until(() => (globalThis.e2eSaved ?? []).length > 0, "the effect saved the text once the wait ended");
+    await wait(300);
+    seen.saved = (globalThis.e2eSaved ?? []).join(",");
+  },
   // A count of renders no marker captures goes on over three refreshes.
   "/state": async (seen) => {
     seen.first = text("#count");

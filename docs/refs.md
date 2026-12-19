@@ -153,6 +153,9 @@ state the popover goes to:
 
 A ref has no synchronous read: its methods return nothing and a handler
 cannot ask the element anything, so the signal is the way to know the state.
+The one read of a ref's element is `ui.CopyTextOf(ref)` (`docs/browsercalls.md`),
+a browser call: it reads the text at the click and goes straight to the
+clipboard, so no reactive expression ever depends on the element.
 
 ## A menu that takes the focus
 

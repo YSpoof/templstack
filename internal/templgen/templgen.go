@@ -231,11 +231,6 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 	if hidden := hiddenTemplates(paths); len(hidden) > 0 {
 		return nil, nil, hidden.sorted()
 	}
-	if i := slices.IndexFunc(paths, func(p string) bool {
-		return filepath.Base(p) == strings.TrimSuffix(FormsFile, OutputSuffix)+TemplateExt
-	}); i >= 0 {
-		return nil, nil, ErrorList{{File: paths[i], Msg: "the generator writes " + FormsFile + ": rename the template"}}
-	}
 	var (
 		list    []*file
 		errs    ErrorList
@@ -243,7 +238,7 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 			Files: map[string][]byte{},
 			// Generated files on disk may be stale or broken; the overlay
 			// holds the new ones.
-			Skip: IsOutput,
+			Skip: func(name string) bool { return IsOutput(name) || name == FormsFile },
 		}
 	)
 	maps.Copy(overlay.Files, g.extra)
@@ -348,6 +343,11 @@ func (g *Generator) Package(dir string) (files map[string][]byte, warnings Error
 		maps.Copy(g.stops, f.stops)
 	}
 	if forms := g.formsRegistration(pkg.Types.Name(), g.keepForms(rs, dir)); forms != nil {
+		// The generator owns the name where it writes the file: a
+		// hand-written file there is refused, not overwritten.
+		if path := filepath.Join(dir, FormsFile); gosrc.Regular(path) == nil && !hasPrefix(path, Header) {
+			return nil, warnings, ErrorList{{File: path, Line: 1, Column: 1, Msg: "the generator writes " + FormsFile + " here, the fingerprints of the package's forms: rename this file"}}
+		}
 		if files[FormsFile], err = format.Source(forms); err != nil {
 			return nil, warnings, err
 		}

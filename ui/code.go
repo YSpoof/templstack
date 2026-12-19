@@ -41,7 +41,7 @@ func codeAddress(u *url.URL) (string, bool) {
 
 // CodeRequest reports whether r asks for a code module of a route tree:
 // a GET or HEAD of the address at which the handler serves the code of a
-// directory behind middleware (docs/middleware.md, Code behind
+// directory behind middleware (docs/middlewarecode.md, Code behind
 // middleware), or a page's view, a guarded one served through the same
 // chain (view.go), also for a name that no module has, which the handler
 // answers with 404 without running middleware. It is false for every other

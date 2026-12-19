@@ -1,0 +1,11 @@
+package page
+
+import "example.org/widgets"
+
+// Shared uses the handle of another module.
+//
+//templstack:page
+templ Shared() {
+	{{ playing := widgets.Playing.Use(ctx) }}
+	<p>{ playing.Get() }</p>
+}

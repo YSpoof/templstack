@@ -472,7 +472,17 @@ A frame SHALL render every live instance of the named shard on the page
 again, as `Refresh()` does, as polls do: without counting toward the busy
 mark and without emptying navigation's cache. An instance with a request
 under way SHALL send one more when it ends, instead of aborting it; one with
-a request queued SHALL send nothing more.
+a request queued SHALL send nothing more. An instance whose last try got no
+answer and whose retry waits SHALL send the frame's request at once, in the
+retry's place: the retry is dropped, and no console line or failure results;
+a debounced shard sends it without the delay. When a frame arrived during the
+try that failed and rests, the frame's request in its place covers the one
+more that frame asked for: nothing follows it. One whose retry is in flight
+counts as a request under way. An instance that waits out a debounce SHALL
+send nothing for a frame, the wait's request carrying it; when the wait ends
+without a request because the argument came back to the values of the
+request last sent, the waiting request SHALL be sent after all, for the
+frame is owed.
 
 #### Scenario: Two instances
 - **WHEN** a page places `cards` twice with different arguments and a frame for `tool.cards` arrives
@@ -485,6 +495,26 @@ a request queued SHALL send nothing more.
 #### Scenario: Lazy shard not seen
 - **WHEN** a frame names a live shard placed with `Lazy` that has not loaded
 - **THEN** no request is sent for it
+
+#### Scenario: Frame while a retry waits
+- **WHEN** a frame's request fails without an answer and another frame arrives 50 ms later
+- **THEN** that frame's request is sent at once, the retry is never sent, the new content shows, the connection stays open and the console is silent (`browser` `retryTurn.ride.test.mjs`: `E: a live frame while a retry waits sends at once; the retry is dropped`)
+
+#### Scenario: Frame while a retry is under way
+- **WHEN** two frames arrive while a retry is in flight
+- **THEN** the retry is not aborted, exactly one request follows it, and the content shows with the console silent (`browser` `retryTurn.ride.test.mjs`: `E: a live frame while a retry is under way follows it, once`)
+
+#### Scenario: Frame during a try that rests
+- **WHEN** two frames arrive while a request is in flight, the request fails without an answer, and a third frame arrives while its retry waits
+- **THEN** the third frame's request is sent at once, in the retry's place, and no request follows it for the earlier frames; the content shows, the connection stays open and the console is silent (`browser/test/coveredOwed.test.mjs`: `4: a frame sent in a resting retry's place takes the follow-up an earlier frame asked for`)
+
+#### Scenario: Frame while a debounced shard's retry waits
+- **WHEN** a debounced live shard's frame request fails without an answer and another frame arrives 50 ms later
+- **THEN** that frame's request is sent at once, without the delay, the retry is never sent, and the new content shows with the connection open and the console silent (`browser/test/coveredOwed.test.mjs`: `a frame while a debounced shard's retry waits is sent at once, without the debounce`)
+
+#### Scenario: Frame during a debounced wait
+- **WHEN** a frame arrives while a change of an argument of the shard waits out its debounce, and the argument then changes back to the values of the request last sent
+- **THEN** the waiting request is sent after all, 200 ms after the frame's first request, its answer shows, no more requests follow and the connection stays open (`browser/test/coveredOwed.test.mjs`: `2: a live frame skipped for a debounced wait is sent when the change is undone`)
 
 ### Requirement: Requests caused by frames are bounded
 A page SHALL have at most 4 shard requests caused by frames under way at
@@ -522,8 +552,9 @@ sooner SHALL NOT reset it.
 When the first attempt after a `lost` or `shutdown` end fails, the browser
 SHALL render every live instance again once, so each shard's `Failed()` and
 `templstack:error` show the failure. When a connection opens, every live
-instance whose shard's `Failed()` is set SHALL render again once, also when
-no frame names it.
+instance whose shard's `Failed()` is set to a failure that asking again may
+change (`network`, or a status that is not final) SHALL render again once,
+also when no frame names it; one refused with a final status SHALL NOT.
 
 #### Scenario: Tool stopped
 - **WHEN** the server process ended and a visible page's first reconnection fails
@@ -532,6 +563,10 @@ no frame names it.
 #### Scenario: Network back, nothing moved
 - **WHEN** a page lost its connection to a server that kept running, its first attempt failed so each live shard's `Failed()` reads `network`, and a later connection opens with no refresh frame
 - **THEN** each live shard sends one request and its `Failed()` reads empty after the answer
+
+#### Scenario: Reopened with a member refused for good
+- **WHEN** one live shard's request got no answer through its retries, another's was answered 403, and the connection drops and opens again
+- **THEN** only the first shard asks again (`browser` `live.askAgain.test.mjs`)
 
 ### Requirement: The console during reconnection
 The runtime SHALL write one warning when the first attempt after a `lost` or
@@ -860,3 +895,41 @@ session SHALL carry `X-Templstack-Live: reconnect`.
 #### Scenario: Update whose checks end a session: the status
 - **WHEN** an update names an event whose chain ends the session the connection carried
 - **THEN** it is answered 409 with `X-Templstack-Live: reconnect`, and the connection writes `["reconnect"]` (`ui` `TestLiveNamesSessionEndedStatus`)
+
+### Requirement: Failed live members ask again when online
+When the browser reports `online` while the live connection is open, each
+member of the connection whose last request failed SHALL ask again only if
+asking may change the outcome: its request got no answer (`network`), or a
+status that is not final. A member refused with a final status (a 4xx other
+than 408 and 429: 403, a stale page's 412) SHALL NOT ask again, and neither
+SHALL a member whose request did not fail. This is in addition to hurrying a
+wait after a loss. A live refresh whose request fails without an answer SHALL
+be sent again as any shard request is, with the live connection left
+untouched.
+
+#### Scenario: Healed by the retry
+- **WHEN** a live shard's refresh request fails without an answer and its retry answers
+- **THEN** the content shows, the connection is the same open connection, and the console is silent (`browser` `networkChange.live.test.mjs`)
+
+#### Scenario: Online after the retries
+- **WHEN** a live shard's request and its five retries failed without an answer, and the window fires `online`
+- **THEN** the member asks again once and its answer shows; a second `online` asks nothing (`browser` `networkChange.live.test.mjs`)
+
+#### Scenario: Online with a member refused for good
+- **WHEN** one live shard's request got no answer through its retries, another's was answered 403, and the window fires `online`
+- **THEN** only the first shard asks again (`browser` `networkChange.live.test.mjs`)
+
+### Requirement: A connection remade for another session asks every failed member
+The first open of a connection remade because the session changed (an
+answer with `X-Templstack-Live: reconnect`: a sign-in or sign-out) SHALL
+render again every live instance whose `Failed()` is set, a final status
+too: the visitor is someone else now. Later opens, and `online`, follow the
+rule of a connection that drops and comes back again.
+
+#### Scenario: Remade for another session
+- **WHEN** one live shard's request got no answer through its retries, another's was answered 403, and an answer carries `X-Templstack-Live: reconnect`
+- **THEN** both shards ask again when the new connection opens (`browser` `live.askAgain.test.mjs`)
+
+#### Scenario: A later reopen
+- **WHEN** the remade connection opened, the shard is answered 403 again, and the connection drops and opens again
+- **THEN** that shard does not ask again (`browser` `live.askAgain.test.mjs`)

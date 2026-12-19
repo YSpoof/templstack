@@ -1,4 +1,4 @@
-// The limits of Keep in a block (docs/reactivity.md, "What a block keeps when
+// The limits of Keep in a block (docs/scripts.md, "What a block keeps when
 // it renders again"): Keep() whole is never morphed, an element needs a key,
 // an element that leaves and returns is a new one, and the development check
 // is not upset by the mark.

@@ -12,6 +12,7 @@ var literalPrograms = []program{
 	{"LiteralArgs", run.LiteralArgs, ints(0, 2, -7, 1<<40)},
 	{"LiteralDecl", run.LiteralDecl, ints(0, 3, 200)},
 	{"LiteralOrder", run.LiteralOrder, ints(0, 1, 2, 5, -1)},
+	{"LiteralCalls", run.LiteralCalls, ints(0, 2, 3, -1)},
 }
 
 // TestLiteralsRun runs the struct literal programs in Go and, translated,

@@ -2,7 +2,7 @@ package storednojs
 
 import "github.com/yspoof/templstack/rx"
 
-var playing = rx.NewMemory("storednojs:playing", "")
+var playing = rx.NewMemoryState("storednojs:playing", "")
 
 // Page uses a handle on a page without the runtime.
 //

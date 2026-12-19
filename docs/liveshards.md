@@ -125,7 +125,7 @@ in `X-Templstack-Page`, `Content-Type: application/json` and the body
 `{"shards": {"tool.cards": 4294967300}, "resources": {"queue.rows": 7},
 "events": ["player:toast"]}`, the live resources and the events only when
 the page shows or listens to one. The checks are those of a shard
-request: 405, 403 (header, cross-site, origin), 412 for a page of another
+request: 403 (cross-site, origin), 405, 403 (header), 412 for a page of another
 build, 415. Then at most 1000 connections in the program (503,
 `Retry-After: 60`, one warning a minute), counted before the body is read
 and before any middleware runs; then the body, read within 10 s: at most 64
@@ -275,7 +275,7 @@ content: the shard request it causes passes the middleware again, which
 refuses a signed-out visitor (`ui/live_test.go`, `TestLiveSignOut`).
 
 The chain runs of one connect are the runs of one HTTP request
-(`docs/middleware.md`, How often a middleware runs): they share its record,
+(`docs/middlewareruns.md`, How often a middleware runs): they share its record,
 so a later run reads the cookies an earlier one set, the session it started
 and the values `ui.OncePerRequest` kept, and the cookies they set, a
 refusing run's included, go out with the connection's answer, before its

@@ -176,3 +176,26 @@ test("a table entry whose value does not decode is reported and skipped; the oth
   assert.equal(p.errors.length, 1);
   assert.match(p.errors[0][0], /result of resource site.stats in the signal table skipped/);
 });
+
+// A refresh covers the argument changes of its own turn, as a shard's does
+// (shard.refreshTurn.test.mjs): the debounced want of the new set goes out
+// with the refresh, once, and nothing follows after the delay.
+for (const [order, ref] of [
+  ["a change, then Refresh()", "c.24"],
+  ["Refresh(), then a change", "c.25"],
+]) {
+  test(`a debounced resource sends ${order} of one turn once`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const p0 = page0();
+    const entry = [posts, "debounce=300"];
+    const p = resourcePage(t, () => [text("c.0", [entry, p0], "first"), button(ref, [entry, p0])], { r: [[posts, ["1"], "t", "first"]] });
+    click(p);
+    await flush();
+    assert.deepEqual(p.resources().map((r) => r.body), [[["2"]]], "the new set at once");
+    respond(p.resources()[0], item("second"));
+    await flush();
+    t.mock.timers.tick(1000);
+    await flush();
+    assert.deepEqual([p.resources().length, p.texts()], [1, ["second"]]);
+  });
+}

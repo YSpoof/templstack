@@ -1,0 +1,25 @@
+package storedshuffled
+
+import (
+	"github.com/yspoof/templstack/internal/templgen/testdata/storedshuffled/kit"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// Handles uses the handles.
+//
+//templstack:page
+templ Handles() {
+	{{ pos := kit.Pos.Use(ctx) }}
+	{{ tags := kit.Tags.Use(ctx) }}
+	<p>{ Format(pos.Get().X) } { Format(len(tags.Get())) }</p>
+}
+
+// Shuffled declares the keys by direct calls whose literals have the same
+// values as the handles', with the fields in another order.
+//
+//templstack:page
+templ Shuffled() {
+	{{ pos := Memory(ctx, "storedshuffled:pos", kit.Point{Name: "p", Y: 2, X: 1}) }}
+	{{ tags := SessionStorage(ctx, "storedshuffled:tags", []kit.Point{{Name: "", X: 1}, {Y: 2, X: 0}}) }}
+	<p>{ Format(pos.Get().X) } { Format(len(tags.Get())) }</p>
+}

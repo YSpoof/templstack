@@ -9,6 +9,8 @@ import { announceFailure, announceFlash } from "../appEvents.js";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { fakeFetch, h, makeDocument, on, withWindow } from "./fakeDom.mjs";
 import { flush, realEvents, shard, trigger } from "./frameworkEventsFake.mjs";
+import { withTimers } from "./liveFake.mjs";
+import { noAnswer } from "./rereadFake.mjs";
 
 // seen records what handlers and listeners got, in order; probe holds the
 // object translated code uses for a procedure, for a listener to use.
@@ -66,11 +68,11 @@ test("the handlers get the values: Kind and Text; Kind, Name, Status as an integ
 
 // Scenario "No answer".
 test("a shard request without an answer gives Kind shard, Status 0 and Reason network", async (t) => {
+  withTimers(t);
   const { owner, requests } = page(t, h("ol", trigger("failure", "c.1")), ...shard("search", "1", [[0, "t", ""]], "old"));
   owner.signals.get("0").set("go");
   await flush();
-  requests[0].fail(new TypeError("offline"));
-  await flush();
+  await noAnswer(() => requests);
   assert.deepEqual(seen, [["b", { Kind: "shard", Name: "search", Status: 0n, Reason: "network" }]]);
 });
 

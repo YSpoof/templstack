@@ -25,6 +25,7 @@ import { joinLiveResource } from "./live.js";
 import { failure, post, redirectOf } from "./procedure.js";
 import { NotYet, bookkeeping, computed, observed, runtimeState, signal, untracked, whenFlushed } from "./reactive.js";
 import { optionLimits } from "./shardMarker.js";
+import { reread } from "./shardTiming.js";
 import { keyOf, reportSkipped } from "./signalTable.js";
 import { refusalText } from "./stale.js";
 import { check, decodeTyped, encodeArgument } from "./wire.js";
@@ -169,8 +170,9 @@ const want = (state, entry, now = false, quiet = false) => {
   state.timer = setTimeout(() => send(state), state.debounce);
 };
 
-/** settle ends entry's wait. */
+/** settle ends entry's wait; a forced one is wanted until then. */
 const settle = (state, entry) => {
+  entry.forced = false;
   if (!entry.waiting) return;
   entry.waiting = false;
   if (entry.counted) {
@@ -274,7 +276,6 @@ const send = (state) => {
   for (const entry of state.queued) {
     if (wanted(entry)) sets.push(entry);
     else forget(state, entry);
-    entry.forced = false;
   }
   state.queued.clear();
   for (let i = 0; i < sets.length; i += maxSets) request(state, sets.slice(i, i + maxSets));
@@ -293,8 +294,16 @@ const request = async (state, sets) => {
   const current = ([entry, version]) => state.entries.get(entry.key) === entry && entry.version === version;
   const signal = cache.controller.signal;
   const done = countRequest(cache.root);
+  // A retry goes for the sets still the latest of their entry: one that
+  // nothing shows or waits for any more leaves the cache first, as send
+  // drops it, and is read anew when it is read again. The retry sends the
+  // text of the first try, with such sets too: their items are ignored.
+  const retry = () => {
+    for (const s of sent) if (current(s) && !wanted(s[0])) forget(state, s[0]);
+    return sent.some(current);
+  };
   try {
-    const outcome = await answer(cache, name, sets, signal);
+    const outcome = await answer(cache, name, sets, signal, retry);
     if (signal.aborted) return;
     if (outcome.redirect !== undefined) {
       // A superseded request's redirect is ignored, as a shard's.
@@ -350,12 +359,15 @@ const failed = (name, short, status, cause) => failure(name, short, short, cause
  * answer sends the request of sets and returns { items }, one { value } or
  * { error } per set, or { redirect }. A request that fails as a whole gives
  * each set its error: network, status N, stale page or malformed response.
+ * One that got no answer is sent again while wanted(), a set of it still
+ * the latest of its entry and read (reread).
  */
-const answer = async (cache, name, sets, signal) => {
+const answer = async (cache, name, sets, signal, wanted) => {
   const all = (error) => ({ items: sets.map(() => ({ error })) });
   let response;
   try {
-    response = await post(cache.fetch, resourcePath + encodeURIComponent(name), JSON.stringify(sets.map((entry) => entry.args)), signal);
+    const text = JSON.stringify(sets.map((entry) => entry.args));
+    response = await reread(() => post(cache.fetch, resourcePath + encodeURIComponent(name), text, signal), signal, wanted);
   } catch (error) {
     return all(failed(name, "network", 0, error));
   }
@@ -429,7 +441,7 @@ const liveOf = (state) => {
       set gen(gen) {
         state.gen = gen;
       },
-      failed: () => untracked(() => state.failed.get()) !== "",
+      failed: () => untracked(() => state.failed.get()),
       pushed: (done) => liveRefresh(state, done),
     },
     sent: null,

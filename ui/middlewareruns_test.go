@@ -15,7 +15,7 @@ import (
 )
 
 // How often a directory's middleware runs in one HTTP request: the tests
-// of docs/middleware.md, "How often a middleware runs". A root directory
+// of docs/middlewareruns.md, "How often a middleware runs". A root directory
 // holds the resource uiRunsTest.root, the procedure and the form; its
 // directories a and b hold uiRunsTest.a, uiRunsTest.a2 and uiRunsTest.b;
 // the page /posts/{id} is in a directory pages under the root. Only the

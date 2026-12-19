@@ -26,7 +26,7 @@ import (
 // passes the handles it reads: b.component(REF, c1, ARG...). A block or a
 // view of the component's package captures the variable by its name; one of
 // another package by the registry the component's package fills from init
-// (RegisterHandles in templstack_forms_templ.go), as
+// (RegisterHandles in forms_templstack.go), as
 // templstackui.Handle("PKGPATH.name"), so that an unexported handle needs no
 // import. A form that calls such a form takes its handles in turn. A
 // handle's name is public already: procedures, streams, forms and resources

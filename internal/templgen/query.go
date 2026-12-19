@@ -68,7 +68,8 @@ func (r *rewriter) storageKey(key ast.Expr, name string) {
 	if tv.Value == nil || tv.Value.Kind() != constant.String {
 		return
 	}
-	if k := constant.StringVal(tv.Value); !render.ValidStorageKey(k) {
-		r.errorAt(key.Pos(), "the key "+strconv.Quote(k)+" of "+name+" is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack")
+	k := constant.StringVal(tv.Value)
+	if msg := storageKeyError("the key "+strconv.Quote(k)+" of "+name, k); msg != "" {
+		r.errorAt(key.Pos(), msg)
 	}
 }

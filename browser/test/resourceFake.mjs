@@ -58,6 +58,8 @@ export const table = {
     [(picked, p) => () => { picked.set(p.Title); }, ["st", "{ID:t,Title:t}"]], // c.22: the row's handler, capturing the row
     // c.23: c.19 as a list of rows
     [(ids, q) => (b) => rowList(b, ids.get(), (id) => id, (id) => `<li data-templstack-key="${b.esc(id)}">${b.text("c.20", [q, id])}</li>`), ["s[t]", "q"]],
+    [(q, page) => () => { page.set($.add(page.get(), 1n)); q.refresh(); }, ["q", "si"]], // c.24: next page, then posts.Refresh()
+    [(q, page) => () => { q.refresh(); page.set($.add(page.get(), 1n)); }, ["q", "si"]], // c.25: posts.Refresh(), then next page
   ],
 };
 

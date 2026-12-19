@@ -5,7 +5,7 @@ package kit
 import "github.com/yspoof/templstack/rx"
 
 // Playing starts from "a".
-var Playing = rx.NewMemory("storeddisagree:playing", "a")
+var Playing = rx.NewMemoryState("storeddisagree:playing", "a")
 
 // Size is an int.
-var Size = rx.NewSession("storeddisagree:size", 0)
+var Size = rx.NewSessionState("storeddisagree:size", 0)

@@ -11,10 +11,10 @@ import (
 var base = "x"
 
 // Started's initial is a call.
-var Started = rx.NewMemory("storedinitial:started", strings.ToUpper("x"))
+var Started = rx.NewMemoryState("storedinitial:started", strings.ToUpper("x"))
 
 // Base's initial is a variable.
-var Base = rx.NewLocal("storedinitial:base", base)
+var Base = rx.NewLocalState("storedinitial:base", base)
 
 // Fine's initial is a constant.
-var Fine = rx.NewSession("storedinitial:fine", "x")
+var Fine = rx.NewSessionState("storedinitial:fine", "x")

@@ -60,7 +60,7 @@ a page that reads it is not universal and carries `//templstack:server`
 (`docs/structure.md`, "The universal rule"): layouts, error pages and shards
 may read it.
 The dot import brings these names: `State`, `LiveState`, `Signal`, `Derived`, `Computed`,
-`Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Memory`, `Stored`, `NewMemory`, `NewLocal`, `NewSession`, `Effect`, `If`, `Format`, `Text`, `Attr`,
+`Query`, `QueryFlag`, `Snapshot`, `LocalStorage`, `SessionStorage`, `Memory`, `StoredHandle`, `NewMemoryState`, `NewLocalState`, `NewSessionState`, `Effect`, `If`, `Format`, `Text`, `Attr`,
 `Attrs`, `Join`, `Bind`, `BindGroup`, `BindAt`, `BindField`, `BindOption`,
 `Lazy`, `Debounce`, `Class`, `Style`, `Append`, `With`, `Without`, `Event`,
 `Ref`, `ElementRef`, `ElementByID`, `ScrollOption`, `AlignNearest`,
@@ -191,6 +191,65 @@ browser renders, the call that builds it stops the view.
   (next section), or write it in the component on the signal or form it
   received, `<button { on.Click(func() { value.Set("") })... }>`.
 - `Class` and `Style` stay a direct spread on the component's own element.
+
+### Optional handles: a pending state a caller may not have
+
+A shared component may read the state of a handle that some callers do not
+have, such as a submit button disabled while its form or a list of rows is
+busy. Two shapes work.
+
+A handle left at its zero value. The field, or the parameter, is a handle;
+a caller without one leaves it unset:
+
+```templ
+type SaveOptions struct {
+	Form ui.Form[Contact]
+	Rows ui.Shard1[rx.Signal[[]int]] // optional
+}
+
+templ SaveButton(o SaveOptions) {
+	<button disabled?={ o.Form.Pending() || o.Rows.Pending() }>Save</button>
+}
+```
+
+`@SaveButton(SaveOptions{Form: contacts})` leaves `Rows` at its zero value.
+Reading the state of a zero handle is defined, and the same on the server
+and in the browser: `Pending()` false, `Failed()` and a form's `Error(field)`
+empty, a form's `Progress()`, `Sent()` and `Total()` zero. The server writes
+the zero handle `null` in the marker's payload; the browser reads it at
+rest, with no error, and the binding follows the handles that are set
+(`browser/test/wire.zeroHandles.test.mjs`,
+`internal/coherence/blocks/view/cases_zerohandles.templ`). Acting on a zero
+handle is a mistake on both sides: a procedure's `Call`, a stream's `Each`,
+a shard's or a resource's `Refresh` and a resource's `Get` panic on the
+server and throw in the browser, naming it (`templstack: Refresh of a zero
+ui.Shard: an options field or a variable left unset; …`); placing
+`@o.Rows.Component(…)` and a zero form's `Attrs`, `Field` and `ErrorFor`
+fail on the server. A form's `Reset` and `Cancel` do nothing on a zero form,
+as on the server; the generator does not warn, since it cannot see which
+handle a handler gets. Cost: a struct that holds handles is no value the
+browser can build, so a page whose view would build `SaveOptions` is
+rendered by the server, its bindings by the browser; handles as parameters
+of their own work in views and blocks too, but a view holds only handles
+that were created (`docs/pageviews.md`).
+
+The pending state as a value. The component takes an `rx.Computed[bool]`
+parameter, and each caller says what it is:
+
+```templ
+templ SaveButton(f ui.Form[Contact], busy Computed[bool]) {
+	<button disabled?={ f.Pending() || busy.Get() }>Save</button>
+}
+
+@SaveButton(contacts, Derived(ctx, ContactRows.Pending()))
+@SaveButton(contacts, Derived(ctx, false))
+```
+
+It works in views and blocks, and the component knows nothing of shards. It
+costs a derived value per call, and `Derived(ctx, false)`, a deliberate
+constant, draws the generator's warning `this derived value reads no state,
+so it never changes; it stays a constant` (`docs/reactivity.md`): expected
+here, the value is meant to stay false.
 
 ### Handlers and refs passed to a component
 
@@ -336,7 +395,7 @@ misspelled event is a compile error. The handler is a function literal or a
 shared function of the component, of type `func()` or `func(Event)`, which
 the constraint `on.Handler` checks: `{{ choose := func() { ... } }}` once, then
 `on.Click(choose)` on one element and `on.KeyDown(choose, on.Keys("enter"))` on
-another ("Shared handler functions" in `docs/reactivity.md`). It runs in the browser
+another ("Shared handler functions" in `docs/handlers.md`). It runs in the browser
 each time the event fires, never on the server (`go build` still checks it).
 Its body follows the vocabulary of `docs/expressions.md`. An `Event` has
 `e.Value()`, the element's value (`string`), `e.Checked()`, its checked state
@@ -353,8 +412,8 @@ click (`preventDefault`), a handler that read the signal during the click saw th
 clicked value, which is put back afterwards: signal and box agree.
 An event of the window or the document, such as `popstate` or `visibilitychange`,
 is bound with `on.Window` or `on.Document`: see
-[Window and document events](reactivity.md#window-and-document-events) in
-`docs/reactivity.md`.
+[Window and document events](handlers.md#window-and-document-events) in
+`docs/handlers.md`.
 
 A custom event is `on.Event("my-event", handler)`. Its name is used as written;
 one with an upper-case letter or `-`, `:` or `.` is always bound. A lower-case
@@ -465,13 +524,6 @@ handler on the `<summary>`: the click already toggles the element.
 </details>
 ```
 
-The signal is the source of truth for every bound field: when the page starts,
-the browser writes its value into a bound textarea and selects the matching
-option of a bound select. Write the content yourself, the text between the
-textarea's tags or `selected` on an option: it shows before the script starts,
-or without JavaScript, so it should agree with the signal's initial value, as
-above. Reactive text is not allowed there, so do not read the signal.
-
 A script of your own that writes a bound field (an input mask, a custom select
 over a hidden `<select>`) sets the property and dispatches the event the
 binding listens for: `input` or `change` after setting `value` on a text input,
@@ -485,12 +537,34 @@ event, and there is no hook for a script to observe it (the runtime events
 it): a script that must
 reformat after a signal change sees only the changes it is told about, such
 as an application event a handler dispatches with `Dispatch` beside its `Set`
-(`docs/reactivity.md`). `browser/test/runtime.model.script.test.mjs` checks each
+(`docs/handlers.md`). `browser/test/runtime.model.script.test.mjs` checks each
 case.
 
 `Bind(q, Debounce(300*time.Millisecond))` and `Bind(q, Lazy)` make the write
 to the signal wait while the field shows the typing
 (`docs/handleroptions.md`).
+
+### A bound select or textarea
+
+A binding on a `<select>` or a `<textarea>` writes only the binding, for
+`Bind`, `BindAt`, `BindField` and `f.Field` alike: the first paint, and a page
+without script, show what the markup says, so a select without `selected`
+shows its first option whatever the signal or the row holds. Write
+`selected?={ ... }` on each option, and the textarea's content between its
+tags, yourself, from the value the binding starts with; when the page starts,
+the browser writes the signal's value into the field, and the two agree. On an
+input the binding writes `value`, and on a checkbox `checked`, itself. A
+`<select multiple>` cannot be bound. Reactive text is not allowed between a
+textarea's tags, so do not read the signal there. In a keyed row:
+
+```templ
+for _, row := range rows.Get() {
+	<select { BindAt(rows, row.Key, "Kind")... }>
+		<option value="book" selected?={ row.Kind == "book" }>book</option>
+		<option value="film" selected?={ row.Kind == "film" }>film</option>
+	</select>
+}
+```
 
 ### A field of a row, by key
 
@@ -518,7 +592,9 @@ for _, row := range rows.Get() {
   reader of the signal runs as after any `Set`. A key that no row has shows the
   field's zero value, and what is written to it is dropped: the browser's
   console says so once in development mode. Keep a row per key in the signal.
-- The server writes `value` (or `checked`) from the row in the signal, and the
+- The server writes `value` (or `checked`) from the row in the signal; on a
+  select or a textarea nothing but the binding ("A bound select or textarea"
+  above). The
   marker `data-ts-model` holds the signal, the key and the field's name:
   `[SIGNAL, KEY, FIELD]`. Write no `value` of your own on an input bound this
   way: the generator would write the marker alone and two sources would

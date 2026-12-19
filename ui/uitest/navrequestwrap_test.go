@@ -53,7 +53,7 @@ func (l *seenLog) wrapped(h http.Handler) http.Handler {
 
 // IsDataRequest and IsViewNavigation in a middleware wrapped around the
 // tree's Handler(), before the framework's checks and the routing ran
-// (docs/middleware.md): with ServerNavigation(false) set the page data
+// (docs/middlewareruns.md): with ServerNavigation(false) set the page data
 // request, however it came, is a data request and nothing is a view
 // navigation, which needs the route's view; with the default neither is
 // true for any request. Only the method and the data header decide: a POST

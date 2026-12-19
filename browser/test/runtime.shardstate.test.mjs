@@ -7,6 +7,8 @@ import { setImmediate as settle } from "node:timers/promises";
 import { start } from "./testStart.mjs";
 import { parseCaptureType } from "../wire.js";
 import { bound, comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
+import { withTimers } from "./liveFake.mjs";
+import { noAnswer } from "./rereadFake.mjs";
 
 const shard = (name, instance, payload, ...content) => [comment(`ts# ${name} ${instance} ${JSON.stringify(payload)}`), ...content, comment("/ts#")];
 const text = (ref, payload) => [comment(`ts$ ${ref} ${JSON.stringify(payload)}`), comment("/ts$")];
@@ -185,11 +187,11 @@ test("an answer the browser cannot put on the page fails with update failed", as
 });
 
 test("a request that cannot reach the server fails with network", async (t) => {
+  withTimers(t);
   const s = searchPage(t);
   s.signal(0).set("a");
   await flush();
-  s.requests[0].fail(new TypeError("Failed to fetch"));
-  await flush();
+  await noAnswer(() => s.requests);
   assert.equal(s.state.failed(), "network");
   assert.equal(s.state.pending(), false);
 });

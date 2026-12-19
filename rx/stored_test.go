@@ -14,9 +14,9 @@ import (
 // sharedPlaying, sharedTheme and sharedSeen are handles as a package declares
 // them once.
 var (
-	sharedPlaying = rx.NewMemory("playing", "")
-	sharedTheme   = rx.NewLocal("theme", "light")
-	sharedSeen    = rx.NewSession("seen", false)
+	sharedPlaying = rx.NewMemoryState("playing", "")
+	sharedTheme   = rx.NewLocalState("theme", "light")
+	sharedSeen    = rx.NewSessionState("seen", false)
 )
 
 // Use is the direct declaration of the handle's kind, key and initial: the
@@ -83,11 +83,11 @@ func TestStoredConstructorChecks(t *testing.T) {
 		f    func()
 		want string
 	}{
-		{"key rule", func() { rx.NewMemory("templstack:x", 0) }, `NewMemory: key "templstack:x" is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack`},
-		{"empty key", func() { rx.NewLocal("", 0) }, `NewLocal: key "" is not`},
-		{"outside the vocabulary", func() { rx.NewSession("k", int64(1)) }, `NewSession: key "k": type int64 is not a value of the reactive vocabulary`},
-		{"cannot travel", func() { rx.NewLocal("m", map[string]int{}) }, `NewLocal: key "m": `},
-		{"too long", func() { rx.NewMemory("big", strings.Repeat("a", irender.StoredBytes)) }, `NewMemory: key "big": its initial value is longer than 65536 bytes`},
+		{"key rule", func() { rx.NewMemoryState("templstack:x", 0) }, `NewMemoryState: key "templstack:x" is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack`},
+		{"empty key", func() { rx.NewLocalState("", 0) }, `NewLocalState: key "" is not`},
+		{"outside the vocabulary", func() { rx.NewSessionState("k", int64(1)) }, `NewSessionState: key "k": type int64 is not a value of the reactive vocabulary`},
+		{"cannot travel", func() { rx.NewLocalState("m", map[string]int{}) }, `NewLocalState: key "m": `},
+		{"too long", func() { rx.NewMemoryState("big", strings.Repeat("a", irender.StoredBytes)) }, `NewMemoryState: key "big": its initial value is longer than 65536 bytes`},
 	} {
 		if got := mustPanic(t, c.f); !strings.Contains(got, c.want) {
 			t.Errorf("%s: panic %q, want %q", c.name, got, c.want)
@@ -95,10 +95,10 @@ func TestStoredConstructorChecks(t *testing.T) {
 	}
 }
 
-// A zero Stored, which no constructor made, declares nothing: Use panics
+// A zero StoredHandle, which no constructor made, declares nothing: Use panics
 // at the key rule.
 func TestStoredZeroValue(t *testing.T) {
-	var zero rx.Stored[int]
+	var zero rx.StoredHandle[int]
 	if got := mustPanic(t, func() { zero.Use(pageAt("/")) }); !strings.Contains(got, `key "" is not`) {
 		t.Errorf("panic %q", got)
 	}

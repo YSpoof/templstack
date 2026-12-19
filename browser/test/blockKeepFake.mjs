@@ -1,4 +1,4 @@
-// Blocks whose elements carry Keep (docs/reactivity.md, "What a block keeps
+// Blocks whose elements carry Keep (docs/scripts.md, "What a block keeps
 // when it renders again"): the block functions are written by hand in the
 // form the generator writes (internal/templgen/blockrows.go), the server's
 // markup beside each, and a page that binds both. Signal 1 is the rows, 2 a

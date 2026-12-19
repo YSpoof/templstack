@@ -23,7 +23,7 @@ func TestLiveNamesSessionEndedStatus(t *testing.T) {
 	c, id := openRaw(t, server, namesBody("", nil, "uiNamesTest:old"), withSession(plantedToken))
 	res := postNames(t, server, namesBody(id, nil, "uiNamesTest:new"), withSession(plantedToken))
 	if res.StatusCode != http.StatusConflict || res.Header.Get(liveSessionHeader) != "reconnect" {
-		t.Errorf("answer %d, X-Templstack-Live %q; want 409 and reconnect (docs/middleware.md)", res.StatusCode, res.Header.Get(liveSessionHeader))
+		t.Errorf("answer %d, X-Templstack-Live %q; want 409 and reconnect (docs/sessions.md)", res.StatusCode, res.Header.Get(liveSessionHeader))
 	}
 	for line := c.next(t, 5*time.Second); line != `["reconnect"]`; line = c.next(t, 5*time.Second) {
 		if !strings.HasPrefix(line, `["names",`) {

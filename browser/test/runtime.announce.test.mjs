@@ -10,7 +10,8 @@ import { staleFetch } from "../stale.js";
 import { captureErrors, reactive, start } from "./testStart.mjs";
 import { comment, fakeFetch, h, makeDocument, on } from "./fakeDom.mjs";
 import { streamFetch } from "./fakeStream.mjs";
-import { shard } from "./liveFake.mjs";
+import { shard, withTimers } from "./liveFake.mjs";
+import { noAnswer } from "./rereadFake.mjs";
 import { withTransitions } from "./transitionFake.mjs";
 
 const html = (text) => [200, "text/html; charset=utf-8", text];
@@ -120,18 +121,19 @@ test("in a view transition, templstack:shard comes after the swap ran", async ()
 });
 
 test("a failed shard request dispatches templstack:error with status and reason", async (t) => {
+  withTimers(t);
   captureErrors(t);
   for (const [answer, status, reason] of [
     [(r) => r.respond(500, "text/plain", "boom"), 500, "status 500"],
     [(r) => r.respond(400, "text/plain", "refused"), 400, "status 400"],
     [(r) => r.respond(200, "application/json", "{}"), 200, "malformed response"],
     [(r) => r.respond(412, "text/plain", "old", "", { "X-Templstack-Page": "b2" }), 412, "stale page"],
-    [(r) => r.fail(new TypeError("offline")), 0, "network"],
+    [(r, requests) => noAnswer(() => requests), 0, "network"],
   ]) {
     const { log, requests, query } = shardPage();
     query.set("go");
     await flush();
-    answer(requests[0]);
+    await answer(requests[0], requests);
     await flush();
     assert.deepEqual(log, [failed("shard", "search", status, reason, "old")], reason);
   }

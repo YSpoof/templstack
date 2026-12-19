@@ -27,5 +27,5 @@ is there. (`templstack dev` sets the variable for you: run
   `TEMPLSTACK_DEV` set to `1` and to `0`; without it the page has no list, no
   mention of debug, and the development stream answers 404.
 
-Read `docs/reactivity.md` (Seeing the page's state) and `docs/dev.md`. After
+Read `docs/dev.md` (Seeing the page's state). After
 editing, regenerate: `go run ./cmd/templstack generate examples/dev_signals`.

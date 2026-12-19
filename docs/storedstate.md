@@ -109,7 +109,7 @@ package player // the state of the player bar
 
 import "github.com/yspoof/templstack/rx"
 
-var Playing = rx.NewMemory("playing", "") // the track that plays, "" for none
+var Playing = rx.NewMemoryState("playing", "") // the track that plays, "" for none
 ```
 
 ```templ
@@ -126,10 +126,11 @@ templ Track(id string) {
 }
 ```
 
-`rx.NewMemory(key, initial)`, `rx.NewLocal` and `rx.NewSession` return a
-`Stored[T]` for `Memory`, `LocalStorage` and `SessionStorage`; they panic when
-the package starts for a key outside the key rule and an initial value outside
-the types above. `Use(ctx)` is the direct call, `Memory(ctx, "playing", "")`
+`rx.NewMemoryState(key, initial)`, `rx.NewLocalState` and
+`rx.NewSessionState` return a handle for `Memory`, `LocalStorage` and
+`SessionStorage`; they panic when the package starts for a key outside the key
+rule and an initial value outside the types above. The constructors' result
+type is `rx.StoredHandle[T]`, rarely written: the constructor infers it. `Use(ctx)` is the direct call, `Memory(ctx, "playing", "")`
 here, at the place of a declaration: everything below holds for it, and a
 direct call of the same kind and key that agrees is the same signal. A page's
 view writes the initial value from the handle's declaration, so it is a

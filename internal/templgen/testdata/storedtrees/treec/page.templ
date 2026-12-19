@@ -1,0 +1,13 @@
+package treec
+
+import . "github.com/yspoof/templstack/rx"
+
+// Page is a page of a third tree: it declares the key the first tree's layout
+// and the second tree's page declare through the handle, by the direct call
+// with another initial value.
+//
+//templstack:page
+templ Page() {
+	{{ playing := Memory(ctx, "storedtrees:playing", "x") }}
+	<p>{ playing.Get() }</p>
+}

@@ -1,6 +1,6 @@
 // Package rx is the vocabulary of templ files: signals (State, LiveState,
 // Query, QueryFlag, Snapshot, LocalStorage, SessionStorage, Memory), the
-// handles of storage signals a package declares once (Stored), derived
+// handles of storage signals a package declares once (StoredHandle), derived
 // values, the markers for reactive text and attributes (Text, Attr, Attrs,
 // Class, Style), the two-way bindings (Bind, BindAt, BindField, BindGroup),
 // Effect, element references (Ref, ElementByID), Keep, ConfirmLeave and

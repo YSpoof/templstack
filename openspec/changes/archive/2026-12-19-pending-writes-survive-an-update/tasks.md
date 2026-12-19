@@ -1,0 +1,15 @@
+# Tasks
+
+- [x] 1.1 An update inside a debounce: the field is kept with its text, the wait goes on, the effect is called once with the typed text when the wait ends (`browser` `model.handover.test.mjs`)
+- [x] 1.2 Controls: no update, an update between two keys, and two updates inside one wait call the effect once with the final text (`browser` `model.handover.test.mjs`)
+- [x] 1.3 A block rendered again inside the wait hands the write over (`browser` `model.handoverBlock.test.mjs`)
+- [x] 1.4 A page signal bound in the shard: its effects, inside the shard and outside, are called once (`browser` `model.handover.test.mjs`)
+- [x] 1.5 Focus, caret and typed text are kept across the update (`browser` `model.handover.test.mjs`)
+- [x] 1.6 A lazy field rendered again keeps what was typed and writes on `change` (`browser` `runtime.modeloptions.test.mjs`)
+- [x] 2.1 An update that removes the field makes the write once the update is bound: the new content's effect is called, once (`browser` `model.handover.test.mjs`)
+- [x] 2.2 A write no binding takes over is made after the release, connected or not, not during it (`browser` `runtime.modeloptions.test.mjs`)
+- [x] 3.1 A navigation in place makes the focused field's waiting write at its start: the leaving region's effect is called once with the typed text (`browser` `model.handoverNavigate.test.mjs`)
+- [x] 4.1 A debounced handler's pending run is taken over by the kept element's handler and runs once when the wait ends; one whose element is removed is dropped (`browser` `model.handover.test.mjs`)
+- [x] 4.2 A throttle's trailing run is dropped when its part is released (`browser` `runtime.options.test.mjs`)
+- [x] 5.1 Chrome: a debounced write across a shard update reaches the new content's effect (`browser/e2e` `shards_e2e_test.go`)
+- [x] 6.1 The docs describe the handover (`docs/handleroptions.md`, `docs/reactivity.md`, `docs/shards.md`)

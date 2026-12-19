@@ -38,12 +38,13 @@ func TestMemoryViews(t *testing.T) {
 }
 
 // A constant key of Memory outside the storage key rule is an error at the
-// key, as for LocalStorage and SessionStorage (queries).
+// key, as for LocalStorage and SessionStorage (queries), naming the part of
+// the rule the key breaks.
 func TestMemoryKeyRule(t *testing.T) {
 	got := errorLines(t, "testdata/memorykeys")
 	const rule = " of Memory is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack"
-	want := `page.templ:9:22: the key "templstack:x"` + rule + "\n" +
-		`page.templ:10:22: the key "a b"` + rule + "\n"
+	want := `page.templ:9:22: the key "templstack:x"` + rule + `: it starts with "templstack"` + "\n" +
+		`page.templ:10:22: the key "a b"` + rule + `: it holds " "` + "\n"
 	if got != want {
 		t.Errorf("errors:\n%s\nwant:\n%s", got, want)
 	}

@@ -469,12 +469,11 @@ not generate: ERROR`.
 
 #### Scenario: The files of a package on disk
 - **WHEN** `kit` is generated
-- **THEN** `kit_templ.go` and `templstack_forms_templ.go` equal the pinned files
+- **THEN** `kit_templ.go` and `forms_templstack.go` equal the pinned files
 
 ### Requirement: Forms fingerprints checked at start-up
 Each generated package that is not a command SHALL register, in
-`templstack_forms_templ.go` (no template may be named
-`templstack_forms.templ`), the fingerprint of the browser forms of its
+`forms_templstack.go`, the fingerprint of the browser forms of its
 components that build, by qualified name, through `RegisterForms`. A file
 that copied the form of a component of another package SHALL register, with
 `RegisterUses`, the fingerprint it copied, and the program SHALL panic at
@@ -486,6 +485,16 @@ FILE being the file of the caller. The fingerprint SHALL change with the
 markup of a component the file copied, and SHALL NOT change with that of a
 component no block or view copied, or with the body of a component that has no
 form.
+
+The file SHALL start with templ's header. A hand-written file of that name,
+without the header, where the generator writes one SHALL be refused, not
+overwritten; elsewhere it SHALL stay, and a generated one SHALL be removed.
+The file was named `templstack_forms_templ.go` before, a name templ's own
+command deletes as the output of a missing template: a run SHALL remove a
+file of the old name that starts with templ's header and has no template, in
+every package it walks, and SHALL read neither it nor a generated
+`forms_templstack.go` in its type checks, so one run moves an application to
+the new name.
 
 #### Scenario: A component whose markup changed
 - **WHEN** `kit.Badge`'s markup changes and `kit` alone is generated again
@@ -502,6 +511,14 @@ form.
 #### Scenario: The start-up check
 - **WHEN** `RegisterUses` registers a form whose fingerprint differs from the one `RegisterForms` registered, or whose component registered none
 - **THEN** it panics with `ui/gen: RegisterUses: ... generate both packages in one run (templstack generate ./...)`; a form as copied, and a change of another component, pass
+
+#### Scenario: An application generated with the old name
+- **WHEN** each package with forms holds `templstack_forms_templ.go` with templ's header, one of them naming code the program no longer has, a package without templates holds one too, another holds a hand-written file of that name, and `templstack generate` runs once
+- **THEN** it succeeds, every generated old file is gone, `forms_templstack.go` stands in each package with forms, the hand-written file is unchanged, the tree builds, and a second run changes no byte (`cmd/templstack` `TestOldFormsFileRemoved`)
+
+#### Scenario: A hand-written forms_templstack.go
+- **WHEN** a package with forms holds a hand-written `forms_templstack.go`, another package without templates holds one, and a third holds a generated one
+- **THEN** the run refuses the first at `forms_templstack.go:1:1: the generator writes forms_templstack.go here, ...`, keeps the second and removes the third (`cmd/templstack` `TestFormsFileName`)
 
 ### Requirement: Statements in a body
 A `{{ }}` statement that is not one declaration in a block's body, or in a
@@ -984,7 +1001,7 @@ turn, also when it renders them as children of another component.
 A block or a view of one package that calls a component of another package that
 reads a handle its own package declares SHALL pass it as `templstackui.Handle("PKGPATH.name")` (package
 `ui/gen`), PKGPATH the import path of the component's package: the generated
-`templstack_forms_templ.go` of that package SHALL call
+`forms_templstack.go` of that package SHALL call
 `templstackui.RegisterHandles` from `init` with every handle the forms of its
 components read, by qualified name, so that an unexported handle needs no
 import. `Handle` SHALL panic with `ui/gen: Handle: NAME is not registered:

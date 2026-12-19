@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/yspoof/templstack/internal/templgen"
 )
 
 // syncBuffer is a buffer the loop writes to while the test reads it.
@@ -173,7 +175,9 @@ type snapshot map[string]fileStamp
 func generated(t *testing.T, dir string) snapshot {
 	t.Helper()
 	files := allFiles(t, dir)
-	maps.DeleteFunc(files, func(name string, _ fileStamp) bool { return !strings.HasSuffix(name, "_templ.go") })
+	maps.DeleteFunc(files, func(name string, _ fileStamp) bool {
+		return !strings.HasSuffix(name, "_templ.go") && filepath.Base(name) != templgen.FormsFile
+	})
 	return files
 }
 

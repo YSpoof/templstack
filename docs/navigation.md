@@ -50,7 +50,7 @@ answers load documents. Without `pages.js` the bindings work and every link
 loads as a document. Without `exprs.js` nothing is bound: the page is plain
 HTML, its links and forms work as without JavaScript, and the console reports
 `templstack: start failed` once. A code module of a section behind middleware
-that the page names (`docs/middleware.md`, Code behind middleware) loads beside
+that the page names (`docs/middlewarecode.md`, Code behind middleware) loads beside
 `exprs.js` and fails as it does. `dev.js` and the service worker's module never
 reload the page (`browser/test/runtime.gone.test.mjs`). A page that stays
 without them tells the visitor nothing, and the application gets no event
@@ -160,7 +160,13 @@ aborted.
 
 To the server a prefetch is the page's `GET` that the visitor may never
 follow; `ui.IsPrefetch(r)` tells it (and the browser's own `Sec-Purpose:
-prefetch` request for a link) from a navigation. Its answer is the page the
+prefetch` request for a link) from a navigation. It is true for a `GET` or
+`HEAD` that carries `X-Templstack-Prefetch: 1`, with
+`X-Templstack-Navigate: 1` (as the runtime sends it) or without, and for a
+`GET` or `HEAD` whose `Sec-Purpose` is `prefetch`, also with a parameter, as
+the browser's prerender sends it (`prefetch;prerender`). It is false for
+any other method, for `Sec-Purpose: prerender` alone, for the older
+`Purpose` header, and for a view navigation. Its answer is the page the
 click shows, once and without a second request, so what a middleware or page
 skips for a prefetch is not done at the click either: do not move a side effect
 to the click, drop it from `GET`.
@@ -254,7 +260,7 @@ still works, its modules only load later, without preloading.
 
 A destination whose code is in modules (behind middleware not marked
 `publiccode`) names them in its
-signal table (`docs/middleware.md`, Code behind middleware): the runtime loads
+signal table (`docs/middlewarecode.md`, Code behind middleware): the runtime loads
 those this document has not loaded yet after the page arrived and before the
 swap, so the swap and the binding still run in one task; a page taken from the
 pages fetched ahead, a back or forward and a refresh of the page wait the same
@@ -426,10 +432,17 @@ browser's `pagehide` does not fire either.
   is not sent.
 - `keepalive`: such a call is sent with it when its body is at most 64 KiB,
   so it also survives a document load. Browsers give all `keepalive`
-  requests under way in a document one budget of 64 KiB together: a body
-  over it is sent without `keepalive`, and a call the browser refuses
-  because other requests use the budget up is sent once more without it.
-  Either way it is not aborted at the release, but a document load (the
+  requests under way in a document one budget of 64 KiB together: a call
+  whose body does not fit what the page's leave calls under way leave of it
+  is sent as an ordinary call, without `keepalive`. Keep a leave call's
+  arguments small. A call is never sent twice: one the browser refuses
+  because other scripts' `keepalive` requests use the budget up fails
+  (`network`), as a call that got no answer does: it may have reached the
+  server. A leave call that fails while its page is still the current one
+  (during the wait, or when the navigation was cancelled or held) is
+  reported as any failed call (`Failed()`, `templstack:error`); one that
+  fails after its page was released is lost silently: no event, no console
+  line. Either way it is not aborted at the release, but a document load (the
   fallback, closing the window) ends it.
 - A redirect answer to a leave handler's call is not followed: the call is
   done, the handler stops there, and the navigation keeps the destination

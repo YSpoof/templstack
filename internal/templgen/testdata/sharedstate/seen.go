@@ -7,4 +7,4 @@ import "github.com/yspoof/templstack/rx"
 const Silence = "silence"
 
 // seen is a handle of the page's own package.
-var seen = rx.NewSession("seen", false)
+var seen = rx.NewSessionState("seen", false)

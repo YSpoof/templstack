@@ -11,7 +11,7 @@ import { announce, announceContent, announceFailure } from "./appEvents.js";
 import { countRequest, handOver } from "./busy.js";
 import { currentEntry, mediaType, responseToken, scopedSignals } from "./shardRequest.js";
 import { inlineResponse } from "./shardRefresh.js";
-import { pollHeaderOf, shardTiming } from "./shardTiming.js";
+import { pollHeaderOf, reread, shardTiming } from "./shardTiming.js";
 import { shardDigest, unchanged, withDigest } from "./shardDigest.js";
 import { sameAsShown, shardSwap } from "./transition.js";
 import { holdShard } from "./shardHold.js";
@@ -94,14 +94,28 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
   });
 
   /**
+   * argEntries are the arguments with their current values, as a request
+   * carries them.
+   */
+  const argEntries = () => args.map((a) => (a.signal ? [a.id, signalInfo.get(a.signal).typeText, currentEntry(a.signal)] : a.entry));
+  /**
    * requestBody is what a request carries now: the arguments and the
    * signals of the instance's scope with their current values.
    */
-  const requestBody = () => ({
-    instance,
-    args: args.map((a) => (a.signal ? [a.id, signalInfo.get(a.signal).typeText, currentEntry(a.signal)] : a.entry)),
-    signals: scopedSignals(ctx.signals, instance),
-  });
+  const requestBody = () => ({ instance, args: argEntries(), signals: scopedSignals(ctx.signals, instance) });
+  /**
+   * sentArgs is the text of the arguments of the latest request sent, while
+   * its answer will be shown or is shown; null when there is none, it was a
+   * ride, it failed, it was aborted or abandoned, or other content took its
+   * place.
+   */
+  let sentArgs = null;
+  /**
+   * resting is the request whose last try got no answer and that waits to
+   * be sent again (reread); it is the one under way only while it is
+   * controller.
+   */
+  let resting = null;
   /**
    * The digest of the content on the page, sent while the values are those
    * it was rendered for (shardDigest.js).
@@ -122,6 +136,9 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     loading = false;
     if (ctx.owner.disposed) return;
     // A newer request carries newer values; the older answer is not wanted.
+    // What it was sent with covers nothing more: set again below once this
+    // one is really sent.
+    sentArgs = null;
     controller?.abort();
     const mine = (controller = new AbortController());
     // Superseded, or the shard's owner was released: the answer sets
@@ -151,6 +168,9 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
       return;
     }
     overLimit.clear();
+    // A ride's answer may carry no content of the instance: its arguments
+    // cover no change.
+    sentArgs = through === undefined ? JSON.stringify(body.args) : null;
     let ok = false;
     let status = 0; // of the answer, 0 for none
     let poll = null; // the answer's X-Templstack-Poll, null for none
@@ -162,7 +182,16 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     let failed = null;
     const done = counted ? countRequest(start) : () => {};
     try {
-      const response = await post(withDigest(fetch, sent), shardPath + encodeURIComponent(name), text, mine.signal).catch(network);
+      // One that got no answer is sent again while it is the latest
+      // (reread); pending throughout, it fails only once that gives up.
+      const attempt = () => {
+        resting = null;
+        return post(withDigest(fetch, sent), shardPath + encodeURIComponent(name), text, mine.signal).catch((error) => {
+          resting = mine;
+          throw error;
+        });
+      };
+      const response = await reread(attempt, mine.signal).catch(network);
       // A ride released without an answer: the instance ends as it was.
       if (response === null) {
         ok = true;
@@ -255,6 +284,7 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     } finally {
       if (controller === mine) {
         controller = null;
+        if (!ok) sentArgs = null;
         loaded();
         timing.ended(ok || mine === cancelled, status, poll);
       }
@@ -309,6 +339,10 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     },
     idle: () => !queued && controller === null,
     underWay: () => !queued && controller !== null,
+    resting: () => controller !== null && resting === controller,
+    // A request queued reads the arguments when it leaves; the latest one
+    // sent carries them while they are the same.
+    covered: () => queued || JSON.stringify(argEntries()) === sentArgs,
   });
   /**
    * ride sends the instance's next request inside a mutation's
@@ -358,12 +392,16 @@ export const shardSend = ({ ctx, name, instance, label, start, end, words, args,
     queue,
     timing,
     ride,
-    forget: () => digest.applied(null),
+    forget: () => {
+      digest.applied(null);
+      sentArgs = null;
+    },
     underWay: () => controller !== null,
     // failedNext(fn): fn runs when the next request fails or is refused.
     failedNext: (fn) => (onFailure = fn),
     cancel: () => {
       cancelled = controller;
+      sentArgs = null;
       controller?.abort();
     },
   };

@@ -1,0 +1,96 @@
+package storedreads
+
+import "github.com/yspoof/templstack/rx"
+
+// Each page below uses one handle, written by Use, and shows its value.
+
+//templstack:page
+templ PlainPage() {
+	{{ x := Plain.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ BuiltPage() {
+	{{ x := Built.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ CopiedPage() {
+	{{ x := Copied.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ InInitPage() {
+	{{ x := InInit.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ NestedPage() {
+	{{ x := Nested.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ TwicePage() {
+	{{ x := Twice.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ AddressedPage() {
+	{{ x := Addressed.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ ZeroPage() {
+	{{ x := Zero.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ WrappedPage() {
+	{{ x := Wrapped.H.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ PairPage() {
+	{{ x := Pair.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ CallPage() {
+	{{ x := get().Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+//templstack:page
+templ LocalPage() {
+	{{ h := rx.NewMemoryState("storedreads:local", "") }}
+	{{ x := h.Use(ctx) }}
+	<p>{ x.Get() }</p>
+}
+
+// UsedTwice uses one handle twice.
+//
+//templstack:page
+templ UsedTwice() {
+	{{ a := Plain.Use(ctx) }}
+	{{ b := Plain.Use(ctx) }}
+	<p>{ a.Get() } { b.Get() }</p>
+}
+
+// UsedTwiceDirect is UsedTwice with the direct call.
+//
+//templstack:page
+templ UsedTwiceDirect() {
+	{{ a := rx.Memory(ctx, "storedreads:plain", "") }}
+	{{ b := rx.Memory(ctx, "storedreads:plain", "") }}
+	<p>{ a.Get() } { b.Get() }</p>
+}

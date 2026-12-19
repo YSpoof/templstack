@@ -14,6 +14,8 @@ import { parseCaptureType } from "../wire.js";
 import { makeDocument } from "./fakeDom.mjs";
 import { flush } from "./frameworkEventsFake.mjs";
 import { button, click, item, page0, posts, resourcePage, respond, seen, text } from "./resourceFake.mjs";
+import { withTimers } from "./liveFake.mjs";
+import { noAnswer } from "./rereadFake.mjs";
 
 const filled = { r: [[posts, ["1"], "t", "first"]] };
 
@@ -153,21 +155,22 @@ for (const [name, answer, reason, status] of [
   ["a status", (r) => r.respond(500, "text/plain", "x"), "status 500", 500],
   ["a deadline", (r) => r.respond(503, "text/plain", "x"), "status 503", 503],
   ["a stale build", (r) => r.respond(412, "text/plain", "x", "", { "X-Templstack-Page": "build2" }), "stale page", 412],
-  ["the network", (r) => r.fail(new TypeError("offline")), "network", 0],
+  ["the network", (r, p) => noAnswer(p.resources), "network", 0],
   ["a malformed body", (r) => r.respond(200, "application/json", "{"), "malformed response", 200],
   ["a wrong count of items", (r) => respond(r, item("a"), item("b")), "malformed response", 200],
   ["a malformed item", (r) => respond(r, ["i", "x"]), "malformed response", 200],
   ["a 204 without a redirect", (r) => r.respond(204, "", ""), "malformed response", 204],
 ]) {
   test(`a failure of ${name}: Failed, the value kept, announced; a success clears Failed`, async (t) => {
+    withTimers(t);
     const [p, request] = await failing(t);
-    answer(request);
+    await answer(request, p);
     await flush();
     assert.deepEqual(p.texts(), ["first", "idle", reason]);
     assert.deepEqual(p.failures, [{ kind: "resource", name: posts, status, reason }]);
     click(p);
     await flush();
-    respond(p.resources()[1], item("third"));
+    respond(p.resources().at(-1), item("third"));
     await flush();
     assert.deepEqual([p.texts(), p.errors], [["third", "idle", ""], []]);
   });

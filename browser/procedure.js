@@ -130,13 +130,36 @@ export const failure = (name, reason, short, cause, status = 0, kind = "procedur
  * fails with a TypeError.
  */
 const keepaliveBytes = 64 * 1024;
+let keepaliveHeld = 0; // the bytes of the runtime's keepalive requests under way
+
+/**
+ * keepaliveTake takes the bytes of text from the keepalive budget for one
+ * request of the runtime (a lasting call, a detach of the live connection,
+ * the abort of direct uploads): it returns the function that gives them
+ * back once the request ended, or null when they do not fit what the
+ * runtime's keepalive requests under way leave of keepaliveBytes; the
+ * request then goes without keepalive. The runtime's modules are one per
+ * document, as the budget is.
+ */
+export const keepaliveTake = (text) => {
+  const bytes = utf8.encode(text).length;
+  if (keepaliveHeld + bytes > keepaliveBytes) return null;
+  keepaliveHeld += bytes;
+  let held = true;
+  return () => {
+    if (held) keepaliveHeld -= bytes;
+    held = false;
+  };
+};
 
 /**
  * request sends one call of procedure name and returns its result, with the
  * names of the shards its answer says are stale. A lasting call is sent with
- * keepalive when its body fits keepaliveBytes; when the browser refuses it
- * (the budget is used up by other requests under way), it is sent once more
- * without. ride(room), when given, starts the rides of the call's declared
+ * keepalive when its body fits what the runtime's keepalive requests under
+ * way leave of keepaliveBytes (keepaliveTake), else without; it is decided before the call is
+ * sent and never sent again: a request that failed may have reached the
+ * server. Keepalive requests of other scripts share the budget, so the
+ * browser may still refuse one: the call fails then. ride(room), when given, starts the rides of the call's declared
  * shards and resources within room bytes (shardRefresh.js, resource.js):
  * { rides, reads }. They go in the body, and the answer returns them with
  * its entries and items, or the shards' are released when the call fails.
@@ -161,14 +184,22 @@ const request = async (fetch, name, body, signal, lasting = false, ride = null) 
  * (resource.js takeLive).
  */
 const callAnswer = async (fetch, name, text, signal, lasting) => {
+  const release = lasting ? keepaliveTake(text) : null;
+  try {
+    return await answered(fetch, name, text, signal, release !== null);
+  } finally {
+    release?.();
+  }
+};
+
+/**
+ * answered sends the call of callAnswer, with keepalive or without, and
+ * reads its answer.
+ */
+const answered = async (fetch, name, text, signal, keepalive) => {
   let response;
   try {
-    const path = callPath + encodeURIComponent(name);
-    const keepalive = lasting && utf8.encode(text).length <= keepaliveBytes;
-    response = await post(fetch, path, text, signal, keepalive).catch((error) => {
-      if (!keepalive || !(error instanceof TypeError)) throw error;
-      return post(fetch, path, text, signal);
-    });
+    response = await post(fetch, callPath + encodeURIComponent(name), text, signal, keepalive);
   } catch (error) {
     throw failure(name, "network error", "network", error);
   }

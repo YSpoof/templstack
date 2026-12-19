@@ -65,7 +65,9 @@ procedures. `templstack generate` reports two declarations that give one
 constant name among a package it generates and the packages of the module
 that package imports; the program panics at start for any other clash, such
 as a computed name. `ui.Debounce(d)`, 1 ms to 10 s: the browser waits for a pause
-of `d` in the changes of the arguments before it asks. `ui.Live(...)` makes
+of `d` in the changes of the arguments before it asks; a `Refresh()` sends at
+once, and a change of an argument made in the same turn goes out with it.
+`ui.Live(...)` makes
 the resource live (below). `ui.Every` belongs to shards and panics here.
 
 A resource read in the Go function of a page mounted with `ui.Page` (not in
@@ -207,8 +209,13 @@ shows, which makes the retry button:
 <p hidden?={ listPosts.Failed() == "" }>{ listPosts.Failed() } <button { on.Click(func() { listPosts.Refresh() })... }>Retry</button></p>
 ```
 
-A newer request of a set supersedes an older one's answer; nothing retries on
-its own. The page keeps up to 256 sets per name that nothing shows, so going
+A newer request of a set supersedes an older one's answer. A request that got
+no answer at all (its fetch failed, as Chrome's `net::ERR_NETWORK_CHANGED`
+does when an interface of the machine changes) is sent again as a shard's is
+(`docs/shards.md`, Request state): after 100 ms, backing off, up to five
+times, while a set of it is still the latest of its entry; meanwhile
+`Pending()` stays true and `Failed()` keeps its value. Only then does it fail
+with `network`; an answer of any status is never sent again. The page keeps up to 256 sets per name that nothing shows, so going
 back to an earlier search reads from the page; a refreshed set nothing
 shows is dropped.
 

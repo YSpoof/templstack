@@ -67,7 +67,11 @@ rendered; an untouched row is not listed); `docs/reference.md`, Events. For
 cause `shard` the detail also holds the shard's `name` and `instance`. No
 listed element is inside another, so `setUp(root)` over each visits every
 element once. Load the script with `ui.Script` (`docs/files.md`) and make its setup
-idempotent: an element may be listed again.
+idempotent: an element may be listed again. With no element to list there is
+no event: a shard whose answer rendered no element (text only, or nothing)
+and a navigation that swapped nothing (`swap: "none"`) fire none; a script
+that must act on every shard answer or every navigation listens to
+`templstack:shard` or `templstack:navigate`.
 
 ```js
 // setUp marks the playing track inside root, and root itself, every time

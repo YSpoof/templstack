@@ -63,6 +63,8 @@ func included(path string) bool {
 		return exists(filepath.Join(filepath.Dir(path), RootFile)) || !hasPrefix(path, routes.Header)
 	case name == routes.LinksFileName:
 		return !hasPrefix(path, routes.Header) || isLinksPackage(filepath.Dir(path))
+	case name == FormsFile:
+		return !hasPrefix(path, Header) // the run gives every package its new one
 	case IsOutput(name):
 		stale, _ := Stale(path)
 		return !stale
@@ -527,7 +529,8 @@ func routeFiles(fset *token.FileSet, dir string, errs *ErrorList) ([]routes.File
 			}
 			f.mapPositions(fset.File(syntax.Pos()), syntax)
 			files = append(files, routes.File{Name: name, Syntax: syntax})
-		case !isGoFile(dir, name) || name == routes.FileName || name == routes.LinksFileName && hasPrefix(path, routes.Header):
+		case !isGoFile(dir, name) || name == routes.FileName || name == routes.LinksFileName && hasPrefix(path, routes.Header) ||
+			name == FormsFile && hasPrefix(path, Header):
 		case IsOutput(name) && (exists(strings.TrimSuffix(path, OutputSuffix)+TemplateExt) || !included(path)):
 		default:
 			syntax, err := parser.ParseFile(fset, path, nil, parser.ParseComments|parser.SkipObjectResolution)

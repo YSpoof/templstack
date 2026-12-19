@@ -80,6 +80,20 @@ them like state (`examples/procedures/app.templ`):
 <p class="failed">{ greet.Failed() }</p>
 ```
 
+When the network changes under a request: Chrome fails every request still
+connecting or waiting for a socket (`net::ERR_NETWORK_CHANGED`) when any
+network interface of the machine gains or loses an address (Wi-Fi roaming, a
+VPN, Docker starting), also requests to `127.0.0.1`. The runtime sends a read
+that got no answer again on its own, after 100 ms and backing off, up to five
+times (about 3 s): a shard's request of any kind and a resource's
+(`docs/shards.md`, `docs/resources.md`). The browser reports an HTTP redirect
+of such a request (a proxy's: the framework's endpoints never redirect) as no
+answer, so it too is sent again before it fails as before. A call or a form submission is never
+sent again: one that failed before an answer may or may not have reached the
+server. It is reported failed (`Failed()` reads `network`, `templstack:error`
+is dispatched) and the application decides: show a retry button, or make the
+procedure safe to run twice. Upload hooks are not sent again either.
+
 For one indicator for the whole page instead, style `data-templstack-busy`:
 the runtime sets it on the `html` element once calls, streams, shard or resource
 requests or form submissions have been under way without a break for 200 ms, and
@@ -181,7 +195,7 @@ needs no script per answer: a procedure's result carries it in
 document, `detail: { kind, text }`, before the procedure's own events. With
 `cx.Redirect` it travels in a cookie to the destination's render instead.
 
-`Dispatch` (package `rx`) sends one from a handler (`docs/reactivity.md`);
+`Dispatch` (package `rx`) sends one from a handler (`docs/handlers.md`);
 `ui.Emit`, from any goroutine without a call (`docs/serverevents.md`).
 
 ## Streams
@@ -604,7 +618,8 @@ var purge = ui.NewProc0("middleware.purge", func(cx *ui.Cx) string {
 })
 ```
 
-Order: the method (405), `X-Templstack-Request`, the cross-origin checks
+Order: the site and the origin (403, the one answer to a request from
+elsewhere, before anything else), the method (405), `X-Templstack-Request`
 (403), the build (412) and the content type (415) come first, for any name, so
 the middleware never sees a forged request and a malformed request tells no
 name; then the name (404); then the middleware; then the body (413, 400) and

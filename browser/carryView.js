@@ -99,7 +99,9 @@ const rendered = (el) => {
 /**
  * reopen opens each element noteOpen noted again on the page of document:
  * the one with its id, when no other element has it, of the same tag,
- * rendered, and not open already (the new page's code opened it). A kept
+ * rendered, not hidden by the new render (its state was reset: open, it
+ * would sit in the top layer with nothing on screen, and no effect runs to
+ * close it), and not open already (the new page's code opened it). A kept
  * modal dialog that a browser without moveBefore moved is open but modal no
  * more: it is opened modal again. A refusal (the popover attribute gone)
  * leaves it closed.
@@ -109,7 +111,7 @@ const reopen = (document, noted) => {
   const counts = idCounts(document);
   for (const { id, tag, method, el: old } of noted) {
     const el = counts.get(id) === 1 ? call(document, "getElementById", id) : null;
-    if (el === null || localName(el) !== tag || !rendered(el)) continue;
+    if (el === null || localName(el) !== tag || !rendered(el) || hasAttribute(el, "hidden")) continue;
     if (el === old && method === "showModal" && opening(el) === "show") call(el, "removeAttribute", "open"); // fires no close
     if (opening(el) !== null) continue;
     try {

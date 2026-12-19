@@ -28,7 +28,7 @@ Reading order for a newcomer:
 
 | Example | Shows | Guide |
 | --- | --- | --- |
-| [app_events](app_events) | events of the application: `cx.Emit` heard on the window, `Dispatch` to the elements around | `docs/server.md`, `docs/reactivity.md` |
+| [app_events](app_events) | events of the application: `cx.Emit` heard on the window, `Dispatch` to the elements around | `docs/server.md`, `docs/handlers.md` |
 | [attributes](attributes) | reactive attributes, boolean and URL attributes, `If`, a details toggle, a `picture` | `docs/templates.md` |
 | [carousel](carousel) | a carousel with no script: `ScrollToChild` for Previous, Next and the dots, `on.ScrollEnd` with `e.ScrollLeft()` and `e.ClientWidth()` for the current dot, `on.Interval` autoplay paused by `on.PointerEnter`, a space shortcut with `on.NotEditable`, a menu at the pointer (`e.ClientX()`, `e.TargetMatches`), `ScrollIntoView(AlignCenter, Smooth)`, `RequestFullscreen` and `ui.ExitFullscreen`; a playlist read by `e.TargetData`, a menu anchored with `ShowPopoverAt`, lyrics centred with `ScrollToChild(i, AlignCenter, Smooth)` | `docs/refs.md`, `docs/expressions.md` |
 | [components](components) | components, children, one state per call of a component; a shared `Button` and `Dialog` that take handlers and a ref from their caller (`Join`) | `docs/templates.md` |
@@ -38,7 +38,7 @@ Reading order for a newcomer:
 | [csp](csp) | a nonce-based content security policy around the handler | `docs/security.md` |
 | [daisyui](daisyui) | daisyUI through `templstack daisyui`: components as class names, light and dark themes | `docs/styles.md` |
 | [deferred](deferred) | a deferred shard: the page first, the slow part after it | `docs/shards.md` |
-| [dev_signals](dev_signals) | the development list of signals, `@debug.Signals()`: shown under `TEMPLSTACK_DEV=1`, nothing written without it | `docs/reactivity.md`, `docs/dev.md` |
+| [dev_signals](dev_signals) | the development list of signals, `@debug.Signals()`: shown under `TEMPLSTACK_DEV=1`, nothing written without it | `docs/dev.md` |
 | [direct_uploads](direct_uploads) | files straight from the browser to object storage: `ui.StoredFile` fields, `ui.Direct` presigning parts, a fake store on another origin, progress, cancel, `uitest.Direct` | `docs/directuploads.md`, `docs/security.md` |
 | [effects](effects) | `Effect`: a function the browser calls when a value changes, one that calls a procedure | `docs/reactivity.md` |
 | [endpoints](endpoints) | `//templstack:handler`: an image and a JSON feed beside pages | `docs/routing.md` |
@@ -105,7 +105,7 @@ Reading order for a newcomer:
 | [universal](universal) | pages the server renders first and the browser on navigation, from the same templates: a list over a resource with a `Query` pager, rows as a component of another package with children and attributes, statements, loops, classes and formatted cells; a detail page with a route parameter, a ref, derived values, an editor bound field by field with a leave guard, a deferred island; procedures whose answers carry the list | `docs/pageviews.md` |
 | [uploads](uploads) | a form that takes files: `*multipart.FileHeader` fields, `ui.UploadLimit`, `Progress`, `Sent`, `Total`, `Cancel`, a rule per file | `docs/forms.md`, `docs/security.md` |
 | [url_state](url_state) | `Query`: a search term and a page number in the address, written back, set by back, forward and links; `QueryFlag`: a dialog open while the address holds `add` | `docs/urlstate.md`, `docs/navigation.md` |
-| [window_events](window_events) | `on.Window` and `on.Document` | `docs/reactivity.md` |
+| [window_events](window_events) | `on.Window` and `on.Document` | `docs/handlers.md` |
 
 ### Still to write
 

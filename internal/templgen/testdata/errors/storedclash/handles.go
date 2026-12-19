@@ -3,13 +3,13 @@ package storedclash
 import "github.com/yspoof/templstack/rx"
 
 var (
-	playing = rx.NewMemory("storedclash:playing", "")
-	volume  = rx.NewMemory("storedclash:volume", 0)
+	playing = rx.NewMemoryState("storedclash:playing", "")
+	volume  = rx.NewMemoryState("storedclash:volume", 0)
 	// muted is set in init.
-	muted rx.Stored[bool]
+	muted rx.StoredHandle[bool]
 )
 
-func init() { muted = rx.NewSession("storedclash:muted", false) }
+func init() { muted = rx.NewSessionState("storedclash:muted", false) }
 
 // mutedToo has muted's key.
-var mutedToo = rx.NewSession("storedclash:muted", false)
+var mutedToo = rx.NewSessionState("storedclash:muted", false)

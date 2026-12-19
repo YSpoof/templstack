@@ -108,9 +108,11 @@ func (e endpoint) logFailed(r *http.Request, name string, err error) {
 	logFailure(r, Failure{Kind: e.key, Name: name, Status: http.StatusInternalServerError, Err: err}, "ui: "+e.key+" failed", e.key, name, "error", err)
 }
 
-// methodNotAllowed answers 405 to a request whose method is not among allow.
+// methodNotAllowed answers 405 to a request whose method is not among
+// allow, never stored, as every error answer of the framework.
 func methodNotAllowed(rw http.ResponseWriter, allow string) {
 	rw.Header().Set("Allow", allow)
+	rw.Header().Set("Cache-Control", "no-store")
 	http.Error(rw, "405 method not allowed", http.StatusMethodNotAllowed)
 }
 
@@ -126,15 +128,19 @@ func crossSite(r *http.Request) bool {
 
 // checkPost answers a request to the endpoint e that is not a same-origin
 // POST with a JSON body from the browser runtime, and reports whether the
-// request passed: 405 for another method, 403 from another site or origin
-// (refuseCrossSite) or without the header X-Templstack-Request: 1, 412 for
-// a page of another build (refuseStale), 415 for a body that is not JSON.
+// request passed: 403 for an unsafe method from another site or origin
+// (refuseCrossSite), whatever the method, then 405 for another method, 403
+// without the header X-Templstack-Request: 1, 412 for a page of another
+// build (refuseStale), 415 for a body that is not JSON.
 func checkPost(rw http.ResponseWriter, r *http.Request, protection *http.CrossOriginProtection, e endpoint, name string) bool {
+	if refuseCrossSite(rw, r, protection, false, e, name) {
+		return false
+	}
 	if r.Method != http.MethodPost {
 		methodNotAllowed(rw, http.MethodPost)
 		return false
 	}
-	if refuseCrossSite(rw, r, protection, false, e, name) || !fromRuntime(rw, r, e, name) {
+	if !fromRuntime(rw, r, e, name) {
 		return false
 	}
 	if refuseStale(rw, r) {

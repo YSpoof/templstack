@@ -331,3 +331,15 @@ sprite SHALL work as before.
 #### Scenario: The browser's side
 - **WHEN** headless Chrome loads a page with a sprite as `<img>`, a CSS background and a `<use>`, and an SVG with a `<script>` and an `onload` handler in an `<object>`, an `<embed>` and an `<iframe>`, opens that SVG and an XML file with an XHTML script directly, and loads the same files served without the policy
 - **THEN** the sprite draws in all three, the active SVG and the XML file run no script in any place, and the files without the policy do (`examples/files` `TestFilesNoScriptInTheBrowser`: written, not run when this change was written)
+
+#### Scenario: Answers that carry no file
+- **WHEN** a request asks a missing `.svg` or `.xml` (also `HEAD`), another hash, another spelling of a name, a path outside the set, a directory or the set's path, or posts, puts or deletes an SVG, in production and development mode
+- **THEN** the answers are 404 or 405 without a `Content-Security-Policy` (`ui` `TestFilesNoScriptOtherAnswers`)
+
+#### Scenario: A range the file cannot satisfy
+- **WHEN** a request asks a range past the end of a held SVG, a held XML file or a streamed SVG, or of an image
+- **THEN** the 416 carries `script-src 'none'` for the first three and none for the image (`ui` `TestFilesNoScriptOtherAnswers`)
+
+#### Scenario: Names that only look like documents
+- **WHEN** the set serves `a.svgz`, `a.xhtml`, `a.xsl`, `a.rdf`, `a.mht`, `a.svg.bak`, `a.svg.`, `svg`, `a.svg.html`, `a.xml.txt`, `a.html.svg`, `a.xml.svg`, `a.SvG`, `a.XML`, `a.svg.xml` and `dir/.hidden`
+- **THEN** each is typed by its last extension (`application/octet-stream` for the first eight, `text/plain; charset=utf-8` for the next two, SVG or XML for the next five) with `nosniff`, only the last five carry the policy, and the dot file answers 404 (`ui` `TestFilesDocumentLookalikes`)

@@ -93,23 +93,7 @@ for (const [driver, setup, clickB] of drivers) {
     assert.deepEqual([s.doc.body.getAttribute("class"), emitted], ["/b", ["app:saved"]]);
   });
 
-  // Finding 3: the browser refuses a keepalive request when the budget is
-  // used up; the call is sent once more without.
-  test(`${driver}: a keepalive call the browser refuses is sent again without keepalive`, async (t) => {
-    let page;
-    const s = await setup(t, { start: () => page.owner.dispose() });
-    page = leaving(s.doc, [], {
-      answer: (request) => {
-        if (request.init.keepalive) request.fail(new TypeError("Failed to fetch: keepalive budget"));
-        else return [200, "application/json", JSON.stringify(["b", true])];
-      },
-    });
-    clickB(s);
-    await settle();
-    assert.deepEqual(page.calls.map((r) => r.init.keepalive), [true, false]);
-    assert.deepEqual([s.doc.body.getAttribute("class"), page.save.failed()], ["/b", ""]);
-  });
-
+  // Finding 3, the keepalive budget: navigate.leaveKeepalive.test.mjs.
   test(`${driver}: a leave call whose body is over 64 KiB is sent without keepalive, and not again`, async (t) => {
     let page;
     const s = await setup(t, { start: () => page.owner.dispose() });

@@ -1,6 +1,10 @@
 package ui
 
-import "time"
+import (
+	"time"
+
+	"github.com/yspoof/templstack/rx"
+)
 
 // The browser calls of a handler (docs/browsercalls.md):
 // the generator translates each into a call of the browser's runtime, in an
@@ -20,6 +24,23 @@ import "time"
 // handler. It panics on the server.
 func CopyText(text string) bool {
 	browserCall("ui.CopyText")
+	return false
+}
+
+// CopyTextOf copies the text of r's element to the clipboard, as CopyText
+// copies a string, so text the page shows is not written a second time in
+// the handler:
+//
+//	on.Click(func() { copied.Set(ui.CopyTextOf(link)) })
+//
+// The browser reads the element when the call runs: the value of an input
+// or a textarea, else its text without the white space around it. It is
+// false, as for CopyText, when the element is not in the page. It stands
+// where CopyText does, and is the one read of an element a handler makes:
+// a reactive expression reads signals, never an element. It panics on the
+// server.
+func CopyTextOf(r rx.ElementRef) bool {
+	browserCall("ui.CopyTextOf")
 	return false
 }
 

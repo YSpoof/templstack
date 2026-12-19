@@ -4,7 +4,7 @@ What follows a handler's function, `on.Prevent`, `on.Keys`, `on.Outside`,
 `on.NotEditable`, `on.Debounce` and the others; the options of `Bind`; and
 `e.PreventDefault()` for a handler that prevents only sometimes. Handlers
 themselves are in `docs/templates.md` and `docs/expressions.md` ("Events"),
-window and document events in `docs/reactivity.md`.
+window and document events in `docs/handlers.md`.
 
 ```templ
 <form { on.Submit(func() { n.Set(n.Get() + 1) }, on.Prevent)... }>
@@ -35,8 +35,11 @@ When the event fires the filters come first, in this order: `Self`,
 `NotEditable`, `Outside`, `Keys`. An event that fails one has no other
 effect, so `on.Keys("enter"), on.Prevent` prevents Enter only. Then `Prevent` and `Stop` act at once, also on a
 debounced or throttled handler; `Once` removes the listener; the handler
-runs, at once or delayed. A pending run is dropped when the element's part
-of the page is released. `on.Outside` listens on the document in the capture
+runs, at once or delayed. A debounced or throttled handler's pending run
+is dropped when its content is updated (a shard swapped in, a block or a
+row rendered again, a navigation) or released. What must not be lost is a
+value: bind it (`Bind(s, Debounce(d))`) and act in an `Effect`: a waiting
+write survives the update. `on.Outside` listens on the document in the capture
 phase; spread it on an element that holds both a dropdown and its toggle
 button, or the button's click closes the dropdown before reopening it.
 
@@ -96,9 +99,15 @@ field shows the typing at once; only the signal waits. A pending write is
 made before a handler of the same element runs (an Enter handler reads what
 was typed), before any handler while the field has the focus (a ctrl+s
 shortcut on the window) and before the form's `submit` reaches any handler. When the
-element's part of the page is released (a shard rendered again), a pending
-write is made while the field is still in the page, so typed text is kept,
-and dropped once the field is gone. They apply to text and
+element's part of the page is released (a shard or block rendered again), a
+field the update keeps and binds to the same signal (and row, field) keeps
+its pending write: it is made when its wait ends, so the new content's
+effects see it. A field the update removes, no longer binds or binds
+elsewhere (an unkeyed list pairs rows by position) makes it into its own
+signal once the update is bound, and shows what it is bound to now; the
+text of a keyed binding's removed row is dropped. A
+navigation in place makes the focused field's pending write when it begins,
+so the leaving page's effects see it. They apply to text and
 number inputs and textareas; a checkbox, radio button or select writes on
 one act, and is refused (`a select writes its signal on each choice; Lazy and
 Debounce apply to text and number fields`).

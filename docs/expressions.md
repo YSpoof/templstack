@@ -56,17 +56,18 @@ Calls:
 | `s.SetOptimistic(v)` | show a guess for a `Signal`; a statement of the handler's or `Effect` function's own body (`docs/reactivity.md`) |
 | `e.Value()`, `e.Checked()`, `e.Key()`, `e.Detail()`, `e.Open()`, `e.ScrollLeft()` and the other scroll and size methods, `e.ClientX()` and the other pointer methods | read the handler's `Event`; see "Events" |
 | `ui.Go(to)`, `ui.Replace(to)`, `ui.Back()`, `ui.BackOr(to)` | start a navigation in the browser, adding an entry, replacing the current one, going back, or back with `to` when there is no entry to go back to (`docs/redirects.md`); only in a handler or the function of an `Effect`, elsewhere `navigating outside a handler` |
-| `Dispatch(name)`, `Dispatch(name, detail)` | dispatch an event of the application; only in a handler or the function of an `Effect` (`docs/reactivity.md`) |
+| `Dispatch(name)`, `Dispatch(name, detail)` | dispatch an event of the application; only in a handler or the function of an `Effect` (`docs/handlers.md`) |
 | `r.Focus()`, `r.FocusFirst(selector)`, `r.FocusLast(selector)`, `r.Blur()`, `r.Select()`, `r.ScrollIntoView(options...)`, `r.Click()`, `r.ShowModal()`, `r.Show()`, `r.Close()`, `r.ShowPopover()`, `r.ShowPopoverAt(anchor)`, `r.HidePopover()`, `r.Reset()`, `r.RequestSubmit()`, `r.RequestFullscreen()`, `r.ScrollToChild(i, options...)` | act on the element of an `ElementRef` `r`; only in a handler or the function of an `Effect` (`docs/refs.md`) |
 | `ElementByID("loadButton").Focus()`, and the other methods of a ref | act on the element with that id, found at the call; a constant id, the call written at once, only in a handler or the function of an `Effect` (`docs/refs.md`) |
 | `p.Call(args)` | call the procedure `p` and wait for its result; see "Procedure calls" |
 | `ui.CopyText(text)` | `bool`: copy text to the clipboard and wait for the browser; see `docs/browsercalls.md` |
+| `ui.CopyTextOf(ref)` | `bool`: copy the text of the ref's element (an input's value) to the clipboard and wait for the browser; see `docs/browsercalls.md` |
 | `ui.After(d, func() { ... })` | run a function once after a constant delay; see `docs/browsercalls.md` |
 | `ui.AfterKeyed(key, d, func() { ... })` | the same, with one pending timer per constant key; see `docs/browsercalls.md` |
 | `ui.Vibrate(d...)` | vibrate the device with constant durations; see `docs/browsercalls.md` |
 | `ui.PostToWorker(message)` | post a string to the page's service worker; see `docs/browsercalls.md` |
 | `ui.ExitFullscreen()` | leave fullscreen; see `docs/browsercalls.md` |
-| `s.Each(args..., func(v V) { ... })` | read the stream `s`, where `p.Call` may stand (`docs/reactivity.md`) |
+| `s.Each(args..., func(v V) { ... })` | read the stream `s`, where `p.Call` may stand (`docs/handlers.md`) |
 | `sh.Refresh()` | render the shard `sh` again; only in a handler or the function of an `Effect` (`docs/shards.md`) |
 | `res.Get(ctx, args...)`, `res.Refresh()` | read the resource `res`: in an expression, the page's copy, followed; in a handler or an `Effect` function, waiting for the server when the page holds none; `Refresh` asks again, only there (`docs/resources.md`) |
 | `p.Pending()`, `p.Failed()` | `bool` and `string`: state of the calls of a procedure or stream `p`, of the requests of a shard or resource `p`, or of the submissions of a form `p`; allowed in any expression; see "Derived values and procedure state" |
@@ -391,7 +392,7 @@ parameter of type `Event`:
 | `e.Value()` | `string`, the value of the element the handler is attached to |
 | `e.Checked()` | `bool`, the checked state of that element |
 | `e.Key()` | `string`, the key of a keyboard event |
-| `e.Detail()` | `string`, the detail of an event of the application (`docs/reactivity.md`) |
+| `e.Detail()` | `string`, the detail of an event of the application (`docs/handlers.md`) |
 | `e.Open()` | `bool`, in an `on.Toggle` handler: whether the element is open now; in an `on.BeforeToggle` handler: whether it is going to be |
 | `e.ScrollLeft()`, `e.ScrollTop()` | `int`, how far that element is scrolled |
 | `e.ScrollWidth()`, `e.ScrollHeight()` | `int`, the size of its content |
@@ -604,7 +605,7 @@ The functions an expression may call (the package's own, the `strings` and
 A template component may set a local variable once to a function literal and
 use it from several of its handlers, triggers and `Effect` functions, also in
 a children block: called in a handler's body, or given by name as the
-handler (`docs/reactivity.md`, "Shared handler functions"):
+handler (`docs/handlers.md`, "Shared handler functions"):
 
 ```templ
 {{ choose := func() { chosen.Set(typed.Get()); typed.Set("") } }}

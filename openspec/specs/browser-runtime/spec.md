@@ -647,9 +647,10 @@ SHALL stay `true` from the first call until the latest call ends.
 
 ### Requirement: Procedure entries are checked
 The runtime SHALL accept as a procedure's payload entry only a non-empty name,
-or a pair of a non-empty name and `drop`, `latest` or `queue`. It SHALL skip,
-with a console error, a binding whose entry has another form, and one whose
-entry gives a procedure another policy than an earlier entry of the same page.
+or a pair of a non-empty name and `drop`, `latest` or `queue`, or `null`, the
+zero procedure (A zero handle reads at rest). It SHALL skip, with a console
+error, a binding whose entry has another form, and one whose entry gives a
+procedure another policy than an earlier entry of the same page.
 
 #### Scenario: Unknown policy
 - **WHEN** a payload holds `["shop.pay","overlap"]` for a procedure
@@ -779,8 +780,14 @@ A handler with `debounce:N` SHALL run N milliseconds after the last event
 that passed its filters, with that event's snapshot. A handler with
 `throttle:N` SHALL run at the first event, then at most once per N
 milliseconds, with one more run at the end of a window in which events
-fired, with the latest snapshot. A pending run SHALL be dropped when the
-element's part of the page is released.
+fired, with the latest snapshot. A pending run, debounced or throttled,
+SHALL be dropped when the element's part of the page is released or its
+content is updated (a shard swapped in, a block or a row rendered again, a
+navigation), whatever the update keeps: keyed or unkeyed rows, an element
+with an id, a handler with the same captures. No run SHALL fire for another
+record. The handler of the updated content SHALL run as usual for the next
+event. A waiting write of a bound field is not a pending run: it survives
+the update (Pending field writes on release).
 
 #### Scenario: Debounce
 - **WHEN** a `debounce:300` input handler gets events at 0, 100 and 200 ms
@@ -790,9 +797,45 @@ element's part of the page is released.
 - **WHEN** a `throttle:1000` handler gets events at 0, 100 and 900 ms
 - **THEN** it runs at 0 ms and at 1000 ms, the second time with the snapshot of 900 ms
 
+#### Scenario: Debounced run waiting at an update
+- **WHEN** a debounced handler's shard is rendered again 100 ms into its wait and the new content keeps the element with the same handler and captures
+- **THEN** the run is dropped, and the next event runs the new handler (`browser` `model.handover.test.mjs`)
+
 #### Scenario: Released while pending
-- **WHEN** a debounced handler's shard is rendered again before its delay ends
-- **THEN** the handler does not run
+- **WHEN** a debounced handler's shard is rendered again before its delay ends and the new content no longer has the element
+- **THEN** the handler does not run (`browser` `model.handover.test.mjs`)
+
+#### Scenario: Throttle released while pending
+- **WHEN** a throttled handler's part of the page is released while its trailing run waits
+- **THEN** the trailing run does not happen (`browser` `runtime.options.test.mjs`)
+
+#### Scenario: An unkeyed row removed inside the wait
+- **WHEN** the rows of an unkeyed list have a debounced handler capturing their id, row A has a pending run, and the update removes row A, so the morph gives its element to row B
+- **THEN** nothing runs; the next event runs row B's handler (`browser` `handler.pendingRunDropped.test.mjs`)
+
+#### Scenario: An index captured in an unkeyed list
+- **WHEN** the rows of an unkeyed list have a debounced handler capturing their index, row A (index 0) has a pending run, and the update removes row A, so row B, now index 0, keeps A's element with the same capture
+- **THEN** nothing runs: no save of A's text under index 0 (`browser` `handler.pendingRunDropped.test.mjs`)
+
+#### Scenario: Unkeyed rows reordered inside the wait
+- **WHEN** the update reorders unkeyed rows A and B while A has a pending run
+- **THEN** nothing runs (`browser` `handler.pendingRunDropped.test.mjs`)
+
+#### Scenario: Keyed rows reordered inside the wait
+- **WHEN** the update reorders keyed rows A and B while A has a pending run
+- **THEN** nothing runs; the next event runs the row's handler (`browser` `handler.pendingRunDropped.test.mjs`)
+
+#### Scenario: A handler that captures another record
+- **WHEN** a field's debounced handler captured record A, and the update keeps the field with a handler that captures record B
+- **THEN** the run is dropped (`browser` `handler.pendingRunDropped.test.mjs`)
+
+#### Scenario: A field with an id outside any list
+- **WHEN** a search field with an id and a debounced handler has a pending run, and an update keeps it with the same handler and captures
+- **THEN** the run is dropped; the next event runs the handler (`browser` `handler.pendingRunDropped.test.mjs`)
+
+#### Scenario: The same signal rendered with another value
+- **WHEN** the update keeps the element with a handler that captures the same signal, rendered with another value
+- **THEN** the run is dropped; the next event runs the new handler (`browser` `handler.pendingRunDropped.test.mjs`)
 
 ### Requirement: Outside handlers
 A handler with `outside` SHALL listen on the element's document in the
@@ -841,16 +884,75 @@ reported.
 - **THEN** a submit handler of the form reads the typed text
 
 ### Requirement: Pending field writes on release
-When the element's part of the page is released, a pending write SHALL be
-made if the element is still in the page, and dropped otherwise.
+A write that `lazy` or `debounce:N` holds back SHALL belong to the field,
+not to its binding, and SHALL pass only to a binding of the same target: the
+same signal and, for a row or struct field, the same key and field. When the
+field's part of the page is released and bound again by an update (a shard or
+block rendered again) and the update keeps the field's element bound to the
+same target, the field's new binding SHALL take the write over with the rest
+of its wait: the field keeps its focus, caret and typed text, the signal keeps
+its value until the wait ends (a lazy field: until `change`), and the effects
+of the new content SHALL see the value, once, as a change. An update that
+removes the field, binds it no more, or binds it to another target (an
+unkeyed list pairs its rows by position, so a row's kept field may now be
+another row's; a field may be bound to another record's signal) SHALL make the
+write into its own target once the update is bound, not during the release,
+and the field SHALL show its new target's value, never the old text. The text
+of a keyed row that is gone SHALL be dropped, without a development-mode
+console error. Changes made by several updates inside one wait SHALL still
+give one write.
 
 #### Scenario: Shard rendered again while a write is pending
 - **WHEN** a lazy field in a shard holds typed text and the shard is rendered again, keeping the field
-- **THEN** the field and its signal keep the typed text
+- **THEN** the field shows the typed text, the signal still holds the old value, and `change` writes the typed text (`browser` `runtime.modeloptions.test.mjs`)
+
+#### Scenario: Update inside a debounce
+- **WHEN** a field bound with `debounce:400`, whose signal an effect saves, gets typed text, its shard is rendered again 100 ms later keeping the field, and 300 ms pass
+- **THEN** the field is the same element with the typed text and its focus and caret, the effect is not called before the wait ends, and is called once with the typed text when it ends (`browser` `model.handover.test.mjs`)
+
+#### Scenario: Block rendered again inside a debounce
+- **WHEN** a debounced field is inside a block the browser renders again inside the wait
+- **THEN** the block's new effect is called once with the typed text when the wait ends (`browser` `model.handoverBlock.test.mjs`)
+
+#### Scenario: Two updates inside one debounce
+- **WHEN** a shard is rendered again twice inside one debounce wait
+- **THEN** the effect is called once, at the end of the original wait (`browser` `model.handover.test.mjs`)
+
+#### Scenario: An update between two keys
+- **WHEN** the visitor types, the shard is rendered again, and the visitor types again inside the new wait
+- **THEN** the effect is called once with the final text when the wait since the last key ends (`browser` `model.handover.test.mjs`)
+
+#### Scenario: A page signal bound inside the shard
+- **WHEN** the debounced field is bound to a signal of the page and an effect inside or outside the shard reads it
+- **THEN** the effect is called once with the typed text (`browser` `model.handover.test.mjs`)
+
+#### Scenario: Update that removes the field
+- **WHEN** a debounced field's shard is rendered again without the field, 100 ms into its wait
+- **THEN** the signal is written with the typed text once the update is bound, the new content's effect is called with it, once, and the wait's end writes nothing more (`browser` `model.handover.test.mjs`)
 
 #### Scenario: Field gone
-- **WHEN** a debounced field's part of the page is released after the field was removed
-- **THEN** the signal keeps its value
+- **WHEN** a debounced field's part of the page is released after the field was removed from the page
+- **THEN** the signal is not written during the release and holds the typed text after it (`browser` `runtime.modeloptions.test.mjs`)
+
+#### Scenario: An unkeyed row removed inside a debounce
+- **WHEN** a debounced field of row A in an unkeyed list holds typed text, and the update removes row A, so the morph gives its field to row B
+- **THEN** the field shows row B's value, B's signal is not written, the text is written to A's own signal, and the wait's end writes nothing more (`browser` `model.handoverTarget.test.mjs`)
+
+#### Scenario: Unkeyed rows reordered inside a debounce
+- **WHEN** an update reorders unkeyed rows A and B while A's debounced field holds typed text
+- **THEN** each field shows its row's value, A's text is written to A's own signal, whose effect is called once, and no row shows another row's text (`browser` `model.handoverTarget.test.mjs`)
+
+#### Scenario: Keyed rows reordered inside a debounce
+- **WHEN** an update reorders keyed rows A and B while A's debounced field holds typed text
+- **THEN** the field moves with its row and keeps the typed text, the effect is not called before the wait ends, and is called once with the text when it ends (`browser` `model.handoverTarget.test.mjs`)
+
+#### Scenario: A field bound to another record
+- **WHEN** a debounced field bound to record A's signal holds typed text, and the update binds the same element to record B's signal
+- **THEN** the field shows B's value, A's signal is written with the text once the update is bound, B's signal is not written, and the wait's end writes nothing more (`browser` `model.handoverTarget.test.mjs`)
+
+#### Scenario: A keyed row that is gone
+- **WHEN** a debounced field bound to a key of a list holds typed text, and the update removes that key's row, so the morph gives the field to another key's binding
+- **THEN** the field shows the other row's value, the text is dropped, the list keeps the rows the update gave, and the console shows no error in development (`browser` `model.handoverTarget.test.mjs`)
 
 ### Requirement: Visible trigger
 A `visible` trigger SHALL run its handler each time its element goes from
@@ -1353,19 +1455,46 @@ SHALL bind nothing and be reported, on the server and in the runtime alike.
 
 ### Requirement: Calls of leave handlers survive the release
 A procedure call made by a leave handler SHALL NOT be aborted when its page
-is released, and SHALL be sent with `keepalive` when its request body is at
-most 64 KiB; one the browser refuses with a `TypeError` SHALL be sent once
-more without `keepalive`. Once the page is released, the call's answer
-SHALL be ignored (no events, no `templstack:error`) and the handler SHALL
-stop there without a report; a call not sent yet SHALL NOT be sent.
+is released. It SHALL be sent with `keepalive` when its request body fits
+64 KiB less the bytes of the runtime's other `keepalive` requests under way
+(the page's lasting calls, the live connection's detach and the abort of
+direct uploads), and as an ordinary call otherwise; this SHALL be decided
+before it is sent, and a call SHALL never be sent a second time because of
+it: a `keepalive` request that fails may have reached the server. A call
+that fails while its page is still the current one (during the leave's wait,
+or when the navigation was cancelled or held) SHALL be reported as any
+failed call (`Failed()`, `templstack:error`). Once the page is released, the
+call's answer or failure SHALL be ignored (no events, no `templstack:error`,
+no console line) and the handler SHALL stop there without a report; a call
+not sent yet SHALL NOT be sent.
 
 #### Scenario: Call answered after the swap
 - **WHEN** a leave handler's call answers 5 seconds after the click and the destination was shown after 2
 - **THEN** the request is not aborted, the server completes it, and nothing of the old page reacts to the answer
 
 #### Scenario: Keepalive budget used up
-- **WHEN** the browser refuses a leave handler's `keepalive` call because other requests use up the budget
-- **THEN** the call is sent again without `keepalive`
+- **WHEN** two leave handlers of a page each call with a body of 40 KiB
+- **THEN** the first is sent with `keepalive` and the second without, each once (`browser` `navigate.leaveKeepalive.test.mjs`)
+
+#### Scenario: Budget shared with a detach
+- **WHEN** a leave handler's call has a body that fits 64 KiB alone but not beside the live connection's detach request under way
+- **THEN** the call is sent without `keepalive` (`browser` `keepalive.budget.test.mjs`)
+
+#### Scenario: Body over the budget
+- **WHEN** a leave handler's call has a body of 70 KiB
+- **THEN** it is sent once, without `keepalive` (`browser` `navigate.leaveKeepalive.test.mjs`, `navigate.leave.more.test.mjs`)
+
+#### Scenario: A keepalive call without an answer
+- **WHEN** a leave call sent with `keepalive` fails without an answer while its page is still the current one
+- **THEN** it is not sent again, its failure is reported `network`, and `Failed()` reads `network` (`browser` `navigate.leaveKeepalive.test.mjs`)
+
+#### Scenario: A keepalive call without an answer after the release
+- **WHEN** a leave call sent with `keepalive` fails without an answer after its page was released
+- **THEN** it is not sent again, and no `templstack:error`, console line or `Failed()` text results (`browser` `navigate.leaveKeepalive.test.mjs`)
+
+#### Scenario: An ordinary call without an answer
+- **WHEN** a click handler's call (not a lasting one) fails without an answer
+- **THEN** it is sent once, without `keepalive`, and fails `network` (`browser` `navigate.leaveKeepalive.test.mjs`)
 
 ### Requirement: Redirect answers to leave calls
 A redirect answer to a procedure call made by a leave handler SHALL NOT be
@@ -2030,11 +2159,12 @@ SHALL never attach.
 as `["fail"]`, the connection's `["shutdown"]` as a direct stream's
 shutdown, and a lost connection as a cut stream (`stream failed`). The
 release of the handler SHALL send one detach per task for all its released
-streams, with `keepalive`.
+streams, with `keepalive` when the request fits the runtime's keepalive
+budget (the same budget as a leave call's), and without it otherwise.
 
 #### Scenario: Release
 - **WHEN** the handlers of two attached streams are released in one task
-- **THEN** one detach request names both IDs
+- **THEN** one detach request names both IDs, sent with `keepalive` (`browser` `stream.attach.test.mjs`)
 
 ### Requirement: Planned ends restart quietly
 An attached attempt that the connection's planned end cut (its reconnect,
@@ -2300,7 +2430,7 @@ string for any other.
 - **THEN** the string is the handler's `*lang`; `null` is a nil, the handler panics as Go does and sets nothing; anything else skips the binding (`browser` `wire.optionalHandler.test.mjs`: the three tests)
 
 ### Requirement: Event for content that appeared or changed
-The runtime SHALL dispatch `templstack:content` on the page's `document` when content appeared or changed on the page, with detail `{ cause, elements }`, `elements` a list of its own, in document order, holding only elements still in the page and none inside another listed element, so that a script's `setUp(root)` over each visits every element once. It SHALL fire right after the specific event of the same moment and SHALL NOT bubble nor be cancelable. `cause` SHALL be `ready` (`elements`: the body, after `templstack:ready`), `navigate` (after `templstack:navigate`: the page region's top-level elements for a swap of the page region, the body for a swap of the body, and no event when nothing was swapped), `shard` (after `templstack:shard`, with that event's elements, and with `name` and `instance` the event of the shard names, the only cause whose detail has more than `cause` and `elements`) or `block`. The rule of the list SHALL hold for every cause: an element given twice, one that a listener of the event before moved into another listed element, and one inside another listed element SHALL NOT be listed again. The existing events SHALL be dispatched as before.
+The runtime SHALL dispatch `templstack:content` on the page's `document` when content appeared or changed on the page, with detail `{ cause, elements }`, `elements` a list of its own, in document order, holding only elements still in the page and none inside another listed element, so that a script's `setUp(root)` over each visits every element once. It SHALL fire right after the specific event of the same moment and SHALL NOT bubble nor be cancelable. `cause` SHALL be `ready` (`elements`: the body, after `templstack:ready`), `navigate` (after `templstack:navigate`: the page region's top-level elements for a swap of the page region, the body for a swap of the body, and no event when nothing was swapped), `shard` (after `templstack:shard`, with that event's elements, and with `name` and `instance` the event of the shard names, the only cause whose detail has more than `cause` and `elements`) or `block`. The rule of the list SHALL hold for every cause: an element given twice, one that a listener of the event before moved into another listed element, and one inside another listed element SHALL NOT be listed again. No event SHALL be dispatched when no element is left to list: every element removed before the event (by a listener of the event before, or by the update's later runs), a shard's answer that rendered no element (text only, or nothing), and a navigation that swapped nothing. The existing events SHALL be dispatched as before, also then.
 
 #### Scenario: Ready
 - **WHEN** the runtime has bound the page and dispatched `templstack:ready`
@@ -2341,6 +2471,30 @@ The runtime SHALL dispatch `templstack:content` on the page's `document` when co
 #### Scenario: An element given twice
 - **WHEN** the runtime announces content of cause `shard` for a list that holds an element twice and one inside another listed element, and of cause `ready` for the body with elements inside it
 - **THEN** the first lists the outer element and the later one once each, in document order, and the second lists the body alone (`contentEvent.listed.test.mjs`, "a call lists an element given twice once, and one inside another given with it not at all")
+
+#### Scenario: Every listed element removed
+- **WHEN** a listener of `templstack:shard` removes every element the event lists
+- **THEN** `templstack:shard` was dispatched as ever and no `templstack:content` follows (`browser/test/contentEvent.none.test.mjs`, "shard: every element a templstack:shard listener removed: no content event, the shard event as ever")
+
+#### Scenario: One of two listed elements removed
+- **WHEN** a listener of `templstack:shard` removes one of the two elements the event lists
+- **THEN** `templstack:content` of cause `shard` lists the other (`contentEvent.none.test.mjs`, "shard: one of two elements removed by that listener: the content event lists the other")
+
+#### Scenario: A shard's answer without an element
+- **WHEN** a shard's answer is text alone, or empty
+- **THEN** `templstack:shard` lists no element, no `templstack:content` follows, and the text is shown (`contentEvent.none.test.mjs`, "shard: an answer of text alone, no element: ..." and "shard: an empty answer: no content event")
+
+#### Scenario: An element beside text
+- **WHEN** a shard's answer is text and one element
+- **THEN** one `templstack:content` of cause `shard` lists the element (`contentEvent.none.test.mjs`, "shard: an answer of an element beside text: one content event, of the element")
+
+#### Scenario: Every cause with all elements out of the page
+- **WHEN** the runtime announces content of cause `ready`, `navigate`, `shard` or `block` for elements none of which is in the page, or for an empty list
+- **THEN** nothing is dispatched; with one element in the page and one out, the event lists the one in (`contentEvent.none.test.mjs`, "a call whose elements are all out of the page dispatches nothing, for each cause")
+
+#### Scenario: Block elements removed before the update ends
+- **WHEN** a block update's rows are all removed before it ends, and a later update adds a row
+- **THEN** the first dispatches nothing and the later one dispatches `templstack:content` of cause `block` with the row (`contentEvent.none.test.mjs`, "block: every element listed was removed before the update ends: no content event")
 
 ### Requirement: Event for blocks rendered again
 After blocks rendered again in the browser, the runtime SHALL dispatch `templstack:content` of cause `block`, once per update of the page's state and after every binding of the update ran. It SHALL list the rows of a block's loop that were added or changed or, when the markup outside rows or the whole region was rendered, the region's top-level elements alone, which hold every row; each element once, in document order, only while it is still in the page, and none inside another listed element, across the blocks of the update too. An untouched row, a removed row and an element a later run of the update removed SHALL NOT be listed. A render that changed nothing in the page SHALL dispatch nothing. A block's first run SHALL NOT report. A listener SHALL NOT start a render: what it changes on the page is not watched.
@@ -2403,3 +2557,80 @@ After blocks rendered again in the browser, the runtime SHALL dispatch `templsta
 #### Scenario: Imports table
 - **WHEN** the imports of the embedded modules are read
 - **THEN** they equal the table that lists these imports
+
+### Requirement: A zero handle reads at rest
+A procedure, stream, shard, resource or form left at its Go zero value, an
+options field a caller leaves out or a variable never assigned, SHALL read
+its state alike on the server and in the browser: `Pending()` false,
+`Failed()` and a form's `Error(field)` empty, a form's `Progress()`,
+`Sent()` and `Total()` zero. The server SHALL write such a handle `null` in a
+payload, with no form entry in the signal table; the runtime SHALL decode
+it as the zero handle, with no console error.
+
+#### Scenario: An optional shard left unset
+- **WHEN** a shared component writes `disabled?={ o.Rows.Pending() || o.Form.Pending() }` and its caller leaves `Rows` unset
+- **THEN** the server writes `null` for `Rows`, the binding binds with no console error, reads false and follows the form's state (`browser` `wire.zeroHandles.test.mjs`, `internal/coherence/blocks` `TestZeroHandleBlocksCoherence`)
+
+#### Scenario: Each state read of each kind
+- **WHEN** an expression reads `Pending()` or `Failed()` of a zero shard, procedure or resource, or `Pending()`, `Failed()`, `Error(field)`, `Progress()`, `Sent()` or `Total()` of a zero form
+- **THEN** the browser shows what the server renders (`browser` `wire.zeroHandles.test.mjs`, `ui` `TestZeroHandleStateReads`)
+
+### Requirement: Acting on a zero handle fails alike
+A zero handle's `Call`, `Each`, `Refresh` and a resource's `Get` SHALL throw
+in the browser with a message that names the method and the zero handle, as
+they panic on the server. A zero form's `Reset` and `Cancel` SHALL do
+nothing, as on the server. Placing a zero shard in a template, with
+`Component`, `Component1`, `Defer` or `Lazy`, SHALL fail the render with an
+error that names the zero shard, never a nil dereference.
+
+#### Scenario: Acting on a zero handle
+- **WHEN** a handler calls `Call` of a zero procedure, `Refresh` of a zero shard or `Get` of a zero resource
+- **THEN** it throws `templstack: Call of a zero ui.Proc: an options field or a variable left unset; …` (and the like), and no request is sent (`browser` `wire.zeroHandles.test.mjs`, `runtime.policy.test.mjs`)
+
+#### Scenario: Placing a zero shard
+- **WHEN** a template places a zero `ui.Shard0` with `Component()`, a zero `ui.Shard1` with `Component(1)`, or a zero shard with `Defer` or `Lazy`
+- **THEN** each render fails with an error containing "a zero ui.Shard was placed" (`ui` `TestZeroShardPlaced`)
+
+### Requirement: A navigation in place writes the focused field
+A navigation in place SHALL make the waiting write (`lazy`, `debounce:N`) of
+the focused field when it begins, before the page's part leaves, so the
+effects of the leaving page see what was typed, also when no `blur`
+happens (a `ui.Go` from a timer, back or forward).
+
+#### Scenario: Navigation inside a debounce
+- **WHEN** a debounced field has the focus and typed text, and a link to another page of the same layout is followed before the wait ends
+- **THEN** the region's effect that saves the field is called once with the typed text before the swap, and not again (`browser` `model.handoverNavigate.test.mjs`)
+
+### Requirement: Copying an element's text in the browser
+`ui.CopyTextOf(ref)` SHALL write to the clipboard, as `ui.CopyText` writes a
+string, what the ref's element shows when the call runs: the `value` of an
+input or a textarea as it is, else the element's text without the white
+space around it (nothing inside it is collapsed). It SHALL give true once the
+write succeeded; false for an element not in the page (also a ref whose page
+was released), when the write is refused and without `navigator.clipboard`.
+The handler SHALL go on after it either way. On the server it SHALL panic,
+as `ui.CopyText` does.
+
+#### Scenario: Text of an element
+- **WHEN** a handler copies a `<code>` whose text is `\n    https://example.test/i/42  \n  `, and a paragraph with inner markup and padding
+- **THEN** the clipboard holds `https://example.test/i/42` and the paragraph's text trimmed only at its ends (`browser` `device.copyTextOf.test.mjs`)
+
+#### Scenario: Input and textarea
+- **WHEN** a handler copies an input whose value is `  s3cret ` and a textarea
+- **THEN** the clipboard holds the values as they are, white space included (`browser` `device.copyTextOf.test.mjs`)
+
+#### Scenario: A captured ref
+- **WHEN** a handler copies a ref the render bound to an element
+- **THEN** the clipboard holds that element's trimmed text (`browser` `device.copyTextOf.test.mjs`)
+
+#### Scenario: Element not in the page
+- **WHEN** the ref's element is not in the page, or its page was released
+- **THEN** the call gives false and nothing is written (`browser` `device.copyTextOf.test.mjs`)
+
+#### Scenario: Refused write and no clipboard
+- **WHEN** the browser rejects the write, or the page has no `navigator.clipboard`
+- **THEN** the call gives false and nothing is thrown (`browser` `device.copyTextOf.test.mjs`)
+
+#### Scenario: On the server
+- **WHEN** `ui.CopyTextOf` runs on the server
+- **THEN** it panics, naming `ui.CopyTextOf` and that it runs in the browser only (`ui` `TestCopyTextOfPanicsOnTheServer`)

@@ -68,7 +68,7 @@ So does an `rx.ElementRef`, which belongs to the render that made it:
 `ui: shard "NAME": argument 1 has type rx.ElementRef, which cannot travel
 between browser and server`. To act on an element of the page around the shard,
 a handler in the shard finds it by its id, or dispatches an event the page
-listens to (`docs/refs.md`, `docs/reactivity.md`):
+listens to (`docs/refs.md`, `docs/handlers.md`):
 
 ```templ
 <button { on.Click(func() { ElementByID("confirmDialog").ShowModal() })... }>Delete</button>
@@ -238,7 +238,12 @@ options.
   moved, a write to a `State` made per row lands on the row now at that
   position. Keep a row's state in the list's signal, bound with `BindAt`
   (`docs/forms.md`, "Rows"), and write it by the row's key, or refresh the
-  shard from the procedure (`cx.Refresh`). `templstack generate` warns at a
+  shard from the procedure (`cx.Refresh`). Waiting text does the same: a
+  row's field bound with `Debounce` whose row an update inside the wait
+  removes or moves writes its text to the state at that position, which may
+  now be another row's. Bind state that belongs to a record as the record's
+  field (`BindAt(rows, key, field)`), which follows the key.
+  `templstack generate` warns at a
   `Set` after a wait on a `State` declared inside a `for` of the same
   template (`shown is set after the handler waited ...`): some path of the
   handler runs that write after a wait (a procedure call, a stream,
@@ -253,7 +258,9 @@ options.
   `on.SizeChange` and `on.Interval`, which the new content runs again
   (their call's flash, emitted events and failure are still announced), and
   `on.Leave`; a debounced or throttled run that has not started yet is
-  dropped by the render. Leaving the page stops every handler at its next
+  dropped by the render. What must not be lost is a value: bind it
+  (`Bind(s, Debounce(d))`) and act in an `Effect`: a waiting write survives
+  the update. Leaving the page stops every handler at its next
   wait, a call's or `ui.CopyText`'s: a navigation in place, and a refresh of
   the page in place (`ui.RefreshPage()`, `cx.RefreshPage()`) too
   (`examples/live`, `/plans`).
@@ -320,9 +327,11 @@ A slow part (a report, a call to another service) need not hold the page:
   render again with the current arguments. The answer replaces the fallback
   through the update in place. A signal change before the answer supersedes
   the load, as any request.
-- `results.Pending()` is true while it loads. A failed load keeps the fallback,
-  reports once in the console and sets `results.Failed()`; nothing retries on
-  its own: the next change of a signal argument or `results.Refresh()` does.
+- `results.Pending()` is true while it loads. A load that got no answer is
+  sent again as any shard request is (Request state); a load that still
+  fails keeps the fallback, reports once in the console and sets
+  `results.Failed()`; then the next change of a signal argument or
+  `results.Refresh()` asks again.
 - Inside a shard's render again, including a deferred shard's own load,
   `Defer` renders like `Component`: no fallback flashes over loaded content and
   no chain of requests follows. The fallback still renders there, into
@@ -493,6 +502,20 @@ answer keeps it true until the destination is shown or its load starts.
 response` (an answer that is not HTML), or `too large` (a request the browser
 did not send because it exceeds the server's limits, see Limits today). A
 successful render clears it; starting or superseding a request does not.
+
+A request that got no answer at all (its fetch failed: the network dropped,
+or Chrome's `net::ERR_NETWORK_CHANGED` when an interface of the machine gains
+or loses an address) is sent again by the runtime after 100 ms, then 200,
+400, 800 and 1600 ms (about 3 s in all), each time while it is still the
+latest request of the instance and the instance is on the page: a newer
+request or a release drops the retry. Meanwhile `Pending()` stays true,
+`Failed()` keeps its value, and nothing is reported. Once the last retry gets
+no answer either, the request fails as above: `network`, one console line,
+`templstack:error`. An answer of any status is not sent again, nor is a
+request the runtime aborted. A live shard that failed asks again when the
+live connection delivers a frame of it or opens again, and when the browser
+reports `online`; a polled one at its next poll.
+
 An instance of a shard a procedure or form declares with `ui.Refreshes` is
 pending from the moment the call or submission is sent until its inline
 content is shown, or at once when the answer brings none for it.
@@ -739,7 +762,8 @@ package created it in a program without route trees (in a program with trees a
 declaration that belongs to no tree is served by no handler and answers as an
 unknown name: `docs/trees.md`, What a handler serves), a panic at start-up for
 code of two different chains. The
-request checks (404, 405, 403, 415) run before the middleware, the body after
+request checks (403 for a request from another site, then 405, 403, 415, and 404
+for an unknown name) run before the middleware, the body after
 it. On a render again the shard's components see the shard request the
 middleware handed on, with its values, through `ctx` and `ui.Request(ctx)`;
 placed in a page, they see the page's request. A redirect the middleware

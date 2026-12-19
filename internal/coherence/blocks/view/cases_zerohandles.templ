@@ -1,0 +1,43 @@
+package view
+
+import (
+	"github.com/yspoof/templstack/ui"
+	. "github.com/yspoof/templstack/rx"
+)
+
+// BusyOptions are the options of busyOptions, a shared component: Rows and
+// Quote are optional, read only for their state; a caller without rows
+// leaves the field at its zero value. A struct that holds handles is no
+// value the browser builds: the component is rendered by the server, its
+// bindings by the browser.
+type BusyOptions struct {
+	Form  ui.Form[Signup]
+	Rows  ui.Shard0
+	Save  ui.Proc1[string, string]
+	Quote ui.Resource0[int]
+	Label string
+}
+
+// ZeroHandles places busyOptions with Rows and Quote left unset, then a
+// block that places busyRow, a shared component that takes the handles it
+// reads, with each set and with each left at its zero value (noSignups,
+// noShard, noRename, noQuote): a zero handle reads as nothing pending,
+// nothing failed, no error and no progress, in the block the browser
+// renders as on the server.
+templ ZeroHandles(s string) {
+	{{ shown := State(ctx, true) }}
+	@busyOptions(BusyOptions{Form: Signups, Save: Rename, Label: s})
+	if shown.Get() {
+		@busyRow(Signups, panelShard, Rename, noQuote, s)
+		@busyRow(noSignups, noShard, noRename, noQuote, s)
+	}
+}
+
+templ busyOptions(o BusyOptions) {
+	<button type="button" disabled?={ o.Form.Pending() || o.Rows.Pending() || o.Save.Pending() || o.Quote.Pending() }>{ o.Label }</button>
+}
+
+templ busyRow(f ui.Form[Signup], sh ui.Shard0, p ui.Proc1[string, string], q ui.Resource0[int], s string) {
+	<button type="button" disabled?={ f.Pending() || sh.Pending() || p.Pending() || q.Pending() }>{ s }</button>
+	<p title={ f.Failed() + sh.Failed() + p.Failed() + q.Failed() }>{ f.Error("") }|{ f.Error("Email") }|{ f.Progress() }|{ f.Sent() }|{ f.Total() }</p>
+}

@@ -18,6 +18,7 @@ var deviceCalls map[string]func(*translator, *ast.CallExpr) string
 func init() {
 	deviceCalls = map[string]func(*translator, *ast.CallExpr) string{
 		"CopyText":       (*translator).copyText,
+		"CopyTextOf":     (*translator).copyText,
 		"After":          (*translator).after,
 		"AfterKeyed":     (*translator).afterKeyed,
 		"Vibrate":        (*translator).vibrate,
@@ -39,18 +40,23 @@ func (t *translator) deviceCall(c *ast.CallExpr, obj types.Object) (string, bool
 	return deviceCalls[fn.Name()](t, c), true
 }
 
-// copyText translates ui.CopyText(text) to $.copyText(run$, text). The
-// browser waits for the clipboard, as for a procedure: the root literal
-// becomes async, and a nested literal cannot wait. The run stops the code
-// after the wait when its page was left meanwhile (browser/device.js
-// awaitRun).
+// copyText translates ui.CopyText(text) to $.copyText(run$, text), and
+// ui.CopyTextOf(r) to $.copyText(run$, r) with the ref's object (refValue),
+// whose element's text the browser reads. The browser waits for the
+// clipboard, as for a procedure: the root literal becomes async, and a
+// nested literal cannot wait. The run stops the code after the wait when
+// its page was left meanwhile (browser/device.js awaitRun).
 func (t *translator) copyText(c *ast.CallExpr) string {
+	name := t.callee(ast.Unparen(c.Fun)).Name()
 	if t.literals > 1 {
-		t.reject(c.Pos(), "calling ui.CopyText in a nested function literal")
+		t.reject(c.Pos(), "calling ui."+name+" in a nested function literal")
 		return ""
 	}
 	t.async = true
 	t.run = true
+	if name == "CopyTextOf" {
+		return "(await $.copyText(" + runParam + ", " + t.refValue(c.Args[0]) + "))"
+	}
 	return "(await $.copyText(" + runParam + ", " + t.args(c.Args) + "))"
 }
 
@@ -168,8 +174,9 @@ func (t *translator) deviceRoot(c *ast.CallExpr, name string) bool {
 	return false
 }
 
-// isCopyText reports a call of ui.CopyText, which the browser awaits.
+// isCopyText reports a call of ui.CopyText or ui.CopyTextOf, which the
+// browser awaits.
 func (t *translator) isCopyText(c *ast.CallExpr) bool {
 	fn, ok := t.callee(ast.Unparen(c.Fun)).(*types.Func)
-	return ok && inPackage(fn, uiPath, "CopyText")
+	return ok && inPackage(fn, uiPath, "CopyText", "CopyTextOf")
 }

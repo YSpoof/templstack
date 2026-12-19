@@ -280,9 +280,10 @@ test("drop: an effect function whose call is dropped stops quietly", async (t) =
   assert.deepEqual(errors, []);
 });
 
-// Scenario "Unknown policy", and the other malformed entries.
+// Scenario "Unknown policy", and the other malformed entries. null is the
+// zero procedure, below.
 test("a procedure entry of another form skips its binding", async (t) => {
-  for (const entry of [["p", "overlap"], ["p"], ["p", "drop", 1], ["", "drop"], [1, "drop"], ["p", "Drop"], "", 1, null, { name: "p" }]) {
+  for (const entry of [["p", "overlap"], ["p"], ["p", "drop", 1], ["", "drop"], [1, "drop"], ["p", "Drop"], "", 1, { name: "p" }]) {
     const { errors, click, requests } = page(t, entry);
     click();
     await settle();
@@ -290,6 +291,19 @@ test("a procedure entry of another form skips its binding", async (t) => {
     assert.ok(errors.length >= 1 && String(errors[0][0]).includes("skipped"), JSON.stringify(entry));
     assert.throws(() => procedureEntry(entry), /procedure expected/);
   }
+});
+
+// A procedure left at its zero value (null, wire.zeroHandles.test.mjs):
+// its state binds, at rest, and a call sends nothing and fails, naming it.
+test("a zero procedure's state binds and its call fails, naming it", async (t) => {
+  const { errors, click, requests, pending, failed } = page(t, null);
+  assert.deepEqual(errors, []);
+  click();
+  await settle();
+  assert.equal(requests.length, 0);
+  assert.equal(pending.textContent, "false");
+  assert.equal(failed.textContent, "");
+  assert.ok(errors.length >= 1 && errors.flat().some((e) => String(e?.message ?? e).includes("Call of a zero ui.Proc")), JSON.stringify(errors.map(String)));
 });
 
 // The name is the last segment of the call's address: one outside the

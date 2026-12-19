@@ -131,7 +131,10 @@ cannot use (func(e Event) literal) (value of type func(e rx.Event)) as func() va
 flash of an answer that does not navigate (a redirect's is rendered with
 `ui.Flashed`); `on.Failure` for a failed call, shard request, stream read or
 form submission, not a 422 with field errors. Fields: `docs/expressions.md`,
-Handlers of a flash or a failure.
+Handlers of a flash or a failure. A `templstack:flash` that a page script
+dispatches on the document reaches no `on.Flash` handler: the runtime calls
+them itself, not through the event, so a script can neither forge nor
+replay a flash.
 
 - They run after the request's bookkeeping and the document's listeners,
   once per announcement each, in registration order; one that throws stops

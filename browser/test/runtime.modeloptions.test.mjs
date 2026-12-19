@@ -97,26 +97,29 @@ test("the field's form flushes the waiting write on submit, in the capture phase
   assert.equal(signals.get("0").get(), "ab");
 });
 
-// A released part writes its field's waiting write while the field is
-// still in the page (a shard rendered again morphs it and keeps it), and
-// drops it once the field is gone.
-test("a waiting write is made on release while the field is in the page, dropped once it is gone", (t) => {
+// A released part's waiting write no new binding of the field takes over is
+// made once the release is done (an update binds its new content in the
+// same task), whether or not the field is still in the page.
+test("a waiting write no binding takes over is made after the release, also once the field is gone", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  for (const [connected, want] of [[true, "ab"], [false, "a"]]) {
+  for (const connected of [true, false]) {
     const el = h("input", bound([text], "debounce:300"));
     const doc = makeDocument(el);
     const page = start(doc, {});
     el.typeInto("ab", 2);
     if (!connected) doc.removeChild(el);
     page.dispose();
+    assert.equal(page.signals.get("0").get(), "a", `connected ${connected}: not during the release`);
+    await settle();
+    assert.equal(page.signals.get("0").get(), "ab", `connected ${connected}`);
     t.mock.timers.tick(1000);
-    assert.equal(page.signals.get("0").get(), want, `connected ${connected}`);
+    assert.equal(page.signals.get("0").get(), "ab", `connected ${connected}`);
   }
 });
 
 // The fake server renders the field from the value the request carries, as
-// the server does: the first request still carries "a", the follow-up for
-// the kept signal carries "ab".
+// the server does: the request carries "a". The field's new binding takes
+// the waiting write over: it is made on change, as before the update.
 test("a shard rendered again keeps what was typed in its lazy field", async () => {
   const content = (value) => [h("input", bound([["1:0", "t", value]], "lazy"))];
   const { fetch } = fakeFetch((r) => [200, "text/html; charset=utf-8", `<p>${r.body.signals["1:0"][1]}</p>`]);
@@ -130,6 +133,8 @@ test("a shard rendered again keeps what was typed in its lazy field", async () =
   await settle();
   assert.equal(doc.querySelector("input"), field, "the field is kept");
   assert.equal(field.value, "ab");
+  assert.equal(owner.signals.get('"1:0"').get(), "a", "the write still waits");
+  field.dispatch("change");
   assert.equal(owner.signals.get('"1:0"').get(), "ab");
 });
 

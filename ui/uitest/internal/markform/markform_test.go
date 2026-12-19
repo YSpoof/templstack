@@ -54,11 +54,11 @@ func TestMarkedFormPagePosts(t *testing.T) {
 // a page marked //templstack:server has none, as no browser render copies
 // them: the marked tree has no forms file.
 func TestMarkedFormPageForms(t *testing.T) {
-	content, err := os.ReadFile("plain/templstack_forms_templ.go")
+	content, err := os.ReadFile("plain/forms_templstack.go")
 	if err != nil || !regexp.MustCompile(`"github.com/yspoof/templstack/ui/uitest/internal/markform/plain.Home": "[0-9a-f]{8}"`).Match(content) {
 		t.Errorf("plain: %v\n%s", err, content)
 	}
-	if _, err := os.Stat("marked/templstack_forms_templ.go"); !os.IsNotExist(err) {
+	if _, err := os.Stat("marked/forms_templstack.go"); !os.IsNotExist(err) {
 		t.Errorf("marked has a forms file: %v", err)
 	}
 }

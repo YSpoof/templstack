@@ -44,11 +44,13 @@ func Bind[T ~string | ~bool | ~int | ~float64](s Signal[T], options ...BindOptio
 // options and parse rules are Bind's for a signal of the field's type. A
 // write replaces that one row in a new slice and sets the signal. A key that
 // no row has shows the field's zero value, and what is written to it is
-// dropped. The server writes the field's state from the row, as Bind does.
-// The field name is a constant in a template; code that passes a variable
-// must not take it from the visitor. `templstack generate` rewrites BindAt
-// to ref.BindAtRef and checks a constant field name against the row type;
-// unrewritten it fails the render.
+// dropped. The server writes the field's state from the row, as Bind does:
+// value or checked; on a textarea and a select nothing, so write the content
+// between the textarea's tags or selected on the matching option yourself,
+// from the row's value. The field name is a constant in a template; code
+// that passes a variable must not take it from the visitor. `templstack
+// generate` rewrites BindAt to ref.BindAtRef and checks a constant field
+// name against the row type; unrewritten it fails the render.
 func BindAt[R any, K ~int | ~string](rows Signal[[]R], key K, field string, options ...BindOption) templ.Attributer {
 	return unrewritten("rx.BindAt")
 }
@@ -60,10 +62,12 @@ func BindAt[R any, K ~int | ~string](rows Signal[[]R], key K, field string, opti
 // float64. Elements, options and parse rules are Bind's for a signal of the
 // field's type. A write sets the signal to a copy of the struct with that
 // one field changed. The server writes the field's state from the struct,
-// as Bind does. The field name is a constant in a template; code that passes
-// a variable must not take it from the visitor. `templstack generate`
-// rewrites BindField to ref.BindFieldRef and checks a constant field name
-// against the struct type; unrewritten it fails the render.
+// as Bind does: on a textarea and a select nothing, so write their initial
+// state yourself, from the struct's field. The field name is a constant in
+// a template; code that passes a variable must not take it from the
+// visitor. `templstack generate` rewrites BindField to ref.BindFieldRef and
+// checks a constant field name against the struct type; unrewritten it
+// fails the render.
 func BindField[T any](s Signal[T], field string, options ...BindOption) templ.Attributer {
 	return unrewritten("rx.BindField")
 }

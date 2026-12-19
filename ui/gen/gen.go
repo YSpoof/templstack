@@ -63,7 +63,7 @@ func RegisterUses(key string, uses map[int][]string, fingerprints map[string]str
 // RegisterForms records the fingerprint of the browser forms of each
 // component of one generated package, by qualified name (import path, dot,
 // name), which RegisterUses checks for the files of other packages that
-// copied them. The package's templstack_forms_templ.go calls it from init.
+// copied them. The package's forms_templstack.go calls it from init.
 func RegisterForms(fingerprints map[string]string) { link.RegisterForms(fingerprints) }
 
 // RegisterPasswords records, by the type of a form's input, the paths of
@@ -351,7 +351,7 @@ var handles struct {
 // shards of one generated package that the browser forms of its components
 // read, by qualified name (import path, dot, variable name), each as a
 // pointer to its variable, for Handle, which reads it: an init of a later
-// file of the package may assign it. The package's templstack_forms_templ.go
+// file of the package may assign it. The package's forms_templstack.go
 // calls it from init. A name registered again with another variable
 // panics: only the package itself registers its handles.
 func RegisterHandles(byName map[string]any) {

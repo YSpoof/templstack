@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/a-h/templ/parser/v2"
 
@@ -18,7 +19,7 @@ import (
 )
 
 // Handles of storage signals (docs/storedstate.md): a package declares
-// var Playing = rx.NewMemory(KEY, INITIAL) once, and a template declares
+// var Playing = rx.NewMemoryState(KEY, INITIAL) once, and a template declares
 // the signal with {{ playing := Playing.Use(ctx) }}, or kit.Playing.Use(ctx)
 // for a handle of another package of the module. The handle lowers to the
 // direct call, Memory(ctx, KEY, INITIAL): the generator reads its
@@ -32,15 +33,15 @@ import (
 
 // storedConstructors are the constructors of package rx that make a
 // handle, each with the direct call it lowers to.
-var storedConstructors = map[string]string{"NewMemory": "Memory", "NewLocal": "LocalStorage", "NewSession": "SessionStorage"}
+var storedConstructors = map[string]string{"NewMemoryState": "Memory", "NewLocalState": "LocalStorage", "NewSessionState": "SessionStorage"}
 
 // The errors at a handle's use (%s its function as written, then the place
 // of its declaration), and the stop of a handle the generator cannot read
 // (%s its function as written).
 const (
-	storedKeyRule  = "%s: the key of the handle at %s is not a constant string by the storage key rule: an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack"
+	storedKeyConst = "%s: the key of the handle at %s is not a constant string: declare the handle with a constant key"
 	storedInitial  = "%s: the initial value of the handle at %s is not a constant or a literal built of constants, which a page's view writes as the server renders it: declare the handle with one, such as \"\", 0, false or []string{}, and set the value in an event handler or an Effect"
-	stopStoredRead = "%s: the generator cannot read this handle's declaration: declare it once in this module, var NAME = rx.NewMemory(KEY, INITIAL) (or NewLocal, NewSession), assigned nowhere else, and write {{ x := NAME.Use(ctx) }}"
+	stopStoredRead = "%s: the generator cannot read this handle's declaration: declare it once in this module, var NAME = rx.NewMemoryState(KEY, INITIAL) (or NewLocalState, NewSessionState), assigned nowhere else, and write {{ x := NAME.Use(ctx) }}"
 )
 
 // storedHandle is the handle that X.Use(ctx) uses, as its declaration
@@ -55,7 +56,7 @@ type storedHandle struct {
 }
 
 // isStoredUse reports whether x calls the method Use of a handle,
-// rx.Stored.
+// rx.StoredHandle.
 func isStoredUse(info *types.Info, x ast.Expr) bool {
 	call, ok := ast.Unparen(x).(*ast.CallExpr)
 	if !ok {
@@ -66,7 +67,7 @@ func isStoredUse(info *types.Info, x ast.Expr) bool {
 		return false
 	}
 	s := info.Selections[sel]
-	return s != nil && s.Kind() == types.MethodVal && s.Obj().Name() == "Use" && isNamed(s.Recv(), rxPath, "Stored")
+	return s != nil && s.Kind() == types.MethodVal && s.Obj().Name() == "Use" && isNamed(s.Recv(), rxPath, "StoredHandle")
 }
 
 // storedUse returns the handle x uses, or nil when x calls no Use of a
@@ -94,25 +95,56 @@ func (r *rewriter) storedUse(x ast.Expr) *storedHandle {
 		return h
 	}
 	ctor := site.declaredCall(w)
-	if ctor == nil || len(ctor.Args) != 2 || !isFuncCall(site.info, ctor, rxPath, "NewMemory", "NewLocal", "NewSession") {
+	if ctor == nil || len(ctor.Args) != 2 || !isFuncCall(site.info, ctor, rxPath, "NewMemoryState", "NewLocalState", "NewSessionState") {
 		return h
 	}
 	h.stop, h.at = "", ctor.Pos()
 	h.name = storedConstructors[funcOf(site.info, ctor).Name()]
 	place := r.placeOf(ctor.Pos())
-	if k := site.info.Types[ctor.Args[0]].Value; k != nil && k.Kind() == constant.String && render.ValidStorageKey(constant.StringVal(k)) {
-		h.key = constant.StringVal(k)
-		h.keyJS, _ = constantJS(r.pkg.Fset, site, ctor.Args[0])
-	} else {
-		h.err = fmt.Sprintf(storedKeyRule, written, place)
+	k := site.info.Types[ctor.Args[0]].Value
+	if k == nil || k.Kind() != constant.String {
+		h.err = fmt.Sprintf(storedKeyConst, written, place)
 		return h
 	}
+	h.key = constant.StringVal(k)
+	if h.err = storageKeyError(fmt.Sprintf("%s: the key %q of the handle at %s", written, h.key, place), h.key); h.err != "" {
+		return h
+	}
+	h.keyJS, _ = constantJS(r.pkg.Fset, site, ctor.Args[0])
 	initial, ok := constantJS(r.pkg.Fset, site, ctor.Args[1])
 	if !ok {
 		h.err = fmt.Sprintf(storedInitial, written, place)
 	}
 	h.initial = initial
 	return h
+}
+
+// storageKeyError returns the error of key, a constant, by the storage key
+// rule (render.ValidStorageKey), naming the part of it that breaks the rule,
+// with subject naming the key; "" for a key the rule accepts.
+func storageKeyError(subject, key string) string {
+	if render.ValidStorageKey(key) {
+		return ""
+	}
+	first, _ := utf8.DecodeRuneInString(key)
+	outside := strings.IndexFunc(key, func(r rune) bool {
+		return !('a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || '0' <= r && r <= '9' || strings.ContainsRune("._-:", r))
+	})
+	var part string
+	switch {
+	case key == "":
+		part = "it is empty"
+	case len(key) > 64:
+		part = fmt.Sprintf("it is %d bytes long", len(key))
+	case !('a' <= first && first <= 'z' || 'A' <= first && first <= 'Z'):
+		part = fmt.Sprintf("it starts with %q", string(first))
+	case outside >= 0:
+		r, _ := utf8.DecodeRuneInString(key[outside:])
+		part = fmt.Sprintf("it holds %q", string(r))
+	default:
+		part = fmt.Sprintf("it starts with %q", key[:len("templstack")])
+	}
+	return subject + " is not an ASCII letter followed by ASCII letters, digits, ., _, - and :, at most 64 bytes, not starting with templstack: " + part
 }
 
 // storedDeclaration writes the declaration of obj that h lowers to, as

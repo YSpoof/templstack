@@ -71,7 +71,9 @@ Not kept, the server's value shows instead:
   purpose;
 - state that handlers set: set it again, or keep it in the address with
   `Query` or on the server. Open dialogs and popovers are the exception
-  (above), not the signals that follow them. A dialog closed before the new
+  (above), not the signals that follow them; one the new page renders
+  `hidden` (a toast whose state went back to its start) is not opened
+  again. A dialog closed before the new
   page arrives stays closed: call `dialog.Close()` right after the call that
   refreshes (`save.Call(x); dialog.Close()`). After a second call it may
   never run: the page that arrives first ends the handler, and the dialog

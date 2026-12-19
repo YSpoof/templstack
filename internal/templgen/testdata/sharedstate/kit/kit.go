@@ -9,8 +9,8 @@ import "github.com/yspoof/templstack/rx"
 const Silence = ""
 
 // Playing is the track that plays, in the document's memory.
-var Playing = rx.NewMemory("playing", Silence)
+var Playing = rx.NewMemoryState("playing", Silence)
 
 // Tags are the tags the visitor picked, kept across visits: a literal
 // built of constants.
-var Tags = rx.NewLocal("tags", []string{"new", Silence})
+var Tags = rx.NewLocalState("tags", []string{"new", Silence})

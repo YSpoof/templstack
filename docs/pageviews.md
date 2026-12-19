@@ -144,7 +144,7 @@ middleware of the page's chain that changes the visitor for the rest of the
 request (a rotated session token) calls `ui.AnswerWithPage(r.Context())`
 before `next`: the navigation is answered with the page, as its `GET`
 navigation, whose render reads with that context, at the cost of one server
-render (`docs/middleware.md`, How often a middleware runs).
+render (`docs/middlewareruns.md`, How often a middleware runs).
 
 A guard of the page's chain that refuses a view navigation with a plain
 answer (`http.NotFound`, a 401 or 403) gives the runtime no page of its
@@ -253,7 +253,7 @@ takes each such handle as a hidden parameter after the builder, and every
 caller passes it: a block or a view of the same package captures the
 variable by name (`BlockOpen(..., save)`); one of another package names it
 through the registry the component's package fills from init,
-`templstackui.Handle("PKGPATH.listen")` (templstack_forms_templ.go,
+`templstackui.Handle("PKGPATH.listen")` (forms_templstack.go,
 `RegisterHandles`), so an unexported handle needs no import. A handle's
 name is public already (it is an endpoint). A component of a package
 behind middleware that guards code is refused where the middleware does
@@ -400,7 +400,7 @@ middleware (`examples/statuses/staff` and `TestStaffRoomMarkupIsPublicCode`;
 `docs/layouts.md`, "A guard written in a layout"). It holds the markup of the
 components it calls too: a component of a package whose code middleware
 guards, with markers or without, keeps the page without a view unless the
-view is served through that middleware (`docs/middleware.md`, class
+view is served through that middleware (`docs/middlewarecode.md`, class
 `guardedCode`); mark such a page `//templstack:server`, or move the component.
 
 A read a view lists is an endpoint all the same: every visitor its package's
@@ -426,7 +426,7 @@ None of the page words is a guard:
   whoever passes the shard's middleware asks for it with any arguments.
 - A view outside guarded middleware is named by its content and cached for a
   year (`public, immutable`): guarding the page in a later deploy takes back
-  no copy (`docs/middleware.md`, "Published code stays published").
+  no copy (`docs/middlewarecode.md`, "Published code stays published").
 
 While the browser renders views, a page carries in its table (member `d`) the
 descriptor of every form its view reaches: the form's name, its upload
@@ -445,7 +445,7 @@ and no token. A form's name and shape are public to every visitor of a page
 whose view can reach it; its values are not. A form whose existence must stay
 private belongs to a package behind guarded middleware: a page outside that
 middleware gets neither its descriptor (`TestViewFormDescriptorNeedsPlacement`)
-nor a view that uses its code (class `guardedCode`, `docs/middleware.md`;
+nor a view that uses its code (class `guardedCode`, `docs/middlewarecode.md`;
 a guard written in a layout does not cover the view module, `docs/layouts.md`).
 
 Member `o` of a 422 page leaves out file fields, stored file fields, the fields named in

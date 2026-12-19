@@ -11,7 +11,7 @@ import (
 // in that request. A middleware may run more than once in one request:
 // for the page and again behind the chain of each resource a page data
 // request, a view navigation or a mutation's answer reads, and at a live
-// connection for each live item (docs/middleware.md, "How often a
+// connection for each live item (docs/middlewareruns.md, "How often a
 // middleware runs"). A middleware with a side effect, such as refreshing
 // an expired access token at an identity provider, does it in fn: every
 // later run of every chain of the request gets the kept result without

@@ -292,9 +292,14 @@ func Fingerprint(source string) string {
 }
 
 // FormsFile is the generated file of a package that registers the
-// fingerprint of the forms of its components (formsRegistration). No
-// template may be named templstack_forms.templ.
-const FormsFile = "templstack_forms" + OutputSuffix
+// fingerprint of the forms of its components (formsRegistration), with
+// Header. It was named templstack_forms_templ.go before, a name templ's own
+// command deletes as the output of a missing template: the stale sweep
+// (Stale) removes a file of the old name with the header, as it removes the
+// output of any template that is gone, so an application generated then
+// needs no step of its own. A template named templstack_forms.templ would
+// own that name again; it is an ordinary template.
+const FormsFile = "forms_templstack.go"
 
 // formPrint returns the fingerprint of the forms of the component
 // qualified as keepForms kept them, a block's and a view's, of the

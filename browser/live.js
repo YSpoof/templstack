@@ -19,8 +19,8 @@
 import { detailFits, documentOf, emitOn, isAppEvent } from "./appEvents.js";
 import { get, listen, precedes, removeAttribute, setAttribute } from "./dom.js";
 import { sendNames, takeNames } from "./liveNames.js";
-import { backoff, boundLimits, cappedWait, connIdForm, earlyGap, lasting, lostFirst, namesWait, refusals, retryAfter, shutdownSpread, silence } from "./liveRetry.js";
-import { post } from "./procedure.js";
+import { askAgain, backoff, boundLimits, cappedWait, connIdForm, earlyGap, lasting, lostFirst, namesWait, refusals, retryAfter, shutdownSpread, silence } from "./liveRetry.js";
+import { keepaliveTake, post } from "./procedure.js";
 import { onServerAnswer } from "./stale.js";
 import { streamLimits } from "./stream.js";
 import { shardState } from "./wire.js";
@@ -61,6 +61,7 @@ const stateAttribute = "data-templstack-live";
 const sessionHeader = "X-Templstack-Live";
 
 const utf8 = new TextEncoder();
+
 const registries = new WeakMap(); // document -> registry
 
 /**
@@ -69,12 +70,12 @@ const registries = new WeakMap(); // document -> registry
  * released. pushed(done) renders it again for a frame and calls done when
  * the request it caused ended (at once when it sent none). It returns the
  * instance, { gen, failed }: gen the generation it holds, which a refresh
- * frame and a page swap (region.js) set; failed() whether its last request
- * failed.
+ * frame and a page swap (region.js) set; failed() the text its last request
+ * failed with (what Failed() reads), "" for none.
  */
 export const joinLive = (ctx, start, name, gen, pushed) => {
   const state = shardState(name, ctx); // what the shard's Failed() reads
-  const instance = { start, name, gen, pushed, failed: () => state.failed() !== "" };
+  const instance = { start, name, gen, pushed, failed: () => state.failed() };
   registryOf(start)?.join(ctx, instance);
   return instance;
 };
@@ -141,6 +142,7 @@ const liveRegistry = (doc) => {
   let asked = false; // the last end was a reconnect, with no frame after an open one since
   let reached = false; // the last attempt got an HTTP answer
   let warned = false; // a warning was written since the last open
+  let remade = false; // the session changed since the last open (remake)
   const reportedDrops = new Set();
   let cutReported = false;
   const routes = new Map(); // attached stream id -> its route (liveStreams.js)
@@ -285,10 +287,12 @@ const liveRegistry = (doc) => {
   /**
    * remake makes the connection again for an answer that started or ended
    * the session: the server keeps the audience a connection started with.
-   * Names refused before are tried again. A hidden page, or one waiting
-   * after a loss, connects with the new session anyway when it does.
+   * Names refused before are tried again, and the first open after it asks
+   * every failed member again. A hidden page, or one waiting after a loss,
+   * connects with the new session anyway when it does.
    */
   const remake = () => {
+    remade = true;
     const refused = refusedKey !== null;
     refusedKey = null;
     if (conn === null && !refused) return;
@@ -439,8 +443,11 @@ const liveRegistry = (doc) => {
    * open reads the first frame, ["open", [KEPT...], [EVENTS...], BOUND,
    * CONN], and [RESOURCES...] after it when the page listed resources:
    * "refused" when it keeps nothing, else null. Every member that failed
-   * asks again: a server that kept running sends no frame for what failed
-   * while the connection was lost.
+   * so that asking again may change it (askAgain) asks again: a server that
+   * kept running sends no frame for what failed
+   * while the connection was lost. The first open after the session
+   * changed (remake) asks every failed member again, a final status too:
+   * the visitor is someone else now.
    */
   const open = (mine, line, listed) => {
     const [kind, kept, events, named, id, ...rest] = Array.isArray(line) ? line : [];
@@ -448,8 +455,11 @@ const liveRegistry = (doc) => {
     mine.id = id;
     if (keep(mine, kept, events, named, listed, rest[0])) return "refused";
     show("open");
+    const everyFailed = remade;
+    remade = false;
     for (const member of members()) {
-      if (member.failed()) push(member);
+      const failed = member.failed();
+      if (everyFailed ? failed !== "" : askAgain(failed)) push(member);
     }
     // Every end of a connection aborts it.
     const lasted = setTimeout(() => (lostWaits = 0), lasting);
@@ -617,21 +627,40 @@ const liveRegistry = (doc) => {
     hurry();
     decide();
   };
+  /**
+   * online hurries a wait after a loss; while the connection is open, each
+   * member whose last request failed so that asking again may change it
+   * (askAgain) asks again: its retries
+   * (shardTiming.js reread) gave up before the network came back, and the
+   * server sends no frame for it.
+   */
+  const online = () => {
+    hurry();
+    if (conn === null || conn.id === null) return;
+    for (const member of members()) {
+      if (askAgain(member.failed())) push(member);
+    }
+  };
   if (view !== null) {
     listen(view, "pagehide", () => close("hidden"));
     listen(view, "pageshow", visibilityChanged);
-    listen(view, "online", hurry);
+    listen(view, "online", online);
     onServerAnswer(view, answered);
   }
   listen(doc, "visibilitychange", visibilityChanged);
 
   /**
    * flushDetaches sends the detaches of a task, one request per
-   * connection, with keepalive: the page may be leaving.
+   * connection, with keepalive when it fits the budget (keepaliveTake): the
+   * page may be leaving.
    */
   const flushDetaches = () => {
     for (const [id, streams] of detaching) {
-      post(fetch, detachPath, JSON.stringify({ conn: id, streams: [...streams] }), undefined, true).catch(() => {});
+      const text = JSON.stringify({ conn: id, streams: [...streams] });
+      const release = keepaliveTake(text);
+      post(fetch, detachPath, text, undefined, release !== null)
+        .catch(() => {})
+        .finally(() => release?.());
     }
     detaching.clear();
   };

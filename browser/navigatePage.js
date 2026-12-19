@@ -27,6 +27,7 @@ import { navigationMarked } from "./busy.js";
 import { createLeave } from "./leave.js";
 import { loadAsDocument } from "./navigateDocument.js";
 import { within } from "./reactive.js";
+import { pendingWrites } from "./handlers.js";
 import { checkDestination, differsOnlyInFragment, followsInPlace, movesWithinPage, fragmentId, isPageList, matchesPage, namesViews, prefetches, shouldHandle } from "./navigateRules.js";
 
 export { copiesAttribute, headMarker, pendingAttribute, swapPage } from "./navigateSwap.js";
@@ -398,6 +399,9 @@ export const createPages = (document, startPage, driver, patterns, { views: view
   let askLayouts = false;
   let pendingTimer = null;
   const begin = (link, url) => {
+    // The focused field's waiting write (Lazy, Debounce) is made now, so
+    // the effects of the page that leaves see it before the swap.
+    if (has(document, "activeElement")) pendingWrites.get(get(document, "activeElement"))?.();
     refreshing.abort();
     if (url !== null) refreshing.drop();
     cancelHover(); // nothing waiting is fetched ahead

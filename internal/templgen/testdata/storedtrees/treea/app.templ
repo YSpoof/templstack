@@ -1,0 +1,24 @@
+package treea
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/storedtrees/kit"
+
+// Layout is the layout of the first tree: it uses the handle.
+//
+//templstack:layout
+templ Layout() {
+	<!DOCTYPE html>
+	<html>
+		<body>
+			{{ playing := kit.Playing.Use(ctx) }}
+			<p>{ playing.Get() }</p>
+			{ children... }
+		</body>
+	</html>
+}
+
+// Home is a page of the first tree.
+//
+//templstack:page
+templ Home() {
+	<h1>a</h1>
+}

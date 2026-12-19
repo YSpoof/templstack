@@ -1,0 +1,16 @@
+# Tasks
+
+- [x] 1.1 An unkeyed row removed inside a debounce: its field, now the next row's, shows that row; the text goes to its own record and not to the next row's (`browser` `model.handoverTarget.test.mjs`)
+- [x] 1.2 Unkeyed rows reordered inside the debounce: the text goes to its own record, whose effect is called once, and each field shows its row (`browser` `model.handoverTarget.test.mjs`)
+- [x] 1.3 Keyed rows reordered inside the debounce: the field moves with its row and its write waits on (`browser` `model.handoverTarget.test.mjs`)
+- [x] 1.4 A field bound to another record's signal by the new render: the old record gets the text, the field shows the new one (`browser` `model.handoverTarget.test.mjs`)
+- [x] 1.5 A keyed row that is gone inside the debounce: the next row's binding does not take its text, which is dropped without a console error (`browser` `model.handoverTarget.test.mjs`)
+- [x] 2.1 An unkeyed row removed or reordered inside a debounce: no handler runs another row's pending run (`browser` `model.handoverRun.test.mjs`)
+- [x] 2.2 Keyed rows reordered: the row's handler runs its run once (`browser` `model.handoverRun.test.mjs`)
+- [x] 2.3 A handler whose captures changed record drops the run; one capturing the same signal rendered with another value takes it over (`browser` `model.handoverRun.test.mjs`)
+- [x] 3.1 `online` asks again for a live member that got no answer and not for one refused with a final status (`browser` `networkChange.live.test.mjs`)
+- [x] 4.1 A leave call that fits alone but not beside a detach under way goes without keepalive (`browser` `keepalive.budget.test.mjs`)
+- [x] 4.2 A detach that fits goes with keepalive (`browser` `stream.attach.test.mjs`); an abort over the direct-upload limit goes without (`browser` `form.direct.test.mjs`)
+- [x] 5.1 A leave call that fails without an answer before the release is sent once and reported failed (`browser` `navigate.leaveKeepalive.test.mjs`)
+- [x] 5.2 One that fails after the release is sent once and reported nowhere: no event, no console line (`browser` `navigate.leaveKeepalive.test.mjs`)
+- [x] 6.1 Delta specs carry the corrected requirements, archived with the change (`openspec validate --all`)

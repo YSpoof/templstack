@@ -8,6 +8,7 @@ import { comment, h, makeDocument } from "./fakeDom.mjs";
 import { shardTiming } from "../shardTiming.js";
 import { FakeIntersectionObserver } from "./fakeObservers.mjs";
 import { consoleOf, flush, livePage, opened, shard, tick, withTimers } from "./liveFake.mjs";
+import { outlast } from "./rereadFake.mjs";
 
 const path = (request) => new URL(request.url).pathname;
 
@@ -140,14 +141,18 @@ test("a server that does not come back shows each live shard's failure once", as
   page.live[1].fail(new TypeError("network"));
   await flush();
   assert.deepEqual(page.requests.map(path), ["/_templstack/shard/tool.cards", "/_templstack/shard/tool.log"]);
+  assert.deepEqual(errors, [], "while their retries wait");
+  // The next attempt goes out 2 s after, during the retries.
+  await outlast();
+  assert.equal(page.live.length, 3);
+  assert.equal(page.requests.length, 12, "each sent again five times");
   assert.deepEqual(errors, [
     ["tool.cards", "network"],
     ["tool.log", "network"],
   ]);
-  await tick(2000);
   page.live[2].fail(new TypeError("network"));
   await flush();
-  assert.equal(page.requests.length, 2, "once");
+  assert.equal(page.requests.length, 12, "once");
   assert.equal(calls.filter(([level]) => level === "warn").length, 1);
 });
 

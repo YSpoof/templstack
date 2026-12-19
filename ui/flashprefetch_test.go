@@ -150,3 +150,33 @@ func TestFlashPrefetchDeclinedProduction(t *testing.T) {
 		}
 	}
 }
+
+// The decline reads the runtime's prefetch header as IsPrefetch does, with
+// the navigate header or without, and only it: the browser's own prefetch
+// (Sec-Purpose: prefetch) is rendered as any page request.
+func TestDeclinePrefetchReadsTheRuntimeHeader(t *testing.T) {
+	setDev(t, true)
+	var runs int
+	page := countedFlashPage(&runs)
+	for _, c := range []struct {
+		name   string
+		header []string
+		status int
+	}{
+		{"both headers", []string{navigateHeader, "1", prefetchHeader, "1"}, http.StatusNoContent},
+		{"prefetch header alone", []string{prefetchHeader, "1"}, http.StatusNoContent},
+		{"browser prefetch", []string{"Sec-Purpose", "prefetch"}, http.StatusOK},
+	} {
+		runs = 0
+		r := localRequest(http.MethodGet, "/items")
+		for i := 0; i < len(c.header); i += 2 {
+			r.Header.Set(c.header[i], c.header[i+1])
+		}
+		r.Header.Set("Cookie", sealed("flash", "success%3ASaved"))
+		rw := httptest.NewRecorder()
+		page.ServeHTTP(rw, r)
+		if rw.Code != c.status || runs != 0 && c.status == http.StatusNoContent || !IsPrefetch(r) {
+			t.Errorf("%s: %d runs %d, IsPrefetch %t", c.name, rw.Code, runs, IsPrefetch(r))
+		}
+	}
+}

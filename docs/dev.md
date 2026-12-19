@@ -58,7 +58,8 @@ or retitles the terminal. The JSON of `-json` escapes by itself.
 For each package it writes `name_templ.go` beside each `name.templ`, with the
 JavaScript of the reactive expressions inside. For the root of a route tree
 (the directory with `app.templ`) it also writes `routes_templstack.go`; see
-`docs/routing.md`. It removes a generated file whose template is gone, and
+`docs/routing.md`. A package with a component whose browser form builds gets
+`forms_templstack.go` (`docs/reference.md`). It removes a generated file whose template is gone, and
 leaves a file alone when its content would not change. A generated file that
 is a symbolic link and must change is replaced by a regular file; the link's
 target is never written. Commit the generated files: when git ignores them
@@ -139,7 +140,8 @@ Warnings have the prefix `warning: ` and do not change the exit code.
 
 Run only `templstack generate`, over the whole module: it generates the plain
 templates as templ does. Do not run `templ generate`, with or without
-`--watch`, in a module that has framework templates.
+`--watch`, in a module that has framework templates: it overwrites their
+`_templ.go` without the translation (below).
 
 `templstack generate` writes a template that uses nothing of the framework (no
 `rx`, `on` or `ui`, nothing that reads state) byte for byte as `templ generate`
@@ -198,8 +200,8 @@ nothing.
 
 Nothing happens for files whose name starts with `.`, `_` or `#` (editor locks
 and backups, `.templstack-*.tmp`), for `_test.go` files, for generated files
-(`_templ.go`, `routes_templstack.go`, `links_templstack.go`, `styles_templstack.go`
-and `styles_templstack.css`; the command's own writes cause no loop), or
+(`_templ.go`, `routes_templstack.go`, `links_templstack.go`, `forms_templstack.go`,
+`styles_templstack.go` and `styles_templstack.css`; the command's own writes cause no loop), or
 for anything in a directory named `testdata`, `node_modules` or `vendor`, or
 starting with `.` or `_`. The command refuses to start in a directory with such
 a name.
@@ -297,3 +299,35 @@ real time, which posts what the page saw back to the test server:
 `TestLazyShardInRealTime` in `browser/e2e/shards_e2e_test.go` and
 `TestTriggersInTheBrowser` in `browser/e2e/triggers_e2e_test.go` (`realTimeResult`)
 are the model.
+
+## Seeing the page's state
+
+```templ
+import "github.com/yspoof/templstack/rx/debug"
+
+@debug.Signals()
+```
+
+In development mode (`TEMPLSTACK_DEV=1`, as `templstack dev` runs the
+application) `@debug.Signals()` renders
+`<pre class="templstack-debug">`, which the browser fills with one line per
+signal and derived value the page holds, in identity order, kept up to
+date:
+
+```
+0 i = 2
+1 t = "<b>x</b>"
+1:0 [{Title:t,Done:b}] = [{Title: "write", Done: true}]
+4 derived = 10
+```
+
+`ID TYPE = VALUE`: the identity (`INSTANCE:N` inside a shard), the type as
+the wire writes it (`i`, `f`, `t`, `b`, `[...]`, `{...}`) or `derived`, and
+the value as text, never as HTML, cut after 500 characters. A shard's new
+signals, and values it redefines, appear within a second. Style it through the class. A page
+signal that no binding captures never reaches the browser and is not listed;
+every `State` made inside a shard reaches it, captured or not, and is listed.
+
+Outside development mode it renders nothing, and the browser's code for it
+(`debug.js`) is loaded only by a page that announces development mode, so
+leaving `@debug.Signals()` in a template costs a production page nothing.

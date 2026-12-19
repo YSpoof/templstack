@@ -5,6 +5,8 @@
 // a stored token per file. The limits are pinned in
 // browser/testdata/direct.json.
 
+import { keepaliveTake } from "./procedure.js";
+
 /**
  * directLimits are the runtime's limits of direct uploads; the tests
  * shorten the waits.
@@ -315,9 +317,14 @@ export const uploadDirect = async ({ entries, fields, url, ctx, answerOf, state,
     run.abort(error);
     const begun = files.filter((f) => f.token !== undefined && !f.completed).map((f) => f.token);
     if (begun.length > 0) {
+      // With keepalive when it fits directLimits and the runtime's budget
+      // (procedure.js keepaliveTake).
       const body = { tokens: begun };
-      const keepalive = new TextEncoder().encode(JSON.stringify(body)).length <= directLimits.keepaliveBytes;
-      hook("abort", body, keepalive).catch(() => {});
+      const text = JSON.stringify(body);
+      const release = new TextEncoder().encode(text).length <= directLimits.keepaliveBytes ? keepaliveTake(text) : null;
+      hook("abort", body, release !== null)
+        .catch(() => {})
+        .finally(() => release?.());
     }
     if (error?.errors !== undefined && !controller.signal.aborted) return { errors: error.errors };
     throw controller.signal.aborted ? controller.signal.reason : error;

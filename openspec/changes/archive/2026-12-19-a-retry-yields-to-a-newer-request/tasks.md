@@ -1,0 +1,15 @@
+# Tasks
+
+- [x] 1.1 A change of an argument while a retry waits sends the new values at once and drops the retry; while a try is under way it aborts it first (`browser/test/retryTurn.shard.test.mjs` "A1: a change while a retry waits ...", "A1: a change while a retry is under way aborts it ...")
+- [x] 1.2 A `Refresh()` while a retry waits sends at once and drops the retry (`browser/test/retryTurn.shard.test.mjs` "A4: a Refresh() while a retry waits ...")
+- [x] 1.3 A debounced change while a retry waits: the retry goes with the old values, the new values follow after the delay, once; when the retries are used up first, the failure is reported while the new values wait (`browser/test/retryTurn.shard.test.mjs` "A2: a debounced change while a retry waits ...", "A2: a debounced change outlasting the retries ...")
+- [x] 1.4 A change undone while a retry waits sends nothing more when debounced; not debounced, each change sends (`browser/test/retryTurn.shard.test.mjs` "A3: a debounced change undone ...", "A3: a change and its undoing ... not debounced: each sends")
+- [x] 1.5 Retries used up forget the values sent: a change away and back sends again after the delay (`browser/test/retryTurn.shard.test.mjs` "B: retries used up ...")
+- [x] 1.6 A debounced request's retry waits the retry's waits, pending without a failure (`browser/test/retryTurn.shard.test.mjs` "C: ...")
+- [x] 1.7 A change while a poll's retry waits sends at once and the polls go on from its end, none doubled; a poll whose retries are used up polls again after its doubled wait (`browser/test/retryTurn.shard.test.mjs` "D: a change while a poll's retry waits ...", "D: a poll whose retries are used up ...")
+- [x] 2.1 A live frame while a retry waits sends at once in the retry's place; one while a try is under way follows it once (`browser/test/retryTurn.ride.test.mjs` "E: a live frame while a retry waits ...", "E: a live frame while a retry is under way ...")
+- [x] 3.1 A call that carries the instance, while a retry waits, takes its place; while a try is under way it aborts it and ignores its late answer; the ride records no values sent (`browser/test/retryTurn.ride.test.mjs` "F: a ride while a retry waits ...", "F: a retry under way when a ride starts ...", "F: a ride records no values sent ...")
+- [x] 4.1 A page change while a read's retry waits reads the new page, the page left is not retried, reports no failure and is read anew when shown again (`browser/test/retryTurn.reads.test.mjs` "G A1: a page change while a read's retry waits ...", "G A1: a read of a page no longer shown ...")
+- [x] 4.2 A debounced page change while a read's retry waits reads the new page after the delay (`browser/test/retryTurn.reads.test.mjs` "G A2: ...")
+- [x] 4.3 A page changed and back while a read's retry waits: the retry answers it (`browser/test/retryTurn.reads.test.mjs` "G A3: ...")
+- [x] 4.4 A `Refresh()` while a read's retry waits reads at once and drops the retry; a read whose retries are used up is read again when its page comes back (`browser/test/retryTurn.reads.test.mjs` "G A4: ...", "G B: ...")

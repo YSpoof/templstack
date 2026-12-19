@@ -41,7 +41,7 @@ func newResourceHandlerWith(protection *http.CrossOriginProtection) http.Handler
 //
 //	[["2"],["3"]]
 //
-// in the order of a procedure call: checkPost (405, 403, 412, 415), then
+// in the order of a procedure call: checkPost (403, 405, 403, 412, 415), then
 // the name (404, also one the handler does not serve), the resource's
 // chain (serveResourceChain), then the body (413, 400), all before any
 // run. Each set

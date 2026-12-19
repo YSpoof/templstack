@@ -879,3 +879,12 @@ hook SHALL be told once with kind `stream`, the stream's name and status 200.
 #### Scenario: Refresh of the page
 - **WHEN** a stream calls `cx.RefreshPage` and returns
 - **THEN** the body is `["fail"]`, no refresh header is written, the log names the stream and `cx.RefreshPage is not supported in a stream`, and the hook is told with kind `stream` and status 200 (`ui` `TestStreamRefreshFails`, case `uiStreamRefreshTest.page`)
+
+### Requirement: A call that got no answer is not sent again
+A procedure call that failed without an answer SHALL NOT be sent again by
+the runtime, since it may have reached the server. It SHALL fail with
+`Failed()` `network` and a `templstack:error`, and the application decides.
+
+#### Scenario: Call without an answer
+- **WHEN** a procedure call's fetch fails without an answer
+- **THEN** one request was sent and one `templstack:error` of kind `procedure` is dispatched (`browser` `networkChange.reads.test.mjs`)

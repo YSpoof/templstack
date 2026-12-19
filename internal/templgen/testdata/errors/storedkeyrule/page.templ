@@ -1,0 +1,20 @@
+package storedkeyrule
+
+import "github.com/yspoof/templstack/internal/templgen/testdata/errors/storedkeyrule/kit"
+
+// Page uses a handle of each key: the ones that break the rule are errors at
+// their use, the two that keep it are not.
+//
+//templstack:page
+templ Page() {
+	{{ a := kit.Long.Use(ctx) }}
+	{{ b := kit.Longest.Use(ctx) }}
+	{{ c := kit.Space.Use(ctx) }}
+	{{ d := kit.Framework.Use(ctx) }}
+	{{ e := kit.Digit.Use(ctx) }}
+	{{ f := kit.Accent.Use(ctx) }}
+	{{ g := kit.Empty.Use(ctx) }}
+	{{ h := kit.Variable.Use(ctx) }}
+	{{ i := kit.Fine.Use(ctx) }}
+	<p>{ a.Get() } { b.Get() } { c.Get() } { d.Get() } { e.Get() } { f.Get() } { g.Get() } { h.Get() } { i.Get() }</p>
+}

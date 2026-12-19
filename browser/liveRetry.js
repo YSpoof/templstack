@@ -2,7 +2,8 @@
 // state: how long to wait before a new attempt, which answers refuse a page
 // for good, and the form of a connection's id. A restarting stream waits by
 // the same backoff (streamRestart.js), and stops at the statuses a polled
-// shard stops at (shardTiming.js).
+// shard stops at (shardTiming.js); a read that got no answer waits by it
+// too (shardTiming.js reread).
 
 /**
  * silence is how long a connection may go without a line: the server pings
@@ -36,6 +37,14 @@ export const earlyGap = 1000;
 export const lasting = 30_000;
 export const shutdownSpread = 5000;
 /**
+ * readWaits are the waits before a read that got no answer is sent again
+ * (shardTiming.js reread), readRetries times: 100 ms doubling, about 3 s in
+ * all, which outlasts the change of a network interface that made the
+ * browser fail it.
+ */
+export const readWaits = { first: 100, max: 1600 };
+export const readRetries = 5;
+/**
  * refusals are the statuses of the request checks: final for the page.
  */
 export const refusals = new Set([400, 403, 404, 405, 413, 415]);
@@ -47,6 +56,20 @@ export const refusals = new Set([400, 403, 404, 405, 413, 415]);
  * (streamRestart.js).
  */
 export const finalStatus = (status) => status >= 400 && status < 500 && status !== 408 && status !== 429;
+
+/**
+ * askAgain reports whether a live member whose last request failed with
+ * text (what Failed() reads) may get another answer when it asks again
+ * after the connection opened again or the browser is online again: one
+ * that got none (network), or a status that is not final (finalStatus). A
+ * final one (status 403, a stale page's 412) waits for a frame of it, or
+ * for a connection remade for another session (live.js open).
+ */
+export const askAgain = (text) => {
+  if (text === "network") return true;
+  const status = /^status ([0-9]{3})$/.exec(text);
+  return status !== null && !finalStatus(Number(status[1]));
+};
 
 /**
  * connIdForm is the form of a connection's id: 16 random bytes in base64url.

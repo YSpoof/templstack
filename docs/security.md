@@ -53,7 +53,7 @@ A page's view (`docs/pageviews.md`) publishes the same for the whole page.
 Its code, the module `view-X.js`, holds the markup and constants of every
 branch of the page and of the components it calls: public for a package
 outside guarded middleware, served through that middleware's chain for a
-guarded one (`docs/middleware.md`). It is served in development, for an
+guarded one (`docs/middlewarecode.md`). It is served in development, for an
 `ssr=false` page, and for every page with a view once the application calls
 `ui.ServerNavigation(false)`; a navigation the browser renders then carries
 the whole result of every resource the view reads (`docs/pageviews.md`,
@@ -211,7 +211,7 @@ middleware: the code of packages with no middleware above them is in
 `exprs.js`, public; the code of the packages behind a directory's middleware,
 unless the middleware is marked `publiccode` (below), is one module served
 behind that middleware's whole chain, so a visitor it refuses
-never receives it (`docs/middleware.md`, Code behind middleware). A page may
+never receives it (`docs/middlewarecode.md`, Code behind middleware). A page may
 use a guarded package's interactive components only behind that package's
 middleware; elsewhere the render fails (500, logged); its static components
 render anywhere. Every visitor the middleware admits receives the code: nothing

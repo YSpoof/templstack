@@ -30,6 +30,7 @@ var exported = []string{
 	"CodeRequest",
 	"Cookie",
 	"CopyText",
+	"CopyTextOf",
 	"Cx",
 	"Debounce",
 	"Direct",

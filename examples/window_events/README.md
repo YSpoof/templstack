@@ -22,5 +22,5 @@ is online, so the page starts online.
 - `window_events_test.go`: the starting state, and one marker per handler on the
   section, each naming its target (window or document) and its event.
 
-Read `docs/reactivity.md` (Window and document events). After editing
+Read `docs/handlers.md` (Window and document events). After editing
 `app.templ`, regenerate: `go run ./cmd/templstack generate examples/window_events`.

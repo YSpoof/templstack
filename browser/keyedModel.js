@@ -27,9 +27,9 @@ export const liveViews = (s) => views.get(s)?.size ?? 0;
 
 /**
  * sharedView returns the view of s named id, which make builds for its first
- * binding. The binding of ctx owns it until ctx's owner is disposed. model.js
- * keys its followers and clicks by the view, so the bindings of one field
- * share it.
+ * binding. The binding of ctx owns it until ctx's owner is disposed; then a
+ * view without bindings is released (view.released). model.js keys its
+ * followers and clicks by the view, so the bindings of one field share it.
  */
 const sharedView = (s, id, make, ctx) => {
   if (!views.has(s)) views.set(s, new Map());
@@ -39,6 +39,7 @@ const sharedView = (s, id, make, ctx) => {
   held.owners++;
   ctx.owner.onDispose(() => {
     if (--held.owners > 0) return;
+    held.view.released = true;
     shared.delete(id);
     if (shared.size === 0) views.delete(s);
   });
@@ -73,8 +74,9 @@ export const rowOf = (list, key) => {
 const rowView = (rows, key, field, zero, ctx) => {
   const find = (list) => rowOf(list, key);
   let reported = false;
-  return {
+  const view = {
     source: rows,
+    released: false,
     get() {
       const row = find(rows.get());
       return row === undefined ? zero : row[field];
@@ -88,8 +90,10 @@ const rowView = (rows, key, field, zero, ctx) => {
       const row = find(list);
       if (row === undefined) {
         // The row is gone; the write is dropped, not added (the key may come
-        // back for another row). The key stays out of the report.
-        if (ctx.dev && !reported) console.error("templstack: a keyed binding writes to a key that no row has; the write is dropped");
+        // back for another row). The key stays out of the report. A released
+        // view's write is the waiting text of a field whose row an update
+        // removed (model.js listenWrites): it has nowhere to go.
+        if (ctx.dev && !reported && !view.released) console.error("templstack: a keyed binding writes to a key that no row has; the write is dropped");
         reported = true;
         return;
       }
@@ -98,6 +102,7 @@ const rowView = (rows, key, field, zero, ctx) => {
       rows.set(Object.freeze(list.map((r) => (r === row ? changed : r))));
     },
   };
+  return view;
 };
 
 /**
@@ -122,7 +127,7 @@ export const keyedTarget = ([entry, keyText, field], ctx) => {
   const id = JSON.stringify([keyType.kind, keyText, field]);
   const zero = zeros[fieldType.kind];
   const pick = (list) => rowOf(list, key)?.[field] ?? zero;
-  return { s: sharedView(rows, id, () => rowView(rows, key, field, zero, ctx), ctx), root: rows, pick, kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
+  return { s: sharedView(rows, id, () => rowView(rows, key, field, zero, ctx), ctx), root: rows, id, pick, kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
 };
 
 /**
@@ -157,5 +162,5 @@ export const fieldTarget = ([entry, path], ctx) => {
   const fieldType = new Map(type.fields).get(field);
   check(fieldType !== undefined, "a field binding needs a field of the struct");
   check(isScalarType(fieldType), "a field binding needs a field that holds a string, bool, int or float64");
-  return { s: sharedView(s, field, () => fieldView(s, field), ctx), root: s, pick: (value) => value[field], kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
+  return { s: sharedView(s, field, () => fieldView(s, field), ctx), root: s, id: field, pick: (value) => value[field], kind: fieldType.kind, what: `${names[fieldType.kind]} field` };
 };

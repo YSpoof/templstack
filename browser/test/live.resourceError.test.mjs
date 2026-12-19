@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { comment } from "./fakeDom.mjs";
 import { connId, flush, livePage, withTimers } from "./liveFake.mjs";
 import { page0, table, text } from "./resourceFake.mjs";
+import { noAnswer } from "./rereadFake.mjs";
 
 const rows = "queue.rows";
 const q = [rows, "live"];
@@ -42,13 +43,13 @@ const refreshed = async (p) => {
 
 for (const [name, answer, status, reason] of [
   ["a status", (r) => r.respond(500, "text/plain", "down"), 500, "status 500"],
-  ["the network", (r) => r.fail(new TypeError("offline")), 0, "network"],
+  ["the network", (r, p) => noAnswer(p.resources), 0, "network"],
 ]) {
   test(`a live refresh that fails with ${name} announces templstack:error, the value kept`, async (t) => {
     const p = errorPage(t);
     await refreshed(p);
     assert.deepEqual(p.failures, [], "nothing announced before the answer");
-    answer(p.resources()[0]);
+    await answer(p.resources()[0], p);
     await flush();
     assert.deepEqual(p.failures, [{ kind: "resource", name: rows, status, reason }]);
     assert.deepEqual(p.texts(), ["one", reason]);

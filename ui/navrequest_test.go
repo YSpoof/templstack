@@ -174,8 +174,9 @@ func TestAnswerWithPageElsewhere(t *testing.T) {
 // of IsDataRequest, IsViewNavigation, IsNavigation and IsPrefetch (d, v, n
 // and p) on the page's chain. The runtime's prefetch of a page, its
 // development check of a view navigation included, is a GET with
-// X-Templstack-Navigate and X-Templstack-Prefetch: a navigation too. The
-// request of a view navigation sends no X-Templstack-Prefetch, and a
+// X-Templstack-Navigate and X-Templstack-Prefetch: a navigation too; the
+// prefetch header alone is a prefetch still. The request of a view
+// navigation sends no X-Templstack-Prefetch, and a
 // request that is not a GET or a HEAD is never a prefetch. The browser's
 // own prefetch is a document load with Sec-Purpose; Purpose, the older
 // name, is not read.
@@ -215,7 +216,7 @@ func TestIsPrefetch(t *testing.T) {
 		{"runtime prefetch", get(navigateHeader, "1", prefetchHeader, "1"), "--np"},
 		{"runtime prefetch, HEAD", headers(http.MethodHead, navigateHeader, "1", prefetchHeader, "1"), "--np"},
 		{"prefetch header 0", get(navigateHeader, "1", prefetchHeader, "0"), "--n-"},
-		{"prefetch header alone", get(prefetchHeader, "1"), "----"},
+		{"prefetch header alone", get(prefetchHeader, "1"), "---p"},
 		{"browser prefetch", get("Sec-Purpose", "prefetch"), "---p"},
 		{"browser prefetch, HEAD", headers(http.MethodHead, "Sec-Purpose", "prefetch"), "---p"},
 		{"browser prerender", get("Sec-Purpose", "prefetch;prerender"), "---p"},

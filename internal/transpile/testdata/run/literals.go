@@ -52,3 +52,13 @@ func LiteralOrder(n int) Size {
 	s := []int{1, 2, 3}
 	return Size{H: s[n], W: 10 / (n - 1)}
 }
+
+func element(s []int, i int) int { return s[i] }
+
+// LiteralCalls calls the functions of a literal's elements in source order,
+// not in the order of the fields: of two calls out of range, the first
+// written panics.
+func LiteralCalls(n int) Size {
+	s := []int{1, 2, 3}
+	return Size{H: element(s, n+1), W: element(s, n)}
+}
